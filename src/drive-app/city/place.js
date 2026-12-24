@@ -1888,7 +1888,7 @@ export async function buildPlace( { lat, lon, half: asked, name = 'Somewhere', d
 	const moved = new Float32Array( heights.length );
 	for ( let i = 0; i < heights.length; i ++ ) moved[ i ] = before[ i ] - heights[ i ];
 	if ( part_?.bank ) embank( part_.bank );
-	if ( part_?.beach ) layBeaches( part_.beach );
+	const laid = part_?.beach ? layBeaches( part_.beach ) : null;
 	for ( const icon of icons ) if ( icon.flat ) level( icon );
 	for ( const icon of icons ) if ( icon.lift ) lift( icon );
 	for ( const icon of icons ) if ( icon.sink ) lift( icon, icon.sink, true );
@@ -1967,11 +1967,30 @@ export async function buildPlace( { lat, lon, half: asked, name = 'Somewhere', d
 	}
 
 	// Beaches under a steep town (regions.js's `beach`: how steep they are): the height map, with a spot every 30 m, has the hill run down
-	// over them into the sea. They lie low along it, and the first houses behind stand little higher.
+	// over them into the sea. They lie low along it, and the first houses behind a long one stand little higher; two streets back the hill is
+	// itself again, and right behind a small cove, whose road may cross on a bridge. Gives how far each spot was let down.
 	function layBeaches( steep ) {
 
-		const sea = awayFrom( i => kinds[ i ] === SEA ), sand = awayFrom( i => kinds[ i ] === SAND && sea[ i ] < 120 );
-		for ( let i = 0; i < heights.length; i ++ ) if ( kinds[ i ] !== SEA ) heights[ i ] = Math.min( heights[ i ], ! sand[ i ] ? 1 + steep * sea[ i ] : 3.5 + 0.22 * Math.min( sand[ i ], 35 ) + 0.75 * Math.max( 0, sand[ i ] - 35 ) );
+		const sea = awayFrom( i => kinds[ i ] === SEA ), was = heights.slice(), whole = new Int32Array( heights.length ), isSand = i => kinds[ i ] === SAND && sea[ i ] < 120;
+		for ( let s = 0; s < heights.length; s ++ ) if ( isSand( s ) && ! whole[ s ] ) {
+
+			const part = [ s ];
+			whole[ s ] = 1;
+			for ( const i of part ) for ( const [ dc, dr ] of [ [ 1, 0 ], [ - 1, 0 ], [ 0, 1 ], [ 0, - 1 ] ] ) {
+
+				const c = i % columns + dc, r = Math.floor( i / columns ) + dr, j = r * columns + c;
+				if ( c >= 0 && r >= 0 && c < columns && r < rows && isSand( j ) && ! whole[ j ] ) { whole[ j ] = 1; part.push( j ); }
+
+			}
+
+			for ( const i of part ) whole[ i ] = part.length;
+
+		}
+
+		const long = awayFrom( i => whole[ i ] * spacing * spacing >= 3500 ), any = awayFrom( i => whole[ i ] > 0 );
+		const behind = ( d, near, rise ) => 3.5 + 0.22 * Math.min( d, near ) + rise * Math.max( 0, Math.min( d, 45 ) - near ) + Math.max( rise, 1.6 ) * Math.max( 0, d - 45 );
+		for ( let i = 0; i < heights.length; i ++ ) if ( kinds[ i ] !== SEA ) heights[ i ] = Math.min( heights[ i ], ! any[ i ] ? 1 + steep * sea[ i ] : Math.min( behind( long[ i ], 30, 0.75 ), behind( any[ i ], 8, 3 ) ) );
+		return was.map( ( h, i ) => h - heights[ i ] );
 
 	}
 
@@ -2248,7 +2267,7 @@ export async function buildPlace( { lat, lon, half: asked, name = 'Somewhere', d
 
 			// (Flat: embank().)
 			if ( part_?.canals ) return part_.bank;
-			if ( ! within( x, y ) ) return elevation.at( ...unproject( x, y ) ) - moved[ cell( x, y ) ];
+			if ( ! within( x, y ) ) return elevation.at( ...unproject( x, y ) ) - moved[ cell( x, y ) ] - ( laid?.[ cell( x, y ) ] ?? 0 );
 			const c = Math.min( Math.max( ( x + half ) / spacing, 0 ), columns - 1.001 ), r = Math.min( Math.max( ( half - y ) / spacing, 0 ), rows - 1.001 );
 			const c0 = Math.floor( c ), r0 = Math.floor( r ), fc = c - c0, fr = r - r0, i = r0 * columns + c0;
 			const four = [ i, i + 1, i + columns, i + columns + 1 ], high = four.map( k => heights[ k ] );

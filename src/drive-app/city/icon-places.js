@@ -522,9 +522,9 @@ export const ICON_PLACES = [
 	{ id: 'blaaktoren', lat: 51.920546, lon: 4.489517, far: 1800, reach: 18, heading: 117, size: [ 35, 22 ], clear: [ - 17, - 11, 17, 11 ], stand: [ - 130, 30, 0, 0 ], open: 14 },
 	{ id: 'markthal', lat: 51.920108, lon: 4.486958, far: 1400, reach: 60, heading: 163, size: [ 72, 120 ], clear: [ - 34, - 58, 34, 58 ], stand: [ - 35, - 138, 0, - 40 ], open: 30 },
 	{ id: 'witte-huis', lat: 51.918822, lon: 4.491707, far: 1200, reach: 12, heading: 74.2, size: [ 22, 24 ], clear: [ - 9, - 9, 9, 9 ], stand: [ 94, - 50, 0, 0 ], open: 16 },
-	{ id: 'laurenskerk', lat: 51.921564, lon: 4.485445, far: 1800, reach: 45, heading: 254.3, size: [ 100, 56 ], clear: [ - 50, - 28, 45, 26 ], flat: true, stand: [ 141, 0, 36, 0 ], open: 20 },
+	{ id: 'laurenskerk', lat: 51.921564, lon: 4.485445, far: 1800, reach: 45, heading: 254.3, size: [ 100, 56 ], clear: [ - 50, - 28, 45, 26 ], flat: true, stand: [ 157, 33, 36, 0 ], open: 20 },
 	{ id: 'euromast', lat: 51.905398, lon: 4.46661, far: 5000, reach: 16, heading: 180, size: [ 30, 30 ], clear: [ - 14, - 14, 14, 14 ], stand: [ 110, - 475, 0, 0 ], open: 24 },
-	{ id: 'hotel-new-york', lat: 51.904209, lon: 4.484613, far: 1200, reach: 34, heading: 229, size: [ 60, 44 ], clear: [ - 24, - 26, 37, 17 ], flat: true, stand: [ 98, 71, 24, - 4 ], open: 24 },
+	{ id: 'hotel-new-york', lat: 51.904209, lon: 4.484613, far: 1200, reach: 34, heading: 229, size: [ 60, 44 ], clear: [ - 24, - 26, 37, 17 ], flat: true, stand: [ 84, 56, 24, - 4 ], open: 24 },
 	{ id: 'de-hef', lat: 51.913309, lon: 4.498864, far: 2500, reach: 34, heading: 135, size: [ 190, 16 ], clear: [ - 98, - 10, 98, 10 ], stand: [ - 88, 172, 0, 0 ], open: 14 },
 	{ id: 'de-rotterdam', lat: 51.906663, lon: 4.488196, far: 5000, reach: 50, heading: 50, size: [ 106, 50 ], clear: [ - 53, - 25, 53, 25 ], stand: [ 280, - 240, 0, 0 ], open: 14 },
 	// The Amalfi coast. Positano's church under its tiled dome, the white-domed one up the hill, the round watchtower on the cliff; Amalfi's striped cathedral over its stairs with the tiled bell tower.
