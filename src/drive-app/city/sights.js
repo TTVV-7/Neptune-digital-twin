@@ -353,7 +353,7 @@ export function createSights( { scene, camera, driver, hud, game, city, outskirt
 			const box = document.createElement( 'button' );
 			box.type = 'button';
 			box.tabIndex = - 1;
-			box.append( Object.assign( document.createElement( 'b' ), { textContent: sight.name } ), Object.assign( document.createElement( 'span' ), { textContent: `${ awayText( awayFrom( sight, here ) ) }${ stamps.has( sight.id ) ? ' · seen' : '' }` } ), document.createElement( 'i' ) );
+			box.append( Object.assign( document.createElement( 'b' ), { textContent: sight.name } ), Object.assign( document.createElement( 'span' ), { textContent: `${ awayText( awayFrom( sight, here ) ) }${ sight.door ? ' · drive in' : '' }${ stamps.has( sight.id ) ? ' · seen' : '' }` } ), document.createElement( 'i' ) );
 			box.classList.toggle( 'seen', stamps.has( sight.id ) );
 			box.addEventListener( 'click', () => choose( k ) );
 			box.hidden = true;
@@ -380,7 +380,7 @@ export function createSights( { scene, camera, driver, hud, game, city, outskirt
 	function fillCard() {
 
 		const sight = looking.order[ looking.k ];
-		view.querySelector( '.which' ).textContent = `${ awayText( awayFrom( sight, looking.here ) ) } away${ stamps.has( sight.id ) ? ' · seen' : '' }`;
+		view.querySelector( '.which' ).textContent = `${ awayText( awayFrom( sight, looking.here ) ) } away${ sight.door ? ' · drive right in' : '' }${ stamps.has( sight.id ) ? ' · seen' : '' }`;
 		view.querySelector( 'h2' ).textContent = sight.name;
 		view.querySelector( '.fact' ).textContent = factFor( sight );
 		view.querySelector( '.from a' ).href = pageUrl( sight.id );
@@ -416,7 +416,7 @@ export function createSights( { scene, camera, driver, hud, game, city, outskirt
 		stats.add( 'city', 'sight_go' );
 		close();
 		if ( guide ) stop();
-		const { lat, lon } = sight;
+		const { lat, lon } = sight.door ?? sight;
 		goTo( { lat, lon, name: sight.name }, 450 );
 
 	}

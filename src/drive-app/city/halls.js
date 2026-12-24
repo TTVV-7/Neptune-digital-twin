@@ -232,7 +232,7 @@ const HALLS = {
 	'moynihan-hall': { sums: TRAINS, tile: 1.35, level: 0.56, lamps: new Color( 0xfff0dc ), warm: 0.6 },
 	'dinosaur-hall': { sums: BONES, tile: 1.1, level: 2.9, lamps: new Color( 0xffdfb4 ), warm: 0.75 },
 	'whale-hall': { sums: WHALE, tile: 1.6, level: 0.56, lamps: new Color( 0x9cc4ff ), warm: 0.75 },
-	'garden-hall': { sums: ARENA, tile: 1.2, level: 0.56, lamps: new Color( 0xfff4e4 ), warm: 0.75, bright: 2.8 },
+	'garden-hall': { sums: ARENA, tile: 1.2, level: 0.56, lamps: new Color( 0xfff4e4 ), warm: 0.75, bright: 3.4 },
 };
 
 const VERTEX = /* glsl */`
