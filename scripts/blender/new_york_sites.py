@@ -177,15 +177,46 @@ def the_shed():
     return k.node("the-shed", 7.0, 0.5, 12, True, True)
 
 
+# The Oculus' lines, the outside's and the hall's (new_york_oculus.py): how far along it runs, how wide, how far out a rib stands at u along it,
+# how high the ridge is there, the rib's own bend, half its doors, and where the floor at the street's level stops.
+OC_L, OC_W, OC_DOOR, OC_END = 53.0, 17.6, 3.7, 41.0
+OC_RIBS = [mix(-OC_L + 2.5, OC_L - 2.5, i / 39) for i in range(40)]
+
+
+def oc_round(u):
+    return math.sqrt(max(0.0, 1 - (u / (OC_L + 2.5)) ** 2))
+
+
+def oc_foot(u):
+    return 2.0 + (OC_W - 2.0) * oc_round(u) ** 0.9
+
+
+def oc_ridge(u):
+    return g + 8.5 + 19.5 * oc_round(u)
+
+
+def oc_rib(u, n=9):
+    w, r = oc_foot(u), oc_ridge(u)
+    return curve(((w, g - 0.3), (w + 1.2, mix(g, r, 0.42)), (w * 0.72, mix(g, r, 0.93)), (2.1, r)), n)
+
+
+def oc_hole(a):
+    """The edge of what's open in the pavement, on the way out from the middle at an angle."""
+    c, s = math.cos(a), math.sin(a)
+    lo, hi = 0.0, 60.0
+    for _ in range(24):
+        r = (lo + hi) / 2
+        lo, hi = (r, hi) if abs(r * c) < OC_END and abs(r * s) < oc_foot(r * c) - 0.7 else (lo, r)
+    return lo * c, lo * s
+
+
 def oculus():
     # The Oculus: white steel ribs standing in an oval, bending over to a glass ridge and out again past it as two great wings;
     # its two ends smooth white, with the way in under them.
     k = Kit()
     white, inner, glass, dark, pave = mat("oc_white", 0xF1F1EE, 0.45), mat("oc_shade", 0xD5D7D6, 0.6), mat("oc_glass", 0x3C4A54, 0.12, 0.35), mat("oc_dark", 0x2A3036, 0.3), mat("oc_pave", 0xA5A49F, 0.92)
-    L, W, ribs = 53.0, 17.6, 40
-    s = lambda u: math.sqrt(max(0.0, 1 - (u / (L + 2.5)) ** 2))  # noqa: E731
-    foot = lambda u: 2.0 + (W - 2.0) * s(u) ** 0.9  # noqa: E731  (how far out a rib stands)
-    ridge = lambda u: g + 8.5 + 19.5 * s(u)  # noqa: E731  (how high the ridge is)
+    L, W, s, foot, ridge, us = OC_L, OC_W, oc_round, oc_foot, oc_ridge, OC_RIBS
+    ribs = len(us)
     tip = lambda u: g + 37.5 + 11.0 * s(u)  # noqa: E731
     reach = lambda u: 24.0 + 9.0 * s(u)  # noqa: E731
 
@@ -201,12 +232,11 @@ def oculus():
             rows.append([(u + e * h, y + ny * f * d, side * (o + nx * f * d)) for e, f in ((-1, -1), (1, -1), (1, 1), (-1, 1))])
         k.grid(m, rows, True, 30, True)
 
-    us = [mix(-L + 2.5, L - 2.5, i / (ribs - 1)) for i in range(ribs)]
     sheets = {1: [], -1: []}
     for i, u in enumerate(us):
         w, r, t = foot(u), ridge(u), tip(u)
         last = i in (0, ribs - 1)
-        up = curve(((w, g - 0.3), (w + 1.2, mix(g, r, 0.42)), (w * 0.72, mix(g, r, 0.93)), (2.1, r)), 9)
+        up = oc_rib(u)
         out = curve(((2.1, r - 0.4), (6.0, r + 2.2), (mix(6, reach(u), 0.5), mix(r, t, 0.36)), (reach(u), t)), 9)
         for side in (1, -1):
             if last:
@@ -252,9 +282,13 @@ def oculus():
         F = facing(u0 - way * 0.2, 0, way, 0)
         for sz in (-1, 1):
             k.box(white, (w - 5.9, door - g + 0.5, 2.2), (sz * (w + 6.5) / 2, g - 0.3, 0.0), F)
-        k.facade(inner, dark, F, -6.4, 6.4, g, door, 6, 1, (0.05, 0.05), 0.2)
-    ring_ = [(math.cos(a) * (L + 4), math.sin(a) * (W + 4)) for a in (TAU * i / 48 for i in range(48))]
-    k.poly(pave, *[(x, g + 0.05, z) for x, z in ring_])
+        # (Wide open in the middle: the hall inside is new_york_oculus.py's.)
+        for a, b in ((-6.4, -OC_DOOR), (OC_DOOR, 6.4)):
+            k.facade(inner, dark, F, a, b, g, door, 1, 1, (0.05, 0.05), 0.2)
+    # The pavement round it, open where the hall goes down.
+    n = 60
+    out_ = lambda a: (math.cos(a) * (L + 4), math.sin(a) * (W + 4))  # noqa: E731
+    k.grid(pave, [[(x, g + 0.05, z) for x, z in (out_(TAU * i / n), oc_hole(TAU * i / n))] for i in range(n + 1)], angle=30)
     return k.node("oculus", 7.0, 0.55, 14, True, True)
 
 

@@ -2,6 +2,7 @@ import { Box3, Color, Float32BufferAttribute } from 'three';
 import { waterTime } from './water.js';
 import { NIGHT } from './lighting.js';
 import { towerLights } from './tower-lights.js';
+import { hallPaint, isHall, isIndoor } from './halls.js';
 
 // What a landmark's Blender model (scripts/blender/icons.py, city-landmarks.py) wears in the city: its
 // stone laid in courses, each block a little lighter or darker, and weather streaked down it, worked
@@ -229,6 +230,8 @@ export function dress( node ) {
 		mesh.castShadow = mesh.receiveShadow = true;
 		// (Water in the air throws no shadow to speak of, and is drawn after the pool it stands in.)
 		if ( isSpray( mesh.material ) ) Object.assign( mesh, { castShadow: false, receiveShadow: false, renderOrder: 3 } );
+		// (A hall's inside has a light of its own, halls.js, and is in the shade of the building round it.)
+		if ( isHall( node.name ) && isIndoor( mesh.material ) ) Object.assign( mesh, { castShadow: false, receiveShadow: false, material: hallPaint( mesh.material, node.name ) } );
 		lay( mesh.material );
 
 	} );

@@ -141,6 +141,7 @@
     "test:city-real-looks": "node --test scripts/test-city-real-looks.mjs",
     "test:city-street-fronts": "node --test scripts/test-city-street-fronts.mjs",
     "test:city-records": "node --test scripts/test-city-records.mjs",
+    "test:city-halls": "node --test scripts/test-city-halls.mjs",
     "test:city-streets": "node --test scripts/test-city-streets.mjs",
     "test:city-plazas": "node --test scripts/test-city-plazas.mjs",
     "test:city-elevated": "node --test scripts/test-city-elevated.mjs",
