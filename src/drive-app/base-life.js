@@ -29,7 +29,9 @@ const X = new Vector3( 1, 0, 0 );
 const _m = new Matrix4(), _n = new Matrix4(), _q = new Quaternion(), _p = new Vector3(), _s = new Vector3( 1, 1, 1 );
 
 // groundAt( east, north ): the ground's height there over the garage's (m). phone: fewer people.
-export function createBaseLife( { groundAt, phone = false } ) {
+// shaded( material ) → the material to use, given the shadows (the Mars colony, whose lamps and crates
+// are these too, has its own of each).
+export function createBaseLife( { groundAt, phone = false, shaded = material => ( takeShadow( material ), material ) } ) {
 
 	const group = new Group();
 	group.name = 'moon-base-life';
@@ -269,8 +271,7 @@ export function createBaseLife( { groundAt, phone = false } ) {
 		part.traverse( child => {
 
 			if ( ! child.isMesh ) return;
-			takeShadow( child.material );
-			const mesh = new InstancedMesh( child.geometry, child.material, Math.max( 1, count ) );
+			const mesh = new InstancedMesh( child.geometry, shaded( child.material ), Math.max( 1, count ) );
 			mesh.count = count;
 			mesh.instanceMatrix.setUsage( DynamicDrawUsage );
 			mesh.frustumCulled = false;
@@ -359,8 +360,7 @@ export function createBaseLife( { groundAt, phone = false } ) {
 
 		return [ ...byMaterial ].map( ( [ material, list ] ) => {
 
-			takeShadow( material );
-			const mesh = new Mesh( join( list ), material );
+			const mesh = new Mesh( join( list ), shaded( material ) );
 			mesh.name = `moon-base-props-${ material.name }`;
 			return mesh;
 
@@ -371,7 +371,7 @@ export function createBaseLife( { groundAt, phone = false } ) {
 }
 
 // Meshes' geometry in one, where each stands (their packed attributes opened out to floats).
-function join( list ) {
+export function join( list ) {
 
 	const count = list.reduce( ( n, mesh ) => n + ( mesh.geometry.index?.count ?? mesh.geometry.attributes.position.count ), 0 );
 	const position = new Float32Array( count * 3 ), normal = new Float32Array( count * 3 );
@@ -452,7 +452,7 @@ export function glowTexture() {
 
 // A long shadow, sharp at the feet (the bottom) and softer to its far end.
 let shadeMap = null;
-function shadeTexture() {
+export function shadeTexture() {
 
 	if ( shadeMap ) return shadeMap;
 	const canvas = document.createElement( 'canvas' );
