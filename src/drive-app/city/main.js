@@ -2554,7 +2554,7 @@ renderer.setAnimationLoop( time => {
 	guard( 'stairs', () => {
 
 		const ridden = onStairs( here && ! game.walking && driver.grounded && ! driver.aircraft?.on ? stairAt( driver.east, driver.north ) : null, driver.speed );
-		Object.assign( driver.waveTilt, { pitch: ridden.pitch, roll: ridden.roll } );
+		Object.assign( driver.waveTilt ??= {}, { pitch: ridden.pitch, roll: ridden.roll } );
 		driver.rumble = Math.max( driver.rumble, ridden.rumble );
 		if ( ridden.down ) driver.payTricks( [ { name: 'All the way down the stairs', points: 150 } ] );
 
