@@ -100,7 +100,7 @@ def old_bridge():
     k, m = t.k, t.m
     rnd = random.Random(1566)
     W, S, FOOT = 2.25, 13.3, 3.4
-    at = level(14.6, 16.9, 13.3, 13.3, 1.35)
+    at = level(14.6, 16.9, 13.3, 13.3, 1.2)
     crown = at(0) - 1.35
     rise = crown - FOOT
     r = (S * S + rise * rise) / (2 * rise)

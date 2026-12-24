@@ -14,7 +14,7 @@ import { GLTFLoader } from 'three/examples/jsm/loaders/GLTFLoader.js';
 import { MeshoptDecoder } from 'three/examples/jsm/libs/meshopt_decoder.module.js';
 import { buildCableways } from './cable-cars.js';
 import { buildFair, buildRide } from './fair.js';
-import { dress } from './icon-art.js';
+import { dress, lay } from './icon-art.js';
 import { AMERICAN_ICONS } from './icon-places-america.js';
 import { Solid } from './district.js';
 import { goldenGate } from './golden-gate.js';
@@ -23,6 +23,8 @@ import { newYorkBridge } from './new-york-bridges.js';
 import { viaduct } from './viaduct-parts.js';
 import { buildSkyParks } from './sky-park-parts.js';
 import { riverWorks } from './river-bridges.js';
+import { REGIONS } from './regions.js';
+import { wallWorks } from './city-walls.js';
 import { parkWorks } from './park-bridges.js';
 
 // A city's landmarks (scripts/blender/city-landmarks.py's models) where make-city.py found them
@@ -80,7 +82,7 @@ export const ICONS = [
 	'st-isaacs', 'saviour-on-blood', 'winter-palace', 'admiralty', 'kazan-cathedral', 'peter-and-paul', 'custom-house', 'four-courts', 'dublin-spire', 'dublin-gpo', 'beckett-bridge',
 	'chain-bridge', 'elisabeth-bridge', 'liberty-bridge', 'magere-brug', 'oberbaum-bridge', 'ponte-vecchio', 'palazzo-vecchio', 'santa-croce', 'santa-maria-novella',
 	'amsterdam-centraal', 'dam-palace', 'dancing-house', 'doges-palace', 'metropolis-madrid', 'monte-carlo-casino', 'riesenrad', 'san-marco', 'santa-justa-lift', 'siegessaeule', 'st-stephens-basilica', 'st-vitus', 'vienna-opera', 'wien-rathaus', 'schonbrunn', 'gloriette', 'upper-belvedere', 'matthias-church', 'fishermans-bastion',
-	'arc-de-triomf', 'almudena', 'las-ventas', 'atocha', 'barcelona-cathedral', 'palau-nacional', 'quatre-columnes', 'font-magica', 'torre-veneciana', 'berlin-tv-tower', 'berliner-dom', 'franzosischer-dom', 'deutscher-dom', 'konzerthaus', 'charlottenburg', 'buda-castle', 'heroes-square', 'mucsarnok', 'szepmuveszeti', 'blackheads', 'freedom-monument', 'nativity-riga', 'st-peters-riga', 'riga-dom', 'gravensteen', 'belfort-ghent', 'st-nicholas-ghent', 'st-bavo', 'torre-del-mangia', 'duomo-siena', 'alcazaba', 'carlos-v', 'alhambra', 'place-massena', 'negresco', 'st-nicholas-nice', 'mole', 'palazzo-madama', 'gran-madre', 'superga', 'alexander-nevsky', 'strasbourg-cathedral', 'strasbourg-tower', 'barrage-vauban', 'marko-zagreb', 'hnk-zagreb', 'zagreb-cathedral', 'marian-column-zagreb', 'art-pavilion-zagreb', 'bundeshaus', 'zytglogge', 'bern-minster', 'bern-fountain', 'grossmunster', 'fraumunster', 'st-peter-zurich', 'opernhaus-zurich', 'zuraw-gdansk', 'gdansk-town-hall', 'artus-court', 'st-marys-gdansk', 'great-armoury', 'york-minster', 'cliffords-tower', 'bootham-bar', 'micklegate-bar', 'royal-crescent', 'bath-circus', 'bath-abbey', 'pulteney-bridge', 'carcassonne', 'chateau-comtal', 'saint-nazaire-carcassonne', 'stari-most', 'koski-mosque', 'roman-baths', 'vazov-theatre', 'parliament-bucharest', 'athenaeum', 'arcul-de-triumf', 'blue-mosque', 'suleymaniye', 'maidens-tower', 'ortakoy', 'brandenburg-gate', 'budapest-parliament', 'casa-batllo', 'casa-mila', 'charles-bridge-tower', 'columbus-monument', 'florence-baptistery', 'florence-duomo', 'galata-tower', 'giottos-campanile', 'hagia-sophia', 'karlskirche', 'milan-duomo', 'parthenon', 'erechtheion', 'propylaea', 'odeon', 'dionysus', 'prague-clock', 'puerta-de-alcala', 'cibeles', 'reichstag', 'rijksmuseum', 'rua-augusta-arch', 'sagrada-familia', 'san-marco-campanile', 'stephansdom', 'torre-glories', 'tyn-church', 'westerkerk',
+	'arc-de-triomf', 'almudena', 'las-ventas', 'atocha', 'barcelona-cathedral', 'palau-nacional', 'quatre-columnes', 'font-magica', 'torre-veneciana', 'berlin-tv-tower', 'berliner-dom', 'franzosischer-dom', 'deutscher-dom', 'konzerthaus', 'charlottenburg', 'buda-castle', 'heroes-square', 'mucsarnok', 'szepmuveszeti', 'blackheads', 'freedom-monument', 'nativity-riga', 'st-peters-riga', 'riga-dom', 'gravensteen', 'belfort-ghent', 'st-nicholas-ghent', 'st-bavo', 'torre-del-mangia', 'duomo-siena', 'alcazaba', 'carlos-v', 'alhambra', 'place-massena', 'negresco', 'st-nicholas-nice', 'mole', 'palazzo-madama', 'gran-madre', 'superga', 'alexander-nevsky', 'strasbourg-cathedral', 'strasbourg-tower', 'barrage-vauban', 'marko-zagreb', 'hnk-zagreb', 'zagreb-cathedral', 'marian-column-zagreb', 'art-pavilion-zagreb', 'bundeshaus', 'zytglogge', 'bern-minster', 'bern-fountain', 'grossmunster', 'fraumunster', 'st-peter-zurich', 'opernhaus-zurich', 'zuraw-gdansk', 'gdansk-town-hall', 'artus-court', 'st-marys-gdansk', 'great-armoury', 'york-minster', 'cliffords-tower', 'bootham-bar', 'micklegate-bar', 'royal-crescent', 'bath-circus', 'bath-abbey', 'pulteney-bridge', 'carcassonne', 'chateau-comtal', 'saint-nazaire-carcassonne', 'stari-most', 'koski-mosque', 'palais-des-papes', 'notre-dame-des-doms', 'pont-saint-benezet', 'ploenlein', 'siebersturm', 'kobolzeller-tor', 'markusturm', 'rothenburg-rathaus', 'st-jakob', 'rodertor', 'weisser-turm', 'roman-baths', 'vazov-theatre', 'parliament-bucharest', 'athenaeum', 'arcul-de-triumf', 'blue-mosque', 'suleymaniye', 'maidens-tower', 'ortakoy', 'brandenburg-gate', 'budapest-parliament', 'casa-batllo', 'casa-mila', 'charles-bridge-tower', 'columbus-monument', 'florence-baptistery', 'florence-duomo', 'galata-tower', 'giottos-campanile', 'hagia-sophia', 'karlskirche', 'milan-duomo', 'parthenon', 'erechtheion', 'propylaea', 'odeon', 'dionysus', 'prague-clock', 'puerta-de-alcala', 'cibeles', 'reichstag', 'rijksmuseum', 'rua-augusta-arch', 'sagrada-familia', 'san-marco-campanile', 'stephansdom', 'torre-glories', 'tyn-church', 'westerkerk',
 	// Rio's, Toronto's, Mexico City's and Buenos Aires's (scripts/blender/rio.py, toronto.py, mexico.py, buenos-aires.py).
 	'arcos-da-lapa', 'biblioteca-nacional', 'candelaria', 'catedral-rio', 'central-do-brasil', 'copacabana-palace', 'ilha-fiscal', 'mac-niteroi', 'maracana', 'museu-do-amanha', 'petrobras', 'posto', 'rio-star', 'sambadromo', 'sambadromo-praca', 'sambadromo-setor', 'sugarloaf-cable', 'theatro-municipal',
 	'casa-loma', 'gooderham-building', 'ocad', 'old-city-hall', 'ontario-legislature', 'princes-gates', 'roy-thomson-hall', 'royal-ontario-museum', 'royal-york', 'st-james-cathedral', 'st-lawrence-market', 'toronto-arena', 'toronto-city-hall', 'toronto-stadium', 'union-station',
@@ -166,6 +168,17 @@ export function buildLandmarks( city, models, { at } ) {
 		const solid = new Solid();
 		for ( const span of city.spans ) riverWorks( span, solid, city.region );
 		const mesh = solid.mesh( new MeshLambertMaterial( { vertexColors: true } ), 'river-bridges' );
+		mesh.castShadow = mesh.receiveShadow = true;
+		group.add( mesh );
+
+	}
+
+	// (An old town's walls, city-walls.js.)
+	if ( city.ramparts?.length ) {
+
+		const solid = new Solid(), look = REGIONS[ city.region ]?.ramparts;
+		for ( const wall of city.ramparts ) wallWorks( wall, solid, at, look );
+		const mesh = solid.mesh( lay( Object.assign( new MeshLambertMaterial( { vertexColors: true } ), { name: 'rampart' } ) ), 'city-walls' );
 		mesh.castShadow = mesh.receiveShadow = true;
 		group.add( mesh );
 
