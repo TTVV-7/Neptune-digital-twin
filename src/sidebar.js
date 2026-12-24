@@ -16,6 +16,7 @@ import {
 } from 'three';
 import { itemConfig } from './library.js';
 import { setUpLibraryNav } from './library-nav.js';
+import { TOOL_KEYWORDS } from './tool-keywords.js';
 import { buildProcedural } from './procedural.js';
 import { enuToLocal, localToEnu } from './geo.js';
 import { parseTyped } from './lift.js';
@@ -334,6 +335,8 @@ export function createSidebar( { library, models, layout, scene, camera, canvas,
 	const toolCards = document.createElement( 'div' );
 	toolCards.className = 'tools';
 	list.append( toolsHeading, toolCards );
+	const toolList = []; // [ { card, item } ], as the library's `cards`, for its search
+	let libraryNav = null;
 
 	// A tool card. spec:
 	//   name, hint (shown under the name), title (tooltip), icon (SVG markup, 64 x 64 viewBox)
@@ -366,6 +369,9 @@ export function createSidebar( { library, models, layout, scene, camera, canvas,
 		// A line tool (a trench) clicks its points as a row's line is clicked.
 		card.addEventListener( 'click', () => tool.mode === 'line' ? startLine( tool ) : startDrawing( tool ) );
 		toolCards.append( card );
+		toolList.push( { card, item: { name: spec.name, category: 'Tools', keywords: TOOL_KEYWORDS[ spec.name ] } } );
+		// Most tools are added once the library is up: one added while it's being searched is too.
+		libraryNav?.filter();
 		return tool;
 
 	}
@@ -538,7 +544,7 @@ export function createSidebar( { library, models, layout, scene, camera, canvas,
 
 	// Links to each section under the search, which with it filter the cards, and the handle that
 	// widens the sidebar (library-nav.js).
-	setUpLibraryNav( { root, list, search, cards, toolCards } );
+	libraryNav = setUpLibraryNav( { root, list, search, cards, tools: toolList, toolCards } );
 
 	const hint = document.getElementById( 'hint' );
 	const walkHint = hint.innerHTML;

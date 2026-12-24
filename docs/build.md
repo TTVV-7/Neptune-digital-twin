@@ -243,7 +243,9 @@ class of street. [vancouver.md](vancouver.md) and [surrey.md](surrey.md) have al
 
 - **Section links** under the Library's search (`src/library-nav.js`): All, Tools, Sets, then each
   category, in two rows with **More** for the rest. A link shows just that section; clicking it
-  again (or All) shows them all. The search narrows whichever section is showing.
+  again (or All) shows them all. The search narrows whichever section is showing,
+  the tools too: by name, or by what else a tool is called (`src/tool-keywords.js`: "backfill" finds
+  Fill in, "pline" finds Polyline). A new tool gets a line there.
 - **A wider library:** drag the handle on its right edge (or focus it and use ← →, Shift for big
   steps; double-click for the usual 300 px). Wider shows more cards across. The width is remembered
   in this browser (`neptune-twin.library-width`).
