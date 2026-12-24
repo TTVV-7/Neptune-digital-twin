@@ -632,6 +632,10 @@ for ( const [ name, like, own ] of [
 		paint: { ...REGIONS.med.paint, eixample: [ '#e9dcc0', '#c9d3d6', '#8fa9bd', '#e0b45e', '#c9785a', '#d9e0d6', '#9fb39a', '#e9c9a0', '#b9554a', '#f0ebe0', '#a9bccb', '#d99a6a' ] } } ],
 	// Seville: white and ochre walls, iron grilles, the river between low walls.
 	// Granada: the Albaicín's low white houses up their hill, cream and ochre in the town below, shutters and iron balconies, tile roofs.
+	// Segovia: ochre and rose plaster in scratched patterns, iron balconies, old tiles, on a rock behind its walls.
+	[ 'segovia', 'iberia', { ramparts: { high: 8, stone: 0xc2a67c, stout: true }, even: 40, lows: 0.4, typical: 11.5, houses: 9, low: [ 'eixample', 'shuttered', 'eixample', 'shuttered' ], mid: [ 'eixample', 'eixample', 'shuttered' ], shop: [ 'eixample', 'shuttered' ], roof: { house: [ 10, 'hipped', 0.4, [ ...CLAY_OLD, '#a5836a', '#b08a6c' ] ], low: [ 9, 'skirt', 0.38, [ ...CLAY_OLD, '#a5836a' ] ], mid: [ 8, 'skirt', 0.36, [ ...CLAY_OLD, '#a5836a' ] ] }, paint: { ...REGIONS.iberia.paint, eixample: [ '#e3c79a', '#d9b27c', '#e8d6b4', '#cfa67c', '#dcb994', '#d3bd96', '#c98f68', '#e6cba6', '#d6a886' ], shuttered: [ '#e2c190', '#d7a878', '#ead9ba', '#cf9a72', '#e0c9a2', '#dcb488' ] }, accents: [ '#4a3a2c', '#5b4436', '#3a3f3c', '#6f5a42', '#54463a' ] } ],
+	// Toledo: rough brown stone in boxes of brick, ochre and rust plaster, few windows, small balconies, old tiles, over the Tagus's gorge.
+	[ 'toledo', 'iberia', { ramparts: { high: 9, stone: 0xa58a68, stout: true }, crag: 0.5, typical: 9.5, houses: 8, low: [ 'shuttered', 'eixample', 'shuttered', 'shuttered' ], mid: [ 'eixample', 'shuttered', 'eixample' ], shop: [ 'eixample', 'shuttered' ], roof: { house: [ 10, 'hipped', 0.36, [ ...CLAY_OLD, '#a5836a', '#b39178' ] ], low: [ 10, 'skirt', 0.34, [ ...CLAY_OLD, '#a5836a', '#b39178' ] ], mid: [ 9, 'skirt', 0.32, [ ...CLAY_OLD, '#a5836a' ] ] }, paint: { ...REGIONS.iberia.paint, eixample: [ '#d9b58a', '#cf9d6c', '#e2cba4', '#c08a5e', '#d8a878', '#cbb08c', '#b98056', '#e6d6b8', '#c79a74' ], shuttered: [ '#c9a27a', '#b88c66', '#d9c09a', '#c4875a', '#e4d4b6', '#b4906e', '#cfae86' ] }, accents: [ '#4a3a2c', '#5b4436', '#3a3a38', '#6f5a42', '#4f4238' ] } ],
 	[ 'granada', 'iberia', { ramparts: { high: 6.5, stone: 0xb08763 }, even: 60, typical: 9, low: [ 'shuttered', 'eixample', 'shuttered', 'shuttered', 'eixample' ], shop: [ 'eixample', 'shuttered' ], paint: { ...REGIONS.iberia.paint, eixample: [ '#f6f2ea', '#f1e8d8', '#f4efe6', '#ead3a6', '#f6f3ec', '#efe4cf', '#e6c793' ], shuttered: [ '#f7f4ee', '#f5f1ea', '#f8f5f0', '#f2eadc', '#f6f2ea', '#eed9b2' ] } } ],
 	[ 'seville', 'iberia', { bank: 5, even: 60, clearance: 8, typical: 12, low: [ 'eixample', 'shuttered', 'eixample', 'shuttered', 'eixample' ], shop: [ 'eixample', 'shuttered' ], paint: { ...REGIONS.iberia.paint, eixample: [ '#f4efe4', '#efe6d2', '#e9c987', '#f2ede2', '#e0b064', '#f4f0e8', '#d9a06a', '#efe2c4', '#e9d5a6' ], shuttered: [ '#f4f0e8', '#f1e9da', '#e6bf74', '#f4efe4', '#e9d3a2' ] } } ],
 	// Valencia: five and six floors with iron balconies in cream, ochre and rose, plain brick and white slabs round them.
@@ -698,6 +702,10 @@ for ( const [ name, like, own ] of [
 	[ 'lyon', 'riviera', { bank: 5, even: 60, lows: 0.6, clearance: 5.5, typical: 18, houses: 14, terraces: false, low: [ 'shuttered', 'stucco_apartments', 'roma_grand', 'shuttered', 'haussmann', 'shuttered' ], mid: [ 'haussmann', 'shuttered', 'stucco_apartments', 'roma_grand', 'haussmann' ], shop: [ 'shuttered', 'stucco_apartments', 'haussmann' ], house: [ 'shuttered', 'stucco_apartments' ], brick: [ 'shuttered' ],
 		paint: { ...REGIONS.riviera.paint, shuttered: [ '#ecdcb9', '#e3bd8f', '#d99f7e', '#f0e4cb', '#e6c9a0', '#d8ab8c', '#e9d3ae', '#cf9674', '#efe0c4' ], stucco_apartments: [ '#efe3cb', '#e4cba4', '#ddb294', '#ead9b8', '#e8c79c' ], roma_grand: [ '#eadabb', '#e1bf95', '#d9a784', '#eee2ca' ], haussmann: [ '#e6dac2', '#ddcdaf', '#ebe1cd', '#d9c8a9' ] },
 		accents: [ '#8d9a94', '#a9aca3', '#6f7f7a', '#7b6a58', '#8a9aa3', '#a88a6c', '#5f6f6a' ] } ],
+	// Heidelberg: plaster in cream, ochre and rose with red sandstone round the windows, shutters, steep roofs of old red tile and slate, a few timbered; the Neckar's low quays.
+	[ 'heidelberg', 'strasbourg', { bank: 2.2, even: 40, typical: 13, houses: 10, low: [ 'shuttered', 'wien', 'shuttered', 'stucco_apartments', 'shuttered', 'wien', 'fachwerk' ], mid: [ 'wien', 'shuttered', 'stucco_apartments', 'wien' ], shop: [ 'shuttered', 'wien', 'stucco_apartments' ], house: [ 'shuttered', 'house_stucco', 'shuttered' ], fronts: [ 'wien', 'shuttered' ],
+		roof: { house: [ 10, 'gabled', 1, [ '#8a4f3c', '#9a5a44', '#7c4636', '#a0614a' ] ], low: [ 10, 'skirt', 1.1, [ '#8a4f3c', '#9a5a44', '#7c4636', '#a0614a', '#4a4e55' ] ], mid: [ 8, 'skirt', 1, [ '#8a4f3c', '#7c4636', ...SLATE ] ] },
+		paint: { ...REGIONS.central.paint, fachwerk: [ '#f4efe4', '#f1e8d2', '#ecd9a8', '#e8c6a0' ], shuttered: [ '#efe3c8', '#e6cf9f', '#dcb894', '#f1eadb', '#d9a58a', '#e9d8b4', '#c9a07e', '#e3dccd', '#b85a44', '#dfc6a8' ], wien: [ '#ecdcb8', '#e2c08e', '#d8a78c', '#efe8da', '#cf9478', '#e5d3b0', '#d5c9b5' ] }, accents: [ '#4c6350', '#6f7f88', '#8a4a3a', '#5a6b5c', '#7b8a80', '#a65a48' ] } ],
 	[ 'colmar', 'rothenburg', { ramparts: undefined, canals: true, bank: 2.2, even: 40, typical: 12, houses: 11, house: [ 'fachwerk', 'shuttered', 'fachwerk' ], low: [ 'fachwerk', 'fachwerk', 'shuttered', 'fachwerk', 'shuttered' ], shop: [ 'fachwerk', 'fachwerk', 'shuttered' ], mid: [ 'fachwerk', 'shuttered', 'wien' ],
 		paint: { ...REGIONS.central.paint, fachwerk: [ '#f1c55a', '#e8a94a', '#7fb0a8', '#e39a84', '#f3e6c4', '#6f9dba', '#d9775c', '#f4d98c', '#b9cf9c', '#efe4d2', '#e9b878', '#cf8f8f' ], shuttered: [ '#f0d08a', '#e7b48a', '#e9a694', '#c9d8cf', '#f3e8d0', '#9fbfc9', '#efc46e', '#d98f78' ], wien: [ '#efe0c0', '#e6c594', '#dcae94', '#e9d8ae' ] } } ],
 	[ 'siena', 'italy', { ramparts: { high: 8, stone: 0xa86a50 }, even: 60, typical: 15, low: [ 'roma', 'roma_grand', 'roma', 'roma', 'roma_grand' ], mid: [ 'roma_grand', 'roma', 'roma_grand' ], brick: [ 'roma', 'roma_grand' ], shop: [ 'roma', 'roma_grand' ], accents: [ '#4f6048', '#5a4638', '#59694f', '#4c5f50', '#6b5040' ],
@@ -815,7 +823,7 @@ const CITIES = [
 	[ 'krakow', [ [ 50.06, 19.94, 7 ] ] ],
 	[ 'warsaw', [ [ 52.235, 21.01, 9 ] ] ],
 	[ 'porto', [ [ 41.147, - 8.615, 6 ] ] ],
-	[ 'granada', [ [ 37.177, - 3.595, 6 ] ] ],
+	[ 'granada', [ [ 37.177, - 3.595, 6 ] ] ], [ 'segovia', [ [ 40.9490, - 4.1200, 5 ] ] ], [ 'toledo', [ [ 39.8590, - 4.0240, 5 ] ] ],
 	[ 'seville', [ [ 37.385, - 5.99, 7 ] ] ],
 	[ 'valencia', [ [ 39.468, - 0.37, 7 ] ] ],
 	[ 'liverpool', [ [ 53.405, - 2.98, 7 ] ] ],
@@ -842,7 +850,7 @@ const CITIES = [
 	[ 'dresden', [ [ 51.052, 13.74, 8 ] ] ],
 	[ 'tallinn', [ [ 59.4375, 24.745, 5 ] ] ],
 	[ 'riga', [ [ 56.9500, 24.1100, 8 ] ] ],
-	[ 'strasbourg', [ [ 48.5820, 7.7480, 6 ] ] ],
+	[ 'strasbourg', [ [ 48.5820, 7.7480, 6 ] ] ], [ 'heidelberg', [ [ 49.4110, 8.7050, 6 ] ] ],
 	[ 'colmar', [ [ 48.0765, 7.3580, 4 ] ] ], [ 'hallstatt', [ [ 47.5626, 13.6493, 4 ] ] ], [ 'lyon', [ [ 45.7600, 4.8350, 9 ] ] ], [ 'marseille', [ [ 43.2960, 5.3850, 9 ] ] ],
 	[ 'frankfurt', [ [ 50.1120, 8.6720, 8 ] ] ],
 	[ 'helsinki', [ [ 60.172, 24.94, 8 ] ] ],
@@ -1096,7 +1104,7 @@ export function pullIn( ring, by ) {
 }
 
 // Europe's own, whose cars and roofs aren't America's (models.js, traffic.js, rooftops.js).
-const EUROPE = /^(paris|france|london|britain|northsea|central|alps|nordic|east|med|rome|aegean|iberia|italy|milan|turkey|riviera|amsterdam|prague|budapest|vienna|berlin|florence|venice|cologne|munich|hamburg|brussels|copenhagen|stockholm|edinburgh|dublin|krakow|warsaw|porto|seville|pisa|verona|bologna|naples|dresden|tallinn|riga|strasbourg|colmar|hallstatt|lyon|marseille|siena|turin|bucharest|sofia|zagreb|bern|zurich|geneva|rotterdam|amalfi|gdansk|york|bath|carcassonne|avignon|rothenburg|valletta|mostar|granada|frankfurt|helsinki|oslo|reykjavik|valencia|oxford|liverpool|salzburg|lucerne|flanders|antwerp|dalmatia|cyclades|moscow|petersburg)$/;
+const EUROPE = /^(paris|france|london|britain|northsea|central|alps|nordic|east|med|rome|aegean|iberia|italy|milan|turkey|riviera|amsterdam|prague|budapest|vienna|berlin|florence|venice|cologne|munich|hamburg|brussels|copenhagen|stockholm|edinburgh|dublin|krakow|warsaw|porto|seville|pisa|verona|bologna|naples|dresden|tallinn|riga|strasbourg|colmar|hallstatt|lyon|marseille|siena|turin|bucharest|sofia|zagreb|bern|zurich|geneva|rotterdam|amalfi|gdansk|york|bath|carcassonne|avignon|rothenburg|valletta|mostar|granada|segovia|toledo|heidelberg|frankfurt|helsinki|oslo|reykjavik|valencia|oxford|liverpool|salzburg|lucerne|flanders|antwerp|dalmatia|cyclades|moscow|petersburg)$/;
 // Where nobody drives: no traffic, nothing parked, no meters or bollards.
 export const carless = region => !! REGIONS[ region ]?.carless;
 /** One of India's: the country's own look, or one of its cities'. */
