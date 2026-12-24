@@ -17,7 +17,7 @@ import { buildingTest, districtParts } from './district.js';
 import { elevatedParts, planElevated } from './elevated.js';
 import { overParts, planOver, trackTest } from './rail-bridge-parts.js';
 import { buildGardens } from './gardens.js';
-import { skyFolk, skyPlants } from './sky-parks.js';
+import { parkLamps, skyFolk, skyPlants } from './sky-parks.js';
 import { buildModels } from './models.js';
 import { KERBS, hasThings } from './new-york-plan.js';
 import { kerbParts } from './new-york-kerb.js';
@@ -135,7 +135,7 @@ export async function plantSquare( square, { kinds, look, wild, trees = true, sh
 	if ( airport ) settle( airport.group, parent, shadows );
 	if ( ! await pause() ) { airport?.dispose(); return null; }
 	return {
-		work, smash, yards, props, signals, elevated, overpasses, airport, took, lamps: [ ...props.lamps, ...bridges.lamps, ...airport?.lamps ?? [], ...squareLights( city.landmarks, at ) ],
+		work, smash, yards, props, signals, elevated, overpasses, airport, took, lamps: [ ...props.lamps, ...bridges.lamps, ...airport?.lamps ?? [], ...squareLights( city.landmarks, at ), ...parkLamps( city.skyparks, city.size[ 0 ] / 2 ) ],
 		dispose() { smash.dispose(); props.dispose(); airport?.dispose(); },
 	};
 

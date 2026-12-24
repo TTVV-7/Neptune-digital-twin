@@ -8,6 +8,7 @@ const R = 6371008.8, RAD = Math.PI / 180;
 export const FAMOUS_VIEWS = [
 	{ id: 'dumbo', names: [ 'dumbo', 'washington street' ], round: [ [ 40.7033, - 73.9885 ] ], start: [ 40.70296, - 73.989595 ], toward: [ 40.703859, - 73.989535 ] },
 	{ id: 'brooklyn', names: [ 'brooklyn' ], round: [ [ 40.6782, - 73.9442 ], [ 40.6526, - 73.9497 ] ], start: [ 40.70296, - 73.989595 ], toward: [ 40.703859, - 73.989535 ] },
+	{ id: 'brooklyn-heights', names: [ 'brooklyn heights', 'brooklyn heights promenade', 'the brooklyn heights promenade', 'brooklyn promenade' ], round: [ [ 40.6961, - 73.995 ], [ 40.6969, - 73.9976 ] ], start: [ 40.696138, - 73.997919 ], toward: [ 40.698348, - 73.999961 ] },
 	{ id: 'little-italy', names: [ 'little italy' ], round: [ [ 40.7191, - 73.9973 ] ], start: [ 40.716912, - 73.998717 ], toward: [ 40.718165, - 73.997936 ] },
 	{ id: 'chinatown', names: [ 'chinatown', 'chinatown manhattan', 'manhattan chinatown' ], round: [ [ 40.7158, - 73.997 ] ], start: [ 40.716935, - 73.997698 ], toward: [ 40.715631, - 73.998494 ] },
 	{ id: 'koreatown', names: [ 'koreatown', 'k-town', 'korea town' ], round: [ [ 40.7477, - 73.987 ] ], start: [ 40.748036, - 73.987583 ], toward: [ 40.747257, - 73.985741 ] },

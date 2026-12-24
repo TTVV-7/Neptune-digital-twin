@@ -1,7 +1,7 @@
 import { CLEAR, deckHeights, dense } from './decks.js';
 import { OWN_BRIDGES, layBridge, layWay, walksOn } from './own-bridges.js';
 import { VIADUCTS, layViaduct, raiseViaduct } from './viaducts.js';
-import { SKY_PARKS, clearWay, layPark, onPark, openGround, parkRecord } from './sky-parks.js';
+import { SKY_PARKS, banked, clearWay, layPark, onPark, openGround, parkRecord, passUnder } from './sky-parks.js';
 import { isCableway, planCableways } from './cableways.js';
 import { isFerry, planFerries } from './ferries.js';
 import { joinTracks } from './coasters.js';
@@ -1827,6 +1827,7 @@ export async function buildPlace( { lat, lon, half: asked, name = 'Somewhere', f
 			for ( const h of heights ) low = Math.min( low, h );
 			if ( low > 2 ) for ( let i = 0; i < heights.length; i ++ ) heights[ i ] -= low - 2;
 
+	for ( const park of parks ) if ( park.lines.some( ( { line } ) => line.terrace ) ) for ( let i = 0; i < heights.length; i ++ ) if ( kinds[ i ] !== SEA ) heights[ i ] = banked( park, i % columns * spacing - half, half - Math.floor( i / columns ) * spacing, heights[ i ] );
 		}
 
 	}
@@ -2518,7 +2519,9 @@ export async function buildPlace( { lat, lon, half: asked, name = 'Somewhere', f
 		const ground = ( x, y ) => Math.max( 0, heights[ Math.min( rows - 1, Math.max( 0, Math.round( ( half - y ) / spacing ) ) ) * columns + Math.min( columns - 1, Math.max( 0, Math.round( ( x + half ) / spacing ) ) ) ] );
 		const runs = parks.flatMap( ( { entry } ) => {
 
-			const park = layPark( entry, project, ground ), standing = buildings.filter( b => ! notHere.has( b ) ), { gone: through, made } = clearWay( park, standing, ground );
+			const park = layPark( entry, project, ground );
+			passUnder( park, roads );
+			const standing = buildings.filter( b => ! notHere.has( b ) ), { gone: through, made } = clearWay( park, standing, ground );
 			for ( const building of through ) notHere.add( building );
 			buildings.push( ...made );
 			return parkRecord( park, half, openGround( park, roads, buildings.filter( b => ! notHere.has( b ) ) ), ground ) ?? [];

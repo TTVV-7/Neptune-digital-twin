@@ -7,6 +7,9 @@
 // right of its middle the walk runs, all in dm (from the map's outline of the park, © OpenStreetMap contributors); `level`: how high
 // its walk is over the sea at some places along it ( d, m ); `zones`: what it's like as far as so many metres along; `stairs`: where
 // one goes down, which side of it and which way; `slots`: where a building it runs through stands either side with nothing over it; `stop`: nobody stands about past there.
+// `terrace`: one that's no viaduct but a walk over a highway, with gardens behind it (terrace.js).
+import { bankUp, gardenAt, gateAt, lampsOf, LAMP, sinkDecks, treesOf } from './terrace.js';
+
 const R = 6371008.8, DEGREE = Math.PI / 180;
 export const STEP = 3;	// m between its points
 
@@ -26,6 +29,17 @@ export const SKY_PARKS = [ {
 		spine: [ 2356, 6726, 75, - 3, 2399, 6697, 89, - 1, 2439, 6664, 89, 4, 2513, 6586, 120, 17, 2554, 6551, 120, 9, 2604, 6543, 120, - 10, 2663, 6557, 50, - 25, 2716, 6551, 50, - 30, 2801, 6488, 50, - 36, 2846, 6461, 78, - 39, 2889, 6431, 78, - 39, 2935, 6406, 50, - 35, 2987, 6394, 48, - 30, 3036, 6375, 48, - 28, 3173, 6297, 49, - 30, 3216, 6267, 49, - 35, 3255, 6233, 68, - 41, 3341, 6174, 80, - 47, 3378, 6138, 81, - 47, 3434, 6054, 106, - 47, 3456, 6008, 106, - 47, 3512, 5926, 115, - 47, 3537, 5884, 132, - 47, 3565, 5847, 132, - 47, 3608, 5825, 132, - 47, 3667, 5828, 132, - 47 ],
 		level: [ [ 0, 13.1 ], [ 170, 13.1 ] ],
 		zones: [ [ 34, 'plaza' ], [ 128, 'wood' ], [ 170, 'plaza' ] ],
+	} ],
+}, {
+	id: 'brooklyn-promenade', name: /^(the )?(brooklyn heights )?(promenade|esplanade)$/i, from: [ 40.6965, - 73.9976 ],
+	lines: [ {
+		// From Remsen Street to Cranberry Street, over the expressway, and round to the street at its end: photos all along it. Its
+		// height is what's left over the street and the highway's two decks beneath it.
+		spine: [ - 940, - 2288, 55, 0, - 893, - 2156, 55, 0, - 785, - 1844, 55, 0, - 653, - 1466, 55, 0, - 521, - 1088, 55, 0, - 400, - 739, 55, 0, - 253, - 335, 55, 0, - 117, 41, 55, 0, 83, 607, 55, 0, 286, 1172, 55, 0,
+			554, 1925, 55, 0, 792, 2584, 55, 0, 994, 3149, 55, 0, 1071, 3355, 55, 0, 1137, 3480, 55, 0, 1230, 3564, 52, 0, 1348, 3596, 48, 0, 1458, 3579, 45, 0, 1581, 3535, 42, 0 ],
+		level: [ [ 0, 17.6 ], [ 87, 18.1 ], [ 247, 18.7 ], [ 367, 21.2 ], [ 599, 21.3 ], [ 640, 21.15 ], [ 662, 21.05 ] ],
+		zones: [ [ 700, 'terrace' ] ], stop: 640,
+		terrace: { until: 599, gates: [ [ 14, 5 ], [ 87, 8 ], [ 164, 4 ], [ 243, 4.5 ], [ 479, 4 ], [ 556, 4 ] ] },
 	} ],
 } ];
 
@@ -260,6 +274,7 @@ export { hash as chance };
 // many metres, on each side ), and what's planted.
 export const PLANK = 0.3;
 export const ZONES = {
+	terrace: { fill: [ 0.3, 0.3 ], trees: 0, green: [ 0x5f6d40, 0x6f7a45 ], plants: 0 },
 	plaza: { fill: [ 1.3, 1.3 ], trees: 0, green: [ 0x6f7a45, 0x7d8450 ], plants: 2 },
 	hall: { fill: [ 0.75, 0.75 ], trees: 0, green: [ 0x6d6a62, 0x6d6a62 ], plants: 0 },
 	steps: { fill: [ 1.6, 0.9 ], trees: 0, green: [ 0x6f7a45, 0x7d8450 ], plants: 2 },
@@ -329,10 +344,12 @@ export function parkRecord( park, half, free = () => true, ground = () => 0 ) {
 		if ( ! mine.length ) return;
 		const at = d => { const i = Math.min( last - 1, Math.max( 0, Math.floor( d / step ) ) ), t = d / step - i, a = points[ i ], b = points[ i + 1 ]; return Object.fromEntries( [ 'e', 'n', 'ue', 'un', 'half', 'h' ].map( key => [ key, a[ key ] + ( b[ key ] - a[ key ] ) * t ] ) ); };
 		const own = d => mine.find( r => d >= r.from && d < r.from + ( r.points.length / 5 - 1 ) * step );
-		const EVERY = 12;
+		// (One on a highway's wall has no columns, but gardens: the trees that have room in them.)
+		if ( line.terrace ) for ( const run of mine ) run.trees = treesOf( line, long, ( d, s ) => own( d ) === run && free( ...spot( at( d ), s ), 1.6 ) );
+		const EVERY = line.terrace ? Infinity : 12;
 		// Its columns, in pairs about 12 m apart: each as near to its turn as both can stand, one of them in under it if it must be.
 		let before = - 9;
-		for ( let k = 0; k * EVERY < long; k ++ ) for ( const off of [ 0, 1, - 1, 2, - 2, 3, - 3, 4, - 4, 5, - 5, 6 ] ) {
+		for ( let k = 0; EVERY < long && k * EVERY < long; k ++ ) for ( const off of [ 0, 1, - 1, 2, - 2, 3, - 3, 4, - 4, 5, - 5, 6 ] ) {
 
 			const d = k * EVERY + 3 + off;
 			if ( d < first * step + 1 || d > long - 2 || d - before < 5 || ! own( d ) ) continue;
@@ -404,6 +421,7 @@ export function skyTrees( runs, half ) {
 	for ( const run of runs ?? [] ) {
 
 		const it = stretch( run );
+		for ( const [ d, s, tall, kind ] of run.trees ?? [] ) { const [ e, n ] = it.spot( d, s ); if ( Math.abs( e ) < half && Math.abs( n ) < half ) out.push( [ [ 'zelkova', 'linden', 'oak', 'zelkova', 'plane' ][ kind ], e, it.at( d ).h - 0.1, n, tall ] ); }
 		for ( const side of [ - 1, 1 ] ) for ( let slot = Math.ceil( it.from / 2.2 ); slot * 2.2 < it.to; slot ++ ) {
 
 			const d = slot * 2.2, seed = slot * 2 + ( side > 0 ? 1 : 0 ) + run.of * 7000, { trees } = ZONES[ zoneAt( it.line, d ) ];
@@ -448,6 +466,7 @@ export function skyPlants( runs, half, few = false ) {
 	for ( const run of runs ?? [] ) {
 
 		const it = stretch( run );
+		if ( it.line.terrace ) { hedge( it, half, few, out ); continue; }
 		for ( let slot = Math.ceil( it.from / 3 ); slot * 3 < it.to; slot ++ ) for ( const side of [ - 1, 1 ] ) {
 
 			const d0 = slot * 3, zone = zoneAt( it.line, d0 ), seed = slot * 2 + ( side > 0 ? 1 : 0 ) + run.of * 7000;
@@ -479,6 +498,37 @@ export function skyPlants( runs, half, few = false ) {
 
 }
 
+// What grows behind a terrace's fence: a hedge of all sorts, with flowers before it here and there.
+function hedge( it, half, few, out ) {
+
+	const { line } = it;
+	for ( let slot = Math.ceil( it.from / 1.1 ); slot * 1.1 < it.to; slot ++ ) for ( const [ s0, deep ] of few ? [ [ 6.3, 1 ] ] : [ [ 6.2, 0.7 ], [ 7.4, 1.6 ] ] ) {
+
+		const seed = slot * 2 + s0, d = ( slot + hash( seed, 61 ) * 0.8 ) * 1.1, s = s0 + deep * hash( seed, 62 );
+		if ( hash( seed, 63 ) < 0.18 || gardenAt( line, d ) < s - 5 || gateAt( line, d, 0.5 ) || d >= it.to ) continue;
+		const [ e, n ] = it.spot( d, s ), roll = hash( seed, 64 ), bloom = roll < 0.16 && s0 < 7, kind = bloom ? 'bloom' : roll < 0.3 ? 'tuft' : 'shrub', tones = bloom ? BLOOMS : kind === 'tuft' ? GRASSES : LEAVES, size = 0.8 + 0.7 * hash( seed, 65 );
+		if ( Math.abs( e ) < half && Math.abs( n ) < half ) out.push( [ kind, e, it.at( d ).h - 0.06, n, hash( seed, 66 ) * 6.28, tones[ Math.floor( hash( seed, 67 ) * tones.length ) ], size, size * ( kind === 'shrub' ? 1.05 : 0.8 ) ] );
+
+	}
+
+}
+
+/** Its lamps, for after dark: [ { e, n, y: the walk there, top: their light } ]. */
+export function parkLamps( runs, half ) {
+
+	return ( runs ?? [] ).flatMap( run => {
+
+		const it = stretch( run );
+		return ( it.line.terrace ? lampsOf( it.line ) : [] ).filter( ( [ d ] ) => d >= it.from && d < it.to ).map( ( [ d, s ] ) => { const [ e, n ] = it.spot( d, s ), y = it.at( d ).h; return { e, n, y, top: y + LAMP, heading: 0, strength: 0.9 }; } ).filter( ( { e, n } ) => Math.abs( e ) < half && Math.abs( n ) < half );
+
+	} );
+
+}
+
+/** The hill behind a terrace banked up to it, and the highway's decks let down under it. */
+export const banked = ( park, e, n, was ) => park.lines.reduce( ( h, line ) => line.line.terrace ? bankUp( line, e, n, h ) : h, was );
+export const passUnder = ( park, roads ) => park.lines.reduce( ( sum, line ) => sum + ( line.line.terrace ? sinkDecks( line, roads ) : 0 ), 0 );
+
 /** Where people stand about on it: [ e, n, heading (rad), how high ], in ones and twos along its walk. */
 export function skyFolk( runs, half ) {
 
@@ -491,7 +541,8 @@ export function skyFolk( runs, half ) {
 			const seed = slot + run.of * 7000, d = slot * 8 + 6 * hash( seed, 201 ), p = it.at( d ), { zone, lo, hi, lift } = across( it.line, d, p.half, p.walk );
 			// (Few out among the rail yards' wild flowers, and none on the way down to the street.)
 			if ( hash( seed, 202 ) < ( zone === 'wild' ? 0.7 : 0.2 ) || d > it.line.stop ) continue;
-			const side = hash( seed, 203 ) < 0.5 ? - 1 : 1, s = p.walk + ( side < 0 ? lo : hi ) * PLANK - side * ( 0.45 + hash( seed, 204 ) * 0.5 ), way = Math.atan2( p.ue, p.un ), pair = hash( seed, 205 ) < 0.45;
+			// (On a terrace they stand at its railing over the river, or about in the middle of the walk.)
+			const side = hash( seed, 203 ) < 0.5 ? - 1 : 1, s = zone === 'terrace' && side > 0 ? 0.4 + 2.4 * hash( seed, 204 ) : p.walk + ( side < 0 ? lo : hi ) * PLANK - side * ( 0.45 + hash( seed, 204 ) * ( zone === 'terrace' ? 0.2 : 0.5 ) ), way = Math.atan2( p.ue, p.un ), pair = hash( seed, 205 ) < 0.45;
 			for ( const k of pair ? [ - 0.42, 0.42 ] : [ 0 ] ) {
 
 				const e = p.e + p.ue * k + p.un * s, n = p.n + p.un * k - p.ue * s;

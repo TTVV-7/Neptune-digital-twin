@@ -28,7 +28,7 @@ import { buildTrains } from './trains.js';
 import { buildMetro } from './metro.js';
 import { buildElevated, elevatedRails, elevatedTrains, planElevated } from './elevated.js';
 import { overParts, overTrains, planOver, trackTest } from './rail-bridge-parts.js';
-import { skyFolk, skyPlants } from './sky-parks.js';
+import { parkLamps, skyFolk, skyPlants } from './sky-parks.js';
 import { shellOf } from './guideway.js';
 import { planPlazas } from './plazas.js';
 import { kerbParts } from './new-york-kerb.js';
@@ -1679,7 +1679,7 @@ async function openCity( id, { hold = false } = {} ) {
 		uncover.opened();
 		pipes.opened();
 		// Its lamps and shopfronts, for after dark.
-		city.lights = cityLights( { lamps: [ ...built.props?.lamps ?? [], ...built.bridges?.lamps ?? [], ...hero?.lamps ?? [], ...built.airport?.lamps ?? [], ...squareLights( data.landmarks, built.heightAt ) ], shops: built.shops?.lights ?? [], at: built.heightAt } );
+		city.lights = cityLights( { lamps: [ ...built.props?.lamps ?? [], ...built.bridges?.lamps ?? [], ...hero?.lamps ?? [], ...built.airport?.lamps ?? [], ...squareLights( data.landmarks, built.heightAt ), ...parkLamps( data.skyparks, data.size[ 0 ] / 2 ) ], shops: built.shops?.lights ?? [], at: built.heightAt } );
 		if ( city.lights.heads ) built.group.add( city.lights.heads );
 		{
 

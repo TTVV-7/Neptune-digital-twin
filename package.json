@@ -146,6 +146,7 @@
     "test:city-elevated": "node --test scripts/test-city-elevated.mjs",
     "test:city-rail-bridges": "node --test scripts/test-city-rail-bridges.mjs",
     "test:city-sky-parks": "node --test scripts/test-city-sky-parks.mjs",
+    "test:city-terrace": "node --test scripts/test-city-terrace.mjs",
     "test:city-park-bridges": "node --test scripts/test-city-park-bridges.mjs",
     "test:city-lanes": "node --test scripts/test-city-lanes.mjs",
     "test:city-strung": "node --test scripts/test-city-strung.mjs",
