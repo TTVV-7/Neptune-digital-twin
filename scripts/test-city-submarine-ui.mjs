@@ -68,7 +68,7 @@ after( async () => {
 
 } );
 
-const shot = async name => SHOTS && page.screenshot( { path: join( SHOTS, `${ PHONE ? 'phone-' : '' }${ name }.png` ) } );
+const shot = async name => SHOTS && page.screenshot( { path: join( SHOTS, `${ PHONE ? 'phone-' : '' }${ name }.png` ), timeout: 240000 } );
 // The game's own seconds gone by (a frame here can take a second or more, and counts for 0.1).
 const pass = seconds => page.evaluate( seconds => new Promise( done => {
 
