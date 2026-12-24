@@ -342,6 +342,10 @@ export const ICON_PLACES = [
 	{ id: 'brandenburg-gate', lat: 52.516275, lon: 13.377703, reach: 17, heading: 83.5, size: [ 13, 34 ], clear: [ - 8, - 18, 8, 18 ], stand: [ 84, 14 ] },
 	{ id: 'berlin-tv-tower', lat: 52.520819, lon: 13.409423, reach: 17, heading: 0, size: [ 34, 34 ], clear: [ - 17, - 17, 17, 17 ], most: 3000, stand: [ 351, - 857 ], open: 12 },
 	{ id: 'reichstag', lat: 52.518595, lon: 13.376101, reach: 69, heading: 0, size: [ 138, 104 ], clear: [ - 60, - 45, 60, 45 ], stand: [ 32, - 112, 0, - 40 ], open: 14 },
+	// (The Gendarmenmarkt: the French dome to the north, the German one to the south, the concert house between them.)
+	{ id: 'franzosischer-dom', lat: 52.514398, lon: 13.392394, far: 700, reach: 26, heading: 85, size: [ 66, 40 ], clear: [ - 53, - 23, 19, 23 ], flat: true, stand: [ 24, 158, 0, 0 ], open: 16 },
+	{ id: 'deutscher-dom', lat: 52.512745, lon: 13.39267, far: 700, reach: 26, heading: 85, size: [ 62, 40 ], clear: [ - 46, - 21, 19, 21 ], flat: true, stand: [ 24, - 158, 0, 0 ], open: 16 },
+	{ id: 'konzerthaus', lat: 52.513584, lon: 13.391816, far: 500, reach: 40, heading: 85, size: [ 74, 80 ], clear: [ - 27, - 40, 33, 40 ], also: [ [ 56, - 32, 80, - 4 ] ], flat: [ - 26, - 40, 62, 40 ], yard: [ 32, - 16, 62, 16 ], stand: [ 98, 6, 20, 0 ], open: 14 },
 	{ id: 'berliner-dom', lat: 52.519099, lon: 13.401084, reach: 44, heading: 60.5, size: [ 75, 88 ], clear: [ - 40, - 45, 40, 45 ], stand: [ 91, - 215 ], open: 14 },
 	// Vienna and Amsterdam (europe_more.py).
 	{ id: 'stephansdom', lat: 48.208463, lon: 16.373191, reach: 55, heading: 35.5, size: [ 72, 110 ], clear: [ - 38, - 56, 38, 56 ], stand: [ - 124, - 101, - 10, - 20 ] },
@@ -397,6 +401,8 @@ export const ICON_PLACES = [
 	{ id: 'salute', lat: 45.4306, lon: 12.3347, far: 220, reach: 34, heading: 0, size: [ 74, 48 ], clear: [ - 42, - 22, 34, 26 ], stand: [ 92, 88, 0, 0 ], low: [ 140, 9 ], open: 14 },
 	{ id: 'ecole-militaire', lat: 48.852576, lon: 2.30337, far: 170, reach: 52, heading: 45, size: [ 102, 28 ], clear: [ - 50, - 13, 50, 118 ], stand: [ 22, - 119, 0, - 8 ], open: 14, flat: true },
 	{ id: 'palacio-real', lat: 40.417834, lon: - 3.714304, far: 260, reach: 150, heading: 4.5, size: [ 268, 166 ], clear: [ - 138, - 83, 138, 83 ], stand: [ - 104, 14, 4, 0 ], flat: true },
+	// (With the Loggia dei Lanzi, the Neptune and the duke on his horse: the square is its own.)
+	{ id: 'palazzo-vecchio', lat: 43.76933, lon: 11.25602, far: 700, reach: 60, heading: 281, size: [ 166, 100 ], clear: [ - 100, - 32, 54, 26 ], flat: [ 4, - 20, 62, 58 ], yard: [ 5, - 20, 50, 46 ], stand: [ 72, 60, 4, 8 ], open: 14 },
 	{ id: 'ponte-vecchio', lat: 43.768049, lon: 11.253169, far: 160, reach: 30, heading: 27.9, size: [ 96, 28 ], clear: [ - 47, - 13, 47, 13 ], stand: [ 46.3, - 128, 16, - 6 ], open: 14, deck: [ 47, 8.9, 13, 7.8, 7.3 ] },
 	{ id: 'oberbaum-bridge', lat: 52.501749, lon: 13.445630, far: 130, reach: 30, heading: 38, size: [ 154, 42 ], clear: [ - 76, - 14, 76, 21 ], stand: [ - 118, 4, 0, 12 ], open: 18, deck: [ 75, 5.6, 20, 3.6, 3.6 ] },
 	{ id: 'magere-brug', lat: 52.363582, lon: 4.902357, far: 90, reach: 16, heading: 72.8, size: [ 78, 8 ], clear: [ - 38, - 5, 38, 5 ], stand: [ - 68, 0 ], open: 10, deck: [ 38, 4.2, 6, 1.8, 1.8 ], way: 4.8 },
@@ -497,7 +503,7 @@ export const ICON_PLACES = [
 	{ id: 'ponte-scaligero', lat: 45.440461, lon: 10.987255, far: 260, reach: 60, heading: 354.4, size: [ 126, 14 ], clear: [ - 62, - 6, 62, 6 ], deck: [ 62, 10.0, 12, 7.4, 6.6 ], way: 6, stand: [ 80, 68, - 10, 0 ], open: 30 },
 	{ id: 'castelvecchio', lat: 45.4398, lon: 10.9878, far: 260, reach: 60, heading: 354.4, size: [ 104, 170 ], clear: [ - 58, - 104, 46, 66 ], flat: true, stand: [ - 92, - 80, - 45, - 14 ], open: 20 },
 	{ id: 'ponte-pietra', lat: 45.447785, lon: 11.000003, far: 240, reach: 50, heading: 45.7, size: [ 106, 14 ], clear: [ - 57, - 5, - 46, 5 ], deck: [ 47.5, 9.4, 12, 6.8, 6.8 ], way: 6, stand: [ 45, 88, - 12, 0 ], open: 24 },
-	{ id: 'torre-lamberti', lat: 45.44297, lon: 10.997725, far: 420, reach: 7, heading: 244.6, size: [ 12, 12 ], clear: [ - 5, - 5, 5, 5 ], summit: true, stand: [ 190, - 26, 0, 0 ], open: 8 },
+	{ id: 'torre-lamberti', lat: 45.44297, lon: 10.997725, far: 420, reach: 7, heading: 244.6, size: [ 12, 12 ], clear: [ - 5, - 5, 5, 5 ], summit: true, stand: [ - 8, - 274, 0, 0 ], open: 8 },
 	{ id: 'portoni-bra', lat: 45.438111, lon: 10.991467, far: 160, reach: 16, heading: 20.2, size: [ 14, 40 ], clear: [ - 6, - 17, 6, 21 ], flat: true, stand: [ 64, 14, 0, 0 ], open: 14 },
 	// (The Asinelli and, beside it, the short one that leans the more: from down the Via Rizzoli.)
 	{ id: 'due-torri', lat: 44.494199, lon: 11.346767, far: 520, reach: 9, heading: 19.9, size: [ 30, 22 ], clear: [ - 10, - 10, 22, 10 ], flat: true, stand: [ - 35, - 205, 3, 0 ], open: 8 },
@@ -528,9 +534,9 @@ export const ICON_PLACES = [
 	{ id: 'messeturm', lat: 50.112376, lon: 8.652718, far: 1600, reach: 20, heading: 35, size: [ 42, 42 ], clear: [ - 21, - 21, 21, 21 ], flat: true, stand: [ 36, - 711, 0, 0 ], open: 6 },
 	{ id: 'main-tower', lat: 50.112521, lon: 8.67219, far: 1400, reach: 20, heading: 0, size: [ 50, 40 ], clear: [ - 12, - 8, 4, 8 ], flat: true, stand: [ - 306, - 546, 0, 0 ], open: 6 },
 	// (Monaco: the palace on its rock, the museum at the cliff's edge whose other face goes on down it, the cathedral between them.)
-	{ id: 'monaco-palace', lat: 43.73125, lon: 7.42055, far: 600, reach: 60, heading: 135, size: [ 104, 108 ], clear: [ - 90, - 36, 17, 76 ], flat: [ - 20, - 32, 64, 42 ], summit: 0.1, stand: [ 60, 8, 14, 2 ], open: 40 },
-	{ id: 'oceano-monaco', lat: 43.7307, lon: 7.4255, far: 600, reach: 40, heading: 322, size: [ 36, 104 ], clear: [ - 16, - 54, 18, 52 ], flat: [ - 3, - 53, 30, 52 ], summit: 0.1, stand: [ 26, - 46, 12, 0 ], open: 20 },
-	{ id: 'cathedral-monaco', lat: 43.730345, lon: 7.42267, far: 400, reach: 40, heading: 183.5, size: [ 78, 44 ], clear: [ - 40, - 23, 40, 21 ], flat: [ - 42, - 20, 72, 21 ], stand: [ 67, 5, 36, 0 ], open: 14 },
+	{ id: 'monaco-palace', lat: 43.73125, lon: 7.42055, far: 600, reach: 60, heading: 135, size: [ 104, 108 ], clear: [ - 90, - 36, 17, 76 ], flat: [ - 20, - 32, 64, 42 ], yard: [ 18, - 50, 66, 44 ], summit: 0.1, stand: [ 60, 8, 14, 2 ], open: 40 },
+	{ id: 'oceano-monaco', lat: 43.7307, lon: 7.4255, far: 600, reach: 40, heading: 322, size: [ 36, 104 ], clear: [ - 16, - 54, 18, 52 ], flat: [ - 3, - 53, 30, 52 ], summit: 0.1, stand: [ 30, - 40, - 6, 0 ], open: 20 },
+	{ id: 'cathedral-monaco', lat: 43.730345, lon: 7.42267, far: 400, reach: 40, heading: 183.5, size: [ 78, 44 ], clear: [ - 40, - 23, 40, 21 ], flat: [ - 42, - 20, 72, 21 ], stand: [ 80, - 38, 32, 0 ], open: 14 },
 	{ id: 'bruges-belfry', lat: 51.207967, lon: 3.225075, far: 320, reach: 45, heading: 324.75, size: [ 87, 44 ], clear: [ - 43, - 21, 43, 21 ], stand: [ 100, 8, 34, 0 ] },
 	// (The Historium beside the court, and its tower.)
 	{ id: 'bruges-court', lat: 51.208928, lon: 3.225257, far: 200, reach: 40, heading: 256.25, size: [ 42, 72 ], clear: [ - 20, - 20, 21, 21 ], also: [ [ - 13, 23, 20, 49 ] ], stand: [ 66, 14, 18, 18 ] },
