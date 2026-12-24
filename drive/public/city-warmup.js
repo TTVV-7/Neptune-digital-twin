@@ -12,8 +12,8 @@
 // The page talks to it with messages: { canvas, width, height, ratio, top, bests, city, mode }, { size },
 // { tap: [ x, y ], at }, { progress, label }, { ready }, { boards }, { beat }, { stop }. It answers
 // { best, game } when the record is beaten, { run: { game, score, seconds } } as a run gets past the
-// best of this page, { alive: { game, score } } at each thing done right, { over: { game, score } }
-// when a run ends and { game } when another game's picked.
+// best of this page, { alive: { game, score } } at each tap in a run (or that starts one), so the page
+// knows someone's playing, { over: { game, score } } when a run ends and { game } when another game's picked.
 ( function () {
 
 	const inWorker = typeof document === 'undefined';
@@ -77,7 +77,7 @@
 			} else {
 
 				thing.kind = KINDS[ 1 + Math.floor( random() * ( KINDS.length - 1 ) ) ]; thing.r = 42 * u;
-				thing.x = W * ( 0.12 + random() * 0.76 ); thing.y = H * 0.2 + random() * Math.max( 10, floor() - thing.r - 16 - H * 0.2 );
+				thing.x = W * ( 0.12 + random() * 0.76 ); thing.y = H * 0.2 + random() * Math.max( 10, Math.min( floor() - 16, ready ? H - 150 : H ) - thing.r - H * 0.2 );	// (clear of the Enter button)
 				thing.vx = thing.vy = 0; thing.turn = ( random() - 0.5 ) * 0.5; thing.spin = 0;
 				thing.full = thing.life = Math.max( 0.95, 2.1 - streak * 0.02 ) * Math.max( 0.6, 1 - Math.max( 0, streak - 60 ) * 0.004 ); thing.age = 0;
 
@@ -94,9 +94,10 @@
 			const game = mode;
 			if ( streak > ( sent[ game ] ?? 0 ) ) { sent[ game ] = streak; post( { run: { game, score: streak, seconds: Math.max( 0.1, ( now() - begun ) / 1000 ) } } ); }
 			if ( streak > ( bests[ game ] ?? 0 ) ) { bests[ game ] = streak; record = true; post( { best: streak, game } ); }
-			post( { alive: { game, score: streak } } );
 
 		}
+
+		const alive = () => post( { alive: { game: mode, score: streak } } );
 
 		// Missed: the run's over, and the next starts in a moment (a tap brings it sooner).
 		let record = false;
@@ -124,6 +125,7 @@
 			puffs.length = rings.length = 0;
 			begin();
 			post( { game: mode } );
+			alive();
 
 		}
 
@@ -263,7 +265,7 @@
 						lights.lit = i; lights.glow = 0.28;
 						if ( lights.order[ lights.at ] !== i ) { burst( lamp.x, lamp.y, '#ff5d5d' ); lights.phase = 'done'; return end(); }
 						lights.at ++;
-						if ( lights.at < lights.order.length ) { post( { alive: { game: mode, score: streak } } ); return; }
+						if ( lights.at < lights.order.length ) return;
 						point( lights.order.length );
 						this.more( 0.75 );
 						lights.lit = i; lights.glow = 0.28;
@@ -438,7 +440,8 @@
 			const time = Math.min( now(), at ?? now() );
 			const button = nextButton();
 			if ( x > button.x && x < button.x + button.w && y > button.y && y < button.y + button.h ) return pick( ORDER[ ( ORDER.indexOf( mode ) + 1 ) % ORDER.length ] );
-			if ( over ) { if ( over.age > 0.7 && now() - time < 300 ) begin(); return; }
+			if ( over ) { if ( over.age > 0.7 && now() - time < 300 ) { begin(); alive(); } return; }
+			alive();
 			if ( ! FLYING.has( mode ) ) return BOARD[ mode ].tap( x, y, time, now() - time );
 			let hit = null, nearest = Infinity;
 			for ( const thing of things ) {

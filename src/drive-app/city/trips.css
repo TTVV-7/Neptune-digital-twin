@@ -75,6 +75,12 @@
 	color: #8c9cab;
 }
 
+/* (Empty is where you are, picked already: said as an answer, not as a hint.) */
+#trip #trip-from::placeholder {
+	color: #8fc0ff;
+	opacity: 1;
+}
+
 #trip button {
 	border: 0;
 	border-radius: 10px;
@@ -88,6 +94,34 @@
 	grid-column: 2;
 	grid-row: 1 / 3;
 	font-size: 20px;
+}
+
+#trip .mine {
+	flex: none;
+	display: grid;
+	place-items: center;
+	width: 44px;
+	height: 40px;
+	background: none;
+}
+
+#trip .mine svg {
+	width: 21px;
+	height: 21px;
+	fill: none;
+	stroke: #7db2ff;
+	stroke-width: 2;
+	stroke-linecap: round;
+}
+
+#trip .jump {
+	width: 100%;
+	min-height: 44px;
+	margin-top: 8px;
+}
+
+#trip .jump[hidden] {
+	display: none;
 }
 
 #trip .shut {
@@ -222,6 +256,7 @@ body.touch #bigmap #trip .found p {
 	stroke-width: 3;
 	stroke-linecap: round;
 	stroke-linejoin: round;
+	rotate: var( --aim, 0deg );
 }
 
 #trip-way svg path {
