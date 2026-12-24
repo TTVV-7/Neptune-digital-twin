@@ -220,6 +220,9 @@ export function buildWalkers( crowd, net, at, { onWalk = () => false, built = ()
 		group, folk, strollers, crossing: strollers.crossing, near: strollers.near, count: folk.length,
 		update( camera, dt, driver = null, traffic = null, trains = null ) {
 
+			// (drowned: main.js's, while the streets are deep under a flood.)
+			for ( const mesh of meshes ) mesh.visible = ! this.drowned;
+			if ( this.drowned ) return;
 			const east = - camera.x, north = camera.z;
 			asked -= dt;
 			if ( asked <= 0 ) busy = bustle( east, north ), asked = 2;

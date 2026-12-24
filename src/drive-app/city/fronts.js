@@ -9,6 +9,7 @@ import { raiseSydney, SYDNEY } from './fronts-sydney.js';
 import { raiseTokyo, TOKYO } from './fronts-tokyo.js';
 import { MIAMI, raiseMiami } from './fronts-miami.js';
 import { INDIA, raiseIndia } from './fronts-india.js';
+import { AMERICA, raiseAmerica } from './fronts-america.js';
 import { AMERICAS, raiseAmericas } from './fronts-americas.js';
 import { ASIA, raiseAsia } from './fronts-asia.js';
 import { EAST, raiseEast } from './fronts-east.js';
@@ -39,7 +40,7 @@ const KINDS = {
 	marina: { depth: 0.6, slant: 0.75, bays: 0.72, both: 0.1, garage: 0.97, tiles: 0.6, high: 0.7, crown: 0.16, trim: null },
 	sf_flats: { depth: 0.8, slant: 0.85, bays: 0.8, garage: 0.5, frieze: [ 0.5, 1 ], high: 0.85, crown: 0.7, trim: CREAM },
 };
-export const hasFront = name => name in KINDS || name === 'haussmann' || TOKYO.has( name ) || MIAMI.has( name ) || INDIA.has( name ) || LONDON.has( name ) || SYDNEY.has( name ) || ROME.has( name ) || EUROPE.has( name ) || AMERICAS.has( name ) || ASIA.has( name ) || EAST.has( name );
+export const hasFront = name => name in KINDS || name === 'haussmann' || TOKYO.has( name ) || MIAMI.has( name ) || INDIA.has( name ) || LONDON.has( name ) || AMERICA.has( name ) || SYDNEY.has( name ) || ROME.has( name ) || EUROPE.has( name ) || AMERICAS.has( name ) || ASIA.has( name ) || EAST.has( name );
 
 // ctx: { walls, plain, iron (ironwork.js's), kit, name, tint, at (the ground's height), foot, floors, storey, eave, seed, index, roof (a pitched one, or null) }
 // a, b: the wall's ends, its outside on the right going from a to b; street: { room (m from the wall to the back of the sidewalk), shop }.
@@ -54,6 +55,7 @@ export function raiseFront( ctx, a, b, street ) {
 	if ( INDIA.has( ctx.name ) ) return raiseIndia( ctx, a, b, street );
 	if ( AMERICAS.has( ctx.name ) ) return raiseAmericas( /^(rio|toronto|mexico|buenosaires)-signs$/.test( ctx.sheet ) ? ctx : { ...ctx, signs: null }, a, b, street );
 	if ( LONDON.has( ctx.name ) ) return raiseLondon( ctx, a, b, street );
+	if ( AMERICA.has( ctx.name ) ) return raiseAmerica( ctx, a, b, street );
 	if ( SYDNEY.has( ctx.name ) ) return raiseSydney( ctx, a, b, street );
 	if ( ROME.has( ctx.name ) ) return raiseRome( ctx, a, b, street );
 	if ( EUROPE.has( ctx.name ) ) return raiseEurope( ctx, a, b, street );
