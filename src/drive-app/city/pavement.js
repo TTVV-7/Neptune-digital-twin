@@ -1,6 +1,6 @@
 import { BufferAttribute, BufferGeometry, Mesh } from 'three';
 import { drivesOn } from './driving-side.js';
-import { inYard } from './icon-places.js';
+import { inYard, ownAxes } from './icon-places.js';
 import { Numbers, taken } from './lists.js';
 import { middleOf, sectionOf } from './street-section.js';
 
@@ -331,6 +331,14 @@ export function builtUp( ground, buildings, landmarks = [], gardens = null, hard
 
 	}
 
+	// (A port's own ground, in a city whose land use isn't in its file.)
+	for ( const icon of landmarks ) if ( icon.works ) for ( let i = 0; i < n; i ++ ) {
+
+		const [ x, z ] = ownAxes( icon, west + ( i % columns ) * spacing - icon.at[ 0 ], north - Math.floor( i / columns ) * spacing - icon.at[ 1 ] );
+		if ( icon.works.some( ( [ x0, z0, x1, z1 ] ) => x > x0 && x < x1 && z > z0 && z < z1 ) ) town[ i ] = lived[ i ] = 1;
+
+	}
+
 	for ( const ring of hard ?? [] ) for ( let r = 0; r < rows; r ++ ) {
 
 		const y = ( north - r * spacing ) * 10, cuts = [];
@@ -351,7 +359,7 @@ export function builtUp( ground, buildings, landmarks = [], gardens = null, hard
 // (But not a landmark's own paved ground: the Seaport's pier, by the river's highway.)
 function verges( paving, { columns, rows, spacing, west, north }, roads, landmarks ) {
 
-	const yards = landmarks.filter( l => l.yard ).map( ( { yard, at, heading } ) => ( { yard, at, heading } ) );
+	const yards = landmarks.filter( l => l.yard || l.works ).map( ( { yard, works, at, heading } ) => ( { yard, works, at, heading } ) );
 	let out = null;
 	for ( const [ line, width, , , , , bored, highway ] of roads ) {
 
