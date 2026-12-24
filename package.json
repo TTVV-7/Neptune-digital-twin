@@ -150,6 +150,7 @@
     "test:city-lanes": "node --test scripts/test-city-lanes.mjs",
     "test:city-strung": "node --test scripts/test-city-strung.mjs",
     "test:city-stairs": "node --test scripts/test-city-stairs.mjs",
+    "test:city-hung-signs": "node --test scripts/test-city-hung-signs.mjs",
     "test:city-america": "node --test scripts/test-city-america.mjs",
     "test:city-new-york-kerb": "node --test scripts/test-city-new-york-kerb.mjs",
     "test:city-vancouver": "node --test scripts/test-city-vancouver.mjs",
