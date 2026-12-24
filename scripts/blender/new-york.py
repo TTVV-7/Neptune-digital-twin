@@ -130,7 +130,7 @@ def columbus_circle():
         for i in range(jets):
             q = a0 + (a1 - a0) * (i + 0.5) / jets
             c, s = math.cos(q), math.sin(q)
-            jet(k, foam, (c * 21.7, g + 0.5, s * 21.7), (c * 17.2, g + 0.34, s * 17.2), 1.5, 0.045)
+            jet(k, foam, (c * 21.7, g + 0.5, s * 21.7), (c * 17.2, g + 0.34, s * 17.2), 1.5, 0.045, 8)
     # The steps, the pedestal with its carved panels, and Discovery's winged boy with his globe before it.
     for r, y in ((5.9, 0.2), (5.2, 0.42), (4.5, 0.64)):
         k.turned(stone, [(r, -1.0), (r, g + y), (0.01, g + y)], 8, turn=TAU / 16, angle=20)

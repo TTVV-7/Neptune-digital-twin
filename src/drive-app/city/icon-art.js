@@ -1,4 +1,5 @@
 import { Float32BufferAttribute } from 'three';
+import { waterTime } from './water.js';
 
 // What a landmark's Blender model (scripts/blender/icons.py, city-landmarks.py) wears in the city: its
 // stone laid in courses, each block a little lighter or darker, and weather streaked down it, worked
@@ -39,6 +40,9 @@ const PARTS = [
 const made = name => name in STONE ? name : PARTS.find( ( [ part ] ) => part.test( name.replace( /^[a-z]+_/, '' ) ) )?.[ 1 ];
 // (Their windows: the sky in old glass, uneven, not a black hole.)
 const isPane = ( { name, metalness } ) => /^[a-z]+_(pane|dark)$/.test( name ) && metalness >= 0.2;
+
+// (A fountain's water, thrown up or falling: "ny_spray", "lv_foam".)
+const isSpray = ( { name } ) => /^[a-z]+_(spray|foam|jet|mist|fall)$/.test( name );
 
 const VERTEX = `
 varying vec3 vStonePlace;
@@ -85,7 +89,36 @@ const PANE = `
 }
 `;
 
+// Water in the air: see-through, thin at its edges, breaking into drops that run down it.
+const SPRAY = `
+{
+	vec3 at = vStonePlace;
+	float across = at.x * 1.7 + at.z * 2.3;
+	float drops = stoneNoise( vec2( across * 4.2, at.y * 2.6 + waterTime * 7.0 ) ) * 0.6 + stoneNoise( vec2( across * 11.0 + 9.0, at.y * 6.5 + waterTime * 15.0 ) ) * 0.4;
+	float facing = abs( dot( normalize( vNormal ), normalize( vViewPosition ) ) );
+	diffuseColor.a *= clamp( smoothstep( 0.2, 0.75, drops ) * 0.8 + 0.14, 0.0, 1.0 ) * mix( 0.25, 1.0, smoothstep( 0.05, 0.75, facing ) );
+}
+`;
+
 export function lay( material ) {
+
+	if ( isSpray( material ) && ! material.userData.laid ) {
+
+		Object.assign( material, { transparent: true, depthWrite: false } );
+		material.userData.laid = true;
+		material.onBeforeCompile = shader => {
+
+			shader.uniforms.stoneBlock = { value: [ 1, 1 ] };
+			shader.uniforms.stoneLook = { value: [ 0, 0, 0 ] };
+			shader.uniforms.waterTime = waterTime;
+			shader.vertexShader = VERTEX + shader.vertexShader.replace( '#include <begin_vertex>', '#include <begin_vertex>\nvStonePlace = position; vStoneFace = normal;' );
+			shader.fragmentShader = `uniform float waterTime;\n${ FRAGMENT }` + shader.fragmentShader.replace( '#include <color_fragment>', `#include <color_fragment>\n${ SPRAY }` );
+
+		};
+		material.customProgramCacheKey = () => 'landmark-spray';
+		return material;
+
+	}
 
 	if ( isPane( material ) && ! material.userData.laid ) {
 
@@ -142,6 +175,8 @@ export function dress( node ) {
 		geometry.computeBoundingBox();
 		geometry.computeBoundingSphere();
 		mesh.castShadow = mesh.receiveShadow = true;
+		// (Water in the air throws no shadow to speak of, and is drawn after the pool it stands in.)
+		if ( isSpray( mesh.material ) ) Object.assign( mesh, { castShadow: false, receiveShadow: false, renderOrder: 3 } );
 		lay( mesh.material );
 
 	} );
