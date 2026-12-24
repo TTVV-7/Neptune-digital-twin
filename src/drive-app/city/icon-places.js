@@ -107,6 +107,8 @@ export const ICON_PLACES = [
 	{ id: 'post-office', lat: 40.751292, lon: - 73.99532, far: 200, reach: 76, heading: 28.9, size: [ 118, 150 ], clear: [ 0, 0, 0, 0 ], yard: [ - 45.4, 58, 45.4, 75 ], bare: [ - 60, 56, 60, 78 ], stand: [ - 95, 88, 0, 72 ], open: 14 },
 	{ id: 'carnegie-hall', lat: 40.765041, lon: - 73.979914, far: 220, reach: 42, heading: 29.2, size: [ 72, 52 ], clear: [ 0, 0, 0, 0 ], bare: [ - 38, - 27, 36, 27 ], stand: [ 42, - 80, 18, - 12 ], open: 12 },
 	// The terminal of the orange ferries, its name in blue neon (its front is where the map has it, the canopy out over the plaza).
+	{ id: 'pier-17', lat: 40.705522, lon: - 74.001573, far: 170, reach: 62, heading: 320, size: [ 112, 72 ], clear: [ - 54, - 33, 54, 33 ], bare: [ - 53, - 42, 72, 33 ], stand: [ 92, - 62, 24, - 12 ], open: 14 },
+	{ id: 'smallpox-hospital', lat: 40.751607, lon: - 73.959595, far: 130, reach: 24, heading: 307.3, size: [ 48, 58 ], clear: [ - 22, - 27, 15, 27 ], bare: [ - 22, - 28, 23, 29 ], stand: [ 29, 41, 4, 2 ], open: 16 },
 	{ id: 'whitehall-terminal', lat: 40.701431, lon: - 74.013106, far: 170, reach: 62, heading: 6, size: [ 125, 105 ], clear: [ - 96, - 34, 1, 72 ], bare: [ - 2, - 34, 22, 34 ], foot: [ 10, 0 ], stand: [ 58, - 6, 0, 0 ], open: 14 },
 	{ id: 'bedford-corner', lat: 40.732297, lon: - 74.00524, far: 140, reach: 22, heading: 337, size: [ 29, 9 ], clear: [ - 6, - 3, 6, 3 ], bare: [ 2, - 10, 20, 7 ], stand: [ 48, - 10.8, 12, - 3 ], open: 6 },
 	{ id: 'firehouse', lat: 40.71956, lon: - 74.00665, far: 140, reach: 16, heading: 8, size: [ 27, 10 ], clear: [ - 9, 0, 9, 5 ], bare: [ - 14, - 8, 20, 7 ], stand: [ 52, - 18, 10, 0 ], open: 6 },

@@ -3,6 +3,7 @@ blue neon. Metres, y up, +x along the entry's heading (out over the plaza), +z t
 """
 import math
 import os
+import random
 import sys
 
 from mathutils import Vector
@@ -290,3 +291,136 @@ def whitehall_terminal():
         at += w + gap
     print("the letters:", round(long, 1), "m round", round(2 * END * R, 1))
     return k.node("whitehall-terminal", 8.0, 0.5, 12, broad=True)
+
+
+def pier_17():
+    # Pier 17 at the South Street Seaport (2018): two floors of shops set back behind a frame of grey steel, and over them a box of ribbed glass in
+    # upright channels that stand out from the clear panes between them, lit from within after dark; a lawn and a stage on its roof. x: toward the
+    # city, z: toward the Brooklyn Bridge. (Its outline's the open map's.)
+    k = Kit()
+    rnd = random.Random(17)
+    steel, tin, wood = mat("ps_steel", 0x8B9297, 0.5, 0.2), mat("ps_tin", 0x7C8387, 0.6, 0.12), mat("ps_wood", 0x8A5A3E, 0.8)
+    soffit, rust, floor = mat("ps_soffit", 0xA9794C, 0.75), mat("ps_rust", 0xA04A30, 0.6), mat("ps_deck", 0x8C8A84, 0.92)
+    glass, second = mat("ps_glass_moon_beam_w", 0xBFD2CF, 0.24, 0.05), mat("ps_white_moon_beam_w", 0xC9D6DC, 0.24, 0.05)
+    pane, shop, clear = mat("ps_pane", 0x4F8391, 0.08, 0.35), mat("ps_shop_door_beam_w", 0x8E6E45, 0.25), mat("ps_wall_door_beam_w", 0x8FA9AE, 0.08, 0.4)
+    lawn, black, cloth = mat("ps_lawn", 0x5E8A3C, 0.95), mat("ps_black", 0x1D1F21, 0.6, 0.3), mat("ps_cloth", 0xE2A93B, 0.85)
+    pot, leaf, rail = mat("ps_pot", 0x7B3F2A, 0.8), mat("ps_leaf", 0x44713A, 0.95), mat("ps_rail", 0x7C8488, 0.4, 0.4)
+    X, Z, LOW, MID, TOP, MAST = 51.6, 30.8, 4.4, 8.6, 20.6, 24.6
+    # Round it, city end first; at each end a slot of clear glass between the two halves.
+    ring = [(X, -Z), (-X, -Z), (-X, -6.0), (-46.7, -6.0), (-46.7, 5.2), (-X, 5.2), (-X, Z), (X, Z), (X, 9.5), (46.4, 9.5), (46.4, 2.0), (X, 2.0)]
+
+    def side(a, b, d=0.0):
+        """The frame of the wall from a to b, moved out by d (a to b runs with the outside on the right)."""
+        long = math.dist(a, b)
+        u = ((b[0] - a[0]) / long, (b[1] - a[1]) / long)
+        n = (-u[1], u[0])
+        return Frame((a[0] + n[0] * d, 0, a[1] + n[1] * d), u, n), long
+
+    # (Is n outward? The ring goes from the city's end along the south side: u = -x, so n = ( 0, -1 ): out.)
+    k.poly(floor, *[(x, y(TOP), z) for x, z in ring])
+    k.poly(soffit, *[(x, y(MID), z) for x, z in ring])
+    for i, (a, b) in enumerate(zip(ring, ring[1:] + ring[:1])):
+        F, long = side(a, b)
+        if long < 11.5:                                             # (The slot, clear from the deck up.)
+            flat(k, clear, F, 0, long, MID - 0.2, TOP)
+            for j in range(round(long / 1.9) + 1):
+                k.box(steel, (0.1, TOP - MID, 0.14), (long * j / round(long / 1.9), y(MID), 0.04), F)
+            for j in range(9):
+                k.box(steel, (long, 0.09, 0.12), (long / 2, y(mix(MID, TOP, j / 8)), 0.04), F)
+        else:
+            # The box of glass: channels a metre and more wide, each its own way out, two storeys of them, panes between.
+            flat(k, pane, F, 0, long, MID, TOP)
+            n = round(long / 2.62)
+            step = long / n
+            hole = (30.0, 58.0) if i == 0 else None                 # (The big clear window over the way through.)
+            for j in range(n):
+                s = step * (j + 0.5)
+                if hole and hole[0] < s < hole[1]:
+                    continue
+                for v0, v1, off in ((MID + 0.1, 14.35, 0.0), (14.65, TOP + 0.25, 0.0)):
+                    half, out = rnd.uniform(0.6, 0.78), rnd.choice((0.34, 0.5, 0.66))
+                    at = s + rnd.uniform(-0.12, 0.12)
+                    m = second if rnd.random() < 0.3 else glass
+                    top = v1 + rnd.choice((0, 0, 0.25))
+                    prof = [(at - half, 0.02), (at - half + 0.1, out), (at + half - 0.1, out), (at + half, 0.02)]
+                    k.grid(m, [[F(q, y(v0), d) for q, d in prof], [F(q, y(top), d) for q, d in prof]], angle=20)
+                    k.poly(m, *[F(q, y(top), d) for q, d in prof])
+                    k.poly(m, *[F(q, y(v0), d) for q, d in prof])
+                    for q in (-0.34, 0.0, 0.34):                    # (The joints between its strips.)
+                        k.box(tin, (0.025, top - v0, 0.02), (at + q * half * 2 * 0.9, y(v0), out), F)
+                for v in (11.4, 17.6):
+                    k.box(tin, (step * 0.5, 0.1, 0.1), (s + step / 2, y(v), 0.05), F)
+            for v, t, d in ((MID - 0.25, 0.4, 0.2), (14.35, 0.3, 0.14), (TOP, 0.25, 0.12)):
+                k.box(tin, (long, t, d * 2), (long / 2, y(v), 0), F)
+            if hole:
+                a_, b_ = hole
+                flat(k, clear, F, a_ + 0.4, b_ - 0.4, LOW + 0.6, 17.6, 0.72)
+                for j in range(15):
+                    k.box(steel, (0.09, 17.0 - LOW, 0.12), (mix(a_ + 0.4, b_ - 0.4, j / 14), y(LOW + 0.6), 0.76), F)
+                for j in range(9):
+                    k.box(steel, (b_ - a_ - 0.8, 0.09, 0.12), ((a_ + b_) / 2, y(mix(LOW + 0.6, 17.6, j / 8)), 0.76), F)
+        # The two floors under it, set back: metal with rust-red windows over timber and shop glass.
+        if long < 11.5 and abs(a[0] - b[0]) > 1:
+            continue
+        G, _ = side(a, b, -3.2)
+        lo, hi = (3.2, long - 3.2) if long > 40 else (3.2 if i in (6, 11) else 0, long - (3.2 if i in (1, 7) else 0))
+        lo, hi = (0, long) if long < 11.5 else (max(0, lo), hi)
+        flat(k, tin, G, lo, hi, LOW, MID)
+        flat(k, wood, G, lo, hi, -0.6, LOW)
+        n = max(1, round((hi - lo) / 4.0))
+        for j in range(n):
+            s = mix(lo, hi, (j + 0.5) / n)
+            if i == 0 and 32 < s < 56:                              # (The way through to the water.)
+                flat(k, clear, G, s - 1.95, s + 1.95, 0, MID - 0.3, 0.04)
+                for q in (-1.95, 0, 1.95):
+                    k.box(steel, (0.12, MID, 0.16), (s + q, y(0), 0.08), G)
+                continue
+            for q in (-0.95, 0.95):
+                k.box(rust, (1.3, 2.2, 0.16), (s + q, y(5.4), 0.06), G)
+                flat(k, shop if (j * 2 + (q > 0) + i) % 3 else pane, G, s + q - 0.52, s + q + 0.52, 5.52, 7.48, 0.16)
+            if j % 5 != 4:
+                k.box(black, (3.2, 3.2, 0.14), (s, y(0.25), 0.05), G)
+                flat(k, shop, G, s - 1.5, s + 1.5, 0.45, 3.35, 0.14)
+                for q in (-0.5, 0.5):
+                    k.box(black, (0.08, 2.9, 0.08), (s + q, y(0.45), 0.16), G)
+        k.box(tin, (hi - lo, 0.3, 0.3), ((lo + hi) / 2, y(LOW - 0.1), 0.1), G)
+    # The frame outside it all: posts from the deck to over the roof, a rim along their heads, and rods back to the roof.
+    for a, b, n in (((X, -Z), (-X, -Z), 13), ((-X, Z), (X, Z), 13), ((X, Z), (X, 9.5), 3), ((X, 2.0), (X, -Z), 4), ((-X, -Z), (-X, -6.0), 3), ((-X, 5.2), (-X, Z), 3)):
+        F, long = side(a, b, 1.05)
+        for j in range(n + 1):
+            s = mix(0.0, long, j / n)
+            k.box(steel, (0.42, MAST + 0.6, 0.42), (s, y(-0.6), 0), F)
+            k.box(steel, (0.2, 0.24, 1.1), (s, y(MID - 0.1), -0.5), F)
+            k.pipe(steel, [F(s, y(MAST - 0.1), 0), F(s, y(TOP + 0.2), -2.6)], 0.09, 5)
+            if j < n:                                               # (Each bay's pair of thin rods, up to the heads of the posts.)
+                mid = s + long / n / 2
+                for e in (0, 1):
+                    k.pipe(steel, [F(s + e * long / n, y(MAST - 0.2), 0), F(mid, y(TOP + 0.35), -0.6)], 0.045, 4)
+        k.box(steel, (long + 0.4, 0.32, 0.32), (long / 2, y(MAST - 0.16), 0), F)
+    # Its roof: a lawn, boards round it, the stage at the water's end, a glass rail.
+    k.box(lawn, (52, 0.18, 34), (12, y(TOP), -2))
+    for x in (-34.0, -20.5):
+        for z in (-15.5, 15.5):
+            for q in (-0.6, 0.6):
+                k.box(black, (0.16, 10.5, 0.16), (x + q, y(TOP), z), None)
+                k.box(black, (0.16, 10.5, 0.16), (x, y(TOP), z + q), None)
+    k.box(black, (15.5, 1.5, 33), (-27.2, y(TOP + 9.6), 0))
+    k.box(black, (13.5, 1.1, 30), (-27.2, y(TOP), 0))
+    k.box(mat("ps_white", 0xE8E8E4, 0.6), (0.3, 2.6, 33.4), (-19.3, y(TOP + 9.2), 0))
+    k.box(tin, (12, 3.6, 10), (-42.0, y(TOP), -20.0))
+    k.box(tin, (9, 3.2, 16), (-42.0, y(TOP), 18.0))
+    for a, b in ((ring[0], ring[1]), (ring[6], ring[7]), (ring[7], ring[8]), (ring[11], ring[0])):
+        F, long = side(a, b, -0.5)
+        for h in (0.55, 1.1):
+            k.box(rail, (long, 0.05, 0.05), (long / 2, y(TOP + h), 0), F)
+    # Along the side toward the ships: umbrellas and plants in long boxes.
+    F, long = side(ring[0], ring[1], 3.6)
+    for i in range(8):
+        s = 4.0 + i * 3.35
+        k.pipe(wood, [F(s, y(0), 0.8), F(s, y(3.05), 0.8)], 0.05, 5)
+        k.grid(cloth, [[F(s + math.cos(math.tau * j / 8 + 0.4) * r, y(h), 0.8 + math.sin(math.tau * j / 8 + 0.4) * r) for j in range(8)] for r, h in ((1.65, 2.42), (1.6, 2.6), (0.05, 3.1))], True, 20)
+        k.box(wood, (1.1, 0.72, 1.1), (s, y(0), 0.8), F)
+        k.box(pot, (2.7, 0.6, 0.6), (s, y(0), 3.1), F)
+        for q in (-0.95, -0.3, 0.35, 1.0):
+            k.ball(leaf, rnd.uniform(0.34, 0.5), F(s + q, y(rnd.uniform(0.75, 0.95)), 3.1), (1, 1, 1), 6, 4)
+    return k.node("pier-17", 6.0, 0.5, 12, broad=True)
