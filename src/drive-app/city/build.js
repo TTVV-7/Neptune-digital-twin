@@ -191,6 +191,34 @@ function canvasTexture( size, draw ) {
 
 }
 
+// A footbridge's: its planks across the lower half, 2 m of them along; the railing in the upper, posts and rails with daylight between.
+const footMaterial = timber => {
+
+	const map = typeof document === 'undefined' ? null : canvasTexture( 256, ( ctx, n ) => {
+
+		const half = n / 2, wood = [ '#8a745a', '#7d684f', '#967f63', '#84705a' ], post = timber ? '#6f5a43' : '#59605f', rail = timber ? '#8a7154' : '#6d7574';
+		ctx.clearRect( 0, 0, n, n );
+		// ( The canvas's bottom half is v 0 to 0.5. )
+		for ( let i = 0; i < 12; i ++ ) {
+
+			ctx.fillStyle = wood[ ( i * 5 + ( i >> 1 ) ) % 4 ];
+			ctx.fillRect( i * n / 12, half, n / 12 + 1, half );
+			ctx.fillStyle = 'rgba( 40, 30, 20, 0.55 )';
+			ctx.fillRect( i * n / 12, half, n / 128, half );
+
+		}
+
+		ctx.fillStyle = rail;
+		for ( const [ y, high ] of timber ? [ [ 0, 0.11 ], [ 0.34, 0.09 ], [ 0.62, 0.09 ] ] : [ [ 0, 0.07 ], [ 0.88, 0.05 ] ] ) ctx.fillRect( 0, y * half, n, high * half );
+		if ( ! timber ) for ( let i = 0; i < 16; i ++ ) ctx.fillRect( i * n / 16, 0, n / 90, half * 0.93 );
+		ctx.fillStyle = post;
+		ctx.fillRect( 0, 0, n * ( timber ? 0.055 : 0.035 ), half );
+
+	} );
+	return new MeshLambertMaterial( { map, side: DoubleSide, alphaTest: 0.4 } );
+
+};
+
 // One bay of one floor: wall round a window, tinted by each building's colour.
 const windowTexture = () => canvasTexture( 64, ( ctx, n ) => {
 
@@ -406,6 +434,9 @@ const MATERIALS = {
 	'paint-yellow': () => paintMaterial( 'yellow' ), 'paint-white': () => paintMaterial( 'white' ), 'paint-red': () => paintMaterial( 'red' ), 'paint-green': () => paintMaterial( 'green' ), 'paint-blue': () => paintMaterial( 'blue' ), 'paint-brick': () => paintMaterial( 'brick' ), 'paint-tar': () => paintMaterial( 'tar' ), facade: () => facadeMaterial( currentKit() ), roof: roofMaterial, iron: ironMaterial, 'tokyo-signs': signsMaterial, 'miami-signs': miamiSigns, 'india-signs': indiaSigns, ...AMERICAS_SIGNS, ...ASIA_SIGNS, 'china-signs': chinaSigns, 'thai-signs': thaiSigns, 'cairo-signs': cairoSigns, ...SOUTHEAST_SIGNS,
 };
 MATERIALS.plaza = plazaMaterial;
+// (A footbridge's planks and its railing, of timber out of town and of steel in it.)
+MATERIALS[ 'foot-timber' ] = () => footMaterial( true );
+MATERIALS[ 'foot-steel' ] = () => footMaterial( false );
 // (An airport's, each drawn over the one before: airfield-shapes.js.)
 Object.assign( MATERIALS, { 'air-apron': () => airfieldMaterial( 4 ), 'air-taxi': () => airfieldMaterial( 8 ), 'air-runway': () => airfieldMaterial( 12 ), 'air-white': () => paintMaterial( 'white', 16 ), 'air-yellow': () => paintMaterial( 'yellow', 14 ) } );
 for ( const name of [ 'chicago', 'losangeles', 'vegas' ] ) MATERIALS[ `${ name }-signs` ] = usaSigns( name );
@@ -769,6 +800,8 @@ function buildRoads( city, colliders, group, at, close = null ) {
 	// just under the lowest street so every street crossing one shows on top.
 	const walks = new Builder();
 	const decks = new Builder();
+	// (A footbridge's planks and railings, where the region has places of its own: timber out of town, steel in it.)
+	const foot = { timber: new Builder( { uv: true } ), steel: new Builder( { uv: true } ) };
 	const lines = { yellow: new Builder(), white: new Builder(), red: new Builder(), green: new Builder(), blue: new Builder(), brick: new Builder(), tar: new Builder() };
 	const marked = { ...lanePaint( city.origin ), hand };
 	// (A cycleway's, till the sidewalks are laid: it runs over them.)
@@ -1155,6 +1188,7 @@ function buildRoads( city, colliders, group, at, close = null ) {
 		const walk = ! region && ! highway && kind !== 'path' && ! heights && width >= 6 ? ( half + SIDEWALK ) / half : 0;
 		// (Each street's wear starts somewhere of its own along the pattern.)
 		let along = ( roadNumber * 37.7 ) % 600;
+		const footed = kind === 'path' && !! heights && !! close?.built.town;
 		for ( let i = 0; i < p.length - 1; i ++ ) {
 
 			const a = p[ i ], b = p[ i + 1 ];
@@ -1197,6 +1231,11 @@ function buildRoads( city, colliders, group, at, close = null ) {
 
 				}
 
+			} else if ( footed && Math.max( clear[ i ], clear[ i + 1 ] ) > 0.35 && townAt( ( a.x + b.x ) / 2, ( a.y + b.y ) / 2 ) < 0.4 ) {
+
+				const u0 = along / 2, u1 = ( along + length ) / 2;
+				foot.timber.quad( ...corners, [ [ u0, 0.01 ], [ u0, 0.49 ], [ u1, 0.49 ], [ u1, 0.01 ] ] );
+
 			} else target.quad( ...corners, kind === 'path' ? PAVED_WALK : target.uv ? [ [ 0, along / tile ], [ width / tile, along / tile ], [ width / tile, ( along + length ) / tile ], [ 0, ( along + length ) / tile ] ] : null );
 			if ( walk ) {
 
@@ -1216,8 +1255,9 @@ function buildRoads( city, colliders, group, at, close = null ) {
 			// (2: a bridge with a file of its own, place.js's trueUp, has its own deck, walks and railings.)
 			if ( heights && deckWalks !== 2 && Math.max( clear[ i ], clear[ i + 1 ] ) > 0.35 ) {
 
-				// The deck's sides and underside, a metre deep (not where it's come down to the street).
-				const down = c => [ c[ 0 ], c[ 1 ] - 1, c[ 2 ] ];
+				// The deck's sides and underside, a metre deep (not where it's come down to the street); a footbridge's of timber less.
+				const wood = footed && townAt( ( a.x + b.x ) / 2, ( a.y + b.y ) / 2 ) < 0.4, deep = wood ? 0.45 : footed ? 0.7 : 1;
+				const down = c => [ c[ 0 ], c[ 1 ] - deep, c[ 2 ] ];
 				let [ c0, c1, c2, c3 ] = corners;
 				if ( deckWalks ) {
 
@@ -1246,9 +1286,10 @@ function buildRoads( city, colliders, group, at, close = null ) {
 
 				} else {
 
-					decks.quad( c0, c3, down( c3 ), down( c0 ) );
-					decks.quad( c1, c2, down( c2 ), down( c1 ) );
-					decks.quad( down( c0 ), down( c1 ), down( c2 ), down( c3 ) );
+					const under = wood ? foot.timber : decks, uv = wood ? [ [ 0.1, 0.1 ], [ 0.13, 0.1 ], [ 0.13, 0.2 ], [ 0.1, 0.2 ] ] : null;
+					under.quad( c0, c3, down( c3 ), down( c0 ), uv );
+					under.quad( c1, c2, down( c2 ), down( c1 ), uv );
+					under.quad( down( c0 ), down( c1 ), down( c2 ), down( c3 ), uv );
 
 				}
 				// Railings.
@@ -1265,7 +1306,13 @@ function buildRoads( city, colliders, group, at, close = null ) {
 						if ( k < pieces && ! others.on( - m[ 0 ], m[ 2 ], m[ 1 ] - lift, roadNumber - 1, { path: kind === 'path', inset: kind === 'path' ? 0.25 : - 0.35 } ) && ! others.across( - m[ 0 ], m[ 2 ], m[ 1 ] - lift, roadNumber - 1 ) ) continue;
 						// (A scrap of one, alone between two openings, is left out.)
 						if ( k > start && start && k < pieces && ( k - start ) * length / pieces < 4 ) { start = k + 1; continue; }
-						if ( k > start && kind === 'path' ) { const p0 = mix( start / pieces ), p1 = mix( k / pieces ); decks.quad( p0, p1, up( p1, 0.9 ), up( p0, 0.9 ) ); }
+						if ( k > start && kind === 'path' ) {
+
+							const p0 = mix( start / pieces ), p1 = mix( k / pieces ), u0 = ( along + length * start / pieces ) / 2, u1 = ( along + length * k / pieces ) / 2;
+							if ( footed ) foot[ wood ? 'timber' : 'steel' ].quad( p0, p1, up( p1, 1.05 ), up( p0, 1.05 ), [ [ u0, 0.505 ], [ u1, 0.505 ], [ u1, 0.995 ], [ u0, 0.995 ] ] );
+							else decks.quad( p0, p1, up( p1, 0.9 ), up( p0, 0.9 ) );
+
+						}
 						else if ( k > start ) {
 
 							// (A concrete parapet, outside the deck's edge and hung over its side.)
@@ -1576,6 +1623,7 @@ function buildRoads( city, colliders, group, at, close = null ) {
 		add( colliders, roads.mesh( materialOf( 'road' ) ), 'roads' );
 		for ( const kind of [ 1, 2, 3, 4 ] ) if ( laid[ kind ].flush(), laid[ kind ].position.length ) add( colliders, laid[ kind ].mesh( materialOf( `laid-${ kind }` ) ), 'roads' );
 		add( colliders, paths.mesh( materialOf( 'path' ) ), 'paths' );
+		for ( const k of [ 'timber', 'steel' ] ) if ( foot[ k ].position.length ) add( colliders, foot[ k ].mesh( materialOf( `foot-${ k }` ) ), 'bridges' );
 		add( colliders, decks.mesh( materialOf( region?.bank ? 'deck-stone' : 'deck' ) ), 'bridges' );	// (Stone in a city of quays.)
 		add( group, lines.yellow.mesh( materialOf( 'paint-yellow' ) ), 'lines' );
 		add( group, lines.white.mesh( materialOf( 'paint-white' ) ), 'lines' );

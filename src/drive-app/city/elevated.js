@@ -38,7 +38,7 @@ export const alongOf = ( p, e, n ) => ( e - p.e ) * p.ue + ( n - p.n ) * p.un;
 
 /**
  * Where everything of it goes, without drawing it (tested in node).
- * @param el place.js's: { style, tracks: [ [ line (dm), storeys up, which ends come down (1 its start, 2 its end), its heights (dm) where they're known ] ], halls: [ ring (dm) ], bay }
+ * @param el place.js's: { style, tracks: [ [ line (dm), storeys up, which ends come down (1 its start, 2 its end), its heights (dm) where they're known, null where not ] ], halls: [ ring (dm) ], bay }
  * @param at the ground's height at (east, north)
  * @param onStreet whether a spot's on a street at ground level (build.js's streetGrid): one that comes down stays clear of those it crosses
  * @returns { tracks: [ { points: [ { e, n, h, ue, un, s } ] } ], runs: [ [ section ] ], platforms, over( e, n, margin ) }
@@ -57,7 +57,7 @@ export function planElevated( el, at, onStreet = null ) {
 			const s = long * k / count;
 			while ( i < along.length - 1 && along[ i ] < s ) i ++;
 			const t = Math.min( 1, ( s - along[ i - 1 ] ) / ( along[ i ] - along[ i - 1 ] || 1 ) );
-			points.push( { e: raw[ i - 1 ][ 0 ] + ( raw[ i ][ 0 ] - raw[ i - 1 ][ 0 ] ) * t, n: raw[ i - 1 ][ 1 ] + ( raw[ i ][ 1 ] - raw[ i - 1 ][ 1 ] ) * t, s, track: id, i: k, next: [], ...heights && { up: ( heights[ i - 1 ] + ( heights[ i ] - heights[ i - 1 ] ) * t ) / 10 } } );
+			points.push( { e: raw[ i - 1 ][ 0 ] + ( raw[ i ][ 0 ] - raw[ i - 1 ][ 0 ] ) * t, n: raw[ i - 1 ][ 1 ] + ( raw[ i ][ 1 ] - raw[ i - 1 ][ 1 ] ) * t, s, track: id, i: k, next: [], ...heights && heights[ i - 1 ] !== null && heights[ i ] !== null && { up: ( heights[ i - 1 ] + ( heights[ i ] - heights[ i - 1 ] ) * t ) / 10 } } );
 
 		}
 
@@ -95,6 +95,25 @@ export function planElevated( el, at, onStreet = null ) {
 		p.g = at( p.e, p.n );
 		const up = CLEAR + Math.max( 0, level - 2 ) * STOREY;
 		p.h = p.up ?? Math.max( p.g, 0 ) + ( p.low === undefined ? up : Math.min( up, 0.4 + p.low * 0.042 ) );
+
+	}
+
+	// (From one that's known they come to that no steeper than a railway can.)
+	const known = nodes.filter( p => p.up !== undefined );
+	if ( known.length && known.length < nodes.length ) {
+
+		for ( const p of known ) p.off = 0;
+		for ( let k = 0; k < known.length; k ++ ) for ( const q of known[ k ].next ) {
+
+			const p = known[ k ], d = p.off + Math.hypot( q.e - p.e, q.n - p.n );
+			if ( q.up !== undefined || d > 400 || d >= ( q.off ?? Infinity ) - 0.01 ) continue;
+			q.off = d;
+			q.from = p.from ?? p.up;
+			known.push( q );
+
+		}
+
+		for ( const p of known ) if ( p.up === undefined ) p.h = Math.min( p.from + p.off * 0.045, Math.max( p.from - p.off * 0.045, p.h ) );
 
 	}
 
@@ -232,7 +251,7 @@ export function planElevated( el, at, onStreet = null ) {
 	}
 
 	const over = ( e, n, margin = 1 ) => about( grid, e, n ).some( p => ( p.low === undefined || p.low < 40 ) && Math.abs( alongOf( p, e, n ) ) < STEP * 0.7 && Math.abs( latOf( p, e, n ) ) < EDGE + 0.9 + margin );
-	return { style: el?.style, tracks, runs, platforms, over };
+	return { style: el?.style, tracks, runs, platforms, over, carried: el?.carried };
 
 }
 

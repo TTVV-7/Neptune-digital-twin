@@ -79,7 +79,7 @@ function* groundwork( { city, footprints, onWalk, crossings, under, roadsNear } 
 	return {
 		built, onWalk: walkTest( onWalk ), roadsNear, nearestRoad, nearestStreet,
 		// (Nothing stands over a ramp down to a tunnel.)
-		cut, skip: field || under?.openings?.length || city.landmarks?.some( l => l.yard || l.bare ) ? ( e, n ) => !! field?.on( e, n, 6 ) || !! under?.openings?.length && cut( e, n, 1 ) || inYard( city.landmarks, e, n ) : null,
+		cut, skip: field || under?.openings?.length || city.landmarks?.some( l => l.yard || l.bare || l.works ) ? ( e, n ) => !! field?.on( e, n, 6 ) || !! under?.openings?.length && cut( e, n, 1 ) || inYard( city.landmarks, e, n ) : null,
 		net: buildNet( city, crossings ?? [] ),
 	};
 

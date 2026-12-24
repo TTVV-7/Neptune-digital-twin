@@ -84,14 +84,17 @@ test( 'buildings slow it, ground not there yet stops it, and the window moves wi
 
 } );
 
-test( 'Richmond\'s ground is its lidar\'s: about a metre and a half up, eased into the tiles\' at the box\'s edge', async () => {
+test( 'Metro Vancouver\'s ground is its lidar\'s: Richmond about a metre and a half up, eased into the tiles\' at the box\'s edge', async () => {
 
 	const real = realGround( 'vancouver', site ), across = lon => Math.floor( ( lon + 180 ) / 360 * 16384 ), down = lat => Math.floor( ( 1 - Math.asinh( Math.tan( lat * Math.PI / 180 ) ) / Math.PI ) / 2 * 16384 );
 	const at = async ( lat, lon, h ) => { await real.add( [ [ 14, across( lon ), down( lat ) ] ] ); return real.at( lat, lon, h ); };
 	const middle = await at( 49.1666, - 123.1336, 6.2 );
 	assert.ok( middle > 0.6 && middle < 3, `${ middle }` );
-	assert.equal( await at( 49.28, - 123.12, 9 ), 9, 'downtown Vancouver as it was' );
-	const edge = await at( 49.2149, - 123.10, 9 );
+	// (And the files at half the detail beside them: a wharf in North Vancouver, downtown and Burnaby Mountain.)
+	for ( const [ lat, lon, low, high ] of [ [ 49.3058, - 123.052, 3, 6 ], [ 49.2828, - 123.1207, 28, 38 ], [ 49.278, - 122.918, 320, 360 ] ] ) { const h = await at( lat, lon, 99 ); assert.ok( h > low && h < high, `${ lat }, ${ lon }: ${ h }` ); }
+	// (No step where the two sorts of file meet, nor at the box's edge.)
+	for ( let i = 0; i < 40; i ++ ) { const lat = 49.2105 + Math.floor( i / 10 ) * 0.0002, lon = - 123.215 + ( i % 10 ) * 0.029, a = await at( lat, lon, 0 ), b = await at( lat + 0.0002, lon, 0 ); assert.ok( Math.abs( a - b ) < 12, `${ lat }, ${ lon }: ${ a } and ${ b }` ); }
+	const edge = await at( 49.25, - 122.7001, 9 );
 	assert.ok( Math.abs( edge - 9 ) < 0.3, `${ edge }` );
 	assert.equal( realGround( 'nyc', site ).at( 40.7, - 74, 3 ), 3 );
 

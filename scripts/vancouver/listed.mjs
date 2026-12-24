@@ -1,7 +1,7 @@
 // The listed Vancouver (/city/?city=vancouver) as its buildings really are: what place.js makes of the same ground, with
 // the city's records, its lidar and the photos, put in place of make-city.py's, make-more-buildings.py's and make-infill.py's.
 //   . ~/.cache/vancouver/env.sh; node scripts/vancouver/listed.mjs [--dry]
-// Rewrites drive/public/cities/vancouver.json, .more.json and .infill.json. A building place.js has and the city's files
+// Rewrites drive/public/cities/vancouver.json, .more.json, .infill.json and the pools in .features.json. A building place.js has and the city's files
 // haven't is left out (they had it moved off a street, or cut for a passage); one they have and place.js hasn't stays, in its
 // neighbourhood's look. Can be run again on what it wrote.
 import { readFileSync, writeFileSync } from 'node:fs';
@@ -118,7 +118,12 @@ for ( const b of [ ...kept, ...rest, ...more_, ...infill_ ] ) count[ styles[ b[ 
 console.log( `${ styles.length } styles: ${ Object.entries( count ).sort( ( a, b ) => b[ 1 ] - a[ 1 ] ).map( e => e.join( ' ' ) ).join( ', ' ) }` );
 const credit = LOOKS_CREDIT[ REGION ];
 const out = { ...city, region: REGION, credit: city.credit.replace( / · Buildings: contains .*$/, '' ) + credit, styles, buildings: [ ...kept, ...rest ] };
-for ( const [ name, data ] of [ [ 'vancouver.json', out ], [ 'vancouver.more.json', more_ ], [ 'vancouver.infill.json', infill_ ] ] ) {
+// (The pools the city's features haven't, make-features.py having left out the biggest, Kitsilano's of 137 m.)
+const features = read( 'vancouver.features.json' ), middle = ring => { const n = ring.length / 2; let x = 0, y = 0; for ( let i = 0; i < ring.length; i += 2 ) { x += ring[ i ] / n; y += ring[ i + 1 ] / n; } return [ x, y ]; };
+const had = features.pools.map( middle ), fresh = made.pools.filter( ring => { const [ x, y ] = middle( ring ); return Math.abs( x ) < halfW - 200 && Math.abs( y ) < halfH - 200 && ! had.some( ( [ px, py ] ) => Math.hypot( px - x, py - y ) < 150 ); } );
+features.pools.push( ...fresh );
+console.log( `${ fresh.length } more pools` );
+for ( const [ name, data ] of [ [ 'vancouver.features.json', features ], [ 'vancouver.json', out ], [ 'vancouver.more.json', more_ ], [ 'vancouver.infill.json', infill_ ] ] ) {
 
 	const text = JSON.stringify( data );
 	console.log( name, `${ Math.round( text.length / 1024 ) } KB, ${ Math.round( gzipSync( text ).length / 1024 ) } KB packed (was ${ Math.round( gzipSync( readFileSync( file( name ) ) ).length / 1024 ) })` );

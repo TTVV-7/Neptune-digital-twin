@@ -1,16 +1,18 @@
-// The ground as a country's own lidar has it, where the world's open elevation tiles are badly out: the Fraser's
-// delta (Richmond and Sea Island), a city about a metre above the sea behind its dikes, which the tiles have 3 to 5 m
-// too high. Files made ahead of time (scripts/vancouver/delta-ground.py), one to a map tile (zoom 14), asked for by
-// place.js as it reads the elevation, in the page, its workers and node: plain sums only.
+// The ground as a country's own lidar has it, where the world's open elevation tiles are badly out: Metro Vancouver, from
+// the Fraser's delta (Richmond and Sea Island, a city about a metre above the sea behind its dikes) to its harbour's
+// wharves and the North Shore's mountains; the tiles have its low ground 3 to 6 m too high, and its towers and sheds as
+// hills. Files made ahead of time (scripts/vancouver/delta-ground.py and metro-ground.py), one to a map tile (zoom 14),
+// asked for by place.js as it reads the elevation, in the page, its workers and node: plain sums only.
 import { readSite } from './records.js';
 
-const SIDE = 256;
+// Heights along a file's side: the delta's have twice the others'. NONE is where the lidar has nothing.
+const SIDES = { 65536: 256, 16384: 128 }, NONE = - 32000;
 const PLACES = {
 	vancouver: {
-		path: '/cities/ground-heights/vancouver/', south: 49.085, west: - 123.235, north: 49.215, east: - 122.925,
-		// (The map tiles it covers; the river's mouth past the first of them is open water.)
-		x: [ 2584, 2597 ], y: [ 5611, 5620 ],
-		credit: ' · Richmond\'s ground: from Natural Resources Canada\'s HRDEM lidar, Open Government Licence – Canada',
+		path: '/cities/ground-heights/vancouver/', south: 49.085, west: - 123.3, north: 49.4, east: - 122.7,
+		// (The map tiles it covers, each row's first and last: past them is open water, or a mountain nobody's flown over.)
+		y: 5598, rows: [ [ 2580, 2596 ], [ 2582, 2605 ], [ 2580, 2606 ], [ 2580, 2607 ], [ 2581, 2607 ], [ 2581, 2607 ], [ 2586, 2607 ], [ 2586, 2607 ], [ 2583, 2607 ], [ 2581, 2607 ], [ 2581, 2607 ], [ 2581, 2607 ], [ 2582, 2607 ], [ 2583, 2607 ], [ 2583, 2607 ], [ 2584, 2607 ], [ 2584, 2607 ], [ 2584, 2607 ], [ 2584, 2607 ], [ 2584, 2607 ], [ 2585, 2607 ], [ 2585, 2607 ], [ 2585, 2607 ] ],
+		credit: ' · Metro Vancouver\'s ground: from Natural Resources Canada\'s HRDEM lidar, Open Government Licence – Canada',
 	},
 };
 // How far (m) inside the box's edge it eases into the tiles' heights.
@@ -34,10 +36,11 @@ export function realGround( region, read = readSite ) {
 
 	const place = PLACES[ region ], files = new Map();
 	if ( ! place ) return { add: async () => {}, at: ( lat, lon, h ) => h };
-	const last = 2 ** 14 * SIDE;
+	const last = 2 ** 14;
 	const add = list => Promise.all( list.map( async ( [ , x, y ] ) => {
 
-		if ( x < place.x[ 0 ] || x > place.x[ 1 ] || y < place.y[ 0 ] || y > place.y[ 1 ] || files.has( `${ x },${ y }` ) ) return;
+		const row = place.rows[ y - place.y ];
+		if ( ! row || x < row[ 0 ] || x > row[ 1 ] || files.has( `${ x },${ y }` ) ) return;
 		try {
 
 			const bytes = await read( `${ place.path }${ x }-${ y }.bin` );
@@ -46,12 +49,22 @@ export function realGround( region, read = readSite ) {
 		} catch { /* the tiles' own there */ }
 
 	} ) );
-	const pixel = ( px, py ) => files.get( `${ Math.floor( px / SIDE ) },${ Math.floor( py / SIDE ) }` )?.[ ( py & 255 ) * SIDE + ( px & 255 ) ];
 	function at( lat, lon, h ) {
 
 		if ( ! files.size || ! covers( place, lat, lon ) ) return h;
-		const fx = ( lon + 180 ) / 360 * last - 0.5, fy = ( 1 - Math.asinh( Math.tan( lat * Math.PI / 180 ) ) / Math.PI ) / 2 * last - 0.5;
-		const x = Math.floor( fx ), y = Math.floor( fy ), ax = fx - x, ay = fy - y;
+		const fx = ( lon + 180 ) / 360 * last, fy = ( 1 - Math.asinh( Math.tan( lat * Math.PI / 180 ) ) / Math.PI ) / 2 * last;
+		const side = SIDES[ files.get( `${ Math.floor( fx ) },${ Math.floor( fy ) }` )?.length ];
+		if ( ! side ) return h;
+		// (Beside a file of the other sort, the nearest of its heights.)
+		const pixel = ( px, py ) => {
+
+			const tx = Math.floor( px / side ), ty = Math.floor( py / side ), file = files.get( `${ tx },${ ty }` ), own = SIDES[ file?.length ];
+			if ( ! own ) return undefined;
+			const v = file[ Math.floor( ( py - ty * side + 0.5 ) * own / side ) * own + Math.floor( ( px - tx * side + 0.5 ) * own / side ) ];
+			return v === NONE ? undefined : v;
+
+		};
+		const gx = fx * side - 0.5, gy = fy * side - 0.5, x = Math.floor( gx ), y = Math.floor( gy ), ax = gx - x, ay = gy - y;
 		const a = pixel( x, y ), b = pixel( x + 1, y ), c = pixel( x, y + 1 ), d = pixel( x + 1, y + 1 ), any = a ?? b ?? c ?? d;
 		if ( any === undefined ) return h;
 		const real = ( ( ( a ?? any ) * ( 1 - ax ) + ( b ?? any ) * ax ) * ( 1 - ay ) + ( ( c ?? any ) * ( 1 - ax ) + ( d ?? any ) * ax ) * ay ) / 10;

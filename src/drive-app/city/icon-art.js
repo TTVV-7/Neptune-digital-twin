@@ -31,6 +31,10 @@ const STONE = {
 	brickwork: [ 0.085, 0.24, 0.3, 0.14, 0.24 ],
 	weathered: [ 9, 90, 0, 0, 0.24 ],
 	tiles: [ 0.34, 0.24, 0.2, 0.12, 0.26 ],
+	// (A port's sheds: ribbed steel in long sheets, and asphalt shingles.)
+	cladding: [ 60, 0.9, 0.12, 0.03, 0.18 ],
+	np_shingle: [ 0.9, 1.0, 0.12, 0.06, 0.2 ],
+	np_shingleb: [ 0.9, 1.0, 0.12, 0.06, 0.2 ],
 };
 // The European ones' materials are named by building and part ("hs_stone"): what each part's made of.
 const PARTS = [
@@ -41,6 +45,7 @@ const PARTS = [
 	[ /^(tile\d?)$/, 'tiles' ],
 	[ /^marble$/, 'marble' ],
 	[ /^granite$/, 'granite' ],
+	[ /^clad\w?$/, 'cladding' ],
 ];
 const made = name => name in STONE ? name : PARTS.find( ( [ part ] ) => part.test( name.replace( /^[a-z]+_/, '' ) ) )?.[ 1 ];
 // (Their windows: the sky in old glass, uneven, not a black hole.)
@@ -55,7 +60,7 @@ const isWindow = ( { name, metalness } ) => /(^|_)[a-z]*(pane|dark|glass|glazing
 const beamOf = ( { name } ) => /_beam_([a-dw])$/.exec( name )?.[ 1 ];
 // (What nobody shines a lamp at: the ground, water, plants, and what gives its own light.)
 const unlit = ( { name, emissive, transparent, isMeshStandardMaterial } ) => ! isMeshStandardMaterial || transparent || emissive?.getHex() > 0
-	|| /(^|_)(water|pool|pond|lawn|grass|leaf|leaves|hedge|tree|needles|pave|paving|walk|floor|deck|road|lane|asphalt|line|earth|soil|sand|snow|rock|cliff|car|boat|hull)\d*(_[0-9a-f]{6})?$/.test( name );
+	|| /(^|_)(water|pool|pond|lawn|grass|leaf|leaves|hedge|tree|needles|pave|paving|walk|floor|deck|road|lane|asphalt|line|earth|soil|sand|snow|rock|cliff|car|boat|hull|coal)\d*(_[0-9a-f]{6})?$/.test( name );
 
 const VERTEX = `
 varying vec3 vStonePlace;

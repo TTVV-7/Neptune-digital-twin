@@ -22,6 +22,7 @@ import { NORTHERN_ICONS } from './icon-places-north.js';
 import { Solid } from './district.js';
 import { goldenGate } from './golden-gate.js';
 import { buildIcon } from './icons.js';
+import { stayedBridge } from './stayed-bridges.js';
 import { newYorkBridge } from './new-york-bridges.js';
 import { viaduct } from './viaduct-parts.js';
 import { buildSkyParks } from './sky-park-parts.js';
@@ -44,6 +45,8 @@ export const ICONS = [
 	'arc-de-triomphe', 'christ-the-redeemer', 'cn-tower', 'colosseum', 'leaning-tower', 'space-needle', 'statue-of-liberty',
 	// Vancouver's (scripts/blender/vancouver.py; five more are in landmarks.glb).
 	'bloedel-conservatory', 'burrard-bridge', 'convention-centre', 'dominion-building', 'marine-building', 'planetarium', 'public-library', 'rogers-arena', 'sun-tower', 'vancouver-city-hall', 'vancouver-house',
+	// Neptune Terminals (scripts/blender/neptune.py).
+	'bulk-carrier', 'bulk-carrier-geared', 'neptune-berths', 'capilano-bridge', 'cement-silos', 'neptune-coal', 'neptune-potash',
 	// New York's (scripts/blender/new-york.py).
 	'atlas', 'bethesda-fountain', 'plaza-hotel', 'helmsley', 'met-life-tower', 'post-office', 'carnegie-hall', 'firehouse', 'court-house', 'kosciuszko-bridge', 'st-bartholomews-church', 'bryant-fountain', 'bryant-rink', 'bryant-tree', 'wollman-rink', 'wollman-ice', 'maine-monument', 'municipal-building', 'woolworth', 'charging-bull', 'chevron-house', 'chrysler', 'citi-field', 'cloisters', 'columbus-circle', 'ellis-island', 'empire-state', 'george-washington', 'grand-army-arch', 'grants-tomb', 'greenwood-gate', 'guggenheim', 'haupt-conservatory', 'hell-gate', 'intrepid', 'vessel', 'the-shed', 'oculus', 'world-trade-memorial', 'brooklyn-arena', 'brooklyn-museum', 'red-lighthouse', 'seaport-ships', 'tram-station', 'tram-station-uptown', 'carousel-house', 'brooklyn-borough-hall', 'castle-clinton', 'channel-gardens', 'music-hall', 'music-hall-tree', 'custom-house-new-york', 'flatiron', 'fifth-avenue-clock', 'jefferson-market', 'grace-church', 'federal-hall', 'grand-central', 'new-york-city-hall', 'ny-public-library', 'st-patricks', 'stock-exchange', 'trinity-church', 'washington-square-arch', 'high-bridge-tower', 'long-island-gantries', 'prospect-park-boathouse', 'soldiers-sailors-monument', 'flight-center', 'belvedere', 'state-pavilion', 'pavilion-towers', 'tennis-stadium', 'little-island', 'lincoln-center', 'low-library', 'natural-history', 'pulitzer-fountain', 'rockefeller-rink', 'rockefeller-tree', 'saint-john', 'sherman-monument', 'sugar-refinery', 'the-met', 'unisphere', 'washington-square-fountain', 'yankee-stadium',
 	// San Francisco's (scripts/blender/san-francisco.py).
@@ -125,7 +128,7 @@ export async function loadLandmarks( city ) {
 	// (No city yet: Vancouver's own, asked for while its map is still on the way.)
 	const landmarks = city?.landmarks ?? [];
 	const urls = ! city || landmarks.some( l => ! l.code ) || city.bridges?.some( b => ! b.code ) ? [ ...URLS ] : [];
-	for ( const id of new Set( landmarks.filter( l => l.code ).map( l => l.as ?? l.id ) ) ) if ( ICONS.includes( id ) ) urls.push( `/cities/kit/icons/${ id }.glb` );
+	for ( const id of new Set( landmarks.filter( l => l.code && ! l.off ).map( l => l.as ?? l.id ) ) ) if ( ICONS.includes( id ) ) urls.push( `/cities/kit/icons/${ id }.glb` );
 	if ( city?.bridges?.some( b => b.own === 'brooklyn' && b.towers.some( t => t >= b.part[ 0 ] && t < b.part[ 1 ] ) ) ) urls.push( '/cities/kit/icons/brooklyn-tower.glb' );
 	const lists = await Promise.all( urls.map( url => loading[ url ] ??= new GLTFLoader().setMeshoptDecoder( MeshoptDecoder ).loadAsync( url ).then( gltf => gltf.scene.children.map( dress ), err => {
 
@@ -145,7 +148,7 @@ export function buildLandmarks( city, models, { at } ) {
 
 	const group = new Group();
 	group.name = 'landmarks';
-	for ( const landmark of city.landmarks ?? [] ) {
+	for ( const landmark of city.landmarks ?? [] ) if ( ! landmark.off ) {
 
 		// (A famous one in a place built from the open map: its own file, or drawn in code, icons.js.)
 		const model = models[ landmark.code ? landmark.as ?? landmark.id : landmark.id.replace( /-/g, '_' ) ];
@@ -179,7 +182,7 @@ export function buildLandmarks( city, models, { at } ) {
 
 	}
 
-	for ( const bridge of city.bridges ?? [] ) group.add( bridge.own === 'golden-gate' ? goldenGate( bridge, { at } ) : bridge.own ? newYorkBridge( bridge, models, { at } ) : suspensionBridge( bridge, models, at ) );
+	for ( const bridge of city.bridges ?? [] ) group.add( bridge.stayed ? stayedBridge( bridge, { at } ) : bridge.own === 'golden-gate' ? goldenGate( bridge, { at } ) : bridge.own ? newYorkBridge( bridge, models, { at } ) : suspensionBridge( bridge, models, at ) );
 	for ( const v of city.viaducts ?? [] ) group.add( viaduct( v, { at, half: city.size[ 0 ] / 2 } ) );
 	if ( city.skyparks ) group.add( buildSkyParks( city.skyparks, { at, half: city.size[ 0 ] / 2 } ) );
 	if ( city.fair ) group.add( buildFair( city, { at } ) );

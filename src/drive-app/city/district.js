@@ -315,6 +315,7 @@ function makeBuildingTest( footprints ) {
  * @param footprints build.js's footprints (`house` ones get a yard)
  * @param crooked place.js's (flowerbeds.js)
  * @param skip (east, north) => true where nothing should be put (the hand-made block)
+ * @param laid the same for railway tracks, which run on through a port's own ground
  * @param roadsNear (east, north) => true on or by a road (build.js's roadGrid)
  * @param nearestRoad build.js's roadIndex
  * @param shop (east, north) => true right before a shop (shops.js's `before`)
@@ -322,7 +323,7 @@ function makeBuildingTest( footprints ) {
 export const buildDistrict = ( ...args ) => whole( districtParts( ...args ) );
 
 // The same, a part at a time (slices.js).
-export function* districtParts( extras, at, footprints, { crooked = null, skip = null, roadsNear = () => false, nearestRoad = () => null, nearestStreet = nearestRoad, shop = null } = {} ) {
+export function* districtParts( extras, at, footprints, { crooked = null, skip = null, laid = skip, roadsNear = () => false, nearestRoad = () => null, nearestStreet = nearestRoad, shop = null } = {} ) {
 
 	const colliders = new Group();
 	colliders.name = 'district';
@@ -529,7 +530,7 @@ export function* districtParts( extras, at, footprints, { crooked = null, skip =
 
 				const q0 = a.clone().lerp( b, s / steps ), q1 = a.clone().lerp( b, ( s + 1 ) / steps );
 				const m = q0.clone().lerp( q1, 0.5 );
-				if ( skip?.( m.x, m.y ) || built( m.x, m.y ) ) continue;
+				if ( laid?.( m.x, m.y ) || built( m.x, m.y ) ) continue;
 				const g0 = at( q0.x, q0.y ), g1 = at( q1.x, q1.y );
 				if ( Math.abs( g1 - g0 ) > 3 ) continue;
 				const strip = ( off, half, lift, hex ) => {
