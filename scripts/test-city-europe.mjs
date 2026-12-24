@@ -91,6 +91,7 @@ const CITIES = {
 	Turin: [ 45.0720, 7.7200, 'turin', [ 'mole', 'palazzo-madama', 'gran-madre', 'superga' ] ],
 	Siena: [ 43.3182, 11.3306, 'siena', [ 'torre-del-mangia', 'duomo-siena' ] ],
 	Antwerp: [ 51.2200, 4.4020, 'antwerp', [ 'antwerp-cathedral', 'antwerp-town-hall', 'grote-markt-antwerp', 'brabo', 'het-steen' ] ],
+	Geneva: [ 46.2040, 6.1500, 'geneva', [ 'jet-deau', 'saint-pierre-geneva', 'brunswick-monument', 'phare-des-paquis', 'russian-church-geneva', 'grand-theatre-geneva' ] ],
 	'Antwerp station': [ 51.2175, 4.4210, 'antwerp', [ 'antwerp-central', 'antwerp-train-shed' ] ],
 	Ghent: [ 51.0545, 3.7235, 'flanders', [ 'gravensteen', 'belfort-ghent', 'st-nicholas-ghent', 'st-bavo' ] ],
 	Riga: [ 56.9490, 24.1080, 'riga', [ 'blackheads', 'freedom-monument', 'nativity-riga', 'st-peters-riga', 'riga-dom' ] ],

@@ -710,6 +710,10 @@ for ( const [ name, like, own ] of [
 	[ 'zurich', 'central', { inTown: true, bank: 1.8, even: 50, lows: 0.3, clearance: 3.5, typical: 17, houses: 11, eaves: 1.0, low: [ 'shuttered', 'shuttered', 'stucco_apartments', 'shuttered', 'wien' ], mid: [ 'wien', 'shuttered', 'stucco_apartments', 'haussmann', 'slabs' ], shop: [ 'shuttered', 'wien', 'shuttered' ], stone: [ 'haussmann', 'wien' ],
 		roof: { house: [ 9, 'gabled', 1.1, [ '#6e4a3a', '#7a5241', '#614335', '#845a47' ] ], low: [ 9, 'skirt', 1.1, [ '#6e4a3a', '#7a5241', '#614335', '#845a47', '#74503f' ] ], mid: [ 7, 'skirt', 0.9, [ '#6e4a3a', '#614335', ...SLATE ] ] },
 		paint: { ...REGIONS.central.paint, shuttered: [ '#efe9da', '#f3f0e6', '#d6d9d2', '#e3cfc0', '#cdd5d8', '#e8dcc0', '#e9e4d6', '#d8c3b4' ], wien: [ '#e6dfcd', '#d8d0bd', '#ece6d8', '#d3cdbf', '#dcc9b4' ], '*': [ '#efe9da', '#e6dcc6', '#f1ede2', '#d5d3c6', '#e2cdbc', '#cfd5d3' ] } } ],
+	// Geneva: grey-green and cream fronts six storeys high with grey shutters in the old town on its hill, white and cream hotels with slate mansards along the lake, quays of pale stone.
+	[ 'geneva', 'central', { inTown: true, bank: 2, even: 60, lows: 0.3, clearance: 3.5, typical: 20, houses: 15, eaves: 0.8, low: [ 'shuttered', 'haussmann', 'shuttered', 'wien', 'shuttered', 'shuttered' ], mid: [ 'haussmann', 'wien', 'shuttered', 'haussmann', 'stucco_apartments', 'slabs' ], shop: [ 'shuttered', 'haussmann', 'wien', 'shuttered' ], stone: [ 'haussmann', 'wien' ],
+		roof: { house: [ 9, 'gabled', 1.0, [ '#6e4a3a', '#7a5241', '#614335', '#74503f' ] ], low: [ 9, 'skirt', 1.0, [ '#6e4a3a', '#7a5241', '#614335', ...SLATE ] ], mid: [ 7, 'skirt', 0.9, [ ...SLATE, '#614335' ] ] },
+		paint: { ...REGIONS.france.paint, shuttered: [ '#d8d3c0', '#e6e0d0', '#cfcbb9', '#e3d5bb', '#efeade', '#c9c6b4', '#dccdb2' ], haussmann: [ '#e6dfcf', '#ddd5c3', '#efeade', '#d3ccba' ], wien: [ '#e9e2d1', '#dad3c1', '#f0ebdf', '#d5cbb6' ], '*': [ '#e6e0d0', '#ddd5c3', '#efeade', '#d3ccba', '#e3d5bb' ] }, accents: [ '#6c7a78', '#8b9490', '#4d5f58', '#7c3530', '#5b6a72', '#e6e3da' ] } ],
 	// Gdańsk: the tall narrow merchants' houses of a Hanseatic port, a gable each, painted in faded pinks, greens and ochres between bare brick; steep red tiles.
 	[ 'gdansk', 'central', { inTown: true, bank: 1.8, even: 60, lows: 0.3, clearance: 3.5, typical: 15, houses: 13, gables: { gracht: [ 6, 1.1, true ] }, low: [ 'gracht', 'gracht', 'gracht', 'brick_red', 'gracht', 'stucco_apartments' ], mid: [ 'gracht', 'gracht', 'wien', 'gracht', 'slabs' ], shop: [ 'gracht', 'gracht', 'wien' ], brick: [ 'brick_red', 'gracht' ],
 		paint: { ...REGIONS.central.paint, gracht: [ '#d9b58c', '#c98f74', '#b9c0a2', '#e6d3ac', '#a9614c', '#cfa6a0', '#9fb0ac', '#dcc07f', '#efe6d2', '#b87a5c', '#c7b9c4', '#8f9f86' ], wien: [ '#e0c79c', '#d3a88c', '#cfd0b8', '#e8dcc2', '#c58f78' ], stucco_apartments: [ '#e0cba4', '#d2b09a', '#c9cdb8', '#e9dfc9' ], brick_red: [ '#9c5140', '#a85b48', '#8f4a3b' ] } } ],
@@ -817,6 +821,7 @@ const CITIES = [
 	[ 'zagreb', [ [ 45.810, 15.975, 9 ] ] ],
 	[ 'bern', [ [ 46.9480, 7.4470, 6 ] ] ],
 	[ 'zurich', [ [ 47.3720, 8.5410, 7 ] ] ],
+	[ 'geneva', [ [ 46.2040, 6.1500, 6 ] ] ],
 	[ 'gdansk', [ [ 54.3520, 18.6500, 7 ] ] ],
 	[ 'turin', [ [ 45.070, 7.690, 9 ] ] ],
 	[ 'siena', [ [ 43.3185, 11.331, 4 ] ] ],
@@ -1081,7 +1086,7 @@ export function pullIn( ring, by ) {
 }
 
 // Europe's own, whose cars and roofs aren't America's (models.js, traffic.js, rooftops.js).
-const EUROPE = /^(paris|france|london|britain|northsea|central|alps|nordic|east|med|rome|aegean|iberia|italy|milan|turkey|riviera|amsterdam|prague|budapest|vienna|berlin|florence|venice|cologne|munich|hamburg|brussels|copenhagen|stockholm|edinburgh|dublin|krakow|warsaw|porto|seville|pisa|verona|bologna|naples|dresden|tallinn|riga|strasbourg|colmar|hallstatt|lyon|marseille|siena|turin|bucharest|sofia|zagreb|bern|zurich|gdansk|york|bath|carcassonne|avignon|rothenburg|valletta|mostar|granada|frankfurt|helsinki|oslo|reykjavik|valencia|oxford|liverpool|salzburg|lucerne|flanders|antwerp|dalmatia|cyclades|moscow|petersburg)$/;
+const EUROPE = /^(paris|france|london|britain|northsea|central|alps|nordic|east|med|rome|aegean|iberia|italy|milan|turkey|riviera|amsterdam|prague|budapest|vienna|berlin|florence|venice|cologne|munich|hamburg|brussels|copenhagen|stockholm|edinburgh|dublin|krakow|warsaw|porto|seville|pisa|verona|bologna|naples|dresden|tallinn|riga|strasbourg|colmar|hallstatt|lyon|marseille|siena|turin|bucharest|sofia|zagreb|bern|zurich|geneva|gdansk|york|bath|carcassonne|avignon|rothenburg|valletta|mostar|granada|frankfurt|helsinki|oslo|reykjavik|valencia|oxford|liverpool|salzburg|lucerne|flanders|antwerp|dalmatia|cyclades|moscow|petersburg)$/;
 // Where nobody drives: no traffic, nothing parked, no meters or bollards.
 export const carless = region => !! REGIONS[ region ]?.carless;
 /** One of India's: the country's own look, or one of its cities'. */
