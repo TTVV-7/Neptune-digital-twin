@@ -1,16 +1,21 @@
-"""The tops and the front doors of New York's two great towers for City Drive (new-york.py makes them): their shafts are light shapes
+"""The tops and the front doors of New York's great towers for City Drive (new-york.py makes them): their shafts are light shapes
 (scripts/new-york/shapes), and these stand on them (metres, y up, +x uptown, +z to the right of that; from photos anyone may look at).
 """
 import math
 import os
 import sys
 
+import numpy as np
+
 sys.path.insert(0, os.path.dirname(__file__))
 from bronzes import GROUND  # noqa: E402
 from lib import mat  # noqa: E402
-from mason import TAU, Frame, Kit, mix  # noqa: E402
+from mason import TAU, Frame, Kit, around, mix  # noqa: E402
 from new_york_corners import Walls, course  # noqa: E402
-from new_york_midtown import y  # noqa: E402
+from new_york_midtown import entablature, flat, y  # noqa: E402
+from new_york_waterside import flown  # noqa: E402
+from paris import disc  # noqa: E402
+import sculpt  # noqa: E402
 
 g = GROUND
 FLOOR = 3.7
@@ -353,3 +358,333 @@ def chrysler():
     for e in (-1, 1):
         k.box(granite, (0.3, 2.95, 0.7), (e * 1.52, y(0), 0.1), F)
     return k.node("chrysler", 6.0, 0.55, 12, broad=True)
+
+
+# ---------------------------------------------------------------- The tower across the end of Park Avenue
+
+def resting(gown):
+    """Someone lying back on an elbow, legs stretched to their left: a god in a winged hat, or a goddess among sheaves."""
+    J = {"strong": 1.0 if gown else 1.2, "hips": (0, 0.15, 0.05), "chest": (-0.02, 0.36, 0.06), "neck": (0.0, 0.465, 0.055), "head": (0.03, 0.555, 0.04),
+         "arm_l": ((0.0, 0.43, -0.065), (0.08, 0.31, -0.13), (0.12, 0.27, -0.24)), "arm_r": ((0.0, 0.43, 0.17), (-0.05, 0.42, 0.29), (0.03, 0.56, 0.31)) if gown else ((0.0, 0.43, 0.17), (-0.04, 0.28, 0.25), (0.05, 0.16, 0.27)),
+         "leg_l": ((0.02, 0.14, 0.0), (0.12, 0.27, -0.19), (0.11, 0.06, -0.31)), "leg_r": ((0.03, 0.12, 0.08), (0.14, 0.12, -0.16), (0.10, 0.05, -0.43))}
+    f, _, _ = sculpt.body(J)
+
+    def field(P):
+        x, v, z = P[..., 0], P[..., 1], P[..., 2]
+        d = f(P)
+        cloth = 0.009 * np.sin(z * 95 + v * 60 + x * 40)
+        for a, b, r0, r1 in (((0.02, 0.13, 0.08), (0.13, 0.13, -0.14), 0.075, 0.055), ((0.13, 0.12, -0.14), (0.08, 0.05, -0.36), 0.055, 0.045)) if gown else (((0.03, 0.12, 0.08), (0.11, 0.11, -0.10), 0.07, 0.045),):
+            d = sculpt.melt(d, sculpt.limb(P, a, b, r0, r1) + cloth, 0.03)
+        if gown:
+            d = sculpt.melt(d, sculpt.limb(P, (0.03, 0.56, 0.31), (0.03, 0.70, 0.31), 0.022, 0.05) + 0.008 * np.sin(v * 90 + z * 80), 0.01)
+        else:
+            d = sculpt.melt(d, sculpt.egg(P, (0.03, 0.592, 0.04), (0.075, 0.018, 0.072)), 0.006)
+            d = sculpt.melt(d, sculpt.egg(P, (0.02, 0.612, 0.04), (0.046, 0.034, 0.046)), 0.008)
+        d = sculpt.melt(d, sculpt.egg(P, (-0.05, 0.05, 0.16), (0.14, 0.10, 0.18)) + 0.016 * np.sin(z * 45) * np.sin(x * 50), 0.03)
+        return np.maximum(d, -v)
+    return sculpt.cutdown(*sculpt.net(field, (-0.24, -0.02, -0.52), (0.28, 0.80, 0.42), 0.0115), 1500)
+
+
+def helmsley():
+    # The New York Central's tower of 1929 across the end of Park Avenue: a limestone front that curves out to its wings, the avenue
+    # going in through its two arches, a clock between Mercury and Ceres over the door; the shaft, floodlit in the colours of the
+    # season; its columned crown, and on that a green copper roof set with round windows, a gilded lantern at the top.
+    k = Kit()
+    shaft, crown = mat("hb_beam_a", 0xC9BDA4, 0.88), mat("hb_beam_b", 0xCDC2AA, 0.86)
+    stone, brick, carved = mat("hb_stone", 0xDAD1BC, 0.88), mat("hb_brick", 0xC3B69C, 0.92), mat("hb_carved", 0xD2C8B1, 0.86)
+    pane, dark, plate = mat("hb_pane", 0x3A464F, 0.16, 0.5), mat("hb_dark", 0x20262A, 0.3, 0.3), mat("hb_plate", 0x56605C, 0.55, 0.3)
+    copper, seam, gold = mat("hb_copper", 0x79AE96, 0.62, 0.15), mat("hb_seam", 0x5F917C, 0.6, 0.2), mat("hb_gold", 0xC79A45, 0.34, 0.7)
+    bronze, iron = mat("hb_bronze", 0xB08F62, 0.5, 0.3), mat("hb_iron", 0x2C2D2C, 0.6, 0.3)
+    warm, vault, face = mat("hb_door_beam_w", 0x9B7A45, 0.4), mat("hb_vault", 0x35332F, 0.9), mat("hb_dial_beam_w", 0xF1EAD6, 0.5)
+    M, X = 24.6, 5.2                                     # (Its middle: across the avenue, and along it.)
+    way = lambda c: Frame((28.1, 0, c), (0.0, 1.0), (1.0, 0.0))  # noqa: E731
+
+    # The front, from one wing round the curve, across, and round out to the other.
+    R, n = 4.2, 6
+    turn1 = [(32.1 - R * math.sin(math.pi / 2 * i / n), 5.6 - R * math.cos(math.pi / 2 * i / n)) for i in range(n + 1)]
+    turn2 = [(x, 2 * 24.5 - z) for x, z in reversed(turn1)]
+    W = Walls([(32.1, -36.1)] + turn1 + turn2 + [(32.1, 68.6), (-28.6, 68.6), (-28.6, -36.1)])
+    c0, c1 = W.at[1], W.at[1 + n]
+    e0, e1 = W.at[2 + n], W.at[2 + 2 * n]
+    end = W.at[3 + 2 * n]
+    S = lambda z: c1 + (z - 5.6)  # noqa: E731
+    F = lambda s, v, d=0.0: W(S(s), v, d)  # noqa: E731
+    k.poly(stone, *[W(s, y(v), 0) for s, v in ((c0, 0), (c0, 14.9))], *[W(s, y(v), -0.7) for s, v in ((c0, 14.9), (c0, 0))])
+
+    # Its two arches for the avenue, a carved border round each, the vault's dark over the way in.
+    mid = 23.95
+    span = ((11.0, 5.6, 17.0), (36.9, 30.9, 43.4))
+    for m, a, b in span:
+        k.arch(stone, F, a, b, y(0), y(12.6), m, 4.7, y(6.9), None, 0.66, 16, (0.55, 0.16))
+        k.poly(vault, *[F(m + 4.7 * math.cos(math.pi * i / 16), y(6.9) + 4.7 * math.sin(math.pi * i / 16), -0.6) for i in range(17)], F(m - 4.7, y(4.35), -0.6), F(m + 4.7, y(4.35), -0.6))
+        for r_ in (4.3, 3.7):                              # (The ribs of it, further in.)
+            k.grid(carved, [[F(m + (r_ + w) * math.cos(math.pi * i / 16), y(6.7) + (r_ + w) * math.sin(math.pi * i / 16), -0.55) for i in range(17)] for w in (0.0, 0.16)], angle=30)
+        for e in (-1, 1):
+            k.box(stone, (0.34, 0.5, 0.9), (m + e * 4.86, y(6.5), -0.2), F)
+            k.relief(carved, F, m + e * 5.45 - 0.27, m + e * 5.45 + 0.27, y(0.9), y(12.3), 2, 46, lambda s, v: 0.03 + 0.13 * abs(math.sin(v * 2.4)) * abs(math.cos(s * 5.0 + v * 1.2)))
+        k.relief(carved, F, m - 5.7, m + 5.7, y(12.0), y(12.5), 46, 2, lambda s, v: 0.03 + 0.13 * abs(math.sin(s * 2.4)))
+        k.grid(carved, [[F(m + e * w, y(v), d) for e in (-1, 1)] for v, d, w in ((11.0, 0.1, 0.34), (11.3, 0.55, 0.42), (12.0, 0.42, 0.5), (12.7, 0.85, 0.58), (13.2, 0.8, 0.62), (13.2, 0.0, 0.62))], angle=30)
+        for e in (-1, 1):
+            k.poly(carved, *[F(m + e * w, y(v), d) for v, d, w in ((11.0, 0.0, 0.34), (11.0, 0.1, 0.34), (11.3, 0.55, 0.42), (12.0, 0.42, 0.5), (12.7, 0.85, 0.58), (13.2, 0.8, 0.62), (13.2, 0.0, 0.62))])
+
+    # The doorway between them: a tall window of lit bronze, its hood, a window in a carved frame over it.
+    a, b = 17.0, 30.9
+    l, r = mid - 1.75, mid + 1.75
+    for s0, s1, v0, v1 in ((a, l, 0, 12.6), (r, b, 0, 12.6), (l, r, 6.9, 9.3), (l, r, 11.2, 12.6)):
+        flat(k, stone, F, s0, s1, v0, v1)
+    for s0, s1, v0, v1, m, deep in ((l, r, 0.0, 6.9, warm, 0.5), (l, r, 9.3, 11.2, pane, 0.4)):
+        k.grid(stone, [[F(s, y(v), d) for s, v in ((s0, v0), (s0, v1), (s1, v1), (s1, v0))] for d in (0.0, -deep)], angle=20)
+        flat(k, m, F, s0, s1, v0, v1, -deep)
+    for i in range(6):
+        k.box(iron, (0.1, 6.9, 0.12), (l + 3.5 * i / 5, y(0), -0.42), F)
+    for v in (2.5, 3.4, 4.3, 5.2, 6.1, 6.8):
+        k.box(iron, (3.5, 0.1, 0.12), (mid, y(v), -0.42), F)
+    k.box(iron, (3.5, 0.5, 0.16), (mid, y(2.45), -0.42), F)
+    for s, w, v, h, d in ((l - 0.4, 0.8, 0, 7.3, 0.2), (r + 0.4, 0.8, 0, 7.3, 0.2), (mid, 5.1, 6.9, 0.7, 0.22), (mid, 5.6, 7.6, 0.28, 0.6), (mid, 5.9, 7.88, 0.24, 0.85), (mid, 3.9, 8.12, 0.3, 0.3)):
+        k.box(stone, (w, h, d), (s, y(v), d / 2), F)
+    for s0, s1, v0, v1 in ((l - 1.0, l, 8.6, 11.9), (r, r + 1.0, 8.6, 11.9), (l, r, 8.45, 9.3), (l, r, 11.2, 12.0)):
+        k.relief(carved, F, s0, s1, y(v0), y(v1), max(3, round((s1 - s0) * 4)), max(3, round((v1 - v0) * 4)), lambda s, v: 0.06 + 0.22 * abs(math.sin(s * 3.1 + v * 1.7) * math.cos(v * 2.9 - s)))
+    for q in range(2):
+        k.box(iron, (0.09, 1.9, 0.1), (l + 3.5 * (q + 1) / 3, y(9.3), -0.34), F)
+    k.box(iron, (3.5, 0.09, 0.1), (mid, y(10.4), -0.34), F)
+    k.box(carved, (0.95, 1.5, 0.6), (mid, y(11.7), 0.3), F)
+    for e in (-1, 1):
+        k.relief(carved, F, mid + e * 4.05 - 0.25, mid + e * 4.05 + 0.25, y(0.9), y(12.3), 2, 46, lambda s, v: 0.03 + 0.13 * abs(math.sin(v * 2.4)) * abs(math.cos(s * 5.0 + v * 1.2)))
+        # A flag either side, on a pole leaning out from its bronze boss.
+        p, q = F(mid + e * 5.35, y(4.3), 0.15), F(mid + e * 5.35, y(9.7), 3.0)
+        k.pipe(mat("wf_pole", 0xDAD9D2, 0.45, 0.1), [p, q], [0.08, 0.05], 6)
+        k.poly(iron, *disc(F, 0.5, 0.12, mid + e * 5.35, y(4.2), 12))
+        k.ball(iron, 0.3, F(mid + e * 5.35, y(4.2), 0.12), (0.6, 1, 1), 8, 5)
+        flown(k, q, 0, 2.7, 1.55, "stars", (-0.35, 0.94))
+
+    # The two curves: a way through for people at the foot, lit; a window over it hung with carving.
+    for s0, s1 in ((c0, c1), (e0, e1)):
+        at = lambda q: mix(s0, s1, q)  # noqa: E731
+        stops = [at(i / n) for i in range(n + 1)]
+        for (p, q) in ((0, 1), (n - 1, n)):
+            k.grid(stone, [[W(stops[i], y(v), 0) for i in (p, q)] for v in (0, 12.6)])
+        inner = stops[1:n]
+        for v0, v1 in ((5.2, 8.7), (10.9, 12.6)):
+            k.grid(stone, [[W(s, y(v), 0) for s in inner] for v in (v0, v1)], angle=40)
+        core = stops[2:n - 1]
+        for p, q in ((1, 2), (n - 2, n - 1)):
+            k.grid(stone, [[W(stops[i], y(v), 0) for i in (p, q)] for v in (8.7, 10.9)])
+        k.grid(pane, [[W(s, y(v), -0.3) for s in core] for v in (8.7, 10.9)], angle=40)
+        k.grid(warm, [[W(s, y(v), -0.5) for s in inner] for v in (0.0, 5.2)], angle=40)
+        k.grid(stone, [[W(s, y(5.2), d) for s in inner] for d in (0.0, -0.5)], angle=20)
+        for s in (inner[0], inner[-1]):
+            k.poly(stone, W(s, y(0), 0), W(s, y(5.2), 0), W(s, y(5.2), -0.5), W(s, y(0), -0.5))
+        for s in core:
+            k.box(iron, (0.09, 2.2, 0.12), (s, y(8.7), -0.24), W)
+        k.grid(iron, [[W(s, y(v), -0.2) for s in core] for v in (9.75, 9.87)])
+        course(k, stone, W, inner, [(0, y(5.2)), (0.22, y(5.3)), (0.22, y(5.55)), (0, y(5.65))])
+        course(k, stone, W, inner, [(0, y(8.3)), (0.3, y(8.45)), (0.3, y(8.65)), (0, y(8.72))])
+        k.relief(carved, W, core[0] - 0.6, core[-1] + 0.6, y(10.95), y(12.3), 14, 6, lambda s, v: 0.06 + 0.26 * abs(math.sin(s * 3.4 + v * 1.4) * math.cos(v * 2.6 - s)))
+
+    # The beam and cornice right along it, blocks close under it.
+    stops = [0.0, c0 - 0.01] + [mix(c0, c1, i / n) for i in range(n + 1)] + [mix(e0, e1, i / n) for i in range(n + 1)] + [e1 + 0.01, end]
+    k.grid(stone, [[W(s, y(v), d) for s in stops] for d, v in ((0, 12.5), (0.12, 12.55), (0.12, 12.85), (0.2, 12.95), (0.05, 13.05), (0.05, 13.85), (0.22, 13.95), (0.26, 14.15), (1.0, 14.35), (1.05, 14.6), (1.2, 14.85), (1.2, 14.95), (0.0, 15.05), (-0.9, 15.05))], angle=20)
+    count = round(end / 0.85)
+    for i in range(count):
+        s = end * (i + 0.5) / count
+        k.box(stone, (0.36, 0.26, 0.66), (s, y(14.08), 0.55), W)
+
+    # Over the middle the clock, Mercury on its east side and Ceres on its west; a carved shield toward each end.
+    O = Frame((28.3, 0, mid), (0.0, 1.0), (1.0, 0.0))
+    k.box(carved, (7.4, 0.35, 1.3), (0, y(15.0), 0.0), O)
+    cy = 17.25
+    rim = lambda q, d, m: k.grid(m, [[O(math.cos(TAU * i / 24) * r_, y(cy) + math.sin(TAU * i / 24) * r_, d_) for i in range(24)] for r_, d_ in zip(q, d)], True, 30)  # noqa: E731
+    rim((1.45, 1.5, 1.72, 1.95, 2.0), (0.42, 0.6, 0.66, 0.5, -0.4), carved)
+    k.poly(face, *disc(O, 1.46, 0.42, 0, y(cy), 24))
+    for i in range(12):
+        t = TAU * i / 12
+        k.poly(iron, *[O(math.sin(t) * r_ + math.cos(t) * w, y(cy) + math.cos(t) * r_ - math.sin(t) * w, 0.45) for r_, w in ((1.05, -0.05), (1.05, 0.05), (1.34, 0.06), (1.34, -0.06))])
+    for t, long in ((TAU * 10.15 / 12, 0.75), (TAU * 9 / 60, 1.12)):
+        k.poly(iron, *[O(-math.sin(t) * r_ + math.cos(t) * w, y(cy) + math.cos(t) * r_ + math.sin(t) * w, 0.48) for r_, w in ((-0.2, -0.05), (-0.2, 0.05), (long, 0.03), (long, -0.03))])
+    for e in (-1, 1):
+        k.pipe(carved, [O(e * s, y(v), 0.25) for s, v in ((0.35, 19.55), (1.0, 19.35), (1.55, 18.85), (1.95, 18.2), (2.2, 17.4), (2.1, 16.4), (2.5, 15.5))], [0.22, 0.3, 0.26, 0.22, 0.24, 0.3, 0.4], 6)
+        k.ball(carved, 0.42, O(e * 0.75, y(19.6), 0.25), (1, 0.8, 0.8), 7, 5)
+    k.relief(carved, O, -1.0, 1.0, y(19.0), y(20.1), 8, 5, lambda s, v: 0.15 + 0.45 * abs(math.cos(s * 1.5)) * abs(math.sin(v * 2.7)))
+    k.ball(carved, 0.36, O(0, y(20.1), 0.2), (1, 1.1, 0.9), 7, 5)
+    front, size = 0.0, 5.7
+    for e, gown in ((1, False), (-1, True)):
+        points, faces = resting(gown)
+        j = -1 if e > 0 else 1                          # (Feet away from the clock.)
+        k.add(carved, [(28.35 + x * size, y(15.3) + v * size, mid + e * 3.7 + z * j * size) for x, v, z in points], [tuple(f[::j]) for f in faces], 55)
+    for s in (mid - 13.2, mid + 13.2, mid - 27.5, mid + 27.5):
+        base = 28.3 if abs(s - mid) < 20 else 32.3
+        C = Frame((base, 0, s), (0.0, 1.0), (1.0, 0.0))
+        k.ball(carved, 1.0, C(0, y(16.5), 0.0), (0.4, 1.15, 0.78), 12, 8)
+        for e in (-1, 1):
+            k.pipe(carved, [C(e * a_, y(v), 0.1) for a_, v in ((1.35, 15.15), (1.0, 15.8), (1.12, 16.6), (0.85, 17.4), (0.3, 17.95))], [0.34, 0.2, 0.24, 0.2, 0.22], 6)
+        k.ball(carved, 0.34, C(0, y(18.05), 0.05), (0.8, 1, 1), 6, 5)
+
+    # The shaft: tall windows in pairs over dark metal, plain piers between, from the clock to the columns.
+    T = lambda s, v, d=0.0: (27.62 + d, v, s)  # noqa: E731
+    z0, z1, foot, top = 6.0, 43.2, 15.0, 109.3
+
+    def paired(P, a, b, v0, v1, count, wall, floor=3.65, deep=0.45, inner=0.24, outer=0.95):
+        """Count bays of wall from a to b, two windows in each, floor over floor."""
+        step, floors = (b - a) / count, max(1, round((v1 - v0) / floor))
+        high = (v1 - v0) / floors
+        edge = [a]
+        for i in range(count):
+            m = a + step * (i + 0.5)
+            edge += [m - step / 2 + outer, m - inner, m + inner, m + step / 2 - outer]
+        edge.append(b)
+        for i in range(0, len(edge), 2):
+            p, q = edge[i], edge[i + 1]
+            k.poly(wall, *[P(s, y(v), 0) for s, v in ((p, v0), (q, v0), (q, v1), (p, v1))])
+            for s in (p, q):
+                if a + 0.01 < s < b - 0.01:
+                    k.poly(wall, P(s, y(v0), 0), P(s, y(v0), -deep), P(s, y(v1), -deep), P(s, y(v1), 0))
+        for i in range(1, len(edge) - 1, 2):
+            p, q = edge[i], edge[i + 1]
+            for j in range(floors):
+                f = v0 + j * high
+                k.poly(plate, *[P(s, y(v), -deep * 0.7) for s, v in ((p, f), (q, f), (q, f + high * 0.36), (p, f + high * 0.36))])
+                k.poly(pane, *[P(s, y(v), -deep) for s, v in ((p, f + high * 0.36), (q, f + high * 0.36), (q, f + high), (p, f + high))])
+            k.box(plate, (0.09, v1 - v0, 0.1), ((p + q) / 2, y(v0), -deep + 0.06), P)
+        return [a + step * i for i in range(count + 1)]
+
+    paired(T, z0, z1, foot, top, 7, shaft)
+    for s in (z0, z1):
+        k.poly(shaft, T(s, y(foot), 0), T(s, y(top), 0), T(s, y(top), -0.6), T(s, y(foot), -0.6))
+    # The curved ends of the wings over the front, with their cornice, and the balls along that.
+    for s0, s1 in ((c0, c1), (e0, e1)):
+        paired(W.part(0.0), s0, s1, 15.0, 63.4, 2, brick, 3.72, 0.35, 0.2, 0.6)
+    eaves = ((0, 63.3), (0.2, 63.5), (0.2, 64.4), (0.75, 64.9), (0.85, 65.5), (0.85, 65.7), (-0.6, 65.9))
+    for part in (stops[2:3 + n], stops[3 + n:4 + 2 * n]):
+        k.grid(stone, [[W(s, y(v), d) for s in part] for d, v in eaves], angle=20)
+    for s0, s1 in ((0.0, c0), (e1, end)):
+        k.grid(stone, [[W(s, y(v), d) for s in (s0, s1)] for d, v in ((-0.6, 63.3),) + eaves[1:]], angle=20)
+    for s in [i * 4.7 + 0.8 for i in range(8)] + [mix(c0, c1, 0.5)] + [mix(e0, e1, 0.5)] + [e1 + i * 4.9 + 0.6 for i in range(5)]:
+        x, _, z = W(s, 0, 0.2)
+        k.turned(carved, [(0.5, 0), (0.5, 0.5), (0.22, 0.7), (0.5, 1.2), (0.42, 1.7), (0.1, 2.1), (0.0, 2.4)], 6, (x, y(65.7), z))
+
+    # The crown: three storeys behind columns, a carved beam, a storey between brackets, a balustrade.
+    sides = [(Frame((27.3, 0, M), (0.0, 1.0), (1.0, 0.0)), 18.6, 7), (Frame((-16.9, 0, M), (0.0, -1.0), (-1.0, 0.0)), 18.6, 7),
+             (Frame((X, 0, 43.2), (-1.0, 0.0), (0.0, 1.0)), 22.1, 8), (Frame((X, 0, 6.0), (1.0, 0.0), (0.0, -1.0)), 22.1, 8)]
+    for G, h, count in sides:
+        k.cornice(crown, G, -h - 0.7, h + 0.7, [(0, y(108.6)), (0.35, y(108.9)), (0.7, y(109.4)), (0.9, y(109.5)), (0.9, y(109.9)), (0.62, y(110.0)), (0.62, y(110.6)), (0, y(110.6))])
+        at = paired(lambda s, v, d=0.0: G(s, v, d + 0.05), -h, h, 110.5, 121.4, count, crown, 3.63, 0.5, 0.2, 0.85)
+        for s in at:
+            s = max(-h + 0.35, min(h - 0.35, s))
+            k.turned(crown, [(0.86, 0), (0.86, 0.35), (0.68, 0.55), (0.66, 4.0), (0.58, 9.35), (0.7, 9.45), (0.66, 9.7), (0.95, 10.45), (0.95, 10.75)], 10, G(s, y(110.6), 0.75))
+            k.box(crown, (1.9, 0.3, 1.9), (s, y(121.2), 0.75), G)
+            # (Over it a block in the beam, a scrolled bracket up to the balustrade.)
+            k.box(crown, (1.5, 2.4, 1.0), (s, y(121.5), 0.75), G)
+            k.grid(crown, [[G(s + e * 0.5, y(v), d) for e in (-1, 1)] for v, d in ((124.1, 1.0), (125.0, 1.12), (125.8, 0.7), (126.6, 0.85), (127.2, 1.35), (127.5, 1.4))], angle=40)
+            for e in (-1, 1):
+                k.poly(crown, *[G(s + e * 0.5, y(v), d) for v, d in ((124.1, 0.0), (124.1, 1.0), (125.0, 1.12), (125.8, 0.7), (126.6, 0.85), (127.2, 1.35), (127.5, 1.4), (127.5, 0.0))])
+            k.box(crown, (1.0, 1.5, 0.8), (s, y(127.7), 1.05), G)
+            k.ball(crown, 0.42, G(s, y(129.45), 1.05), (1, 1, 1), 6, 5)
+        entablature(k, crown, G, -h - 0.6, h + 0.6, 121.4, 124.1, 0.6, 0.95, 0.9)
+        for s, t in zip(at, at[1:]):
+            k.relief(crown, G, s + 0.9, t - 0.9, y(122.5), y(123.2), 12, 3, lambda u, v: 0.62 + 0.2 * abs(math.sin(u * 2.8)) * abs(math.sin(v * 4.0)))
+        paired(lambda s, v, d=0.0: G(s, v, d + 0.12), -h, h, 124.0, 127.5, count, crown, 3.5, 0.4, 0.2, 0.95)
+        k.cornice(crown, G, -h - 1.2, h + 1.2, [(0, y(127.2)), (0.5, y(127.35)), (1.1, y(127.55)), (1.25, y(127.75)), (0.8, y(127.8)), (0.8, y(127.8))])
+        k.cornice(crown, G, -h - 1.1, h + 1.1, [(0.85, y(128.85)), (1.2, y(128.85)), (1.2, y(129.1)), (0.85, y(129.1)), (0.85, y(128.85))])
+        posts = round(2 * h / 0.62)
+        for i in range(posts):
+            k.box(crown, (0.2, 1.1, 0.2), (-h + 2 * h * (i + 0.5) / posts, y(127.78), 1.02), G, 0.8)
+        # The storey set back over it, a gilded band under the eaves.
+        paired(lambda s, v, d=0.0: G(s, v, d - 1.2), -h + 1.2, h - 1.2, 127.8, 131.0, count, crown, 3.2, 0.4, 0.2, 1.0)
+        k.cornice(gold, G, -h + 0.7, h - 0.7, [(-1.3, y(130.9)), (-0.95, y(131.0)), (-0.7, y(131.35)), (-0.7, y(131.6))], False)
+        k.cornice(seam, G, -h + 0.7, h - 0.7, [(-0.7, y(131.6)), (-0.6, y(131.75)), (-0.9, y(131.9)), (-1.9, y(131.9))], False)
+        k.poly(stone, *[G(s, y(127.8), d) for s, d in ((-h - 1.0, 1.0), (h + 1.0, 1.0), (h - 1.2, -1.2), (-h + 1.2, -1.2))])
+
+    # The roof: copper in standing seams, hipped to the lantern's foot.
+    low, high_, r0 = 131.8, 149.2, 2.95
+    for G, h, count in sides:
+        far = 22.1 if h < 20 else 18.6                      # (How far that side is from the middle.)
+        L = lambda s, v, d=0.0: G(s * mix(h - 1.7, r0, (v - low) / (high_ - low)), y(v), -mix(1.7, far - r0, (v - low) / (high_ - low)) + d)  # noqa: E731
+        tilt = lambda v: -mix(1.7, far - r0, (v - low) / (high_ - low))  # noqa: E731
+        k.grid(copper, [[L(-1 + 2 * i / 4, v) for i in range(5)] for v in (low, high_)], angle=10)
+        for i in range(1, 16):
+            s = -1 + 2 * i / 16
+            # (Straight up the slope, each stopping at the hip.)
+            v1 = min(high_, low + (high_ - low) * (h - 1.7 - abs(s) * (h - 1.7)) / (h - 1.7 - r0)) if abs(s) * (h - 1.7) > r0 else high_
+            a_ = s * (h - 1.7)
+            k.pipe(seam, [G(a_, y(low), tilt(low) + 0.03), G(a_, y(v1), tilt(v1) + 0.03)], 0.09, 3, caps=False)
+        k.pipe(seam, [L(-1, low), L(-1, high_)], 0.26, 6)
+        # Round windows in rows, big ones lowest, each in a wreath.
+        for v, across, r_ in ((137.0, (2.55, 7.4), 0.82), (140.4, (2.5, 4.9), 0.68), (143.4, (2.3,), 0.55)):
+            for s in [e * q for q in across for e in (-1, 1)]:
+                d = tilt(v)
+                P = lambda a_, b_, c_: G(s + a_, y(v) + b_, d + c_)  # noqa: E731
+                k.grid(copper, [[P(math.cos(TAU * i / 10) * q, math.sin(TAU * i / 10) * q, c_) for i in range(10)] for q, c_ in ((r_ * 1.5, -1.0), (r_ * 1.5, 0.55), (r_ * 1.25, 0.8), (r_, 0.62))], True, 40)
+                k.poly(dark, *[P(math.cos(TAU * i / 10) * r_, math.sin(TAU * i / 10) * r_, 0.6) for i in range(10)])
+                k.ball(seam, r_ * 0.4, P(0, r_ * 1.45, 0.65), (1, 1, 1), 5, 4)
+        # Three stone dormers side by side at its foot under gilded crests, a small copper one to each side.
+        for q in (-1, 0, 1):
+            s = q * 4.7
+            D = lambda a_, v, d=0.0: G(s + a_, v, d - 1.75)  # noqa: E731
+            for a0, a1, v0, v1 in ((-2.3, -1.65, 131.8, 134.9), (-0.2, 0.2, 131.8, 134.9), (1.65, 2.3, 131.8, 134.9), (-1.65, -0.2, 131.8, 132.4), (0.2, 1.65, 131.8, 132.4), (-1.65, -0.2, 134.3, 134.9), (0.2, 1.65, 134.3, 134.9)):
+                k.poly(crown, *[D(a_, y(v)) for a_, v in ((a0, v0), (a1, v0), (a1, v1), (a0, v1))])
+            for a0, a1 in ((-1.65, -0.2), (0.2, 1.65)):
+                k.poly(pane, *[D(a_, y(v), -0.25) for a_, v in ((a0, 132.4), (a1, 132.4), (a1, 134.3), (a0, 134.3))])
+            k.box(crown, (4.9, 0.4, 3.6), (0, y(134.9), -1.55), D)
+            for e in (-1, 1):
+                k.poly(crown, *[D(e * 2.3, y(v), d) for v, d in ((131.8, 0), (134.9, 0), (134.9, -3.2), (131.8, -3.2))])
+            arc = [(-1.9 + 3.8 * i / 10, 135.3 + 0.95 * math.sin(math.pi * i / 10) ** 0.8) for i in range(11)]
+            k.grid(gold, [[D(a_, y(v), d) for a_, v in arc] for d in (0.25, -0.35)], angle=50)
+            k.poly(gold, *[D(a_, y(v), 0.25) for a_, v in arc])
+            k.ball(gold, 0.42, D(0, y(136.6), 0.0), (1, 1.2, 0.8), 6, 5)
+            for e in (-1, 1):
+                k.ball(gold, 0.26, D(e * 2.0, y(135.55), 0.0), (1, 1, 0.8), 5, 4)
+        for e in (-1, 1):
+            D = lambda a_, v, d=0.0: G(e * 9.6 + a_, v, d - 1.9)  # noqa: E731
+            k.box(copper, (2.2, 2.1, 2.4), (0, y(131.8), -1.0), D)
+            k.poly(pane, *[D(a_, y(v), 0.23) for a_, v in ((-0.7, 132.2), (0.7, 132.2), (0.7, 133.6), (-0.7, 133.6))])
+            k.grid(copper, [[D(a_, y(v), d) for a_, v in ((-1.4, 133.8), (0, 135.0), (1.4, 133.8))] for d in (0.5, -2.6)], angle=20)
+            k.poly(copper, *[D(a_, y(v), 0.5) for a_, v in ((-1.4, 133.8), (1.4, 133.8), (0, 135.0))])
+        # The stack up the middle of the slope.
+        d = tilt(140.5)
+        for w, v, t, deep in ((1.9, 137.6, 5.2, 2.6), (2.3, 142.8, 0.4, 3.0), (1.5, 143.2, 1.0, 1.6), (1.9, 144.2, 0.3, 2.0)):
+            k.box(crown, (w, t, deep), (0, y(v), d - 0.2), G)
+        k.poly(dark, *[G(a_, y(v), d + 1.13) for a_, v in ((-0.45, 138.6), (0.45, 138.6), (0.45, 141.6), (-0.45, 141.6))])
+        k.ball(crown, 0.45, G(0, y(144.9), d - 0.2), (1, 1.2, 1), 6, 5)
+    # Tall chimneys at its corners like little temples.
+    for ex in (-1, 1):
+        for ez in (-1, 1):
+            x, z = X + ex * 19.4, M + ez * 13.1
+            for w, v, t in ((2.0, 131.8, 0.8), (1.6, 132.6, 3.4), (2.1, 136.0, 0.3), (0.0, 0, 0), (2.1, 137.5, 0.3), (1.3, 137.8, 0.5)):
+                if w:
+                    k.box(crown, (w, t, w), (x, y(v), z))
+            for a_ in (-0.75, 0.75):
+                for b_ in (-0.75, 0.75):
+                    k.box(crown, (0.36, 1.25, 0.36), (x + a_, y(136.3), z + b_))
+            k.ball(crown, 0.4, (x, y(138.6), z), (1, 1.2, 1), 6, 5)
+
+    # The lantern: a balcony on brackets, eight columns round a lit room, a small dome, a smaller lantern on it, and the spire.
+    P8 = lambda m, profile, sides_=8, turn=TAU / 16: k.turned(m, [(r_, y(v)) for r_, v in profile], sides_, (X, 0, M), turn=turn, angle=30)  # noqa: E731
+    P8(copper, ((3.4, 148.6), (3.0, 149.3), (2.8, 150.2), (3.0, 151.2)))
+    P8(bronze, ((3.0, 151.2), (3.5, 151.8), (4.2, 152.3), (4.35, 152.5), (4.35, 153.0), (0.0, 153.0)))
+    P8(bronze, ((4.05, 154.15), (4.35, 154.15), (4.35, 154.45), (4.05, 154.45), (4.05, 154.15)))
+    for i in range(8):
+        t = TAU * i / 8 + TAU / 16
+        A = around(t, 0.0, 0.0, X, M)
+        k.grid(gold, [[A(e * 0.3, y(v), d) for e in (-1, 1)] for v, d in ((149.6, 2.7), (150.4, 3.4), (151.0, 3.1), (151.8, 3.6), (152.4, 4.35), (152.9, 4.4))], angle=40)
+        for e in (-1, 1):
+            k.poly(gold, *[A(e * 0.3, y(v), d) for v, d in ((149.6, 2.5), (149.6, 2.7), (150.4, 3.4), (151.0, 3.1), (151.8, 3.6), (152.4, 4.35), (152.9, 4.4), (152.9, 2.5))])
+        k.box(bronze, (0.5, 1.6, 0.5), (0, y(153.0), 4.2), A)
+        k.ball(gold, 0.3, A(0, y(154.9), 4.2), (1, 1.3, 1), 6, 5)
+        k.turned(bronze, [(0.42, 0), (0.42, 0.4), (0.28, 0.6), (0.25, 4.3), (0.42, 4.8), (0.42, 5.0)], 8, A(0, y(155.4), 2.6))
+        k.turned(gold, [(0.32, 0), (0.18, 0.25), (0.34, 0.6), (0.1, 1.0), (0.0, 1.3)], 6, A(0, y(161.6), 2.75))
+        B = around(t + TAU / 16, 0.0, 0.0, X, M)
+        for q in range(4):
+            k.box(bronze, (0.16, 1.15, 0.16), (-1.05 + 0.7 * q, y(153.0), 3.88), B)
+        k.arch(bronze, lambda s, v, d=0.0: B(s, v, d + 2.32), -1.0, 1.0, y(155.4), y(160.4), 0.0, 0.62, y(158.6), None, 0.3, 6)
+        k.poly(dark, *disc(lambda s, v, d=0.0: B(s, v, d), 0.36, 1.37, 0, y(165.6), 8))
+        k.grid(gold, [[B(math.cos(TAU * j / 8) * r_, y(165.6) + math.sin(TAU * j / 8) * r_, d) for j in range(8)] for r_, d in ((0.52, 1.2), (0.48, 1.5), (0.36, 1.38))], True, 40)
+    P8(bronze, ((3.0, 153.0), (3.0, 155.0), (3.15, 155.1), (3.15, 155.4), (0.0, 155.4)))
+    P8(mat("hb_lamp_beam_w", 0x7A5F38, 0.5), ((1.3, 155.4), (1.3, 160.4)))
+    P8(bronze, ((0.0, 160.3), (2.9, 160.3), (2.9, 160.8), (3.3, 161.2), (3.35, 161.6), (2.6, 161.7)))
+    P8(copper, ((2.6, 161.7), (2.5, 162.5), (2.05, 163.4), (1.55, 163.9)), 16, 0.0)
+    P8(bronze, ((1.75, 163.9), (1.75, 164.3), (1.3, 164.5), (1.3, 166.7), (1.65, 166.9), (1.65, 167.2), (1.0, 167.3)))
+    P8(gold, ((1.0, 167.3), (0.62, 168.2), (0.4, 169.3), (0.32, 169.6), (0.0, 169.6)))
+    for r_, v in ((0.5, 170.0), (0.28, 170.8), (0.16, 171.3)):
+        k.ball(gold, r_, (X, y(v), M), (1, 1, 1), 8, 6)
+    k.pipe(gold, [(X, y(170.6), M), (X, y(172.4), M)], [0.1, 0.02], 5)
+    return k.node("helmsley", 6.0, 0.5, 12, broad=True)

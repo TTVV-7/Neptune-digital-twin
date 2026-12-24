@@ -13,7 +13,7 @@ import { streetField } from '../src/drive-app/city/pavement.js';
 import { buildNet } from '../src/drive-app/city/roadnet.js';
 import { kerbside, signalSpots } from '../src/drive-app/city/signals.js';
 import { whole } from '../src/drive-app/city/slices.js';
-import { MARKETS, marketSpots, planMarkets } from '../src/drive-app/city/season-plan.js';
+import { MARKETS, RUNS, marketSpots, planMarkets, runSpots } from '../src/drive-app/city/season-plan.js';
 import { SMASH, startSmash } from '../src/drive-app/city/smash.js';
 import { createStrollers } from '../src/drive-app/city/strollers.js';
 import { tileCity } from '../src/drive-app/city/tiles.js';
@@ -343,6 +343,22 @@ test( 'the holiday markets are up in their weeks alone, every stall apart from t
 		assert.equal( lay( () => true ), spots.length );
 		assert.equal( lay( () => false ), 0 );
 		assert.equal( lay( e => e > 0 ), spots.filter( s => s.e > 0 ).length );
+
+	}
+
+} );
+
+test( 'lit trees go right down the middle of the avenue at Christmas', () => {
+
+	for ( const run of RUNS ) {
+
+		const eve = new Date( 2026, 11, 24 ), origin = run.along[ 1 ], spots = runSpots( run, origin, 480, eve );
+		assert.equal( runSpots( run, origin, 480, new Date( 2026, 6, 4 ) ).length, 0 );
+		assert.ok( spots.length > 60 && spots.length < 140, `${ spots.length }` );
+		for ( let i = 1; i < spots.length; i ++ ) assert.ok( Math.abs( Math.hypot( spots[ i ].e - spots[ i - 1 ].e, spots[ i ].n - spots[ i - 1 ].n ) - run.every ) < 0.05 );
+		// (The same trees whichever place they're seen from.)
+		const [ lat, lon ] = [ origin[ 0 ] + 0.002, origin[ 1 ] ], other = runSpots( run, [ lat, lon ], 480, eve );
+		assert.ok( other.filter( s => spots.some( t => Math.hypot( s.e - t.e, s.n + 0.002 * 111195 - t.n ) < 0.3 ) ).length > 50 );
 
 	}
 

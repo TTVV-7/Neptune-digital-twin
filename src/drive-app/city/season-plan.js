@@ -29,6 +29,11 @@ export const MARKETS = [
 	},
 ];
 
+// Lit trees one after another down the middle of a street: along [ lat, lon ] points, `every` so many metres.
+export const RUNS = [
+	{ id: 'park-avenue', name: 'Park Avenue', season: [ 1201, 125 ], every: 9.5, along: [ [ 40.759572, - 73.972247 ], [ 40.771224, - 73.963734 ], [ 40.786722, - 73.952428 ] ] },
+];
+
 const LOOKS = { 'x+': [ 1, 0 ], 'x-': [ - 1, 0 ], 'z+': [ 0, 1 ], 'z-': [ 0, - 1 ] };
 
 /** Every place a market's things would stand, by the map ( metres east and north of `origin` ): { kind, e, n, heading, r }. now: the day. */
@@ -58,21 +63,36 @@ export function marketSpots( market, origin, now ) {
 
 }
 
+/** A run's trees within `reach` m of the origin, by the map: { kind, e, n, heading, r }. */
+export function runSpots( run, origin, reach, now ) {
+
+	if ( ! upNow( run, now ) ) return [];
+	const across = 111195 * Math.cos( origin[ 0 ] * Math.PI / 180 ), at = run.along.map( ( [ lat, lon ] ) => [ ( lon - origin[ 1 ] ) * across, ( lat - origin[ 0 ] ) * 111195 ] ), spots = [];
+	let left = 0;
+	for ( let i = 1; i < at.length; i ++ ) {
+
+		const [ [ e0, n0 ], [ e1, n1 ] ] = [ at[ i - 1 ], at[ i ] ], long = Math.hypot( e1 - e0, n1 - n0 );
+		let d = left;
+		for ( ; d <= long; d += run.every ) { const e = e0 + ( e1 - e0 ) * d / long, n = n0 + ( n1 - n0 ) * d / long; if ( Math.abs( e ) < reach && Math.abs( n ) < reach ) spots.push( { kind: 'winterfir', e, n, heading: d, r: 0.8 } ); }
+		left = d - long;
+
+	}
+
+	return spots;
+
+}
+
 /** All those in a place, as new-york-plan.js's `put` takes them: only on clear ground, none on another thing. */
 export function planMarkets( { origin, half, now = new Date() }, { put, clear, taken } ) {
 
+	const near = MARKETS.filter( market => Math.hypot( ( market.at[ 0 ] - origin[ 0 ] ) * 111195, ( market.at[ 1 ] - origin[ 1 ] ) * 84200 ) < half * 1.5 + 150 );
 	let count = 0;
-	for ( const market of MARKETS ) {
+	for ( const { kind, e, n, heading, r } of [ ...near.flatMap( market => marketSpots( market, origin, now ) ), ...RUNS.flatMap( run => runSpots( run, origin, half, now ) ) ] ) {
 
-		if ( Math.hypot( ( market.at[ 0 ] - origin[ 0 ] ) * 111195, ( market.at[ 1 ] - origin[ 1 ] ) * 84200 ) > half * 1.5 + 150 ) continue;
-		for ( const { kind, e, n, heading, r } of marketSpots( market, origin, now ) ) {
-
-			if ( Math.abs( e ) > half - 3 || Math.abs( n ) > half - 3 || ! clear( e, n, r ) || ! taken.free( e, n, r - 0.25 ) ) continue;
-			// (Side by side, the stalls of a row touch.)
-			put( kind, e, n, heading, r );
-			count ++;
-
-		}
+		// (Side by side, the stalls of a row touch.)
+		if ( Math.abs( e ) > half - 3 || Math.abs( n ) > half - 3 || ! clear( e, n, r ) || ! taken.free( e, n, r - 0.25 ) ) continue;
+		put( kind, e, n, heading, r );
+		count ++;
 
 	}
 
