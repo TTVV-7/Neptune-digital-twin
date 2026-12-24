@@ -169,6 +169,7 @@
     "test:city-golden-gate": "node --test scripts/test-city-golden-gate.mjs",
     "test:city-paris": "node --test scripts/test-city-paris.mjs",
     "test:city-tokyo": "node --test scripts/test-city-tokyo.mjs",
+    "test:city-kyoto-osaka": "node --test scripts/test-city-kyoto-osaka.mjs",
     "test:city-miami": "node --test scripts/test-city-miami.mjs",
     "test:city-south": "node --test scripts/test-city-south.mjs",
     "test:city-americas": "node --test scripts/test-city-americas.mjs",
