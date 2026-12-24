@@ -776,16 +776,21 @@
 				// (Only Chromium says what it is this way; ?warmup=frame and ?warmup=page pick one.)
 				const framed = wanted === 'frame' || ( wanted !== 'page' && !! navigator.userAgentData && ! navigator.userAgentData.mobile );
 				let overlay = null, send = null, onKey = null, onSize = null, onHeard = null, beat = 0;
-				// The boards last sent, the run being played ({ score, at }: its last thing done right) and
-				// what's waiting for it to be over (finish, below).
-				let boards = null, run = null, finished = null, heardAt = 0;
+				// The boards last sent; whether there's been a tap in the run that's on, when the last tap was and
+				// when the last run ended; and what's waiting for it to be over (finish, below).
+				let boards = null, playing = false, tapAt = - Infinity, overAt = - Infinity, finished = null, leaving = 0;
+				// How long (ms) a run's score is up before the cover's lifted, how long after a tap someone's still
+				// playing though they've not touched the next run yet, and with no tap at all, how long till they've gone.
+				const SEEN = 1600, BETWEEN = 8000, GONE = 20000;
+				const leaveSoon = ms => { clearTimeout( leaving ); leaving = setTimeout( () => { if ( ! overlay?.querySelector( 'form' ) ) leave(); }, ms ); };
 				const leave = () => {
 
 					if ( ! overlay ) return;
-					clearInterval( beat );
+					clearInterval( beat ); clearTimeout( leaving );
 					send( { stop: true } );
 					removeEventListener( 'keydown', onKey ); removeEventListener( 'resize', onSize ); removeEventListener( 'message', onHeard );
-					overlay.remove(); overlay = null; send = null; run = null;
+					overlay.remove(); overlay = null; send = null;
+					playing = false; tapAt = overAt = - Infinity;
 					window.cityLoad.holding = false;
 					finished?.(); finished = null;
 					window.cityLoad.left?.();
@@ -823,9 +828,9 @@
 						const heard = message => {
 
 							if ( message.best && MODES.includes( message.game ) ) try { localStorage.setItem( bestKey( message.game ), message.best ); } catch ( e ) { /* private mode */ }
-							heardAt = performance.now();
-							if ( message.alive ) run = { score: message.alive.score, at: performance.now() };
-							if ( message.over ) { run = null; if ( finished ) setTimeout( () => { if ( ! overlay?.querySelector( 'form' ) ) leave(); }, 1600 ); }
+							// (A tap that starts another run has that one finished too.)
+							if ( message.alive ) { playing = true; tapAt = performance.now(); clearTimeout( leaving ); }
+							if ( message.over ) { playing = false; overAt = performance.now(); if ( finished ) leaveSoon( SEEN ); }
 							const { cityLoad } = window;
 							if ( cityLoad.told ) cityLoad.told( message ); else if ( message.run ) cityLoad.runs.push( message.run );
 
@@ -911,21 +916,30 @@
 					},
 					// The all-time boards, for the game to draw.
 					boards( next ) { boards = next; send?.( { boards } ); },
-					// Leaves, once a run that's going well is over (or Enter's pressed, or it's gone quiet). With a
-					// name being asked for it, it waits for that or Enter.
-					finish() {
+					// Leaves at once with no one playing; else once their game's over and its score's been seen (or
+					// Enter's pressed, or they've gone). With a name being asked for it, it waits for that or Enter.
+					async finish() {
 
-						if ( ! overlay || ! run || run.score < 3 || performance.now() - run.at > 5000 ) return void leave();
+						if ( ! overlay ) return;
 						this.holding = true;
-						this.ready( 'or finish your run first' );
+						// (A tap made while this page was busy is still on its way here from the game.)
+						await new Promise( resolve => setTimeout( resolve, 50 ) );
+						if ( ! overlay ) return;
+						const since = performance.now() - overAt;
+						if ( performance.now() - tapAt > ( playing ? GONE : BETWEEN ) ) return void leave();
+						const over = new Promise( resolve => { finished = resolve; } );
+						this.ready( 'or finish your game first' );
+						if ( ! playing && since < SEEN ) leaveSoon( SEEN - since );
 						const quiet = setInterval( () => {
 
 							if ( ! overlay ) return clearInterval( quiet );
+							// (Looking at another tab, the game's stood still too.)
+							if ( document.hidden ) tapAt = performance.now();
 							const form = overlay.querySelector( 'form' );
-							if ( ! form?.contains( document.activeElement ) && performance.now() - heardAt > ( form ? 30000 : 12000 ) ) leave();
+							if ( ! form?.contains( document.activeElement ) && performance.now() - tapAt > ( form ? 30000 : GONE ) ) leave();
 
 						}, 1000 );
-						return new Promise( resolve => { finished = resolve; } );
+						return over;
 
 					},
 					progress( value, label ) { send?.( { progress: value, label } ); },
@@ -941,6 +955,8 @@
 						const note = document.createElement( 'span' );
 						note.textContent = words;
 						box.append( button, note );
+						// It comes up where the game's being played: for its first second a tap goes through it to the game.
+						if ( playing ) { box.style.pointerEvents = 'none'; setTimeout( () => { box.style.pointerEvents = ''; }, 1000 ); }
 						overlay.append( box );
 						this.readied?.();
 
