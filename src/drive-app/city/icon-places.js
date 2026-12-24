@@ -63,7 +63,7 @@ export const ICON_PLACES = [
 	{ id: 'sugar-refinery', lat: 40.714417, lon: - 73.967302, far: 220, reach: 60, heading: 289.6, size: [ 90, 100 ], clear: [ [ - 23, - 40, 29, 40 ], [ 57, - 67, 67, - 48 ] ], flat: [ - 23, - 40, 29, 40 ], stand: [ 86, - 14, 8, 0 ], open: 24 },
 	// (The old fort at the Battery, its gate open to the city; and the ships at the foot of Fulton Street: x is the square-rigger's bow.)
 	{ id: 'castle-clinton', lat: 40.70346, lon: - 74.01677, far: 110, reach: 34, heading: 63.9, size: [ 64, 64 ], clear: [ - 32, - 32, 25, 32 ], yard: [ - 21, - 21, 21, 21 ], flat: true, stand: [ 52, - 3, 0, 0 ], open: 14 },
-	{ id: 'seaport-ships', lat: 40.705258, lon: - 74.003031, far: 150, reach: 60, heading: 318.4, size: [ 104, 90 ], clear: [ [ - 46, - 9, 46, 9 ], [ - 50, 32, - 5, 50 ] ], stand: [ 62, 22, 0, 6 ], open: 20 },
+	{ id: 'seaport-ships', lat: 40.705258, lon: - 74.003031, far: 150, reach: 60, heading: 318.4, size: [ 104, 90 ], clear: [ [ - 46, - 9, 46, 9 ], [ - 50, 32, - 5, 50 ] ], yard: [ - 110, - 30, 78, 62 ], stand: [ 62, 22, 0, 6 ], open: 20 },
 	{ id: 'prospect-park-boathouse', lat: 40.660823, lon: - 73.96528, far: 90, reach: 30, heading: 276.6, size: [ 36, 44 ], clear: [ - 7, - 16, 7, 16 ], yard: [ - 7, - 21, 14, 21 ], flat: [ - 9, - 22, 13, 22 ], stand: [ 47, - 28, 4, 0 ], open: 16 },
 	{ id: 'soldiers-sailors-monument', lat: 40.792101, lon: - 73.978938, far: 120, reach: 34, heading: 209, size: [ 58, 30 ], clear: [ - 12, - 12, 12, 12 ], yard: [ - 16, - 16, 44, 16 ], stand: [ 66, - 5, 0, 0 ], open: 16, flat: [ - 16, - 16, 44, 16 ] },
 	{ id: 'grace-church', lat: 40.731986, lon: - 73.99091, far: 160, reach: 40, heading: 282.1, size: [ 50, 32 ], clear: [ - 26, - 16, 26, 16 ], flat: true, stand: [ 58, - 104, 14, 0 ], open: 12 },
