@@ -314,7 +314,8 @@ export function createTrips( { scene, camera, driver, hud, game, city, outskirts
 
 		}
 
-		const way = goal && ways.route( here, goal.spot );
+		// (By the same streets as the whole way, where it's as good as another.)
+		const way = goal && ways.route( here, goal.spot, far && ( ( x, y ) => along( far, x, y, trip.on.k, 200 ).off > 25 ? 3 : 1 ) );
 		if ( ! way ) return;
 		// (Short of the end where a wall or the water's in the way of the last of it; short of anywhere else, no good.)
 		const end = way.at( - 1 ), gap = Math.hypot( end.east - goal.spot.east, end.north - goal.spot.north );

@@ -294,7 +294,8 @@ export function createWays( squares = [] ) {
 	// From one spot to another by the streets: [ { east, north, h (m, or null on the ground), name (of the street
 	// it's come along, or ''), fork: more than one way on from there } ], as
 	// near to it as they get, or null if that's no nearer than here.
-	function route( from, to ) {
+	// (dear( x, y ): how many times over a street that way counts, 1 or more: to keep to one way rather than another.)
+	function route( from, to, dear = null ) {
 
 		const start = nearest( from.east, from.north );
 		if ( start < 0 ) return null;
@@ -316,7 +317,7 @@ export function createWays( squares = [] ) {
 			if ( least < 80 && cost[ k ] + gap > cost[ best ] + least + 250 ) break;
 			for ( let n = 0; n < links[ k ].length; n += 3 ) {
 
-				const next = links[ k ][ n ], there = cost[ k ] + links[ k ][ n + 1 ];
+				const next = links[ k ][ n ], there = cost[ k ] + links[ k ][ n + 1 ] * ( dear ? dear( at[ next ].x, at[ next ].y ) : 1 );
 				if ( there >= cost[ next ] ) continue;
 				cost[ next ] = there;
 				back[ next ] = k;
