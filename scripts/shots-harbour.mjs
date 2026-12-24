@@ -18,6 +18,12 @@ const SPOTS = {
 	above: `( { harbour } ) => { const [ e, n, h ] = harbour.berths[ 1 ]; return { from: [ e + Math.sin( h ) * 150, 60, n + Math.cos( h ) * 150 ], to: [ e, 0, n ] }; }`,
 	ship: `( { harbour } ) => { const b = harbour.moorings.boats.find( b => b.look.length > 100 ); return b && { from: [ - b.x + 190, 45, b.z + 150 ], to: [ - b.x, 12, b.z ] }; }`,
 	mover: `( { harbour } ) => { const m = harbour.movers.find( m => m.heel ) ?? harbour.movers[ 0 ], p = m.mesh.position; return { from: [ - p.x + 14, 5, p.z + 16 ], to: [ - p.x, 4, p.z ] }; }`,
+	// (What holds them: mooring-lines.js. From up on the float, along the boats' near ends.)
+	lines: `( { harbour } ) => { const [ e, n, h ] = harbour.berths[ 3 ], s = Math.sin( h ), c = Math.cos( h ); return { from: [ e - s * 9 - c * 7, 3.2, n - c * 9 + s * 7 ], to: [ e - s * 4, 0.9, n - c * 4 ] }; }`,
+	knots: `( { harbour } ) => { const [ e, n, h ] = harbour.berths[ 1 ], s = Math.sin( h ), c = Math.cos( h ); return { from: [ e - s * 9 + c * 3, 2.4, n - c * 9 - s * 3 ], to: [ e - s * 5, 0.9, n - c * 5 ] }; }`,
+	gangway: `( { harbour } ) => { const { foot: f, top: t } = harbour.lines.gangways[ 0 ] ?? {}; if ( ! f ) return null; const x = t[ 0 ] - f[ 0 ], y = t[ 2 ] - f[ 2 ], l = Math.hypot( x, y ), s = 26 / l; return { from: [ f[ 0 ] - x * s * 0.8 - y * s * 0.35, f[ 1 ] + 5, f[ 2 ] - y * s * 0.8 + x * s * 0.35 ], to: [ ( f[ 0 ] + t[ 0 ] ) / 2, ( f[ 1 ] + t[ 1 ] ) / 2, ( f[ 2 ] + t[ 2 ] ) / 2 ] }; }`,
+	quay: `( { harbour } ) => { const w = harbour.lines.gangways[ 0 ]; if ( ! w ) return null; const x = - w.foot[ 0 ], z = w.foot[ 2 ], b = harbour.moorings.boats.filter( b => b.look.length > 100 ).sort( ( a, b ) => Math.hypot( a.x - x, a.z - z ) - Math.hypot( b.x - x, b.z - z ) )[ 0 ], o = b.matrix.elements, u = [ o[ 8 ], o[ 10 ] ], s = Math.sign( ( x - b.x ) * o[ 0 ] + ( z - b.z ) * o[ 2 ] ), at = ( l, w ) => [ - ( b.x + u[ 0 ] * l + o[ 0 ] * s * w ), b.z + u[ 1 ] * l + o[ 2 ] * s * w ], f = at( b.look.length * 0.62, 34 ), t = at( b.look.length * 0.42, 14 ); return { from: [ f[ 0 ], 14, f[ 1 ] ], to: [ t[ 0 ], 7, t[ 1 ] ] }; }`,
+	anchor: `( { harbour } ) => { const b = harbour.moorings.boats.filter( b => b.look.length > 100 ).at( - 1 ), o = b.matrix.elements, at = ( l, w ) => [ - ( b.x + o[ 8 ] * l + o[ 0 ] * w ), b.z + o[ 10 ] * l + o[ 2 ] * w ], f = at( b.look.length * 0.75, 45 ), t = at( b.look.length * 0.5, 0 ); return { from: [ f[ 0 ], 8, f[ 1 ] ], to: [ t[ 0 ], 7, t[ 1 ] ] }; }`,
 	boat: 'drive',
 };
 mkdirSync( folder, { recursive: true } );
@@ -42,18 +48,10 @@ try {
 	await page.waitForFunction( () => window.cityDrive?.city?.harbour?.count.boats > 0 && ! document.getElementById( 'menu' ).hidden, null, { timeout: 180000 } );
 	await page.evaluate( () => document.getElementById( 'go' ).click() );
 	await page.waitForFunction( () => window.cityDrive.driver.active, null, { timeout: 90000 } );
-	// (SwiftShader places the sea, two triangles kilometres long, up to a metre out near the camera: cut
-	// small enough, it's where it should be.)
-	await page.evaluate( () => {
-
-		const { sea } = window.cityDrive.city, { width, height } = sea.geometry.parameters;
-		sea.geometry = new sea.geometry.constructor( width, height, 300, 300 ).rotateX( - Math.PI / 2 );
-
-	} );
 	// (The picture alone, without what's written over it.)
 	await page.evaluate( () => window.cityDrive.renderer.domElement.classList.add( 'shown' ) );
 	await page.addStyleTag( { content: 'body * { visibility: hidden !important; } canvas.shown { visibility: visible !important; }' } );
-	console.log( JSON.stringify( await page.evaluate( () => ( { ...window.cityDrive.city.harbour.count, under: window.cityDrive.city.harbour.movers.map( m => m.long ).join() } ) ) ) );
+	console.log( JSON.stringify( await page.evaluate( () => ( { ...window.cityDrive.city.harbour.count, lines: window.cityDrive.city.harbour.lines?.count, under: window.cityDrive.city.harbour.movers.map( m => m.long ).join() } ) ) ) );
 	for ( const name of some.length ? some : Object.keys( SPOTS ) ) {
 
 		const ok = await page.evaluate( async ( { spot } ) => {

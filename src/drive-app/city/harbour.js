@@ -5,6 +5,7 @@ import { loadShipArt, shipArt, shipMaterial } from '../ship-art.js';
 import { loadArt } from '../rides/art.js';
 import { sit } from '../rides/figure.js';
 import { createMoorings } from './moorings.js';
+import { createMooringLines } from './mooring-lines.js';
 import { buildDocks } from './docks.js';
 import { wakeMaterial as foamWake } from './water.js';
 
@@ -19,6 +20,7 @@ import { wakeMaterial as foamWake } from './water.js';
 // - chain-link fences round the port's terminals and yards.
 // - boats under way: a few cruisers, yachts, speedboats, sailing boats, tugs and fishing boats going to and fro between
 //   stretches of open water, each with a wake;
+// - the ropes, fenders, power leads, gangways and anchor chains of those that lie still (mooring-lines.js);
 // None of it is solid. The moored boats are instanced, the nearest drawn whole and the rest light (moorings.js).
 
 const TOUCH = typeof navigator !== 'undefined' && navigator.maxTouchPoints > 0;
@@ -281,11 +283,15 @@ export function buildHarbour( extras, at, footprints, { skip = null, nearestRoad
 
 	// --- boats and ships -----------------------------------------------------------------
 	const quays = ( extras?.cranes ?? [] ).map( ring => frame( points( ring ) ) ).filter( c => c && c.v1 - c.v0 < 42 && c.u1 - c.u0 > 60 );
-	let fleet = null;
+	let fleet = null, lines = null;
 	const afloat = big => {
 
 		const material = shipMaterial();
 		fleet = createMoorings( group, cells, material, WHOLE );
+		lines = createMooringLines( group, cells );
+		// (The power post by a berth, of docks.js's.)
+		const posts = new Map( docks.posts.map( post => [ `${ Math.round( post[ 0 ] ) },${ Math.round( post[ 1 ] ) }`, post ] ) );
+		const postBy = ( x, y ) => { for ( const dx of [ 0, - 1, 1 ] ) for ( const dy of [ 0, - 1, 1 ] ) { const post = posts.get( `${ Math.round( x ) + dx },${ Math.round( y ) + dy }` ); if ( post ) return post; } return null; };
 
 		// The marinas: along each float, a berth every 4.6 m on both sides.
 		for ( const [ index, float ] of floats.entries() ) {
@@ -312,7 +318,12 @@ export function buildHarbour( extras, at, footprints, { skip = null, nearestRoad
 					if ( skip?.( x, y ) || ! wet( x, y ) || ! wet( ...far ) || onPier( x, y, beam / 2, float ) || onPier( ...far, beam / 2, float ) || onPier( x - nx * long * 0.3, y - ny * long * 0.3, beam / 2, float ) ) continue;
 					// (Bow out from the float, or stern out.)
 					const paint = PAINTS[ kind ][ Math.floor( hash( n, 4 ) * PAINTS[ kind ].length ) ];
-					if ( ! fleet.add( { kind, length: long, beam }, paint, x, y, Math.atan2( nx, ny ) + ( hash( n, 5 ) < 0.7 ? 0 : Math.PI ), { range: BOATS_TO } ) ) continue;
+					const boat = fleet.add( { kind, length: long, beam }, paint, x, y, Math.atan2( nx, ny ) + ( hash( n, 5 ) < 0.7 ? 0 : Math.PI ), { range: BOATS_TO } );
+					if ( ! boat ) continue;
+					// (docks.js's cleats and posts are half way between the berths.)
+					const by = ( along, off ) => { const t = Math.min( length - 0.3, Math.max( 0.3, d + along ) ); return [ a.x + ux * t + nx * off, a.y + uy * t + ny * off ]; };
+					const inner = float.width / 2 - 0.32;
+					lines.berth( boat, [ - 2.3, 2.3 ].map( along => by( along, float.width / 2 - 0.14 ) ), postBy( ...by( 2.3, inner ) ) ?? postBy( ...by( - 2.3, inner ) ), n, kind !== 'sailing' && kind !== 'rib' );
 					count.boats ++;
 					if ( count.boats % 60 === 1 ) berths.push( [ Math.round( x ), Math.round( y ), + Math.atan2( nx, ny ).toFixed( 2 ) ] );
 
@@ -344,7 +355,21 @@ export function buildHarbour( extras, at, footprints, { skip = null, nearestRoad
 				const clear = [ - 0.5, - 0.25, 0, 0.25, 0.5 ].every( t => wet( ...spot( um + long * t, v ) ) && wet( ...spot( um + long * t, v + side * beam / 2 ) ) );
 				if ( ! clear ) break;
 				const [ x, y ] = spot( um, v );
-				fleet.add( { kind: 'cargo', length: long, beam }, PAINTS.cargo[ index % PAINTS.cargo.length ], x, y, Math.atan2( c.dir.x, c.dir.y ) + ( index % 2 ? Math.PI : 0 ), { size: 4000, range: SHIPS_TO } );
+				const heading = Math.atan2( c.dir.x, c.dir.y ) + ( index % 2 ? Math.PI : 0 );
+				const ship = fleet.add( { kind: 'cargo', length: long, beam }, PAINTS.cargo[ index % PAINTS.cargo.length ], x, y, heading, { size: 4000, range: SHIPS_TO } );
+				if ( ship ) lines.alongside( ship, ( along, inland ) => {
+
+					// (In from the first of the water a little further, where the edge isn't straight.)
+					for ( let more = 0; more < 9; more += 2 ) {
+
+						const [ e, n ] = spot( um + along * ( index % 2 ? - 1 : 1 ), mid + side * ( edge - inland - more ) );
+						if ( ! wet( e, n ) && ! built( e, n, null, 0.5 ) ) return [ e, at( e, n ), n ];
+
+					}
+
+					return null;
+
+				} );
 				count.ships ++;
 				break;
 
@@ -369,7 +394,8 @@ export function buildHarbour( extras, at, footprints, { skip = null, nearestRoad
 
 			if ( ! open || ! wet( x, y ) ) continue;
 			const tanker = hash( gx, gy + 2 ) < 0.3, kind = tanker ? 'tanker' : 'cargo';
-			fleet.add( { kind, length: tanker ? 180 : 220, beam: tanker ? 30 : 32 }, PAINTS[ kind ][ Math.floor( hash( gx, gy + 3 ) * PAINTS[ kind ].length ) ], x, y, 1.9 + ( hash( gx, gy + 4 ) - 0.5 ) * 0.3, { size: 4000, range: SHIPS_TO } );
+			const ship = fleet.add( { kind, length: tanker ? 180 : 220, beam: tanker ? 30 : 32 }, PAINTS[ kind ][ Math.floor( hash( gx, gy + 3 ) * PAINTS[ kind ].length ) ], x, y, 1.9 + ( hash( gx, gy + 4 ) - 0.5 ) * 0.3, { size: 4000, range: SHIPS_TO } );
+			if ( ship ) lines.anchored( ship );
 			count.ships ++;
 			anchored ++;
 
@@ -476,6 +502,7 @@ export function buildHarbour( extras, at, footprints, { skip = null, nearestRoad
 		}
 
 		fleet.build();
+		lines.build();
 
 	};
 
@@ -539,6 +566,11 @@ export function buildHarbour( extras, at, footprints, { skip = null, nearestRoad
 			return fleet;
 
 		},
+		get lines() {
+
+			return lines;
+
+		},
 		// A boat for the ride to turn into on the water: { mesh, wake, long, beam } (bow along +z), or
 		// null until the boats' art has loaded.
 		boat: () => craft( 'runabout', 6.2, 2.4, 0 ),
@@ -548,6 +580,7 @@ export function buildHarbour( extras, at, footprints, { skip = null, nearestRoad
 
 			for ( const cell of cells ) cell.mesh.visible = Math.hypot( cell.x - camera.x, cell.z - camera.z ) < cell.range + cell.half;
 			fleet?.update( camera, tide );
+			lines?.update( tide );
 			clock += dt;
 			for ( const m of movers ) {
 

@@ -89,7 +89,7 @@ function kit() {
 export function buildDocks( group, cells, { floats, edges, clear, open } ) {
 
 	const material = new MeshLambertMaterial( { vertexColors: true } );
-	const copies = {}, spots = {}, count = {};
+	const copies = {}, spots = {}, count = {}, posts = [];
 	for ( const [ kind, geometry ] of Object.entries( kit() ) ) {
 
 		copies[ kind ] = new Copies( geometry, material, CELL );
@@ -135,7 +135,7 @@ export function buildDocks( group, cells, { floats, edges, clear, open } ) {
 
 				// (Nothing in the way of the ramp off a float's end: stunts.js.)
 				if ( d < 14 && i === 0 || d > length - 14 && i === float.p.length - 2 ) continue;
-				if ( ( run + ( side > 0 ? 0 : 1 ) ) % 2 === 0 ) put( 'dockpost', ...at( float.width / 2 - 0.32 ), DECK, out );
+				if ( ( run + ( side > 0 ? 0 : 1 ) ) % 2 === 0 ) { const post = at( float.width / 2 - 0.32 ); put( 'dockpost', ...post, DECK, out ); posts.push( post ); }
 				else if ( rand( n, 4 ) < 0.28 ) put( 'dockbox', ...at( float.width / 2 - 0.5 ), DECK, Math.atan2( ux, uy ) );
 				else if ( rand( n, 5 ) < 0.12 ) put( 'lifering', ...at( float.width / 2 - 0.3 ), DECK, out + Math.PI );
 
@@ -179,6 +179,7 @@ export function buildDocks( group, cells, { floats, edges, clear, open } ) {
 
 	const tall = new Set( [ 'piling', 'fender', 'lamp', 'tyre' ] );
 	for ( const [ kind, list ] of Object.entries( copies ) ) list.build( group, cells, tall.has( kind ), tall.has( kind ) ? TALL_TO : SMALL_TO );
-	return { count, spots };
+	// (posts: where the power posts are, for the boats' leads.)
+	return { count, spots, posts };
 
 }
