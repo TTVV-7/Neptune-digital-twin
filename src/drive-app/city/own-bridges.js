@@ -6,7 +6,7 @@
 // differ ); `called`: its name, where the map's ways have several; its road `high` m up at the middle and `ends` where the side spans stop; `lead` m more of it before the first.
 // `lanes( way, d, b )`, on those whose ways are laid afresh: for one of the map's ways ( { path, bike, name, level, side }: which side of
 // the middle it's on ), `d` m along: how far from the middle it runs and how high over the road, or null for one that isn't drawn;
-// `foot`: how far past its ends its anchorages reach; `under`: how far below its road its lower floor's underside is; `piers`: its other towers, from the first; `start`: a drive that begins on it does so far past
+// `foot`: how far past its ends its anchorages reach; `walks`: from and to how far out the map has its walks, where they've no name; `under`: how far below its road its lower floor's underside is; `piers`: its other towers, from the first; `start`: a drive that begins on it does so far past
 // its last tower, in that lane. `wide( way )`: how wide; `lost( way, d, s )`: whether one off its ends isn't drawn either;
 // `dug( way, d )`: whether one off them goes in a tunnel there (which begins or ends at one of its `cuts`), its `floor( d, ground )` so high.
 const ease = t => { t = Math.min( 1, Math.max( 0, t ) ); return t * t * ( 3 - 2 * t ); };
@@ -18,6 +18,8 @@ const upper = ( name, level ) => /upper/i.test( name ?? '' ) || ! /lower/i.test(
 export const PROMENADE = { up: 5.4, climb: 100, round: 5.3 };
 export const roundPier = ( d, b ) => ease( ( 14 - Math.min( Math.abs( d - b.t0 ), Math.abs( d - b.t1 ) ) ) / 9 );
 export const climbing = ease;
+// The Triborough's walks: how far from the middle, out round its towers' legs.
+export const roundLeg = ( d, b ) => 16.55 + 1.9 * ease( ( 15 - Math.min( Math.abs( d - b.t0 ), Math.abs( d - b.t1 ) ) ) / 9 );
 
 export const OWN_BRIDGES = [
 	{ own: 'golden-gate', test: /golden gate/i, at: [ [ 37.814013, - 122.477892 ], [ 37.825503, - 122.479235 ] ], top: 227, side: 343, high: 72, ends: [ 67, 50 ], lead: 100, half: 13.7 },
@@ -68,7 +70,26 @@ export const OWN_BRIDGES = [
 	{ own: 'verrazzano', test: /^verrazz?ano.narrows bridge$/i, at: [ [ 40.604062, - 74.052498 ], [ 40.608627, - 74.03837 ] ], top: 211, side: [ 345, 356 ], high: 78, ends: [ 58, 57 ], half: 16, foot: [ 88, 90 ], under: 8, start: [ 260, 6.85 ],
 		lanes: ( { level, side } ) => level > 2 ? [ Math.abs( side ) < 3.6 ? 0 : sign( side ) * 6.85, 0 ] : [ sign( side ) * 6, - 6.8 ],
 		wide: ( { level }, across ) => level > 2 ? across < 1 ? 3.3 : 10 : 10.8 },
+	// The three up the East River (east-river-bridges.js). The Triborough's hung part, from Astoria to Wards Island: four lanes each way, a
+	// walk outside each truss that goes round its towers' legs (on the map it has no name: `walks`).
+	{ own: 'triborough', called: 'Triborough Bridge', test: /^(robert f\.? kennedy|rfk|triboro(ugh)?) bridge$/i, at: [ [ 40.78131, - 73.927951 ], [ 40.778027, - 73.925445 ] ], top: 96, side: 213, high: 50.5, ends: [ 41, 40 ], half: 17.8, foot: [ 58, 58 ], start: [ 120, 6.5 ], walks: [ 14, 19.5 ],
+		lanes: ( { path, side }, d, b ) => path ? [ sign( side ) * roundLeg( d, b ), 0 ] : [ sign( side ) * 6.5, 0 ],
+		wide: ( { path } ) => path ? 2.4 : 12.1 },
+	// Three lanes each way, no walks.
+	{ own: 'whitestone', test: /^bronx.{0,3}whitestone bridge$/i, at: [ [ 40.804888, - 73.831576 ], [ 40.799214, - 73.827929 ] ], top: 115, side: 224, high: 44.5, ends: [ 33, 33 ], half: 11.4, foot: [ 60, 60 ], start: [ 150, 5.4 ],
+		lanes: ( { side } ) => [ sign( side ) * 5.35, 0 ], wide: () => 9.8 },
+	{ own: 'throgs-neck', test: /^throgs neck bridge$/i, at: [ [ 40.802748, - 73.793643 ], [ 40.797802, - 73.793595 ] ], top: 109.7, side: 169, high: 52, ends: [ 42.5, 42.5 ], half: 14.2, foot: [ 46, 46 ], start: [ 120, 6.6 ],
+		lanes: ( { side } ) => [ sign( side ) * 6.6, 0 ], wide: () => 12.2 },
 ];
+
+/** Whether a nameless walk is on a bridge that has such ones: all along it where it has them, `walks` m out. */
+export function walksOn( b, line ) {
+
+	if ( ! b.walks ) return false;
+	const at = line.map( p => b.spot( ...p ) ), on = at.filter( ( [ d ] ) => d > 5 && d < b.long - 5 );
+	return on.length > 1 && on.every( ( [ , s ] ) => Math.abs( s ) > b.walks[ 0 ] && Math.abs( s ) < b.walks[ 1 ] );
+
+}
 
 /** One of them laid on a map: `project( lat, lon )` its metres east and north. */
 export function layBridge( entry, project ) {

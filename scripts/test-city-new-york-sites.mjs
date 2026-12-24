@@ -3,14 +3,14 @@
 import assert from 'node:assert/strict';
 import { existsSync, readFileSync, statSync } from 'node:fs';
 import test from 'node:test';
-import { ICON_PLACES, inPit, isleHeight, ownAxes, partOf, standOf } from '../src/drive-app/city/icon-places.js';
+import { ICON_PLACES, inPit, inYard, isleHeight, ownAxes, partOf, standOf } from '../src/drive-app/city/icon-places.js';
 import looks from '../src/drive-app/city/looks/new-york.js';
 import { ICONS } from '../src/drive-app/city/landmarks.js';
 import { TREES } from '../src/drive-app/city/street-records.js';
 import { buildTunnels, openingTest } from '../src/drive-app/city/tunnels.js';
 
 const IDS = [ 'yankee-stadium', 'citi-field', 'guggenheim', 'lincoln-center', 'grand-army-arch', 'saint-john', 'low-library', 'grants-tomb', 'natural-history', 'intrepid',
-	'vessel', 'the-shed', 'oculus', 'world-trade-memorial', 'brooklyn-arena', 'brooklyn-museum', 'red-lighthouse', 'little-island', 'tram-station', 'tram-station-uptown', 'carousel-house', 'flight-center', 'belvedere', 'state-pavilion', 'pavilion-towers', 'tennis-stadium' ];
+	'vessel', 'the-shed', 'oculus', 'world-trade-memorial', 'brooklyn-arena', 'brooklyn-museum', 'red-lighthouse', 'chevron-house', 'cloisters', 'haupt-conservatory', 'greenwood-gate', 'castle-clinton', 'grace-church', 'brooklyn-borough-hall', 'long-island-gantries', 'high-bridge-tower', 'seaport-ships', 'prospect-park-boathouse', 'soldiers-sailors-monument', 'sugar-refinery', 'ellis-island', 'little-island', 'tram-station', 'tram-station-uptown', 'carousel-house', 'flight-center', 'belvedere', 'state-pavilion', 'pavilion-towers', 'tennis-stadium', 'hell-gate' ];
 const M = 6371008.8 * Math.PI / 180, from = ( icon, [ lat, lon ] ) => [ ( lon - icon.lon ) * M * Math.cos( icon.lat * Math.PI / 180 ), ( lat - icon.lat ) * M ];
 const placeOf = id => ICON_PLACES.find( icon => icon.id === id );
 
@@ -37,7 +37,8 @@ test( 'a drive to see one starts beside it, not on it, nor in a pool', () => {
 		if ( ! icon.stand ) continue;
 		const { at, heading } = standOf( icon, 0, 0 );
 		assert.ok( ! inPit( [ { ...icon, e: 0, n: 0 } ], ...at ), `${ id }: in a pit` );
-		assert.ok( ! partOf( icon, ...at ), `${ id }: on it` );
+		// (Or in its own court, as the glasshouse's round the pools.)
+		assert.ok( ! partOf( icon, ...at ) || inYard( [ { yard: icon.yard, at: [ 0, 0 ], heading: icon.heading } ], ...at ), `${ id }: on it` );
 		assert.ok( Number.isFinite( heading ) && Math.hypot( ...at ) < 420, `${ id }: ${ at }` );
 
 	}
@@ -83,5 +84,14 @@ test( 'Little Island stands out of the river the same in the game as in its mode
 	assert.ok( isleHeight( isle, 0, 0 ) >= isle.high && isleHeight( isle, - 22, - 70 ) > 15 );
 	assert.equal( isleHeight( isle, 80, 60 ), null );
 	assert.equal( isleHeight( isle, stand[ 0 ], stand[ 1 ] ), null );
+
+} );
+
+test( 'no tree grows through the glasshouse', () => {
+
+	const icon = placeOf( 'haupt-conservatory' ), city = [ { id: icon.id, at: [ 40, - 25 ], heading: icon.heading, yard: icon.yard, bare: icon.bare } ], a = icon.heading * Math.PI / 180;
+	const spot = ( x, z ) => [ 40 + x * Math.sin( a ) + z * Math.cos( a ), - 25 + x * Math.cos( a ) - z * Math.sin( a ) ];
+	for ( const [ x, z ] of [ [ - 20, 0 ], [ 0, 0 ], [ 0, 63 ], [ 0, - 63 ], [ 10, 40 ] ] ) assert.ok( inYard( city, ...spot( x, z ) ), `${ x }, ${ z }` );
+	assert.ok( ! inYard( city, ...spot( 25, 0 ) ) && ! inYard( city, ...spot( 0, 85 ) ), 'nor is the garden round it bare' );
 
 } );
