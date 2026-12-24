@@ -317,6 +317,29 @@ export const REGIONS = {
 		paint: { cairo_flats: [ '#d9c7a4', '#cdb893', '#e2d3b5', '#c4b190', '#d6bfa0', '#bfa98a', '#e6dac0', '#c9a988', '#b8ab98', '#dccba8' ], cairo_brick: [ '#c9b8a0', '#bfa890', '#d3bfa6' ], khedivial: [ '#dccdac', '#cfbe9c', '#e4d8bd', '#c4b393', '#d6c09a', '#b9aa8f' ], cairo_old: [ '#d9c091', '#cdb283', '#e2cda3', '#c4a878' ], '*': [ '#d9c9a9', '#cbb896', '#e0d2b6', '#bfae92' ] },
 		accents: [ '#4a6a52', '#7a4a32', '#4a6a7a', '#8a6a44', '#5a4a3c', '#8a8a7c', '#d9ccb0', '#6a3a30' ], roof: {}, dusty: true, signs: true, inTown: true, sheet: 'cairo-signs', bank: 4, even: 120, lows: 0.25, typical: 17, broad: 1.2, also: [ 'east_trim', 'khedivial', 'cairo_old', 'deco' ], fronts: [ 'cairo_flats', 'cairo_brick', 'khedivial', 'cairo_old' ],
 	},
+	// Kuala Lumpur: shophouses of two and three floors in every colour over a covered walk, glass and white towers right behind them, villas in the green
+	// hills, terraces under clay tiles for miles round. What stands where: scripts/kuala-lumpur/hoods.mjs.
+	kualalumpur: {
+		offices: [ 'glass_blue', 'glass_fins', 'glass_banded', 'concrete_office' ], towers: [ 'balcony_tower', 'tower_white', 'slabs', 'glass_blue' ], mid: [ 'tower_white', 'slabs', 'concrete_office' ], low: [ 'pale', 'sg_shophouse', 'pale' ], shop: [ 'sg_shophouse' ], house: [ 'pale', 'house_stucco' ], brick: [ 'sg_shophouse' ], stone: [ 'pale' ], glass: [ 'glass_blue', 'glass_fins', 'glass_banded' ],
+		paint: { sg_shophouse: [ '#f2d27a', '#a9cfa8', '#e8a9a4', '#a8c6e0', '#f4ead0', '#efc08a', '#d3dfb4', '#f1e6cc', '#e6b7c8', '#9fc9c4', '#f6f1e4', '#d9a07a' ], slabs: [ '#ece4cf', '#e6dcc0', '#dfe0d8', '#ead9b4' ], '*': [ '#f1ece0', '#ebe0c8', '#e9d9b8', '#e2e4dc', '#f0e4d4' ] },
+		accents: [ '#2f7a7a', '#a83a34', '#3f8a5a', '#d99a35', '#345a8a', '#e9e4d6', '#7a4a32', '#8a5a80' ], roof: { house: [ 10, 'hipped', 0.55, [ ...CLAY, ...CLAY_DARK, '#8a4a34' ] ], low: [ 4, 'hipped', 0.45, [ ...CLAY, '#8f8a84' ] ] }, storey: 6.6, bank: 2.2, even: 120, lows: 0.25, hills: [ 62, 85 ], typical: 9, broad: 2, signs: true, ownPaint: true, inTown: true, sheet: 'malay-signs', without: [ 'metal_panel' ], also: [ 'asia_trim', 'house_siding' ], fronts: [ 'sg_shophouse' ],
+	},
+	// Jakarta: low houses under red tiles, packed, for miles, streets of shops with roll-up shutters, and one long avenue of glass through the middle; the
+	// Dutch town white by the old harbour. What stands where: scripts/jakarta/hoods.mjs.
+	jakarta: {
+		offices: [ 'glass_blue', 'glass_fins', 'glass_banded', 'glass_blue' ], towers: [ 'tower_white', 'balcony_tower', 'glass_blue', 'point_tower' ], mid: [ 'tower_white', 'concrete_office', 'glass_banded' ], low: [ 'thai_shop', 'pale', 'thai_shop' ], shop: [ 'thai_shop' ], house: [ 'pale' ], brick: [ 'thai_shop' ], stone: [ 'pale' ], glass: [ 'glass_blue', 'glass_fins', 'glass_banded' ],
+		paint: { thai_shop: [ '#f0ece0', '#e6dfcf', '#f2e2b4', '#d3e0c8', '#e9c9b0', '#dfe2e2', '#f0d49a', '#c4d8dc', '#e8b9a4', '#d9d2c0' ], pale: [ '#f1ece0', '#e9dfc8', '#f2e0b0', '#cfe0c4', '#e9c4ac', '#c6dbe2', '#efd4d0', '#e2e2dc', '#f4e8cc', '#d6e2cf' ], '*': [ '#efeae0', '#e4e0d6', '#e9e0cc', '#dfe4e4' ] },
+		accents: [ '#2f6a4a', '#a83a34', '#2f6a9a', '#8f9598', '#d99a35', '#e9e4d6', '#5a4a3a', '#2a7a7a' ], roof: { house: [ 10, 'hipped', 0.62, [ '#a85a3c', '#9b5038', '#b5694a', '#8a4632', '#a9705a', '#94604a', '#7a5a4c' ] ], low: [ 3, 'hipped', 0.5, [ '#a85a3c', '#9b5038', '#8a8a86' ] ] },
+		signs: true, inTown: true, rows: true, sheet: 'jakarta-signs', bank: 1.6, even: 160, lows: 0.2, typical: 9, broad: 1.4, also: [ 'east_trim', 'shuttered' ], fronts: [ 'thai_shop' ],
+	},
+	// Manila: concrete of three to six floors with shops under it and air conditioners all over it, houses under painted iron, the walled city, and
+	// four clumps of towers. What stands where: scripts/manila/hoods.mjs.
+	manila: {
+		offices: [ 'glass_blue', 'glass_fins', 'glass_banded', 'concrete_office' ], towers: [ 'balcony_tower', 'tower_white', 'slabs', 'glass_blue' ], mid: [ 'tower_white', 'thai_shop', 'concrete_office' ], low: [ 'thai_shop' ], shop: [ 'thai_shop' ], house: [ 'pale', 'thai_shop', 'pale' ], brick: [ 'thai_shop' ], stone: [ 'pale' ], glass: [ 'glass_blue', 'glass_fins', 'glass_teal' ],
+		paint: { thai_shop: [ '#e3ddcd', '#efe2bd', '#d3cdbf', '#c9d8d0', '#e6c4aa', '#d9dcd8', '#ecd08f', '#b9cdd6', '#e0b0a2', '#cbc2b0', '#f0ebdc', '#d6b58c' ], pale: [ '#e9e2d2', '#dfd6c2', '#efd9a8', '#c4d6cf', '#e4bfa8', '#d3d6d4', '#c9d3e0', '#d9c8a4', '#bfb8aa' ], '*': [ '#ebe6da', '#e0dace', '#dfe2e0', '#e9dcc4' ] },
+		accents: [ '#2f6a8a', '#a83a34', '#2f7a5a', '#8f9598', '#d99a35', '#e9e4d6', '#5a4a3a', '#3a5a9a' ], roof: { house: [ 10, 'gabled', 0.45, [ '#4f7f68', '#a4483a', '#3f7f86', '#8f9a9c', '#7a5648', '#b0b4b2', '#6f4a40', '#5a7f9a' ] ], low: [ 3, 'gabled', 0.36, [ ...TIN, '#a4483a', '#4f7f68' ] ] },
+		signs: true, inTown: true, rows: true, sheet: 'manila-signs', bank: 1.8, even: 140, lows: 0.2, typical: 11, broad: 1.4, also: [ 'east_trim', 'shuttered', 'house_stucco' ], fronts: [ 'thai_shop' ],
+	},
 	// Thailand to the Philippines, Singapore, Indonesia: shophouses, slab flats, tiled and tin roofs.
 	tropics: {
 		offices: GLASS, towers: [ 'slabs', 'tower_white', 'glass_fins', 'balcony_tower' ], mid: [ 'slabs', 'pale', 'tower_white', 'concrete_office' ], low: [ 'shophouse', 'shophouse', 'pale', 'shophouse', 'stucco_apartments' ], shop: [ 'shophouse', 'shophouse', 'japan_office' ], house: [ 'pale', 'shophouse', 'house_stucco' ], brick: [ 'rough_brick' ], stone: [ 'pale' ], glass: GLASS,
@@ -543,6 +566,7 @@ export const REGIONS = {
 };
 
 // Cities with a look of their own part of the world, and a river or canals between stone walls through the middle (`bank`, `even`, `clearance`: see London's).
+// `square`: the most a place's half side may be, m: few but huge houses round courtyards, each with its lanes, make a square of the usual so many houses too heavy for a phone.
 //   canals: at sea level, its canals the sea's own water; hump: how much higher (m) its little bridges are in the middle than at the banks; footway: how wide (m) the footways of its bridges are;
 //   carless: nobody drives there (but you).
 for ( const [ name, like, own ] of [
@@ -554,6 +578,42 @@ for ( const [ name, like, own ] of [
 	[ 'florence', 'italy', { bank: 7, even: 60, clearance: 9.5 } ],
 	[ 'milan', 'italy', { even: 60 } ],
 	[ 'venice', 'italy', { canals: true, bank: 1, even: 60, clearance: 4.5, hump: 0.8, footway: 0.5, carless: true } ],
+	// Cologne: small gabled houses in every colour by the Rhine, plain post-war fronts behind them.
+	[ 'cologne', 'central', { bank: 6, even: 60, clearance: 11, gables: { gracht: [ 6, 1.1, true ] }, low: [ 'wien', 'gracht', 'wien', 'stucco_apartments', 'wien', 'gracht' ], shop: [ 'wien', 'gracht', 'wien', 'shopfront' ], fronts: [ 'wien', 'gracht' ], also: [ 'roma_trim', 'ldn_trim' ],
+		paint: { ...REGIONS.central.paint, gracht: [ '#e8dcc2', '#d9a65e', '#b9554a', '#8fa9a4', '#efe8d8', '#d88a5e', '#7f8f6a', '#c9bda6' ] } } ],
+	// Munich: yellow, cream and pale green plaster under steep red roofs.
+	[ 'munich', 'central', { bank: 3, even: 60, clearance: 6, typical: 18, paint: { ...REGIONS.central.paint, wien: [ '#ecd08a', '#e9d9ae', '#f0e6cc', '#e3c27a', '#d5d8bd', '#e9e2d2', '#e6c9a4', '#dcd3bd', '#f1ead9', '#cfd6cc' ] } } ],
+	// Hamburg: white plaster and dark red brick, copper gone green over it.
+	[ 'hamburg', 'northsea', { bank: 3, even: 60, clearance: 6, mid: [ 'wien', 'brick_brown', 'wien', 'loft', 'deco', 'glass_banded', 'wien' ], low: [ 'wien', 'wien', 'brick_red', 'wien', 'gracht', 'loft' ], shop: [ 'wien', 'wien', 'brick_brown' ], typical: 17,
+		paint: { ...REGIONS.northsea.paint, wien: [ '#efeadf', '#e6e0d2', '#f3efe6', '#ddd3c0', '#e9dfc9', '#d3d6d0' ], loft: [ '#7d3f30', '#8a4636', '#6e382c', '#94523e' ], brick_red: [ '#8a4636', '#7c3d30', '#96503c' ], brick_brown: [ '#6e4234', '#7a4a3a', '#5e3a30' ] },
+		roof: { ...REGIONS.northsea.roof, low: [ 8, 'skirt', 0.9, [ ...CLAY_DARK, ...SLATE, '#74a08c' ] ], mid: [ 6, 'skirt', 0.8, [ ...SLATE, '#74a08c' ] ] } } ],
+	// Brussels: tall narrow houses of brick and white stone, stepped gables in the old town, French fronts along the boulevards.
+	[ 'brussels', 'france', { even: 60, low: [ 'gracht', 'haussmann', 'wien', 'gracht', 'haussmann', 'shuttered' ], shop: [ 'gracht', 'haussmann', 'wien' ], fronts: [ 'haussmann', 'gracht', 'wien' ], also: [ 'paris_trim', 'ldn_trim', 'roma_trim' ], gables: { gracht: [ 7, 1.2, true ] },
+		paint: { ...REGIONS.france.paint, gracht: [ '#a8593f', '#9a4f3a', '#e6dcc6', '#d9cbb0', '#b56a4c', '#efe8da', '#c9a27a', '#8a4a38' ], wien: [ '#efe8da', '#e6dcc6', '#dcd3c0', '#f3efe4', '#d5c9b0' ] } } ],
+	// Copenhagen: ochre, brick red and grey-blue plaster over canals the sea's own water.
+	[ 'copenhagen', 'northsea', { canals: true, bank: 1.8, even: 60, clearance: 3.6, hump: 0.4, footway: 1.7, typical: 16, mid: [ 'wien', 'wien', 'brick_red', 'wien', 'loft', 'glass_banded' ], low: [ 'wien', 'gracht', 'wien', 'wien', 'brick_red', 'gracht' ], shop: [ 'wien', 'gracht', 'wien' ],
+		paint: { ...REGIONS.northsea.paint, gracht: [ '#d9973f', '#b5483a', '#4f7f94', '#e9d9a8', '#e6b45a', '#7f9a8c', '#c96f4a', '#efe6d2', '#8a4a42' ], wien: [ '#e3b86a', '#dca45a', '#e9cf9a', '#c98066', '#e9e0cc', '#cfd3cc', '#d99a7a', '#b9c4c6' ], brick_red: [ '#9a4f3a', '#8a4636' ] } } ],
+	// Stockholm: tall houses in ochre, rust and salmon over the harbour.
+	[ 'stockholm', 'nordic', { bank: 2, even: 60, clearance: 5, typical: 17, mid: [ 'wien', 'wien', 'wien', 'stucco_apartments', 'glass_banded' ], low: [ 'wien', 'wien', 'wien', 'stucco_apartments' ], shop: [ 'wien' ], house: [ 'house_timber', 'house_stucco' ],
+		paint: { ...REGIONS.nordic.paint, wien: [ '#e0a45e', '#d98f56', '#e6b872', '#c9764c', '#e9cfa0', '#dba88a', '#efdcb6', '#cf8a62' ] } } ],
+	// Edinburgh: dark sandstone tenements up and down its hills, slate and chimneys over them.
+	[ 'edinburgh', 'britain', { even: 60, lows: 0.2, low: [ 'georgian', 'georgian', 'portland', 'georgian', 'portland' ], mid: [ 'georgian', 'portland', 'georgian', 'concrete_office', 'georgian' ], shop: [ 'georgian', 'portland' ], house: [ 'georgian', 'terrace', 'terrace' ], brick: [ 'georgian' ], stone: [ 'georgian', 'portland' ], also: [ 'ldn_trim' ], fronts: [ 'portland' ], typical: 15,
+		paint: { ...REGIONS.britain.paint, georgian: [ '#a3957e', '#8f836f', '#b3a48a', '#9a8a72', '#857a69', '#ad9c80' ], portland: [ '#a89a82', '#958a76', '#b8a98e', '#8a806f' ], terrace: [ '#a3957e', '#b3a48a', '#8f836f', '#c4b69c' ] } } ],
+	// Dublin: Georgian red brick with bright doors, granite and render by the Liffey.
+	[ 'dublin', 'britain', { bank: 4, even: 60, clearance: 5, low: [ 'georgian', 'georgian', 'georgian', 'terrace', 'georgian', 'brick_brown' ], mid: [ 'georgian', 'glass_banded', 'georgian', 'concrete_office', 'brick_red' ], shop: [ 'georgian', 'georgian', 'terrace' ], also: [ 'ldn_trim' ], typical: 12,
+		paint: { ...REGIONS.britain.paint, georgian: [ '#9a5642', '#a8654c', '#8f5040', '#b07a5e', '#a85f48', '#e6dfcf', '#c9b79a' ], terrace: [ '#a85f48', '#9a5642', '#b8765a', '#e0d3bc', '#c9a27a' ] } } ],
+	// Krakow and Warsaw: painted fronts round the old squares.
+	[ 'krakow', 'central', { houses: 12, bank: 3, even: 60, clearance: 6, paint: { ...REGIONS.central.paint, wien: [ '#e9cf9a', '#e0b98a', '#d9c4a8', '#cfd0bc', '#e6d9bd', '#c9a48a', '#efe6d0', '#dcb896', '#d3cbb8' ] } } ],
+	[ 'warsaw', 'central', { square: 1600, houses: 13, bank: 3, even: 60, clearance: 8, gables: { gracht: [ 6, 1, true ] }, towers: [ 'glass_fins', 'slabs', 'glass_blue', 'slabs', 'tower_white' ], mid: [ 'wien', 'slabs', 'wien', 'stucco_apartments', 'slabs', 'glass_banded' ], paint: { ...REGIONS.central.paint, wien: [ '#e3b48a', '#d9a27a', '#e9cf9a', '#c98a6a', '#b9c0a4', '#efe2c6', '#d6b9a0', '#cfc9b8', '#dfc07a' ] } } ],
+	// Porto: narrow houses in tiles and paint, stacked up from the river, an iron balcony at every door.
+	[ 'porto', 'med', { houses: 11.5, bank: 4.4, even: 60, clearance: 8, low: [ 'eixample', 'shuttered', 'eixample', 'eixample', 'shuttered' ], mid: [ 'eixample', 'eixample', 'shuttered', 'stucco_apartments', 'eixample' ], shop: [ 'eixample', 'eixample', 'shuttered' ], stone: [ 'eixample' ], fronts: [ 'eixample' ],
+		paint: { ...REGIONS.med.paint, eixample: [ '#e9dcc0', '#c9d3d6', '#8fa9bd', '#e0b45e', '#c9785a', '#d9e0d6', '#9fb39a', '#e9c9a0', '#b9554a', '#f0ebe0', '#a9bccb', '#d99a6a' ] } } ],
+	// Seville: white and ochre walls, iron grilles, the river between low walls.
+	[ 'seville', 'iberia', { bank: 5, even: 60, clearance: 8, typical: 12, low: [ 'eixample', 'shuttered', 'eixample', 'shuttered', 'eixample' ], shop: [ 'eixample', 'shuttered' ], paint: { ...REGIONS.iberia.paint, eixample: [ '#f4efe4', '#efe6d2', '#e9c987', '#f2ede2', '#e0b064', '#f4f0e8', '#d9a06a', '#efe2c4', '#e9d5a6' ], shuttered: [ '#f4f0e8', '#f1e9da', '#e6bf74', '#f4efe4', '#e9d3a2' ] } } ],
+	[ 'pisa', 'italy', { bank: 6, even: 60, clearance: 8, paint: { ...REGIONS.italy.paint, roma: [ '#e9c98a', '#e3b874', '#efdcae', '#dba062', '#e9d5a4', '#d9b98c', '#efe4c8' ] } } ],
+	// Moscow: wide streets of heavy cream and brick-red blocks. St Petersburg: long level fronts in yellow, rose and sea green, granite along every river.
+	[ 'moscow', 'east', { square: 1500, bank: 4, even: 60, clearance: 8, towers: [ 'slabs', 'glass_fins', 'slabs', 'glass_blue', 'tower_white' ], mid: [ 'wien', 'slabs', 'wien', 'wien', 'glass_banded' ], low: [ 'wien', 'wien', 'stucco_apartments', 'wien' ], typical: 19, paint: { ...REGIONS.east.paint, wien: [ '#e6cf9e', '#e9dcbc', '#d9b27e', '#dcc3a4', '#efe6d0', '#cfae8a', '#d8d2c0', '#c9d0c0', '#b98a70' ] } } ],
+	[ 'petersburg', 'east', { square: 1500, bank: 2.6, even: 60, clearance: 4, hump: 0.5, footway: 2.2, towers: [ 'slabs', 'slabs', 'glass_fins' ], mid: [ 'wien', 'wien', 'wien', 'wien', 'slabs' ], low: [ 'wien', 'wien', 'wien', 'wien', 'stucco_apartments' ], shop: [ 'wien' ], typical: 18, paint: { ...REGIONS.east.paint, wien: [ '#e6c47a', '#e0b06a', '#d9a890', '#c9d3c0', '#a9c4b6', '#efe2c0', '#dcb68e', '#e9d3a6', '#c98a78', '#d6d9d0' ] } } ],
 ] ) REGIONS[ name ] = { ...REGIONS[ like ], ...own };
 
 // Every style a part's buildings can come out as: what walls.js loads for it.
@@ -603,6 +663,21 @@ const CITIES = [
 	[ 'florence', [ [ 43.771, 11.254, 4 ] ] ],
 	[ 'milan', [ [ 45.466, 9.187, 8 ] ] ],
 	[ 'venice', [ [ 45.437, 12.333, 3.5 ] ] ],
+	[ 'cologne', [ [ 50.938, 6.958, 7 ] ] ],
+	[ 'munich', [ [ 48.14, 11.575, 9 ] ] ],
+	[ 'hamburg', [ [ 53.555, 9.99, 9 ] ] ],
+	[ 'brussels', [ [ 50.848, 4.355, 8 ] ] ],
+	[ 'copenhagen', [ [ 55.68, 12.58, 7 ] ] ],
+	[ 'stockholm', [ [ 59.325, 18.07, 8 ] ] ],
+	[ 'edinburgh', [ [ 55.95, - 3.195, 7 ] ] ],
+	[ 'dublin', [ [ 53.347, - 6.262, 8 ] ] ],
+	[ 'krakow', [ [ 50.06, 19.94, 7 ] ] ],
+	[ 'warsaw', [ [ 52.235, 21.01, 9 ] ] ],
+	[ 'porto', [ [ 41.147, - 8.615, 6 ] ] ],
+	[ 'seville', [ [ 37.385, - 5.99, 7 ] ] ],
+	[ 'pisa', [ [ 43.717, 10.4, 4 ] ] ],
+	[ 'moscow', [ [ 55.752, 37.62, 14 ] ] ],
+	[ 'petersburg', [ [ 59.935, 30.32, 12 ] ] ],
 	[ 'central', [ [ 47.375, 8.54, 9 ], [ 46.205, 6.145, 7 ], [ 46.948, 7.447, 6 ], [ 47.56, 7.59, 7 ], [ 47.8, 13.045, 6 ], [ 47.265, 11.395, 4 ] ] ],
 	// (Hong Kong: the island's north side and Kowloon. Singapore, but for its north shore. Seoul inside its ring road. Dubai from the Creek to the Marina.)
 	[ 'hongkong', [ [ 22.31, 114.17, 11 ] ] ],
@@ -628,6 +703,10 @@ const CITIES = [
 	[ 'beijing', [ [ 39.92, 116.4, 16 ] ] ],
 	[ 'bangkok', [ [ 13.75, 100.52, 15 ] ] ],
 	[ 'cairo', [ [ 30.05, 31.25, 12 ] ] ],
+	// (Kuala Lumpur, and Batu Caves north of it; Jakarta from the old harbour to Kebayoran; Manila to Quezon City, Ortigas and the bay.)
+	[ 'kualalumpur', [ [ 3.145, 101.695, 14 ] ] ],
+	[ 'jakarta', [ [ - 6.19, 106.83, 15 ] ] ],
+	[ 'manila', [ [ 14.58, 121.01, 13 ] ] ],
 ];
 
 // Boxes of [ south, north, west, east ], the first that holds the spot; `under` a line drawn between
@@ -840,12 +919,14 @@ export function pullIn( ring, by ) {
 }
 
 // Europe's own, whose cars and roofs aren't America's (models.js, traffic.js, rooftops.js).
-const EUROPE = /^(paris|france|london|britain|northsea|central|alps|nordic|east|med|rome|aegean|iberia|italy|milan|turkey|riviera|amsterdam|prague|budapest|vienna|berlin|florence|venice)$/;
+const EUROPE = /^(paris|france|london|britain|northsea|central|alps|nordic|east|med|rome|aegean|iberia|italy|milan|turkey|riviera|amsterdam|prague|budapest|vienna|berlin|florence|venice|cologne|munich|hamburg|brussels|copenhagen|stockholm|edinburgh|dublin|krakow|warsaw|porto|seville|pisa|moscow|petersburg)$/;
 // Where nobody drives: no traffic, nothing parked, no meters or bollards.
 export const carless = region => !! REGIONS[ region ]?.carless;
 /** One of India's: the country's own look, or one of its cities'. */
 /** Shanghai, Beijing, Bangkok and Cairo: what they share is in fronts-east.js, east-kit.js and fleet-east.js. */
-export const eastern = region => region === 'shanghai' || region === 'beijing' || region === 'bangkok' || region === 'cairo';
+export const eastern = region => region === 'shanghai' || region === 'beijing' || region === 'bangkok' || region === 'cairo' || southeastern( region );
+/** Kuala Lumpur, Jakarta and Manila: as those four, with kerbs, traffic and signs of their own (southeast-kit.js, fleet-southeast.js, southeast-signs.js). */
+export const southeastern = region => region === 'kualalumpur' || region === 'jakarta' || region === 'manila';
 export const indian = region => region === 'india' || region === 'mumbai' || region === 'delhi';
 /** Hong Kong, Singapore, Seoul and Dubai: kerbs, taxis and signs of their own (asia-kit.js, fleet-asia.js, asia-signs.js). */
 export const asian = region => region === 'hongkong' || region === 'singapore' || region === 'seoul' || region === 'dubai';

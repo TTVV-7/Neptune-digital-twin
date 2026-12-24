@@ -50,7 +50,7 @@ export const ICONS = [
 	'abeno-harukas', 'chionin-gate', 'dotonbori-crab', 'fushimi-inari', 'ginkaku', 'heian-gate', 'heian-hall', 'heian-torii', 'hep-five-wheel', 'higashi-honganji', 'kaiyukan',
 	'kinkaku', 'kiyomizu-gate', 'kiyomizu-pagoda', 'kiyomizu-stage', 'kyocera-dome', 'kyoto-station', 'kyoto-tower', 'minamiza', 'nanzenji-gate', 'nijo-gate', 'osaka-castle',
 	'osaka-public-hall', 'sanjusangendo', 'shitennoji', 'sumiyoshi-bridge', 'tempozan-wheel', 'toji-pagoda', 'tsutenkaku', 'umeda-sky', 'yasaka-gate', 'yasaka-lion', 'yasaka-pagoda',
-	'arc-du-carrousel', 'centre-pompidou', 'hotel-de-ville', 'institut-de-france', 'moulin-rouge', 'musee-dorsay', 'palais-de-chaillot', 'pont-alexandre-iii', 'saint-sulpice', 'sainte-chapelle', 'tour-montparnasse', 'tour-saint-jacques',
+	'arc-du-carrousel', 'centre-pompidou', 'hotel-de-ville', 'institut-de-france', 'luxembourg', 'moulin-rouge', 'musee-dorsay', 'palais-de-chaillot', 'pont-alexandre-iii', 'saint-sulpice', 'sainte-chapelle', 'tour-montparnasse', 'tour-saint-jacques',
 	// Tokyo's (scripts/blender/tokyo.py).
 	'big-sight', 'budokan', 'cocoon-tower', 'diet', 'docomo-yoyogi', 'fuji-tv', 'hozomon', 'kabukiza', 'kaminarimon', 'kokugikan', 'sensoji', 'sensoji-pagoda', 'shibuya-109', 'super-dry-hall', 'tocho', 'tokyo-dome', 'tokyo-skytree', 'tokyo-station', 'tokyo-tower', 'wako', 'yoyogi-gym', 'zojoji-gate',
 	// Mumbai's and Delhi's (scripts/blender/india.py).
@@ -76,9 +76,13 @@ export const ICONS = [
 	'arch-of-constantine', 'arch-of-severus', 'arch-of-titus', 'castel-sant-angelo', 'lateran', 'marcus-aurelius-column', 'pyramid-of-cestius', 'rome-pantheon', 'santa-maria-maggiore', 'st-peters', 'st-peters-square', 'trajans-column', 'trevi-fountain', 'vittoriano',
 	// The rest of Europe's (scripts/blender/europe.py, europe_more.py, europe_south.py, europe_west.py, europe_bridges.py and europe_sights.py).
 	'rialto', 'salute', 'ecole-militaire', 'palacio-real',
+	'cologne-cathedral', 'frauenkirche', 'munich-rathaus', 'elbphilharmonie', 'hamburg-rathaus', 'st-michaelis', 'brussels-town-hall', 'brussels-cathedral', 'guild-houses', 'marmorkirken',
+	'copenhagen-city-hall', 'rosenborg', 'christiansborg', 'stockholm-city-hall', 'stockholm-palace', 'scott-monument', 'balmoral', 'st-giles', 'edinburgh-castle', 'st-marys-krakow', 'cloth-hall', 'krakow-tower', 'wawel',
+	'palace-of-culture', 'warsaw-castle', 'sigismund-column', 'clerigos', 'dom-luis-bridge', 'plaza-de-espana', 'seville-cathedral', 'torre-del-oro', 'setas', 'belem-tower', 'castello-sforzesco', 'pisa-cathedral', 'pisa-baptistery', 'st-basils', 'spasskaya-tower', 'gum', 'christ-the-saviour', 'historical-museum', 'kremlin-wall',
+	'st-isaacs', 'saviour-on-blood', 'winter-palace', 'admiralty', 'kazan-cathedral', 'peter-and-paul', 'custom-house', 'four-courts', 'dublin-spire', 'dublin-gpo', 'beckett-bridge',
 	'chain-bridge', 'elisabeth-bridge', 'liberty-bridge', 'magere-brug', 'oberbaum-bridge', 'ponte-vecchio',
-	'amsterdam-centraal', 'dam-palace', 'dancing-house', 'doges-palace', 'metropolis-madrid', 'monte-carlo-casino', 'riesenrad', 'san-marco', 'santa-justa-lift', 'siegessaeule', 'st-stephens-basilica', 'st-vitus', 'vienna-opera',
-	'arc-de-triomf', 'berlin-tv-tower', 'berliner-dom', 'blue-mosque', 'brandenburg-gate', 'budapest-parliament', 'casa-batllo', 'casa-mila', 'charles-bridge-tower', 'columbus-monument', 'florence-baptistery', 'florence-duomo', 'galata-tower', 'giottos-campanile', 'hagia-sophia', 'karlskirche', 'milan-duomo', 'parthenon', 'prague-clock', 'puerta-de-alcala', 'reichstag', 'rijksmuseum', 'rua-augusta-arch', 'sagrada-familia', 'san-marco-campanile', 'stephansdom', 'torre-glories', 'tyn-church', 'westerkerk',
+	'amsterdam-centraal', 'dam-palace', 'dancing-house', 'doges-palace', 'metropolis-madrid', 'monte-carlo-casino', 'riesenrad', 'san-marco', 'santa-justa-lift', 'siegessaeule', 'st-stephens-basilica', 'st-vitus', 'vienna-opera', 'wien-rathaus', 'matthias-church', 'fishermans-bastion',
+	'arc-de-triomf', 'berlin-tv-tower', 'berliner-dom', 'blue-mosque', 'brandenburg-gate', 'budapest-parliament', 'casa-batllo', 'casa-mila', 'charles-bridge-tower', 'columbus-monument', 'florence-baptistery', 'florence-duomo', 'galata-tower', 'giottos-campanile', 'hagia-sophia', 'karlskirche', 'milan-duomo', 'parthenon', 'erechtheion', 'propylaea', 'odeon', 'dionysus', 'prague-clock', 'puerta-de-alcala', 'cibeles', 'reichstag', 'rijksmuseum', 'rua-augusta-arch', 'sagrada-familia', 'san-marco-campanile', 'stephansdom', 'torre-glories', 'tyn-church', 'westerkerk',
 	// Rio's, Toronto's, Mexico City's and Buenos Aires's (scripts/blender/rio.py, toronto.py, mexico.py, buenos-aires.py).
 	'arcos-da-lapa', 'biblioteca-nacional', 'candelaria', 'catedral-rio', 'central-do-brasil', 'copacabana-palace', 'ilha-fiscal', 'mac-niteroi', 'maracana', 'museu-do-amanha', 'petrobras', 'posto', 'rio-star', 'sambadromo', 'sambadromo-praca', 'sambadromo-setor', 'sugarloaf-cable', 'theatro-municipal',
 	'casa-loma', 'gooderham-building', 'ocad', 'old-city-hall', 'ontario-legislature', 'princes-gates', 'roy-thomson-hall', 'royal-ontario-museum', 'royal-york', 'st-james-cathedral', 'st-lawrence-market', 'toronto-arena', 'toronto-city-hall', 'toronto-stadium', 'union-station',
@@ -103,6 +107,12 @@ export const ICONS = [
 	'wat-arun', 'chakri-maha-prasat', 'wat-phra-kaew', 'loha-prasat', 'phra-sumen-fort', 'giant-swing', 'golden-mount', 'marble-temple', 'wat-suthat', 'golden-buddha-temple', 'ananta-samakhom', 'democracy-monument', 'victory-monument', 'hua-lamphong-station', 'bangkok-chinatown-gate', 'mahanakhon', 'baiyoke-tower', 'state-tower',
 	// Cairo's (scripts/blender/cairo.py).
 	'cairo-tower', 'egyptian-museum', 'mogamma', 'abdeen-palace', 'ramses-station', 'maspero', 'cairo-foreign-ministry', 'baron-palace', 'mosque-of-muhammad-ali', 'mosque-of-sultan-hassan', 'al-rifai-mosque', 'al-azhar-mosque', 'al-hussein-mosque', 'mosque-of-ibn-tulun', 'al-hakim-mosque', 'bab-zuweila', 'mosque-of-al-nasir-muhammad', 'mosque-of-al-muayyad',
+	// Kuala Lumpur's (scripts/blender/kuala-lumpur.py).
+	'petronas-towers', 'merdeka-118', 'exchange-106', 'kl-tower', 'menara-maybank', 'menara-tabung-haji', 'menara-dayabumi', 'sultan-abdul-samad-building', 'merdeka-square-flagpole', 'masjid-jamek', 'kl-railway-station', 'ktm-headquarters', 'central-market-kl', 'masjid-negara', 'masjid-wilayah', 'muzium-negara', 'thean-hou-temple', 'istana-negara-kl', 'parliament-house-kl', 'batu-caves-murugan', 'petaling-street-canopy',
+	// Jakarta's (scripts/blender/jakarta.py).
+	'monas', 'istiqlal-mosque', 'jakarta-cathedral', 'selamat-datang-monument', 'istana-merdeka', 'fatahillah-museum', 'museum-seni-rupa', 'museum-bank-indonesia', 'jakarta-kota-station', 'gelora-bung-karno', 'jakarta-international-stadium', 'wisma-46', 'autograph-tower', 'museum-nasional', 'dpr-building', 'pancoran-statue', 'pemuda-statue', 'arjuna-wijaya-chariot', 'immanuel-church',
+	// Manila's (scripts/blender/manila.py).
+	'rizal-monument', 'fort-santiago-gate', 'manila-cathedral', 'san-agustin-church', 'quiapo-church', 'binondo-church', 'manila-city-hall', 'museum-fine-arts', 'museum-natural-history', 'museum-anthropology', 'manila-post-office', 'manila-hotel', 'cultural-center-philippines', 'mall-of-asia-globe', 'santo-tomas-main', 'san-sebastian-church', 'metropolitan-theater', 'manila-chinatown-arch',
 ];
 const loading = {};
 

@@ -2,6 +2,7 @@ import { Color, Euler, Group, InstancedBufferAttribute, InstancedMesh, Matrix4, 
 import { fleetFor, fleetPaint } from './fleet.js';
 import { carless, eastern, european, indian } from './regions.js';
 import { EAST_TRAFFIC } from './fleet-east.js';
+import { SOUTHEAST_TRAFFIC } from './fleet-southeast.js';
 import { PAINTS } from './extras.js';
 import { createDrivers } from './drivers.js';
 import { createCrashFx } from '../crash-fx.js';
@@ -80,7 +81,7 @@ export function buildTraffic( fleet, net, at, { region = null, standing = [] } =
 	const group = new Group();
 	group.name = 'traffic';
 	const kinds = fleetFor( fleet?.kinds, region ) ?? {};
-	const names = carless( region ) ? [] : ( region === 'london' ? LONDON : OWN[ region ] ?? ( indian( region ) ? INDIA[ region ] ?? INDIA.delhi : eastern( region ) ? EAST_TRAFFIC[ region ] : ASIA[ region ] ?? ( european( region ) ? EUROPE : FLEET ) ) ).filter( name => kinds[ name ] );
+	const names = carless( region ) ? [] : ( region === 'london' ? LONDON : OWN[ region ] ?? ( indian( region ) ? INDIA[ region ] ?? INDIA.delhi : eastern( region ) ? EAST_TRAFFIC[ region ] ?? SOUTHEAST_TRAFFIC[ region ] : ASIA[ region ] ?? ( european( region ) ? EUROPE : FLEET ) ) ).filter( name => kinds[ name ] );
 	const list = names.length && net.edges.length ? Array.from( { length: COUNT }, ( _, i ) => {
 
 		const name = kinds.taxi && i % CABS[ region ] === 1 ? 'taxi' : names[ i * 7 % names.length ], { length, width, radius, painted, hex } = kinds[ name ];

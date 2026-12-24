@@ -15,7 +15,7 @@ const give = ( material, many, names ) => { for ( const name of names ) GIVES[ n
 give( 'wood', 8, [ 'Tree felled' ] );
 give( 'wood', 3, [ 'Sapling' ] );
 give( 'wood', 2, [ 'Picnic table', 'Fish crates', 'Fruit stall', 'Dock locker', 'Food cart', 'Power pole', 'Newsstand', 'Sidewalk shed' ] );
-give( 'wood', 1, [ 'Fruit barrow', 'Tea stall', 'Bread stall', 'Bench', 'Fence', 'Picket fence', 'Hedge', 'Café table', 'Sign board', 'Dock post', 'Seat' ] );
+give( 'wood', 1, [ 'Fruit barrow', 'Tea stall', 'Bread stall', 'Garland stall', 'Durian cart', 'Bench', 'Fence', 'Picket fence', 'Hedge', 'Café table', 'Sign board', 'Dock post', 'Seat' ] );
 give( 'metal', 12, [ 'Bus' ] );
 give( 'metal', 8, [ 'Parked truck' ] );
 give( 'metal', 5, [ 'Car', 'Parked car' ] );

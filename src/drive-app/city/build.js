@@ -10,12 +10,14 @@ import { signsMaterial as indiaSigns } from './india-signs.js';
 import { AMERICAS_SIGNS } from './americas-signs.js';
 import { ASIA_SIGNS } from './asia-signs.js';
 import { cairoSigns, chinaSigns, thaiSigns } from './east-signs.js';
+import { SOUTHEAST_SIGNS } from './southeast-signs.js';
 import { fetchAgain } from '../fetch-again.js';
 import { NIGHT } from './lighting.js';
-import { asian, pullIn, REGIONS, TIN } from './regions.js';
+import { asian, pullIn, REGIONS, southeastern, TIN } from './regions.js';
 import { BAYS, CORNICES, currentKit, facadeMaterial, FLOORS, HOMES, layoutOf, openKit, PLAIN, ROOFING, roofMaterial, SHEER } from './walls.js';
 import { FRONTS, frontPlan } from './front-walls.js';
 import { SMALL_THINGS } from './front-tools.js';
+import { basinWaters, raiseBasins } from './basins.js';
 import { deckGrid, deckJoints, outline } from './deck-joints.js';
 import { deckGates, gateLining, wallAround, wallOpenings } from './deck-gates.js';
 import { buildTunnels, cutOpenings, tunnelParts } from './tunnels.js';
@@ -401,7 +403,7 @@ export function groundHeight( ground, east, north ) {
 const plainOf = color => new MeshLambertMaterial( { color, side: DoubleSide } );
 const MATERIALS = {
 	land: look => look?.wonder ? wonderMaterial() : landMaterial( look?.ground?.dry ), road: () => roadMaterial(), path: pathMaterial, deck: () => plainOf( 0x9a9c9e ), 'deck-stone': () => plainOf( 0xc4b9a2 ), 'deck-walk': () => plainOf( 0xa9a59a ),
-	'paint-yellow': () => paintMaterial( 'yellow' ), 'paint-white': () => paintMaterial( 'white' ), 'paint-red': () => paintMaterial( 'red' ), 'paint-green': () => paintMaterial( 'green' ), 'paint-blue': () => paintMaterial( 'blue' ), 'paint-brick': () => paintMaterial( 'brick' ), 'paint-tar': () => paintMaterial( 'tar' ), facade: () => facadeMaterial( currentKit() ), roof: roofMaterial, iron: ironMaterial, 'tokyo-signs': signsMaterial, 'miami-signs': miamiSigns, 'india-signs': indiaSigns, ...AMERICAS_SIGNS, ...ASIA_SIGNS, 'china-signs': chinaSigns, 'thai-signs': thaiSigns, 'cairo-signs': cairoSigns,
+	'paint-yellow': () => paintMaterial( 'yellow' ), 'paint-white': () => paintMaterial( 'white' ), 'paint-red': () => paintMaterial( 'red' ), 'paint-green': () => paintMaterial( 'green' ), 'paint-blue': () => paintMaterial( 'blue' ), 'paint-brick': () => paintMaterial( 'brick' ), 'paint-tar': () => paintMaterial( 'tar' ), facade: () => facadeMaterial( currentKit() ), roof: roofMaterial, iron: ironMaterial, 'tokyo-signs': signsMaterial, 'miami-signs': miamiSigns, 'india-signs': indiaSigns, ...AMERICAS_SIGNS, ...ASIA_SIGNS, 'china-signs': chinaSigns, 'thai-signs': thaiSigns, 'cairo-signs': cairoSigns, ...SOUTHEAST_SIGNS,
 };
 MATERIALS.plaza = plazaMaterial;
 // (An airport's, each drawn over the one before: airfield-shapes.js.)
@@ -475,7 +477,7 @@ export function buildCity( city, { trees = true, exclude, extras = null, look = 
 // The ponds' water over the ground's painted patches (none of it solid).
 function addPonds( ground, group ) {
 
-	const ponds = pondSurfaces( ground, pondMaterial() );
+	const ponds = pondSurfaces( ground, pondMaterial(), ground.basins ? basinWaters( ground.basins, ( e, n ) => Math.max( groundHeight( ground, e, n ), SHORE ) ) : [] );
 	if ( ponds ) group.add( ponds );
 
 }
@@ -507,7 +509,7 @@ export async function buildOutskirt( city, { look = null, pause = async () => {}
 	const grade = buildingGrades( city, at );
 	for ( let i = 0; i < city.buildings.length; i += 1200 ) {
 
-		footprints.push( ...buildBuildings( { ...city, buildings: city.buildings.slice( i, i + 1200 ) }, colliders, at, undefined, { wet: ( east, north ) => groundHeight( ground, east, north ) < 0.1, grade: ( index, p ) => grade( i + index, p ), group } ) );
+		footprints.push( ...buildBuildings( { ...city, buildings: city.buildings.slice( i, i + 1200 ) }, colliders, at, undefined, { wet: ( east, north ) => groundHeight( ground, east, north ) < 0.1, grade: ( index, p ) => grade( i + index, p ), group, ...( i && { basins: null } ) } ) );
 		await pause();
 
 	}
@@ -2200,7 +2202,7 @@ function roofUnits( plain, roofs, p, box, y, index, tall, units ) {
 
 }
 
-function buildBuildings( city, colliders, at, exclude, { parkades = [], wet = null, works = null, stores = [], tanks = [], grade = buildingGrades( city, at ), group = colliders } = {} ) {
+function buildBuildings( city, colliders, at, exclude, { parkades = [], wet = null, works = null, stores = [], tanks = [], grade = buildingGrades( city, at ), group = colliders, basins = city.ground?.basins } = {} ) {
 
 	const styles = city.styles ?? [];
 	// A place somewhere in the world (regions.js) has its buildings' styles picked for it already; the
@@ -2312,7 +2314,7 @@ function buildBuildings( city, colliders, at, exclude, { parkades = [], wet = nu
 		const parkade = ! real && ! raised && top - foot > 5 && parkades.some( here );
 		const onWorks = ! real && ! raised && top - foot < 30 && !! works?.( mx, my );
 		// (India's stores are in buildings like the rest, and Asian cities' malls are glass and stone.)
-		const store = ! real && ! part?.dusty && ! asian( city.region ) && ! parkade && ! raised && ! onWorks && top - foot < 26 && ( stores.some( here ) || ( area > 6000 && top - foot < 16 && styles[ made ] !== 'civic' ) );
+		const store = ! real && ! part?.dusty && ! asian( city.region ) && ! southeastern( city.region ) && ! parkade && ! raised && ! onWorks && top - foot < 26 && ( stores.some( here ) || ( area > 6000 && top - foot < 16 && styles[ made ] !== 'civic' ) );
 		const onWater = ! real && ! raised && base10 === 0 && !! wet?.( mx, my );
 		// Cars park on some big stores' roofs.
 		const carRoof = store && area > 2200 && rand( index, 5 ) < 0.45;
@@ -2567,6 +2569,7 @@ function buildBuildings( city, colliders, at, exclude, { parkades = [], wet = nu
 
 	}
 
+	if ( basins?.length ) raiseBasins( plain, basins, at, city.region );
 	const facadeMat = materialOf( 'facade' );
 	colliders.add( Object.assign( walls.mesh( facadeMat ), { name: 'buildings' } ) );
 	colliders.add( Object.assign( plain.mesh( facadeMat ), { name: 'parapets' } ) );

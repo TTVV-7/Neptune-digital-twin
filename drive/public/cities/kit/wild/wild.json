@@ -135,10 +135,152 @@
 			"url": "https://sketchfab.com/3d-models/5a2b7976ef5c44658de22e98bf381277"
 		},
 		{
+			"id": "crow",
+			"name": "American Crow V1",
+			"author": "warrenblyth",
+			"url": "https://sketchfab.com/3d-models/99ed138bb3d64d67bc9ddc1400b211a9"
+		},
+		{
+			"id": "crowfly",
+			"name": "Red-winged Blackbird - in Flight",
+			"author": "osuecampus",
+			"url": "https://sketchfab.com/3d-models/6b4396a99de6411189d544a79689bbe9"
+		},
+		{
+			"id": "sparrow",
+			"name": "Song Sparrow",
+			"author": "osuecampus",
+			"url": "https://sketchfab.com/3d-models/05d4e213db934c4eb8aba87316dee89e"
+		},
+		{
+			"id": "sparrowfly",
+			"name": "Song Sparrow - in Flight",
+			"author": "osuecampus",
+			"url": "https://sketchfab.com/3d-models/1617172435ed42cbbf2d410450398f85"
+		},
+		{
+			"id": "duck",
+			"name": "Mallard Duck (Male)",
+			"author": "ucdavisterc",
+			"url": "https://sketchfab.com/3d-models/16c14682b3414f34b26bf4d558d40a0f"
+		},
+		{
+			"id": "duckfly",
+			"name": "Wood Duck - in Flight",
+			"author": "osuecampus",
+			"url": "https://sketchfab.com/3d-models/12d5a7ba24024a9ea54bf3b6b00fa7ec"
+		},
+		{
+			"id": "kite",
+			"name": "Red-tailed Hawk - in Flight",
+			"author": "osuecampus",
+			"url": "https://sketchfab.com/3d-models/4abcab5af9044a939fb5a55bff9e5000"
+		},
+		{
+			"id": "macaw",
+			"name": "Scarlet Macaw",
+			"author": "Mateus Schwaab",
+			"url": "https://sketchfab.com/3d-models/0bb61160866b4811bd79b6d11e3d8907"
+		},
+		{
+			"id": "parakeet",
+			"name": "Scarlet Macaw",
+			"author": "Mateus Schwaab",
+			"url": "https://sketchfab.com/3d-models/0bb61160866b4811bd79b6d11e3d8907"
+		},
+		{
+			"id": "cockatoo",
+			"name": "Scarlet Macaw",
+			"author": "Mateus Schwaab",
+			"url": "https://sketchfab.com/3d-models/0bb61160866b4811bd79b6d11e3d8907"
+		},
+		{
+			"id": "dog",
+			"name": "Lowpoly Dog Walk",
+			"author": "timesen",
+			"url": "https://sketchfab.com/3d-models/66843ae01ed74b50bb1613cc05758037"
+		},
+		{
+			"id": "cat",
+			"name": "cat Walk",
+			"author": "Erina eka syaharani",
+			"url": "https://sketchfab.com/3d-models/fc6e597a81ce4dc291dcca6a9e6888ba"
+		},
+		{
+			"id": "fox",
+			"name": "Low poly fox by PixelMannen (Animated)",
+			"author": "tomkranis",
+			"url": "https://sketchfab.com/3d-models/371dea88d7e04a76af5763f2a36866bc"
+		},
+		{
+			"id": "raccoon",
+			"name": "Low-poly Racoon Run Animation",
+			"author": "avatrass",
+			"url": "https://sketchfab.com/3d-models/ee040f4719fa4b449176f860921a7655"
+		},
+		{
+			"id": "squirrel",
+			"name": "Eastern gray squirrel",
+			"author": "Fayer Wildlife 3D",
+			"url": "https://sketchfab.com/3d-models/111eaa6a9868485bb2ae71a9b409fbb8"
+		},
+		{
+			"id": "macaque",
+			"name": "PS1 Japanese Macaque (Snow Monkey)",
+			"author": "uosew",
+			"url": "https://sketchfab.com/3d-models/ab43f905bcc545808ff8b797ff92eda8"
+		},
+		{
+			"id": "zebu",
+			"name": "Bull",
+			"author": "stealth86",
+			"url": "https://sketchfab.com/3d-models/d0f2ff31252a4c9cb084b1ac3a2e4d8b"
+		},
+		{
+			"id": "deer",
+			"name": "Realistic Animated Doe 3D Model",
+			"author": "WildMesh 3D",
+			"url": "https://sketchfab.com/3d-models/b6172618aa304473a4cf7b9246c0a218"
+		},
+		{
+			"id": "capybara",
+			"name": "Capybara PS1 style",
+			"author": "Kabuum",
+			"url": "https://sketchfab.com/3d-models/c5b78771af6a4099a7beb6dcbc120b07"
+		},
+		{
+			"id": "penguin",
+			"name": "African penguin (Spheniscus demersus) Low poly",
+			"author": "Major",
+			"url": "https://sketchfab.com/3d-models/9e59070815fe451d93398e2ebdb9bb92"
+		},
+		{
+			"id": "kangaroo",
+			"name": "Kangaroo",
+			"author": "jetsu",
+			"url": "https://sketchfab.com/3d-models/47df3b3f885a4c6c97b6044f7507d5b1"
+		},
+		{
+			"id": "iguana",
+			"name": "Vertebrado - Reptil - Iguana",
+			"author": "ivi",
+			"url": "https://sketchfab.com/3d-models/62b11ace90d34e80af98c56441a058dd"
+		},
+		{
 			"id": "tang",
 			"name": "Fish",
 			"author": "rkuhlf",
 			"url": "https://sketchfab.com/3d-models/5a2b7976ef5c44658de22e98bf381277"
 		}
+	],
+	"ours": [
+		"ibis",
+		"whiteibis",
+		"egret",
+		"heron",
+		"flamingo",
+		"swan",
+		"pelican",
+		"brownpelican"
 	]
 }

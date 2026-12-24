@@ -8,6 +8,7 @@ import { parachuteJump, wonderWheel } from '../src/drive-app/city/coney-island.j
 import { RIDES, planFair } from '../src/drive-app/city/fair-plan.js';
 import { buildFair } from '../src/drive-app/city/fair.js';
 import { builtUp } from '../src/drive-app/city/pavement.js';
+import { isPaved } from '../src/drive-app/city/place.js';
 import { turnThings, turningCount, turns } from '../src/drive-app/city/turning.js';
 
 // The Cyclone, in the two pieces the open map has it in (m).
@@ -142,5 +143,15 @@ test( 'a fairground\'s ground is paved, though few buildings stand on it', () =>
 	assert.equal( plain.town[ middle ], 0 );
 	assert.equal( made.town[ middle ], 1 );
 	assert.equal( made.town[ 0 ], 0 );
+
+} );
+
+test( 'a great square is paved wherever it is, and a park is not', () => {
+
+	assert.ok( isPaved( { subtype: 'pedestrian', class: 'pedestrian' }, 'moscow' ), 'Red Square' );
+	assert.ok( isPaved( { subtype: 'transportation', class: 'plaza' }, 'paris' ) );
+	assert.ok( isPaved( { subtype: 'entertainment', class: 'theme_park' }, null ) );
+	assert.ok( ! isPaved( { subtype: 'park', class: 'park' }, 'moscow' ) );
+	assert.ok( isPaved( { subtype: 'developed', class: 'commercial' }, 'nyc' ) && ! isPaved( { subtype: 'developed', class: 'commercial' }, 'moscow' ), 'nor the ground round shops, but in New York' );
 
 } );
