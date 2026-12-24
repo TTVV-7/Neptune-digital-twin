@@ -297,6 +297,24 @@ export const CARS = [
 			},
 		},
 	},
+	// Dec 24, a player asked for a KTM SX-E 5, a child's electric motocross bike, "a smaller version
+	// of the dirt bike": the same shape two thirds the size, its engine swapped for a battery and a
+	// motor (scripts/blender/electric-dirt-bike.py), no maker's name on it.
+	{
+		id: 'electric-dirt-bike', name: 'Electric dirt bike', blurb: 'Tiny, silent, leaps about', pro: true,
+		reworked: 'its engine swapped for a battery and motor, repainted',
+		drive: {
+			topSpeed: 95, accel: 10.5, brake: 13, reverse: 9,
+			cab: { ahead: 0, right: 0, up: 1.4 },
+			// The dirt bike's long springs on something a child could lift: all its pull at once and
+			// silently, turning on a coin, thrown high off anything, knocked about by a hit.
+			handling: { grip: 10, slip: 2.2, driftYaw: [ 56, 138 ], turn: [ 200, 100 ], lock: 45, gravity: 0.85, launch: 1.2, landTilt: 48, rebound: 0.22, kick: 1.35 },
+			bike: {
+				lean: 0.5,
+				rider: { at: [ 0, 0.72, 0.16 ], hands: [ 0.24, 0.8, - 0.18 ], knee: [ 0.2, 0.7, - 0.14 ], foot: [ 0.14, 0.28, 0.06 ], lean: 0.35, suit: 0xe6e9ec, helmet: 0xff5f00, size: 0.8 },
+			},
+		},
+	},
 ];
 
 // The cars this site has, from cars.json: CARS as vehicles for the ride picker (vehicles.js), each
@@ -321,7 +339,7 @@ export async function loadCars() {
 		thumb: entry.thumb ? new URL( `${ BASE }${ entry.thumb }`, document.baseURI ).href : null,
 		credit: entry.source,
 		// What was done to it, for the credits: CC BY asks for that to be said.
-		changes: `compressed, rescaled${ entry.plainLamps ? ', its lamps made plain' : '' }${ entry.paintedOver ? `, its ${ entry.paintedOver.join( ' and ' ) } painted over` : '' } and its wheels made to turn`,
+		changes: `${ car.reworked ? `${ car.reworked }, ` : '' }compressed, rescaled${ entry.plainLamps ? ', its lamps made plain' : '' }${ entry.paintedOver ? `, its ${ entry.paintedOver.join( ' and ' ) } painted over` : '' } and its wheels made to turn`,
 		topSpeed: car.drive.topSpeed,
 		load: loader => loadCar( loader, car, entry ),
 		item: { ...car, file: entry.file },

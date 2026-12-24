@@ -63,7 +63,7 @@ const RIDES = [ 'Sports coupe', 'Monster truck', 'City bus', 'Hovercraft', 'Luna
 const CARS = [
 	'Muscle car', 'Golf cart', 'Tuk-tuk', 'Scooter', 'Ice-cream van', 'Dirt bike', 'Lawn tractor', 'Retro wedge', 'Formula racer',
 	'Neon racer', 'Night cruiser', 'Dune buggy', 'Farm truck', 'Police cruiser', 'Hypercar', 'Cyber muscle',
-	'Sport bike', 'Chopper', 'Delivery moped', 'Trail scooter',
+	'Sport bike', 'Chopper', 'Delivery moped', 'Trail scooter', 'Electric dirt bike',
 ];
 const LEVEL_CARS = CARS.slice( 1, 9 );
 const PASS_CARS = CARS.slice( 9 );
@@ -511,9 +511,9 @@ describe( 'Supporter Pass, without it', () => {
 		assert.equal( await panel.locator( '.vehicle.picked b' ).textContent(), 'Go-kart' );
 		const sheet = page.locator( '#pass' );
 		// The Earth drives first (since 2026-12-04, the owner's call), then the rides and live weather, new.
-		assert.match( await sheet.textContent(), /30 real Earth drives a day[\s\S]*one free try[\s\S]*45 more rides[\s\S]*City Drive[\s\S]*Live weather[\s\S]*whole Garage[\s\S]*in gold on the leaderboard/ );
+		assert.match( await sheet.textContent(), /30 real Earth drives a day[\s\S]*one free try[\s\S]*46 more rides[\s\S]*City Drive[\s\S]*Live weather[\s\S]*whole Garage[\s\S]*in gold on the leaderboard/ );
 		assert.match( ( await sheet.locator( '.perks > li' ).first().textContent() ).trim(), /^30 real Earth drives a day/ );
-		assert.match( await sheet.locator( '.rides' ).textContent(), /Nineteen cars, eighteen work vehicles and eight built rides; drive them in City Drive and on every world. Levels bring 21 of them too\./ );
+		assert.match( await sheet.locator( '.rides' ).textContent(), /Twenty cars, eighteen work vehicles and eight built rides; drive them in City Drive and on every world. Levels bring 21 of them too\./ );
 		// Each ride named by its picture, for a screen reader too.
 		assert.equal( await sheet.locator( '.ride-icon' ).count(), SHEET.length );
 		assert.deepEqual( await sheet.locator( '.ride-icon' ).evaluateAll( icons => icons.map( icon => icon.title ) ), SHEET );
@@ -2492,9 +2492,9 @@ describe( 'The Garage on a phone', () => {
 // The small odd cars, shorter than a car (see the size check).
 const SMALL = [ 'golf-cart', 'tuk-tuk', 'lawn-tractor' ];
 // The two-wheelers (add-drive-car.mjs's --bike), a motorbike's size and narrow.
-const BIKES = [ 'sport-bike', 'chopper', 'dirt-bike', 'delivery-moped', 'e-scooter', 'trail-scooter' ];
-// The stand-up ones among them, shorter: a kick scooter's deck between its wheels.
-const KICK = [ 'trail-scooter' ];
+const BIKES = [ 'sport-bike', 'chopper', 'dirt-bike', 'delivery-moped', 'e-scooter', 'trail-scooter', 'electric-dirt-bike' ];
+// The little ones among them, shorter: a stand-up scooter, a child's dirt bike.
+const LITTLE = [ 'trail-scooter', 'electric-dirt-bike' ];
 // How to tell a car's front from its back (its front axle is the one at -z, see add-drive-car.mjs),
 // each by something that turns round with the car: narrower, the steering axle's track narrower
 // than the rear's; smaller, its tyres smaller; short-nose, the front overhang (nose to front axle)
@@ -2530,6 +2530,7 @@ const FACING = {
 	'delivery-moped': [ 'nose-high' ],
 	'e-scooter': [ 'nose-high' ],
 	'trail-scooter': [ 'nose-high' ],
+	'electric-dirt-bike': [ 'nose-high' ],
 };
 
 function overhangs( car ) {
@@ -2607,7 +2608,7 @@ describe( 'World Drive\'s cars', () => {
 			if ( BIKES.includes( car.id ) ) {
 
 				// A two-wheeler: a motorbike's size, its front wheel (at -z) steering, both in the middle.
-				assert.ok( car.bike && length >= ( KICK.includes( car.id ) ? 1.1 : 1.6 ) && length <= 2.8 && width < 1.2 && height < 1.6, `${ car.id } ${ JSON.stringify( car.dimensions ) }` );
+				assert.ok( car.bike && length >= ( LITTLE.includes( car.id ) ? 1.1 : 1.6 ) && length <= 2.8 && width < 1.2 && height < 1.6, `${ car.id } ${ JSON.stringify( car.dimensions ) }` );
 				assert.deepEqual( car.wheels.map( wheel => [ wheel.steers, Math.sign( wheel.at[ 2 ] ), Math.abs( wheel.at[ 0 ] ) < 0.1 ] ).sort(), [ [ false, 1, true ], [ true, - 1, true ] ], car.id );
 				car.peak = await peakOf( new URL( car.file, folder ) );
 				for ( const fact of FACING[ car.id ] ) assert.ok( FACTS[ fact ]( car ), `${ car.id } faces the wrong way: not ${ fact } (${ JSON.stringify( { wheels: car.wheels, peak: car.peak } ) })` );

@@ -315,6 +315,52 @@
 		}
 	},
 	{
+		"id": "electric-dirt-bike",
+		"file": "electric-dirt-bike.glb",
+		"thumb": "thumbs/electric-dirt-bike.webp",
+		"dimensions": {
+			"length": 1.5,
+			"width": 0.53,
+			"height": 0.84
+		},
+		"wheels": [
+			{
+				"name": "wheel-rear",
+				"at": [
+					0,
+					0.23,
+					0.52
+				],
+				"radius": 0.23,
+				"steers": false
+			},
+			{
+				"name": "wheel-front",
+				"at": [
+					0.01,
+					0.24,
+					-0.52
+				],
+				"radius": 0.23,
+				"steers": true
+			}
+		],
+		"paintable": false,
+		"bike": true,
+		"triangles": 61164,
+		"sizeKB": 699,
+		"source": {
+			"site": "Sketchfab",
+			"id": "f714069db8b24d04b44f68f6fa8a1cac",
+			"url": "https://sketchfab.com/3d-models/ktm-sx-f-f714069db8b24d04b44f68f6fa8a1cac",
+			"title": "KTM SX-F",
+			"author": "JJDYT",
+			"authorUrl": "https://sketchfab.com/J6unh",
+			"license": "CC Attribution",
+			"licenseUrl": "https://creativecommons.org/licenses/by/4.0/"
+		}
+	},
+	{
 		"id": "farm-truck",
 		"file": "farm-truck.glb",
 		"thumb": "thumbs/farm-truck.webp",
