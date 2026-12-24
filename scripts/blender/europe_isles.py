@@ -225,7 +225,13 @@ def oia():
         k.turned(wood, [(0.4, y + 0.72), (0.02, y + 0.74)], 7, (x + 0.9, 0, z + 0.2))
 
     def bush(x, y, z, r, m):
-        k.ball(m, r, (x, y + r * 0.6, z), (1.2, 0.85, 1.0), 6, 4, 50)
+        # (A clump of small uneven cushions, a few of them green where it's in flower.)
+        wild = random.Random(round(x * 31 + z * 17))
+        for i in range(4):
+            a, q = i * 2.4 + wild.random(), 0 if i == 0 else r * wild.uniform(0.45, 0.8)
+            c = (x + math.cos(a) * q * 1.15, y + r * (0.62 if i == 0 else wild.uniform(0.25, 0.75)), z + math.sin(a) * q)
+            b = r * (0.72 if i == 0 else wild.uniform(0.34, 0.5))
+            k.grid(green if m is pink and i == 2 else m, [[(c[0] + b * f * math.sin(math.pi * u / 3) * math.cos(TAU * v / 6), c[1] + b * f * 0.9 * math.cos(math.pi * u / 3), c[2] + b * f * math.sin(math.pi * u / 3) * math.sin(TAU * v / 6)) for v in range(6) for f in (wild.uniform(0.82, 1.16) if 0 < u < 3 else 1,)] for u in range(4)], True, 80)
 
     def house(x, z, w, d, m, kind):
         """One house: its back in the hill, its terrace out over the roof of the one below."""

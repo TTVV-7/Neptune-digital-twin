@@ -228,7 +228,7 @@ const PAVED_ROUND = {
 	'meridian-gate': 170, 'hall-of-supreme-harmony': 190, 'gate-of-divine-might': 110, 'hall-of-prayer': 110, 'beijing-drum-tower': 60, 'beijing-bell-tower': 60, 'birds-nest': 240, 'water-cube': 150, 'beijing-railway-station': 170, 'cctv-headquarters': 120, 'beijing-egg': 60,
 	'giant-swing': 70, 'wat-phra-kaew': 110, 'chakri-maha-prasat': 90, 'wat-arun': 70, 'loha-prasat': 70, 'marble-temple': 60, 'wat-suthat': 80, 'ananta-samakhom': 150, 'democracy-monument': 50, 'victory-monument': 60, 'golden-buddha-temple': 50,
 	'egyptian-museum': 90, 'mogamma': 110, 'abdeen-palace': 170, 'ramses-station': 130, 'mosque-of-muhammad-ali': 110, 'mosque-of-al-nasir-muhammad': 70, 'mosque-of-sultan-hassan': 100, 'al-rifai-mosque': 80, 'al-hussein-mosque': 110, 'al-azhar-mosque': 90, 'al-hakim-mosque': 80, 'mosque-of-ibn-tulun': 90,
-	'custom-house': 95, 'elbphilharmonie': 80, 'st-basils': 95, 'setas': 85, 'belem-tower': 40, 'wien-rathaus': [ 95, 40, 0 ], 'stockholm-city-hall': 80, 'stockholm-palace': 120, 'winter-palace': [ 150, 60, 0 ] };
+	'custom-house': 95, 'elbphilharmonie': 80, 'st-basils': 95, 'setas': 85, 'belem-tower': 40, 'padrao': [ 62, - 40, 0 ], 'wien-rathaus': [ 95, 40, 0 ], 'stockholm-city-hall': 80, 'stockholm-palace': 120, 'winter-palace': [ 150, 60, 0 ] };
 
 // What stands among gardens where a region has them (regions.js's `gardens`): houses, and blocks of flats set well apart.
 const HOUSE = /^(house_|terrace|brownstone|dc_row|bos_row|decker|shotgun|bungalow|bay_gable)/, FLATS = /^(tenement|prewar|white_brick|eggcrate)$/;

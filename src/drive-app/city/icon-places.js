@@ -448,13 +448,13 @@ export const ICON_PLACES = [
 	{ id: 'seville-cathedral', lat: 37.385917, lon: - 5.993149, far: 170, reach: 82, heading: 85, size: [ 138, 163 ], clear: [ - 70, - 84, 73, 83 ], stand: [ 60, 173, - 30, 0 ], most: 30000 },
 	{ id: 'torre-del-oro', lat: 37.382404, lon: - 5.996313, far: 130, reach: 9, heading: 60, size: [ 16, 16 ], stand: [ 87, 60 ], open: 12 },
 	// (From the road by the Marienbrücke, over the gorge, its trees kept low.)
-	{ id: 'neuschwanstein', lat: 47.5576, lon: 10.7498, far: 420, reach: 80, heading: 66, size: [ 138, 48 ], clear: [ - 97, - 30, 46, 30 ], summit: true, stand: [ - 257, 256, - 25, 0 ], open: 26 },
+	{ id: 'neuschwanstein', lat: 47.5576, lon: 10.7498, far: 420, reach: 80, heading: 66, size: [ 138, 48 ], clear: [ - 97, - 30, 46, 30 ], summit: true, stand: [ - 103, 209, - 20, 0 ], open: 30 },
 	// (The whole island is its model's, from the sand up. From the causeway.)
 	{ id: 'mont-saint-michel', lat: 48.6361, lon: - 1.5115, far: 620, reach: 190, heading: 90, size: [ 330, 330 ], clear: [ - 170, - 170, 170, 135 ], flat: 14, stand: [ 187, 425, 0, 0 ] },
 	// (The palace, its courts and gates; from between the two gates, both open.)
 	{ id: 'versailles', lat: 48.80457, lon: 2.121167, far: 420, reach: 260, heading: 112, size: [ 270, 520 ], clear: [ - 78, - 55, 74, 54 ], also: [ [ 6, - 316, 73, - 52 ], [ 6, 52, 73, 215 ], [ 84, - 84, 186, - 56 ], [ 84, 63, 186, 88 ] ], yard: [ - 20, - 57, 186, 66 ], flat: [ - 78, - 315, 186, 215 ], stand: [ 152, 2, 40, 0 ] },
-	{ id: 'salzburg-cathedral', lat: 47.797865, lon: 13.046617, far: 320, reach: 50, heading: 275.5, size: [ 104, 70 ], clear: [ - 50, - 34, 50, 34 ], stand: [ 118, 12, 50, 3 ] },
-	{ id: 'salzburg-fortress', lat: 47.7950, lon: 13.0477, far: 900, reach: 115, heading: 90, size: [ 236, 144 ], clear: [ - 118, - 45, 118, 54 ], also: [ [ 70, - 95, 108, - 45 ] ], summit: true, stand: [ - 107, - 372, 0, 0 ] },
+	{ id: 'salzburg-cathedral', lat: 47.797865, lon: 13.046617, far: 320, reach: 50, heading: 275.5, size: [ 104, 70 ], clear: [ - 50, - 34, 50, 34 ], stand: [ - 51, 135, 0, 0 ], open: 14 },
+	{ id: 'salzburg-fortress', lat: 47.7950, lon: 13.0477, far: 900, reach: 115, heading: 90, size: [ 236, 144 ], clear: [ - 118, - 45, 118, 54 ], also: [ [ 70, - 95, 108, - 45 ] ], summit: true, stand: [ - 2, - 629, 0, 0 ], open: 26 },
 	// Naples: the castle by the port, the great square with the king's church on one side and his palace on the other, the castle in the bay.
 	{ id: 'castel-nuovo', lat: 40.838294, lon: 14.253251, far: 260, reach: 62, heading: 286.25, size: [ 122, 112 ], clear: [ - 60, - 56, 62, 56 ], stand: [ 150, 30, 40, 0 ] },
 	{ id: 'san-francesco-di-paola', lat: 40.835336, lon: 14.247566, far: 260, reach: 75, heading: 58, size: [ 127, 154 ], clear: [ - 60, - 40, 12, 40 ], also: [ [ 6, - 80, 72, - 18 ], [ 6, 18, 72, 80 ] ], yard: [ 6, - 66, 160, 66 ], summit: 0.2, flat: [ 2, - 70, 130, 66 ], stand: [ 140, 14, 0, 0 ], open: 30 },
@@ -471,21 +471,21 @@ export const ICON_PLACES = [
 	// Oslo: the opera that comes up out of the fjord, the palace at the top of Karl Johans gate, the City Hall's two towers.
 	{ id: 'oslo-opera', lat: 59.907476, lon: 10.752647, far: 260, reach: 90, heading: 197.5, size: [ 125, 226 ], clear: [ - 64, - 115, 64, 115 ], stand: [ 20, 214, 0, 20 ], open: 30 },
 	{ id: 'oslo-palace', lat: 59.917178, lon: 10.727288, far: 220, reach: 54, heading: 120.25, size: [ 76, 101 ], clear: [ - 38, - 52, 40, 52 ], yard: [ 30, - 50, 130, 50 ], flat: [ - 38, - 52, 60, 52 ], summit: 0.2, stand: [ 150, 26, 10, - 4 ], open: 30 },
-	{ id: 'oslo-city-hall', lat: 59.912045, lon: 10.733689, far: 240, reach: 44, heading: 204, size: [ 84, 64 ], clear: [ - 43, - 34, 44, 34 ], stand: [ 140, 40, 0, 0 ], open: 24 },
+	{ id: 'oslo-city-hall', lat: 59.912045, lon: 10.733689, far: 240, reach: 44, heading: 204, size: [ 84, 64 ], clear: [ - 43, - 34, 44, 34 ], stand: [ 128, - 128, 0, 0 ], open: 24 },
 	// Reykjavik: the church on the hill, looked up at from its own street; the concert hall on the harbour.
 	{ id: 'hallgrimskirkja', lat: 64.141747, lon: - 21.926631, far: 260, reach: 40, heading: 327.75, size: [ 120, 50 ], clear: [ - 36, - 27, 35, 27 ], yard: [ 34, - 30, 100, 30 ], flat: [ - 36, - 27, 60, 27 ], summit: 0.2, stand: [ 192, 4, 26, 0 ], open: 20 },
-	{ id: 'harpa', lat: 64.150390, lon: - 21.932826, far: 240, reach: 54, heading: 74.5, size: [ 104, 87 ], clear: [ - 53, - 44, 54, 44 ], stand: [ - 16, 126, 6, 20 ], open: 30 },
+	{ id: 'harpa', lat: 64.150390, lon: - 21.932826, far: 240, reach: 54, heading: 74.5, size: [ 104, 87 ], clear: [ - 53, - 44, 54, 44 ], stand: [ 112, 130, 6, 10 ], open: 30 },
 	// Valencia: the City of Arts and Sciences in the old river bed, seen over its pools, and the Serranos gate.
-	{ id: 'hemisferic', lat: 39.456681, lon: - 0.353882, far: 160, reach: 52, heading: 128.8, size: [ 104, 52 ], clear: [ - 52, - 25, 52, 25 ], flat: true, stand: [ 41, 85, - 6, 0 ], open: 30 },
+	{ id: 'hemisferic', lat: 39.456681, lon: - 0.353882, far: 160, reach: 52, heading: 128.8, size: [ 104, 52 ], clear: [ - 52, - 25, 52, 25 ], flat: true, stand: [ 24, 71, - 4, 0 ], open: 30 },
 	{ id: 'palau-arts', lat: 39.458045, lon: - 0.355915, far: 260, reach: 100, heading: 130, size: [ 212, 90 ], clear: [ - 92, - 46, 92, 46 ], flat: true, stand: [ 175, 92, 0, 0 ], open: 30 },
-	{ id: 'museu-ciencies', lat: 39.455632, lon: - 0.351836, far: 220, reach: 104, heading: 131, size: [ 222, 142 ], clear: [ - 104, - 72, 104, 72 ], flat: [ - 104, - 72, 104, 34 ], stand: [ 76, 108, - 20, 10 ], open: 30 },
+	{ id: 'museu-ciencies', lat: 39.455632, lon: - 0.351836, far: 220, reach: 104, heading: 131, size: [ 222, 142 ], clear: [ - 104, - 72, 104, 72 ], flat: [ - 104, - 72, 104, 34 ], stand: [ 100, - 104, - 10, - 40 ], open: 30 },
 	{ id: 'umbracle', lat: 39.455332, lon: - 0.353759, far: 180, reach: 136, heading: 130.9, size: [ 270, 40 ], clear: [ - 136, - 20, 136, 20 ], yard: [ - 136, - 20, 136, 21 ], flat: true, stand: [ - 178, 26, 0, 6 ], open: 16 },
 	{ id: 'agora', lat: 39.453921, lon: - 0.349733, far: 240, reach: 54, heading: 36.8, size: [ 118, 72 ], clear: [ - 54, - 36, 54, 36 ], flat: true, stand: [ - 150, - 130, 0, 0 ], open: 24 },
 	{ id: 'assut-or', lat: 39.453878, lon: - 0.351004, far: 260, reach: 30, heading: 49.4, size: [ 196, 8 ], clear: [ 0, 0, 0, 0 ], summit: 0.1, stand: [ 210, - 13, 0, 0 ], open: 14 },
-	{ id: 'serranos', lat: 39.479258, lon: - 0.375998, far: 110, reach: 26, heading: 111.75, size: [ 57, 30 ], clear: [ - 29, - 16, 29, 16 ], stand: [ 0, - 100 ], open: 18 },
+	{ id: 'serranos', lat: 39.479258, lon: - 0.375998, far: 110, reach: 26, heading: 111.75, size: [ 57, 30 ], clear: [ - 29, - 16, 29, 16 ], stand: [ - 5, - 106, 0, 0 ], open: 18 },
 	// Oxford: the Radcliffe Camera on its lawn, the bridge over New College Lane (the lane goes on under it). Cambridge: King's.
 	{ id: 'radcliffe-camera', lat: 51.753442, lon: - 1.254003, far: 90, reach: 20, heading: 167, size: [ 36, 36 ], clear: [ - 19, - 19, 19, 19 ], stand: [ 44, - 22 ], open: 14 },
-	{ id: 'bridge-of-sighs-oxford', lat: 51.754487, lon: - 1.253780, far: 50, reach: 7, heading: 83, size: [ 5, 12 ], clear: [ - 2.5, - 5, 2.5, 5 ], stand: [ 44, 0 ], open: 8 },
+	{ id: 'bridge-of-sighs-oxford', lat: 51.754487, lon: - 1.253780, far: 50, reach: 7, heading: 83, size: [ 5, 12 ], clear: [ - 2.5, - 5, 2.5, 5 ], stand: [ - 34, - 1, 0, 0 ], open: 8 },
 	{ id: 'kings-chapel', lat: 52.204781, lon: 0.116543, far: 150, reach: 50, heading: 83, size: [ 100, 26 ], clear: [ - 50, - 13, 50, 13 ], stand: [ 60, 92, 20, 0 ], open: 14 },
 	{ id: 'kings-gate', lat: 52.204345, lon: 0.117244, far: 70, reach: 20, heading: 84, size: [ 11, 88 ], clear: [ - 9, - 45, 9, 45 ], also: [ [ 9, - 58, 30, - 18 ] ], stand: [ 37, - 44, 0, 0 ], open: 12 },
 	// Liverpool: the Three Graces, seen from the Pier Head; the Albert Dock (its boxes stand round the water: 116 m, 48 m from here is its middle); the two cathedrals and St George's Hall.
@@ -546,7 +546,7 @@ export const ICON_PLACES = [
 	{ id: 'monaco-palace', lat: 43.73125, lon: 7.42055, far: 600, reach: 60, heading: 135, size: [ 104, 108 ], clear: [ - 90, - 36, 17, 76 ], flat: [ - 20, - 32, 64, 42 ], yard: [ 18, - 50, 66, 44 ], summit: 0.1, stand: [ 60, 8, 14, 2 ], open: 40 },
 	{ id: 'oceano-monaco', lat: 43.7307, lon: 7.4255, far: 600, reach: 40, heading: 322, size: [ 36, 104 ], clear: [ - 16, - 54, 18, 52 ], flat: [ - 3, - 53, 30, 52 ], summit: 0.1, stand: [ 30, - 40, - 6, 0 ], open: 20 },
 	{ id: 'cathedral-monaco', lat: 43.730345, lon: 7.42267, far: 400, reach: 40, heading: 183.5, size: [ 78, 44 ], clear: [ - 40, - 23, 40, 21 ], flat: [ - 42, - 20, 72, 21 ], stand: [ 80, - 38, 32, 0 ], open: 14 },
-	{ id: 'bruges-belfry', lat: 51.207967, lon: 3.225075, far: 320, reach: 45, heading: 324.75, size: [ 87, 44 ], clear: [ - 43, - 21, 43, 21 ], stand: [ 100, 8, 34, 0 ] },
+	{ id: 'bruges-belfry', lat: 51.207967, lon: 3.225075, far: 320, reach: 45, heading: 324.75, size: [ 87, 44 ], clear: [ - 43, - 21, 43, 21 ], stand: [ 150, 4, 34, 0 ] },
 	// (The Historium beside the court, and its tower.)
 	{ id: 'bruges-court', lat: 51.208928, lon: 3.225257, far: 200, reach: 40, heading: 256.25, size: [ 42, 72 ], clear: [ - 20, - 20, 21, 21 ], also: [ [ - 13, 23, 20, 49 ] ], stand: [ 66, 14, 18, 18 ] },
 	// (With the old civil registry on its left and the Holy Blood's basilica on its right.)
@@ -562,6 +562,8 @@ export const ICON_PLACES = [
 	{ id: 'lovrijenac', lat: 42.640784, lon: 18.104297, far: 260, reach: 60, heading: 90, size: [ 80, 80 ], clear: [ - 40, - 30, 40, 40 ] },
 	{ id: 'castello-sforzesco', lat: 45.470326, lon: 9.179613, far: 300, reach: 110, heading: 137.1, size: [ 206, 224 ], clear: [ - 102, - 112, 103, 112 ], stand: [ 190, 6, 90, 6 ], flat: true, open: 30 },
 	{ id: 'setas', lat: 37.39312, lon: - 5.991727, far: 200, reach: 45, heading: 82, size: [ 86, 106 ], clear: [ - 47, - 77, 40, 30 ], stand: [ 21, - 86, - 2, 0 ], flat: true, open: 24 },
+	{ id: 'jeronimos', lat: 38.697773, lon: - 9.205425, far: 700, reach: 60, heading: 73, size: [ 90, 60 ], clear: [ - 248, - 100, 52, 28 ], flat: true, stand: [ - 60, 118, - 60, 0 ], open: 22 },
+	{ id: 'padrao', lat: 38.693612, lon: - 9.205698, far: 700, reach: 20, heading: 165, size: [ 46, 22 ], clear: [ - 24, - 14, 27, 14 ], flat: true, stand: [ - 118, 0, 0, 0 ], open: 16 },
 	{ id: 'belem-tower', lat: 38.6916, lon: - 9.215908, far: 220, reach: 18, heading: 9.3, size: [ 42, 26 ], clear: [ - 22, - 15, 23, 12 ], stand: [ 61, 112, 0, 0 ], open: 16 },
 	{ id: 'pisa-cathedral', lat: 43.723287, lon: 10.395709, far: 150, reach: 51, heading: 91, size: [ 102, 73 ], clear: [ - 53, - 39, 51, 39 ], stand: [ - 90, 4 ], open: 14 },
 	{ id: 'pisa-baptistery', lat: 43.723267, lon: 10.394197, far: 120, reach: 21, heading: 91, size: [ 41, 41 ], stand: [ 148, 86 ], open: 14 },
