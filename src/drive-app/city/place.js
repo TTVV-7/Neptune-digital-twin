@@ -468,9 +468,10 @@ export async function release( fetcher ) {
 // first one's own east-west scale, so both lie on one flat map and their streets meet; and `shift`,
 // how far the first one's ground was moved down ({ columns, rows, spacing, half, values, dx, dy }:
 // its grid, and where its middle is from this one's, m), so the heights meet at the join.
+// `facing`: the drive begins in the very middle, looking this way (degrees from north): famous-views.js.
 // `region`: which part of the world its buildings are like (regions.js); null, as the first cities' are.
 // `asItLies`: the ground keeps its own slopes, for work that's measured on it.
-export async function buildPlace( { lat, lon, half: asked, name = 'Somewhere', decodeElevation, progress = () => {}, fetcher = fetch, cos = null, shift = null, region = PLAIN ? null : regionAt( lat, lon ), mapped = null, looks = null, site = readSite, asItLies = false } ) {
+export async function buildPlace( { lat, lon, half: asked, name = 'Somewhere', facing = null, decodeElevation, progress = () => {}, fetcher = fetch, cos = null, shift = null, region = PLAIN ? null : regionAt( lat, lon ), mapped = null, looks = null, site = readSite, asItLies = false } ) {
 
 	const began = Date.now();
 	const cos0 = cos ?? Math.cos( lat * Math.PI / 180 );
@@ -3036,7 +3037,7 @@ export async function buildPlace( { lat, lon, half: asked, name = 'Somewhere', d
 
 	}
 	if ( wonder?.low ) for ( const b of buildings ) if ( b[ 2 ] - b[ 1 ] > wonder.low * 10 ) b[ 2 ] = b[ 1 ] + wonder.low * 10;
-	const stand = wonder && ! shift ? wonderStart( wonder, { lat, lon, cos: cos0 }, { columns, rows, spacing, half, heights }, startSpots.map( s => s.at ) ) : sight && standOf( sight, sight.e, sight.n );
+	const stand = wonder && ! shift ? wonderStart( wonder, { lat, lon, cos: cos0 }, { columns, rows, spacing, half, heights }, startSpots.map( s => s.at ) ) : facing !== null && ! shift ? { d: - 1, at: [ Math.cos( facing * Math.PI / 180 ), - Math.sin( facing * Math.PI / 180 ) ].map( v => + ( v * 2 * drivesOn( [ lat, lon ] ) ).toFixed( 1 ) ), heading: facing } : sight && standOf( sight, sight.e, sight.n );
 	// (An airport's own grass is clear of all of it.)
 	if ( airfield ) for ( const kind in props ) { const from = props[ kind ], left = []; for ( let i = 0; i < from.length; i += 2 ) if ( ! airfield.test[ kind === 'tree' ? 'clear' : 'on' ]( from[ i ] / 10, from[ i + 1 ] / 10, 4 ) ) left.push( from[ i ], from[ i + 1 ] ); props[ kind ] = left; }
 	// Asked for an airport: out on the runway, lined up to go.

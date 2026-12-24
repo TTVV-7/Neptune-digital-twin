@@ -82,6 +82,7 @@ import { createOutskirts } from './outskirts.js';
 import { createSkyline } from './skyline.js';
 import { readBlocks, readySkyline } from './skyline-files.js';
 import { createFarTowers, famousAt, farCityAt, towersFile } from './far-towers.js';
+import { famousView } from './famous-views.js';
 import { askBlocks } from './square-maker.js';
 import { compile, createArrivals } from './arrivals.js';
 import { sendPartsWith } from './part-send.js';
@@ -997,8 +998,22 @@ function placeSpec() {
 	// (A famous sight in the country: from where it's best seen. Not on the way back to a spot left before.)
 	const best = ! query.get( 'at' ) && bestStart( at );
 	if ( best ) at.splice( 0, 2, ...best );
+	// (A district asked for by name: on the street it's known for.)
+	const view = ! query.get( 'at' ) && ! best && famousView( query.get( 'name' ), at );
+	if ( view ) at.splice( 0, 2, ...view.at );
+	const facing = view ? view.heading : query.has( 'facing' ) ? Number( query.get( 'facing' ) ) : null;
+	// (The address says where it went, so that going on after a reload is the same place.)
+	if ( best || view ) {
+
+		const url = new URL( location.href );
+		url.searchParams.set( 'place', at.map( v => v.toFixed( 5 ) ).join() );
+		if ( view && facing !== null ) url.searchParams.set( 'facing', facing );
+		try { history.replaceState( history.state, '', url ); } catch { /* too often for some browsers */ }
+
+	}
+
 	const name = ( query.get( 'name' ) ?? '' ).slice( 0, 40 ) || `${ at[ 0 ].toFixed( 3 ) }, ${ at[ 1 ].toFixed( 3 ) }`;
-	return { id: 'place', name, blurb: 'Its real streets and buildings, from the open map.', file: 'about:blank#place.json', look: Math.abs( at[ 0 ] ) < 38 ? 'southern-california' : 'pacific-northwest', place: { lat: at[ 0 ], lon: at[ 1 ], ...( Number( query.get( 'half' ) ) >= 200 ? { half: Math.min( 3000, Number( query.get( 'half' ) ) ) } : {} ) } };
+	return { id: 'place', name, blurb: 'Its real streets and buildings, from the open map.', file: 'about:blank#place.json', look: Math.abs( at[ 0 ] ) < 38 ? 'southern-california' : 'pacific-northwest', place: { lat: at[ 0 ], lon: at[ 1 ], ...( facing !== null && Number.isFinite( facing ) ? { facing } : {} ), ...( Number( query.get( 'half' ) ) >= 200 ? { half: Math.min( 3000, Number( query.get( 'half' ) ) ) } : {} ) } };
 
 }
 
