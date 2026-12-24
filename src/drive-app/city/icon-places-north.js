@@ -78,7 +78,7 @@ export const NORTHERN_PLACES = [
 	{ id: 'el-cortez', lat: 32.721473, lon: - 117.159005, reach: 47, heading: 180, size: [ 90, 32 ], clear: [ - 45, - 16, 45, 16 ], open: 16, stand: [ 140, 47 ] },
 	{ id: 'mission-san-diego', lat: 32.784837, lon: - 117.106347, reach: 40, heading: 223.25, size: [ 76, 46 ], clear: [ - 38, - 23, 38, 23 ], open: 16, stand: [ 66, - 2 ] },
 	// Over Fifth Avenue's first block, its posts on the kerbs: the street runs through.
-	{ id: 'gaslamp-arch', lat: 32.70718, lon: - 117.160004, reach: 11, heading: 180, size: [ 3, 21 ], clear: [ 0, 0, 0, 0 ], stand: [ - 36, 0 ] },
+	{ id: 'gaslamp-arch', lat: 32.70718, lon: - 117.160132, reach: 11, heading: 180, size: [ 3, 21 ], clear: [ 0, 0, 0, 0 ], open: 12, stand: [ - 44, 1 ] },
 	{ id: 'balboa-theatre', lat: 32.714343, lon: - 117.16136, reach: 26, heading: 90.75, size: [ 29, 47 ], clear: [ - 15, - 24, 15, 24 ], open: 16, stand: [ 23, - 74 ] },
 ];
 // (Their models, for landmarks.js's ICONS.)
