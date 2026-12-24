@@ -56,7 +56,7 @@ def palace():
     # x south-east over the square, z south-west: the left as one faces it. 14.3 the plane of the front's lower wall.
     k = Kit()
     rnd = random.Random(3)
-    cream, trim, tile = mat("mp_cream", 0xE3C791, 0.94), mat("mp_trim", 0xEDE2C8, 0.92), mat("mp_tile", 0xB5674A, 0.93)
+    cream, trim, tile = mat("mp_cream", 0xE8CBA0, 0.94), mat("mp_trim", 0xEDE2C8, 0.92), mat("mp_tile", 0xB5674A, 0.93)
     stone, pale, grey = mat("mp_stone", 0xAFA89C, 0.96), mat("mp_pale", 0xC4BEB2, 0.96), mat("mp_grey", 0x958E83, 0.96)
     portal, dark, blue, warm = mat("mp_portal", 0xCBC5B9, 0.92), mat("mp_dark", 0x2A2B2D, 0.6), glass(0x7F9CB2), mat("mp_warm", 0xB98B58, 0.95)
     court, green, iron = mat("mp_court", 0xD3CBBB, 0.96), mat("mp_green", 0x5E7F6A, 0.6, 0.3), mat("mp_iron", 0x2F3236, 0.6)

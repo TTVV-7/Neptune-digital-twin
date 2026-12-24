@@ -232,7 +232,7 @@ def oia():
         k.grid(heart, [[(x + b * f * 1.1 * math.sin(math.pi * u / 3) * math.cos(TAU * v / 6), y + r * 0.62 + b * f * 0.85 * math.cos(math.pi * u / 3), z + b * f * math.sin(math.pi * u / 3) * math.sin(TAU * v / 6)) for v in range(6) for f in (wild.uniform(0.86, 1.1) if 0 < u < 3 else 1,)] for u in range(4)], True, 80)
         leaves = {}
         spots = [wild.uniform(0, TAU) for _ in range(3)]
-        for i in range(int(26 + 20 * min(1.4, r))):
+        for i in range(int(42 + 40 * min(1.4, r))):
             up, a = wild.uniform(-0.45, 1.0), wild.uniform(0, TAU)
             flat = math.sqrt(1 - up * up)
             n = (flat * math.cos(a), up, flat * math.sin(a))
@@ -246,7 +246,7 @@ def oia():
             long = math.sqrt(sum(p * p for p in t))
             t = [p / long for p in t]
             s = (n[1] * t[2] - n[2] * t[1], n[2] * t[0] - n[0] * t[2], n[0] * t[1] - n[1] * t[0])
-            e, w = wild.uniform(0, TAU), wild.uniform(0.17, 0.27) * (0.55 + 0.45 * r)
+            e, w = wild.uniform(0, TAU), wild.uniform(0.11, 0.19) * (0.6 + 0.4 * r)
             flower = m is pink and min(abs((a - p + math.pi) % TAU - math.pi) for p in spots) < 0.85 and up > -0.2
             tone = (pink if i % 3 else rose) if flower else (green if i % 2 else leaf)
             ring = [tuple(c[j] + w * f * (math.cos(e + g) * t[j] + math.sin(e + g) * s[j]) for j in range(3)) for g, f in ((0, 1.25), (1.9, 0.8), (math.pi, 1.0), (4.6, 0.75))]
@@ -298,7 +298,7 @@ def oia():
         elif r < 0.36 and w > 6.5:
             k.poly(sea, (x0 + 0.9, L + 0.3, z1 + 1.1), (x0 + 0.9, L + 0.3, z1 + deep - 0.35), (x1 - 2.4, L + 0.3, z1 + deep - 0.35), (x1 - 2.4, L + 0.3, z1 + 1.1))
             parapet(x0 + 0.7, x1 - 2.2, z1 + 0.9, z1 + deep - 0.2, L, white, 0.36, "WESN")
-        elif r < 0.52:
+        elif r < 0.36:
             bush(x0 + 0.7, L + 0.5, z1 + deep - 0.6, rnd.uniform(0.5, 0.95), pink if rnd.random() < 0.6 else green)
         return L, h
 
@@ -403,7 +403,7 @@ def oia():
                 count += 1
                 x += w + rnd.choice((0.2, 0.3, 0.6, 1.8, 3.0))
             else:
-                if oia_ground(mid, zz) > 60 and rnd.random() < 0.25 and off_paths(mid, zz) > 3:
+                if oia_ground(mid, zz) > 60 and rnd.random() < 0.13 and off_paths(mid, zz) > 3:
                     bush(mid, ground(mid, zz), zz, rnd.uniform(0.8, 1.6), green if rnd.random() < 0.7 else pink)
                 x += rnd.uniform(2.0, 4.0)
     # The steps down between them, white-edged.

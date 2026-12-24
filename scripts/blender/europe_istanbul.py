@@ -1,4 +1,4 @@
-"""More of Istanbul for City Drive, as europe.py: the Süleymaniye mosque with its sultans' tombs, the Maiden's Tower.
+"""More of Istanbul for City Drive, as europe.py: the Süleymaniye mosque with its sultans' tombs, the Maiden's Tower, the mosque at Ortaköy.
   python europe_istanbul.py OUT id...    ( x along the map's heading, z to the right of it; metres; icon-places.js )"""
 import math
 import os
@@ -335,7 +335,178 @@ def maidens_tower():
     return k.node("maidens-tower", 5.0, 0.5, 14, ground=False)
 
 
-BUILD = {"suleymaniye": suleymaniye, "maidens-tower": maidens_tower}
+# ------------------------------------------------------------------------ the mosque at Ortaköy
+def ortakoy():
+    # x south-east over the water: the hall ( 21 m square ), the sultan's two-storey pavilion behind it with its wings, two minarets.
+    k = Kit()
+    stone, trim, panel = mat("ok_stone", 0xDED4C2, 0.93), mat("ok_trim", 0xECE4D5, 0.9), mat("ok_panel", 0xCFC2AC, 0.94)
+    lead, dark, gold = mat("ok_lead", 0x8E979E, 0.65, 0.1), mat("ok_dark", 0x2A3138, 0.4, 0.2), mat("ok_gold", 0xDDB140, 0.32, 0.5)
+    lattice, paving, iron = mat("ok_lattice", 0xB9B2A2, 0.8), mat("ok_paving", 0xC4BCAE, 0.95), mat("ok_iron", 0x2E3134, 0.6, 0.4)
+    W = 10.55
+
+    def pillar(F, s, d, y0, y1, r):
+        """A round shaft half in the wall, its foot, a leafy capital."""
+        k.turned(trim, [(r * 1.5, y0), (r * 1.5, y0 + r * 0.8), (r * 1.15, y0 + r * 1.1), (r, y0 + r * 1.5), (r * 0.94, mix(y0, y1, 0.5)), (r * 0.86, y1 - r * 2.4), (r * 1.05, y1 - r * 2.2), (r * 1.55, y1 - r * 0.4), (r * 1.6, y1)], 10, F(s, 0, d), angle=30)
+
+    def tall(F, s, y0, y1, half, bars=2, d=0.0):
+        """An arched window in a moulded frame, its iron bars."""
+        arched(k, dark, F, s, y0, y1, half, d + 0.1, 10)
+        hoop(k, trim, F, s, y1 - half, half, 0.3, d, d + 0.32, 10)
+        for e in (-1, 1):
+            k.box(trim, (0.3, y1 - half - y0, 0.32), (s + e * (half + 0.15), y0, d + 0.16), F)
+        k.box(trim, (2 * half + 1.0, 0.28, 0.5), (s, y0 - 0.28, d + 0.25), F)
+        for i in range(1, bars + 1):
+            k.box(trim, (0.09, y1 - y0 - half * 0.25, 0.1), (s - half + 2 * half * i / (bars + 1), y0, d + 0.12), F)
+        for j in range(1, 5):
+            y = mix(y0, y1 - half, j / 4)
+            k.box(trim, (2 * half, 0.08, 0.1), (s, y, d + 0.12), F)
+
+    def pierced(F, s, y0, y1, half):
+        """The lower lights: a stone lattice of circles behind the arch."""
+        arched(k, dark, F, s, y0, y1, half, 0.08, 10)
+        hoop(k, trim, F, s, y1 - half, half, 0.26, 0, 0.3, 10)
+        for e in (-1, 1):
+            k.box(trim, (0.26, y1 - half - y0, 0.3), (s + e * (half + 0.13), y0, 0.15), F)
+        n = max(2, round((y1 - y0 - half * 0.4) / (half * 0.94)))
+        for j in range(n):
+            for e in (-1, 1):
+                y, r = y0 + half * 0.5 + j * half * 0.94, half * 0.45
+                at = [[F(s + e * half * 0.48 + q * math.cos(TAU * i / 10), y + q * math.sin(TAU * i / 10), 0.13) for i in range(10)] for q in (r, r * 0.68)]
+                k.grid(lattice, at, True, 20)
+
+    def curve(s, half, rise, y):
+        """The great arch over a front: level at its ends, its middle `rise` m higher."""
+        return y + rise * math.cos(math.pi / 2 * min(1, abs(s) / half)) ** 0.8 if abs(s) < half else y
+
+    # ---- what it stands on.
+    cube(k, paving, -31.2, 12.4, -19.2, 19.2, -5, 0.3, 6)
+    # ---- the hall's four fronts.
+    for F, open_ in ((facing(W, 0, 1, 0), True), (facing(0, W, 0, 1), True), (facing(0, -W, 0, -1), True), (facing(-W, 0, -1, 0), False)):
+        wall(k, stone, F, -W, W, -0.4, 17.6, 0, 3)
+        top = 17.6
+        ss = [-7.8 + 15.6 * i / 16 for i in range(17)]
+        crest = [curve(s, 7.8, 4.1, top) for s in ss]
+        k.grid(stone, [[F(s, top, 0) for s in ss], [F(s, y, 0) for s, y in zip(ss, crest)]], angle=20)
+        for (a0, b0, a1, b1), m in (((0, 0.0, 0.55, 0.2), trim), ((0.55, 0.2, 0.75, 0.62), trim), ((0.75, 0.62, 0.75, 1.0), trim), ((0.75, 1.0, -0.4, 1.12), trim)):
+            k.grid(m, [[F(s, y + b0, a0) for s, y in zip(ss, crest)], [F(s, y + b1, a1) for s, y in zip(ss, crest)]], angle=20)
+        # (The barrel of lead behind each arch, back to the dome.)
+        k.grid(lead, [[F(s, y + 1.1, -0.4) for s, y in zip(ss, crest)], [F(s * 0.92, y * 0.98 + 0.5, -4.6) for s, y in zip(ss, crest)]], angle=30)
+        if not open_:
+            for s in (-4.6, 0, 4.6):
+                tall(F, s, 12.0, 16.2, 1.0)
+            continue
+        # A plinth; the lower order: three pierced lights between flat piers; a full moulding between the floors.
+        k.cornice(trim, F, -W, W, [(0.5, -0.4), (0.5, 1.0), (0.3, 1.2), (0, 1.3)])
+        for s in (-4.5, 0, 4.5):
+            pierced(F, s, 2.3, 6.3, 1.0)
+            k.box(panel, (2.9, 0.12, 0.22), (s, 6.9, 0.1), F)
+        for s in (-6.75, -2.25, 2.25, 6.75):
+            k.box(trim, (1.15, 6.5, 0.34), (s, 1.2, 0.17), F)
+            k.box(panel, (0.6, 4.4, 0.06), (s, 2.2, 0.36), F)
+        k.cornice(trim, F, -W, W, [(0, 7.5), (0.42, 7.7), (0.42, 8.1), (0.75, 8.4), (0.75, 8.7), (0, 8.9)])
+        # The upper one: three tall lights between round columns, a moulding that goes up over the middle as the arch.
+        for s in (-4.5, 0, 4.5):
+            tall(F, s, 9.9, 15.2, 1.15)
+        for s in (-7.15, -6.35, -2.25, 2.25, 6.35, 7.15):
+            k.box(trim, (0.95, 0.9, 0.95), (s, 8.9, 0.4), F)
+            pillar(F, s, 0.5, 9.8, 16.2, 0.33)
+        k.cornice(trim, F, -7.7, 7.7, [(0, 16.2), (0.85, 16.4), (0.85, 16.75), (1.05, 17.0), (1.05, 17.3), (0, 17.5)])
+        # In the field under the arch: a rayed shell and two swags.
+        for i in range(9):
+            a = math.pi * (i + 0.5) / 9
+            k.pipe(trim, [F(0.5 * math.cos(a), 18.2 + 0.4 * math.sin(a), 0.1), F(1.7 * math.cos(a), 18.2 + 1.8 * math.sin(a), 0.16)], [0.08, 0.2], 5)
+        for e in (-1, 1):
+            k.pipe(trim, [F(e * (2.0 + 0.8 * i), 19.3 - 0.35 * i - 0.5 * math.sin(math.pi * i / 4), 0.1) for i in range(5)], 0.16, 5)
+    # ---- the piers at the corners, each with its own turret.
+    for a in (-1, 1):
+        for b in (-1, 1):
+            x, z = a * 9.75, b * 9.75
+            cube(k, stone, x - 1.75, x + 1.75, z - 1.75, z + 1.75, -0.4, 19.2, 3)
+            for G in (facing(x + a * 1.75, z, a, 0), facing(x, z + b * 1.75, 0, b)):
+                for y0, y1 in ((2.4, 6.6), (10.2, 15.6)):
+                    k.box(trim, (2.3, y1 - y0 + 0.5, 0.12), (0, y0 - 0.25, 0.06), G)
+                    arched(k, panel, G, 0, y0, y1, 0.78, 0.15, 8)
+                    hoop(k, trim, G, 0, y1 - 0.78, 0.78, 0.2, 0.12, 0.3, 8)
+                    k.ball(trim, 0.4, G(0, y1 - 1.0, 0.2), segs=8, rings=5)
+                for prof in ([(0, 7.5), (0.42, 7.7), (0.42, 8.1), (0.75, 8.4), (0.75, 8.7), (0, 8.9)], [(0, 16.2), (0.4, 16.4), (0.4, 16.9), (0, 17.1)], [(0, 18.3), (0.35, 18.5), (0.6, 18.9), (0.6, 19.3), (0, 19.4)]):
+                    k.cornice(trim, G, -1.75, 1.75, prof)
+                k.cornice(trim, G, -1.75, 1.75, [(0.3, -0.4), (0.3, 1.0), (0, 1.3)])
+            k.turned(stone, [(1.5, 19.3), (1.5, 19.9), (1.15, 20.2), (1.15, 22.2), (1.5, 22.5), (1.5, 22.8)], 8, (x, 0, z), turn=math.pi / 8, angle=20)
+            for i in range(8):
+                arched(k, dark if i % 2 == 0 else panel, around(TAU * i / 8, 1.15 * math.cos(math.pi / 8), 0, x, z), 0, 20.4, 22.0, 0.3, 0.07, 6)
+            k.turned(trim, [(1.45, 22.8), (1.5, 23.4), (1.1, 24.2), (0.4, 24.8), (0.16, 25.3), (0.24, 25.6), (0.02, 26.3)], 8, (x, 0, z), turn=math.pi / 8, angle=30)
+    # ---- the roof, the drum, the ribbed dome.
+    k.poly(lead, (-W, 17.7, -W), (W, 17.7, -W), (W, 17.7, W), (-W, 17.7, W))
+    k.turned(stone, [(8.6, 17.6), (8.6, 20.4), (8.9, 20.6), (8.9, 21.0), (8.5, 21.1)], 32, angle=20)
+    lead_dome(k, lead, trim, dark, gold, 0, 0, 8.3, 21.0, 29.0, 0, 0, None, 32, True, 16)
+
+    # ---- the pavilion: two floors of windows, a rail on its roof.
+    H = 10.6
+
+    def floors(F, half, n, w=0.72, base=True):
+        k.cornice(trim, F, -half, half, [(0.4, -0.4), (0.4, 0.9), (0, 1.2)])
+        k.cornice(trim, F, -half, half, [(0, 5.3), (0.3, 5.5), (0.3, 5.8), (0, 6.0)])
+        k.cornice(trim, F, -half, half, [(0, H - 0.9), (0.35, H - 0.7), (0.35, H - 0.4), (0.7, H - 0.2), (0.7, H + 0.1), (0, H + 0.2)])
+        for s in (-half + 0.4, half - 0.4):
+            k.box(trim, (0.8, H - 1.6, 0.24), (s, 0.8, 0.12), F)
+        for i in range(n):
+            s = mix(-half, half, (i + 0.5) / n)
+            tall(F, s, 1.9, 4.6, w, 1)
+            pane(k, trim, dark, F, s, 6.7, w, 2.4, 0.24, 0.08)
+            k.poly(trim, F(s - w - 0.4, 9.35, 0.3), F(s + w + 0.4, 9.35, 0.3), F(s, 9.85, 0.3))
+        k.box(trim, (2 * half, 0.22, 0.4), (0, H + 1.1, -0.2), F)
+        m = max(2, round(2 * half / 0.62))
+        for i in range(m):
+            k.box(trim, (0.2, 0.9, 0.22), (mix(-half, half, (i + 0.5) / m), H + 0.2, -0.2), F)
+
+    cube(k, stone, -20.2, -W, -14.9, 14.7, -0.4, H, 4)
+    cube(k, stone, -16.5, -W, -17.8, 17.5, -0.4, H, 4)
+    for e in (-1, 1):
+        cube(k, stone, -30.0, -16.4, *sorted((e * 7.4, e * 17.7)), -0.4, H, 4)
+        floors(facing(-23.2, e * 17.7, 0, e), 6.8, 4)
+        floors(facing(-30.0, e * 12.55, -1, 0), 5.15, 3)
+        floors(facing(-25.1, e * 7.4, 0, -e), 4.9, 3)
+        floors(facing(-13.5, e * 17.6, 0, e), 2.9, 2)
+        floors(facing(-W, e * 14.7, 1, 0), 3.0, 2)
+        k.box(lead, (12.6, 0.8, 9.2), (-23.2, H, e * 12.55))
+        # The minaret: a foot of its own on the pavilion's roof, a fluted shaft, one balcony on leaves, a stone cap.
+        x, z = -13.2, e * 13.0
+        cube(k, stone, x - 1.9, x + 1.9, z - 1.9, z + 1.9, H, 14.4, 2)
+        for G in (facing(x + 1.9, z, 1, 0), facing(x - 1.9, z, -1, 0), facing(x, z + 1.9, 0, 1), facing(x, z - 1.9, 0, -1)):
+            k.cornice(trim, G, -1.9, 1.9, [(0, 13.6), (0.3, 13.8), (0.3, 14.2), (0, 14.5)])
+            k.box(panel, (2.2, 1.7, 0.08), (0, 11.5, 0.03), G)
+        n = 20
+        shaft = lambda y, r: [(x + r * (1 if i % 2 else 0.93) * math.cos(TAU * i / n), y, z + r * (1 if i % 2 else 0.93) * math.sin(TAU * i / n)) for i in range(n)]  # noqa: E731,B023
+        k.turned(trim, [(1.9, 14.4), (1.9, 14.8), (1.5, 15.2), (1.65, 15.6), (1.3, 16.1)], 16, (x, 0, z), angle=30)
+        k.grid(stone, [shaft(y, r) for y, r in ((16.0, 1.24), (18, 1.22), (21, 1.19), (24, 1.16), (27, 1.13), (29.6, 1.1))], True, 25)
+        k.turned(trim, [(1.12, 29.4), (1.25, 29.6), (1.2, 30.0), (1.5, 30.6), (2.0, 31.6), (2.1, 31.8), (2.1, 32.9), (1.98, 32.9), (1.98, 31.9), (0.9, 31.9)], 16, (x, 0, z), angle=30)
+        for i in range(12):
+            F = around(TAU * i / 12, 1.3, 0, x, z)
+            k.pipe(trim, [F(0, 29.9, 0), F(0, 31.0, 0.5), F(0, 31.2, 0.85)], [0.18, 0.24, 0.12], 4)
+        k.grid(stone, [shaft(y, r) for y, r in ((31.8, 0.98), (33.6, 0.96), (35.6, 0.94), (37.4, 0.92))], True, 25)
+        k.turned(trim, [(0.92, 37.2), (1.3, 37.5), (1.3, 37.9), (1.0, 38.0), (1.02, 38.8), (0.72, 40.4), (0.4, 42.2), (0.16, 43.6), (0.05, 43.8)], 12, (x, 0, z), angle=30)
+        k.pipe(gold, [(x, 43.6, z), (x, 45.8, z)], 0.07, 4)
+        for y, r in ((44.1, 0.24), (44.7, 0.17)):
+            k.ball(gold, r, (x, y, z), segs=6, rings=4)
+    # Its own front between the wings: steps, a porch on four columns, tall windows.
+    F = facing(-20.2, 0, -1, 0)
+    floors(F, 7.4, 5)
+    for i in range(5):
+        k.box(paving, (7.4 - i * 0.3, 0.26, 4.0 - i * 0.6), (0, 0.26 * i, 2.0 - i * 0.3), F)
+    for s in (-2.6, -1.1, 1.1, 2.6):
+        pillar(F, s, 1.9, 1.3, 5.2, 0.24)
+    k.box(trim, (6.4, 0.7, 2.6), (0, 5.2, 1.2), F)
+    k.box(lead, (12.4, 0.8, 14.0), (-15.0, H, 0))
+    # ---- a rail of iron round the point, over the water.
+    for F, half in ((facing(12.2, 0, 1, 0), 19.0), (facing(-9.4, 19.0, 0, 1), 21.4)):
+        for y in (0.7, 1.25):
+            k.pipe(iron, [F(-half, y, 0), F(half, y, 0)], 0.05, 4)
+        for s in spread(-half, half, 1.6):
+            k.pipe(iron, [F(s, 0.3, 0), F(s, 1.4, 0)], 0.05, 4)
+    return k.node("ortakoy", reach=6.0, floor=0.45)
+
+
+BUILD = {"suleymaniye": suleymaniye, "maidens-tower": maidens_tower, "ortakoy": ortakoy}
 
 
 if __name__ == "__main__":
