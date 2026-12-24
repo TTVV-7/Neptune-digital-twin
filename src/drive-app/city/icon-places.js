@@ -382,6 +382,8 @@ export const ICON_PLACES = [
 	{ id: 'mont-saint-michel', lat: 48.6361, lon: - 1.5115, far: 620, reach: 190, heading: 90, size: [ 330, 330 ], clear: [ - 170, - 170, 170, 135 ], flat: 14, stand: [ 187, 425, 0, 0 ] },
 	// (The palace, its courts and gates; from between the two gates, both open.)
 	{ id: 'versailles', lat: 48.80457, lon: 2.121167, far: 420, reach: 260, heading: 112, size: [ 270, 520 ], clear: [ - 78, - 55, 74, 54 ], also: [ [ 6, - 316, 73, - 52 ], [ 6, 52, 73, 215 ], [ 84, - 84, 186, - 56 ], [ 84, 63, 186, 88 ] ], yard: [ - 20, - 57, 186, 66 ], flat: [ - 78, - 315, 186, 215 ], stand: [ 152, 2, 40, 0 ] },
+	{ id: 'salzburg-cathedral', lat: 47.797865, lon: 13.046617, far: 320, reach: 50, heading: 275.5, size: [ 104, 70 ], clear: [ - 50, - 34, 50, 34 ], stand: [ 118, 12, 50, 3 ] },
+	{ id: 'salzburg-fortress', lat: 47.7950, lon: 13.0477, far: 900, reach: 115, heading: 90, size: [ 236, 144 ], clear: [ - 118, - 45, 118, 54 ], also: [ [ 70, - 95, 108, - 45 ] ], summit: true, stand: [ - 107, - 372, 0, 0 ] },
 	{ id: 'bruges-belfry', lat: 51.207967, lon: 3.225075, far: 320, reach: 45, heading: 324.75, size: [ 87, 44 ], clear: [ - 43, - 21, 43, 21 ], stand: [ 100, 8, 34, 0 ] },
 	// (The Historium beside the court, and its tower.)
 	{ id: 'bruges-court', lat: 51.208928, lon: 3.225257, far: 200, reach: 40, heading: 256.25, size: [ 42, 72 ], clear: [ - 20, - 20, 21, 21 ], also: [ [ - 13, 23, 20, 49 ] ], stand: [ 66, 14, 18, 18 ] },
