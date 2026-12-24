@@ -25,7 +25,7 @@ const CITIES = {
 	Amsterdam: [ 52.3702, 4.8952, 'amsterdam', [ 'amsterdam-centraal', 'dam-palace', 'magere-brug', 'rijksmuseum', 'westerkerk' ] ],
 	Prague: [ 50.0875, 14.4213, 'prague', [ 'charles-bridge-tower', 'dancing-house', 'prague-clock', 'st-vitus', 'tyn-church' ] ],
 	Budapest: [ 47.4979, 19.0402, 'budapest', [ 'budapest-parliament', 'chain-bridge', 'elisabeth-bridge', 'liberty-bridge', 'st-stephens-basilica', 'matthias-church', 'fishermans-bastion' ] ],
-	Vienna: [ 48.2084, 16.3725, 'vienna', [ 'karlskirche', 'riesenrad', 'stephansdom', 'vienna-opera', 'wien-rathaus' ] ],
+	Vienna: [ 48.2084, 16.3725, 'vienna', [ 'karlskirche', 'riesenrad', 'stephansdom', 'vienna-opera', 'wien-rathaus', 'upper-belvedere', 'schonbrunn', 'gloriette' ] ],
 	Berlin: [ 52.5170, 13.3889, 'berlin', [ 'berlin-tv-tower', 'berliner-dom', 'brandenburg-gate', 'oberbaum-bridge', 'reichstag', 'siegessaeule', 'franzosischer-dom', 'deutscher-dom', 'konzerthaus' ] ],
 	Florence: [ 43.7698, 11.2556, 'florence', [ 'florence-duomo', 'giottos-campanile', 'ponte-vecchio', 'palazzo-vecchio', 'santa-croce', 'santa-maria-novella' ] ],
 	Venice: [ 45.4343, 12.3388, 'venice', [ 'doges-palace', 'rialto', 'salute', 'san-marco' ] ],
