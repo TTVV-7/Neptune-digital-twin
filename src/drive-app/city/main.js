@@ -1818,6 +1818,9 @@ function resume() {
 	// (Back in the ride that's out there, whatever was looked at in the list.)
 	$( 'ride' ).value = state.vehicle.id;
 	workshop.takeOff();
+	// (Nor the boat it turns into on the water, hidden or not: the ride's measured as it starts, boat
+	// and all, and the camera would sit farther back each time. afloat() has it back the next frame.)
+	float.boat?.mesh.removeFromParent();
 	driver.start( state.entry, specOf( state.vehicle ) );
 
 }
