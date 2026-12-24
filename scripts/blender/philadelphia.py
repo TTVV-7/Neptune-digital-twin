@@ -32,7 +32,7 @@ def city_hall():
     stone, trim, pane, slate, iron, bronze = tone("pc_stone", 0xCBC3B2), tone("pc_trim", 0xDDD6C6), glass(0x3A424A), tone("pc_slate", 0x5B6570), tone("pc_iron", 0xC9CCC6, 0.6, 0.2), tone("pc_bronze", 0x5D6B5C, 0.6, 0.3)
     rows = [(0, 7, "arch"), (7, 15.5, "sq"), (15.5, 24, "sq")]
 
-    def roof(box, y0, y1, inset, per=6.2, big=1.0):
+    def roof(box, y0, y1, inset, per=7.4, big=1.0):
         hipped(k, slate, box, y0, y1, inset, iron)
         x0, x1, z0, z1 = box
         k.pipe(trim, [(x0 + inset, y1, z0 + inset), (x1 - inset, y1, z0 + inset), (x1 - inset, y1, z1 - inset), (x0 + inset, y1, z1 - inset), (x0 + inset, y1, z0 + inset)], 0.35, 4)
@@ -45,26 +45,26 @@ def city_hall():
 
     # Four wings round the court.
     for box in ((38, 59, -60, 60), (-61, -40, -60, 60), (-41, 39, 36, 59), (-41, 39, -60, -37)):
-        mass(k, stone, trim, pane, box, rows, 5.4, 0.42, 0.7, None, 1.6, (7.4, 23.6, 0.55))
+        mass(k, stone, trim, pane, box, rows, 6.2, 0.42, 0.7, None, 1.6, (7.4, 23.6, 0.55), lintels=False)
         roof(box, 25, 33, 4.4)
     # Corners, and the pavilions in the middle of each side with their great arches.
     for a in (-1, 1):
         for b in (-1, 1):
             x, z = (57 if a > 0 else -58), b * 57
             box = (x - 8, x + 8, z - 8, z + 8)
-            mass(k, stone, trim, pane, box, rows + [(24, 29, "sq")], 5.2, 0.42, 0.7, None, 1.6, (7.4, 28.6, 0.6))
-            roof(box, 30, 41, 3.6, 5, 1.1)
+            mass(k, stone, trim, pane, box, rows + [(24, 29, "sq")], 5.2, 0.42, 0.7, None, 1.6, (7.4, 28.6, 0.6), lintels=False)
+            roof(box, 30, 41, 3.6, 6.5, 1.1)
     for ax, az, x, z in ((-1, 0, -60, 0), (0, 1, -2, 57), (0, -1, -2, -57), (1, 0, 58, 0)):
         w, d = 13.4, 11
         box = (x - d, x + d, z - w, z + w) if ax else (x - w, x + w, z - d, z + d)
-        mass(k, stone, trim, pane, box, rows + [(24, 32, "sq")], 5.4, 0.42, 0.8, None, 1.8, (7.4, 31.6, 0.65))
+        mass(k, stone, trim, pane, box, rows + [(24, 32, "sq")], 5.4, 0.42, 0.8, None, 1.8, (7.4, 31.6, 0.65), lintels=False)
         roof(box, 33.6, 47, 4.4, 6, 1.3)
         F = facing(x + ax * d, z + az * d, ax, az)
         k.box(stone, (12, 14, 1.4), (0, 0, 0.6), F)
         laid(k, trim, lambda s, y, q=0.0, F=F: F(s, y, q + 1.4), -5, 5, 0, 12.4, 0, 3, 7, 0.05, 1.2, 10, (0.6, 0.4), tone("pc_dark", 0x2C2B2A), lift=0.1)
         for s in (-7.6, -5.4, 5.4, 7.6):
-            k.column(trim, F, s, 1.9, 7.6, 23, 0.7, 10)
-            k.column(trim, F, s, 1.7, 24.4, 31.4, 0.5, 8)
+            k.column(trim, F, s, 1.9, 7.6, 23, 0.7, 7)
+            k.column(trim, F, s, 1.7, 24.4, 31.4, 0.5, 6)
         k.box(trim, (18, 1.4, 2.8), (0, 23, 1.2), F)
         k.poly(trim, F(-9.4, 34, 1.6), F(9.4, 34, 1.6), F(0, 39, 1.6))
         k.box(trim, (18.8, 0.8, 2.4), (0, 33.2, 0.6), F)
@@ -79,9 +79,9 @@ def city_hall():
                 k.box(trim, (2.6, y1 - y0, 0.9), (e * (w - 1.3), y0, 0.3), T)
             if y0 >= 45:
                 for s in (-w * 0.36, w * 0.36):
-                    laid(k, trim, T, s - w * 0.34, s + w * 0.34, y0 + 2, y1 - 1.6, s, w * 0.2, y1 - 3.4 - w * 0.2, y0 + 3.4, 0.9, 8, (0.45, 0.3), pane)
+                    laid(k, trim, T, s - w * 0.34, s + w * 0.34, y0 + 2, y1 - 1.6, s, w * 0.2, y1 - 3.4 - w * 0.2, y0 + 3.4, 0.9, 5, (0.45, 0.3), pane)
                 for s in (-w * 0.72, 0, w * 0.72):
-                    k.column(trim, T, s, 0.8, y0 + 2, y1 - 1.8, 0.55, 8)
+                    k.column(trim, T, s, 0.8, y0 + 2, y1 - 1.8, 0.55, 6)
             ledge(k, trim, T, -w - 1, w + 1, y1 - 1.2, 1.3, 1.5)
         k.poly(trim, *[(x + a * w, y1, b * w) for a, b in ((1, 1), (-1, 1), (-1, -1), (1, -1))])
     for ax, az in SIDES:

@@ -450,7 +450,7 @@ def habitat():
                             s = rnd.uniform(-half * 0.45, half * 0.45) if long else 0
                             q = 1.5 if long else half * 0.62
                             k.poly(pane, F(s - q, y + 0.7, 0.04), F(s + q, y + 0.7, 0.04), F(s + q, y + 2.5, 0.04), F(s - q, y + 2.5, 0.04))
-                            for v in (0.62, 2.5):
+                            for v in (2.5,):
                                 k.box(rim, (2 * q + 0.3, 0.16, 0.3), (s, y + v, 0.08), F)
                     # Its roof is a garden: a parapet, something green.
                     if rnd.random() < 0.5:
@@ -501,7 +501,7 @@ def sun_life():
     # The Sun Life Building, 1931: white granite, colonnades round its foot and again under each step, 122 m.
     k = Kit()
     stone, trim, pane, roof = tone("sl_stone", 0xCFCCC2), tone("sl_trim", 0xE0DDD4), glass(0x46525C), tone("sl_roof", 0xA9A69C)
-    mass(k, stone, trim, pane, (-63, 63, -32, 31), [(0, 5, "blank"), (5, 11.5, "door"), (11.5, 17, "sq"), (17, 22.5, "sq"), (22.5, 28, "sq")], 5.25, 0.5, 0.6, roof, 1.6)
+    mass(k, stone, trim, pane, (-63, 63, -32, 31), [(0, 5, "blank"), (5, 11.5, "door"), (11.5, 17, "sq"), (17, 22.5, "sq"), (22.5, 28, "sq")], 5.25, 0.5, 0.6, roof, 1.6, lintels=False)
     for ax, az in SIDES:
         F = facing(ax * 63, -0.5 + az * 31.5, ax, az)
         h = 31.5 if ax else 63
@@ -509,20 +509,20 @@ def sun_life():
         for i in range(n):
             s = (i - (n - 1) / 2) * 5.25
             if abs(s) < h - 6:
-                k.column(trim, F, s, 1.3, 5.4, 26, 0.85, 12)
+                k.column(trim, F, s, 1.3, 5.4, 26, 0.85, 9)
         k.box(trim, (2 * h - 10, 2, 2.6), (0, 26, 1.2), F)
         k.box(stone, (2 * h - 10, 5.2, 2.8), (0, 0, 1.3), F)
-    mass(k, stone, trim, pane, (-47, 47, -28.5, 27.5), [(28, 33, "sq"), (33, 38, "sq"), (38, 43, "sq")], 4.6, 0.5, 0.5, roof, 1.2)
-    mass(k, stone, trim, pane, (-38, 38, -27, 25), [(43 + i * 4.23, 43 + (i + 1) * 4.23, "sq") for i in range(13)], 4.3, 0.5, 0.45, roof, 1.5, (43, 97, 0.35))
-    mass(k, stone, trim, pane, (-29, 29, -20, 19), [(98, 103, "sq"), (103, 111, "sq")], 4.4, 0.5, 0.5, roof, 1.5)
+    mass(k, stone, trim, pane, (-47, 47, -28.5, 27.5), [(28, 33, "sq"), (33, 38, "sq"), (38, 43, "sq")], 4.6, 0.5, 0.5, roof, 1.2, lintels=False)
+    mass(k, stone, trim, pane, (-38, 38, -27, 25), [(43 + i * 4.23, 43 + (i + 1) * 4.23, "sq") for i in range(13)], 4.3, 0.5, 0.45, roof, 1.5, (43, 97, 0.35), lintels=False)
+    mass(k, stone, trim, pane, (-29, 29, -20, 19), [(98, 103, "sq"), (103, 111, "sq")], 4.4, 0.5, 0.5, roof, 1.5, lintels=False)
     for ax, az in SIDES:
         F = facing(ax * 29, -0.5 + az * 19.5, ax, az)
         h = 19.5 if ax else 29
         n = 7 if ax else 11
         for i in range(n):
-            k.column(trim, F, (i - (n - 1) / 2) * 4.7, 0.9, 98.6, 110, 0.7, 10)
+            k.column(trim, F, (i - (n - 1) / 2) * 4.7, 0.9, 98.6, 110, 0.7, 8)
         k.box(trim, (2 * h - 2, 1.6, 2), (0, 110, 0.9), F)
-    mass(k, stone, trim, pane, (-20, 20, -11, 10), [(112, 118, "sq")], 4.4, 0.5, 0.5, roof, 1.2)
+    mass(k, stone, trim, pane, (-20, 20, -11, 10), [(112, 118, "sq")], 4.4, 0.5, 0.5, roof, 1.2, lintels=False)
     F = facing(63, 0, 1, 0)
     k.box(tone("sl_door", 0x7A6440, 0.5, 0.4), (4, 7, 0.4), (0, 5.4, 0.2), F)
     for i in range(6):

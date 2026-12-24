@@ -417,7 +417,7 @@ def royal_hawaiian():
     six = [(0, 5, "arch")] + [(5 + i * 3.4, 8.4 + i * 3.4, "sq") for i in range(5)]
     four = six[:4]
     def block(box, rows, bay=4.2, balconies=True):
-        top = mass(k, pink, trim, pane, box, rows, bay, 0.34, 0.3, tile, 1.1, None, (0, 1, 2, 3), 0.5)
+        top = mass(k, pink, trim, pane, box, rows, bay, 0.34, 0.3, tile, 1.1, None, (0, 1, 2, 3), 0.5, lintels=False)
         x0, x1, z0, z1 = box
         if balconies:
             for ax, az in SIDES:
@@ -470,7 +470,7 @@ def moana():
     low = [(0, 5.4, "arch"), (5.4, 9.4, "sq"), (9.4, 13.4, "sq"), (13.4, 17.4, "sq")]
     high = low + [(17.4, 21.4, "sq"), (21.4, 25.2, "sq")]
     def wing(box, rows, rise=3, wall=white):
-        top = mass(k, wall, trim, pane, box, rows, 3.9, 0.4, 0.3, roof, 0, None, (0, 1, 2, 3))
+        top = mass(k, wall, trim, pane, box, rows, 3.9, 0.4, 0.3, roof, 0, None, (0, 1, 2, 3), lintels=False)
         x0, x1, z0, z1 = box
         for ax, az in SIDES:
             half = (z1 - z0) / 2 if ax else (x1 - x0) / 2
@@ -493,7 +493,7 @@ def moana():
     rail(k, trim, F, 8.4, 20, 5.6, 1, d=3.2, step=0.7)
     # The tall middle, its lookout and its flag.
     M = facing(31, 1, 1, 0)
-    mass(k, white, trim, pane, (19, 32, -8, 10), low + [(17.4, 20.6, "sq")], 3.6, 0.42, 0.3, roof, 0.5)
+    mass(k, white, trim, pane, (19, 32, -8, 10), low + [(17.4, 20.6, "sq")], 3.6, 0.42, 0.3, roof, 0.5, lintels=False)
     hipped(k, roof, (17, 34, -10, 12), 20.8, 23.2, 4.6)
     k.box(white, (8, 4, 8), (25.5, 22.4, 1))
     for ax, az in SIDES:

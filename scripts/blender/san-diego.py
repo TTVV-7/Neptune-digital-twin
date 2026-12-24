@@ -362,7 +362,7 @@ def coronado():
 
     def wing(box, rise=7, along=None, three=rows):
         x0, x1, z0, z1 = box
-        mass(k, white, trim, pane, box, three, 3.4, 0.36, 0.2, red, 0)
+        mass(k, white, trim, pane, box, three, 3.4, 0.36, 0.2, red, 0, lintels=False)
         top = three[-1][1]
         along = along or ("x" if x1 - x0 > z1 - z0 else "z")
         gable(k, red, (x0 - 0.9, x1 + 0.9, z0 - 0.9, z1 + 0.9), top, top + rise, white, along)
