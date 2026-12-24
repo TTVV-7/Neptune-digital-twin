@@ -198,6 +198,17 @@ export const SMASH = {
 	'ny-canejuice': [ 'Juice cart', 70, 0.85, 0.05 ],
 	'ny-waterjars': [ 'Water jars', 40, 0.7, 0.02 ],
 	'ny-kerbstripes': [ 'Kerb blocks', 40, 1.2, 0.07 ],
+	// Kuala Lumpur's, Jakarta's and Manila's (southeast-kit.js).
+	'ny-plastik': [ 'Café table', 40, 0.9, 0.02 ],
+	'ny-mamak': [ 'Food stall', 80, 1.4, 0.05 ],
+	'ny-bungarampai': [ 'Garland stall', 60, 0.95, 0.03 ],
+	'ny-duriancart': [ 'Durian cart', 80, 0.8, 0.05 ],
+	'ny-kakilima': [ 'Food cart', 80, 1, 0.04 ],
+	'ny-onthel': [ 'Parked bicycles', 60, 1.1, 0.03 ],
+	'ny-potbunga': [ 'Flower pots', 40, 0.7, 0.12 ],
+	'ny-sorbetes': [ 'Ice-cream cart', 100, 0.9, 0.04 ],
+	'ny-ihawan': [ 'Street grill', 80, 1.2, 0.04 ],
+	'ny-bukocart': [ 'Coconut cart', 60, 1.2, 0.04 ],
 	// London's (london-kit.js).
 	'ny-redbox': [ 'Telephone box', 90, 0.55, 0.08 ],
 	'ny-redboxes': [ 'Telephone boxes', 140, 1.1, 0.12 ],

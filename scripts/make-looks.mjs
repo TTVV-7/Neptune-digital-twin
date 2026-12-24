@@ -9,7 +9,7 @@ import { pathToFileURL } from 'node:url';
 import { regionStyles } from '../src/drive-app/city/regions.js';
 import { FINISH, GLASSES } from '../src/drive-app/city/walls-names.js';
 
-const CITIES = { 'new-york': 'nyc', 'san-francisco': 'sanfrancisco', vancouver: 'vancouver', tokyo: 'tokyo', miami: 'miami', london: 'london', sydney: 'sydney', rome: 'rome', mumbai: 'mumbai', delhi: 'delhi', rio: 'rio', toronto: 'toronto', mexico: 'mexico', 'buenos-aires': 'buenosaires', dubai: 'dubai', 'hong-kong': 'hongkong', singapore: 'singapore', seoul: 'seoul', shanghai: 'shanghai', beijing: 'beijing', bangkok: 'bangkok', cairo: 'cairo' }, CITY = process.env.CITY_LOOKS ?? 'new-york';
+const CITIES = { 'new-york': 'nyc', 'san-francisco': 'sanfrancisco', vancouver: 'vancouver', tokyo: 'tokyo', miami: 'miami', london: 'london', sydney: 'sydney', rome: 'rome', mumbai: 'mumbai', delhi: 'delhi', rio: 'rio', toronto: 'toronto', mexico: 'mexico', 'buenos-aires': 'buenosaires', dubai: 'dubai', 'hong-kong': 'hongkong', singapore: 'singapore', seoul: 'seoul', shanghai: 'shanghai', beijing: 'beijing', bangkok: 'bangkok', cairo: 'cairo', 'kuala-lumpur': 'kualalumpur', jakarta: 'jakarta', manila: 'manila' }, CITY = process.env.CITY_LOOKS ?? 'new-york';
 export const HERE = join( import.meta.dirname, CITY );
 const HEX = /^#[0-9a-f]{6}$/i;
 // The styles it loads (every place's are its region's).

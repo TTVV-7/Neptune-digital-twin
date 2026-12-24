@@ -13,6 +13,7 @@ import { smashing } from './smash.js';
 import { fleetFor, fleetPaint, HIRED, loadFleet } from './fleet.js';
 import { asian, carless, eastern, european, indian } from './regions.js';
 import { EAST_PARKED } from './fleet-east.js';
+import { SOUTHEAST_PARKED } from './fleet-southeast.js';
 import { hasKerb } from './new-york-plan.js';
 import { drivesOn } from './driving-side.js';
 import { PARKED_IN, parkingSides } from './kerbside.js';
@@ -55,7 +56,7 @@ export const parkedAs = ( e, n, region ) => {
 	if ( HIRED[ region ] ) return roll < 0.09 ? 'hired' : region === 'toronto' ? PARKED[ Math.floor( hash( e, n ) * PARKED.length ) ] : PARKED_EUROPE[ Math.floor( hash( e, n ) * PARKED_EUROPE.length ) ];
 	// (Hong Kong's, Singapore's, Seoul's and Dubai's: no American vans, a taxi of their own now and then.)
 	if ( asian( region ) ) return roll < ( region === 'hongkong' ? 0.06 : 0.03 ) ? 'taxi' : region === 'dubai' ? PARKED[ Math.floor( hash( e, n ) * PARKED.length ) ] : PARKED_EUROPE[ Math.floor( hash( e, n ) * PARKED_EUROPE.length ) ];
-	if ( eastern( region ) ) return EAST_PARKED[ region ].find( ( [ , upTo ] ) => roll < upTo )?.[ 0 ] ?? PARKED_EUROPE[ Math.floor( hash( e, n ) * PARKED_EUROPE.length ) ];
+	if ( eastern( region ) ) return ( EAST_PARKED[ region ] ?? SOUTHEAST_PARKED[ region ] ).find( ( [ , upTo ] ) => roll < upTo )?.[ 0 ] ?? PARKED_EUROPE[ Math.floor( hash( e, n ) * PARKED_EUROPE.length ) ];
 	return roll < cabs ? 'taxi' : roll < cabs + 0.012 ? 'postvan' : PARKED[ Math.floor( hash( e, n ) * PARKED.length ) ];
 
 };

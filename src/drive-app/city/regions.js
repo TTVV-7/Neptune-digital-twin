@@ -314,6 +314,29 @@ export const REGIONS = {
 		paint: { cairo_flats: [ '#d9c7a4', '#cdb893', '#e2d3b5', '#c4b190', '#d6bfa0', '#bfa98a', '#e6dac0', '#c9a988', '#b8ab98', '#dccba8' ], cairo_brick: [ '#c9b8a0', '#bfa890', '#d3bfa6' ], khedivial: [ '#dccdac', '#cfbe9c', '#e4d8bd', '#c4b393', '#d6c09a', '#b9aa8f' ], cairo_old: [ '#d9c091', '#cdb283', '#e2cda3', '#c4a878' ], '*': [ '#d9c9a9', '#cbb896', '#e0d2b6', '#bfae92' ] },
 		accents: [ '#4a6a52', '#7a4a32', '#4a6a7a', '#8a6a44', '#5a4a3c', '#8a8a7c', '#d9ccb0', '#6a3a30' ], roof: {}, dusty: true, signs: true, inTown: true, sheet: 'cairo-signs', bank: 4, even: 120, lows: 0.25, typical: 17, broad: 1.2, also: [ 'east_trim', 'khedivial', 'cairo_old', 'deco' ], fronts: [ 'cairo_flats', 'cairo_brick', 'khedivial', 'cairo_old' ],
 	},
+	// Kuala Lumpur: shophouses of two and three floors in every colour over a covered walk, glass and white towers right behind them, villas in the green
+	// hills, terraces under clay tiles for miles round. What stands where: scripts/kuala-lumpur/hoods.mjs.
+	kualalumpur: {
+		offices: [ 'glass_blue', 'glass_fins', 'glass_banded', 'concrete_office' ], towers: [ 'balcony_tower', 'tower_white', 'slabs', 'glass_blue' ], mid: [ 'tower_white', 'slabs', 'concrete_office' ], low: [ 'pale', 'sg_shophouse', 'pale' ], shop: [ 'sg_shophouse' ], house: [ 'pale', 'house_stucco' ], brick: [ 'sg_shophouse' ], stone: [ 'pale' ], glass: [ 'glass_blue', 'glass_fins', 'glass_banded' ],
+		paint: { sg_shophouse: [ '#f2d27a', '#a9cfa8', '#e8a9a4', '#a8c6e0', '#f4ead0', '#efc08a', '#d3dfb4', '#f1e6cc', '#e6b7c8', '#9fc9c4', '#f6f1e4', '#d9a07a' ], slabs: [ '#ece4cf', '#e6dcc0', '#dfe0d8', '#ead9b4' ], '*': [ '#f1ece0', '#ebe0c8', '#e9d9b8', '#e2e4dc', '#f0e4d4' ] },
+		accents: [ '#2f7a7a', '#a83a34', '#3f8a5a', '#d99a35', '#345a8a', '#e9e4d6', '#7a4a32', '#8a5a80' ], roof: { house: [ 10, 'hipped', 0.55, [ ...CLAY, ...CLAY_DARK, '#8a4a34' ] ], low: [ 4, 'hipped', 0.45, [ ...CLAY, '#8f8a84' ] ] }, storey: 6.6, bank: 2.2, even: 120, lows: 0.25, hills: [ 62, 85 ], typical: 9, broad: 2, signs: true, ownPaint: true, inTown: true, sheet: 'malay-signs', without: [ 'metal_panel' ], also: [ 'asia_trim', 'house_siding' ], fronts: [ 'sg_shophouse' ],
+	},
+	// Jakarta: low houses under red tiles, packed, for miles, streets of shops with roll-up shutters, and one long avenue of glass through the middle; the
+	// Dutch town white by the old harbour. What stands where: scripts/jakarta/hoods.mjs.
+	jakarta: {
+		offices: [ 'glass_blue', 'glass_fins', 'glass_banded', 'glass_blue' ], towers: [ 'tower_white', 'balcony_tower', 'glass_blue', 'point_tower' ], mid: [ 'tower_white', 'concrete_office', 'glass_banded' ], low: [ 'thai_shop', 'pale', 'thai_shop' ], shop: [ 'thai_shop' ], house: [ 'pale' ], brick: [ 'thai_shop' ], stone: [ 'pale' ], glass: [ 'glass_blue', 'glass_fins', 'glass_banded' ],
+		paint: { thai_shop: [ '#f0ece0', '#e6dfcf', '#f2e2b4', '#d3e0c8', '#e9c9b0', '#dfe2e2', '#f0d49a', '#c4d8dc', '#e8b9a4', '#d9d2c0' ], pale: [ '#f1ece0', '#e9dfc8', '#f2e0b0', '#cfe0c4', '#e9c4ac', '#c6dbe2', '#efd4d0', '#e2e2dc', '#f4e8cc', '#d6e2cf' ], '*': [ '#efeae0', '#e4e0d6', '#e9e0cc', '#dfe4e4' ] },
+		accents: [ '#2f6a4a', '#a83a34', '#2f6a9a', '#8f9598', '#d99a35', '#e9e4d6', '#5a4a3a', '#2a7a7a' ], roof: { house: [ 10, 'hipped', 0.62, [ '#a85a3c', '#9b5038', '#b5694a', '#8a4632', '#a9705a', '#94604a', '#7a5a4c' ] ], low: [ 3, 'hipped', 0.5, [ '#a85a3c', '#9b5038', '#8a8a86' ] ] },
+		signs: true, inTown: true, rows: true, sheet: 'jakarta-signs', bank: 1.6, even: 160, lows: 0.2, typical: 9, broad: 1.4, also: [ 'east_trim', 'shuttered' ], fronts: [ 'thai_shop' ],
+	},
+	// Manila: concrete of three to six floors with shops under it and air conditioners all over it, houses under painted iron, the walled city, and
+	// four clumps of towers. What stands where: scripts/manila/hoods.mjs.
+	manila: {
+		offices: [ 'glass_blue', 'glass_fins', 'glass_banded', 'concrete_office' ], towers: [ 'balcony_tower', 'tower_white', 'slabs', 'glass_blue' ], mid: [ 'tower_white', 'thai_shop', 'concrete_office' ], low: [ 'thai_shop' ], shop: [ 'thai_shop' ], house: [ 'pale', 'thai_shop', 'pale' ], brick: [ 'thai_shop' ], stone: [ 'pale' ], glass: [ 'glass_blue', 'glass_fins', 'glass_teal' ],
+		paint: { thai_shop: [ '#e3ddcd', '#efe2bd', '#d3cdbf', '#c9d8d0', '#e6c4aa', '#d9dcd8', '#ecd08f', '#b9cdd6', '#e0b0a2', '#cbc2b0', '#f0ebdc', '#d6b58c' ], pale: [ '#e9e2d2', '#dfd6c2', '#efd9a8', '#c4d6cf', '#e4bfa8', '#d3d6d4', '#c9d3e0', '#d9c8a4', '#bfb8aa' ], '*': [ '#ebe6da', '#e0dace', '#dfe2e0', '#e9dcc4' ] },
+		accents: [ '#2f6a8a', '#a83a34', '#2f7a5a', '#8f9598', '#d99a35', '#e9e4d6', '#5a4a3a', '#3a5a9a' ], roof: { house: [ 10, 'gabled', 0.45, [ '#4f7f68', '#a4483a', '#3f7f86', '#8f9a9c', '#7a5648', '#b0b4b2', '#6f4a40', '#5a7f9a' ] ], low: [ 3, 'gabled', 0.36, [ ...TIN, '#a4483a', '#4f7f68' ] ] },
+		signs: true, inTown: true, rows: true, sheet: 'manila-signs', bank: 1.8, even: 140, lows: 0.2, typical: 11, broad: 1.4, also: [ 'east_trim', 'shuttered', 'house_stucco' ], fronts: [ 'thai_shop' ],
+	},
 	// Thailand to the Philippines, Singapore, Indonesia: shophouses, slab flats, tiled and tin roofs.
 	tropics: {
 		offices: GLASS, towers: [ 'slabs', 'tower_white', 'glass_fins', 'balcony_tower' ], mid: [ 'slabs', 'pale', 'tower_white', 'concrete_office' ], low: [ 'shophouse', 'shophouse', 'pale', 'shophouse', 'stucco_apartments' ], shop: [ 'shophouse', 'shophouse', 'japan_office' ], house: [ 'pale', 'shophouse', 'house_stucco' ], brick: [ 'rough_brick' ], stone: [ 'pale' ], glass: GLASS,
@@ -520,6 +543,10 @@ const CITIES = [
 	[ 'beijing', [ [ 39.92, 116.4, 16 ] ] ],
 	[ 'bangkok', [ [ 13.75, 100.52, 15 ] ] ],
 	[ 'cairo', [ [ 30.05, 31.25, 12 ] ] ],
+	// (Kuala Lumpur, and Batu Caves north of it; Jakarta from the old harbour to Kebayoran; Manila to Quezon City, Ortigas and the bay.)
+	[ 'kualalumpur', [ [ 3.145, 101.695, 14 ] ] ],
+	[ 'jakarta', [ [ - 6.19, 106.83, 15 ] ] ],
+	[ 'manila', [ [ 14.58, 121.01, 13 ] ] ],
 ];
 
 // Boxes of [ south, north, west, east ], the first that holds the spot; `under` a line drawn between
@@ -732,7 +759,9 @@ const EUROPE = /^(paris|france|london|britain|northsea|central|alps|nordic|east|
 export const carless = region => !! REGIONS[ region ]?.carless;
 /** One of India's: the country's own look, or one of its cities'. */
 /** Shanghai, Beijing, Bangkok and Cairo: what they share is in fronts-east.js, east-kit.js and fleet-east.js. */
-export const eastern = region => region === 'shanghai' || region === 'beijing' || region === 'bangkok' || region === 'cairo';
+export const eastern = region => region === 'shanghai' || region === 'beijing' || region === 'bangkok' || region === 'cairo' || southeastern( region );
+/** Kuala Lumpur, Jakarta and Manila: as those four, with kerbs, traffic and signs of their own (southeast-kit.js, fleet-southeast.js, southeast-signs.js). */
+export const southeastern = region => region === 'kualalumpur' || region === 'jakarta' || region === 'manila';
 export const indian = region => region === 'india' || region === 'mumbai' || region === 'delhi';
 /** Hong Kong, Singapore, Seoul and Dubai: kerbs, taxis and signs of their own (asia-kit.js, fleet-asia.js, asia-signs.js). */
 export const asian = region => region === 'hongkong' || region === 'singapore' || region === 'seoul' || region === 'dubai';

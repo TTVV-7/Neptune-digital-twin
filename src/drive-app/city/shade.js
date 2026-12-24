@@ -164,7 +164,7 @@ export function startShade( { renderer, toward, near = () => null, night = () =>
 // --- the wide shadow map ----------------------------------------------------------------
 
 // The flat things that lie on the ground cast nothing; the parapets are too thin to show in it.
-const LEFT_OUT = new Set( [ 'roads', 'sidewalks', 'plazas', 'water', 'far', 'crossings', 'lines', 'gutters', 'pitches', 'beds', 'aprons', 'parapets', 'ironwork', 'front steps', 'tokyo signs', 'miami signs', 'india signs', 'rio signs', 'toronto signs', 'mexico signs', 'buenosaires signs', 'hk signs', 'seoul signs', 'sg signs', 'dubai signs', 'china signs', 'thai signs', 'cairo signs' ] );
+const LEFT_OUT = new Set( [ 'roads', 'sidewalks', 'plazas', 'water', 'far', 'crossings', 'lines', 'gutters', 'pitches', 'beds', 'aprons', 'parapets', 'ironwork', 'front steps', 'tokyo signs', 'miami signs', 'india signs', 'rio signs', 'toronto signs', 'mexico signs', 'buenosaires signs', 'hk signs', 'seoul signs', 'sg signs', 'dubai signs', 'china signs', 'thai signs', 'cairo signs', 'malay signs', 'jakarta signs', 'manila signs' ] );
 
 function wideMap( renderer, toward ) {
 

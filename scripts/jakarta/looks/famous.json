@@ -1,0 +1,7 @@
+[
+{"id":"fbb54fe1-c3ab-4ebd-8178-2c76d7a5e952","name":"BNI","at":[-6.20341,106.821193],"style":"concrete_office","wall":"#d9d6cc"},
+{"id":"a79ae199-8fc3-43af-9673-ebce9ac9f4c4","name":"Treasury Tower","at":[-6.227928,106.806298],"style":"glass_fins","wall":"#b9c9d2","glass":"blue"},
+{"id":"009511f3-4261-4d1b-9c18-056737259856","name":"The Ritz-Carlton Jakarta","at":[-6.228539,106.827165],"style":"glass_blue","wall":"#a7bccb","glass":"blue"},
+{"id":"3d7d61e8-ec78-4396-93ee-101ce9edd447","name":"Hotel Indonesia Kempinski","at":[-6.195397,106.82196],"style":"tower_white","wall":"#efece2"},
+{"id":"04c04de6-7d27-4cff-892f-1660f6c46973","name":"Sarinah","at":[-6.187689,106.823789],"style":"concrete_office","wall":"#e6e0d2"}
+]
