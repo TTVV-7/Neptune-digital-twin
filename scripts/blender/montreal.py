@@ -14,6 +14,7 @@ import sys
 
 sys.path.insert(0, os.path.dirname(__file__))
 from americas import TAU, Kit, SIDES, cupola, disc, drum, facing, flagpole, front, glass, hipped, ledge, make, mass, mix, portico, rail, statue, tone  # noqa: E402
+from north import laid  # noqa: E402
 from towers import banded, ccw, cut, fins, out_of, oval, prism, rounded, walls  # noqa: E402
 
 QUEBEC = (0x2A5CAA, 0xF4F4F0, 0x2A5CAA)
@@ -137,7 +138,7 @@ def notre_dame():
         k.box(tone("nd_door", 0x6A4A30), (2.6, 5, 0.2), (s, 0.6, -4.9), F)
         lancet(k, trim, pane, F, s, 8, 13, 17, 1.4, d=-4.8)
         lancet(k, trim, dark, F, s, 27.4, 32.4, 35.6, 1.3)
-        statue(k, tone("nd_saint", 0xD2CFC4), F(s, 27.6, 0.4), 4.2, (1, 0))
+        statue(k, tone("nd_saint", 0xD2CFC4), F(s, 27.6, 0.4), 4.2, math.atan2(0, 1))
     ledge(k, trim, F, -8.6, 8.6, 25, 0.7, 0.6)
     ledge(k, trim, F, -8.6, 8.6, 37, 0.8, 0.8)
     for i in range(8):
@@ -175,7 +176,7 @@ def city_hall():
     steep((10.5, 23.5, -8, 8), 22, 31, 3.4, 5)
     F = facing(24, 0, 1, 0)
     k.box(trim, (13, 0.6, 3.4), (0, 4.6, 1.7), F)
-    rail(k, trim, F, -6.4, 6.4, 5.2, 1.0, 3.2, 0.8)
+    rail(k, trim, F, -6.4, 6.4, 5.2, 1.0, d=0.8, step=3.2)
     for s in (-5.8, -2, 2, 5.8):
         k.column(trim, F, s, 2.8, 0, 4.6, 0.42, 10)
         k.column(trim, F, s, 0.7, 5.2, 16.8, 0.5, 10)
@@ -233,13 +234,13 @@ def chapel():
     for e in (-1, 1):
         F = facing(0, m + e * 10.3, 0, e)
         for i in range(6):
-            k.arch(trim, F, -16.2 + i * 5.6, -12.2 + i * 5.6, 2.4, 9.4, -14.2 + i * 5.6, 1.1, 7, 3.2, 0.4, 8, (0.2, 0.15), pane)
+            laid(k, trim, F, -16.2 + i * 5.6, -12.2 + i * 5.6, 2.4, 9.4, -14.2 + i * 5.6, 1.1, 7, 3.2, 0.4, 8, (0.2, 0.15), pane)
     F = facing(18, m, 1, 0)
     k.poly(stone, F(-10.6, 0, 0.3), F(10.6, 0, 0.3), F(10.6, 12, 0.3), F(0, 20, 0.3), F(-10.6, 12, 0.3))
     for s, half, y1 in ((0, 1.6, 6.4), (-6.4, 1.1, 5), (6.4, 1.1, 5)):
-        k.arch(trim, F, s - half - 0.8, s + half + 0.8, 0, y1 + 0.9, s, half, y1 - half, 0.1, 0.7, 8, (0.3, 0.25), tone("bs_door", 0x4F6B4A))
+        laid(k, trim, F, s - half - 0.8, s + half + 0.8, 0, y1 + 0.9, s, half, y1 - half, 0.1, 0.7, 8, (0.3, 0.25), tone("bs_door", 0x4F6B4A), lift=-0.3)
     for s in (-5, 0, 5):
-        k.arch(trim, F, s - 1.9, s + 1.9, 8, 13.4, s, 1.1, 11.4, 8.6, 0.6, 8, (0.25, 0.2), pane)
+        laid(k, trim, F, s - 1.9, s + 1.9, 8, 13.4, s, 1.1, 11.4, 8.6, 0.6, 8, (0.25, 0.2), pane, lift=-0.3)
     k.poly(pane, *disc(F, 1.2, 0.45, 0, 16, 14))
     k.grid(trim, [disc(F, r, d, 0, 16, 14) for r, d in ((1.5, 0.3), (1.5, 0.6), (1.2, 0.6))], True, 25)
     for e in (-1, 1):
@@ -256,7 +257,7 @@ def chapel():
     # The lookout behind and the statue on it.
     mass(k, stone, trim, pane, (-20, -10, -8, 5), [(0, 11, "blank"), (11, 20, "arch")], 4.4, 0.42, 0.45, roof, 1.0)
     k.turned(copper, [(3.0, 20.6), (3.0, 23), (3.4, 23.4), (2.2, 24.6), (1.3, 25)], 12, (-15, 0, m), angle=20)
-    statue(k, tone("bs_virgin", 0x7FB09E, 0.65), (-15, 25, m), 9, (-1, 0))
+    statue(k, tone("bs_virgin", 0x7FB09E, 0.65), (-15, 25, m), 9, math.atan2(0, -1))
     for e in (-1, 1):
         k.pipe(tone("bs_virgin", 0x7FB09E, 0.65), [(-15, 31.4, m + e * 0.7), (-15.6, 31.0, m + e * 2.6), (-15.9, 31.4, m + e * 3.2)], [0.5, 0.34, 0.16], 6)
     return k.node("bon-secours-chapel", 6.0, 0.45, 12)
@@ -397,7 +398,7 @@ def oratory():
     k.poly(stone, F(-14, 24.6, 9), F(14, 24.6, 9), F(0, 31.4, 9))
     gable(k, roof, (74, 83.6, -14.6, 14.6), 24.6, 32.2, trim)
     for s in (-7, 0, 7):
-        k.arch(trim, F, s - 2.6, s + 2.6, 4, 15, s, 1.5, 11, 4.1, 0.8, 8, (0.35, 0.25), tone("or_door", 0x4A3B30))
+        laid(k, trim, F, s - 2.6, s + 2.6, 4, 15, s, 1.5, 11, 4.1, 0.8, 8, (0.35, 0.25), tone("or_door", 0x4A3B30))
     # Stairs in flights down the hill, terraces and their rails.
     x, y = 83.0, 4.0
     for f in range(4):
@@ -544,9 +545,8 @@ def windsor_station():
         dormer(k, trim, pane, slate, lambda s, y, d=0.0: F(s, y, d - 1.8), -62 + i * 12.4, 20, 3, 3.6, 4)
     # The great entrance under its gable.
     k.poly(stone, F(-9, 0, 1.6), F(9, 0, 1.6), F(9, 11, 1.6), F(0, 17, 1.6), F(-9, 11, 1.6))
-    k.arch(trim, F, -6.4, 6.4, 0, 8.6, 0, 4.6, 2.6, 0.1, 1.0, 14, (0.8, 0.4), tone("ws_dark", 0x2F2E2C))
     G = lambda s, y, d=0.0: F(s, y, d + 1.7)  # noqa: E731
-    k.arch(trim, G, -6.4, 6.4, 0, 8.8, 0, 4.6, 2.6, 0.1, 0.5, 14, (0.8, 0.4), tone("ws_dark", 0x2F2E2C))
+    laid(k, trim, G, -6.4, 6.4, 0, 8.8, 0, 4.6, 2.6, 0.1, 0.5, 14, (0.8, 0.4), tone("ws_dark", 0x2F2E2C), lift=0.1)
     # The tower on the corner.
     x, z = 72, 42
     for i, (ax, az) in enumerate(SIDES):
@@ -764,13 +764,13 @@ def marie_reine():
     for e in (-1, 1):
         k.poly(trim, F(e * 9.8, 20, 3.2), F(0, 24.9, 3.2), F(0, 24.9, -2), F(e * 9.8, 20, -2))
     for s in (-5.3, 0, 5.3):
-        k.arch(trim, F, s - 1.9, s + 1.9, 0.6, 9, s, 1.2, 6.4, 0.7, 0.6, 8, (0.3, 0.2), tone("mr_door", 0x4A3B30))
+        laid(k, trim, F, s - 1.9, s + 1.9, 0.6, 9, s, 1.2, 6.4, 0.7, 0.6, 8, (0.3, 0.2), tone("mr_door", 0x4A3B30))
     for i in range(5):
         k.box(trim, (30 + i, 0.18 * (5 - i), 0.5), (0, 0, 2.8 + i * 0.5), F)
     k.box(trim, (54.6, 1.4, 1.6), (0, 21.6, -0.8), F)
     for i in range(13):
         s = (i - 6) * 4.2
-        statue(k, bronze, F(s, 24.8 if abs(s) < 3 else 23, 0.2 if abs(s) > 9 else 1.4), 3.8, (1, 0))
+        statue(k, bronze, F(s, 24.8 if abs(s) < 3 else 23, 0.2 if abs(s) > 9 else 1.4), 3.8, math.atan2(0, 1))
     # The dome on its drum, the two small ones before it.
     k.box(stone, (30, 8, 30), (-9, 18, 0))
     k.box(trim, (31.4, 0.8, 31.4), (-9, 25.6, 0))

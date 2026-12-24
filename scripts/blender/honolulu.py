@@ -14,6 +14,7 @@ import sys
 sys.path.insert(0, os.path.dirname(__file__))
 from americas import TAU, Kit, SIDES, cupola, facing, flagpole, front, glass, hipped, ledge, make, mass, mix, portico, rail, statue, tone  # noqa: E402
 from montreal import dial, gable, lancet, pinnacle  # noqa: E402
+from north import hawaii, laid  # noqa: E402
 from towers import banded, ccw, fins, prism  # noqa: E402
 
 
@@ -52,7 +53,7 @@ def iolani():
                 s = mix(-half + 1, half - 1, i / n)
                 for e in ((-0.32, 0.32) if i % 2 == 0 else (0,)):
                     k.column(trim, F, s + e, d - 0.5, y0, y1 - 0.2, 0.2, 7)
-            rail(k, trim, F, -half, half, y0, 1.0, 0.8, d - 0.35)
+            rail(k, trim, F, -half, half, y0, 1.0, d=d - 0.35, step=0.8)
         k.poly(slate, F(-half, 14.7, d + 0.4), F(half, 14.7, d + 0.4), F(half - 1, 15.6, 0), F(-half + 1, 15.6, 0))
         for i in range(2 * n + 1):
             k.box(trim, (0.3, 0.7, 0.5), (mix(-half, half, i / (2 * n)), 13.7, d + 0.3), F)
@@ -70,12 +71,12 @@ def iolani():
             if big:
                 for y, h in ((8.9 + 5.9, 3.6),):
                     for s in (-2.4, -0.8, 0.8, 2.4):
-                        k.arch(trim, lambda a, b, d=0.0, F=F: F(a, b, d + 0.12), s - 0.75, s + 0.75, y, y + h, s, 0.5, y + h - 1.1, y + 0.6, 0.2, 6, None, pane)
+                        laid(k, trim, lambda a, b, d=0.0, F=F: F(a, b, d + 0.12), s - 0.75, s + 0.75, y, y + h, s, 0.5, y + h - 1.1, y + 0.6, 0.2, 6, None, pane, lift=0.12)
                 for y in (3.2, 9):
-                    k.arch(trim, lambda a, b, d=0.0, F=F: F(a, b, d + 0.14), -2, 2, y, y + 4.8, 0, 1.4, y + 2.9, y, 0.3, 8, (0.3, 0.2), dark)
+                    laid(k, trim, lambda a, b, d=0.0, F=F: F(a, b, d + 0.14), -2, 2, y, y + 4.8, 0, 1.4, y + 2.9, y, 0.3, 8, (0.3, 0.2), dark, lift=0.14)
             else:
                 for y in (4, 9.8):
-                    k.arch(trim, lambda a, b, d=0.0, F=F: F(a, b, d + 0.12), -1.3, 1.3, y, y + 3.8, 0, 0.75, y + 2.4, y + 0.3, 0.2, 7, (0.25, 0.18), gold)
+                    laid(k, trim, lambda a, b, d=0.0, F=F: F(a, b, d + 0.12), -1.3, 1.3, y, y + 3.8, 0, 0.75, y + 2.4, y + 0.3, 0.2, 7, (0.25, 0.18), gold, lift=0.12)
         # Steep concave roof, a round window in each side, iron along the top.
         q = w + 0.2
         k.turned(slate, [(q * 1.414, top), (q * 1.414 * 0.84, top + w * 0.36), (q * 1.414 * 0.74, top + w * 0.86)], 4, (x, 0, z), turn=TAU / 8, angle=20)
@@ -101,7 +102,7 @@ def iolani():
             k.box(stone, (1.1, 3.2, 6), (s, 0, 3), F)
             k.pipe(dark, [F(s, 3.2, 5), F(s, 5.6, 5)], 0.09, 5)
             k.ball(tone("io_lamp", 0xFFF6DC, 0.3), 0.36, F(s, 5.9, 5), segs=8, rings=5)
-    flagpole(k, (13.4, 23.8, 0), 9, [0xFFFFFF, 0xC8283C, 0x27408B, 0xFFFFFF, 0xC8283C, 0x27408B, 0xFFFFFF, 0xC8283C], w=3.4, t=1.9)
+    hawaii(k, (13.4, 23.8, 0), 9)
     return k.node("iolani-palace", 5.0, 0.46, 12)
 
 
@@ -116,8 +117,8 @@ def bandstand():
         u = TAU * i / 8
         F = facing(math.cos(u) * 5.75, math.sin(u) * 5.75, math.cos(u), math.sin(u))
         if i:
-            rail(k, white, F, -2.3, 2.3, 1.9, 1.0, 0.5)
-        k.arch(dark, facing(math.cos(u) * 6.12, math.sin(u) * 6.12, math.cos(u), math.sin(u)), -1.1, 1.1, 0.2, 1.4, 0, 0.8, 0.5, 0.3, 0.1, 8, None, dark)
+            rail(k, white, F, -2.3, 2.3, 1.9, 1.0, step=0.5)
+        laid(k, dark, facing(math.cos(u) * 6.12, math.sin(u) * 6.12, math.cos(u), math.sin(u)), -1.1, 1.1, 0.2, 1.4, 0, 0.8, 0.5, 0.3, 0.1, 8, None, dark)
         S = facing(math.cos(u) * 6.3, math.sin(u) * 6.3, math.cos(u), math.sin(u))
         k.poly(white, S(-1.25, 7.0, 0.25), S(1.25, 7.0, 0.25), S(1.25, 8.4, 0.0), S(0.7, 9.1, -0.2), S(0, 9.4, -0.3), S(-0.7, 9.1, -0.2), S(-1.25, 8.4, 0.0))
         k.poly(arms, S(-0.7, 7.4, 0.32), S(0.7, 7.4, 0.32), S(0.62, 8.2, 0.12), S(0, 8.6, 0.02), S(-0.62, 8.2, 0.12))
@@ -234,9 +235,9 @@ def aloha_tower():
             s = (i - 2) * 1.35
             lines = {"A": [[(-0.4, 0), (0, 1.1), (0.4, 0)], [(-0.24, 0.4), (0.24, 0.4)]], "L": [[(-0.3, 1.1), (-0.3, 0), (0.35, 0)]], "O": [[(math.cos(TAU * j / 10) * 0.42, 0.55 + math.sin(TAU * j / 10) * 0.55) for j in range(11)]], "H": [[(-0.36, 0), (-0.36, 1.1)], [(0.36, 0), (0.36, 1.1)], [(-0.36, 0.55), (0.36, 0.55)]]}[ch]
             for line in lines:
-                k.pipe(trim, [G(s + a, 40.85 + b, 0.2) for a, b in line], 0.09, 4)
+                k.pipe(trim, [G(-s - a, 40.85 + b, 0.2) for a, b in line], 0.09, 4)
         k.box(trim, (8, 0.35, 1.2), (0, 34.4, 0.7), G)
-        rail(k, trim, G, -3.9, 3.9, 34.7, 0.9, 0.5, 1.2)
+        rail(k, trim, G, -3.9, 3.9, 34.7, 0.9, d=1.2, step=0.5)
         ledge(k, trim, G, -6, 6, 42.7, 0.7, 0.8)
         for e in (-1, 1):
             k.box(trim, (1.3, 9, 0.6), (e * 4.7, 34, 0.1), G)
@@ -270,7 +271,7 @@ def kawaiahao():
             s = mix(-18, 18, i / 6)
             k.box(trim, (1.9, 2.6, 0.18), (s, 1.4, 0), F)
             k.box(pane, (1.5, 2.2, 0.1), (s, 1.6, 0.08), F)
-            k.arch(trim, lambda a, b, d=0.0, F=F: F(a, b, d + 0.1), s - 1.3, s + 1.3, 5, 10.4, s, 0.95, 8.3, 5.4, 0.16, 8, None, pane)
+            laid(k, trim, lambda a, b, d=0.0, F=F: F(a, b, d + 0.1), s - 1.3, s + 1.3, 5, 10.4, s, 0.95, 8.3, 5.4, 0.16, 8, None, pane, lift=0.1)
         for j in range(12):
             for i in range(14):
                 if (i * 7 + j * 5) % 3 == 0:
@@ -278,7 +279,7 @@ def kawaiahao():
     F = facing(x1, 0, 1, 0)
     for e in (-1, 1):
         for y, h in ((1.6, 2.4), (6.4, 3.4)):
-            k.arch(trim, lambda a, b, d=0.0: F(a, b, d + 0.1), e * 9.2 - 1.3, e * 9.2 + 1.3, y - 0.4, y + h + 0.6, e * 9.2, 0.9, y + h - 0.8, y, 0.16, 8, None, pane)
+            laid(k, trim, lambda a, b, d=0.0: F(a, b, d + 0.1), e * 9.2 - 1.3, e * 9.2 + 1.3, y - 0.4, y + h + 0.6, e * 9.2, 0.9, y + h - 0.8, y, 0.16, 8, None, pane, lift=0.1)
         k.poly(coral, F(e * 13.2, 11.4, 0.1), F(0, 18, 0.1), F(0, 11.4, 0.1))
     for j in range(16):
         for i in range(12):
@@ -287,8 +288,8 @@ def kawaiahao():
             if (i * 5 + j * 7) % 3 == 0 and abs(s) < min(12, (18 - y) * 1.8) and abs(s) > 6.4:
                 k.box(blocks, (1.3, 0.62, 0.07), (s, y, 0.1), F)
     for s, w in ((-3.6, 0.95), (0, 1.2), (3.6, 0.95)):
-        k.arch(trim, lambda a, b, d=0.0: F(a, b, d + 0.12), s - 1.7, s + 1.7, 1.8, 7, s, w, 4.6, 1.8, 0.2, 8, (0.2, 0.12), door)
-    k.arch(trim, lambda a, b, d=0.0: F(a, b, d + 0.12), -1.3, 1.3, 7.4, 11, 0, 0.8, 9.4, 7.8, 0.2, 8, None, pane)
+        laid(k, trim, lambda a, b, d=0.0: F(a, b, d + 0.12), s - 1.7, s + 1.7, 1.8, 7, s, w, 4.6, 1.8, 0.2, 8, (0.2, 0.12), door, lift=0.12)
+    laid(k, trim, lambda a, b, d=0.0: F(a, b, d + 0.12), -1.3, 1.3, 7.4, 11, 0, 0.8, 9.4, 7.8, 0.2, 8, None, pane, lift=0.12)
     portico(k, trim, F, 6.2, 4.2, 1.8, 11.2, 4, 0.62, 1.1, 6)
     k.poly(trim, F(-7, 12.7, 4.4), F(7, 12.7, 4.4), F(4.4, 14, 0.2), F(-4.4, 14, 0.2))
     # The tower.
@@ -299,7 +300,7 @@ def kawaiahao():
             k.box(coral, (1, 14.2, 0.4), (e * 3.5, 12, 0.05), T)
         dial(k, T, 0, 18.4, 1.75, 0.15, 0x23262A)
         ledge(k, trim, T, -4.5, 4.5, 20.9, 0.5, 0.5)
-        k.arch(trim, lambda a, b, d=0.0, T=T: T(a, b, d + 0.1), -1.5, 1.5, 21.4, 25.4, 0, 1, 23.6, 21.8, 0.2, 8, (0.2, 0.12), pane)
+        laid(k, trim, lambda a, b, d=0.0, T=T: T(a, b, d + 0.1), -1.5, 1.5, 21.4, 25.4, 0, 1, 23.6, 21.8, 0.2, 8, (0.2, 0.12), pane, lift=0.1)
         ledge(k, trim, T, -4.6, 4.6, 25.8, 0.5, 0.6)
         for i in range(5):
             k.box(coral, (1.1, 1.3, 0.6), (-3.8 + i * 1.9, 26.2, -0.2), T)
@@ -329,7 +330,7 @@ def hale():
     F = facing(27, -1, 1, 0)
     k.box(white, (26.4, 9.4, 8), (0, 0, -4), F)
     for s in (-7.6, 0, 7.6):
-        k.arch(trim, lambda a, b, d=0.0: F(a, b, d + 0.2), s - 2.6, s + 2.6, 0.4, 6.4, s, 1.7, 3.8, 0.6, 0.5, 10, (0.5, 0.3), dark)
+        laid(k, trim, lambda a, b, d=0.0: F(a, b, d + 0.2), s - 2.6, s + 2.6, 0.4, 6.4, s, 1.7, 3.8, 0.6, 0.5, 10, (0.5, 0.3), dark, lift=0.2)
         for i in range(3):
             k.box(pane, (0.8, 1.7, 0.1), (s + (i - 1) * 1.5, 7, 0.02), F)
     k.poly(tile, F(-13.4, 9.4, 0.9), F(13.4, 9.4, 0.9), F(13.4, 12, -6), F(-13.4, 12, -6))
@@ -347,7 +348,7 @@ def hale():
             k.box(pane, (0.7, 2.0, 0.12), (s, 24, 0), T)
         T = facing(at[0] + math.cos(u) * 5.2, at[1] + math.sin(u) * 5.2, math.cos(u), math.sin(u))
         if i % 2 == 0:
-            k.arch(trim, T, -1.2, 1.2, 17.4, 21.4, 0, 0.8, 19.6, 17.8, 0.1, 8, (0.2, 0.12), pane)
+            laid(k, trim, T, -1.2, 1.2, 17.4, 21.4, 0, 0.8, 19.6, 17.8, 0.1, 8, (0.2, 0.12), pane)
             k.box(trim, (2.4, 0.4, 1), (0, 17.2, 0.4), T)
     return k.node("honolulu-hale", 6.0, 0.46, 12)
 
@@ -389,8 +390,8 @@ def aliiolani():
         k.box(trim, (15.6, 0.7, 4.8), (0, y1, 2.2), F)
         for s in (-6.8, -5.8, -2.4, 2.4, 5.8, 6.8):
             k.column(trim, F, s, 3.6, y0, y1, 0.36, 10)
-    rail(k, trim, F, -7.2, 7.2, 6.9, 1, 0.8, 3.9)
-    rail(k, trim, F, -7.6, 7.6, 12.9, 1.1, 0.8, 4)
+    rail(k, trim, F, -7.2, 7.2, 6.9, 1, d=3.9, step=0.8)
+    rail(k, trim, F, -7.6, 7.6, 12.9, 1.1, d=4, step=0.8)
     # The tower: four floors up to the clock.
     x, z, w = 31, -1, 4.3
     for ax, az in SIDES:
@@ -399,11 +400,11 @@ def aliiolani():
         for e in (-1, 1):
             k.box(trim, (1, 13.4, 0.4), (e * (w - 0.5), 12, 0.05), T)
         for s in (-1.7, 0, 1.7):
-            k.arch(trim, lambda a, b, d=0.0, T=T: T(a, b, d + 0.1), s - 0.8, s + 0.8, 13.6, 18.4, s, 0.55, 16.8, 14.2, 0.2, 7, None, pane)
+            laid(k, trim, lambda a, b, d=0.0, T=T: T(a, b, d + 0.1), s - 0.8, s + 0.8, 13.6, 18.4, s, 0.55, 16.8, 14.2, 0.2, 7, None, pane, lift=0.1)
         ledge(k, trim, T, -w - 0.5, w + 0.5, 18.6, 0.6, 0.6)
         dial(k, T, 0, 22, 1.7, 0.15)
         ledge(k, trim, T, -w - 0.7, w + 0.7, 25, 0.8, 0.9)
-        rail(k, trim, T, -w - 0.2, w + 0.2, 25.8, 1, 0.7, 0.3)
+        rail(k, trim, T, -w - 0.2, w + 0.2, 25.8, 1, d=0.3, step=0.7)
     k.poly(roof, (x - w, 25.5, z - w), (x + w, 25.5, z - w), (x + w, 25.5, z + w), (x - w, 25.5, z + w))
     kamehameha(k, (54, 0, -1))
     return k.node("aliiolani-hale", 5.0, 0.46, 12)
@@ -443,13 +444,13 @@ def royal_hawaiian():
     for z0, z1, top in ((-12, 12, 25), (-8, 8, 28.4)):
         block((3, 25, z0, z1), six + [(22, top, "sq")], 4.2, False)
     F = facing(25, 0, 1, 0)
-    k.arch(trim, lambda a, b, d=0.0: F(a, b, d + 0.3), -5, 5, 0, 7.4, 0, 3, 3.6, 0, 1.2, 12, (0.5, 0.3), dark)
+    laid(k, trim, lambda a, b, d=0.0: F(a, b, d + 0.3), -5, 5, 0, 7.4, 0, 3, 3.6, 0, 1.2, 12, (0.5, 0.3), dark, lift=0.3)
     k.box(trim, (13, 0.8, 5), (0, 7.2, 2.5), F)
     for s in (-5.4, 5.4):
         k.box(pink, (1.6, 7.2, 1.6), (s, 0, 4), F)
     for y in (12.6, 16, 19.4):
         k.box(trim, (3.6, 0.3, 1.4), (0, y, 0.7), F)
-        rail(k, trim, F, -1.8, 1.8, y + 0.3, 0.9, 0.5, 1.2)
+        rail(k, trim, F, -1.8, 1.8, y + 0.3, 0.9, d=1.2, step=0.5)
     k.poly(tone("rh_crest", 0x9FB59A, 0.6), *[F(math.cos(TAU * i / 14) * 1.2, 24 + math.sin(TAU * i / 14) * 1.5, 0.12) for i in range(14)])
     for x, z, w, y0, y1 in ((14, 0, 3.6, 28, 35), (11, -36, 3, 22, 28), (11, 35, 3, 22, 28)):
         for ax, az in SIDES:
@@ -488,8 +489,8 @@ def moana():
     F = facing(29, 1, 1, 0)
     arcade(k, trim, trim, F, -30, -8.4, 0, 5.6, 6, 3.4)
     arcade(k, trim, trim, F, 8.4, 20, 0, 5.6, 3, 3.4)
-    rail(k, trim, F, -30, -8.4, 5.6, 1, 0.7, 3.2)
-    rail(k, trim, F, 8.4, 20, 5.6, 1, 0.7, 3.2)
+    rail(k, trim, F, -30, -8.4, 5.6, 1, d=3.2, step=0.7)
+    rail(k, trim, F, 8.4, 20, 5.6, 1, d=3.2, step=0.7)
     # The tall middle, its lookout and its flag.
     M = facing(31, 1, 1, 0)
     mass(k, white, trim, pane, (19, 32, -8, 10), low + [(17.4, 20.6, "sq")], 3.6, 0.42, 0.3, roof, 0.5)
@@ -500,7 +501,7 @@ def moana():
         for i in range(4):
             k.box(pane, (1.2, 2, 0.12), ((i - 1.5) * 1.8, 23.4, 0), T)
     hipped(k, roof, (20, 31, -4.5, 6.5), 26.3, 28.6, 5)
-    flagpole(k, (25.5, 28, 1), 9, [0xFFFFFF, 0xC8283C, 0x27408B, 0xFFFFFF, 0xC8283C, 0x27408B, 0xFFFFFF, 0xC8283C], w=3.4, t=1.9)
+    hawaii(k, (25.5, 28, 1), 9)
     # The porch: four fluted columns to a side, a carriage's width out from the door.
     for s in (-7.4, -2.6, 2.6, 7.4):
         for d in (4.4, 12):
@@ -509,9 +510,9 @@ def moana():
     k.box(trim, (18.8, 0.4, 11.2), (0, 12.6, 8.2), M)
     for i in range(18):
         k.box(trim, (0.3, 0.4, 0.5), (mix(-8.8, 8.8, i / 17), 12.2, 13.4), M)
-    rail(k, trim, M, -8.6, 8.6, 13, 1.1, 0.8, 13)
+    rail(k, trim, M, -8.6, 8.6, 13, 1.1, d=13, step=0.8)
     for e in (-1, 1):
-        rail(k, trim, facing(39.6, 1 + e * 8.6, 0, e), -4.6, 4.6, 13, 1.1, 0.8)
+        rail(k, trim, facing(39.6, 1 + e * 8.6, 0, e), -4.6, 4.6, 13, 1.1, step=0.8)
     return k.node("moana-hotel", 6.0, 0.47, 10)
 
 
@@ -685,7 +686,7 @@ def theatre():
     F = facing(21, -0.2, 1, 0)
     for i in range(5):
         s = (i - 2) * 6.6
-        k.arch(trim, lambda a, b, d=0.0: F(a, b, d + 0.15), s - 2.7, s + 2.7, 6, 13.6, s, 1.9, 10.6, 6.6, 0.5, 10, (0.4, 0.25), pane)
+        laid(k, trim, lambda a, b, d=0.0: F(a, b, d + 0.15), s - 2.7, s + 2.7, 6, 13.6, s, 1.9, 10.6, 6.6, 0.5, 10, (0.4, 0.25), pane, lift=0.15)
         k.box(pane if i != 2 else dark, (5, 3.6, 0.2), (s, 0.3, 0), F)
     for i in range(6):
         k.box(trim, (0.9, 8.6, 0.5), ((i - 2.5) * 6.6, 5.6, 0.2), F)

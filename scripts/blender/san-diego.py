@@ -14,6 +14,7 @@ import sys
 sys.path.insert(0, os.path.dirname(__file__))
 from americas import TAU, Kit, SIDES, cupola, facing, flagpole, front, glass, hipped, ledge, make, mass, mix, rail, statue, tone  # noqa: E402
 from montreal import gable, pinnacle  # noqa: E402
+from north import laid, stars_and_stripes  # noqa: E402
 from towers import banded, ccw, prism  # noqa: E402
 
 
@@ -73,7 +74,7 @@ def california():
             F = facing((box[0] + box[1]) / 2 + ax * (box[1] - box[0]) / 2, (box[2] + box[3]) / 2 + az * (box[3] - box[2]) / 2, ax, az)
             ledge(k, stone, F, -h, h, top - 0.5, 0.7, 0.4)
             if top > 10 and ax != 1:
-                k.arch(stone, lambda s, y, d=0.0, F=F: F(s, y, d + 0.1), -3.4, 3.4, 7, 15.4, 0, 2.4, 11.6, 7.6, 0.4, 10, (0.4, 0.25), pane)
+                laid(k, stone, lambda s, y, d=0.0, F=F: F(s, y, d + 0.1), -3.4, 3.4, 7, 15.4, 0, 2.4, 11.6, 7.6, 0.4, 10, (0.4, 0.25), pane, lift=0.1)
     k.turned(wall, [(9.6, 17), (9.6, 21.4), (10, 21.6), (10, 22)], 32, angle=25)
     for i in range(16):
         t = TAU * i / 16
@@ -96,13 +97,13 @@ def california():
                 k.column(stone, G, e * s, 0.55, y0, y1, 0.34, 8)
         for y in (3, 11):
             k.box(dark, (1.3, 3.6, 0.2), (e * 4.55, y, 0.34), G)
-            statue(k, stone, G(e * 4.55, y, 0.6), 2.9, (1, 0))
-    k.arch(stone, G, -2.6, 2.6, 0, 8.4, 0, 1.6, 4, 0, 0.8, 10, (0.5, 0.35), dark)
-    k.arch(stone, G, -2.6, 2.6, 8.4, 16, 0, 1.7, 12.8, 9.2, 0.6, 10, (0.45, 0.3), pane)
+            statue(k, stone, G(e * 4.55, y, 0.6), 2.9, math.atan2(0, 1))
+    laid(k, stone, G, -2.6, 2.6, 0, 8.4, 0, 1.6, 4, 0, 0.8, 10, (0.5, 0.35), dark)
+    laid(k, stone, G, -2.6, 2.6, 8.4, 16, 0, 1.7, 12.8, 9.2, 0.6, 10, (0.45, 0.3), pane)
     for y in (8.4, 16.4):
         ledge(k, stone, G, -7, 7, y, 0.7, 0.9)
     curls(k, stone, F, 7, 17.8, 25, 1.4)
-    statue(k, stone, G(0, 17.6, 0.5), 3, (1, 0))
+    statue(k, stone, G(0, 17.6, 0.5), 3, math.atan2(0, 1))
     # The tower: plain to 28 m, then three tiers, each smaller and thicker with carving, a tiled cap and a ship for a vane.
     x, z = 13, -14.6
     w = 5
@@ -170,7 +171,7 @@ def casa_del_prado():
     k.box(wall, (21, 14.6, 8), (0, 0, -3.6), A)
     F = lambda s, y, d=0.0: A(s, y, d + 0.45)  # noqa: E731
     for s, w, half in ((0, 6, 1.9), (-6.6, 5, 1.6), (6.6, 5, 1.6)):
-        k.arch(stone, F, s - w / 2, s + w / 2, 0, 6.6, s, half, 3.4, 0, 1.2, 10, (0.45, 0.3), dark)
+        laid(k, stone, F, s - w / 2, s + w / 2, 0, 6.6, s, half, 3.4, 0, 1.2, 10, (0.45, 0.3), dark)
     for s in (-3.5, -2.6, 2.6, 3.5, -9.4, 9.4):
         twisted(k, stone, F, s, 0.9, 0, 8.4, 0.42)
     carved(k, stone, F, -10.2, 10.2, 6.6, 9, 0.5, 36)
@@ -252,7 +253,7 @@ def organ():
     k = Kit()
     wall, stone, pipe, dark, tile = tone("sp_wall", 0xE2D8C2), tone("sp_stone", 0xD8C8A8), tone("sp_pipe", 0xC9B26A, 0.4, 0.5), tone("sp_dark", 0x3A2F28), tone("sp_tile", 0xA7604A)
     # +x is away from the seats; they are at -x.
-    k.box(wall, (11, 17, 22), (11 - 22, 0, -0.5))
+    k.box(wall, (8.4, 17, 22), (-9.8, 0, -0.5))
     F = facing(-16.6, -0.5, -1, 0)
     k.arch(stone, F, -9, 9, 2, 19, 0, 6, 10.4, 2, 2.4, 16, (0.9, 0.5), dark)
     for i in range(23):
@@ -302,7 +303,7 @@ def depot():
         k.poly(tile, S(-30.6, 7.2, 0.9), S(30.6, 7.2, 0.9), S(30.6, 10, -9.6), S(-30.6, 10, -9.6))
         for i in range(10):
             s = -27 + i * 6
-            k.arch(trim, lambda a, b, d=0.0, S=S: S(a, b, d + 0.12), s - 3, s + 3, 0, 6.6, s, 2.1, 3.2, 0.1, 0.5, 10, (0.3, 0.15), dark)
+            laid(k, trim, lambda a, b, d=0.0, S=S: S(a, b, d + 0.12), s - 3, s + 3, 0, 6.6, s, 2.1, 3.2, 0.1, 0.5, 10, (0.3, 0.15), dark, lift=0.12)
         C = facing(e * 8.5, -30, e, 0)
         for i in range(12):
             k.box(pane, (2, 1.8, 0.16), (-30 + i * 5.4, 10.6, 0), C)
@@ -315,7 +316,7 @@ def depot():
     gable(k, tile, (-18.4, 10.4, 4, 64), 6, 11, white, "z")
     # The end that faces Broadway: a great arch, curling shoulders, the towers.
     F = facing(0, -72, 0, -1)
-    k.box(white, (20, 14, 9), (0, 0, -4.6), F)
+    k.box(white, (20, 14, 6.6), (0, 0, -5.6), F)
     k.arch(trim, lambda a, b, d=0.0: F(a, b, d + 0.5), -8.6, 8.6, 0, 14, 0, 6, 6.2, 0, 2.6, 18, (0.8, 0.4), pane)
     k.box(dark, (4, 3.8, 0.3), (0, 0, -1.7), F)
     for s in (-3, 0, 3):
@@ -328,7 +329,7 @@ def depot():
         for ax, az in SIDES:
             T = facing(x + ax * w, z + az * w, ax, az)
             k.poly(white, T(-w, 0), T(w, 0), T(w, 15), T(-w, 15))
-            k.arch(trim, lambda a, b, d=0.0, T=T: T(a, b, d + 0.1), -1.6, 1.6, 8.6, 13, 0, 0.8, 11, 9.2, 0.2, 8, (0.25, 0.15), dark)
+            laid(k, trim, lambda a, b, d=0.0, T=T: T(a, b, d + 0.1), -1.6, 1.6, 8.6, 13, 0, 0.8, 11, 9.2, 0.2, 8, (0.25, 0.15), dark, lift=0.1)
             ledge(k, trim, T, -w - 0.4, w + 0.4, 14.6, 0.7, 0.6)
             # The bell stage, chamfered, open on four sides.
             B = facing(x + ax * 3.5, z + az * 3.5, ax, az)
@@ -371,7 +372,7 @@ def coronado():
             F = facing((x0 + x1) / 2 + ax * deep, (z0 + z1) / 2 + az * deep, ax, az)
             for y in (4.4, 8):
                 k.box(trim, (2 * half, 0.25, 1.7), (0, y - 0.25, 0.85), F)
-                rail(k, trim, F, -half, half, y, 0.9, 1.2, 1.6)
+                rail(k, trim, F, -half, half, y, 0.9, d=1.6, step=1.2)
             n = max(1, round(half / 2.6))
             for i in range(n + 1):
                 k.box(trim, (0.2, top, 0.2), (mix(-half, half, i / n), 0, 1.6), F)
@@ -565,7 +566,7 @@ def county():
         k.poly(trim, (x0, y1, -h), (x1, y1, -h), (x1, y1, h), (x0, y1, h))
     for e, x in ((1, 32), (-1, 6)):
         F = facing(x, 0, e, 0)
-        k.arch(trim, lambda s, y, d=0.0, F=F: F(s, y, d + 0.6), -6, 6, 0, 14, 0, 3.4, 7.4, 0.5, 0.8, 14, (0.6, 0.35), bronze)
+        laid(k, trim, lambda s, y, d=0.0, F=F: F(s, y, d + 0.6), -6, 6, 0, 14, 0, 3.4, 7.4, 0.5, 0.8, 14, (0.6, 0.35), bronze, lift=0.6)
         for i in range(-3, 4):
             k.pipe(blue, [F(0, 7.4, 0.2), F(math.sin(i * 0.45) * 3.2, 7.4 + math.cos(i * 0.45) * 3.2, 0.2)], 0.08, 4)
         k.box(trim, (9, 0.5, 3), (0, 0, 1.5), F)
@@ -574,7 +575,7 @@ def county():
     stone = tone("cy_granite", 0xA8A49B)
     k.turned(blue, [(5, 0), (5, 0.8), (4.6, 0.8), (4.6, 0.5), (0, 0.5)], 20, (x, 0, 0), angle=25)
     k.turned(stone, [(2.4, 0.4), (2.1, 2.4), (1.5, 2.8), (1.5, 3.4), (0, 3.4)], 12, (x, 0, 0), angle=30)
-    statue(k, stone, (x, 3.4, 0), 4, (1, 0))
+    statue(k, stone, (x, 3.4, 0), 4, math.atan2(0, 1))
     k.turned(stone, [(0.2, 6.6), (0.46, 6.9), (0.44, 7.4), (0.24, 7.7), (0.3, 7.9)], 10, (x, 0, 0.62), angle=50)
     return k.node("san-diego-county-building", 6.0, 0.48, 10)
 
@@ -691,7 +692,7 @@ def star_of_india():
         k.pipe(rope, [a, b], 0.05, 3, caps=False)
     for a, b, c in (((-40, 9.8, 0), (-17, 25.6, 0), (-19, 10.4, 0)), ((-1, 9, 0), (-13, 10, 0), (0, 24, 0)), ((17, 8, 0), (5, 9, 0), (18.6, 21, 0))):
         k.add(sail, [a, b, c], [(0, 1, 2), (2, 1, 0)], 20)
-    flagpole(k, (31.4, 6, 0), 5, [0xB22234, 0xFFFFFF, 0xB22234, 0xFFFFFF, 0xB22234], w=2.4, t=1.4)
+    stars_and_stripes(k, (31.4, 6, 0), 5, w=2.4, t=1.4)
     return k.node("star-of-india", 4.0, 0.5, 10)
 
 
@@ -856,7 +857,7 @@ def el_cortez():
     mass(k, cream, trim, pane, (-9, 9, -10, 10), [(46, 51, "arch")], 4.4, 0.44, 0.4, tile, 0)
     hipped(k, tile, (-10, 10, -11, 11), 51, 55)
     F = facing(44, 0, 1, 0)
-    k.arch(trim, lambda s, y, d=0.0: F(s, y, d + 0.4), -4, 4, 0, 9, 0, 2.2, 4.4, 0, 0.8, 12, (0.6, 0.4), dark)
+    laid(k, trim, lambda s, y, d=0.0: F(s, y, d + 0.4), -4, 4, 0, 9, 0, 2.2, 4.4, 0, 0.8, 12, (0.6, 0.4), dark, lift=0.4)
     for G in (facing(22, 0, 1, 0), facing(-22, 0, -1, 0)):
         for s in (-10, 10):
             carved(k, trim, (lambda a, y, d=0.0, G=G, s=s: G(a + s, y, d)), -2, 2, 37, 40.4, 0.3, 8, s)
@@ -880,7 +881,7 @@ def mission():
     for d, pts in ((0.7, line), (-0.7, line[::-1])):
         k.poly(white, *[F(s, y, d) for s, y in pts])
     k.grid(white, [[F(s, y, 0.7) for s, y in line], [F(s, y, -0.7) for s, y in line]], angle=20)
-    k.arch(white, lambda s, y, d=0.0: F(s, y, d + 0.95), -2.6, 2.6, 0, 4.6, 0, 1.4, 2.4, 0, 0.4, 10, (0.25, 0.15), wood)
+    laid(k, white, lambda s, y, d=0.0: F(s, y, d + 0.95), -2.6, 2.6, 0, 4.6, 0, 1.4, 2.4, 0, 0.4, 10, (0.25, 0.15), wood, lift=0.05)
     k.box(white, (5.6, 0.35, 0.7), (0, 4.6, 0.95), F)
     k.box(dark, (0.9, 2.3, 0.2), (0, 6.2, 0.65), F)
     k.box(wood, (0.08, 2.3, 0.1), (0, 6.2, 0.8), F)

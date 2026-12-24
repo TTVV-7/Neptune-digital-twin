@@ -14,7 +14,7 @@ export const NORTHERN_PLACES = [
 	{ id: 'clock-tower-montreal', lat: 45.512248, lon: - 73.545829, reach: 9, heading: 190.5, size: [ 14, 14 ], clear: [ - 7, - 7, 7, 7 ], open: 16 },
 	{ id: 'mille-de-la-gauchetiere', lat: 45.498193, lon: - 73.566243, reach: 37, heading: 305.75, size: [ 70, 60 ], clear: [ - 35, - 30, 35, 30 ], open: 16 },
 	{ id: 'aldred-building', lat: 45.50524, lon: - 73.556709, reach: 20, heading: 208.5, size: [ 36, 30 ], clear: [ - 18, - 15, 18, 15 ], open: 16 },
-	{ id: 'bank-of-montreal', lat: 45.504877, lon: - 73.558049, reach: 22, heading: 298.5, size: [ 40, 40 ], clear: [ - 20, - 20, 20, 20 ], open: 16 },
+	{ id: 'bank-of-montreal', lat: 45.504877, lon: - 73.558049, reach: 22, heading: 118.5, size: [ 40, 40 ], clear: [ - 20, - 20, 20, 20 ], open: 16 },
 	{ id: 'christ-church-montreal', lat: 45.503716, lon: - 73.570123, reach: 32, heading: 123.75, size: [ 60, 36 ], clear: [ - 30, - 18, 30, 18 ], open: 16 },
 	{ id: 'mary-queen-of-the-world', lat: 45.499258, lon: - 73.568379, reach: 62, heading: 34.25, size: [ 69, 119 ], clear: [ - 35, - 60, 35, 60 ], open: 16 },
 	{ id: 'place-ville-marie', lat: 45.501581, lon: - 73.568624, reach: 42, heading: 305.25, size: [ 80, 80 ], clear: [ - 40, - 40, 40, 40 ], open: 16 },

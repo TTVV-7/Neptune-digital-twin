@@ -14,6 +14,7 @@ import sys
 sys.path.insert(0, os.path.dirname(__file__))
 from americas import TAU, Kit, SIDES, cupola, drum, facing, flagpole, front, glass, hipped, ledge, make, mass, mix, portico, rail, statue, tone  # noqa: E402
 from montreal import dial, dormer, gable, lancet, pinnacle  # noqa: E402
+from north import laid, stars_and_stripes  # noqa: E402
 from towers import banded, ccw, fins, out_of, prism, walls  # noqa: E402
 
 
@@ -60,14 +61,14 @@ def city_hall():
         roof(box, 33.6, 47, 4.4, 6, 1.3)
         F = facing(x + ax * d, z + az * d, ax, az)
         k.box(stone, (12, 14, 1.4), (0, 0, 0.6), F)
-        k.arch(trim, lambda s, y, q=0.0, F=F: F(s, y, q + 1.4), -5, 5, 0, 12.4, 0, 3, 7, 0.05, 1.2, 10, (0.6, 0.4), tone("pc_dark", 0x2C2B2A))
+        laid(k, trim, lambda s, y, q=0.0, F=F: F(s, y, q + 1.4), -5, 5, 0, 12.4, 0, 3, 7, 0.05, 1.2, 10, (0.6, 0.4), tone("pc_dark", 0x2C2B2A), lift=0.1)
         for s in (-7.6, -5.4, 5.4, 7.6):
             k.column(trim, F, s, 1.9, 7.6, 23, 0.7, 10)
             k.column(trim, F, s, 1.7, 24.4, 31.4, 0.5, 8)
         k.box(trim, (18, 1.4, 2.8), (0, 23, 1.2), F)
         k.poly(trim, F(-9.4, 34, 1.6), F(9.4, 34, 1.6), F(0, 39, 1.6))
         k.box(trim, (18.8, 0.8, 2.4), (0, 33.2, 0.6), F)
-        statue(k, tone("pc_figure", 0xD6D0C2), F(0, 38.6, 1.2), 3.6, (ax, az))
+        statue(k, tone("pc_figure", 0xD6D0C2), F(0, 38.6, 1.2), 3.6, math.atan2(az, ax))
     # The tower: 27 m square, set back floor by floor, clocks on every side, iron above the stone.
     x = 36
     for w, y0, y1 in ((13.4, 0, 45), (12, 45, 70), (11, 70, 88), (10.4, 88, 103)):
@@ -78,7 +79,7 @@ def city_hall():
                 k.box(trim, (2.6, y1 - y0, 0.9), (e * (w - 1.3), y0, 0.3), T)
             if y0 >= 45:
                 for s in (-w * 0.36, w * 0.36):
-                    k.arch(trim, T, s - w * 0.34, s + w * 0.34, y0 + 2, y1 - 1.6, s, w * 0.2, y1 - 3.4 - w * 0.2, y0 + 3.4, 0.9, 8, (0.45, 0.3), pane)
+                    laid(k, trim, T, s - w * 0.34, s + w * 0.34, y0 + 2, y1 - 1.6, s, w * 0.2, y1 - 3.4 - w * 0.2, y0 + 3.4, 0.9, 8, (0.45, 0.3), pane)
                 for s in (-w * 0.72, 0, w * 0.72):
                     k.column(trim, T, s, 0.8, y0 + 2, y1 - 1.8, 0.55, 8)
             ledge(k, trim, T, -w - 1, w + 1, y1 - 1.2, 1.3, 1.5)
@@ -92,7 +93,7 @@ def city_hall():
         # The groups on the corners.
         u = facing(x + (ax - az) * 8, (az + ax) * 8, ax, az)
         k.box(iron, (3.4, 16, 3.4), (0, 103, -0.6), u)
-        statue(k, bronze, u(0, 119.4, -0.4), 7.4, (ax - az, az + ax))
+        statue(k, bronze, u(0, 119.4, -0.4), 7.4, math.atan2(az + ax, ax - az))
     for ax, az in SIDES:
         t = math.atan2(az, ax) + TAU / 8
         a, b = facing(x + ax * 9, az * 9, ax, az), None
@@ -100,7 +101,7 @@ def city_hall():
         k.poly(iron, (x + (ax + az) * 8.2, 103, (az - ax) * 8.2), a(-7, 103), a(-7, 119), (x + (ax + az) * 8.2, 119, (az - ax) * 8.2))
         del t, b
     k.turned(iron, [(9.4, 119), (8.6, 123), (6.8, 129), (5.6, 134), (5.0, 137), (5.6, 137.4), (5.6, 138.6), (3.6, 139), (3.4, 143.6), (4.2, 144), (4.2, 145), (2.6, 146.4), (1.9, 151), (2.4, 151.6), (2.4, 153), (1.2, 155.6)], 16, (x, 0, 0), angle=25)
-    statue(k, bronze, (x, 155.4, 0), 11.4, (0.7, -0.7))
+    statue(k, bronze, (x, 155.4, 0), 11.4, math.atan2(-0.7, 0.7))
     return k.node("city-hall-philadelphia", 9.0, 0.45, 10, broad=True)
 
 
@@ -121,8 +122,8 @@ def independence():
     x0, x1 = -11.5, 2.6
     mass(k, brick, white, pane, (x0, x1, -16, 16), [(0, 11.4, "blank")], 4, roof=roof, crown=0.6)
     hipped(k, roof, (x0 + 0.4, x1 - 0.4, -15.6, 15.6), 11.9, 15.4, 5.4)
-    rail(k, white, facing(x0 + 4.4, 0, -1, 0), -9.6, 9.6, 14.8, 1.2, 1.6, 0.4)
-    rail(k, white, facing(x1 - 4.4, 0, 1, 0), -9.6, 9.6, 14.8, 1.2, 1.6, 0.4)
+    rail(k, white, facing(x0 + 4.4, 0, -1, 0), -9.6, 9.6, 14.8, 1.2, d=0.4, step=1.6)
+    rail(k, white, facing(x1 - 4.4, 0, 1, 0), -9.6, 9.6, 14.8, 1.2, d=0.4, step=1.6)
     for z in (-16, 16):
         k.box(brick, (12, 14.4, 1.0), (-4.5, 0, z * 0.985))
         for x in (-9, 0):
@@ -160,7 +161,7 @@ def independence():
                     k.box(white, (0.7, 6.4, 0.3), (e * (w - 0.5), 21, 0.1), T)
         k.poly(white, *[(x + a * w, y1, b * w) for a, b in ((1, 1), (-1, 1), (-1, -1), (1, -1))])
     T = facing(x + 4.9, 0, 1, 0)
-    k.arch(white, T, -2, 2, 0.2, 5.6, 0, 1.2, 3.6, 0.3, 0.3, 8, (0.35, 0.25), tone("ih_dark", 0x3B3630))
+    laid(k, white, T, -2, 2, 0.2, 5.6, 0, 1.2, 3.6, 0.3, 0.3, 8, (0.35, 0.25), tone("ih_dark", 0x3B3630))
     for a in (-1, 1):
         for b in (-1, 1):
             k.turned(white, [(0.35, 21), (0.35, 22.4), (0.5, 22.8), (0.1, 24)], 6, (x + a * 4.6, 0, b * 4.6))
@@ -226,7 +227,7 @@ def art_museum():
             k.box(stone, (9.9, 3 + 14, 2.4), (x - 1.5, y - 13.4 - 0.6 + 1.4, e * (25.4 + f * 1.5)))
         x += 3.4
     for e in (-1, 1):
-        flagpole(k, (46, 0, e * 30), 26, (0xB22234, 0xF2F0EA, 0xB22234, 0xF2F0EA, 0x3C3B6E))
+        stars_and_stripes(k, (46, 0, e * 30), 26)
     # The fountain in the court.
     k.turned(stone, [(7, 0), (7, 0.9), (6.4, 0.9), (6.4, 0.4), (0.1, 0.4)], 20, (30, 0, 0))
     k.turned(tone("pm_water", 0x8FB6C4, 0.2), [(6.4, 0.6), (0.1, 0.62)], 20, (30, 0, 0))
@@ -262,7 +263,7 @@ def thirtieth():
             for y in (7, 11, 15):
                 k.box(trim, (4, 0.3, 0.2), ((i - 2) * 6.2, y, 0.35), F)
     hipped(k, roof, (-32, 99, -21, 19), 32, 35.6, 18)
-    flagpole(k, (92, 33, -1), 12, (0xB22234, 0xF2F0EA, 0xB22234, 0xF2F0EA, 0x3C3B6E))
+    stars_and_stripes(k, (92, 33, -1), 12)
     return k.node("thirtieth-street-station", 9.0, 0.45, 10, broad=True)
 
 
@@ -284,7 +285,7 @@ def masonic():
                 k.pipe(trim, [F(s, 35.4, 0.6), F(s + e * (w + 0.4), 28, 0.6)], 0.35, 4)
                 pinnacle(k, trim, F(s + e * w, 27, 0.6), 0.6, 5)
                 k.poly(roof, F(s, 35, 0.5), F(s + e * w, 28, 0.5), F(s + e * w, 28, -6), F(s, 35, -6))
-            k.arch(trim, lambda a, b, d=0.0, F=F: F(a, b, d + 0.6), s - 3, s + 3, 25, 32, s, 1.6, 29, 26, 0.5, 8, (0.4, 0.3), pane)
+            laid(k, trim, lambda a, b, d=0.0, F=F: F(a, b, d + 0.6), s - 3, s + 3, 25, 32, s, 1.6, 29, 26, 0.5, 8, (0.4, 0.3), pane)
         for i in range(round(2 * h / 1.6)):
             k.box(trim, (0.7, 0.9, 0.5), (-h + 0.8 + i * 1.6, 25, 0.3), F)
     # The porch: ring inside ring, each cut with zigzags.
@@ -297,7 +298,7 @@ def masonic():
         pts = [F(-r, 0, 3.2 - j * 0.1)] + [F(-math.cos(math.pi * i / 14) * r, 5 + math.sin(math.pi * i / 14) * r + (0.18 if i % 2 else 0), 3.2 - j * 0.1) for i in range(15)] + [F(r, 0, 3.2 - j * 0.1)]
         k.pipe(trim if j % 2 else stone, pts, 0.42, 5)
     k.poly(dark, F(-3.4, 0, 3.1), F(3.4, 0, 3.1), *[F(math.cos(math.pi * i / 10) * 3.4, 5 + math.sin(math.pi * i / 10) * 3.4, 3.1) for i in range(11)])
-    k.arch(trim, lambda a, b, d=0.0: F(a, b, d + 0.3), -6, 6, 13, 25, 0, 4, 18.6, 14, 1.0, 12, (0.8, 0.5), pane)
+    laid(k, trim, lambda a, b, d=0.0: F(a, b, d + 0.3), -6, 6, 13, 25, 0, 4, 18.6, 14, 1.0, 12, (0.8, 0.5), pane, lift=0.3)
     # The tower, 76 m, and the turrets.
     x, z = 31, -17
     for w, y0, y1 in ((6.4, 0, 30), (5.9, 30, 50), (5.6, 50, 64)):
@@ -307,7 +308,7 @@ def masonic():
             for s in ((-2.4, 2.4) if y0 < 50 else (0,)):
                 half = 1.1 if y0 < 50 else 2.6
                 for y in ((y0 + 2, y0 + 11.5) if y0 < 50 else (y0 + 1,)):
-                    k.arch(trim, T, s - half - 0.9, s + half + 0.9, y, y + (8 if y0 < 50 else 12), s, half, y + (5.4 if y0 < 50 else 8), y + 1, 0.6, 8, (0.4, 0.3), dark if y0 >= 50 else pane)
+                    laid(k, trim, T, s - half - 0.9, s + half + 0.9, y, y + (8 if y0 < 50 else 12), s, half, y + (5.4 if y0 < 50 else 8), y + 1, 0.6, 8, (0.4, 0.3), dark if y0 >= 50 else pane)
             ledge(k, trim, T, -w - 0.6, w + 0.6, y1 - 0.8, 1, 0.9)
         k.poly(roof, *[(x + a * w, y1, z + b * w) for a, b in ((1, 1), (-1, 1), (-1, -1), (1, -1))])
     for a in (-1, 1):
@@ -326,11 +327,11 @@ def christ_church():
     gable(k, roof, (-17.5, 9, -7, 7), 13.4, 18, brick)
     for e in (-1, 1):
         F = facing(-4.2, e * 9.8, 0, e)
-        rail(k, white, F, -13, 13, 13.4, 1.0, 1.6, -0.2)
+        rail(k, white, F, -13, 13, 13.4, 1.0, d=-0.2, step=1.6)
         for i in range(7):
             k.turned(white, [(0.4, 14.4), (0.55, 15.2), (0.25, 15.8), (0.3, 16.2), (0.05, 17.2)], 6, F(-13 + i * 26 / 6, 0, -0.2))
     F = facing(-17.5, 0, -1, 0)
-    k.arch(white, F, -4, 4, 2, 13, 0, 2.6, 8.6, 2.6, 0.6, 10, (0.6, 0.4), pane)
+    laid(k, white, F, -4, 4, 2, 13, 0, 2.6, 8.6, 2.6, 0.6, 10, (0.6, 0.4), pane)
     for s in (-1.3, 0, 1.3):
         k.box(white, (0.18, 8, 0.15), (s, 2.8, -0.5), F)
     x, w = 13.6, 4.7
@@ -338,10 +339,10 @@ def christ_church():
         T = facing(x + ax * w, az * w, ax, az)
         k.poly(brick, T(-w, 0), T(w, 0), T(w, 27), T(-w, 27))
         for y, h in ((1, 6), (9, 5.4), (17, 5.4)):
-            k.arch(white, T, -1.9, 1.9, y, y + h, 0, 1.1, y + h - 2, y + 0.5, 0.35, 8, (0.35, 0.25), pane)
+            laid(k, white, T, -1.9, 1.9, y, y + h, 0, 1.1, y + h - 2, y + 0.5, 0.35, 8, (0.35, 0.25), pane)
         for y in (7.8, 15.6, 26):
             ledge(k, white, T, -w - 0.3, w + 0.3, y, 0.5, 0.45)
-        rail(k, white, T, -w + 0.2, w - 0.2, 27, 1.1, 1.8, 0)
+        rail(k, white, T, -w + 0.2, w - 0.2, 27, 1.1, d=0, step=1.8)
         S = facing(x + ax * 3.4, az * 3.4, ax, az)
         k.poly(white, S(-3.4, 27), S(3.4, 27), S(3.4, 32), S(-3.4, 32))
         dial(k, S, 0, 29.6, 1.1, 0.05, 0xE4E0D2)
@@ -394,8 +395,8 @@ def first_bank():
     portico(k, trim, F, 7.6, 4.2, 1.4, 11.8, 6, 0.6, 1.8, 7, 3.6, trim)
     for z in (-12.6, -5, 5, 12.6):
         k.box(brick, (1.8, 4.6, 1.4), (-11.4, 14, z))
-    rail(k, trim, F, -14, -8, 15.6, 1.0, 1.6, 0.2)
-    rail(k, trim, F, 8, 14, 15.6, 1.0, 1.6, 0.2)
+    rail(k, trim, F, -14, -8, 15.6, 1.0, d=0.2, step=1.6)
+    rail(k, trim, F, 8, 14, 15.6, 1.0, d=0.2, step=1.6)
     return k.node("first-bank-philadelphia", 5.0, 0.45, 14)
 
 
@@ -578,8 +579,8 @@ def cathedral():
     k.arch(trim, lambda s, y, d=0.0: F(s, y, d + 2.1), -2.6, 2.6, 12, 19, 0, 1.7, 15.4, 12.6, 0.4, 8, (0.35, 0.25), pane)
     for e in (-1, 1):
         for s, y in ((e * 15.6, 4),):
-            k.arch(trim, lambda a, b, d=0.0: F(a, b, d + 0.6), s - 1.8, s + 1.8, y, y + 7, s, 1.2, y + 4.8, y + 0.4, 0.8, 8, (0.35, 0.25), tone("sp_niche", 0x6F4A3C))
-            statue(k, tone("sp_bronze", 0x4F5F5A, 0.6, 0.2), F(s, y + 0.6, 0.6), 3.2, (1, 0))
+            laid(k, trim, lambda a, b, d=0.0: F(a, b, d + 0.6), s - 1.8, s + 1.8, y, y + 7, s, 1.2, y + 4.8, y + 0.4, 0.8, 8, (0.35, 0.25), tone("sp_niche", 0x6F4A3C), lift=0.6)
+            statue(k, tone("sp_bronze", 0x4F5F5A, 0.6, 0.2), F(s, y + 0.6, 0.6), 3.2, math.atan2(0, 1))
     for i in range(8):
         k.box(trim, (24 + i * 0.6, 1.6 * (8 - i) / 9, 0.5), (0, 0, 4.4 + i * 0.5), F)
     # The dome.
@@ -654,7 +655,7 @@ def boathouses():
                     k.box(white if not n % 2 else dark, (0.22, w * 0.42 * (1 - abs(s) / (w / 2)) * 0.92, 0.12), (s, wall, ends), F)
             if d > 0:
                 k.box(white, (w * 0.9, 0.3, 2), (0, wall * 0.72, 1), F)
-                rail(k, white, F, -w * 0.45, w * 0.45, wall * 0.72 + 0.3, 1, 1.4, 1.9)
+                rail(k, white, F, -w * 0.45, w * 0.45, wall * 0.72 + 0.3, 1, d=1.9, step=1.4)
         if kind == 2:
             k.turned(m, [(2.3, 0), (2.3, wall + 3.4), (2.8, wall + 3.7)], 12, (x1 - 2, 0, a + 1.6), angle=25)
             k.turned(slate, [(2.9, wall + 3.6), (0.1, wall + 9)], 12, (x1 - 2, 0, a + 1.6), angle=25)
@@ -677,7 +678,7 @@ def academy():
         for y in (6, 8.4, 11):
             ledge(k, pale, F, -39, 38, y, 0.4, 0.2)
         for i in range(12):
-            k.arch(stone, F, -36 + i * 6, -31 + i * 6, 7, 13, -33.5 + i * 6, 1.6, 10.4, 7.6, 0.4, 8, (0.35, 0.25), tone("af_blind", 0xB08A6A))
+            laid(k, stone, F, -36 + i * 6, -31 + i * 6, 7, 13, -33.5 + i * 6, 1.6, 10.4, 7.6, 0.4, 8, (0.35, 0.25), tone("af_blind", 0xB08A6A))
     F = facing(38, 0, 1, 0)
     # The three parts of its front.
     for s, w, top in ((0, 5.4, 22), (-10.6, 4.8, 17), (10.6, 4.8, 17)):
@@ -700,7 +701,7 @@ def academy():
             k.relief(stone, G, -3.2, 3.2, 11.1, 13.5, 18, 5, lambda a, b: 0.4 + 0.25 * abs(math.sin(a * 2.4) * math.cos(a + b)))
             for q in (-2.4, 0, 2.4):
                 lancet(k, pale, pane, G, q, 3.9, 5.6, 6.6, 0.8, 0.2, 0.2)
-    flagpole(k, (37, 26, 0), 8, (0xB22234, 0xF2F0EA, 0xB22234, 0xF2F0EA, 0x3C3B6E))
+    stars_and_stripes(k, (37, 26, 0), 8)
     return k.node("academy-of-fine-arts", 6.0, 0.45, 12)
 
 
@@ -721,7 +722,7 @@ def carpenters():
                     k.box(green, (1.5, 3, 0.2), (0, 0.3, 0.4), F)
                     k.poly(white, F(-1.6, 4.3, 0.5), F(1.6, 4.3, 0.5), F(0, 5.2, 0.5))
                     continue
-                k.arch(white, F, s - 0.95, s + 0.95, y, y + h + 0.5, s, 0.6, y + h - 0.6, y + 0.1, 0.12, 6, None, pane) if y > 5 else k.box(pane, (1.3, h, 0.1), (s, y, 0), F)
+                laid(k, white, F, s - 0.95, s + 0.95, y, y + h + 0.5, s, 0.6, y + h - 0.6, y + 0.1, 0.12, 6, None, pane) if y > 5 else k.box(pane, (1.3, h, 0.1), (s, y, 0), F)
                 if y < 2:
                     for e in (-1, 1):
                         k.box(green, (0.5, h, 0.12), (s + e * 0.95, y, 0), F)
@@ -747,11 +748,13 @@ def headhouse():
     mass(k, brick, trim, pane, (-7, 7, -41, 41), rows, 5.4, 0.54, 0.7, roof, 2.2, (13, 32, 0.4))
     F = facing(7, 0, 1, 0)
     for s, w in ((0, 9), (-36, 5), (36, 5)):
-        k.box(brick, (2 * w, 36 if s == 0 else 34.6, 1.0), (s, 0, 0.4), F)
+        for e in (-1, 1):
+            k.box(brick, (0.4, 34.6, 0.9), (s + e * (w - 0.2), 0, 0.45), F)
+        k.box(brick, (2 * w, 3.4, 1.0), (s, 32.4 if s == 0 else 31.2, 0.4), F)
         G = lambda a, b, d=0.0, s=s: F(s + a, b, d + 0.9)  # noqa: E731
-        front(k, brick, trim, pane, G, -w, w, rows, 4.6, 0.54, 0.6, (7, 32, 0.45))
+        front(k, brick, trim, pane, G, -w, w, rows, 4.6, 0.54, 0.5, (7, 32, 0.45))
         ledge(k, trim, G, -w - 0.6, w + 0.6, 33, 1.0, 1.0)
-    rail(k, trim, F, -41, 41, 34.6, 1.3, 2.2, 0.4)
+    rail(k, trim, F, -41, 41, 34.6, 1.3, d=0.4, step=2.2)
     for i in range(9):
         k.turned(trim, [(0.5, 35.8), (0.8, 36.8), (0.3, 37.6), (0.05, 39)], 6, F((i - 4) * 10, 0, 0.4))
     return k.node("reading-terminal-headhouse", 6.0, 0.45, 12)
@@ -778,7 +781,7 @@ def waterworks():
             k.pipe(white, [(math.cos(t) * 3, 0.6, z + math.sin(t) * 3), (math.cos(t) * 3, 4.4, z + math.sin(t) * 3)], 0.26, 6)
         k.turned(white, [(3.4, 4.4), (3.5, 5), (3.2, 5.1)], 16, (0, 0, z), angle=25)
         k.turned(roof, [(3.7, 5), (2.6, 6.2), (1, 7), (0.4, 7.2), (0.3, 8), (0.05, 8.6)], 16, (0, 0, z), angle=40)
-    rail(k, white, facing(14.6, 0, 1, 0), -47, 47, 0.6, 1.1, 1.7, 0)
+    rail(k, white, facing(14.6, 0, 1, 0), -47, 47, 0.6, 1.1, d=0, step=1.7)
     return k.node("fairmount-water-works", 5.0, 0.45, 12)
 
 
