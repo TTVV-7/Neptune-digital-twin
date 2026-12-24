@@ -1,3 +1,4 @@
+import { planted } from './city-plants.js';
 import { REGIONS, regionAt } from './regions.js';
 import { AMERICAN_LOOKS } from './looks-america.js';
 import { NORTHERN_LOOKS } from './looks-north.js';
@@ -23,14 +24,16 @@ export const LOOKS = {
 		forests: [ [ 49.2935, - 123.1615, 49.3165, - 123.1180 ] ],	// Stanley Park
 		gap: 14,
 		under: 0.4,
+		bushes: [ [ 'shrub', 0.65 ], [ 'azalea', 0.35 ] ],
 	},
 	// Los Angeles and the coast south: fan palms along the streets and the beach, jacarandas,
 	// broad shade trees in the parks, and far fewer trees to a park than a rain forest's edge has.
 	'southern-california': {
 		name: 'Southern California',
-		street: [ [ 'palm', 0.5 ], [ 'jacaranda', 0.18 ], [ 'maple', 0.32 ] ],
-		park: [ [ 'palm', 0.3 ], [ 'maple', 0.33 ], [ 'oak', 0.15 ], [ 'jacaranda', 0.22 ] ],
-		forest: [ [ 'oak', 0.4 ], [ 'maple', 0.3 ], [ 'palm', 0.3 ] ],
+		street: [ [ 'palm', 0.5 ], [ 'jacaranda', 0.18 ], [ 'ficus', 0.18 ], [ 'magnolia', 0.06 ], [ 'myrtle', 0.08 ] ],
+		park: [ [ 'palm', 0.26 ], [ 'gum', 0.2 ], [ 'oak', 0.2 ], [ 'jacaranda', 0.18 ], [ 'fig', 0.16 ] ],
+		forest: [ [ 'oak', 0.55 ], [ 'gum', 0.35 ], [ 'palm', 0.1 ] ],
+		bushes: [ [ 'shrub', 0.35 ], [ 'bougainvillea', 0.3 ], [ 'agave', 0.15 ], [ 'oleander', 0.2 ] ],
 		each: { park: 380, forest: 200 },
 		forests: [],
 		gap: 17,
@@ -49,18 +52,20 @@ export const lookOf = spec => spec?.lookMade ?? LOOKS[ spec?.look ] ?? LOOKS[ 'p
 // Rough climate bands, not a survey: the rain coast of north-west America as Vancouver; the far
 // north and the high mountains conifers with a few birches; the middle latitudes a mixed wood,
 // more conifers the higher; a place of mostly bare ground a desert town; the dry subtropics as Los Angeles; the tropics broadleaves and palms.
+// (Then with each city's own kinds of trees and flowers, city-plants.js.)
 export function placeLook( lat, lon, raised = 0, dry = 0 ) {
 
+	const wonder = wonderAt( lat, lon );
+	if ( wonder ) return wonderLook( wonder );
 	// (A region's beaches in their own colour, where they aren't golden: regions.js's `sand`.)
-	const look = lookThere( lat, lon, raised, dry ), sand = REGIONS[ regionAt( lat, lon ) ]?.sand;
+	const look = planted( regionLook( lat, lon, raised, dry ), lat, lon ), sand = REGIONS[ regionAt( lat, lon ) ]?.sand;
 	return sand ? { ...look, ground: { ...look.ground, sand } } : look;
 
 }
 
-function lookThere( lat, lon, raised, dry ) {
+function regionLook( lat, lon, raised, dry ) {
 
-	const far = Math.abs( lat ), wonder = wonderAt( lat, lon );
-	if ( wonder ) return wonderLook( wonder );
+	const far = Math.abs( lat );
 	// Dubai: date palms in rows down the big roads and round every hotel, neem and ficus in the back streets, lawns kept green in the sand.
 	if ( regionAt( lat, lon ) === 'dubai' ) return {
 		name: 'Dubai',
