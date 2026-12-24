@@ -17,7 +17,7 @@ import * as SPACE from './land-cover.js';
 import { STREETS_CREDIT, THINGS, TREES, cityStreets } from './street-records.js';
 import { sectionFor, surfaceOf } from './street-section.js';
 import { cutLedges, offsetOf, viewsOf, wonderAt, wonderHeights, wonderStart } from './wonders.js';
-import { european, indian, lookOf, ownCity, pullIn, REGIONS, regionAt, setbacks, elevatedAt } from './regions.js';
+import { eastern, european, indian, lookOf, ownCity, pullIn, REGIONS, regionAt, setbacks, elevatedAt } from './regions.js';
 import { frontStyles } from './front-walls.js';
 import { GLASSES } from './walls-names.js';
 import { KERBS } from './new-york-plan.js';
@@ -2758,7 +2758,7 @@ export async function buildPlace( { lat, lon, half: asked, name = 'Somewhere', d
 		if ( type !== 1 ) continue;
 		const kind = { street_lamp: 'lamp', traffic_signals: 'signal', bus_stop: 'stop', bench: 'bench', picnic_table: 'bench', fire_hydrant: 'hydrant' }[ p.class ];
 		// (Nobody's put a red hydrant on an Indian street, whatever the map says of its fire mains.)
-		if ( kind && ! ( kind === 'hydrant' && indian( region ) ) ) put( kind, at );
+		if ( kind && ! ( kind === 'hydrant' && ( indian( region ) || eastern( region ) ) ) ) put( kind, at );
 
 	}
 

@@ -55,6 +55,13 @@ const INDIAN = {
 	accents: [ '#2f7a8a', '#a8433a', '#d99a3a', '#3f7a55', '#5a3a62', '#e6dfd0', '#7a4a32', '#345a8a' ], roof: {}, typical: 10, dusty: true, signs: true, inTown: true, sheet: 'india-signs', also: [ 'india_trim', 'haveli' ], fronts: [ 'india_flats', 'haveli' ],
 };
 
+// What Shanghai's, Beijing's, Bangkok's and Cairo's streets have in common, and each one's colours (fronts-east.js builds their fronts out).
+const CHINESE = {
+	accents: [ '#7a2f2a', '#2f5a4a', '#8a5a2a', '#c9cdcd', '#33475a', '#b3231c', '#5a5f62', '#e6e1d4' ], signs: true, inTown: true, sheet: 'china-signs', also: [ 'east_trim' ],
+	paint: { china_flats: [ '#e9e3d6', '#dcd2bf', '#e6d0b4', '#d9b79c', '#cfd3cf', '#e3c9b6', '#c9b8a2', '#efe9dc', '#d2a98f', '#bfc6c4', '#e8dcc0' ], lilong: [ '#8d8f8e', '#9a9a96', '#7f8385', '#a39d92', '#8a7f78', '#a4644e', '#96624f' ], hutong: [ '#8f9190', '#999b99', '#84888a', '#a09f9a', '#8b8d8a' ],
+		slabs: [ '#e3dccd', '#d9cbb4', '#e6d3bb', '#d5d8d6', '#cfb9a2', '#efe8db', '#d8b9a0' ], point_tower: [ '#e6e0d4', '#d9d3c6', '#cfc4b4', '#dcd9d2' ], portland: [ '#d9cfbc', '#c9bfab', '#e0d6c3', '#beb4a2' ], deco: [ '#c9a27e', '#b98a6c', '#d6c7ab', '#a8715a', '#cdbfa6', '#8f6552' ], heritage_stone: [ '#cfc5b1', '#bdb29d', '#d9cfba' ], '*': [ '#e3ddd0', '#d6d0c4', '#cfd2d0', '#dcc9b2' ] },
+};
+
 export const REGIONS = {
 	// Manhattan, Brooklyn and downtowns of the same age: masonry with cornices and setbacks, some glass.
 	nyc: {
@@ -281,6 +288,32 @@ export const REGIONS = {
 		offices: [ 'glass_blue', 'glass_banded', 'concrete_office', 'concrete_office' ], towers: [ 'concrete_office', 'slabs', 'glass_banded', 'india_flats' ], mid: [ 'india_flats', 'concrete_office', 'india_flats' ], low: [ 'india_flats' ], shop: [ 'india_flats' ], house: [ 'india_flats' ], brick: [ 'rough_brick' ], stone: [ 'haveli' ], glass: [ 'glass_blue', 'glass_banded' ],
 		...INDIAN, typical: 11, even: 80, lows: 0.25, pools: 6000, also: [ 'india_trim', 'haveli', 'cp_white' ], fronts: [ 'india_flats', 'haveli', 'cp_white' ],
 	},
+	// Shanghai: a mile of banks along the river, lane houses of grey and red brick behind them, flats of six floors with every balcony glazed in, towers
+	// over all of it, and glass across the water. What stands where: scripts/shanghai/hoods.mjs.
+	shanghai: {
+		offices: [ 'glass_fins', 'glass_blue', 'piers_glass', 'glass_banded', 'glass_fins' ], towers: [ 'slabs', 'point_tower', 'china_flats', 'slabs', 'point_tower' ], mid: [ 'china_flats', 'slabs', 'china_flats' ], low: [ 'china_flats', 'china_flats', 'lilong' ], shop: [ 'china_flats', 'lilong' ], house: [ 'lilong' ], brick: [ 'lilong' ], stone: [ 'portland' ], glass: [ 'glass_fins', 'glass_blue', 'piers_glass' ],
+		...CHINESE, roof: { house: [ 10, 'gabled', 0.6, [ '#8a4a38', '#7e4a3c', '#6a6664', '#94553f' ] ], low: [ 5, 'skirt', 0.4, [ '#8a4a38', '#6a6664', '#7a5a4c' ] ] }, bank: 3.6, even: 140, lows: 0.2, typical: 14, broad: 1.2, also: [ 'east_trim', 'portland', 'deco', 'heritage_stone', 'hutong' ], fronts: [ 'china_flats', 'lilong', 'hutong' ],
+	},
+	// Beijing: courtyard houses of grey brick under grey tiles, lane after lane, inside the old walls; flats of six floors, then slabs, in every ring round them.
+	// What stands where: scripts/beijing/hoods.mjs.
+	beijing: {
+		offices: [ 'glass_blue', 'glass_banded', 'glass_fins', 'concrete_office' ], towers: [ 'slabs', 'slabs', 'china_flats', 'point_tower' ], mid: [ 'china_flats', 'slabs' ], low: [ 'china_flats' ], shop: [ 'china_flats' ], house: [ 'hutong' ], brick: [ 'hutong' ], stone: [ 'heritage_stone' ], glass: [ 'glass_blue', 'glass_banded', 'glass_fins' ],
+		...CHINESE, roof: { house: [ 10, 'gabled', 0.62, [ '#66696a', '#5c5f61', '#707372', '#61605c' ] ] }, even: 140, lows: 0.25, typical: 15, broad: 1.15, also: [ 'east_trim', 'heritage_stone' ], fronts: [ 'china_flats', 'hutong' ],
+	},
+	// Bangkok: painted shophouses four and five floors high along every road, a crowd of signs over them, low houses down the lanes behind and towers standing
+	// here and there in all of it. What stands where: scripts/bangkok/hoods.mjs.
+	bangkok: {
+		offices: [ 'glass_blue', 'glass_fins', 'glass_banded', 'glass_teal' ], towers: [ 'tower_white', 'balcony_tower', 'slabs', 'point_tower' ], mid: [ 'thai_shop', 'slabs', 'tower_white' ], low: [ 'thai_shop' ], shop: [ 'thai_shop' ], house: [ 'thai_shop', 'thai_shop', 'pale' ], brick: [ 'thai_shop' ], stone: [ 'pale' ], glass: [ 'glass_blue', 'glass_fins', 'glass_teal' ],
+		paint: { thai_shop: [ '#e8e2d3', '#d9d2c0', '#efe2bd', '#c9d8d6', '#e6c9b0', '#dcdcd4', '#e9d49a', '#b9cfc0', '#e3bfb4', '#cfc6b6', '#f1ede2', '#c4cfd9', '#d6b98f' ], '*': [ '#efeadf', '#e3ddd0', '#dfe3e2', '#ecdcc0' ] }, accents: [ '#2f6a8a', '#a83a34', '#3f7a5a', '#8f9598', '#d99a35', '#e9e4d6', '#5a4a3a', '#2a5a4a' ],
+		roof: { house: [ 8, 'hipped', 0.5, [ ...TIN, '#9a5a40', '#a4664a', '#7a8a8c' ] ] }, signs: true, inTown: true, rows: true, sheet: 'thai-signs', bank: 1.8, even: 160, lows: 0.2, typical: 13, also: [ 'east_trim' ], fronts: [ 'thai_shop' ],
+	},
+	// Cairo: flats of dusty paint and bare red brick as far as the desert, the khedives' cream stone downtown, the old city's striped mosques and wooden bays, the
+	// Nile through the middle. What stands where: scripts/cairo/hoods.mjs.
+	cairo: {
+		offices: [ 'concrete_office', 'glass_banded', 'glass_blue' ], towers: [ 'cairo_flats', 'concrete_office', 'slabs' ], mid: [ 'cairo_flats', 'cairo_flats', 'cairo_brick' ], low: [ 'cairo_flats', 'cairo_brick', 'cairo_brick' ], shop: [ 'cairo_flats', 'cairo_brick' ], house: [ 'cairo_brick', 'cairo_flats' ], brick: [ 'cairo_brick' ], stone: [ 'cairo_old' ], glass: [ 'glass_blue', 'glass_banded' ],
+		paint: { cairo_flats: [ '#d9c7a4', '#cdb893', '#e2d3b5', '#c4b190', '#d6bfa0', '#bfa98a', '#e6dac0', '#c9a988', '#b8ab98', '#dccba8' ], cairo_brick: [ '#c9b8a0', '#bfa890', '#d3bfa6' ], khedivial: [ '#dccdac', '#cfbe9c', '#e4d8bd', '#c4b393', '#d6c09a', '#b9aa8f' ], cairo_old: [ '#d9c091', '#cdb283', '#e2cda3', '#c4a878' ], '*': [ '#d9c9a9', '#cbb896', '#e0d2b6', '#bfae92' ] },
+		accents: [ '#4a6a52', '#7a4a32', '#4a6a7a', '#8a6a44', '#5a4a3c', '#8a8a7c', '#d9ccb0', '#6a3a30' ], roof: {}, dusty: true, signs: true, inTown: true, sheet: 'cairo-signs', bank: 4, even: 120, lows: 0.25, typical: 17, broad: 1.2, also: [ 'east_trim', 'khedivial', 'cairo_old', 'deco' ], fronts: [ 'cairo_flats', 'cairo_brick', 'khedivial', 'cairo_old' ],
+	},
 	// Thailand to the Philippines, Singapore, Indonesia: shophouses, slab flats, tiled and tin roofs.
 	tropics: {
 		offices: GLASS, towers: [ 'slabs', 'tower_white', 'glass_fins', 'balcony_tower' ], mid: [ 'slabs', 'pale', 'tower_white', 'concrete_office' ], low: [ 'shophouse', 'shophouse', 'pale', 'shophouse', 'stucco_apartments' ], shop: [ 'shophouse', 'shophouse', 'japan_office' ], house: [ 'pale', 'shophouse', 'house_stucco' ], brick: [ 'rough_brick' ], stone: [ 'pale' ], glass: GLASS,
@@ -482,6 +515,11 @@ const CITIES = [
 	// (Mumbai's island, up to Bandra and the airport; Delhi inside its ring roads, and out to Akshardham and the Qutub Minar.)
 	[ 'mumbai', [ [ 18.98, 72.835, 14 ] ] ],
 	[ 'delhi', [ [ 28.615, 77.22, 15 ] ] ],
+	// (Shanghai inside its outer ring; Beijing out to the Fifth; Bangkok and Thonburi; Cairo and Giza's streets, short of the pyramids.)
+	[ 'shanghai', [ [ 31.225, 121.475, 15 ] ] ],
+	[ 'beijing', [ [ 39.92, 116.4, 16 ] ] ],
+	[ 'bangkok', [ [ 13.75, 100.52, 15 ] ] ],
+	[ 'cairo', [ [ 30.05, 31.25, 12 ] ] ],
 ];
 
 // Boxes of [ south, north, west, east ], the first that holds the spot; `under` a line drawn between
@@ -697,6 +735,8 @@ const EUROPE = /^(paris|france|london|britain|northsea|central|alps|nordic|east|
 // Where nobody drives: no traffic, nothing parked, no meters or bollards.
 export const carless = region => !! REGIONS[ region ]?.carless;
 /** One of India's: the country's own look, or one of its cities'. */
+/** Shanghai, Beijing, Bangkok and Cairo: what they share is in fronts-east.js, east-kit.js and fleet-east.js. */
+export const eastern = region => region === 'shanghai' || region === 'beijing' || region === 'bangkok' || region === 'cairo';
 export const indian = region => region === 'india' || region === 'mumbai' || region === 'delhi';
 /** Hong Kong, Singapore, Seoul and Dubai: kerbs, taxis and signs of their own (asia-kit.js, fleet-asia.js, asia-signs.js). */
 export const asian = region => region === 'hongkong' || region === 'singapore' || region === 'seoul' || region === 'dubai';
