@@ -50,6 +50,8 @@ export const ICON_PLACES = [
 	{ id: 'parachute-jump', lat: 40.572978, lon: - 73.984396, far: 170, reach: 12, heading: 7, size: [ 28, 28 ], clear: [ - 6, - 6, 6, 6 ] },
 	// New York (models: scripts/blender/new-york.py).
 	{ id: 'the-met', lat: 40.779104, lon: - 73.962662, far: 170, reach: 60, heading: 118.9, size: [ 30, 305 ], clear: [ 0, 0, 0, 0 ], yard: [ - 1, - 153, 23, 153 ], stand: [ 36, - 62, 0, 6 ], flat: true },
+	{ id: 'glass-cube', lat: 40.763842, lon: - 73.972965, far: 90, reach: 12, heading: 29.3, size: [ 16, 16 ], clear: [ - 6, - 6, 6, 6 ], yard: [ - 24, - 14, 24, 14 ], flat: true, pits: [ [ - 3.6, - 3.6, 3.6, 3.6, 6 ] ], stand: [ 40, - 27, 0, 0 ], open: 12 },
+	{ id: 'harlem-theater', lat: 40.809895, lon: - 73.950136, far: 80, reach: 12, heading: 211.6, size: [ 10, 16 ], clear: [ 0, 0, 0, 0 ], bare: [ - 2, - 8, 8, 8 ], stand: [ 14, - 42, 0, 0 ], open: 12 },
 	{ id: 'plaza-hotel', lat: 40.76446, lon: - 73.974415, far: 260, reach: 48, heading: 28.5, size: [ 66, 90 ], clear: [ 0, 0, 0, 0 ], bare: [ - 35, - 46, 35, 46 ], stand: [ 39, 104, 0, 28 ], open: 10 },
 	{ id: 'st-bartholomews-church', lat: 40.757257, lon: - 73.972968, far: 180, reach: 50, heading: 29.3, size: [ 62, 64 ], clear: [ - 18, - 30, 14, 12 ], stand: [ - 40, - 62, - 2, - 34 ], open: 8 },
 	{ id: 'bryant-fountain', lat: 40.753597, lon: - 73.983233, far: 110, reach: 60, heading: 29, size: [ 60, 40 ], clear: [ 0, 0, 0, 0 ], yard: [ - 7, - 94, 13, - 76 ], flat: [ - 36, - 112, 40, 16 ], stand: [ 3, - 128, 3, - 84 ], open: 7, ride: [ 'carousel', 5, - 41.5, - 39, 0.46 ] },

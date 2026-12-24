@@ -33,6 +33,8 @@ from new_york_squares import carnegie_hall, court_house, firehouse, kosciuszko_b
 from new_york_streets import bedford_corner  # noqa: E402
 from new_york_harbor import pier_17, whitehall_terminal  # noqa: E402
 from new_york_ruin import smallpox_hospital  # noqa: E402
+from new_york_glass import glass_cube  # noqa: E402
+from new_york_harlem import harlem_theater  # noqa: E402
 from new_york_neon import music_hall, music_hall_tree  # noqa: E402
 from new_york_season import channel_gardens, rockefeller_tree  # noqa: E402
 from new_york_round import chevron_house, cloisters, ellis_island  # noqa: E402
@@ -662,7 +664,7 @@ def plates(k, m, land, at, r, cell=7.5):
                 k.poly(m, *[at(lon, lat, r) for lon, lat in piece])
 
 
-BUILD = {f.__name__.replace("_", "-"): f for f in (plaza_hotel, st_bartholomews_church, bryant_fountain, bryant_rink, bryant_tree, wollman_rink, wollman_ice, woolworth, municipal_building, maine_monument, custom_house, chrysler, empire_state, music_hall, music_hall_tree, channel_gardens, flatiron, fifth_avenue_clock, jefferson_market, brooklyn_tower, columbus_circle, washington_square_fountain, bethesda_fountain, pulitzer_fountain, sherman_monument, george_washington, charging_bull, atlas, rockefeller_rink, rockefeller_tree, the_met, unisphere, yankee_stadium, citi_field, guggenheim, lincoln_center, grand_army_arch, saint_john, low_library, grants_tomb, natural_history, intrepid, vessel, the_shed, oculus, world_trade_memorial, brooklyn_arena, brooklyn_museum, red_lighthouse, little_island,
+BUILD = {f.__name__.replace("_", "-"): f for f in (glass_cube, harlem_theater, plaza_hotel, st_bartholomews_church, bryant_fountain, bryant_rink, bryant_tree, wollman_rink, wollman_ice, woolworth, municipal_building, maine_monument, custom_house, chrysler, empire_state, music_hall, music_hall_tree, channel_gardens, flatiron, fifth_avenue_clock, jefferson_market, brooklyn_tower, columbus_circle, washington_square_fountain, bethesda_fountain, pulitzer_fountain, sherman_monument, george_washington, charging_bull, atlas, rockefeller_rink, rockefeller_tree, the_met, unisphere, yankee_stadium, citi_field, guggenheim, lincoln_center, grand_army_arch, saint_john, low_library, grants_tomb, natural_history, intrepid, vessel, the_shed, oculus, world_trade_memorial, brooklyn_arena, brooklyn_museum, red_lighthouse, little_island,
                                                              met_life_tower, post_office, carnegie_hall, firehouse, bedford_corner, whitehall_terminal, pier_17, smallpox_hospital, court_house, kosciuszko_bridge, helmsley, tram_station, tram_station_uptown, carousel_house, flight_center, belvedere, state_pavilion, pavilion_towers, tennis_stadium, hell_gate, chevron_house, ellis_island, cloisters, haupt_conservatory, sugar_refinery, greenwood_gate,
                                                              brooklyn_borough_hall, castle_clinton, grace_church, high_bridge_tower, long_island_gantries, prospect_park_boathouse, seaport_ships, soldiers_sailors_monument, ny_public_library, grand_central, st_patricks, trinity_church, stock_exchange, federal_hall, washington_square_arch, new_york_city_hall)}
 
