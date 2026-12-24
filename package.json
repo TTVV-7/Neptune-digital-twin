@@ -209,6 +209,8 @@
     "test:city-uncover": "node --test scripts/test-city-uncover.mjs",
     "test:city-sights": "node --test scripts/test-city-sights.mjs",
     "test:city-sights-ui": "node --test scripts/test-city-sights-ui.mjs",
+    "test:city-trips": "node --test scripts/test-city-trips.mjs",
+    "test:city-trips-ui": "node --test scripts/test-city-trips-ui.mjs",
     "test:city-uncover-ui": "node --test scripts/test-city-uncover-ui.mjs",
     "test:city-wildlife": "node --test scripts/test-city-wildlife.mjs",
     "test:city-drive-ui": "node --test scripts/test-city-drive-ui.mjs",

@@ -200,7 +200,7 @@ export function createOutskirts( { data, scene, look = null, shared = {}, shadow
 			await arrivals?.ready( group, still( tile ) );
 			if ( gone || tile.dropped ) { scene.remove( group ); group.traverse( o => o.geometry?.dispose() ); return; }
 			// (Driven on from here: what's planted comes up along the streets a moment later.)
-			Object.assign( tile, { state: 'ready', group, airport: city.airport ?? null, roads: city.roads, roadsNear, footprints: built.footprints, bytes: weightOf( group ), colliders: built.colliders, heightAt: built.heightAt, under: built.under, ground: city.ground, counts: { buildings: city.buildings.length, roads: city.roads.length }, since: performance.now() } );
+			Object.assign( tile, { state: 'ready', group, airport: city.airport ?? null, roads: city.roads, lanes: city.lanes ?? null, names: city.names ?? city.street?.names ?? null, roadsNear, footprints: built.footprints, bytes: weightOf( group ), colliders: built.colliders, heightAt: built.heightAt, under: built.under, ground: city.ground, counts: { buildings: city.buildings.length, roads: city.roads.length }, since: performance.now() } );
 			known.set( tile.key, tile.bytes );
 			list();
 			const kit = dress?.();
