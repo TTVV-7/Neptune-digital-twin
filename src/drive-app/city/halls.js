@@ -58,7 +58,7 @@ float squareChord( vec2 a, vec2 v, vec2 lo, vec2 hi, float s0, float s1 ) {
 	return max( min( min( far.x, far.y ), s1 ) - max( max( near.x, near.y ), s0 ), 0.0 );
 }
 // Where a line leaves the box it's in.
-float boxOut( vec3 p, vec3 r, vec3 lo, vec3 hi ) { vec3 t = max( ( lo - p ) / r, ( hi - p ) / r ); return min( t.x, min( t.y, t.z ) ); }
+float boxOut( vec3 p, vec3 r, vec3 lo, vec3 hi ) { vec3 t = max( ( lo - p ) / r, ( hi - p ) / r ); return max( min( t.x, min( t.y, t.z ) ), 0.0 ); }
 `;
 
 /*
@@ -320,7 +320,7 @@ void main() {
 			vec3 m = n;
 			if ( kind == 2.0 ) { vec2 q = floor( vAt.xz / tile ); m = normalize( m + vec3( hallChance( q ) - 0.5, 0.0, hallChance( q + 31.0 ) - 0.5 ) * 0.012 ); }
 			vec3 r = reflect( look, m );
-			float away = pow( 1.0 - max( - dot( look, m ), 0.0 ), 4.0 );
+			float away = pow( 1.0 - clamp( - dot( look, m ), 0.0, 1.0 ), 4.0 );
 			if ( kind == 3.0 ) c = c * 0.45 + colour * ( hallMirror( vAt, r ) * 1.15 + hallLight( vAt, r ) * 0.35 ) * mix( open, 1.0, 0.3 );
 			else if ( kind == 2.0 || abs( n.y ) < 0.3 ) c += hallMirror( vAt, r ) * ( kind == 2.0 ? 0.075 + 0.62 * away : 0.03 + 0.25 * away ) * mix( open, 1.0, 0.4 );
 		}
@@ -328,7 +328,9 @@ void main() {
 	// The dust in the sun's shafts.
 	vec3 light = daySun();
 	if ( light.r > 0.02 ) c += light * hallShafts( vEye, look, far ) * 0.018 * ( 0.75 + 0.9 * pow( max( dot( look, vSun ), 0.0 ), 5.0 ) );
-	gl_FragColor = vec4( c, 1.0 );
+	// (One point that's no number, or as good as endless, and the glow round bright things spreads it over half the screen as a black square.)
+	if ( ! ( c.r + c.g + c.b < 200.0 ) ) c = paint;
+	gl_FragColor = vec4( clamp( c, 0.0, 16.0 ), 1.0 );
 	#include <tonemapping_fragment>
 	#include <colorspace_fragment>
 }
@@ -378,7 +380,7 @@ export const halls = { ride: 0, eye: 0, id: null };
 export function openHall( model, id ) { standing.add( { model, id, seen: false, age: 0 } ); }
 
 const here = new Vector3(), share = into => into < 0 ? 0 : MathUtils.smoothstep( into, 1, 14 );
-// Nobody expects to be let in: said once a hall, on the way past one of its open doors.
+// Nobody expects to be let in: said once a hall, on the way past one of its open doors (and under way: a drive can start by one, behind the loading game).
 const told = new Set(), CALL = 'Doors open: drive in!', CALL_AT = 38;
 /** Every frame, once the ride and the camera are where they'll be drawn. ride: { east, north, y, heading (degrees), length, width }, or null when nobody's here. Gives what to tell the driver, when there's something. */
 export function updateHalls( dt, { scene, camera, ride = null } ) {
@@ -404,7 +406,7 @@ export function updateHalls( dt, { scene, camera, ride = null } ) {
 		const into = insideOf( id, here.x, here.y - level, here.z );
 		halls.ride = Math.max( halls.ride, share( into ) );
 		if ( into >= 0 ) told.add( id );
-		else if ( ! told.has( id ) && Math.abs( here.y - level - ( INSIDE[ id ].street ?? 0 ) ) < 4 && INSIDE[ id ].doors.some( ( [ x, z ] ) => Math.hypot( here.x - x, here.z - z ) < CALL_AT ) ) { told.add( id ); call = CALL; }
+		else if ( ! told.has( id ) && Math.abs( ride.speed ?? 9 ) > 2 && Math.abs( here.y - level - ( INSIDE[ id ].street ?? 0 ) ) < 4 && INSIDE[ id ].doors.some( ( [ x, z ] ) => Math.hypot( here.x - x, here.z - z ) < CALL_AT ) ) { told.add( id ); call = CALL; }
 
 	}
 

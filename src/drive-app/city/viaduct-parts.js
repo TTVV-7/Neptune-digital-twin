@@ -37,6 +37,8 @@ export function viaduct( v, { at, half } ) {
 
 	};
 	// Across its way, facing along it.
+	// How high the way through its last stone is: enough for the camera behind a car as well.
+	const wayTop = ( a, b ) => Math.min( Math.max( ground( a, 0 ), ground( b, 0 ) ) + 6.4, Math.min( road( a ), road( b ) ) - 0.8 );
 	const across = ( d, out, top, from = - FACE, to = FACE, foot = Math.min( ground( d, - FACE ), ground( d, FACE ) ) - 0.5 ) => {
 
 		const n = Math.max( 1, Math.round( ( to - from ) / 1.56 ) ), rows = Math.max( 1, Math.round( ( top - foot ) / 0.72 ) );
@@ -78,8 +80,7 @@ export function viaduct( v, { at, half } ) {
 		const { through } = v;
 		if ( through && i === solid.length - 1 ) {
 
-			// (High enough for the camera behind a car as well.)
-			const over = Math.min( Math.max( ground( a, 0 ), ground( b, 0 ) ) + 6.4, Math.min( road( a ), road( b ) ) - 0.8 );
+			const over = wayTop( a, b );
 			for ( const [ d, out ] of [ [ a, - 1 ], [ b, 1 ] ] ) {
 
 				across( d, out, road( d ) - 0.2, - FACE, through[ 0 ] );
@@ -139,9 +140,24 @@ export function viaduct( v, { at, half } ) {
 		for ( let k = 0; k < n; k ++ ) {
 
 			const d0 = d( k ), d1 = d( k + 1 ), y0 = curve( d0 ), y1 = curve( d1 ), h0 = road( d0 ), h1 = road( d1 );
-			p.quad( [ d0, y0, - FACE ], [ d1, y1, - FACE ], [ d1, y1, FACE ], [ d0, y0, FACE ], [ 0, - 1, 0 ], SHADE );
-			// (A girder under it every so often, across.)
-			if ( k ) p.box( d0 - 0.09, d0 + 0.09, y0 - 0.22, y0 + 0.1, - FACE + 0.1, FACE - 0.1, STEEL );
+			const under = ( s0, s1, z0 = y0, z1 = y1 ) => {
+
+				p.quad( [ d0, z0, s0 ], [ d1, z1, s0 ], [ d1, z1, s1 ], [ d0, z0, s1 ], [ 0, - 1, 0 ], SHADE );
+				// (A girder under it every so often, across.)
+				if ( k ) p.box( d0 - 0.09, d0 + 0.09, z0 - 0.22, z0 + 0.1, Math.max( s0, - FACE + 0.1 ), Math.min( s1, FACE - 0.1 ), STEEL );
+
+			};
+			// (Where it comes down before the way in to the terminal, it's kept up over that.)
+			const top = v.through && i === v.arches.length - 1 ? wayTop( b, b ) + 0.25 : - Infinity;
+			if ( Math.min( y0, y1 ) >= top ) under( - FACE, FACE );
+			else {
+
+				const [ s0, s1 ] = v.through, z0 = Math.max( y0, top ), z1 = Math.max( y1, top );
+				under( - FACE, s0 ); under( s0, s1, z0, z1 ); under( s1, FACE );
+				for ( const [ s, n ] of [ [ s0, 1 ], [ s1, - 1 ] ] ) p.quad( [ d0, y0, s ], [ d1, y1, s ], [ d1, z1, s ], [ d0, z0, s ], [ 0, 0, n ], SHADE );
+
+			}
+
 			for ( const e of [ - 1, 1 ] ) {
 
 				const f = e * FACE, o = e * ( FACE + 0.16 );

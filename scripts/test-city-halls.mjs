@@ -61,9 +61,10 @@ describe( 'Halls to drive into', () => {
 			const scene = new Scene(), camera = new PerspectiveCamera(), model = new Group();
 			scene.add( model );
 			openHall( model, id );
-			const past = ( dx, dy ) => updateHalls( 0.016, { scene, camera, ride: { east: - ( x + dx ), north: z, y: hallLevel( id ) + up + dy, heading: 0 } } );
+			const past = ( dx, dy, speed = 8 ) => updateHalls( 0.016, { scene, camera, ride: { east: - ( x + dx ), north: z, y: hallLevel( id ) + up + dy, heading: 0, speed } } );
 			assert.equal( past( Math.sign( x ) * 40, 0 ), null, `${ id }: too far off` );
 			assert.equal( past( 0, 8 ), null, `${ id }: from the road over it` );
+			assert.equal( past( 0, 0, 0 ), null, `${ id }: not under way yet` );
 			assert.match( past( 0, 0 ), /drive in/, id );
 			assert.equal( past( 0, 0 ), null, `${ id }: said already` );
 			scene.remove( model );
