@@ -10,7 +10,7 @@ export const SOUTHEAST_PLACES = [
 	{ id: 'menara-tabung-haji', lat: 3.158307, lon: 101.719851, far: 180, reach: 32, heading: 60.5, size: [ 56, 56 ], clear: [ - 30, - 30, 30, 30 ], flat: true, stand: [ 198, 153 ], open: 16 },
 	{ id: 'menara-dayabumi', lat: 3.144488, lon: 101.694149, far: 220, reach: 90, heading: 100.25, size: [ 116, 172 ], clear: [ - 34, - 82, 60, 90 ], flat: true, stand: [ 228, 158, 13, 4 ], open: 16 },
 	{ id: 'sultan-abdul-samad-building', lat: 3.148224, lon: 101.694654, far: 120, reach: 80, heading: 101.75, size: [ 91, 226 ], clear: [ - 46, - 114, 46, 114 ], flat: true, stand: [ - 165, - 127 ], open: 16 },
-	{ id: 'merdeka-square-flagpole', lat: 3.14778, lon: 101.6936, far: 90, reach: 8, heading: 101.75, size: [ 11, 11 ], clear: [ - 7, - 7, 7, 7 ], flat: true, stand: [ 81, - 33 ], open: 16 },
+	{ id: 'merdeka-square-flagpole', lat: 3.14778, lon: 101.6936, far: 90, reach: 8, heading: 101.75, size: [ 11, 11 ], clear: [ - 7, - 7, 7, 7 ], flat: true, stand: [ 41, - 131 ], open: 16 },
 	{ id: 'masjid-jamek', lat: 3.148882, lon: 101.695702, far: 90, reach: 34, heading: 106.75, size: [ 74, 44 ], clear: [ - 20, - 24, 40, 24 ], flat: true, stand: [ 66, 22, 11, 0 ], open: 16 },
 	{ id: 'kl-railway-station', lat: 3.139513, lon: 101.69368, far: 110, reach: 90, heading: 107.5, size: [ 118, 186 ], clear: [ - 60, - 94, 28, 94 ], flat: true, stand: [ - 189, - 66, - 18, 0 ], open: 16 },
 	{ id: 'ktm-headquarters', lat: 3.140157, lon: 101.69267, far: 90, reach: 60, heading: 106.75, size: [ 67, 134 ], clear: [ - 34, - 68, 34, 68 ], flat: true, stand: [ 170, - 68 ], open: 16 },
