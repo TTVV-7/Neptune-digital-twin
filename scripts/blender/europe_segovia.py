@@ -12,7 +12,7 @@ from europe_flanders import crocket, ogive, wall  # noqa: E402
 from europe_geneva import Geneva  # noqa: E402
 from lib import export, mat, reset  # noqa: E402
 from london import ledge  # noqa: E402
-from mason import TAU, mix  # noqa: E402
+from mason import TAU, Frame, mix  # noqa: E402
 from paris import disc, facing, statue  # noqa: E402
 
 
@@ -120,6 +120,43 @@ def azoguejo():
         b.ring("gran3", G, 0, 0.55, 20.0, 0.3, 0.05, 0.3, 8, 18.0)
         statue(k, m["bronze"], G(0, 18.0, 0.3), 1.8, None, pose="robe")
     return b.node("acueducto-segovia", 10.0)
+
+
+
+def este():
+    # The rest of it, 640 m on up the hill, two rows of arches and then one, until the ground has all but caught up with the water. x to the east, z to the south; 0 is the ground at its second bend.
+    b = Castile()
+    k, m = b.k, b.m
+    P = [(-278.7, -48.2), (-262.6, -22.5), (0.0, 0.0), (122.6, 53.2), (179.3, 95.1), (261.8, 205.0)]
+    G = [(0, 80.8), (24, 82.6), (31, 83.2), (55, 85.5), (79, 86.5), (103, 87.2), (127, 87.8), (151, 88.2), (175, 88.9), (199, 89.1), (223, 89.5), (247, 90.1), (271, 91.0), (294, 92.0), (318, 92.7), (342, 93.4), (366, 93.6), (390, 93.8), (414, 94.2), (428, 94.4), (452, 94.8), (476, 95.3), (498, 95.8), (522, 96.1), (546, 96.3), (570, 96.4), (594, 96.8), (636, 97.8)]
+    ZERO = 92.0
+    TOP = 103.75 - ZERO
+
+    def ground(d):
+        for (a, p), (c, q) in zip(G, G[1:]):
+            if d <= c:
+                return mix(p, q, max(0, (d - a) / (c - a))) - ZERO
+        return G[-1][1] - ZERO
+
+    far = 0.0
+    for i, ((ax, az), (cx, cz)) in enumerate(zip(P, P[1:])):
+        L = math.hypot(cx - ax, cz - az)
+        dx, dz = (cx - ax) / L, (cz - az) / L
+        F = Frame((ax, 0, az), (dx, dz), (dz, -dx))
+        for a, c, single in ((0.0, 120.4, False), (120.4, L, True)) if i == 1 else ((0.0, L, i > 0),):
+            n = max(1, round((c - a) / (PITCH if not single else 6.6)))
+            stretch(b, F, a, n, (c - a) / n, lambda s: TOP, lambda s, o=far: ground(o + s), 100 + i * 40 + single * 7, single)
+        if i:
+            g = ground(far)
+            k.box(m["gran"], (3.0, TOP - g + 1.6, 3.0), (ax, g - 2.0, az))
+            for y in (0.35, 0.7, 1.0):
+                k.box(m["cope"], (3.4, 0.35, 3.4), (ax, mix(g, TOP, y) - 0.3, az))
+        far += L
+    # the little stone house where the water is let to settle, at its far end
+    x, z = P[-1]
+    k.box(m["gran"], (6.0, TOP - ground(far) + 3.2, 5.0), (x + 1.5, ground(far) - 2.0, z + 2.0))
+    b.hip(m["tile"], x - 1.9, x + 4.9, z - 0.9, z + 4.9, TOP + 1.2, TOP + 2.8, 1.6, 2.6)
+    return b.node("acueducto-segovia-este", 10.0)
 
 
 # ------------------------------------------------------------------------ the Alcázar
@@ -1007,7 +1044,7 @@ def martin():
     return b.node("san-martin-segovia", 14.0)
 
 
-BUILD = {"acueducto-segovia": azoguejo, "alcazar-segovia": alcazar, "catedral-segovia": catedral, "san-esteban-segovia": esteban, "san-martin-segovia": martin}
+BUILD = {"acueducto-segovia": azoguejo, "acueducto-segovia-este": este, "alcazar-segovia": alcazar, "catedral-segovia": catedral, "san-esteban-segovia": esteban, "san-martin-segovia": martin}
 if __name__ == "__main__":
     OUT, WANT = sys.argv[1], sys.argv[2:] or list(BUILD)
     os.makedirs(OUT, exist_ok=True)
