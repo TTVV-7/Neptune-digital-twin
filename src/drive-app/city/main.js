@@ -1033,6 +1033,7 @@ async function openCity( id, { hold = false } = {} ) {
 	const breathe = async () => { if ( ! document.hidden ) await new Promise( resolve => setTimeout( resolve, 0 ) ); };
 	const stage = async ( value, label ) => { waiting.heard(); load?.progress( value, label ); await breathe(); };
 	$( 'go' ).disabled = true;
+	stats.add( 'city_asked', onWhat() );
 	waiting.start();
 	view.opening = true;
 	view.drawn = 0;

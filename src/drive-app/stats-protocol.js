@@ -172,6 +172,8 @@ export const METRICS = {
 	city_problem_on: { key: oneOf( DEVICES.flatMap( device => CITY_PROBLEMS.map( problem => `${ device } ${ problem }` ) ) ), most: 10 },
 	city_problem_in: { key: key => { const [ problem, region, ...more ] = String( key ).split( ' ' ); return CITY_PROBLEMS.includes( problem ) && inRegion( region ) && ! more.length ? key : null; }, most: 10 },
 	city_in: { key: key => inRegion( key ) ? key : null, most: 10 },
+	// Places set off for, by device, whether or not they opened: what its page_killed is out of.
+	city_asked: { key: oneOf( DEVICES ), most: 10 },
 	city_failed_why: { key: oneOf( CITY_WHY ), most: 10 },
 	city_killed_while: { key: oneOf( [ 'opening', 'driving' ] ), most: 2 },
 	// Whether the 3D was lost with the page out of sight (or just back), opening its place, or driving; and the
