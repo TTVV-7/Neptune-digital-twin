@@ -393,7 +393,7 @@ def sugar_refinery():
 
     # Its yellow sign, on a frame over the front, and three rusty old syrup tanks out by the river.
     F = Frame((20.6, 0, -19.0), (0, 1), (1, 0))
-    letters(k, sign, F, "SUGAR", 0, 47.4, 5.4, 0.35)
+    letters(k, sign, F, "SUGAR", 0, 47.4, 5.4, 0.35, None, 4)
     for s in (-9, -4.5, 0, 4.5, 9):
         k.pipe(steel, [F(s, high - 2, -0.3), F(s, 53.6, -0.3)], 0.12, 4)
         k.pipe(steel, [F(s, high - 2, -2.2), F(s, 51.0, -0.3)], 0.09, 4)

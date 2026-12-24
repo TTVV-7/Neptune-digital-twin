@@ -17,6 +17,7 @@ import { AMERICAN_PLACES } from './icon-places-america.js';
 // and everything beside it is the model's (place.js's layAcross).
 // way: the footpath over such a bridge is a road this wide (m), since you'd want to drive it.
 // yard: the box (as `clear` is), or how far round it, of paved ground that's its own: no lawn, trees or street things there.
+// bare: a box of ground left as it is, but with no trees or street things on it: under a model whose mapped outline isn't its own.
 // pits: boxes [ x0, z0, x1, z1, how deep (m) ] of ground let open for what its model has below the street.
 // isle: { ring: [ x, z ... ], high, hills: [ [ x, z, how far round, how much higher (m) ] ] }: ground of its own standing `high` m out of the water,
 // for an island the open map has only as a pier (isleHeight below; scripts/blender/ has the same sum).
@@ -61,7 +62,7 @@ export const ICON_PLACES = [
 	{ id: 'chevron-house', lat: 40.750958, lon: - 74.00301, far: 90, reach: 40, heading: 28.75, size: [ 62, 56 ], clear: [ [ - 8, - 22, 23, 28 ], [ - 34, - 22, - 4, - 10 ] ], stand: [ 34, 78, 18, 6 ], open: 9 },
 	{ id: 'sugar-refinery', lat: 40.714417, lon: - 73.967302, far: 220, reach: 60, heading: 289.6, size: [ 90, 100 ], clear: [ [ - 23, - 40, 29, 40 ], [ 57, - 67, 67, - 48 ] ], flat: [ - 23, - 40, 29, 40 ], stand: [ 86, - 14, 8, 0 ], open: 24 },
 	{ id: 'greenwood-gate', lat: 40.658117, lon: - 73.994704, far: 70, reach: 32, heading: 350, size: [ 14, 56 ], clear: [ - 11, - 26, 5, 32 ], flat: true, stand: [ 40, 4, 0, 0 ], open: 14 },
-	{ id: 'haupt-conservatory', lat: 40.863934, lon: - 73.881937, far: 150, reach: 80, heading: 57.9, size: [ 72, 154 ], clear: [ - 53, - 77, 17, 77 ], yard: [ - 40, - 61, - 3, 61 ], flat: [ - 53, - 77, 17, 77 ], stand: [ 62, - 36, 4, 2 ], open: 20 },
+	{ id: 'haupt-conservatory', lat: 40.863934, lon: - 73.881937, far: 150, reach: 80, heading: 57.9, size: [ 72, 154 ], clear: [ - 53, - 77, 17, 77 ], yard: [ - 40, - 61, - 3, 61 ], bare: [ - 53, - 77, 17, 77 ], flat: [ - 53, - 77, 17, 77 ], stand: [ - 36, - 24, 2, 8 ], open: 20 },
 	{ id: 'cloisters', lat: 40.8649, lon: - 73.9319, far: 120, reach: 50, heading: 109.3, size: [ 74, 96 ], clear: [ - 28, - 46, 46, 49 ], yard: [ - 31, - 45, 38, 47 ], summit: true, stand: [ 50, - 65, 18, - 16 ], open: 13 },
 	{ id: 'ellis-island', lat: 40.699112, lon: - 74.039523, far: 200, reach: 66, heading: 223.9, size: [ 84, 122 ], clear: [ [ - 24, - 58, 24, 58 ], [ - 46, 102, - 36, 112 ] ], stand: [ 150, - 14, 0, 2 ], open: 34, flat: [ - 24, - 58, 24, 58 ] },
 	{ id: 'yankee-stadium', lat: 40.8296, lon: - 73.9262, far: 200, reach: 150, heading: 0, size: [ 262, 270 ], clear: [ - 60, - 80, 60, 40 ], yard: [ - 118, - 128, 112, 66 ], stand: [ - 165, - 90, - 30, - 60 ], flat: true },
@@ -632,16 +633,16 @@ export function yardOf( icon, e, n ) {
 
 }
 
-// Whether a spot is in one of a city's landmarks' yards.
+// Whether a spot is in one of a city's landmarks' yards (or where it's `bare`).
 export function inYard( landmarks, east, north ) {
 
-	for ( const { yard, at, heading } of landmarks ?? [] ) if ( yard ) {
+	for ( const { yard, bare, at, heading } of landmarks ?? [] ) if ( yard || bare ) {
 
 		const dx = east - at[ 0 ], dy = north - at[ 1 ], a = heading * Math.PI / 180;
 		if ( Math.abs( dx ) > 200 || Math.abs( dy ) > 200 ) continue;
-		if ( ! Array.isArray( yard ) ) { if ( Math.hypot( dx, dy ) < yard ) return true; continue; }
+		if ( yard && ! Array.isArray( yard ) && Math.hypot( dx, dy ) < yard ) return true;
 		const x = dx * Math.sin( a ) + dy * Math.cos( a ), z = dx * Math.cos( a ) - dy * Math.sin( a );
-		if ( x > yard[ 0 ] && x < yard[ 2 ] && z > yard[ 1 ] && z < yard[ 3 ] ) return true;
+		for ( const box of [ Array.isArray( yard ) ? yard : null, bare ] ) if ( box && x > box[ 0 ] && x < box[ 2 ] && z > box[ 1 ] && z < box[ 3 ] ) return true;
 
 	}
 	return false;
