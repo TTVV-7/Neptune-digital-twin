@@ -25,8 +25,9 @@ const SHORT = {
 	'Landscaping & site context': 'Landscaping',
 };
 
-// cards: [ { card, item } ] with item.category ('Sets' for a set); toolCards: the tools' element.
-export function setUpLibraryNav( { root, list, search, cards, toolCards } ) {
+// cards: [ { card, item } ] with item.category ('Sets' for a set); tools: the same for the tools
+// (category 'Tools'), more of which can be added later (then call filter()); toolCards: their element.
+export function setUpLibraryNav( { root, list, search, cards, tools, toolCards } ) {
 
 	let section = null; // null: every section
 
@@ -91,20 +92,30 @@ export function setUpLibraryNav( { root, list, search, cards, toolCards } ) {
 
 	} );
 
+	// Said in place of the cards when the search matches none.
+	const none = document.createElement( 'p' );
+	none.className = 'no-match';
+	none.setAttribute( 'role', 'status' );
+	list.prepend( none );
+
 	function filter() {
 
 		const query = search.value.trim().toLowerCase();
 		// Every word has to match somewhere, so "tridem dump" finds the tridem dump truck.
 		const words = query.split( /\s+/ ).filter( Boolean );
-		for ( const { card, item } of cards ) {
+		let found = 0;
+		for ( const { card, item } of [ ...tools, ...cards ] ) {
 
 			const text = `${ item.name } ${ item.category } ${ item.keywords ?? '' }`.toLowerCase();
 			const inSection = section === null || item.category === section;
 			card.hidden = ! inSection || ( words.length > 0 && ! words.every( word => text.includes( word ) ) );
+			if ( ! card.hidden ) found ++;
 
 		}
 
-		toolCards.hidden = section !== null && section !== 'Tools';
+		none.hidden = found > 0;
+		none.textContent = found > 0 ? '' : `Nothing${ section === null ? '' : ` in ${ section }` } matches “${ search.value.trim() }”.`;
+		toolCards.hidden = tools.every( ( { card } ) => card.hidden );
 		for ( const heading of list.querySelectorAll( 'h3' ) ) {
 
 			let next = heading.nextElementSibling;
