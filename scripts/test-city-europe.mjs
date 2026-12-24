@@ -73,6 +73,7 @@ const CITIES = {
 	Strasbourg: [ 48.5815, 7.7490, 'strasbourg', [ 'strasbourg-cathedral', 'strasbourg-tower', 'ponts-couverts-2', 'ponts-couverts-3', 'ponts-couverts-4', 'barrage-vauban' ] ],
 	Colmar: [ 48.0765, 7.3580, 'colmar', [ 'st-martin-colmar', 'koifhus', 'maison-pfister' ] ],
 	Hallstatt: [ 47.5626, 13.6493, 'hallstatt', [ 'christuskirche-hallstatt', 'maria-am-berg', 'boathouses-hallstatt', 'trinity-hallstatt' ] ],
+	Lyon: [ 45.7620, 4.8290, 'lyon', [ 'fourviere', 'tour-metallique', 'saint-jean-lyon', 'palais-justice-lyon', 'hotel-de-ville-lyon', 'louis-xiv-lyon', 'bartholdi-lyon' ] ],
 	Sofia: [ 42.6955, 23.3295, 'sofia', [ 'alexander-nevsky', 'vazov-theatre' ] ],
 	Zagreb: [ 45.8125, 15.9750, 'zagreb', [ 'marko-zagreb', 'hnk-zagreb', 'zagreb-cathedral', 'marian-column-zagreb', 'art-pavilion-zagreb' ] ],
 	'Zürich': [ 47.3705, 8.5425, 'zurich', [ 'grossmunster', 'fraumunster', 'st-peter-zurich', 'opernhaus-zurich' ] ],
