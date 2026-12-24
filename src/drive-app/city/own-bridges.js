@@ -80,6 +80,10 @@ export const OWN_BRIDGES = [
 		lanes: ( { side } ) => [ sign( side ) * 5.35, 0 ], wide: () => 9.8 },
 	{ own: 'throgs-neck', test: /^throgs neck bridge$/i, at: [ [ 40.802748, - 73.793643 ], [ 40.797802, - 73.793595 ] ], top: 109.7, side: 169, high: 52, ends: [ 42.5, 42.5 ], half: 14.2, foot: [ 46, 46 ], start: [ 120, 6.6 ],
 		lanes: ( { side } ) => [ sign( side ) * 6.6, 0 ], wide: () => 12.2 },
+	// A steel arch, whose road goes up through it (bayonne-bridge.js): two lanes each way, and a walk outside its eastern truss. Its `at` are the arch's feet.
+	{ own: 'bayonne', test: /^bayonne bridge$/i, at: [ [ 40.6396, - 74.143151 ], [ 40.64393, - 74.141376 ] ], top: 98.2, side: 320, high: 67, ends: [ 48, 48 ], half: 16, foot: [ 4, 4 ], start: [ 200, 5.4 ],
+		lanes: ( { path, side } ) => path ? [ - 14.1, 0 ] : [ sign( side ) * 5.3, 0 ],
+		wide: ( { path } ) => path ? 2.8 : 9.6 },
 ];
 
 /** Whether a nameless walk is on a bridge that has such ones: all along it where it has them, `walks` m out. */
