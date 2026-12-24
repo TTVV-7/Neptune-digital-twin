@@ -737,8 +737,8 @@ def trinity_church():
         for s0, s1 in ((a, m), (b, m)):
             k.poly(slate, (s0, y(v), c), (s0, y(v), d), (s1, y(r - 0.1), d), (s1, y(r - 0.1), c))
     # The iron fence along Broadway, on its low wall, from Rector Street to the far end of the churchyard, open at the doors.
-    F = facing(X, Zt + H + 3.4, 0, 1)
-    for a, b in ((-69.0, -16.6), (-13.8, -4.4), (4.4, 12.2), (15.0, 47.5)):
+    for a, b, out in ((-80.5, -16.6, 2.4), (-13.8, -4.4, 0), (4.4, 12.2, 0), (15.0, 47.5, 2.4)):
+        F = facing(X, Zt + H + 3.4 + out, 0, 1)
         k.box(trim, (abs(b - a), 0.6, 0.5), ((a + b) / 2, y(-0.1), 0), F)
         k.box(iron, (abs(b - a), 0.07, 0.07), ((a + b) / 2, y(0.75), 0), F)
         k.box(iron, (abs(b - a), 0.07, 0.07), ((a + b) / 2, y(1.9), 0), F)
