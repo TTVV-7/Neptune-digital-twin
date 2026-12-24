@@ -68,6 +68,8 @@ const CITIES = {
 	Windsor: [ 51.4838, - 0.6044, 'britain', [ 'windsor-round-tower', 'windsor-castle', 'windsor-lower-ward' ] ],
 	Lucerne: [ 47.0520, 8.3075, 'lucerne', [ 'chapel-bridge', 'spreuer-bridge', 'jesuit-church-lucerne', 'hofkirche-lucerne' ] ],
 	Bologna: [ 44.4940, 11.3440, 'bologna', [ 'due-torri', 'san-petronio', 'palazzo-accursio', 'palazzo-re-enzo', 'san-luca' ] ],
+	Ghent: [ 51.0545, 3.7235, 'flanders', [ 'gravensteen', 'belfort-ghent', 'st-nicholas-ghent', 'st-bavo' ] ],
+	Riga: [ 56.9490, 24.1080, 'riga', [ 'blackheads', 'freedom-monument', 'nativity-riga', 'st-peters-riga', 'riga-dom' ] ],
 	Tallinn: [ 59.4375, 24.7450, 'tallinn', [ 'nevsky-tallinn', 'raekoda', 'oleviste', 'viru-gate', 'kiek-in-de-kok' ] ],
 	Frankfurt: [ 50.1110, 8.6790, 'frankfurt', [ 'romer', 'ostzeile', 'nikolai-frankfurt', 'dom-frankfurt', 'paulskirche', 'alte-oper', 'eschenheimer-turm', 'rententurm', 'eiserner-steg', 'commerzbank-tower', 'messeturm', 'main-tower' ] ],
 	Verona: [ 45.4405, 10.9950, 'verona', [ 'arena-verona', 'ponte-scaligero', 'castelvecchio', 'ponte-pietra', 'torre-lamberti', 'sant-anastasia', 'verona-duomo', 'portoni-bra' ] ],

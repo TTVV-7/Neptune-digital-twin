@@ -415,6 +415,17 @@ export const ICON_PLACES = [
 	{ id: 'heroes-square', lat: 47.515181, lon: 19.078184, far: 260, reach: 30, heading: 225, size: [ 40, 90 ], clear: [ - 30, - 47, 18, 47 ], yard: [ - 40, - 60, 60, 60 ], flat: [ - 40, - 60, 110, 60 ], summit: 0.1, stand: [ 92, 3, 0, 0 ], open: 14 },
 	{ id: 'mucsarnok', lat: 47.513919, lon: 19.078828, far: 260, reach: 30, heading: 316.7, size: [ 112, 56 ], clear: [ - 60, - 28, 55, 30 ], yard: [ 26, - 27, 64, 29 ], flat: [ - 60, - 28, 64, 30 ], stand: [ 100, 0, 40, 0 ], open: 14 },
 	{ id: 'szepmuveszeti', lat: 47.516124, lon: 19.076469, far: 300, reach: 40, heading: 142.4, size: [ 112, 132 ], clear: [ - 57, - 72, 60, 61 ], yard: [ 30, - 58, 80, 54 ], flat: [ - 57, - 72, 80, 61 ], stand: [ 110, - 3, 50, - 3 ], open: 14 },
+	// Riga: the House of the Blackheads (Roland's in its model, out in the square), the Freedom Monument, the Nativity Cathedral in its park, the two old churches.
+	{ id: 'blackheads', lat: 56.947134, lon: 24.106902, far: 420, reach: 20, heading: 336, size: [ 64, 36 ], clear: [ - 18, - 17, 24, 20 ], flat: true, stand: [ 56, - 30, 10, 2 ], open: 40 },
+	{ id: 'freedom-monument', lat: 56.951514, lon: 24.113356, far: 700, reach: 16, heading: 221.8, size: [ 34, 34 ], clear: [ - 17, - 17, 17, 17 ], flat: true, stand: [ 96, 0, 4, 0 ], open: 30 },
+	{ id: 'nativity-riga', lat: 56.953966, lon: 24.115499, far: 500, reach: 34, heading: 221.1, size: [ 48, 70 ], clear: [ - 26, - 45, 27, 27 ], flat: true, stand: [ 88, - 4, 0, - 10 ], open: 30 },
+	{ id: 'st-peters-riga', lat: 56.94751, lon: 24.109302, far: 900, reach: 36, heading: 264.8, size: [ 88, 38 ], clear: [ - 47, - 19, 42, 24 ], flat: true, stand: [ 279, - 63, 34, 0 ], open: 20 },
+	{ id: 'riga-dom', lat: 56.949095, lon: 24.104774, far: 800, reach: 36, heading: 101.3, size: [ 90, 46 ], clear: [ - 40, - 24, 50, 23 ], flat: true, stand: [ 60, - 70, 0, - 6 ], open: 30 },
+	// Ghent: the castle of the counts by its moat, the Belfry over the cloth hall, St Nicholas' and St Bavo's.
+	{ id: 'gravensteen', lat: 51.057196, lon: 3.72066, far: 460, reach: 36, heading: 30, size: [ 86, 92 ], clear: [ - 44, - 31, 32, 58 ], flat: true, stand: [ - 64, - 4, - 20, 0 ], open: 40 },
+	{ id: 'belfort-ghent', lat: 51.053661, lon: 3.724791, far: 900, reach: 24, heading: 128.4, size: [ 32, 48 ], clear: [ - 9, - 37, 21, 11 ], flat: true, stand: [ 116, - 22, 8, - 6 ], open: 30 },
+	{ id: 'st-nicholas-ghent', lat: 51.053966, lon: 3.722902, far: 800, reach: 40, heading: 278.7, size: [ 96, 40 ], clear: [ - 52, - 20, 44, 20 ], flat: true, stand: [ 150, - 70, 20, 0 ], open: 30 },
+	{ id: 'st-bavo', lat: 51.052986, lon: 3.727186, far: 900, reach: 46, heading: 280.1, size: [ 124, 54 ], clear: [ - 62, - 27, 62, 27 ], flat: true, stand: [ 158, 6, 50, 0 ], open: 30 },
 	{ id: 'chain-bridge', lat: 47.498976, lon: 19.043668, far: 220, reach: 30, heading: 74.1, size: [ 372, 28 ], clear: [ - 186, - 13, 186, 13 ], stand: [ - 206, 2, 0, 2 ], deck: [ 180, 12.4, 14, 11.8, 9.9 ] },
 	{ id: 'liberty-bridge', lat: 47.485721, lon: 19.054901, far: 200, reach: 30, heading: 52.8, size: [ 306, 42 ], clear: [ - 154, - 20, 154, 20 ], stand: [ 186, - 4, 0, - 4 ], deck: [ 150, 14, 15, 11.6, 11.3 ] },
 	{ id: 'elisabeth-bridge', lat: 47.490889, lon: 19.049176, far: 200, reach: 30, heading: 62.8, size: [ 384, 36 ], clear: [ - 146, - 14, 146, 14 ], stand: [ 192, - 4, 0, - 4 ], deck: [ 144, 14.6, 15, 12, 13 ] },

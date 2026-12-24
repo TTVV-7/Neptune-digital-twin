@@ -624,6 +624,9 @@ for ( const [ name, like, own ] of [
 	// Tallinn: low merchants' houses in every pale colour under steep red tiles inside the old walls, timber and stone beyond.
 	[ 'tallinn', 'central', { houses: 11, even: 60, clearance: 5, typical: 15, mid: [ 'wien', 'wien', 'stucco_apartments', 'wien', 'glass_banded' ], low: [ 'wien', 'wien', 'wien', 'stucco_apartments' ], shop: [ 'wien' ],
 		paint: { ...REGIONS.central.paint, wien: [ '#efe6c8', '#e9cf8e', '#d9e0d4', '#e6bfa6', '#f0ece0', '#c9d6d8', '#e3b48a', '#dcd8c8', '#cfdcc4', '#ead9b0' ], stucco_apartments: [ '#e9ddc2', '#dcd5c6', '#d6dcd8' ] } } ],
+	// Riga: Jugendstil blocks five and six floors high in cream, grey-green, ochre and rose round an old town of merchants' houses under red tiles.
+	[ 'riga', 'central', { bank: 3, even: 60, clearance: 8, typical: 19, mid: [ 'wien', 'wien', 'stucco_apartments', 'wien' ], low: [ 'wien', 'wien', 'stucco_apartments', 'wien', 'wien' ], shop: [ 'wien' ],
+		paint: { ...REGIONS.central.paint, wien: [ '#e9dcbc', '#d9c49a', '#cdd3c4', '#e2b99a', '#efe7d6', '#c9ccca', '#dba98c', '#e6cf9c', '#d6d0c0', '#c4b7a0', '#e8d9c4' ], stucco_apartments: [ '#e6d8b8', '#d8cfbd', '#cfd4cb', '#ddb999' ] } } ],
 	// Helsinki: Engel's empire fronts in cream and yellow, grey granite Jugend beside them. Oslo: plastered town houses in ochre, rose and stone, glass along the fjord.
 	[ 'helsinki', 'nordic', { bank: 2, even: 60, clearance: 5, typical: 20, mid: [ 'wien', 'wien', 'stucco_apartments', 'wien', 'glass_banded' ], low: [ 'wien', 'wien', 'stucco_apartments', 'wien' ], shop: [ 'wien' ],
 		paint: { ...REGIONS.nordic.paint, wien: [ '#efe0b4', '#ead08e', '#e6e0cf', '#dfc9a0', '#d8d2c4', '#f0e8d2', '#e3b98c', '#cfc6b6' ], stucco_apartments: [ '#e9ddc2', '#dcd5c6', '#e5cf9f' ] } } ],
@@ -707,6 +710,7 @@ const CITIES = [
 	[ 'naples', [ [ 40.85, 14.26, 11 ] ] ],
 	[ 'dresden', [ [ 51.052, 13.74, 8 ] ] ],
 	[ 'tallinn', [ [ 59.4375, 24.745, 5 ] ] ],
+	[ 'riga', [ [ 56.9500, 24.1100, 8 ] ] ],
 	[ 'frankfurt', [ [ 50.1120, 8.6720, 8 ] ] ],
 	[ 'helsinki', [ [ 60.172, 24.94, 8 ] ] ],
 	[ 'oslo', [ [ 59.915, 10.745, 8 ] ] ],
@@ -953,7 +957,7 @@ export function pullIn( ring, by ) {
 }
 
 // Europe's own, whose cars and roofs aren't America's (models.js, traffic.js, rooftops.js).
-const EUROPE = /^(paris|france|london|britain|northsea|central|alps|nordic|east|med|rome|aegean|iberia|italy|milan|turkey|riviera|amsterdam|prague|budapest|vienna|berlin|florence|venice|cologne|munich|hamburg|brussels|copenhagen|stockholm|edinburgh|dublin|krakow|warsaw|porto|seville|pisa|verona|bologna|naples|dresden|tallinn|frankfurt|helsinki|oslo|reykjavik|valencia|oxford|liverpool|salzburg|lucerne|flanders|dalmatia|cyclades|moscow|petersburg)$/;
+const EUROPE = /^(paris|france|london|britain|northsea|central|alps|nordic|east|med|rome|aegean|iberia|italy|milan|turkey|riviera|amsterdam|prague|budapest|vienna|berlin|florence|venice|cologne|munich|hamburg|brussels|copenhagen|stockholm|edinburgh|dublin|krakow|warsaw|porto|seville|pisa|verona|bologna|naples|dresden|tallinn|riga|frankfurt|helsinki|oslo|reykjavik|valencia|oxford|liverpool|salzburg|lucerne|flanders|dalmatia|cyclades|moscow|petersburg)$/;
 // Where nobody drives: no traffic, nothing parked, no meters or bollards.
 export const carless = region => !! REGIONS[ region ]?.carless;
 /** One of India's: the country's own look, or one of its cities'. */
