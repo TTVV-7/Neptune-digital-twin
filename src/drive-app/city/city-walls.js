@@ -26,6 +26,8 @@ const inside = ( ring, x, y ) => {
 	return odd;
 
 };
+// What the map notes of a wall that holds up the far bank of a moat.
+const MOAT = /futtermauer|st(ü|ue)tzmauer|retaining|contre-?escarpe|counterscarp/i;
 // What a tower's called in the towns that have such walls.
 const TOWER = /(turm|türm|tower|torn|torni|toren|tour|torre|tornis|baszta|bašta|kula|\bbar\b|bargate|\bporta\b|puerta|porte|\btor\b|tor$)/i;
 
@@ -128,12 +130,20 @@ export function cityWalls( features, { inFrame = () => true, icons = [], roads =
 	} );
 	const crowd = ( x, y, nx, ny ) => { let n = 0; for ( const d of [ 10, 18, 28, 40, 55 ] ) if ( built( x + nx * d, y + ny * d ) ) n ++; return n; };
 
+	// (The wall that holds up a moat's far bank is a wall from down in the moat; from the street it's a parapet. The map says
+	// so of a stretch of it, and nothing of the next: those that carry on from one are the same.)
+	const tagsOf = p => { try { return JSON.parse( p.source_tags ?? '{}' ); } catch { return {}; } }, tell = ( p, tags ) => parseFloat( p.height ?? tags.height );
+	const banks = [], rest = [];
+	for ( const [ type, shape, p ] of found ) if ( type === 2 ) { const tags = tagsOf( p ), told = tell( p, tags ), line = Array.isArray( shape[ 0 ]?.[ 0 ] ) ? shape.flat() : shape; if ( MOAT.test( `${ tags.note } ${ tags.description }` ) ) banks.push( { p, line } ); else if ( ! told || told < 2 ) rest.push( { p, line } ); }
+	for ( let i = 0; i < banks.length; i ++ ) for ( let j = rest.length - 1; j >= 0; j -- ) { const ends = ( { line } ) => [ line[ 0 ], line.at( - 1 ) ]; if ( ends( banks[ i ] ).some( a => ends( rest[ j ] ).some( b => Math.hypot( a[ 0 ] - b[ 0 ], a[ 1 ] - b[ 1 ] ) < 1.5 ) ) ) banks.push( ...rest.splice( j, 1 ) ); }
+	const bank = new Set( banks.map( b => b.p ) );
+
 	for ( const [ type, shape, p ] of found ) {
 
-		let tags = {};
-		try { tags = JSON.parse( p.source_tags ?? '{}' ); } catch { /* none, then */ }
+		const tags = tagsOf( p );
 		if ( tags.ruins === 'yes' || tags.historic === 'ruins' || tags.location === 'underground' ) continue;
-		const tall = Math.max( 2.5, Math.min( 13, parseFloat( p.height ?? tags.height ) || high ) ), brick = /brick/.test( tags.material ?? '' ) ? 1 : 0;
+		const told = tell( p, tags ), low = type === 2 && ( told < 2 || ! told && bank.has( p ) );
+		const tall = low ? Math.max( 0.6, told || 1.1 ) : Math.max( 2.5, Math.min( 13, told || high ) ), brick = /brick/.test( tags.material ?? '' ) ? 1 : 0;
 		const lines = Array.isArray( shape[ 0 ]?.[ 0 ] ) ? ( type === 3 ? [ shape[ 0 ] ] : shape ) : [ shape ];
 		for ( let line of lines ) {
 
@@ -142,10 +152,12 @@ export function cityWalls( features, { inFrame = () => true, icons = [], roads =
 
 				// (In pieces: without what a landmark has, or what's all inside a building.)
 				let run = [];
-				const cut = () => { if ( run.length > 1 ) raise( outlineOf( run, Math.min( THICK, tall * 0.4 ) ), run.length, tall, brick ); run = []; };
+				const cut = () => { if ( run.length > 1 ) raise( outlineOf( run, low ? 0.5 : Math.min( THICK, tall * 0.4 ) ), run.length, tall, brick, low ? { low } : null ); run = []; };
 				const fine = [];
 				for ( let i = 0; i < line.length; i ++ ) { if ( i ) { const a = line[ i - 1 ], b = line[ i ], many = Math.ceil( Math.hypot( b[ 0 ] - a[ 0 ], b[ 1 ] - a[ 1 ] ) / STEP ); for ( let k = 1; k < many; k ++ ) fine.push( [ a[ 0 ] + ( b[ 0 ] - a[ 0 ] ) * k / many, a[ 1 ] + ( b[ 1 ] - a[ 1 ] ) * k / many ] ); } fine.push( line[ i ] ); }
-				for ( const q of fine ) if ( inFrame( ...q ) && ! taken( ...q ) && ! built( ...q ) ) run.push( q ); else cut();
+				// (A road goes over a parapet's line where it's left out, there being nothing to go under.)
+				const crossed = ( [ x, y ], i ) => { const a = fine[ Math.max( 0, i - 1 ) ], b = fine[ Math.min( fine.length - 1, i + 1 ) ], long = Math.hypot( b[ 0 ] - a[ 0 ], b[ 1 ] - a[ 1 ] ) || 1; return way( x, y, ( b[ 1 ] - a[ 1 ] ) / long, ( a[ 0 ] - b[ 0 ] ) / long ) > 0; };
+				for ( const [ i, q ] of fine.entries() ) if ( inFrame( ...q ) && ! taken( ...q ) && ! built( ...q ) && ! ( low && crossed( q, i ) ) ) run.push( q ); else cut();
 				cut();
 
 			} else {
@@ -223,7 +235,7 @@ export function cityWalls( features, { inFrame = () => true, icons = [], roads =
 
 			const a = fine[ i ], b = fine[ ( i + 1 ) % many ], x = ( a[ 0 ] + b[ 0 ] ) / 2, y = ( a[ 1 ] + b[ 1 ] ) / 2, { nx, ny } = sides[ i ];
 			lean.push( crowd( x, y, nx, ny ) - crowd( x, y, - nx, - ny ) );
-			gate.push( Math.round( Math.min( way( x, y, nx, ny ), tall - 0.8 ) * 10 ) );
+			gate.push( tower?.low ? 0 : Math.round( Math.min( way( x, y, nx, ny ), tall - 0.8 ) * 10 ) );
 
 		}
 
@@ -261,7 +273,7 @@ export function wallWorks( wall, solid, at, look = {} ) {
 		if ( long < 0.05 ) continue;
 		const nx = ( b[ 1 ] - a[ 1 ] ) / long, ny = - ( b[ 0 ] - a[ 0 ] ) / long, N = [ - nx, 0, ny ], open = wall.gate[ i ] > 0;
 		solid.quad( V( a, open ? over( i ) : ground[ i ] - 1.6 ), V( b, open ? over( i ) : ground[ next( i ) ] - 1.6 ), V( b, top[ next( i ) ] ), V( a, top[ i ] ), N, hex );
-		if ( tower ? wall.tower : ! wall.out[ i ] ) continue;
+		if ( wall.low || ( tower ? wall.tower : ! wall.out[ i ] ) ) continue;
 
 		// The parapet and its teeth, on corbels where they have them.
 		const proud = look.corbels ? 0.42 : 0.06, deep = look.corbels ? 0.62 : 0.5, P = ( s, o ) => [ a[ 0 ] + ( b[ 0 ] - a[ 0 ] ) * s / long + nx * o, a[ 1 ] + ( b[ 1 ] - a[ 1 ] ) * s / long + ny * o ], Y = s => top[ i ] + ( top[ next( i ) ] - top[ i ] ) * s / long;
