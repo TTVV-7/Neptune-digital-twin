@@ -1228,6 +1228,13 @@ export function throughArch( icon, line ) {
 
 }
 
+// Whether a street the map takes underground (spots along it, m) is one through a landmark that's `shut`: nearly all of it on that one's ground.
+export function throughShut( spots, icons ) {
+
+	return icons.some( icon => icon.shut && spots.filter( ( [ x, y ] ) => partOf( icon, x - icon.e, y - icon.n ) ).length > spots.length * 0.7 );
+
+}
+
 // The corners (m east and north, flat) of a landmark's own paved ground.
 export function yardOf( icon, e, n ) {
 
@@ -1270,6 +1277,7 @@ export function inPit( icons, east, north ) {
 	return icons.some( icon => { if ( ! icon.pits ) return false; const [ x, z ] = ownAxes( icon, east - icon.e, north - icon.n ); return icon.pits.some( ( [ x0, z0, x1, z1 ] ) => x > x0 && x < x1 && z > z0 && z < z1 ); } );
 
 }
+
 
 // Where a drive to see a landmark at ( e, n ) begins, if it says: what openStart (under-roof.js) wants of a spot, the best of them.
 export function standOf( icon, e, n ) {

@@ -11,7 +11,7 @@ import { basinOf } from './basins.js';
 import { boatsAfloat } from './river-boats.js';
 import { riverSpans, spanHeight } from './river-bridges.js';
 import { PARK_BRIDGES, parkSpan, walkLine } from './park-bridges.js';
-import { ICON_PLACES, deckLevel, inPit, inYard, isleGround, isleHeight, ownAxes, partOf, standOf, throughArch, upNow, viewOf, yardOf } from './icon-places.js';
+import { ICON_PLACES, deckLevel, inPit, inYard, isleGround, isleHeight, ownAxes, partOf, standOf, throughArch, throughShut, upNow, viewOf, yardOf } from './icon-places.js';
 import { PMTiles } from 'pmtiles';
 import { VectorTile } from '@mapbox/vector-tile';
 import Pbf from 'pbf';
@@ -2329,7 +2329,6 @@ export async function buildPlace( { lat, lon, half: asked, name = 'Somewhere', f
 		// (A short one that's nearly all inside buildings isn't under the ground: it's a street through
 		// them, as Park Avenue goes through the Helmsley Building. Left open and lined, passages.js.)
 		const { built: inBuilding } = finder( [], buildings );
-		const inBoxOf = ( { e, n, heading, clear }, x, y ) => { const h = heading * Math.PI / 180, dx = x - e, dy = y - n, u = dx * Math.sin( h ) + dy * Math.cos( h ), v = dx * Math.cos( h ) - dy * Math.sin( h ); return ( Array.isArray( clear[ 0 ] ) ? clear : [ clear ] ).some( ( [ x0, z0, x1, z1 ] ) => u >= x0 && u <= x1 && v >= z0 && v <= z1 ); };
 		for ( let i = tunnels.length - 1; i >= 0; i -- ) {
 
 			const { line, kind, width, cls, as } = tunnels[ i ];
@@ -2339,7 +2338,7 @@ export async function buildPlace( { lat, lon, half: asked, name = 'Somewhere', f
 			for ( let k = 1; k < line.length; k ++ ) length += Math.hypot( line[ k ][ 0 ] - line[ k - 1 ][ 0 ], line[ k ][ 1 ] - line[ k - 1 ][ 1 ] );
 			// (Through a landmark that has a model of its own: `shut`. An avenue goes on through it, on the ground; a lane or a
 			// driveway has no way in, and it'd be dug under the streets beside it.)
-			if ( length <= 160 && icons.some( icon => icon.shut && spots.filter( p => inBoxOf( icon, ...p ) ).length > spots.length * 0.7 ) ) {
+			if ( length <= 160 && throughShut( spots, icons ) ) {
 
 				tunnels.splice( i, 1 );
 				if ( cls === 'major' ) for ( const piece of clipLine( line, - half, - half, half, half ) ) if ( piece.length > 1 ) roads.push( [ dm( piece ), width, cls ] );

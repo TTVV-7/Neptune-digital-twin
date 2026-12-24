@@ -4,7 +4,7 @@ import assert from 'node:assert/strict';
 import { existsSync, readFileSync, statSync } from 'node:fs';
 import test from 'node:test';
 import { Matrix4, PerspectiveCamera, Scene } from 'three';
-import { ICON_PLACES, inPit, inYard, isleHeight, ownAxes, partOf, squareLights, standOf, upNow } from '../src/drive-app/city/icon-places.js';
+import { ICON_PLACES, inPit, inYard, isleHeight, ownAxes, partOf, squareLights, standOf, throughShut, upNow } from '../src/drive-app/city/icon-places.js';
 import looks from '../src/drive-app/city/looks/new-york.js';
 import { ICONS } from '../src/drive-app/city/landmarks.js';
 import { TREES } from '../src/drive-app/city/street-records.js';
@@ -58,6 +58,17 @@ test( 'a drive to see one starts beside it, not on it, nor in a pool', () => {
 		assert.ok( Number.isFinite( heading ) && Math.hypot( ...at ) < 420, `${ id }: ${ at }` );
 
 	}
+
+} );
+
+test( 'a street mapped through the bus station by the bridge is no tunnel under the avenue, and one beside it still is', () => {
+
+	const icon = { ...ICON_PLACES.find( p => p.id === 'bridge-bus-station' ), e: 100, n: - 50 }, h = icon.heading * Math.PI / 180;
+	const along = ( x0, z0, x1, z1 ) => Array.from( { length: 21 }, ( _, i ) => { const x = x0 + ( x1 - x0 ) * i / 20, z = z0 + ( z1 - z0 ) * i / 20; return [ 100 + x * Math.sin( h ) + z * Math.cos( h ), - 50 + x * Math.cos( h ) - z * Math.sin( h ) ]; } );
+	assert.ok( throughShut( along( - 75, 23, 50, 26 ), [ icon ] ), 'the lane through it' );
+	assert.ok( ! throughShut( along( - 140, 44, 90, 44 ), [ icon ] ), 'the street past its wall' );
+	assert.ok( ! throughShut( along( - 180, 0, 0, 0 ), [ icon ] ), 'the highway, most of it outside' );
+	assert.ok( ! throughShut( along( - 75, 23, 50, 26 ), [ { ...icon, shut: undefined } ] ), 'a landmark that says nothing of it' );
 
 } );
 
