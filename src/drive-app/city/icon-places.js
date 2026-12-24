@@ -429,6 +429,11 @@ export const ICON_PLACES = [
 	{ id: 'windsor-round-tower', lat: 51.483926, lon: - 0.604386, far: 260, reach: 30, heading: 90, size: [ 42, 42 ], clear: [ - 25, - 26, 24, 26 ], also: [ [ - 61, 29, 2, 62 ], [ - 42, - 61, 6, - 46 ] ], summit: 0.1, lift: [ [ 0, 0, 17, 42, 44 ] ], stand: [ - 96, 114, 0, 0 ], open: 14 },
 	{ id: 'windsor-castle', lat: 51.483773, lon: - 0.603028, far: 320, reach: 105, heading: 90, size: [ 210, 160 ], clear: [ - 90, - 93, 106, 68 ], summit: 0.1, stand: [ - 28, 229, - 9, 47 ], open: 16 },
 	{ id: 'windsor-lower-ward', lat: 51.483395, lon: - 0.606711, far: 260, reach: 110, heading: 90, size: [ 220, 170 ], clear: [ - 114, - 46, 98, 62 ], also: [ [ - 78, - 107, 98, - 46 ] ], summit: 0.1, stand: [ - 62, 87, - 12, 43 ], open: 14 },
+	// Lucerne: the Chapel Bridge slantwise over the Reuss with its Water Tower, seen from where it starts; the Spreuer Bridge by the mills; two churches with two towers each.
+	{ id: 'chapel-bridge', lat: 47.052, lon: 8.3075, far: 220, reach: 90, heading: 90, size: [ 140, 170 ], clear: [ - 26, 70, - 6, 92 ], also: [ [ - 45, 15, 30, 70 ] ], stand: [ 90, - 72, 0, 50 ], open: 24 },
+	{ id: 'spreuer-bridge', lat: 47.051984, lon: 8.301804, far: 110, reach: 40, heading: 90, size: [ 80, 60 ], clear: [ - 34, - 6, 38, 52 ], most: 520, stand: [ - 40, - 59, - 6, 10 ], open: 14 },
+	{ id: 'jesuit-church-lucerne', lat: 47.050431, lon: 8.305133, far: 180, reach: 32, heading: 348.1, size: [ 58, 32 ], clear: [ - 29, - 17, 30, 17 ], flat: true, stand: [ 121, 20, 0, 0 ], open: 20 },
+	{ id: 'hofkirche-lucerne', lat: 47.055608, lon: 8.31411, far: 260, reach: 38, heading: 239, size: [ 76, 30 ], clear: [ - 38, - 16, 38, 16 ], summit: 0.2, stand: [ 120, 0, 0, 0 ], open: 16 },
 	{ id: 'bruges-belfry', lat: 51.207967, lon: 3.225075, far: 320, reach: 45, heading: 324.75, size: [ 87, 44 ], clear: [ - 43, - 21, 43, 21 ], stand: [ 100, 8, 34, 0 ] },
 	// (The Historium beside the court, and its tower.)
 	{ id: 'bruges-court', lat: 51.208928, lon: 3.225257, far: 200, reach: 40, heading: 256.25, size: [ 42, 72 ], clear: [ - 20, - 20, 21, 21 ], also: [ [ - 13, 23, 20, 49 ] ], stand: [ 66, 14, 18, 18 ] },

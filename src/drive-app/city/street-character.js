@@ -151,6 +151,7 @@ export const CHARACTER = {
 	helsinki: { lamp: 'lamp_paris', laid: [ [ 'granite', 300, 60.1705, 24.9500, 60.1685, 24.9545 ] ] },	// round the Senate Square and the market by the harbour
 	oslo: { lamp: 'lamp_paris', laid: [ [ 'granite', 60, 59.9169, 10.7290, 59.9120, 10.7480 ], [ 'granite', 180, 59.9112, 10.7320, 59.9108, 10.7345 ] ] },	// Karl Johans gate, the City Hall's square
 	reykjavik: { laid: [ [ 'flag', 25, 64.1428, -21.9290, 64.1466, -21.9345 ] ] },	// Skolavordustigur, down from the church
+	lucerne: { lamp: 'lamp_paris', laid: [ [ 'granite', 190, 47.0520, 8.3080, 47.0525, 8.3045 ], [ 'granite', 60, 47.0508, 8.3042, 47.0505, 8.3075 ] ] },	// the old town by the river
 	salzburg: { lamp: 'lamp_paris', laid: [ [ 'granite', 420, 47.8005, 13.0400, 47.7975, 13.0480 ], [ 'granite', 160, 47.8030, 13.0445, 47.8020, 13.0460 ] ] },	// the old town between the Getreidegasse and the cathedral, the Linzer Gasse
 	flanders: { lamp: 'lamp_paris', areas: [ { in: [ 51.2075, 3.2235, 51.2098, 3.2285 ], lamp: 'lamp_paris_grand' } ], laid: [ [ 'granite', 1500, 51.2160, 3.2180, 51.1980, 3.2280 ], [ 'granite', 900, 51.0590, 3.7180, 51.0500, 3.7300 ], [ 'granite', 260, 51.2215, 4.3990, 51.2200, 4.4015 ] ] },	// Bruges' old town, Ghent's, Antwerp's Grote Markt
 	dalmatia: { lamp: 'lamp_paris', laid: [ [ 'flag', 330, 42.6425, 18.1070, 42.6400, 18.1115 ], [ 'flag', 160, 43.5083, 16.4400, 43.5080, 16.4410 ], [ 'flag', 160, 42.4246, 18.7710, 42.4240, 18.7718 ] ] },	// Dubrovnik inside its walls, Diocletian's palace in Split, Kotor

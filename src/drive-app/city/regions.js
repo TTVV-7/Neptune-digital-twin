@@ -506,6 +506,9 @@ for ( const [ name, like, own ] of [
 	// Salzburg: tall narrow houses in ice-cream colours under hidden roofs, between the river and its two rocks.
 	[ 'salzburg', 'central', { bank: 4, even: 40, clearance: 5, typical: 17, mid: [ 'wien', 'stucco_apartments', 'wien', 'shuttered' ], low: [ 'stucco_apartments', 'wien', 'shuttered', 'wien', 'stucco_apartments' ], shop: [ 'wien', 'stucco_apartments' ],
 		paint: { ...REGIONS.central.paint, wien: [ '#efe6d0', '#e9d3a2', '#e3b9a0', '#d5dcc6', '#f1ede2', '#dfc394', '#cfd8d6', '#e8c8b4' ], '*': [ '#efe6d0', '#e6cf9e', '#dcae98', '#cdd6bd', '#f1ede2', '#c9d3d4', '#e6bfa8', '#d9c08c' ] } } ],
+	// Lucerne: tall plastered fronts with shutters and painted ones among them, brown tiles, stone quays along the lake and the river.
+	[ 'lucerne', 'central', { bank: 2.2, even: 50, lows: 0.3, clearance: 3.5, typical: 16, mid: [ 'shuttered', 'stucco_apartments', 'shuttered', 'wien' ], low: [ 'shuttered', 'stucco_apartments', 'shuttered', 'wien', 'shuttered' ], shop: [ 'wien', 'shuttered', 'stucco_apartments' ],
+		paint: { ...REGIONS.central.paint, shuttered: [ '#efe8d6', '#e9dcc0', '#f2eee2', '#dfcfae', '#e6d3c0' ], wien: [ '#ece4d0', '#dcd3c0', '#e8d6b4', '#f0ebde' ], '*': [ '#efe8d6', '#e4d6b8', '#f1ede2', '#d9cdb8', '#e2c9b0', '#d5d3c6' ] } } ],
 	// Bruges, Ghent and Antwerp's old middle: stepped brick gables, some of them whitewashed, red tiles, canals between.
 	[ 'flanders', 'northsea', { canals: true, bank: 1.7, even: 60, clearance: 3, hump: 0.9, footway: 1.7, houses: 10, typical: 11, mid: [ 'gracht', 'wien', 'gracht', 'loft' ], low: [ 'gracht', 'gracht', 'gracht', 'wien', 'gracht' ], shop: [ 'gracht', 'gracht', 'gracht', 'wien' ],
 		paint: { ...REGIONS.northsea.paint, gracht: [ '#a2573f', '#8f4a37', '#b06a4c', '#efe8da', '#c39a6c', '#9a5642', '#e6dcc6', '#7f4636', '#b98a62', '#f1ece0', '#a86248' ], wien: [ '#efe8da', '#f1ece0', '#e3d6bb', '#d9cbb0', '#e9dcc4', '#d8c3a0' ] }, accents: [ '#7c2a26', '#2e4a3c', '#8a2f2a', '#1f3f36', '#e6e3da', '#3a4a5a' ], roof: { house: [ 10, 'gabled', 1.05, [ ...CLAY, ...CLAY, ...CLAY_DARK, '#5f6266' ] ], low: [ 9, 'gabled', 1.05, [ ...CLAY, ...CLAY, ...CLAY_DARK, '#5f6266' ] ] } } ],
@@ -589,6 +592,7 @@ const CITIES = [
 	[ 'oxford', [ [ 51.753, - 1.255, 4 ], [ 52.205, 0.12, 4 ] ] ],
 	[ 'pisa', [ [ 43.717, 10.4, 4 ] ] ],
 	[ 'salzburg', [ [ 47.8, 13.045, 6 ] ] ],
+	[ 'lucerne', [ [ 47.052, 8.308, 5 ] ] ],
 	[ 'naples', [ [ 40.85, 14.26, 11 ] ] ],
 	[ 'dresden', [ [ 51.052, 13.74, 8 ] ] ],
 	[ 'helsinki', [ [ 60.172, 24.94, 8 ] ] ],
@@ -828,7 +832,7 @@ export function pullIn( ring, by ) {
 }
 
 // Europe's own, whose cars and roofs aren't America's (models.js, traffic.js, rooftops.js).
-const EUROPE = /^(paris|france|london|britain|northsea|central|alps|nordic|east|med|rome|aegean|iberia|italy|milan|turkey|riviera|amsterdam|prague|budapest|vienna|berlin|florence|venice|cologne|munich|hamburg|brussels|copenhagen|stockholm|edinburgh|dublin|krakow|warsaw|porto|seville|pisa|naples|dresden|helsinki|oslo|reykjavik|valencia|oxford|liverpool|salzburg|flanders|dalmatia|cyclades|moscow|petersburg)$/;
+const EUROPE = /^(paris|france|london|britain|northsea|central|alps|nordic|east|med|rome|aegean|iberia|italy|milan|turkey|riviera|amsterdam|prague|budapest|vienna|berlin|florence|venice|cologne|munich|hamburg|brussels|copenhagen|stockholm|edinburgh|dublin|krakow|warsaw|porto|seville|pisa|naples|dresden|helsinki|oslo|reykjavik|valencia|oxford|liverpool|salzburg|lucerne|flanders|dalmatia|cyclades|moscow|petersburg)$/;
 // Where nobody drives: no traffic, nothing parked, no meters or bollards.
 export const carless = region => !! REGIONS[ region ]?.carless;
 /** One of India's: the country's own look, or one of its cities'. */
