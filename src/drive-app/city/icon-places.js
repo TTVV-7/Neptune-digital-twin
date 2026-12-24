@@ -425,6 +425,10 @@ export const ICON_PLACES = [
 	{ id: 'metropolitan-cathedral', lat: 53.404726, lon: - 2.968732, far: 260, reach: 60, heading: 198.25, size: [ 170, 95 ], clear: [ - 108, - 48, 62, 48 ], flat: [ 64, - 18, 128, 22 ], summit: 0.1, stand: [ 196, - 5, 20, 0 ], open: 24 },
 	{ id: 'liverpool-cathedral', lat: 53.397385, lon: - 2.973261, far: 320, reach: 95, heading: 268.25, size: [ 72, 186 ], clear: [ - 37, - 93, 37, 93 ], summit: 0.1, stand: [ 191, 60, 0, 0 ], open: 40 },
 	{ id: 'st-georges-hall', lat: 53.408639, lon: - 2.980171, far: 220, reach: 80, heading: 105.75, size: [ 52, 156 ], clear: [ - 26, - 78, 26, 78 ], flat: true, stand: [ 80, 72, 10, - 20 ], open: 20 },
+	// Windsor Castle, in three pieces: its Round Tower on the mound (which the height map has worn down), the state rooms' court from the Long Walk, the Lower Ward with St George's Chapel from the High Street.
+	{ id: 'windsor-round-tower', lat: 51.483926, lon: - 0.604386, far: 260, reach: 30, heading: 90, size: [ 42, 42 ], clear: [ - 25, - 26, 24, 26 ], also: [ [ - 61, 29, 2, 62 ], [ - 42, - 61, 6, - 46 ] ], summit: 0.1, lift: [ [ 0, 0, 17, 42, 44 ] ], stand: [ - 96, 114, 0, 0 ], open: 14 },
+	{ id: 'windsor-castle', lat: 51.483773, lon: - 0.603028, far: 320, reach: 105, heading: 90, size: [ 210, 160 ], clear: [ - 90, - 93, 106, 68 ], summit: 0.1, stand: [ - 28, 229, - 9, 47 ], open: 16 },
+	{ id: 'windsor-lower-ward', lat: 51.483395, lon: - 0.606711, far: 260, reach: 110, heading: 90, size: [ 220, 170 ], clear: [ - 114, - 46, 98, 62 ], also: [ [ - 78, - 107, 98, - 46 ] ], summit: 0.1, stand: [ - 62, 87, - 12, 43 ], open: 14 },
 	{ id: 'bruges-belfry', lat: 51.207967, lon: 3.225075, far: 320, reach: 45, heading: 324.75, size: [ 87, 44 ], clear: [ - 43, - 21, 43, 21 ], stand: [ 100, 8, 34, 0 ] },
 	// (The Historium beside the court, and its tower.)
 	{ id: 'bruges-court', lat: 51.208928, lon: 3.225257, far: 200, reach: 40, heading: 256.25, size: [ 42, 72 ], clear: [ - 20, - 20, 21, 21 ], also: [ [ - 13, 23, 20, 49 ] ], stand: [ 66, 14, 18, 18 ] },

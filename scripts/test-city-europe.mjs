@@ -63,6 +63,7 @@ const CITIES = {
 	Oxford: [ 51.7535, - 1.2560, 'oxford', [ 'radcliffe-camera', 'bridge-of-sighs-oxford' ] ],
 	Cambridge: [ 52.2050, 0.1190, 'oxford', [ 'kings-chapel', 'kings-gate' ] ],
 	Liverpool: [ 53.4040, - 2.9880, 'liverpool', [ 'royal-liver', 'cunard', 'port-of-liverpool', 'albert-dock', 'metropolitan-cathedral', 'liverpool-cathedral', 'st-georges-hall' ] ],
+	Windsor: [ 51.4838, - 0.6044, 'britain', [ 'windsor-round-tower', 'windsor-castle', 'windsor-lower-ward' ] ],
 	Oia: [ 36.4615, 25.3745, 'cyclades', [ 'oia' ] ],
 	Neuschwanstein: [ 47.5576, 10.7498, 'alps', [ 'neuschwanstein' ] ],
 	MontSaintMichel: [ 48.6361, - 1.5115, 'france', [ 'mont-saint-michel' ] ],
