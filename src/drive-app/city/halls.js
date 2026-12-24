@@ -3,6 +3,7 @@ import { glow } from './haze.js';
 import { NIGHT } from './lighting.js';
 import { OCULUS } from './hall-oculus.js';
 import { TRAINS } from './hall-trains.js';
+import { BONES, WHALE } from './hall-museum.js';
 import { towerLights } from './tower-lights.js';
 import { seaHole } from './sea-hole.js';
 
@@ -18,6 +19,7 @@ export const hallRide = { at: { value: new Vector4( 0, - 1e4, 0, 0 ) }, way: { v
 
 const PARS = /* glsl */`
 uniform float cityDark;
+uniform float hallTime;
 uniform vec4 hazeSun;
 varying vec3 vAt;
 varying vec3 vFace;
@@ -67,7 +69,7 @@ float boxOut( vec3 p, vec3 r, vec3 lo, vec3 hi ) { vec3 t = max( ( lo - p ) / r,
  * hallLight( p, n )          the light on a face there, from its lamps and windows (but not the sun's own)
  * hallShafts( p, r, far )    how much sunlit air there is on the way from p along r, m
  * hallMirror( p, r )         what's seen in the floor at p, looking along r
- * hallCeiling( p )           (for what's painted on it)
+ * hallScene( p )             what's to be seen there, in one with scenes behind glass ( and says SCENE )
  */
 const GRAND_CENTRAL = /* glsl */`
 const float XS = - 5.0, XN = 32.0, MID = 13.5, END = 42.0, BAY = 14.4;
@@ -220,13 +222,15 @@ vec3 hallMirror( vec3 p, vec3 r ) {
 
 // What each is made of, by the last word but one of its material's name: how it takes the light.
 // 0 plain, 1 stone in courses, 2 polished floor, 3 metal, 4 a lamp, 5 a window, 6 a lit room behind glass, 7 the painted ceiling, 8 polished stone.
-// (11: a glass roof in deep square bars. 10: glass seen at a slant between ribs, tinted. 9: a rib that has the sky behind it: the sun on it is left out, its own edges would be all shade.)
-const KINDS = { stone: 1, floor: 2, marble: 8, brass: 3, gold: 3, bronze: 3, lamp: 4, pane: 5, room: 6, sky: 7, rib: 9, veil: 10, grille: 11 };
+// (14: paint on a wall, in dabs. 13: a hide, or old bone. 12: a painted scene, lit. 11: a glass roof in deep square bars. 10: glass seen at a slant between ribs, tinted. 9: a rib that has the sky behind it: the sun on it is left out, its own edges would be all shade.)
+const KINDS = { stone: 1, floor: 2, marble: 8, brass: 3, gold: 3, bronze: 3, lamp: 4, pane: 5, room: 6, sky: 7, rib: 9, veil: 10, grille: 11, scene: 12, hide: 13, paint: 14 };
 // tile: how big its floor's stones are, m. level: how high its floor is over its model's foot. under: half the length and width of one that's lower than the sea may be. lamps, warm: the light on what's in it that the scene's own light falls on, and how much of it.
 const HALLS = {
 	'grand-central-hall': { sums: GRAND_CENTRAL, tile: 1.22, level: 0.86, lamps: new Color( 0xffdcae ), warm: 0.8 },
 	'oculus-hall': { sums: OCULUS, tile: 1.5, level: - 7.43, under: [ 43.4, 20 ], lamps: new Color( 0xfff3e2 ), warm: 0.6 },
 	'moynihan-hall': { sums: TRAINS, tile: 1.35, level: 0.56, lamps: new Color( 0xfff0dc ), warm: 0.6 },
+	'dinosaur-hall': { sums: BONES, tile: 1.1, level: 2.9, lamps: new Color( 0xffdfb4 ), warm: 0.75 },
+	'whale-hall': { sums: WHALE, tile: 1.6, level: 0.56, lamps: new Color( 0x9cc4ff ), warm: 0.75 },
 };
 
 const VERTEX = /* glsl */`
@@ -285,6 +289,9 @@ void main() {
 		c = mix( paint * ( daySky() * 0.62 + vec3( 0.10, 0.11, 0.12 ) * ( 1.0 + 1.6 * cityDark ) ), through, barsOpen( vAt.xz, look, 0.5 * max( fine.x, fine.y ) + 0.004 ) );
 	}
 	#endif
+	#ifdef SCENE
+	else if ( kind == 12.0 ) c = hallScene( vAt );
+	#endif
 	else if ( kind == 6.0 ) {
 		// A room with its lamps on: brighter near its ceiling, something standing about in it.
 		vec2 cell = floor( at / vec2( 1.45, 2.7 ) );
@@ -303,6 +310,14 @@ void main() {
 		} else if ( kind == 8.0 ) {
 			float vein = hallNoise( at * vec2( 0.8, 2.6 ) + 3.0 * hallNoise( at * 1.1 ) );
 			colour *= 0.88 + 0.2 * vein;
+		} else if ( kind == 13.0 ) {
+			vec2 q = vAt.xz * 1.7 + vAt.y * vec2( 1.3, - 0.9 );
+			colour *= 0.74 + 0.34 * hallNoise( q * 1.3 ) + 0.22 * hallNoise( q * 7.0 );
+			colour += paint * 0.42 * smoothstep( 0.76, 0.86, hallNoise( q * 5.3 + 11.0 ) ) * ( 1.0 - smoothstep( 0.1, 0.5, max( fine.x, fine.y ) * 5.0 ) );
+		} else if ( kind == 14.0 ) {
+			vec2 q = at + 0.35 * vec2( hallNoise( at * 1.7 ), hallNoise( at * 1.9 + 5.0 ) );
+			colour *= 0.70 + 0.42 * hallNoise( q * vec2( 1.1, 2.6 ) ) + 0.24 * hallNoise( q * vec2( 6.0, 3.0 ) + 9.0 );
+			colour = mix( colour, colour.gbr * vec3( 1.1, 0.95, 0.8 ), 0.22 * hallNoise( q * 0.8 + 21.0 ) );
 		} else if ( kind == 7.0 ) colour *= 0.9 + 0.16 * hallNoise( vAt.zx * 0.4 ) + 0.06 * hallNoise( vAt.zx * 2.1 );
 		vec3 e = hallLight( vAt, n ) * mix( open, 1.0, 0.12 );
 		if ( kind == 9.0 ) e *= mix( 1.0, 1.0 / max( mix( open, 1.0, 0.12 ), 0.2 ), 0.5 );
@@ -339,6 +354,9 @@ void main() {
 // The colours a white hall's lit in after dark, by the day of the year (tower-lights.js): near white on most.
 const TODAY = towerLights(), HUES = { a: { value: new Color( TODAY.a ) }, b: { value: new Color( TODAY.b ) } };
 
+// (The time, for the light that moves in one: s.)
+const clock = { value: 0 };
+
 export const isHall = id => id in HALLS;
 /** Whether a material's one of the inside's. */
 export const isIndoor = ( { name = '' } ) => /_indoor$/.test( name );
@@ -349,7 +367,7 @@ export function hallPaint( material, id ) {
 	const { sums, tile, level } = HALLS[ id ], [ , word ] = /_([a-z]+)_indoor$/.exec( material.name ) ?? [];
 	const paint = new ShaderMaterial( {
 		name: material.name, side: DoubleSide, vertexColors: material.vertexColors, vertexShader: VERTEX, fragmentShader: `${ /barsOpen/.test( sums ) ? '#define GRILLE\n' : '' }${ PARS }${ sums }${ FRAGMENT }`,
-		uniforms: { cityDark: NIGHT, hazeSun: { value: glow }, hallRideAt: hallRide.at, hallRideWay: hallRide.way, hallHueA: HUES.a, hallHueB: HUES.b, paint: { value: new Color( material.color ) }, kind: { value: KINDS[ word ] ?? 0 }, tile: { value: tile }, level: { value: level } },
+		uniforms: { cityDark: NIGHT, hallTime: clock, hazeSun: { value: glow }, hallRideAt: hallRide.at, hallRideWay: hallRide.way, hallHueA: HUES.a, hallHueB: HUES.b, paint: { value: new Color( material.color ) }, kind: { value: KINDS[ word ] ?? 0 }, tile: { value: tile }, level: { value: level } },
 	} );
 	paint.userData.laid = true;
 	return paint;
@@ -361,6 +379,8 @@ const INSIDE = {
 	'grand-central-hall': { high: 34, rooms: [ [ - 51.5, - 5, - 33, 5 ], [ - 33.4, - 30.4, - 12.6, 30.4 ], [ - 13, - 5, - 5, 5 ], [ - 6.6, - 42.8, 33.6, 42.8 ], [ 9, - 60.5, 18, - 42 ] ], doors: [ [ - 51.5, 0 ], [ 13.5, - 60.5 ] ] },
 	'oculus-hall': { high: 40, street: 8, rooms: [ [ - 52, - 4, 52, 4 ], [ - 49, - 9, 49, 9 ], [ - 43, - 15, 43, 15 ], [ - 30, - 19, 30, 19 ] ], doors: [ [ - 52, 0 ], [ 52, 0 ] ] },
 	'moynihan-hall': { high: 17, rooms: [ [ - 58, 0.2, 58, 12.2 ], [ - 37.4, - 21, 38.4, 33.5 ] ], doors: [ [ - 58, 6.2 ], [ 58, 6.2 ] ] },
+	'dinosaur-hall': { high: 26, glazed: [ 22, - 90, 58, - 54.2 ], rooms: [ [ 61, - 26.5, 103, - 2.5 ], [ 56, - 19, 62, - 10 ], [ 10.8, - 33.4, 57.2, 4.4 ], [ 35.5, - 54.2, 44.5, - 29 ], [ 15.5, 0, 24.5, 16 ] ], doors: [ [ 103, - 14.5 ], [ 40, - 54.2 ] ] },
+	'whale-hall': { high: 17, rooms: [ [ - 34.6, 13.4, 28.6, 62.6 ], [ - 11.6, 60, - 1.4, 100.6 ], [ 15.5, 12, 24.5, 17 ] ], doors: [ [ - 6.5, 100.6 ] ] },
 };
 
 /** How far in through its nearest door a spot is, m (in a hall's own axes, `up` over its floor), or -1 when it's not inside. */
@@ -372,9 +392,12 @@ export function insideOf( id, x, up, z ) {
 
 }
 
+const underGlass = ( id, { x, y, z }, level ) => { const { glazed: box } = INSIDE[ id ]; return !! box && x > box[ 0 ] && x < box[ 2 ] && z > box[ 1 ] && z < box[ 3 ] && y > level - 4 && y < level + 32; };
+
 // The halls standing on the map now, and how far in the ride and the eye are (0 in the street to 1 well inside).
 const standing = new Set();
-export const halls = { ride: 0, eye: 0, id: null };
+// (`glazed`: the ride or the eye is in a room all of glass, in the street's own light but out of the rain.)
+export const halls = { ride: 0, eye: 0, id: null, glazed: false };
 
 /** One put on the map: its model, turned and stood where it goes. It's only drawn from close by: from the street all that shows of it is its doorways. */
 export function openHall( model, id ) { standing.add( { model, id, seen: false, age: 0 } ); }
@@ -386,7 +409,9 @@ const told = new Set(), CALL = 'Doors open: drive in!', CALL_AT = 38;
 export function updateHalls( dt, { scene, camera, ride = null } ) {
 
 	let call = null;
+	clock.value = ( clock.value + dt ) % 3600;
 	halls.ride = halls.eye = 0;
+	halls.glazed = false;
 	seaHole.size.value.set( 0, 0 );
 	if ( ride && standing.size ) { const turn = ride.heading * Math.PI / 180; hallRide.at.value.set( - ride.east, ride.y, ride.north, 0 ); hallRide.way.value.set( - Math.sin( turn ), Math.cos( turn ), ( ride.length ?? 4.4 ) / 2, ( ride.width ?? 1.8 ) / 2 ); } else hallRide.at.value.y = - 1e4;
 	for ( const hall of standing ) {
@@ -401,10 +426,12 @@ export function updateHalls( dt, { scene, camera, ride = null } ) {
 		if ( under && model.visible ) { const { x, z } = model.position, turn = model.rotation.y; seaHole.at.value.set( x, z, Math.cos( turn ), - Math.sin( turn ) ); seaHole.size.value.set( ...under ); }
 		const seen = share( insideOf( id, eye.x, eye.y - level, eye.z ) );
 		if ( seen > halls.eye ) { halls.eye = seen; halls.id = id; }
+		if ( underGlass( id, eye, level ) ) halls.glazed = true;
 		if ( ! ride ) continue;
 		model.worldToLocal( here.set( - ride.east, ride.y + 0.5, ride.north ) );
 		const into = insideOf( id, here.x, here.y - level, here.z );
 		halls.ride = Math.max( halls.ride, share( into ) );
+		if ( underGlass( id, here, level ) ) halls.glazed = true;
 		if ( into >= 0 ) told.add( id );
 		else if ( ! told.has( id ) && Math.abs( ride.speed ?? 9 ) > 2 && Math.abs( here.y - level - ( INSIDE[ id ].street ?? 0 ) ) < 4 && INSIDE[ id ].doors.some( ( [ x, z ] ) => Math.hypot( here.x - x, here.z - z ) < CALL_AT ) ) { told.add( id ); call = CALL; }
 

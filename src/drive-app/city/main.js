@@ -954,7 +954,7 @@ const chase = startChase( {
 const coach = createCoach( {
 	driver, card: keysCard, walking: () => game.walking, police: () => chase.state.on,
 	diving: () => submarine.on,
-	onRoad: ( e, n ) => ! city || float.on || !! ( driver.airfield.at( e, n )?.paved || ( outskirts?.under( e, n ) ? outskirts.roadsNear( e, n, 4 ) : city.roadsNear?.( e, n, 4 ) ?? true ) ),
+	onRoad: ( e, n ) => ! city || float.on || halls.ride > 0 || halls.glazed || !! ( driver.airfield.at( e, n )?.paved || ( outskirts?.under( e, n ) ? outskirts.roadsNear( e, n, 4 ) : city.roadsNear?.( e, n, 4 ) ?? true ) ),
 } );
 $( 'police' ).checked = chase.on;
 $( 'police' ).addEventListener( 'change', e => { chase.on = e.currentTarget.checked; } );
@@ -2622,7 +2622,7 @@ renderer.setAnimationLoop( time => {
 	guard( 'late tiles', () => city?.lateTiles?.update( camera.position, uncover.range || range ) );
 	guard( 'weather', () => {
 
-		weather.shelter( !! ( below.state.eye?.roofed || below.state.zone?.roofed || submarine.under || halls.eye > 0.3 ) );
+		weather.shelter( !! ( below.state.eye?.roofed || below.state.zone?.roofed || submarine.under || halls.eye > 0.3 || halls.glazed ) );
 		weather.update( dt );
 
 	} );

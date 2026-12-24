@@ -685,15 +685,58 @@ def grants_tomb():
     return k.node("grants-tomb", 6.0, 0.48, 14, True, True)
 
 
+# The museum's halls that a car drives through ( new_york_museum.py ): where each stands inside it and how high it goes over the ground.
+MUSEUM = [(60.9, 103.4, -26.8, -2.2, 28.7), (10.6, 61.0, -33.8, 4.8, 13.9), (35.4, 44.6, -55.0, -29.5, 8.2), (15.4, 24.6, 0.5, 16.5, 8.2), (-35.2, 29.2, 13.0, 62.8, 15.2), (-13.0, 0.0, 62.0, 101.0, 5.4)]
+
+
+def shell(k, m, x0, x1, z0, z1, y1, roof=None, y0=-1.5, voids=MUSEUM, wide=14.0, high=9.0):
+    """A plain block round some halls: where one passes through a wall of its, that's only there from the hall's top up, and so is its roof."""
+    for fixed, a, b, across in ((x0, z0, z1, 0), (x1, z0, z1, 0), (z0, x0, x1, 1), (z1, x0, x1, 1)):
+        met = [(v[0:2], v[2:4], g + v[4]) if across else (v[2:4], v[0:2], g + v[4]) for v in voids]
+        met = [(max(a, s0), min(b, s1), top) for (s0, s1), (t0, t1), top in met if t0 < fixed < t1 and s1 > a and s0 < b]
+        cuts = sorted({a, b, *[q for s0, s1, _ in met for q in (s0, s1)]})
+        cuts = [c for i, (p, q) in enumerate(zip(cuts, cuts[1:])) for c in [mix(p, q, j / max(1, math.ceil((q - p) / wide))) for j in range(max(1, math.ceil((q - p) / wide)))]] + [b]
+        for p, q in zip(cuts, cuts[1:]):
+            foot = max([y0] + [top for s0, s1, top in met if s0 - 1e-6 < (p + q) / 2 < s1 + 1e-6])
+            if foot < y1 - 0.05:
+                n = max(1, math.ceil((y1 - foot) / high))
+                k.grid(m, [[(s, mix(foot, y1, i / n), fixed) if across else (fixed, mix(foot, y1, i / n), s) for s in (p, q)] for i in range(n + 1)], angle=20)
+    # (The roof, in squares, without those a higher hall stands up through.)
+    over = [v for v in voids if g + v[4] > y1]
+    xs = sorted({x0, x1, *[q for v in over for q in v[0:2] if x0 < q < x1]})
+    zs = sorted({z0, z1, *[q for v in over for q in v[2:4] if z0 < q < z1]})
+    for a, b in zip(xs, xs[1:]):
+        for c, d in zip(zs, zs[1:]):
+            if not any(v[0] < (a + b) / 2 < v[1] and v[2] < (c + d) / 2 < v[3] for v in over):
+                k.poly(roof or m, *[(x, y1, z) for x, z in RECT(a, b, c, d)])
+
+
+def planet(k, m, at, r, bands=(), tilt=0.0, rings=None, segs=22):
+    """A planet hung in the glass cube: its bands [ ( latitude from, to, -1..1, material ) ], its rings ( from, to, material )."""
+    c, s = math.cos(tilt), math.sin(tilt)
+    put_ = lambda x, y, z: (at[0] + x * c - y * s, at[1] + x * s + y * c, at[2] + z)  # noqa: E731
+    cuts = sorted({-1.0, 1.0, *[q for b in bands for q in b[:2]]})
+    fine = []
+    for a, b in zip(cuts, cuts[1:]):
+        n = max(1, math.ceil((math.asin(b) - math.asin(a)) / 0.3))
+        fine.append((a, b, [math.sin(mix(math.asin(a), math.asin(b), i / n)) for i in range(n + 1)]))
+    for a, b, line in fine:
+        own = next((q[2] for q in bands if q[0] <= (a + b) / 2 <= q[1]), m)
+        k.grid(own, [[put_(math.cos(TAU * j / segs) * r * math.sqrt(max(0.0, 1 - v * v)), v * r, math.sin(TAU * j / segs) * r * math.sqrt(max(0.0, 1 - v * v))) for j in range(segs)] for v in line], True, 80)
+    for a, b, ring_ in rings or ():
+        k.grid(ring_, [[put_(math.cos(TAU * j / 40) * r * q, 0.0, math.sin(TAU * j / 40) * r * q) for j in range(40)] for q in (a, b)], True, 20)
+
+
 def natural_history():
     # The American Museum of Natural History: the brown-pink Romanesque front on 77th Street, round towers with pointed roofs
     # and an arcade over the carriage arch; the granite triumphal arch on Central Park West with its four columns; the glass
     # cube with a white ball in it on 81st Street; and the new cave-like wing on Columbus Avenue. +x is Central Park West.
+    # (Three of its doors stand open: one can drive in, see MUSEUM.)
     k = Kit()
     brown, band_, tile, dark = mat("nh_brown", 0xB08A7A, 0.92), mat("nh_band", 0xC19C8B, 0.9), mat("nh_tile", 0x8A4F43, 0.85), mat("nh_glass", 0x2C3136, 0.25, 0.2)
     pale, trim, brick, roof = mat("nh_granite", 0xCDBFB2, 0.86), mat("nh_trim", 0xDCD0C4, 0.84), mat("nh_brick", 0x9C7F6F, 0.92), mat("nh_roof", 0x7D7A74, 0.92)
     copper, metal, steel = mat("nh_copper", 0x7FA592, 0.65, 0.1), bronze(), mat("nh_steel", 0xB9C2C8, 0.35, 0.4)
-    clear_, ball, cave = mat("nh_clear", 0xA9CBD8, 0.08, 0.1, alpha=0.32), mat("nh_ball", 0xEDEFEF, 0.55), mat("nh_cave", 0xD2BDB0, 0.9)
+    clear_, ball, cave = mat("nh_clear", 0xA9CBD8, 0.08, 0.1, alpha=0.32), mat("nh_ball_flood_blue", 0xEDEFEF, 0.55), mat("nh_cave", 0xD2BDB0, 0.9)
 
     def romanesque(F, s0, s1, H, bays, dormers=True):
         """A stretch of the 77th Street front: a rough base, two floors of paired windows, one of round-headed ones, a cornice."""
@@ -740,11 +783,11 @@ def natural_history():
         romanesque(facing((x0 + x1) / 2, 84, 0, 1), -(x1 - x0) / 2, (x1 - x0) / 2, H, bays)
         k.poly(brown, *[(x, y, 84) for x, y in ((x0, g + 6.6), (x1, g + 6.6), (x1, g + 7.4), (x0, g + 7.4))])
         hipped(x0, x1, 62, 84.2, H, 8.5, 7.5)
-        walls(k, brick, RECT(x0, x1, 62, 83), -1.5, H)
+        shell(k, brick, x0, x1, 62, 83, H)
     for x, z, r, top, cone in ((-104, 85, 7.0, g + 36, 13), (86, 80, 8.0, g + 38, 14.5), (15.5, 88, 6.4, g + 33, 13), (-28.5, 88, 6.4, g + 33, 13)):
         turret(x, z, r, top, cone)
     F = facing(-6.5, 90, 0, 1)
-    k.box(brown, (33, H + 4 + 1.5, 25), (-6.5, -1.5, 75.5))
+    shell(k, brown, -23, 10, 63, 88, H + 4)
     k.box(brown, (31.2, H + 4 - g - 25.5, 2.2), (0, g + 25.5, -1.1), F)
     k.facade(brown, dark, F, -15.5, 15.5, g + 14.4, g + 25.5, 7, 2, (0.24, 0.18), 0.5)
     for i in range(7):                          # (The arcade at the head of the stairs.)
@@ -759,7 +802,11 @@ def natural_history():
     k.add(tile, [F(-3.6, H + 10.4, -0.2), F(3.6, H + 10.4, -0.2), F(0, H + 14.6, -0.2), F(-3.6, H + 10.4, -9), F(3.6, H + 10.4, -9), F(0, H + 14.6, -9)], [(0, 1, 2), (0, 2, 5, 3), (1, 4, 5, 2)], 20)
     k.box(dark, (3.4, 3.6, 0.2), (0, H + 5.4, -0.36), F)
     # The great arch under the stairs' landing, and the two flights sweeping down from it.
-    k.arch(brown, facing(-6.5, 101, 0, 1), -9, 9, -1.5, g + 6.4, 0, 6.2, g + 0.2, -1.5, 11, 14, (1.0, 0.3), dark, rise=0.86)
+    k.arch(brown, facing(-6.5, 101, 0, 1), -9, 9, -1.5, g + 6.4, 0, 6.2, g + 0.2, -1.5, 0.7, 14, (1.0, 0.3), None, rise=0.86)
+    for e in (-1, 1):                           # (Between that and the narrower way in behind it, which is open.)
+        k.box(dark, (1.3, 6.6, 0.3), (e * 5.72, -1.5, -0.62), facing(-6.5, 101, 0, 1))
+        k.poly(brown, *[(-6.5 + e * 9, y, z) for y, z in ((-1.5, 88), (-1.5, 101), (g + 6.4, 101), (g + 6.4, 88))])
+    k.box(dark, (12.4, 0.8, 0.3), (0, g + 5.0, -0.62), facing(-6.5, 101, 0, 1))
     k.poly(band_, *[(x, g + 6.4, z) for x, z in oblong(-15.5, 2.5, 90, 101)])
     rail(k, band_, facing(-6.5, 101, 0, 1), -9, 9, g + 6.4, 1.1, 0.0, 1.2)
     for e in (-1, 1):
@@ -771,7 +818,7 @@ def natural_history():
 
     # Central Park West: pale granite, a plain wing each side with a colonnade let into it, the great arch in the middle.
     P = g + 25.5
-    walls(k, pale, RECT(58, 89.4, -92, 66), -1.5, P, roof)
+    shell(k, pale, 58, 89.4, -92, 66, P, roof)
     for z0, z1, bays in ((-91, -44, 8), (15, 66, 8)):
         G = facing(90, (z0 + z1) / 2, 1, 0)
         h = (z1 - z0) / 2
@@ -790,19 +837,26 @@ def natural_history():
     k.facade(pale, dark, facing(74, -92.7, 0, -1), -15.4, 15.4, g + 1.5, g + 21.5, 7, 4, (0.3, 0.22), 0.5)
     k.box(trim, (31.5, 3.2, 1.2), (74, g + 21.5, -92.4))
     zm, T = -14.5, g + 30.5
-    walls(k, pale, RECT(70, 95, zm - 29, zm + 29), -1.5, g + 25.2, roof)
+    shell(k, pale, 89.4, 95, zm - 29, zm + 29, g + 25.2, roof)
+    shell(k, pale, 60.4, 101, zm - 13, zm + 13, T, roof, g + 24.0, ())   # (The bones' hall, up through the roof.)
     M = facing(103, zm, 1, 0)
     k.arch(pale, M, -18.5, 18.5, -1.5, g + 24.0, 0, 5.4, g + 14.5, g + 2.4, 3.6, 18, (1.1, 0.35), None)
-    k.box(pale, (37, T - g - 24.0, 13), (0, g + 24.0, -6.5), M)
+    k.box(pale, (37, T - g - 24.0, 2.2), (0, g + 24.0, -1.1), M)
+    for e in (-1, 1):
+        k.box(pale, (5.5, T - g - 24.0, 13), (e * 15.75, g + 24.0, -6.5), M)
     for e in (-1, 1):
         S = facing(94, zm + e * 18.5, 0, e)
         k.poly(pale, S(-9, -1.5), S(9, -1.5), S(9, T), S(-9, T))
-    k.poly(dark, *[M(s, y, -3.6) for s, y in ((-5.4, g + 2.4), (5.4, g + 2.4), (5.4, g + 20), (-5.4, g + 20))])
+    # (Its great window; and under that the doors, folded back.)
+    k.poly(dark, *[M(s, y, -3.6) for s, y in ((-5.4, g + 7.2), (5.4, g + 7.2), (5.4, g + 20), (-5.4, g + 20))])
     for i in range(-3, 4):
-        k.box(metal, (0.22, 17.6, 0.25), (i * 1.5, g + 2.4, -3.4), M)
-    for y in (g + 7.6, g + 11.4, g + 14.8):
+        k.box(metal, (0.22, 12.6, 0.25), (i * 1.5, g + 7.4, -3.4), M)
+    for y in (g + 11.4, g + 14.8):
         k.box(metal, (10.8, 0.35, 0.3), (0, y, -3.4), M)
-    k.box(trim, (10.8, 1.2, 1.2), (0, g + 8.4, -3.2), M)
+    k.box(trim, (10.8, 1.2, 1.2), (0, g + 7.0, -3.2), M)
+    for e in (-1, 1):
+        k.box(metal, (0.2, 4.6, 2.2), (e * 5.2, g + 2.4, -2.3), M)
+        k.box(metal, (0.7, 4.6, 0.2), (e * 5.05, g + 2.4, -3.5), M)
     for e in (-1, 1):
         for s in (8.2, 14.6):
             C = tuple(M(e * s, 0, 1.9))
@@ -816,27 +870,79 @@ def natural_history():
     k.box(trim, (15, 4.4, 0.35), (0, g + 24.8, 0), M)
     k.cornice(trim, M, -18.5, 18.5, [(0, T - 1.4), (0.8, T - 0.7), (0.9, T), (0.1, T + 0.1), (0.1, T + 1.0), (-0.8, T + 1.0), (-0.8, T)])
     k.poly(roof, *[(x, T, z) for x, z in oblong(85, 103, zm - 18.5, zm + 18.5)])
-    steps(k, trim, M, 34, 12, 0.2, 0.5, g, 3.6)
+    steps(k, trim, M, 34, 16, 0.15, 0.66, g, 0.0)
+    k.poly(trim, *[M(s, g + 2.4, d) for s, d in ((-17, 0), (17, 0), (17, -0.5), (-17, -0.5))])
     for e in (-1, 1):
         k.box(trim, (2.6, g + 2.6 + 1.5, 7.4), (e * 18.2, -1.5, 6.6), M)
 
     # 81st Street: the glass cube over its granite foot, a white ball standing in it on three legs, the low arch of the way in.
     x0, x1, z0, z1, y0, y1 = 22.0, 58.0, -90.0, -54.0, g + 7.4, g + 36.0
     N = facing((x0 + x1) / 2, -95, 0, -1)
-    k.arch(pale, N, -22, 22, -1.5, y0, 0, 13.5, g + 0.6, -1.5, 5, 20, (0.6, 0.15), dark, rise=0.36)
-    k.box(steel, (26, 3.0, 0.2), (0, g + 0.2, -4.8), N)
-    k.poly(pale, *[(x, y0, z) for x, z in oblong(18, 62, -95, -48)])
+    k.arch(pale, N, -22, 22, -1.5, y0, 0, 13.5, g + 0.6, -1.5, 5, 20, (0.6, 0.15), None, True, rise=0.36)
+    for a, b, c, d in ((18, 62, -95, z0), (18, 62, z1, -48), (18, x0, z0, z1), (x1, 62, z0, z1)):
+        k.poly(pale, *[(x, y0, z) for x, z in RECT(a, b, c, d)])
     for x in (18, 62):
         k.poly(pale, *[(x, y, z) for y, z in ((-1.5, -95), (-1.5, -48), (y0, -48), (y0, -95))])
+    # Inside it: a dark polished floor with the planets' ways laid round it, plain walls, the way in from the halls ( new_york_museum.py ).
     cx, cz, R = (x0 + x1) / 2, (z0 + z1) / 2, 13.2
+    space, way, deck = mat("nh_space_floor", 0x5C6472, 0.35), mat("nh_orbit_beam_w", 0xD6E2F2, 0.5), mat("nh_ramp_floor", 0xD9DEE4, 0.6)
+    k.poly(space, *[(x, g + 0.6, z) for x, z in RECT(x0, x1, z0, z1 + 0.05)])
+    k.poly(space, *[(x, y, z) for x, y, z in ((x0 + 4, g + 0.6, z0), (x1 - 4, g + 0.6, z0), (x1 - 4, g + 0.03, z0 - 8), (x0 + 4, g + 0.03, z0 - 8))])
+    for r in (4.4, 8.2, 10.6, 17.4):
+        k.grid(way, [[(cx + math.cos(TAU * j / 48) * q, g + 0.615, cz + math.sin(TAU * j / 48) * q) for j in range(48)] for q in (r, r + 0.16)], True, 20)
+    inside = mat("nh_plaster", 0xF1F2F0, 0.9)
+    for x, e in ((x0, 0.02), (x1, -0.02)):
+        k.poly(inside, *[(x + e, y, z) for y, z in ((g + 0.5, z0), (g + 0.5, z1), (y0, z1), (y0, z0))])
+    for a, b, c in ((x0, 35.6, g + 0.5), (44.4, x1, g + 0.5), (35.6, 44.4, g + 5.8)):
+        k.poly(inside, *[(x, y, z1) for x, y in ((a, c), (b, c), (b, g + 27), (a, g + 27))])
+    # A way up round the ball, once about, from beside the arch to a deck over it that looks out on the street: 4 m wide, room for a car.
+    turns, start, rise = math.radians(365), math.radians(-75), 14.0
+    lift = lambda t: g + 0.6 + rise * t  # noqa: E731
+    n = 60
+    at = lambda t, r, y=0.0: (cx + math.cos(start + turns * t) * r, lift(t) + y, cz + math.sin(start + turns * t) * r)  # noqa: E731
+    lo, hi = 13.35, 17.35
+    k.grid(deck, [[at(i / n, lo), at(i / n, hi)] for i in range(n + 1)], angle=60)
+    k.grid(ball, [[at(i / n, lo, -0.02), at(i / n, lo + 0.5, -0.45 if i > 3 else -0.02), at(i / n, hi - 0.5, -0.45 if i > 3 else -0.02), at(i / n, hi, -0.02)] for i in range(n + 1)], angle=60)
+    glow = mat("nh_edge_beam_w", 0xCFE0FF, 0.5)
+    for r, e in ((lo, 1), (hi, -1)):
+        k.grid(steel, [[at(i / n, r, 0.0), at(i / n, r, 0.42), at(i / n, r + 0.12, 0.42), at(i / n, r + 0.12, 0.0)] for i in range(2, n + 1)], angle=60)
+        k.grid(glow, [[at(i / n, r + (0.14 if e > 0 else -0.02), v) for v in (0.24, 0.32)] for i in range(2, n + 1)], angle=60)
+        k.pipe(steel, [at(i / n, r + 0.06, 0.95) for i in range(2, n + 1)], 0.045, 4)
+    for i in range(3, n + 1, 3):
+        for r in (lo, hi):
+            k.pipe(steel, [at(i / n, r + 0.06, 0.4), at(i / n, r + 0.06, 0.95)], 0.03, 4, caps=False)
+    for i in range(10, n + 1, 9):               # (What it stands on: slim posts, out by its edge.)
+        x, y, z = at(i / n, hi - 0.35, -0.4)
+        t = math.atan2(z - cz, x - cx)
+        if all(abs(math.sin((t - q) / 2)) > 0.24 for q in (math.pi / 2, -math.pi / 2)):
+            k.pipe(steel, [(x, g + 0.5, z), (x, y, z)], 0.14, 8)
+    # (The deck, in the corner by the street. Its far end's open: a long way down.)
+    top, near = lift(1.0), [(cx + math.cos(math.radians(q)) * lo, cz + math.sin(math.radians(q)) * lo) for q in (-70, -60, -48, -37)]
+    out = [at(1.0, hi)[::2], (x0 + 27.0, z0 + 0.4), (x1 - 0.4, z0 + 0.4), (x1 - 0.4, near[-1][1])]
+    for m, y in ((deck, 0.0), (ball, -0.45)):
+        k.grid(m, [[(x, top + y, z) for x, z in line] for line in (near, out)], angle=20)
+    k.grid(steel, [[(x, top + y, z) for x, z in near] for y in (-0.45, 0.42)], angle=20)
+    k.grid(steel, [[(x, top + y, z) for x, z in out[:3]] for y in (-0.45, 0.42)], angle=20)
+    k.poly(steel, *[(x, top + y, z) for (x, z), y in ((near[-1], -0.45), (out[-1], -0.45), (out[-1], 0.0), (near[-1], 0.0))])
+    # The ball itself, and its three legs.
     k.ball(ball, R, (cx, y0 + 1.2 + R, cz), (1, 1, 1), 32, 20)
     for i in range(1, 8):                       # (The seams of its panels.)
         y = y0 + 1.2 + R - R * math.cos(math.pi * i / 8)
         r = R * math.sin(math.pi * i / 8) + 0.03
         k.pipe(steel, [(cx + math.cos(TAU * j / 28) * r, y, cz + math.sin(TAU * j / 28) * r) for j in range(29)], 0.05, 3, caps=False)
     for i in range(3):
-        a = TAU * i / 3 + 0.5
-        k.pipe(ball, [(cx + math.cos(a) * 12, y0, cz + math.sin(a) * 12), (cx + math.cos(a) * 8.6, y0 + 7.5, cz + math.sin(a) * 8.6)], [0.9, 0.6], 10)
+        a = TAU * i / 3
+        k.pipe(ball, [(cx + math.cos(a) * 12.2, g + 0.5, cz + math.sin(a) * 12.2), (cx + math.cos(a) * 11.6, y0 + 3.0, cz + math.sin(a) * 11.6), (cx + math.cos(a) * 9.6, y0 + 6.6, cz + math.sin(a) * 9.6)], [0.75, 0.62, 0.5], 10)
+    # The planets, hung round it.
+    sand_, tan_, rust_, sea, land, ice = mat("nh_planet_sand", 0xD9BE8C, 0.7), mat("nh_planet_tan", 0xA9764A, 0.7), mat("nh_planet_rust", 0xB0532F, 0.8), mat("nh_planet_sea", 0x2C62B4, 0.5), mat("nh_planet_land", 0x5E8A4A, 0.8), mat("nh_planet_ice", 0x8FD0DC, 0.6)
+    planet(k, sand_, (cx - 13.4, g + 27.0, cz - 13.4), 3.2, [(-0.95, -0.72, tan_), (-0.5, -0.24, tan_), (0.08, 0.34, rust_), (0.52, 0.66, tan_), (0.84, 0.97, tan_)], 0.06)
+    planet(k, sand_, (cx + 13.0, g + 24.5, cz - 13.0), 2.1, [(-0.7, -0.4, tan_), (0.2, 0.45, tan_)], 0.42, [(1.32, 1.66, tan_), (1.72, 2.15, sand_)])
+    planet(k, sea, (cx + 14.6, g + 29.5, cz + 13.6), 1.7, [(0.9, 1.0, ball), (-1.0, -0.92, ball), (0.32, 0.62, land), (-0.5, -0.12, land)], 0.4)
+    planet(k, rust_, (cx - 15.0, g + 25.0, cz + 6.5), 1.15, [(0.93, 1.0, ball), (-0.3, 0.05, tan_)], 0.4, segs=16)
+    planet(k, ice, (cx - 14.6, g + 31.5, cz + 14.4), 1.9, [(-0.2, 0.2, ball)], 1.5, segs=18)
+    planet(k, sea, (cx + 15.0, g + 20.0, cz + 2.5), 1.35, [(-0.35, -0.1, ice)], 0.5, segs=16)
+    for x, y, z in ((-13.4, 30.2, -13.4), (13.0, 26.6, -13.0), (14.6, 31.2, 13.6), (-15.0, 26.1, 6.5), (-14.6, 33.4, 14.4), (15.0, 21.3, 2.5)):
+        k.pipe(steel, [(cx + x, g + y, cz + z), (cx + x, y1, cz + z)], 0.03, 3, caps=False)
     k.poly(clear_, *[(x, y1, z) for x, z in oblong(x0, x1, z0, z1)])
     for ax, az in ((0, -1), (1, 0), (-1, 0)):
         O = facing(cx + ax * 18, cz + az * 18, ax, az)
@@ -849,11 +955,11 @@ def natural_history():
             s = -18 + i * 9
             k.pipe(steel, [O(s, y1, -2), O(s + 4.5, y1 - 3.4, -2), O(s + 9, y1, -2)], 0.16, 4)
         k.box(steel, (36, 0.3, 0.3), (0, y1 - 3.5, -2), O)
-    walls(k, brick, RECT(18, 60, -54, -44), -1.5, g + 27, roof)
+    shell(k, brick, 18, 60, -53.8, -44, g + 27, roof)
 
     # Behind: the older wings and courts, plain brick; the north-west block.
     for x0, x1, z0, z1, h in ((-47, 19, -91.5, -50, 7.4), (-60, 60, -46, -12, 23), (-75, 58, 24, 62, 25), (-20, 20, -12, 24, 21), (-99.5, -76, 0, 63, 24)):
-        walls(k, brick, RECT(x0, x1, z0, z1), -1.5, g + h, roof)
+        shell(k, brick, x0, x1, z0, z1, g + h, roof)
     W = facing(-101, 31, -1, 0)
     k.facade(brown, dark, W, -31, 40, g + 2.0, g + 22.5, 14, 4, (0.28, 0.22), 0.4)
     k.box(brown, (72, g + 2 + 1.5, 0.8), (4.5, -1.5, 0), W)

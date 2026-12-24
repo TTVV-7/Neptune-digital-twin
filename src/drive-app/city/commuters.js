@@ -87,20 +87,65 @@ const TRAINS = {
 		{ at: [ 0, WAY ], about: [ 24, 5 ], look: [ 0.2, - 1 ], long: 70 }, { at: [ - 16.75, 0 ], about: [ 1.6, 5 ], look: [ 1, 0 ], long: 60 }, { at: [ 17.75, 12 ], about: [ 1.6, 5 ], look: [ - 1, 0.1 ], long: 60 }, { at: [ 0.5, WAY ], about: [ 5, 5 ], look: [ - 0.4, 1 ], long: 50 },
 	],
 };
-const CROWDS = { 'grand-central-hall': GRAND_CENTRAL, 'oculus-hall': OCULUS, 'moynihan-hall': TRAINS };
+// The natural history museum ( scripts/blender/new_york_museum.py ): up its front steps, round the bones and past the elephants, then out
+// by the planets or down under the whale; and those who've only come for the whale, in and out on 77th Street.
+const MID = - 14.5, WHALE = [ - 32, 16, 26, 60 ], ease = t => t * t * ( 3 - 2 * t ), part = ( x, a, b ) => Math.max( 0, Math.min( 1, ( x - a ) / ( b - a ) ) );
+const across = q => q < 0.5 ? - 1 : 1, own = q => q * 2 % 1;
+// Along a gallery's rail: round the inside of a rectangle, `off` from it.
+const railing = ( [ x0, z0, x1, z1 ], q ) => {
+
+	const w = x1 - x0, d = z1 - z0;
+	let at = q * 2 * ( w + d );
+	if ( at < w ) return { x: x0 + at, z: z0, look: [ 0.1, 1 ] };
+	if ( ( at -= w ) < d ) return { x: x1, z: z0 + at, look: [ - 1, 0.1 ] };
+	if ( ( at -= d ) < w ) return { x: x1 - at, z: z1, look: [ - 0.1, - 1 ] };
+	return { x: x0, z: z1 - ( at - w ), look: [ 1, - 0.1 ] };
+
+};
+const BONES = {
+	count: 120, from: [ 50, 12 ], reach: 135,
+	// Round the island the bones stand on, and round the elephants' stand.
+	round: [ 79.6, MID, 13, 4.9 ], more: [ [ 35.3, MID, 13.9, 5.6 ] ],
+	rise: ( x, z ) => x > 103.3 ? - 2.4 * part( x, 103.3, 113.4 ) - 0.3 * part( x, 114, 121 ) : z < - 30 ? - 1.8 * ease( part( z, - 30, - 54.2 ) ) - 0.6 * part( z, - 90, - 97 ) : z > 1 ? - 2.34 * ease( part( z, 1, 16 ) ) : 0,
+	ends: [
+		...[ - 1, 1 ].map( e => ( { share: 2, way: q => [ [ 123, MID + e * span( 10, 26, q ) ], [ 115.5, MID + e * span( 1, 9, q ) ], [ 104, MID + e * span( 0.8, 3.6, q ) ], [ 96.4, MID + e * span( 0.8, 3.6, q ) ], [ 92.6, MID + e * span( 5.8, 8, q ) ], [ 68, MID + e * span( 5.8, 8, q ) ], [ 63.6, MID + e * span( 1, 3.4, q ) ], [ 56, MID + e * span( 1, 3.4, q ) ], [ 51.5, MID + e * span( 2, 5, q ) ] ] } ) ),
+		// ( Under the ball and the planets, out on 81st Street. )
+		{ share: 2, way: q => { const x = 40 + span( - 2.8, 2.8, q ); return [ [ x + across( q ) * 5, - 112 ], [ x, - 97 ], [ x, - 58 ], [ x, - 31 ], [ x, - 25.6 ], [ span( 47.5, 49.5, q ), span( - 21, - 18.5, q ) ] ]; } },
+		{ share: 3, way: q => { const x = 20 + span( - 3.2, 3.2, q ); return [ [ - 6.5 + across( q ) * span( 9, 20, own( q ) ), 113 ], [ - 6.5 + span( - 3.4, 3.4, q ), 103 ], [ - 6.5 + span( - 3.4, 3.4, q ), 62 ], [ span( - 6, 2, q ), 49 ], [ span( 6, 11, q ), 30 ], [ x, 20 ], [ x, 15 ], [ x, 0 ], [ x, - 4.4 ], [ 33, span( - 7.6, - 3.6, q ) ], [ 48.6, span( - 9.6, - 4, q ) ] ]; } },
+	],
+	idle: 0.6,
+	stops: [
+		{ at: [ 79.6, MID - 7 ], about: [ 8, 1 ], look: [ 0, 1 ], long: 50 }, { at: [ 79.6, MID + 7 ], about: [ 8, 1 ], look: [ 0, - 1 ], long: 50 },
+		{ at: [ 35, MID - 7.4 ], about: [ 11, 0.9 ], look: [ 0, 1 ], long: 40 }, { at: [ 35, MID + 7.4 ], about: [ 11, 0.9 ], look: [ 0, - 1 ], long: 40 },
+		{ at: [ 28, - 28.6 ], about: [ 6, 0.5 ], look: [ 0, - 1 ], long: 40 }, { at: [ 41, - 0.5 ], about: [ 12, 0.5 ], look: [ 0, 1 ], long: 40 },
+	],
+	watch: { share: 0.14, up: 5.6, at: q => railing( [ 17.3, - 26.7, 53.7, - 2.3 ], q ) },
+};
+const UNDER_WHALE = {
+	count: 60, from: [ - 3, 45 ], reach: 75,
+	round: [ - 3, 38, 0 ], rise: () => 0, idle: 1,
+	ends: [ - 1, 1 ].flatMap( e => [ 0, 1 ].map( far => ( { share: 1, way: q => [ [ - 6.5 + e * span( 9, 22, q ), 113 ], [ - 6.5 + e * span( 0.4, 3.6, q ), 103 ], [ - 6.5 + e * span( 0.4, 3.6, q ), 61 ], [ - 5 + e * span( 5, 12, q ), far ? 47 : 52 ] ] } ) ) ),
+	stops: [
+		{ at: [ - 3, 38 ], about: [ 14, 9 ], look: [ 0.6, - 1 ], long: 70 }, { at: [ - 3, 38 ], about: [ 16, 10 ], look: [ - 1, 0.2 ], long: 70 }, { at: [ - 30, 38 ], about: [ 1, 14 ], look: [ - 1, 0 ], long: 45 }, { at: [ 24, 40 ], about: [ 1, 13 ], look: [ 1, 0 ], long: 45 }, { at: [ - 14, 18.2 ], about: [ 11, 0.9 ], look: [ 0, - 1 ], long: 45 },
+	],
+	watch: { share: 0.3, up: 5.6, at: q => railing( [ WHALE[ 0 ] + 4.1, WHALE[ 1 ] + 4.1, WHALE[ 2 ] - 4.1, WHALE[ 3 ] - 4.1 ], q ) },
+};
+const CROWDS = { 'grand-central-hall': GRAND_CENTRAL, 'oculus-hall': OCULUS, 'moynihan-hall': TRAINS, 'dinosaur-hall': BONES, 'whale-hall': UNDER_WHALE };
 
 /** The people of a hall. step( dt, car ) moves them on; car: { x, z, dx, dz (the way it points), long, wide (half its size), speed } or null. For the tests too: no drawing. */
 export function commuters( id, count, dice = Math.random ) {
 
-	const { ends, stops, round: [ cx, cz, clear ], rise, hold, wide, watch } = CROWDS[ id ], all = ends.reduce( ( sum, end ) => sum + end.share, 0 );
+	const { ends, stops, round: [ cx, cz ], rise, hold, wide, watch, idle = 0.3 } = CROWDS[ id ], all = ends.reduce( ( sum, end ) => sum + end.share, 0 );
+	// What stands in the middle, to go round: ovals ( x, z, half its size each way ).
+	const blocks = [ CROWDS[ id ].round, ...CROWDS[ id ].more ?? [] ].filter( block => block[ 2 ] > 0 ).map( ( [ x, z, a, b = a ] ) => ( { x, z, a, b, thin: Math.min( a, b ) } ) );
 	const pick = not => { for ( ;; ) { let q = dice() * all; const i = ends.findIndex( end => ( q -= end.share ) < 0 ); if ( i >= 0 && i !== not ) return i; } };
 	const trip = ( who, first = false ) => {
 
 		// (One who only stands there goes back to the same spot.)
 		if ( who.fixed ) { const spot = { ...who.fixed, stay: 1e9 }; who.way = [ spot ]; return first ? Object.assign( who, { x: spot.x, z: spot.z, next: 0, stay: 0, pace: 1.2, speed: 0, turn: Math.atan2( spot.look[ 1 ], spot.look[ 0 ] ) } ) : Object.assign( who, { next: 0 } ); }
 		const from = pick(), to = pick( from ), out = ends[ from ].way( dice() ), back = ends[ to ].way( dice() ).reverse(), way = out.map( ( [ x, z ] ) => ( { x, z } ) );
-		// Three in ten stop somewhere on the way.
-		if ( dice() < 0.3 ) {
+		// Some stop somewhere on the way.
+		if ( dice() < idle ) {
 
 			const stop = stops[ Math.floor( dice() * stops.length ) ], a = dice() * Math.PI * 2, stay = 6 + dice() * stop.long;
 			// (A board behind the stairs: round them, there and back.)
@@ -113,15 +158,15 @@ export function commuters( id, count, dice = Math.random ) {
 		}
 
 		way.push( ...back.map( ( [ x, z ] ) => ( { x, z } ) ) );
-		// (Round the desk, not over it: whichever side's the shorter.)
-		for ( let i = 0; i + 1 < way.length; i ++ ) {
+		// (Round the desk, not over it: whichever side's the shorter. An oval is measured in its own widths, so it's a circle.)
+		for ( const block of blocks ) for ( let i = 0; i + 1 < way.length; i ++ ) {
 
-			const a = way[ i ], b = way[ i + 1 ], dx = b.x - a.x, dz = b.z - a.z, l2 = dx * dx + dz * dz || 1, t = ( ( cx - a.x ) * dx + ( cz - a.z ) * dz ) / l2;
+			const ax = ( way[ i ].x - block.x ) / block.a, az = ( way[ i ].z - block.z ) / block.b, dx = ( way[ i + 1 ].x - block.x ) / block.a - ax, dz = ( way[ i + 1 ].z - block.z ) / block.b - az, l2 = dx * dx + dz * dz || 1, t = - ( ax * dx + az * dz ) / l2;
 			if ( t <= 0.02 || t >= 0.98 ) continue;
-			const px = a.x + dx * t - cx, pz = a.z + dz * t - cz, off = Math.hypot( px, pz );
-			if ( off >= clear ) continue;
-			const long = Math.sqrt( l2 ), side = px * dz - pz * dx >= 0 ? 1 : - 1, wide = clear + 0.7 + dice() * 1.6;
-			way.splice( i + 1, 0, { x: cx + dz / long * side * wide, z: cz - dx / long * side * wide } );
+			const px = ax + dx * t, pz = az + dz * t;
+			if ( Math.hypot( px, pz ) >= 1 ) continue;
+			const long = Math.sqrt( l2 ), side = px * dz - pz * dx >= 0 ? 1 : - 1, wide = 1 + ( 0.7 + dice() * 1.6 ) / block.thin;
+			way.splice( i + 1, 0, { x: block.x + dz / long * side * wide * block.a, z: block.z - dx / long * side * wide * block.b } );
 			i ++;
 
 		}
@@ -195,8 +240,7 @@ export function commuters( id, count, dice = Math.random ) {
 				who.x += vx * dt;
 				who.z += vz * dt;
 				// (Along the desk, not over it.)
-				const ox = who.x - cx, oz = who.z - cz, off = Math.hypot( ox, oz );
-				if ( off < clear - 0.5 && off > 0.01 ) { who.x = cx + ox / off * ( clear - 0.5 ); who.z = cz + oz / off * ( clear - 0.5 ); }
+				if ( ! who.fixed ) for ( const { x, z, a, b, thin } of blocks ) { const ox = ( who.x - x ) / a, oz = ( who.z - z ) / b, off = Math.hypot( ox, oz ), edge = 1 - 0.5 / thin; if ( off < edge && off > 1e-3 ) { who.x = x + ox / off * edge * a; who.z = z + oz / off * edge * b; } }
 				hold?.( who );
 				if ( ! who.fixed ) who.up = rise( who.x, who.z );
 				who.speed = Math.hypot( vx, vz );
@@ -220,10 +264,10 @@ export const hasCommuters = id => id in CROWDS;
  */
 export function commutersOn( id, { east, north, heading, floor } ) {
 
-	const group = new Group(), { count } = CROWDS[ id ];
+	const group = new Group(), { count, from: [ fx, fz ] = [ 0, 0 ], reach = 90 } = CROWDS[ id ];
 	group.name = 'commuters';
 	const crowded = commuters( id, TOUCH ? Math.round( count / 3 ) : count ), { folk } = crowded, sin = Math.sin( heading ), cos = Math.cos( heading );
-	const middle = new Vector3( - east, floor, north ), meshes = [], m = new Matrix4(), q = new Quaternion(), v = new Vector3(), one = new Vector3( 1, 1, 1 ), up = new Vector3( 0, 1, 0 );
+	const middle = new Vector3( - ( east + fx * sin + fz * cos ), floor, north + fx * cos - fz * sin ), meshes = [], m = new Matrix4(), q = new Quaternion(), v = new Vector3(), one = new Vector3( 1, 1, 1 ), up = new Vector3( 0, 1, 0 );
 	let under = null, last = null;
 
 	const make = crowd => {
@@ -246,7 +290,7 @@ export function commutersOn( id, { east, north, heading, floor } ) {
 
 			};
 			const mesh = new InstancedMesh( geometry, material, total );
-			mesh.boundingSphere = new Sphere( middle.clone(), 90 );
+			mesh.boundingSphere = new Sphere( middle.clone(), reach );
 			mesh.receiveShadow = true;
 			mesh.userData = { kind, clear: true };
 			meshes.push( mesh );
@@ -261,7 +305,7 @@ export function commutersOn( id, { east, north, heading, floor } ) {
 		spot.magFilter = spot.minFilter = LinearFilter;
 		spot.needsUpdate = true;
 		under = new InstancedMesh( new CircleGeometry( 0.62, 12 ).rotateX( - Math.PI / 2 ), new MeshBasicMaterial( { map: spot, color: 0x000000, transparent: true, opacity: 0.62, depthWrite: false, fog: false } ), folk.length );
-		under.boundingSphere = new Sphere( middle.clone(), 90 );
+		under.boundingSphere = new Sphere( middle.clone(), reach );
 		under.renderOrder = 1;
 		under.userData.clear = true;
 		group.add( under );
@@ -271,7 +315,7 @@ export function commutersOn( id, { east, north, heading, floor } ) {
 	let asked = false;
 	runs( group, ( dt, camera ) => {
 
-		const near = ! camera || camera.position.distanceTo( middle ) < FAR;
+		const near = ! camera || camera.position.distanceTo( middle ) < FAR + reach - 90;
 		group.visible = near;
 		if ( ! near ) { last = null; return; }
 		if ( ! asked ) { asked = true; loadCrowd().then( make, () => {} ); }
@@ -279,7 +323,7 @@ export function commutersOn( id, { east, north, heading, floor } ) {
 		// The ride, in the hall's own axes.
 		const { at: { value: at }, way: { value: way } } = hallRide, e = - at.x - east, n = at.z - north, dn = way.y, de = - way.x;
 		let car = null;
-		if ( at.y > floor - 2 && at.y < floor + 12 && Math.hypot( e, n ) < 110 ) {
+		if ( at.y > floor - 4 && at.y < floor + 12 && Math.hypot( e, n ) < 160 ) {
 
 			car = { x: e * sin + n * cos, z: e * cos - n * sin, dx: de * sin + dn * cos, dz: de * cos - dn * sin, long: way.z, wide: way.w, up: at.y - floor, speed: 0 };
 			if ( last && dt > 1e-4 ) car.speed = Math.max( - 60, Math.min( 60, ( ( car.x - last.x ) * car.dx + ( car.z - last.z ) * car.dz ) / dt ) );

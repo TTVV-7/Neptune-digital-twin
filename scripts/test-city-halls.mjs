@@ -6,9 +6,9 @@ import { Group, PerspectiveCamera, Scene, Color, Vector3 } from 'three';
 import { hallLevel, halls, hallsLight, insideOf, isHall, openHall, updateHalls } from '../src/drive-app/city/halls.js';
 import { commuters, hasCommuters } from '../src/drive-app/city/commuters.js';
 import { inSeaHole, seaHole } from '../src/drive-app/city/sea-hole.js';
-import { ICON_PLACES } from '../src/drive-app/city/icon-places.js';
+import { ICON_PLACES, inYard, onBare } from '../src/drive-app/city/icon-places.js';
 
-const HALL = 'grand-central-hall', WHITE = 'oculus-hall', TRAINS = 'moynihan-hall';
+const HALL = 'grand-central-hall', WHITE = 'oculus-hall', TRAINS = 'moynihan-hall', BONES = 'dinosaur-hall', WHALE = 'whale-hall';
 // The same numbers every time.
 const dice = ( seed = 7 ) => () => { seed = ( seed * 16807 ) % 2147483647; return seed / 2147483647; };
 
@@ -16,7 +16,7 @@ describe( 'Halls to drive into', () => {
 
 	it( 'has its model and its spot on the map', () => {
 
-		for ( const id of [ HALL, WHITE, TRAINS ] ) {
+		for ( const id of [ HALL, WHITE, TRAINS, BONES, WHALE ] ) {
 
 			assert.ok( isHall( id ) && hasCommuters( id ) );
 			assert.ok( ICON_PLACES.some( place => place.id === id ) );
@@ -43,11 +43,14 @@ describe( 'Halls to drive into', () => {
 
 	it( 'a way through it all joins up, door to door', () => {
 
-		const way = [ [ - 51, 0 ], [ 0, 0 ], [ 3, - 14 ], [ 13.5, - 20 ], [ 13.5, - 60 ] ];
-		for ( let i = 0; i + 1 < way.length; i ++ ) for ( let t = 0; t <= 1; t += 0.02 ) {
+		// (The museum's two halls are one building: either will do.)
+		for ( const [ ids, ...ways ] of [
+			[ [ HALL ], [ [ - 51, 0 ], [ 0, 0 ], [ 3, - 14 ], [ 13.5, - 20 ], [ 13.5, - 60 ] ] ],
+			[ [ BONES, WHALE ], [ [ 102, - 14.5 ], [ 95, - 14.5 ], [ 91, - 7.5 ], [ 68, - 7.5 ], [ 62, - 14.5 ], [ 53, - 14.5 ], [ 48, - 7 ], [ 40, - 26 ], [ 40, - 54 ] ], [ [ 48, - 7 ], [ 20, - 4 ], [ 20, 15 ], [ 12, 32 ], [ - 6.5, 58 ], [ - 6.5, 100 ] ] ],
+		] ) for ( const way of ways ) for ( let i = 0; i + 1 < way.length; i ++ ) for ( let t = 0; t <= 1; t += 0.02 ) {
 
 			const [ x, z ] = [ 0, 1 ].map( k => way[ i ][ k ] + ( way[ i + 1 ][ k ] - way[ i ][ k ] ) * t );
-			assert.ok( insideOf( HALL, x, 0.5, z ) >= 0, `${ x.toFixed( 1 ) },${ z.toFixed( 1 ) }` );
+			assert.ok( ids.some( id => insideOf( id, x, 0.5, z ) >= 0 ), `${ ids[ 0 ] } ${ x.toFixed( 1 ) },${ z.toFixed( 1 ) }` );
 
 		}
 
@@ -56,7 +59,7 @@ describe( 'Halls to drive into', () => {
 	// (Before any of them has been driven into: nobody's told again after that.)
 	it( 'says once that its doors are open, to who drives past one down in the street', () => {
 
-		for ( const [ id, x, z, up ] of [ [ HALL, - 80, 3, 0 ], [ WHITE, 75, 0, 8 ], [ TRAINS, 80, - 10, 0 ] ] ) {
+		for ( const [ id, x, z, up ] of [ [ HALL, - 80, 3, 0 ], [ WHITE, 75, 0, 8 ], [ TRAINS, 80, - 10, 0 ], [ BONES, 125, - 30, - 2.4 ], [ WHALE, 5, 125, 0 ] ] ) {
 
 			const scene = new Scene(), camera = new PerspectiveCamera(), model = new Group();
 			scene.add( model );
@@ -99,6 +102,35 @@ describe( 'Halls to drive into', () => {
 		assert.equal( model.visible, false );
 		scene.remove( model );
 		updateHalls( 0.016, { scene, camera } );
+
+	} );
+
+	it( 'is dry, but in the street\'s own light, under the glass round the planets', () => {
+
+		const scene = new Scene(), camera = new PerspectiveCamera(), model = new Group(), y = hallLevel( BONES );
+		scene.add( model );
+		openHall( model, BONES );
+		for ( const [ x, z, dry, dark ] of [ [ 40, - 70, true, false ], [ 40, - 14, false, true ], [ 40, - 110, false, false ] ] ) {
+
+			camera.position.set( x, y + 3, z );
+			updateHalls( 0.016, { scene, camera, ride: { east: - x, north: z, y, heading: 0, speed: 5 } } );
+			assert.deepEqual( [ halls.glazed, halls.eye > 0.5 ], [ dry, dark ], `${ x },${ z }` );
+
+		}
+
+		scene.remove( model );
+		updateHalls( 0.016, { scene, camera } );
+
+	} );
+
+	it( 'has paved ground at each of the museum\'s doors, and no trees in its halls', () => {
+
+		const place = id => ( { ...ICON_PLACES.find( p => p.id === id ), at: [ 0, 0 ] } ), outside = place( 'natural-history' ), inside = place( BONES );
+		assert.ok( Array.isArray( outside.yard[ 0 ] ), 'a yard may be a list of boxes' );
+		const at = ( { heading }, x, z ) => { const h = heading * Math.PI / 180; return [ x * Math.sin( h ) + z * Math.cos( h ), x * Math.cos( h ) - z * Math.sin( h ) ]; };
+		for ( const [ x, z ] of [ [ 112, - 14 ], [ 40, - 110 ], [ - 6, 120 ] ] ) assert.ok( inYard( [ outside ], ...at( outside, x, z ) ), `${ x },${ z }` );
+		assert.ok( ! inYard( [ outside ], ...at( outside, 116, 60 ) ), 'the lawn beside the steps' );
+		for ( const [ x, z ] of [ [ 80, - 14 ], [ 40, - 70 ], [ 0, 40 ] ] ) assert.ok( onBare( [ inside ], ...at( inside, x, z ) ), `${ x },${ z }` );
 
 	} );
 
@@ -223,6 +255,37 @@ describe( 'The people in the hall', () => {
 		const bad = [ ...off.values() ].reduce( ( a, b ) => a + b, 0 );
 		assert.ok( bad / looks < 0.004, JSON.stringify( [ ...off, looks ] ) );
 		assert.ok( down / looks > 0.01 && down / looks < 0.2, `${ ( down / looks ).toFixed( 3 ) } on the stairs` );
+
+	} );
+
+	it( 'in the museum, round the bones, the elephants and under the whale', () => {
+
+		const oval = ( x, z, a, b ) => ( px, pz ) => Math.hypot( ( px - x ) / a, ( pz - z ) / b ) < 1, bones = oval( 79.6, - 14.5, 11, 3.6 ), herd = ( x, z ) => x > 24 && x < 46.6 && Math.abs( z + 14.5 ) < 3.2;
+		for ( const [ id, count, seed ] of [ [ BONES, 90, 13 ], [ WHALE, 60, 17 ] ] ) {
+
+			const { folk, step } = commuters( id, count, dice( seed ) ), off = new Map();
+			let looks = 0, up = 0;
+			for ( let t = 0; t < 240; t += 0.1 ) {
+
+				step( 0.1 );
+				for ( const who of folk ) {
+
+					const { x, z, fixed } = who;
+					looks ++;
+					if ( fixed ) { up ++; assert.ok( who.up > 5, 'those who only look are up on the gallery' ); continue; }
+					const indoors = [ BONES, WHALE ].some( hall => insideOf( hall, x, 0.5, z ) >= 0 ) || x > 102.5 || z < - 53.8 || z > 100;
+					const what = bones( x, z ) ? 'the bones' : herd( x, z ) ? 'the elephants' : ! indoors ? `a wall at ${ Math.round( x ) },${ Math.round( z ) }` : null;
+					if ( what ) off.set( what, ( off.get( what ) ?? 0 ) + 1 );
+
+				}
+
+			}
+
+			const bad = [ ...off.values() ].reduce( ( a, b ) => a + b, 0 );
+			assert.ok( bad / looks < 0.004, id + JSON.stringify( [ ...off, looks ] ) );
+			assert.ok( up / looks > 0.05 && up / looks < 0.5, `${ id }: ${ ( up / looks ).toFixed( 2 ) } on the gallery` );
+
+		}
 
 	} );
 
