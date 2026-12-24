@@ -27,7 +27,7 @@ const CITIES = {
 	Budapest: [ 47.4979, 19.0402, 'budapest', [ 'budapest-parliament', 'chain-bridge', 'elisabeth-bridge', 'liberty-bridge', 'st-stephens-basilica', 'matthias-church', 'fishermans-bastion' ] ],
 	Vienna: [ 48.2084, 16.3725, 'vienna', [ 'karlskirche', 'riesenrad', 'stephansdom', 'vienna-opera', 'wien-rathaus' ] ],
 	Berlin: [ 52.5170, 13.3889, 'berlin', [ 'berlin-tv-tower', 'berliner-dom', 'brandenburg-gate', 'oberbaum-bridge', 'reichstag', 'siegessaeule', 'franzosischer-dom', 'deutscher-dom', 'konzerthaus' ] ],
-	Florence: [ 43.7698, 11.2556, 'florence', [ 'florence-duomo', 'giottos-campanile', 'ponte-vecchio', 'palazzo-vecchio' ] ],
+	Florence: [ 43.7698, 11.2556, 'florence', [ 'florence-duomo', 'giottos-campanile', 'ponte-vecchio', 'palazzo-vecchio', 'santa-croce', 'santa-maria-novella' ] ],
 	Venice: [ 45.4343, 12.3388, 'venice', [ 'doges-palace', 'rialto', 'salute', 'san-marco' ] ],
 	Barcelona: [ 41.3870, 2.1701, 'iberia', [ 'arc-de-triomf', 'casa-batllo', 'casa-mila', 'columbus-monument', 'sagrada-familia', 'torre-glories' ] ],
 	Madrid: [ 40.4168, - 3.7038, 'iberia', [ 'metropolis-madrid', 'palacio-real', 'puerta-de-alcala', 'cibeles' ] ],
