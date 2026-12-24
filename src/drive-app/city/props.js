@@ -1,3 +1,4 @@
+import { airfieldTest } from './airfields.js';
 import { inView, inYard } from './icon-places.js';
 import { streetImpacts } from './impacts.js';
 import { smashing } from './smash.js';
@@ -227,9 +228,12 @@ export function* propsParts( city, kinds, { at, roadsNear, nearestRoad, nearestS
 	// (No tree on a sports pitch: `clear`; nor in the way of a landmark's best view.)
 	// (Nor in the clear strip mown beside a highway, so cars that leave it don't meet a trunk.)
 	const views = [ ...city.landmarks ?? [], ...city.views ?? [] ];
-	const WOOD = new Set( WOODS ), verge = deckTest( city.roads, road => road[ 7 ] && ! road[ 6 ] ? road[ 7 ] === 1 ? 7 : 4 : null );
+	const BUSHES = new Set( [ 'shrub', 'rock', 'sage', look.bush ] ), WOOD = new Set( WOODS ), verge = deckTest( city.roads, road => road[ 7 ] && ! road[ 6 ] ? road[ 7 ] === 1 ? 7 : 4 : null );
+	// (Nor on an airport's pavement, nor any tree near its runways.)
+	const field = airfieldTest( city.airport );
 	const put = ( kind, east, north, heading, scale = 1, park = false ) => {
 
+		if ( field && ( WOOD.has( kind ) || BUSHES.has( kind ) ? field.clear( east, north ) : field.on( east, north, 5 ) ) ) return;
 		// (Nor anything on a landmark's own ground.)
 		if ( inYard( city.landmarks, east, north ) ) return;
 		if ( WOOD.has( kind ) && ( clear?.( east, north ) || inView( views, east, north ) || verge( east, north ) ) ) return;

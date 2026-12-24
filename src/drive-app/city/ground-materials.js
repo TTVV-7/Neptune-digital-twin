@@ -624,13 +624,49 @@ export const pathMaterial = () => dressed( 'path', {}, {
 		diffuseColor.rgb *= c;`,
 } );
 
+// An airport's pavement (airfield-shapes.js). pave: what it's made of (0 asphalt, 1 concrete, 2 mown grass, 3 dirt), how far across a
+// runway, how much rubber the wheels have left there, and 1 on a runway. over: how far it's drawn above what lies under it.
+export const airfieldMaterial = over => dressed( 'airfield', { polygonOffset: true, polygonOffsetFactor: - over / 4, polygonOffsetUnits: - over }, {
+	attributes: 'attribute vec4 pave;\nvarying vec4 vPave;',
+	vertex: 'vPave = pave;',
+	pars: 'varying vec4 vPave;',
+	colour: /* glsl */`
+		float made = floor( vPave.x + 0.5 ), broad = gNoise( at * 0.017 ), blot = gNoise( at * 0.23 + 5.0 );
+		vec4 tile = G_TILE( at, 1.3, made < 0.5 ? 0.0 : made < 1.5 ? 1.0 : made < 2.5 ? 2.0 : 5.0 );
+		vec3 c;
+		bump = tile.gb - 0.5;
+		if ( made < 0.5 ) {
+			c = mix( vec3( 0.075, 0.077, 0.080 ), vec3( 0.150, 0.148, 0.142 ), broad * 0.7 + blot * 0.3 ) * ( 0.75 + 0.5 * tile.r );
+			// (Seams where one width of it was laid beside the next.)
+			c *= 1.0 - 0.3 * gBand( ( fract( at.x / 7.5 + at.y * 0.0 ) - 0.5 ) * 7.5, 0.03, px ) * step( 0.35, broad );
+		} else if ( made < 1.5 ) {
+			vec2 slab = at / 6.0, cell = floor( slab ), in_ = abs( fract( slab ) - 0.5 ) * 6.0;
+			c = vec3( 0.330, 0.325, 0.308 ) * ( 0.82 + 0.20 * broad + 0.10 * gHash( cell ) ) * ( 0.90 + 0.2 * blot );
+			c = gLit( c, tile, 0.8, 0.8 );
+			c *= 1.0 - 0.5 * max( gBand( in_.x - 3.0, 0.03, px ), gBand( in_.y - 3.0, 0.03, px ) );
+			bump *= 0.7;
+			// Drips of oil and fuel where planes stand.
+			c *= 1.0 - 0.22 * ( 1.0 - vPave.w ) * smoothstep( 0.6, 0.95, gNoise( at * 0.35 + 21.0 ) * 0.7 + gNoise( at * 1.9 ) * 0.3 );
+		} else if ( made < 2.5 ) c = gLit( mix( vec3( 0.120, 0.170, 0.058 ), vec3( 0.185, 0.205, 0.085 ), blot * 0.6 + broad * 0.4 ), tile, 0.8, 1.0 );
+		else c = gLit( mix( vec3( 0.30, 0.24, 0.17 ), vec3( 0.38, 0.32, 0.24 ), blot ), tile, 0.9, 1.0 );
+		// Black streaks down a runway where wheels touch, thickest either side of its middle.
+		if ( vPave.z > 0.01 ) {
+			float s = abs( vPave.y ) - 0.17, streak = 0.5 + 0.5 * gNoise( vec2( vPave.y * 130.0, broad * 3.0 ) );
+			float rubber = vPave.z * exp( - s * s * 22.0 ) * streak * ( 0.7 + 0.5 * blot );
+			c = mix( c, vec3( 0.028 ), clamp( rubber * 0.85, 0.0, 0.8 ) );
+			shine = 1.0 - 0.2 * rubber;
+		}
+		diffuseColor.rgb *= max( c, vec3( 0.012 ) );
+		${ WET }`,
+} );
+
 // The street's paint, worn off the tops of the stones where the wheels go (and by its own patches).
 const PAINTS = { yellow: 'vec3( 0.58, 0.36, 0.035 )', white: 'vec3( 0.60, 0.60, 0.575 )', red: 'vec3( 0.31, 0.062, 0.045 )', green: 'vec3( 0.075, 0.24, 0.115 )' };
-export const paintMaterial = colour => dressed( `paint-${ colour }`, { polygonOffset: true, polygonOffsetFactor: - 2, polygonOffsetUnits: - 2 }, {
+export const paintMaterial = ( colour, over = 2 ) => dressed( `paint-${ colour }${ over === 2 ? '' : '-kept' }`, { polygonOffset: true, polygonOffsetFactor: - over, polygonOffsetUnits: - over }, {
 	colour: /* glsl */`
 		vec4 tile = G_TILE( at, 1.1, 0.0 );
 		float old = gNoise( at * 0.09 ) * 0.5 + gNoise( at * 1.3 ) * 0.32 + ( 1.0 - tile.r ) * 0.18 + ( gNoise( at * 9.0 ) - 0.5 ) * 0.12;
-		float gone = smoothstep( 0.60, 0.72, old );
+		float gone = smoothstep( ${ over === 2 ? '0.60, 0.72' : '0.68, 0.82' }, old );
 		vec3 c = ${ PAINTS[ colour ] } * ( 0.55 + 0.9 * tile.r ) * ( 0.80 + 0.26 * gNoise( at * 0.5 + 3.0 ) );
 		c = mix( c, vec3( 0.10, 0.10, 0.10 ) * ( 0.4 + 1.2 * tile.r ), gone * 0.88 );
 		bump = ( tile.gb - 0.5 ) * 0.6;

@@ -25,6 +25,10 @@ import { CLIMB_EASE, COURSE_FLOOR, DASH, FLIGHT, HOOP_HEADROOM, climbRate, cours
 // S spilling air to come down faster, onto its wheels; T while dropping unfolds it again. Within
 // DROP.low m of the ground it lands and folds back as it always did.
 //
+// On a runway (City Drive's airports: the driver's `airfield`, null anywhere else) it stays on its
+// wheels instead till it's fast enough to lift off, and lands on them again: see rollOn, and
+// airfield-flight.js for its rules.
+//
 // It's made by the Driver it belongs to (the `plane` option) and drives that Driver's vehicle,
 // using its position (east, north, y, heading, speed), its rays and its camera.
 
@@ -257,6 +261,9 @@ export function chuteHeight( closing, gravity ) {
 
 }
 
+// A lift off speed (m/s) as it's told: km/h, to the nearest ten.
+const liftAt = speed => Math.round( speed * KMH / 10 ) * 10;
+
 export class PlaneMode {
 
 	constructor( driver ) {
@@ -301,6 +308,12 @@ export class PlaneMode {
 		this.time = 0;
 		this.vy = 0;
 		this.resetHandling();
+		this.rolls = false;
+		this.gear = 0;
+		this.aloft = 0;
+		this.lifted = Infinity;
+		this.sinking = false;
+		this.told = null;
 		this.steer = 0;
 		this.ground = null;
 		this.height = 0;
@@ -371,7 +384,13 @@ export class PlaneMode {
 		}
 
 		if ( this.phase === null ) this.begin();
-		else if ( this.phase === 'flying' && this.height > DROP.low ) this.drop();
+		else if ( this.phase === 'rolling' ) {
+
+			this.rolls = false;
+			this.phase = 'folding';
+			this.time = 0;
+
+		} else if ( this.phase === 'flying' && this.height > DROP.low ) this.drop();
 		else if ( this.phase === 'flying' ) this.phase = 'landing';
 		else if ( this.phase === 'landing' ) this.phase = 'flying';
 		else if ( this.phase === 'dropping' ) {
@@ -417,6 +436,8 @@ export class PlaneMode {
 	begin() {
 
 		const d = this.driver;
+		// (On an airport's pavement it unfolds but stays down: rollOn.)
+		const onWheels = !! d.airfield && d.grounded && ! d.floats && !! d.airfield.at( d.east, d.north, d.heading )?.paved;
 		// Whatever it was doing stops: a drift, the booster, a jump's tricks (not landed, so not scored).
 		if ( d.drifting ) d.endDrift( false );
 		d.cutBooster();
@@ -441,11 +462,17 @@ export class PlaneMode {
 		this.resetHandling();
 		this.steer = d.steer;
 		this.from = d.y;
+		this.rolls = onWheels;
+		this.gear = onWheels ? 1 : 0;
+		this.aloft = 0;
+		this.lifted = Infinity;
+		this.sinking = false;
 		this.kit = createPlaneKit( { pivot: d.entry.pivot, box: d.ownBox } );
 		this.counts = {};
 		d.speed = Math.max( 0, d.speed );
 		// (Bailing out is the same key as this: T, or F too where F doesn't fly.)
-		d.hud.flash( `Plane! Space up · Shift down · B boost · Q/E roll · Space twice to flip · ${ d.fly ? 'T' : 'F/T' } to bail out` );
+		if ( onWheels ) d.hud.flash( d.airfield.say( 'wings', liftAt( d.airfield.liftSpeed( this.topAt( 0 ) ) ) ) );
+		else d.hud.flash( `Plane! Space up · Shift down · B boost · Q/E roll · Space twice to flip · ${ d.fly ? 'T' : 'F/T' } to bail out` );
 		d.onPlane?.( true );
 
 	}
@@ -483,6 +510,111 @@ export class PlaneMode {
 		if ( this.ground !== null ) this.ground += dy;
 		// (The driver's climb has the loop's hump in it, which isn't the plane's own: see update.)
 		this.vy = this.driver.vy - this.loopVy;
+
+	}
+
+	// Its top speed (m/s) at `height` m.
+	topAt( height ) {
+
+		const d = this.driver;
+		return Math.min( Math.max( planeTopSpeed( height, d.planeReach ?? 1 ), d.spec.topSpeed / KMH * CAR_SHARE ), ( d.planeTop ?? Infinity ) / KMH );
+
+	}
+
+	// How far folded its wheels are, as fans (drive.js): not while it's on them, or low over a runway.
+	get fans() {
+
+		return this.deploy * ( 1 - this.gear );
+
+	}
+
+	// A frame on its wheels, wings out, at an airport: rolling, till it lifts off (or T folds them away).
+	rollOn( dt, { forward, back, up, steerInput } ) {
+
+		const d = this.driver;
+		const spot = d.airfield.at( d.east, d.north, d.heading );
+		const top = this.topAt( 0 );
+		if ( this.phase === 'unfolding' ) {
+
+			this.time += dt;
+			this.deploy = MathUtils.smootherstep( this.time / UNFOLD, 0, 1 );
+			if ( this.time >= UNFOLD ) this.phase = 'rolling';
+
+		}
+
+		const boosting = d.boostPlane?.( dt ) ?? false;
+		this.boosting = boosting;
+		d.speed = d.airfield.roll( d.speed, { dt, forward, back, boosting, top, paved: !! spot?.paved } );
+		this.thrust += ( ( boosting ? 2.2 : forward ? 1.2 : back ? 0.1 : 0.35 ) - this.thrust ) * Math.min( 1, dt * 3 );
+		d.warp = ( d.warp ?? 0 ) + ( ( boosting ? PLANE_BOOST.warp * 0.6 : 0 ) - ( d.warp ?? 0 ) ) * Math.min( 1, dt * 3 );
+		this.steer += ( steerInput - this.steer ) * Math.min( 1, dt * 5 );
+		d.heading += this.steer * d.airfield.turn( d.speed ) * dt;
+		d.course = d.heading;
+		d.steer = this.steer;
+		this.vy = 0;
+		this.gear = 1;
+		this.move( dt );
+		const below = this.groundUnder( d.east, d.north, d.y );
+		if ( below !== null ) this.ground = below;
+		d.grounded = true;
+		// (The tyres' puff as they touch, and the marks they leave.)
+		this.squeal = Math.max( 0, ( this.squeal ?? 0 ) - dt );
+		d.wheelspin = this.squeal > 0 ? 1 : 0;
+		const lift = d.airfield.liftSpeed( top );
+		const off = d.y - this.ground > 1.5;
+		if ( this.phase === 'rolling' && ( up && d.speed >= lift || off ) ) {
+
+			// Off the ground: or off the end of it, over the water, flying if it's fast enough and down onto it if not.
+			d.grounded = false;
+			d.wheelspin = 0;
+			this.rolls = false;
+			this.phase = d.speed >= lift * 0.8 ? 'flying' : 'landing';
+			this.cruise = null;
+			this.lifted = 0;
+			this.aloft = 0;
+			this.sinking = false;
+			this.told = null;
+			if ( this.phase === 'flying' ) { d.y = Math.max( d.y, this.ground + CLEARANCE ); this.vy = 1.5; d.hud.flash( 'Airborne!' ); }
+			return;
+
+		}
+
+		d.y += ( this.ground - d.y ) * Math.min( 1, dt * 14 );
+		this.height = 0;
+		if ( up && this.phase === 'rolling' && this.told !== 'slow' ) { this.told = 'slow'; d.hud.flash( d.airfield.say( 'faster', liftAt( lift ) ) ); }
+		else if ( ! up && d.speed >= lift && this.told !== 'lift' && forward ) { this.told = 'lift'; d.hud.flash( d.airfield.say( 'lift' ) ); }
+		// The nose coming up as it's pulled, and settling after a touch down.
+		const nose = this.phase === 'rolling' && up ? 0.09 * MathUtils.clamp( d.speed / lift, 0, 1 ) : back && d.speed > 3 ? - 0.02 : 0;
+		d.pitch += ( nose - d.pitch ) * Math.min( 1, dt * 5 );
+		d.roll += ( this.steer * 0.03 * Math.min( 1, d.speed / 15 ) - d.roll ) * Math.min( 1, dt * 6 );
+		d.vy = 0;
+		this.kit?.update( dt, this.deploy, this.thrust );
+
+	}
+
+	// Its wheels down on an airport's pavement at `sink` m/s: rolling, and told how good it was.
+	touchDown( sink, spot ) {
+
+		const d = this.driver;
+		const { words, gauge, hard } = d.airfield.grade( sink, spot.runway?.over ? spot.runway.across : null );
+		const flown = this.aloft > 8 && spot.runway?.over;
+		this.endPass();
+		this.phase = 'rolling';
+		this.rolls = true;
+		this.vy = 0;
+		this.squeal = d.speed > 12 ? 0.35 : 0;
+		this.lifted = Infinity;
+		this.told = null;
+		// (A hard one shakes it.)
+		d.pitch += hard ? 0.09 : 0.02;
+		if ( flown ) {
+
+			d.gauge = Math.min( 1, ( d.gauge ?? 0 ) + gauge );
+			this.landed = { words, sink };
+
+		}
+
+		d.hud.flash( d.airfield.say( 'down', flown ? words : 'Touch down' ) );
 
 	}
 
@@ -809,7 +941,27 @@ export class PlaneMode {
 
 		}
 
-		const top = Math.min( Math.max( planeTopSpeed( this.height, d.planeReach ?? 1 ), d.spec.topSpeed / KMH * CAR_SHARE ), ( d.planeTop ?? Infinity ) / KMH );
+		if ( this.rolls ) {
+
+			this.rollOn( dt, { forward, back, up: up || ( stick?.y ?? 0 ) > 0.4, steerInput } );
+			return;
+
+		}
+
+		const field = this.phase === 'flying' && ! this.course && this.height < 160 ? d.airfield?.at( d.east, d.north, d.heading ) ?? null : null;
+		this.aloft += dt;
+		this.lifted += dt;
+		if ( climbInput ) this.sinking = climbInput < 0;
+		// Its wheels come down low over a runway, and go away again once it's off.
+		this.gear += ( ( field?.near && this.height < 30 && this.vy < 2 ? 1 : 0 ) - this.gear ) * Math.min( 1, dt * 3 );
+		if ( field?.runway && this.told !== 'line' && this.aloft > 8 && this.height > 8 && field.runway.off < 25 ) {
+
+			this.told = 'line';
+			d.hud.flash( d.airfield.say( 'line', field.runway.name ) );
+
+		}
+
+		const top = this.topAt( this.height );
 		const ceiling = d.planeCeiling ?? CEILING;
 		const rate = planeClimbRate( this.height );
 
@@ -852,7 +1004,8 @@ export class PlaneMode {
 
 			// Thrust: W speeds up, S slows down (to a hover), neither keeps the speed, as a plane
 			// cruises. Never over the top speed for its height: coming down, it eases off to that.
-			const accel = Math.max( ACCEL.least, top * ACCEL.share );
+			// (Just off a runway it gathers speed as it did along it, then as a plane does anywhere.)
+			const quick = Math.max( ACCEL.least, top * ACCEL.share ), accel = Math.min( quick, Math.max( 9, quick * ( 0.3 + this.lifted * 0.12 ) ) );
 			// The boost (PLANE_BOOST): past the top speed while it fires.
 			const boosting = this.phase === 'flying' && ( d.boostPlane?.( dt ) ?? false );
 			this.boosting = boosting;
@@ -885,6 +1038,15 @@ export class PlaneMode {
 		else if ( this.phase === 'landing' ) want = - rate;
 		else if ( course ) want = climbInput * COURSE_MODE.climb;
 		else if ( flying ) want = climbInput * climbRate( this.height );
+		// Over a runway: eased down near the ground, settling onto it once let go, and away from it no steeper than a plane goes.
+		if ( field?.near ) {
+
+			if ( climbInput < 0 ) want = Math.max( want, - d.airfield.flare( this.height ) );
+			else if ( climbInput === 0 && this.sinking && field.runway?.over ) want = - d.airfield.settle( this.height, d.speed );
+
+		}
+
+		if ( this.lifted < 8 && want > 0 && d.airfield ) want = Math.min( want, d.airfield.climb( d.speed, this.lifted ) );
 		// The stall (plane-flight.js): too slow while climbing, after a warning, the nose drops and it
 		// sinks till it has its speed back.
 		if ( this.phase === 'flying' && ! course?.held ) {
@@ -983,6 +1145,14 @@ export class PlaneMode {
 
 			this.ground = below;
 			const floor = below + ( this.phase === 'folding' ? 0 : CLEARANCE );
+			// Its wheels on an airport's pavement, asked down onto it and the right way up.
+			if ( field?.paved && ! d.air && this.sinking && this.vy < - 0.2 && d.y <= floor + 0.02 ) {
+
+				this.touchDown( - this.vy, field );
+				return;
+
+			}
+
 			if ( d.y < floor ) {
 
 				d.y = floor;
@@ -1245,7 +1415,7 @@ export class PlaneMode {
 
 		}
 
-		if ( d.wind && this.phase !== 'folding' ) {
+		if ( d.wind && this.phase !== 'folding' && ! this.rolls ) {
 
 			ve += d.wind.east * PLANE_DRIFT;
 			vn += d.wind.north * PLANE_DRIFT;
