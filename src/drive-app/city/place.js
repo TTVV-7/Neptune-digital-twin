@@ -1639,7 +1639,7 @@ export async function buildPlace( { lat, lon, half: asked, name = 'Somewhere', d
 	for ( const [ , ring ] of polygons( 'land', p => p.subtype === 'sand' ) ) paint( ring, SAND );
 	for ( const [ , ring ] of polygons( 'land_use', p => p.class === 'beach' || p.class === 'beach_resort' ) ) paint( ring, SAND );
 	// (A landmark's own paved ground, whatever park it's in.)
-	const yards = icons.filter( icon => icon.yard ).map( icon => ( { ...icon, at: [ icon.e, icon.n ] } ) );
+	const yards = icons.filter( icon => icon.yard ).map( icon => ( { ...icon, bare: undefined, at: [ icon.e, icon.n ] } ) );
 	for ( const icon of yards ) paint( yardOf( icon, icon.e, icon.n ), LAND );
 	// (Gravel and dust round a landmark, and the lawns laid in it: icon-places.js's `grit`.)
 	const gravel = icons.filter( icon => icon.grit && Math.hypot( icon.e, icon.n ) < half + 1200 );

@@ -340,7 +340,7 @@ export const ICON_PLACES = [
 	{ id: 'almudena', lat: 40.415806, lon: - 3.714526, far: 1200, reach: 30, heading: 4.85, size: [ 105, 134 ], clear: [ - 66, - 68, 43, 68 ], flat: true, stand: [ 150, 0, 0, 0 ], open: 14 },
 	{ id: 'las-ventas', lat: 40.432118, lon: - 3.663288, far: 900, reach: 40, heading: 148.4, size: [ 130, 130 ], clear: [ - 68, - 68, 72, 68 ], flat: true, stand: [ 158, 0, 0, 0 ], open: 14 },
 	{ id: 'atocha', lat: 40.407054, lon: - 3.691382, far: 900, reach: 40, heading: 330.8, size: [ 168, 90 ], clear: [ - 85, - 46, 86, 46 ], flat: true, stand: [ 162, - 12, 60, 0 ], open: 14 },
-	{ id: 'barcelona-cathedral', lat: 41.384115, lon: 2.176385, far: 900, reach: 40, heading: 311.5, size: [ 110, 90 ], clear: [ - 69, - 64.5, 41, 21 ], flat: true, stand: [ 90, -8, 10, 0 ], open: 14 },
+	{ id: 'barcelona-cathedral', lat: 41.384115, lon: 2.176385, far: 900, reach: 40, heading: 311.5, size: [ 110, 90 ], clear: [ - 69, - 64.5, 41, 21 ], flat: true, stand: [ 88, 32, 22, -6 ], open: 14 },
 	{ id: 'palau-nacional', lat: 41.368271, lon: 2.153691, far: 1500, reach: 60, heading: 333.2, size: [ 150, 172 ], clear: [ - 76, - 98, 76, 98 ], also: [ [ 100, - 16, 216, 16 ] ], flat: true, stand: [ 285, 0, 0, 0 ], open: 24 },
 	{ id: 'quatre-columnes', lat: 41.37079, lon: 2.15204, reach: 10, heading: 333.2, size: [ 8, 34 ], clear: [ - 6, - 18, 6, 18 ], flat: true, stand: [ 40, 24, 0, 0 ], open: 10 },
 	{ id: 'font-magica', lat: 41.371216, lon: 2.151706, reach: 20, heading: 333.2, size: [ 50, 60 ], clear: [ - 34, - 34, 34, 34 ], yard: 33, flat: true, stand: [ 85, 0, 0, 0 ], open: 14 },
@@ -354,6 +354,8 @@ export const ICON_PLACES = [
 	// (The Gendarmenmarkt: the French dome to the north, the German one to the south, the concert house between them.)
 	{ id: 'franzosischer-dom', lat: 52.514398, lon: 13.392394, far: 700, reach: 26, heading: 85, size: [ 66, 40 ], clear: [ - 53, - 23, 19, 23 ], flat: true, stand: [ 24, 158, 0, 0 ], open: 16 },
 	{ id: 'deutscher-dom', lat: 52.512745, lon: 13.39267, far: 700, reach: 26, heading: 85, size: [ 62, 40 ], clear: [ - 46, - 21, 19, 21 ], flat: true, stand: [ 24, - 158, 0, 0 ], open: 16 },
+	// (The palace in the west of the town, its two long wings with it; from over the road, through the gate.)
+	{ id: 'charlottenburg', lat: 52.5209, lon: 13.2957, far: 900, reach: 60, heading: 174.2, size: [ 106, 446 ], clear: [ - 21, - 71.5, 75, 70 ], also: [ [ 1, - 224, 17, - 70 ], [ 2, 69, 17, 222 ] ], flat: [ - 24, - 226, 90, 224 ], yard: [ 2, - 37, 84, 36 ], stand: [ 150, - 0.8, 10, - 0.8 ], open: 18 },
 	{ id: 'konzerthaus', lat: 52.513584, lon: 13.391816, far: 500, reach: 40, heading: 85, size: [ 74, 80 ], clear: [ - 27, - 40, 33, 40 ], also: [ [ 56, - 32, 80, - 4 ] ], flat: [ - 26, - 40, 62, 40 ], yard: [ 32, - 16, 62, 16 ], stand: [ 98, 6, 20, 0 ], open: 14 },
 	{ id: 'berliner-dom', lat: 52.519099, lon: 13.401084, reach: 44, heading: 60.5, size: [ 75, 88 ], clear: [ - 40, - 45, 40, 45 ], stand: [ 91, - 215 ], open: 14 },
 	// Vienna and Amsterdam (europe_more.py).
@@ -371,7 +373,7 @@ export const ICON_PLACES = [
 	{ id: 'hagia-sophia', lat: 41.00856, lon: 28.98017, reach: 55, heading: 123, size: [ 122, 90 ], clear: [ - 66, - 46, 57, 108 ], low: [ 150, 6 ], stand: [ - 64, 170, 0, 0 ], open: 16 },
 	{ id: 'blue-mosque', lat: 41.005409, lon: 28.976655, reach: 58, heading: 44, size: [ 66, 115 ], clear: [ - 38, - 62, 36, 60 ], stand: [ - 3, 149 ] },
 	{ id: 'suleymaniye', lat: 41.016241, lon: 28.963825, far: 700, reach: 40, heading: 137.8, size: [ 172, 66 ], clear: [ - 60, - 36, 60, 36 ], also: [ [ 74, - 11, 95, 10 ], [ 97, - 29, 116, - 11 ] ], flat: [ - 64, - 38, 64, 38 ], stand: [ - 93, 80, 0, 0 ], open: 30 },
-	{ id: 'ortakoy', lat: 41.047222, lon: 29.026892, far: 300, reach: 40, heading: 141, size: [ 43, 38 ], clear: [ - 32, - 20, 13, 20 ], flat: true, yard: [ - 38, - 24, 22, 23 ], summit: 0.1, stand: [ - 84, 60, - 8, 2 ], open: 30 },
+	{ id: 'ortakoy', lat: 41.047222, lon: 29.026892, far: 300, reach: 40, heading: 141, size: [ 43, 38 ], clear: [ - 32, - 20, 13, 20 ], flat: [ - 86, - 24, 22, 62 ], yard: [ - 38, - 24, 22, 23 ], summit: 0.1, stand: [ - 84, 60, - 8, 2 ], open: 30 },
 	{ id: 'maidens-tower', lat: 41.021107, lon: 29.004078, far: 500, reach: 9, heading: 82, size: [ 40, 40 ], clear: [ - 12, - 11, 12, 11 ], stand: [ 222, - 20, 0, 0 ], open: 12 },
 	{ id: 'parthenon', lat: 37.971503, lon: 23.726616, reach: 36, heading: 77, size: [ 73, 35 ], clear: [ - 38, - 19, 40, 19 ], also: [ [ - 32, - 60, 6, - 41 ], [ - 40, 20, 42, 41 ], [ - 42, - 105, - 10, - 88 ], [ - 62, - 104, - 38, - 86 ] ], low: [ 260, 5 ], stand: [ - 70, - 37, - 6, 0 ], open: 12, grit: [ [ - 140, - 95, 130, 34 ] ] },
 	{ id: 'erechtheion', lat: 37.97209, lon: 23.726478, far: 60, reach: 14, heading: 85.5, size: [ 28, 26 ], clear: [ - 17, - 18, 15, 11 ], summit: true, stand: [ - 34, 40, - 3, 4 ], open: 12 },
@@ -408,6 +410,11 @@ export const ICON_PLACES = [
 	// Its bridges (europe_bridges.py).
 	{ id: 'matthias-church', lat: 47.501998, lon: 19.03429, far: 220, reach: 36, heading: 68.1, size: [ 62, 42 ], clear: [ - 31, - 21, 33, 21 ], stand: [ - 109, 41, - 6, 0 ], open: 12 },
 	{ id: 'fishermans-bastion', lat: 47.502266, lon: 19.034776, far: 200, reach: 60, heading: 62.5, size: [ 50, 100 ], clear: [ - 8, - 82, 37, 17 ], also: [ [ - 24, 14, 22, 72 ], [ - 52, 55, - 28, 66 ] ], summit: true, yard: [ - 85, - 85, 2, 62 ], flat: true, stand: [ - 4, 46, 12, - 40 ], open: 12 },
+	// (The palace over the Danube: seen whole from the Pest bank. x to the river, the dome a little downstream of the middle.)
+	{ id: 'buda-castle', lat: 47.4962, lon: 19.0396, far: 1000, reach: 30, heading: 50, size: [ 165, 340 ], clear: [ - 118, - 154, 32, 188 ], flat: [ - 118, - 156, 47, 190 ], summit: 0.1, stand: [ 536, 192, 4, 4 ], open: 30 },
+	{ id: 'heroes-square', lat: 47.515181, lon: 19.078184, far: 260, reach: 30, heading: 225, size: [ 40, 90 ], clear: [ - 30, - 47, 18, 47 ], yard: [ - 40, - 60, 60, 60 ], flat: [ - 40, - 60, 110, 60 ], summit: 0.1, stand: [ 92, 3, 0, 0 ], open: 14 },
+	{ id: 'mucsarnok', lat: 47.513919, lon: 19.078828, far: 260, reach: 30, heading: 316.7, size: [ 112, 56 ], clear: [ - 60, - 28, 55, 30 ], yard: [ 26, - 27, 64, 29 ], flat: [ - 60, - 28, 64, 30 ], stand: [ 100, 0, 40, 0 ], open: 14 },
+	{ id: 'szepmuveszeti', lat: 47.516124, lon: 19.076469, far: 300, reach: 40, heading: 142.4, size: [ 112, 132 ], clear: [ - 57, - 72, 60, 61 ], yard: [ 30, - 58, 80, 54 ], flat: [ - 57, - 72, 80, 61 ], stand: [ 110, - 3, 50, - 3 ], open: 14 },
 	{ id: 'chain-bridge', lat: 47.498976, lon: 19.043668, far: 220, reach: 30, heading: 74.1, size: [ 372, 28 ], clear: [ - 186, - 13, 186, 13 ], stand: [ - 206, 2, 0, 2 ], deck: [ 180, 12.4, 14, 11.8, 9.9 ] },
 	{ id: 'liberty-bridge', lat: 47.485721, lon: 19.054901, far: 200, reach: 30, heading: 52.8, size: [ 306, 42 ], clear: [ - 154, - 20, 154, 20 ], stand: [ 186, - 4, 0, - 4 ], deck: [ 150, 14, 15, 11.6, 11.3 ] },
 	{ id: 'elisabeth-bridge', lat: 47.490889, lon: 19.049176, far: 200, reach: 30, heading: 62.8, size: [ 384, 36 ], clear: [ - 146, - 14, 146, 14 ], stand: [ 192, - 4, 0, - 4 ], deck: [ 144, 14.6, 15, 12, 13 ] },
@@ -568,7 +575,7 @@ export const ICON_PLACES = [
 	// (From the west, where the ones still standing stand thickest.)
 	{ id: 'stonehenge', lat: 51.178882, lon: - 1.826215, far: 80, reach: 30, heading: 49.9, size: [ 60, 60 ], clear: [ - 24, - 24, 24, 24 ], flat: [ - 30, - 32, 36, 32 ], stand: [ - 43, - 24, 0, 0 ], yard: [ - 24, - 24, 24, 24 ] },
 	// (White houses down the crater's wall, which the open map draws as a few great blocks: scripts/blender/europe_isles.py has the ground they stand on.)
-	{ id: 'oia', lat: 36.4612, lon: 25.3753, far: 200, reach: 180, heading: 90, size: [ 400, 110 ], clear: [ - 20, - 6, 215, 100 ], also: [ [ 105, - 62, 190, - 6 ], [ - 172, - 10, - 90, 90 ] ], summit: true, stand: [ - 30, 31, 74, 42 ] },
+	{ id: 'oia', lat: 36.4612, lon: 25.3753, far: 200, reach: 180, heading: 90, size: [ 400, 110 ], clear: [ - 20, - 6, 215, 100 ], also: [ [ 105, - 62, 190, - 6 ], [ - 172, - 10, - 90, 90 ] ], summit: true, stand: [ - 26, - 6, 74, 42 ] },
 	{ id: 'oia-windmill', as: 'aegean-windmill', lat: 36.461498, lon: 25.372336, reach: 5, heading: 255, size: [ 9, 12 ], far: 50 },
 	{ id: 'oia-windmill-2', as: 'aegean-windmill', lat: 36.461641, lon: 25.372293, reach: 5, heading: 255, size: [ 9, 12 ], far: 50 },
 	// (The town's walls and all that stands on them, its bell towers and two churches. y is over the sea there.)
@@ -579,9 +586,9 @@ export const ICON_PLACES = [
 	{ id: 'la-scala', lat: 45.467565, lon: 9.189104, far: 400, reach: 60, heading: 133.6, size: [ 108, 68 ], clear: [ - 54, - 34, 52, 47 ], flat: [ - 54, - 34, 66, 47 ], stand: [ 112, - 14, 50, - 1 ], open: 14 },
 	{ id: 'castello-sforzesco', lat: 45.470326, lon: 9.179613, far: 300, reach: 110, heading: 137.1, size: [ 206, 224 ], clear: [ - 102, - 112, 103, 112 ], stand: [ 190, 6, 90, 6 ], flat: true, open: 30 },
 	{ id: 'setas', lat: 37.39312, lon: - 5.991727, far: 200, reach: 45, heading: 82, size: [ 86, 106 ], clear: [ - 47, - 77, 40, 30 ], stand: [ 21, - 86, - 2, 0 ], flat: true, open: 24 },
-	{ id: 'se-lisboa', lat: 38.7098, lon: - 9.1326, far: 300, reach: 60, heading: 274, size: [ 120, 46 ], clear: [ - 61, - 24, 61, 33 ], summit: 0.1, stand: [ 100, - 4, 40, - 1 ], open: 20 },
+	{ id: 'se-lisboa', lat: 38.7098, lon: - 9.1326, far: 300, reach: 60, heading: 274, size: [ 120, 46 ], clear: [ - 61, - 24, 61, 33 ], summit: 0.1, stand: [ 98, - 18, 40, 2 ], open: 20 },
 	// (On its hill, sixteen metres higher than the height map has it: seen over the roofs from the squares below.)
-	{ id: 'castelo-sao-jorge', lat: 38.7139, lon: - 9.1335, far: 460, reach: 60, heading: 90, size: [ 80, 80 ], clear: [ - 41, - 44, 41, 37 ], flat: true, summit: 0.1, lift: [ [ 0, - 4, 52, 98, 16 ] ], stand: [ - 380, 20, 0, 0 ], open: 14 },
+	{ id: 'castelo-sao-jorge', lat: 38.7139, lon: - 9.1335, far: 460, reach: 60, heading: 90, size: [ 80, 80 ], clear: [ - 41, - 44, 41, 37 ], flat: true, summit: 0.1, lift: [ [ 0, - 4, 52, 98, 16 ] ], stand: [ - 10, 80, 2, 10 ], open: 20 },
 	{ id: 'jeronimos', lat: 38.697773, lon: - 9.205425, far: 700, reach: 60, heading: 73, size: [ 90, 60 ], clear: [ - 248, - 100, 52, 28 ], flat: true, stand: [ - 60, 118, - 60, 0 ], open: 22 },
 	{ id: 'padrao', lat: 38.693612, lon: - 9.205698, far: 700, reach: 20, heading: 165, size: [ 46, 22 ], clear: [ - 24, - 14, 27, 14 ], flat: [ - 88, - 44, 27, 44 ], stand: [ - 100, - 26, 4, 0 ], open: 16 },
 	{ id: 'belem-tower', lat: 38.6916, lon: - 9.215908, far: 220, reach: 18, heading: 9.3, size: [ 42, 26 ], clear: [ - 22, - 15, 23, 12 ], stand: [ 61, 112, 0, 0 ], open: 16 },

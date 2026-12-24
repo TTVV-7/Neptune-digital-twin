@@ -32,7 +32,7 @@ def corinth(k, m, F, s, d, y0, y1, r, n=12):
 
 def tympanum(k, m, trim, F, half, y, rise, d, back, figures=5):
     """A pediment on a portico: the field, its mouldings, figures in it; its roof runs `back` m behind."""
-    k.poly(m, F(-half, y, d - 0.5), F(half, y, d - 0.5), F(0, y + rise, d - 0.5))
+    k.poly(m, F(-half - 0.7, y, d - 0.5), F(half + 0.7, y, d - 0.5), F(0, y + rise + 0.3, d - 0.5))
     for e in (-1, 1):
         a, b = (half + 0.7, y), (0, y + rise + 0.45)
         k.add(trim, [F(e * a[0], a[1], d + 0.5), F(e * a[0], a[1] + 0.75, d + 0.5), F(b[0], b[1] + 0.4, d + 0.5), F(b[0], b[1] - 0.4, d + 0.5), F(e * a[0], a[1] + 0.75, d - 1.4), F(b[0], b[1] + 0.4, d - 1.4), F(e * a[0], a[1], d - 0.5), F(b[0], b[1] - 0.4, d - 0.5)],
