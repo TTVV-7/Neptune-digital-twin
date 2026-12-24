@@ -97,6 +97,23 @@ test( 'the way there: by the streets, over the square\'s edge, never down a foot
 
 } );
 
+test( 'a corner right at a square\'s edge still goes on in the next square', () => {
+
+	// (Three streets meet 4 m short of the edge: the stub past it was too short to be kept.)
+	const here = [ [ [ - 5000, 0, 4960, 0 ], 10, 'major' ], [ [ 4960, 0, 4960, 3000 ], 8, 'minor' ], [ [ 4960, - 3000, 4960, 0 ], 8, 'minor' ], [ [ - 5000, - 5000, 5000, - 5000 ], 8, 'minor' ] ];
+	const next = [ [ [ - 5000, 0, 5000, 0 ], 10, 'major' ] ];
+	const way = createWays( [ { roads: here }, { roads: next, dx: 1000, dy: 0 } ] ).route( { east: - 400, north: 0 }, { east: 1400, north: 0 } );
+	assert.ok( way.at( - 1 ).east > 1390, JSON.stringify( way.at( - 1 ) ) );
+
+} );
+
+test( 'two pieces of a street that end 10 cm apart are one street', () => {
+
+	const way = createWays( [ { roads: [ [ [ 0, 0, 0, 1000 ], 18.5, 'major' ], [ [ 1, 1000, 1, 3000 ], 18.5, 'major' ] ] } ] ).route( { east: 0, north: 5 }, { east: 0, north: 300 } );
+	assert.ok( way.at( - 1 ).north > 290, JSON.stringify( way.at( - 1 ) ) );
+
+} );
+
 test( 'Vancouver: from Gastown to Stanley Park, quickly', () => {
 
 	const city = JSON.parse( readFileSync( new URL( '../drive/public/cities/vancouver.json', import.meta.url ) ) );

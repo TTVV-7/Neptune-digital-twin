@@ -224,13 +224,14 @@ export function shoreline( ground, first, tint ) {
 }
 
 // The ponds' and small lakes' surfaces: the ground's squares within them, cut along their edges, a little over it.
-export function pondSurfaces( ground, material ) {
+export function pondSurfaces( ground, material, more = [] ) {
 
 	const { columns, rows, spacing, west, north, heights, kinds } = ground, lake = kindOf( ground, 'lake' );
-	if ( lake < 0 || ! kinds.includes( lake ) ) return null;
-	const s = seaDistance( ground, 'lake' ), position = [];
+	const some = lake >= 0 && kinds.includes( lake ), position = more;
+	if ( ! some && ! more.length ) return null;
+	const s = some ? seaDistance( ground, 'lake' ) : null;
 	const corner = ( r, c ) => { const i = r * columns + c; return { x: - ( west + c * spacing ), z: north - r * spacing, h: heights[ i ], s: - ( s[ i ] || - 0.01 ), gx: 0, gz: 0, kind: 0, colour: null }; };
-	for ( let r = 0; r < rows - 1; r ++ ) for ( let c = 0; c < columns - 1; c ++ ) {
+	if ( some ) for ( let r = 0; r < rows - 1; r ++ ) for ( let c = 0; c < columns - 1; c ++ ) {
 
 		const a = r * columns + c;
 		if ( kinds[ a ] !== lake && kinds[ a + 1 ] !== lake && kinds[ a + columns ] !== lake && kinds[ a + columns + 1 ] !== lake ) continue;

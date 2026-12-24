@@ -157,7 +157,7 @@ export const METRICS = {
 	// place after its first. 'both_...': a step of the funnel's the visit had got to in the game as well
 	// (for 'both_dropin', a drop-in there before City Drive was opened), so the two can be added up
 	// without counting that visit twice.
-	city: { key: oneOf( [ ...CITY_BOTH, 'again', 'open', 'driving', 'play', 'drove_1m', 'drove_10m', 'drove_30m', 'offer', 'offer_open', 'goal', 'board', 'you', 'globe', 'uncover', 'pipes', 'sights', 'sight_go', 'sight', 'workshop', 'flood', 'dive', 'fitting', 'ramp', ...names( CITY_DROVE ), 'first_hit', 'through', 'loan' ] ), most: 600 },
+	city: { key: oneOf( [ ...CITY_BOTH, 'again', 'open', 'driving', 'play', 'drove_1m', 'drove_10m', 'drove_30m', 'offer', 'offer_open', 'goal', 'board', 'you', 'globe', 'uncover', 'pipes', 'sights', 'sight_go', 'sight', 'route', 'route_go', 'route_done', 'workshop', 'flood', 'dive', 'fitting', 'ramp', ...names( CITY_DROVE ), 'first_hit', 'through', 'loan' ] ), most: 600 },
 	// How long City Drive took from opening its page to its cover lifted ('phone 10-20 s': the device,
 	// then the drop-ins' buckets); and where the city came from: a file made ahead (ready-spots.js), the
 	// open map on the spot, or one of its own listed cities.

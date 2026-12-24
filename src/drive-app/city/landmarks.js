@@ -16,6 +16,7 @@ import { buildCableways } from './cable-cars.js';
 import { buildFair, buildRide } from './fair.js';
 import { dress } from './icon-art.js';
 import { AMERICAN_ICONS } from './icon-places-america.js';
+import { NORTHERN_ICONS } from './icon-places-north.js';
 import { Solid } from './district.js';
 import { goldenGate } from './golden-gate.js';
 import { buildIcon } from './icons.js';
@@ -40,7 +41,7 @@ export const ICONS = [
 	// Vancouver's (scripts/blender/vancouver.py; five more are in landmarks.glb).
 	'bloedel-conservatory', 'burrard-bridge', 'convention-centre', 'dominion-building', 'marine-building', 'planetarium', 'public-library', 'rogers-arena', 'sun-tower', 'vancouver-city-hall', 'vancouver-house',
 	// New York's (scripts/blender/new-york.py).
-	'atlas', 'bethesda-fountain', 'charging-bull', 'chevron-house', 'citi-field', 'cloisters', 'columbus-circle', 'ellis-island', 'george-washington', 'grand-army-arch', 'grants-tomb', 'greenwood-gate', 'guggenheim', 'haupt-conservatory', 'hell-gate', 'intrepid', 'vessel', 'the-shed', 'oculus', 'world-trade-memorial', 'brooklyn-arena', 'brooklyn-museum', 'red-lighthouse', 'seaport-ships', 'tram-station', 'tram-station-uptown', 'carousel-house', 'brooklyn-borough-hall', 'castle-clinton', 'grace-church', 'high-bridge-tower', 'long-island-gantries', 'prospect-park-boathouse', 'soldiers-sailors-monument', 'flight-center', 'belvedere', 'state-pavilion', 'pavilion-towers', 'tennis-stadium', 'little-island', 'lincoln-center', 'low-library', 'natural-history', 'pulitzer-fountain', 'rockefeller-rink', 'saint-john', 'sherman-monument', 'sugar-refinery', 'the-met', 'unisphere', 'washington-square-fountain', 'yankee-stadium',
+	'atlas', 'bethesda-fountain', 'charging-bull', 'chevron-house', 'citi-field', 'cloisters', 'columbus-circle', 'ellis-island', 'george-washington', 'grand-army-arch', 'grants-tomb', 'greenwood-gate', 'guggenheim', 'haupt-conservatory', 'hell-gate', 'intrepid', 'vessel', 'the-shed', 'oculus', 'world-trade-memorial', 'brooklyn-arena', 'brooklyn-museum', 'red-lighthouse', 'seaport-ships', 'tram-station', 'tram-station-uptown', 'carousel-house', 'brooklyn-borough-hall', 'castle-clinton', 'channel-gardens', 'music-hall', 'music-hall-tree', 'flatiron', 'fifth-avenue-clock', 'jefferson-market', 'grace-church', 'federal-hall', 'grand-central', 'new-york-city-hall', 'ny-public-library', 'st-patricks', 'stock-exchange', 'trinity-church', 'washington-square-arch', 'high-bridge-tower', 'long-island-gantries', 'prospect-park-boathouse', 'soldiers-sailors-monument', 'flight-center', 'belvedere', 'state-pavilion', 'pavilion-towers', 'tennis-stadium', 'little-island', 'lincoln-center', 'low-library', 'natural-history', 'pulitzer-fountain', 'rockefeller-rink', 'rockefeller-tree', 'saint-john', 'sherman-monument', 'sugar-refinery', 'the-met', 'unisphere', 'washington-square-fountain', 'yankee-stadium',
 	// San Francisco's (scripts/blender/san-francisco.py).
 	'coit-tower', 'dragon-gate', 'ferry-building', 'grace-cathedral', 'palace-of-fine-arts', 'saints-peter-and-paul', 'salesforce-tower', 'sentinel-building', 'sf-city-hall', 'sutro-tower', 'transamerica-pyramid',
 	// Paris's (scripts/blender/paris.py; the Eiffel Tower is drawn in icons.js).
@@ -49,7 +50,7 @@ export const ICONS = [
 	'abeno-harukas', 'chionin-gate', 'dotonbori-crab', 'fushimi-inari', 'ginkaku', 'heian-gate', 'heian-hall', 'heian-torii', 'hep-five-wheel', 'higashi-honganji', 'kaiyukan',
 	'kinkaku', 'kiyomizu-gate', 'kiyomizu-pagoda', 'kiyomizu-stage', 'kyocera-dome', 'kyoto-station', 'kyoto-tower', 'minamiza', 'nanzenji-gate', 'nijo-gate', 'osaka-castle',
 	'osaka-public-hall', 'sanjusangendo', 'shitennoji', 'sumiyoshi-bridge', 'tempozan-wheel', 'toji-pagoda', 'tsutenkaku', 'umeda-sky', 'yasaka-gate', 'yasaka-lion', 'yasaka-pagoda',
-	'arc-du-carrousel', 'centre-pompidou', 'hotel-de-ville', 'institut-de-france', 'moulin-rouge', 'musee-dorsay', 'palais-de-chaillot', 'pont-alexandre-iii', 'saint-sulpice', 'sainte-chapelle', 'tour-montparnasse', 'tour-saint-jacques',
+	'arc-du-carrousel', 'centre-pompidou', 'hotel-de-ville', 'institut-de-france', 'luxembourg', 'moulin-rouge', 'musee-dorsay', 'palais-de-chaillot', 'pont-alexandre-iii', 'saint-sulpice', 'sainte-chapelle', 'tour-montparnasse', 'tour-saint-jacques',
 	// Tokyo's (scripts/blender/tokyo.py).
 	'big-sight', 'budokan', 'cocoon-tower', 'diet', 'docomo-yoyogi', 'fuji-tv', 'hozomon', 'kabukiza', 'kaminarimon', 'kokugikan', 'sensoji', 'sensoji-pagoda', 'shibuya-109', 'super-dry-hall', 'tocho', 'tokyo-dome', 'tokyo-skytree', 'tokyo-station', 'tokyo-tower', 'wako', 'yoyogi-gym', 'zojoji-gate',
 	// Mumbai's and Delhi's (scripts/blender/india.py).
@@ -68,15 +69,20 @@ export const ICONS = [
 	'albert-hall', 'battersea', 'big-ben', 'bt-tower', 'buckingham-palace', 'cheesegrater', 'gherkin', 'london-eye', 'marble-arch', 'tower-bridge', 'national-gallery', 'nelsons-column', 'parliament', 'royal-exchange', 'shard', 'st-martins', 'st-pauls', 'victoria-memorial', 'walkie-talkie', 'westminster-abbey', 'white-tower',
 	// Washington's, Boston's, Seattle's and New Orleans's.
 	...AMERICAN_ICONS,
+	...NORTHERN_ICONS,
 	// Sydney's (scripts/blender/sydney.py).
 	'opera-house', 'queen-victoria-building', 'st-marys-cathedral', 'sydney-tower', 'sydney-town-hall',
 	// Rome's (scripts/blender/rome.py).
 	'arch-of-constantine', 'arch-of-severus', 'arch-of-titus', 'castel-sant-angelo', 'lateran', 'marcus-aurelius-column', 'pyramid-of-cestius', 'rome-pantheon', 'santa-maria-maggiore', 'st-peters', 'st-peters-square', 'trajans-column', 'trevi-fountain', 'vittoriano',
 	// The rest of Europe's (scripts/blender/europe.py, europe_more.py, europe_south.py, europe_west.py, europe_bridges.py and europe_sights.py).
 	'rialto', 'salute', 'ecole-militaire', 'palacio-real',
+	'cologne-cathedral', 'frauenkirche', 'munich-rathaus', 'elbphilharmonie', 'hamburg-rathaus', 'st-michaelis', 'brussels-town-hall', 'brussels-cathedral', 'guild-houses', 'marmorkirken',
+	'copenhagen-city-hall', 'rosenborg', 'christiansborg', 'stockholm-city-hall', 'stockholm-palace', 'scott-monument', 'balmoral', 'st-giles', 'edinburgh-castle', 'st-marys-krakow', 'cloth-hall', 'krakow-tower', 'wawel',
+	'palace-of-culture', 'warsaw-castle', 'sigismund-column', 'clerigos', 'dom-luis-bridge', 'plaza-de-espana', 'seville-cathedral', 'torre-del-oro', 'setas', 'belem-tower', 'castello-sforzesco', 'pisa-cathedral', 'pisa-baptistery', 'st-basils', 'spasskaya-tower', 'gum', 'christ-the-saviour', 'historical-museum', 'kremlin-wall',
+	'st-isaacs', 'saviour-on-blood', 'winter-palace', 'admiralty', 'kazan-cathedral', 'peter-and-paul', 'custom-house', 'four-courts', 'dublin-spire', 'dublin-gpo', 'beckett-bridge',
 	'chain-bridge', 'elisabeth-bridge', 'liberty-bridge', 'magere-brug', 'oberbaum-bridge', 'ponte-vecchio',
-	'amsterdam-centraal', 'dam-palace', 'dancing-house', 'doges-palace', 'metropolis-madrid', 'monte-carlo-casino', 'riesenrad', 'san-marco', 'santa-justa-lift', 'siegessaeule', 'st-stephens-basilica', 'st-vitus', 'vienna-opera',
-	'arc-de-triomf', 'berlin-tv-tower', 'berliner-dom', 'blue-mosque', 'brandenburg-gate', 'budapest-parliament', 'casa-batllo', 'casa-mila', 'charles-bridge-tower', 'columbus-monument', 'florence-baptistery', 'florence-duomo', 'galata-tower', 'giottos-campanile', 'hagia-sophia', 'karlskirche', 'milan-duomo', 'parthenon', 'prague-clock', 'puerta-de-alcala', 'reichstag', 'rijksmuseum', 'rua-augusta-arch', 'sagrada-familia', 'san-marco-campanile', 'stephansdom', 'torre-glories', 'tyn-church', 'westerkerk',
+	'amsterdam-centraal', 'dam-palace', 'dancing-house', 'doges-palace', 'metropolis-madrid', 'monte-carlo-casino', 'riesenrad', 'san-marco', 'santa-justa-lift', 'siegessaeule', 'st-stephens-basilica', 'st-vitus', 'vienna-opera', 'wien-rathaus', 'matthias-church', 'fishermans-bastion',
+	'arc-de-triomf', 'berlin-tv-tower', 'berliner-dom', 'blue-mosque', 'brandenburg-gate', 'budapest-parliament', 'casa-batllo', 'casa-mila', 'charles-bridge-tower', 'columbus-monument', 'florence-baptistery', 'florence-duomo', 'galata-tower', 'giottos-campanile', 'hagia-sophia', 'karlskirche', 'milan-duomo', 'parthenon', 'erechtheion', 'propylaea', 'odeon', 'dionysus', 'prague-clock', 'puerta-de-alcala', 'cibeles', 'reichstag', 'rijksmuseum', 'rua-augusta-arch', 'sagrada-familia', 'san-marco-campanile', 'stephansdom', 'torre-glories', 'tyn-church', 'westerkerk',
 	// Rio's, Toronto's, Mexico City's and Buenos Aires's (scripts/blender/rio.py, toronto.py, mexico.py, buenos-aires.py).
 	'arcos-da-lapa', 'biblioteca-nacional', 'candelaria', 'catedral-rio', 'central-do-brasil', 'copacabana-palace', 'ilha-fiscal', 'mac-niteroi', 'maracana', 'museu-do-amanha', 'petrobras', 'posto', 'rio-star', 'sambadromo', 'sambadromo-praca', 'sambadromo-setor', 'sugarloaf-cable', 'theatro-municipal',
 	'casa-loma', 'gooderham-building', 'ocad', 'old-city-hall', 'ontario-legislature', 'princes-gates', 'roy-thomson-hall', 'royal-ontario-museum', 'royal-york', 'st-james-cathedral', 'st-lawrence-market', 'toronto-arena', 'toronto-city-hall', 'toronto-stadium', 'union-station',

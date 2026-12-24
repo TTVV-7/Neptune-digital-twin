@@ -17,6 +17,7 @@ const load = () => library ??= Promise.all( [ import( 'maplibre-gl' ), import( '
 //   show( { lat, lon, heading, area } )   centre on the ride; area: the built ground's corners, [ lon, lat ] each
 //   move( { lat, lon, heading } )         the ride's arrow
 //   clear()                               take the pin away
+//   trip( { from, to, line } | null )     a way between two spots ({ lat, lon } each, `line` of them), or none
 export async function createWorldMap( { holder, onPick = () => {} } ) {
 
 	const lib = await load();
@@ -33,6 +34,10 @@ export async function createWorldMap( { holder, onPick = () => {} } ) {
 	map.addControl( new lib.NavigationControl( { showCompass: false } ), 'top-right' );
 	map.addSource( 'built', { type: 'geojson', data: { type: 'FeatureCollection', features: [] } } );
 	map.addLayer( { id: 'built-edge', type: 'line', source: 'built', paint: { 'line-color': '#ff7a1a', 'line-width': 2.5, 'line-dasharray': [ 2, 1.5 ] } } );
+	map.addSource( 'trip', { type: 'geojson', data: { type: 'FeatureCollection', features: [] } } );
+	for ( const [ id, colour, wide ] of [ [ 'trip-edge', '#0b2f6b', 9 ], [ 'trip-line', '#2f80ff', 5.5 ] ] ) map.addLayer( { id, type: 'line', source: 'trip', layout: { 'line-join': 'round', 'line-cap': 'round' }, paint: { 'line-color': colour, 'line-width': wide } } );
+	const flags = { from: new lib.Marker( { color: '#2fa84f' } ), to: new lib.Marker( { color: '#2f80ff' } ) };
+	let fitted = null;
 	const arrow = document.createElement( 'div' );
 	arrow.className = 'worldmap-ride';
 	const ride = new lib.Marker( { element: arrow, rotationAlignment: 'map' } ).setLngLat( [ 0, 0 ] ).addTo( map );
@@ -92,6 +97,18 @@ export async function createWorldMap( { holder, onPick = () => {} } ) {
 
 			if ( pinned ) pin.remove();
 			pinned = false;
+
+		},
+		trip( way ) {
+
+			for ( const end in flags ) if ( way?.[ end ] ) flags[ end ].setLngLat( [ way[ end ].lon, way[ end ].lat ] ).addTo( map ); else flags[ end ].remove();
+			const line = way?.line?.map( ( { lat, lon } ) => [ lon, lat ] ) ?? null;
+			map.getSource( 'trip' ).setData( { type: 'FeatureCollection', features: line ? [ { type: 'Feature', properties: {}, geometry: { type: 'LineString', coordinates: line } } ] : [] } );
+			// (All of it in view, once for each: not pulled back from where it's been scrolled to.)
+			if ( ! line || way.line === fitted ) return;
+			fitted = way.line;
+			const box = line.reduce( ( b, at ) => b.extend( at ), new lib.LngLatBounds( line[ 0 ], line[ 0 ] ) ), { clientWidth: wide, clientHeight: tall } = holder;
+			map.fitBounds( box, { padding: { top: 60, bottom: 40, right: 50, left: wide > 760 ? 390 : 40 }, maxZoom: 16, duration: tall ? 600 : 0 } );
 
 		},
 	};

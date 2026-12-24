@@ -5,6 +5,7 @@ import { PLAIN } from './walls.js';
 // The street fronts of four American cities built out from the wall, as fronts.js does San Francisco's and fronts-london.js London's:
 //   Boston       bowed brick fronts at the head of stone steps, Beacon Hill's flat ones with their shutters, three-deckers with a porch to each floor
 //   Washington   brick rows with a bay up the whole of each house, a slate turret or a gable on it, iron steps, a front garden
+//   Philadelphia flat brick rows two windows wide, white marble steps straight onto the sidewalk
 //   New Orleans  townhouses behind galleries of iron lace that stand on posts at the kerb, ferns hung along them; shotgun houses under a deep porch
 //   Seattle      bungalows with a wide porch on tapered posts
 // The pictures are scripts/walls_america.py's; the shops under the brick rows are `ldn_trim`'s.
@@ -12,7 +13,7 @@ import { PLAIN } from './walls.js';
 const TOUCH = typeof navigator !== 'undefined' && navigator.maxTouchPoints > 0;
 // A style's tiles, in walls.js's order.
 const GROUND = 0, UPPER = 1, BLANK = 2, WAY_IN = 3, TOP = 4, BAY = 5;
-const WHITE = new Color( '#efece4' ), BROWNSTONE = new Color( '#83604f' ), GRANITE = new Color( '#b9b4aa' ), PAVED = new Color( '#a59f95' ), IRON = new Color( '#17191b' ), SLATE = new Color( '#565b61' ), DARK = new Color( '#4c4843' ), PIT = new Color( '#1f2326' ), BOARD = new Color( '#8d8577' ), TIN = new Color( '#8e938f' ), FERN = new Color( '#4f7a3a' ), CREAM = new Color( '#e8dfcb' ), COPPER = new Color( '#6f9a86' );
+const WHITE = new Color( '#efece4' ), BROWNSTONE = new Color( '#83604f' ), MARBLE = new Color( '#ebe8df' ), GRANITE = new Color( '#b9b4aa' ), PAVED = new Color( '#a59f95' ), IRON = new Color( '#17191b' ), SLATE = new Color( '#565b61' ), DARK = new Color( '#4c4843' ), PIT = new Color( '#1f2326' ), BOARD = new Color( '#8d8577' ), TIN = new Color( '#8e938f' ), FERN = new Color( '#4f7a3a' ), CREAM = new Color( '#e8dfcb' ), COPPER = new Color( '#6f9a86' );
 // What New Orleans paints its ironwork, and what Washington paints its cornices.
 const LACE = [ '#17191b', '#17191b', '#1f3a2f', '#e9e6dc', '#23392f', '#20262c' ].map( c => new Color( c ) );
 const CROWNS = [ '#e6e1d5', '#3a3f44', '#5a3a30', '#d9d2c2', '#2f4038', '#c9c0ac', '#6b4a3a' ].map( c => new Color( c ) );
@@ -22,6 +23,7 @@ const chance = ( index, k ) => ( ( Math.sin( index * 12.9898 + k * 78.233 ) * 43
 const KINDS = {
 	bos_row: { part: 2.45, per: 3, rise: 0.95, stone: BROWNSTONE, bow: 0.8, stacks: 0.9 },
 	bos_hill: { part: 2.45, per: 3, rise: 0.5, stone: GRANITE, bow: 0.16, stacks: 0.9 },
+	phl_row: { part: 2.45, per: 2, rise: 0.6, stone: MARBLE, bow: 0, stacks: 0.7, crown: true },
 	dc_row: { part: 2.85, per: 2, rise: 1.05, stone: GRANITE, bays: 0.86, stacks: 0.35 },
 	creole: { part: 3.3 },
 	shotgun: { part: 3.9, rise: 0.6 },
@@ -57,6 +59,8 @@ export function raiseAmerica( ctx, a, b, street ) {
 	const tri = ( p, q, r, colour ) => plain.tri( p, q, r, FLAT, PLAIN, colour );
 	const joined = turns.map( turn => turn !== null && Math.abs( turn ) < 1.9 ), grow = ( end, out ) => joined[ end ] ? out * Math.tan( turns[ end ] / 2 ) : 0;
 	const lace = ( u0, o0, y0, u1, o1, y1, tall, kind_, colour ) => strip( iron, spot( u0, o0, y0 ), spot( u1, o1, y1 ), tall, Math.max( 1, Math.round( Math.hypot( u1 - u0, o1 - o0 ) / 0.5 ) ) * 0.5, kind_, colour );
+	// (Philadelphia has 26,000 of these to a square: a phone draws their steps and ledges with fewer faces, and half the chimneys.)
+	const spare = TOUCH && name === 'phl_row';
 	const room = street.room, shops = street.shop && storey > 2.4, laid = [], hedges = [], pots = [];
 
 	// How the ground lies under a stretch of the front: where its ground floor starts, where the floor over that does, and how many floors there are.
@@ -106,7 +110,7 @@ export function raiseAmerica( ctx, a, b, street ) {
 				if ( ! shops && ! TOUCH && rise > 0.65 && j !== door && ! behind ) block( ( s + t ) / 2 - 0.45, ( s + t ) / 2 + 0.45, 0, 0.02, y0 - 0.55, y0 - 0.14, PIT, 'f' );
 
 			}
-			const crown = kind.bays ? CROWNS[ Math.floor( chance( number, 5 ) * CROWNS.length ) ] : shade.copy( tint ).multiplyScalar( 0.9 ).clone();
+			const crown = kind.bays || kind.crown ? CROWNS[ Math.floor( chance( number, 5 ) * CROWNS.length ) ] : shade.copy( tint ).multiplyScalar( 0.9 ).clone();
 			if ( wantsBay ) bay( k, ( b0 + b1 ) / 2 * W, Math.min( ( b1 - b0 ) * W / 2 - 0.12, kind.bow ? 2.35 : 1.75 ), out, shops ? first + 0.02 : y0, it, crown, number );
 			if ( left > 1 ) ledge( u0, u1, eave - 0.3, kind.bays ? 0.42 : 0.26, 0.34, crown );
 			if ( ! shops ) {
@@ -116,7 +120,7 @@ export function raiseAmerica( ctx, a, b, street ) {
 				if ( room > 0.4 ) steps( mid, 0.72, 0, y0 + 0.04, low, kind.bays ? null : kind.stone );
 
 			}
-			if ( kind.stacks && ( ! roof || ! roof.gable ) && chance( number, 9 ) < kind.stacks ) stack( Math.max( 0.35, u0 ) );
+			if ( kind.stacks && ( ! roof || ! roof.gable ) && chance( number, 9 ) < ( spare ? 0.35 : kind.stacks ) ) stack( Math.max( 0.35, u0 ) );
 			k += count;
 
 		}
@@ -130,7 +134,7 @@ export function raiseAmerica( ctx, a, b, street ) {
 		const e0 = s > 0.01 ? 0 : grow( 0, out ), e1 = t < L - 0.01 ? 0 : grow( 1, out );
 		plain.slab( spot( s, 0.01, y - out * 0.5 ), spot( t, 0.01, y - out * 0.5 ), spot( t + e1, out, y ), spot( s - e0, out, y ), colour );
 		plain.slab( spot( s - e0, out, y ), spot( t + e1, out, y ), spot( t + e1, out, y + tall ), spot( s - e0, out, y + tall ), colour );
-		plain.slab( spot( s - e0, out, y + tall ), spot( t + e1, out, y + tall ), spot( t, - 0.2, y + tall + 0.05 ), spot( s, - 0.2, y + tall + 0.05 ), colour );
+		if ( ! spare ) plain.slab( spot( s - e0, out, y + tall ), spot( t + e1, out, y + tall ), spot( t, - 0.2, y + tall + 0.05 ), spot( s, - 0.2, y + tall + 0.05 ), colour );
 		if ( s <= 0.01 && ! joined[ 0 ] ) block( 0, 0.01, 0, out, y, y + tall, colour, 'l' );
 		if ( t >= L - 0.01 && ! joined[ 1 ] ) block( L - 0.01, L, 0, out, y, y + tall, colour, 'r' );
 
@@ -204,7 +208,7 @@ export function raiseAmerica( ctx, a, b, street ) {
 	// A flight of steps from the sidewalk up to a door `y` high, starting `from` out from the wall: stone between low walls, or iron with rails.
 	function steps( mid, half, from, y, low, stone ) {
 
-		const g = Math.min( high( mid, from + 1 ), y - 0.1 ), rise = y - g, n = Math.max( 1, Math.round( rise / 0.19 ) ), landing = from ? 0 : Math.min( 0.75, Math.max( 0.3, room - 0.2 - ( n - 1 ) * 0.28 ) ), go = 0.28, colour = stone ?? DARK, run = from + landing + ( n - 1 ) * go;
+		const g = Math.min( high( mid, from + 1 ), y - 0.1 ), rise = y - g, n = Math.max( 1, Math.round( rise / ( spare ? 0.3 : 0.19 ) ) ), landing = from ? 0 : Math.min( 0.75, Math.max( 0.3, room - 0.2 - ( n - 1 ) * 0.28 ) ), go = spare ? 0.36 : 0.28, colour = stone ?? DARK, run = from + landing + ( n - 1 ) * go;
 		if ( rise < 0.12 ) return;
 		for ( let i = 0; i < n; i ++ ) {
 
@@ -216,7 +220,13 @@ export function raiseAmerica( ctx, a, b, street ) {
 		for ( const side of [ - 1, 1 ] ) {
 
 			const u = mid + side * half, v = mid + side * ( half + 0.2 ), s = Math.min( u, v ), t = Math.max( u, v ), end = run + 0.1;
-			if ( stone && from === 0 ) {
+			if ( spare ) {
+
+				const w = side < 0 ? s : t, l = side < 0;
+				plain.slab( spot( w, l ? 0 : end, low - 0.5 ), spot( w, l ? end : 0, low - 0.5 ), spot( w, l ? end : 0, l ? g + 0.32 : y + 0.2 ), spot( w, l ? 0 : end, l ? y + 0.2 : g + 0.32 ), colour );
+				plain.slab( spot( s, end, g + 0.32 ), spot( t, end, g + 0.32 ), spot( t, 0, y + 0.2 ), spot( s, 0, y + 0.2 ), colour );
+
+			} else if ( stone && from === 0 ) {
 
 				// (The low wall beside it, sloping down with it.)
 				for ( const w of [ s, t ] ) plain.slab( spot( w, w === s ? 0 : end, low - 0.5 ), spot( w, w === s ? end : 0, low - 0.5 ), spot( w, w === s ? end : 0, w === s ? g + 0.32 : y + 0.2 ), spot( w, w === s ? 0 : end, w === s ? y + 0.2 : g + 0.32 ), colour );
@@ -284,7 +294,7 @@ export function raiseAmerica( ctx, a, b, street ) {
 
 		const long = Math.min( 0.9, deep * 0.12 ), back = - Math.min( deep * 0.3, 3 ), c = [ a.x + ux * u + nx * back, a.y + uy * u + ny * back ];
 		if ( deep < 5 || ! inside( ...c ) || ! inside( c[ 0 ] - nx * long, c[ 1 ] - ny * long ) ) return;
-		block( u - 0.3, u + 0.3, back - long, back + long, eave - 0.2, eave + ( roof ? roof.height * 0.95 : 0.7 ) + 0.9, shade.copy( tint ).multiplyScalar( 0.82 ), 'fblrt' );
+		block( u - 0.3, u + 0.3, back - long, back + long, eave - 0.2, eave + ( roof ? roof.height * 0.95 : 0.7 ) + 0.9, shade.copy( tint ).multiplyScalar( 0.82 ), spare ? 'flr' : 'fblrt' );
 
 	}
 

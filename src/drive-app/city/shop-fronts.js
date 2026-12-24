@@ -18,9 +18,11 @@ export function hash( n ) {
 const REGIONS = [
 	[ 'jp', 30, 46, 129.2, 146 ], [ 'kr', 33, 38.7, 125, 129.2 ], [ 'cn', 21.8, 25.5, 119.5, 122.2 ], [ 'cn', 18, 42, 98, 123 ],
 	[ 'in', 7.5, 31, 69.5, 89 ],
-	[ 'uk', 49.8, 61, - 11, 1.8 ], [ 'it', 36.5, 45.6, 6.9, 18.6 ], [ 'de', 47.2, 55, 7.6, 17 ], [ 'fr', 42.3, 51.2, - 5, 8.2 ], [ 'es', 35.9, 43.8, - 9.6, 3.4 ],
+	[ 'uk', 49.8, 61, - 11, 1.8 ], [ 'it', 36.5, 45.6, 6.9, 18.6 ], [ 'de', 47.2, 55, 7.6, 17 ], [ 'de', 50.3, 51.9, 6.25, 7.6 ], [ 'fr', 42.3, 51.2, - 5, 8.2 ], [ 'es', 35.9, 43.8, - 9.6, 3.4 ],
 	// (Mexico and Central America, Brazil, and the rest of South America.)
 	[ 'es', 7, 25.8, - 112, - 83 ], [ 'es', 25.8, 31, - 116, - 107 ], [ 'br', - 30, 5, - 57.5, - 34 ], [ 'es', - 56, 12.6, - 82, - 53 ],
+	// (Quebec.)
+	[ 'qc', 45.2, 53, - 74.5, - 69.5 ],
 	[ 'us', 15, 72, - 170, - 52 ], [ 'uk', - 48, - 9, 112, 179 ], [ 'uk', - 35.5, - 17, 11, 41 ], [ 'eu', 35, 71, - 11, 32 ],
 ];
 export function regionOf( [ lat, lon ] = [ 0, 0 ] ) {
@@ -28,6 +30,14 @@ export function regionOf( [ lat, lon ] = [ 0, 0 ] ) {
 	return REGIONS.find( ( [ , s, n, w, e ] ) => lat > s && lat < n && lon > w && lon < e )?.[ 0 ] ?? 'any';
 
 }
+
+// What its shops' signs are written in, where that isn't its region's own language: rough boxes again.
+const TONGUES = [
+	[ 'pt', 36.9, 42.1, - 9.6, - 6.9 ], [ 'cz', 48.7, 50.95, 12.4, 18.8 ], [ 'nl', 51.2, 53.6, 3.3, 6.25 ], [ 'nl', 51.95, 53.6, 6.2, 7.05 ], [ 'pl', 49.3, 54.9, 14.7, 23.6 ],
+	[ 'hu', 45.8, 47.9, 16.6, 21.8 ], [ 'da', 54.8, 57.8, 8, 12.68 ], [ 'sv', 57.2, 59.5, 11.3, 12.7 ], [ 'sv', 55.3, 63, 12.68, 19.5 ], [ 'el', 34.8, 41.3, 20.5, 26.2 ],
+	[ 'tr', 36.8, 42.1, 26.2, 42 ], [ 'ru', 55, 68, 28.3, 60 ],
+];
+export const tongueOf = ( [ lat, lon ] = [ 0, 0 ] ) => TONGUES.find( ( [ , s, n, w, e ] ) => lat > s && lat < n && lon > w && lon < e )?.[ 0 ] ?? null;
 
 // Made-up shops: [ name, kind, room ].
 const MADE_UP = {
@@ -41,10 +51,20 @@ const MADE_UP = {
 	cn: [ [ '茶餐厅', 'food', 'food' ], [ '面馆', 'food', 'food' ], [ '咖啡', 'cafe', 'cafe' ], [ '药房', 'health', 'health' ], [ '水果店', 'shop', 'grocery' ], [ '书店', 'shop', 'goods' ], [ '花店', 'shop', 'office' ], [ '服装', 'shop', 'fashion' ], [ '鞋店', 'shop', 'fashion' ], [ '理发店', 'shop', 'health' ] ],
 	kr: [ [ '커피', 'cafe', 'cafe' ], [ '빵집', 'cafe', 'cafe' ], [ '국수', 'food', 'food' ], [ '식당', 'food', 'food' ], [ '약국', 'health', 'health' ], [ '과일', 'shop', 'grocery' ], [ '서점', 'shop', 'goods' ], [ '꽃집', 'shop', 'office' ], [ '옷가게', 'shop', 'fashion' ], [ '미용실', 'shop', 'health' ] ],
 	in: [ [ 'Sweets & Namkeen', 'cafe', 'cafe' ], [ 'Chai Point', 'cafe', 'cafe' ], [ 'Bhojanalaya', 'food', 'food' ], [ 'Pure Veg', 'food', 'food' ], [ 'Medical Store', 'health', 'health' ], [ 'Kirana Store', 'shop', 'grocery' ], [ 'Provision Store', 'shop', 'grocery' ], [ 'Saree House', 'shop', 'fashion' ], [ 'Tailors', 'shop', 'fashion' ], [ 'Jewellers', 'shop', 'goods' ], [ 'Book Depot', 'shop', 'goods' ], [ 'Mobile Repair', 'shop', 'office' ], [ 'Opticals', 'shop', 'health' ] ],
+	pt: [ [ 'Padaria', 'cafe', 'cafe' ], [ 'Pastelaria', 'cafe', 'cafe' ], [ 'Restaurante', 'food', 'food' ], [ 'Farmácia', 'health', 'health' ], [ 'Mercearia', 'shop', 'grocery' ], [ 'Livraria', 'shop', 'goods' ], [ 'Flores', 'shop', 'office' ], [ 'Sapataria', 'shop', 'fashion' ], [ 'Moda', 'shop', 'fashion' ], [ 'Cabeleireiro', 'shop', 'health' ], [ 'Adega', 'bar', 'bar' ] ],
+	cz: [ [ 'Pekařství', 'cafe', 'cafe' ], [ 'Kavárna', 'cafe', 'cafe' ], [ 'Restaurace', 'food', 'food' ], [ 'Lékárna', 'health', 'health' ], [ 'Potraviny', 'shop', 'grocery' ], [ 'Knihkupectví', 'shop', 'goods' ], [ 'Květiny', 'shop', 'office' ], [ 'Obuv', 'shop', 'fashion' ], [ 'Oděvy', 'shop', 'fashion' ], [ 'Kadeřnictví', 'shop', 'health' ], [ 'Vinárna', 'bar', 'bar' ] ],
+	nl: [ [ 'Bakkerij', 'cafe', 'cafe' ], [ 'Koffiehuis', 'cafe', 'cafe' ], [ 'Eetcafé', 'food', 'food' ], [ 'Apotheek', 'health', 'health' ], [ 'Groenteman', 'shop', 'grocery' ], [ 'Boekhandel', 'shop', 'goods' ], [ 'Bloemen', 'shop', 'office' ], [ 'Schoenen', 'shop', 'fashion' ], [ 'Mode', 'shop', 'fashion' ], [ 'Kapper', 'shop', 'health' ], [ 'Wijnbar', 'bar', 'bar' ] ],
+	pl: [ [ 'Piekarnia', 'cafe', 'cafe' ], [ 'Kawiarnia', 'cafe', 'cafe' ], [ 'Restauracja', 'food', 'food' ], [ 'Apteka', 'health', 'health' ], [ 'Warzywa i Owoce', 'shop', 'grocery' ], [ 'Księgarnia', 'shop', 'goods' ], [ 'Kwiaty', 'shop', 'office' ], [ 'Obuwie', 'shop', 'fashion' ], [ 'Odzież', 'shop', 'fashion' ], [ 'Fryzjer', 'shop', 'health' ], [ 'Winiarnia', 'bar', 'bar' ] ],
+	hu: [ [ 'Pékség', 'cafe', 'cafe' ], [ 'Kávéház', 'cafe', 'cafe' ], [ 'Étterem', 'food', 'food' ], [ 'Patika', 'health', 'health' ], [ 'Zöldség', 'shop', 'grocery' ], [ 'Könyvesbolt', 'shop', 'goods' ], [ 'Virágbolt', 'shop', 'office' ], [ 'Cipő', 'shop', 'fashion' ], [ 'Divat', 'shop', 'fashion' ], [ 'Fodrász', 'shop', 'health' ], [ 'Borozó', 'bar', 'bar' ] ],
+	da: [ [ 'Bageri', 'cafe', 'cafe' ], [ 'Café', 'cafe', 'cafe' ], [ 'Restaurant', 'food', 'food' ], [ 'Apotek', 'health', 'health' ], [ 'Frugt & Grønt', 'shop', 'grocery' ], [ 'Boghandel', 'shop', 'goods' ], [ 'Blomster', 'shop', 'office' ], [ 'Sko', 'shop', 'fashion' ], [ 'Modetøj', 'shop', 'fashion' ], [ 'Frisør', 'shop', 'health' ], [ 'Vinbar', 'bar', 'bar' ] ],
+	sv: [ [ 'Bageri', 'cafe', 'cafe' ], [ 'Kafé', 'cafe', 'cafe' ], [ 'Restaurang', 'food', 'food' ], [ 'Apotek', 'health', 'health' ], [ 'Frukt & Grönt', 'shop', 'grocery' ], [ 'Bokhandel', 'shop', 'goods' ], [ 'Blommor', 'shop', 'office' ], [ 'Skor', 'shop', 'fashion' ], [ 'Mode', 'shop', 'fashion' ], [ 'Frisör', 'shop', 'health' ], [ 'Vinbar', 'bar', 'bar' ] ],
+	el: [ [ 'Φούρνος', 'cafe', 'cafe' ], [ 'Καφενείο', 'cafe', 'cafe' ], [ 'Ταβέρνα', 'food', 'food' ], [ 'Φαρμακείο', 'health', 'health' ], [ 'Οπωροπωλείο', 'shop', 'grocery' ], [ 'Βιβλιοπωλείο', 'shop', 'goods' ], [ 'Άνθη', 'shop', 'office' ], [ 'Παπούτσια', 'shop', 'fashion' ], [ 'Ρούχα', 'shop', 'fashion' ], [ 'Κομμωτήριο', 'shop', 'health' ], [ 'Μεζεδοπωλείο', 'bar', 'bar' ] ],
+	tr: [ [ 'Fırın', 'cafe', 'cafe' ], [ 'Kahve', 'cafe', 'cafe' ], [ 'Lokanta', 'food', 'food' ], [ 'Eczane', 'health', 'health' ], [ 'Manav', 'shop', 'grocery' ], [ 'Kitabevi', 'shop', 'goods' ], [ 'Çiçekçi', 'shop', 'office' ], [ 'Ayakkabı', 'shop', 'fashion' ], [ 'Moda', 'shop', 'fashion' ], [ 'Kuaför', 'shop', 'health' ], [ 'Meyhane', 'bar', 'bar' ] ],
+	ru: [ [ 'Булочная', 'cafe', 'cafe' ], [ 'Кофейня', 'cafe', 'cafe' ], [ 'Ресторан', 'food', 'food' ], [ 'Аптека', 'health', 'health' ], [ 'Продукты', 'shop', 'grocery' ], [ 'Книги', 'shop', 'goods' ], [ 'Цветы', 'shop', 'office' ], [ 'Обувь', 'shop', 'fashion' ], [ 'Одежда', 'shop', 'fashion' ], [ 'Парикмахерская', 'shop', 'health' ], [ 'Винный бар', 'bar', 'bar' ] ],
 	// (Words read most places.)
 	any: [ [ 'Café', 'cafe', 'cafe' ], [ 'Bar', 'bar', 'bar' ], [ 'Pizza', 'food', 'food' ], [ 'Restaurant', 'food', 'food' ], [ 'Market', 'shop', 'grocery' ], [ 'Fashion', 'shop', 'fashion' ], [ 'Moda', 'shop', 'fashion' ], [ 'Studio', 'shop', 'health' ], [ 'Galerie', 'shop', 'office' ], [ 'Foto', 'shop', 'office' ] ],
 };
-const TONGUE = { us: 'en', uk: 'en', eu: 'any' };
+const TONGUE = { us: 'en', qc: 'fr', uk: 'en', eu: 'any' };
 
 const inRing = ( p, x, y ) => {
 
@@ -67,7 +87,7 @@ const inRing = ( p, x, y ) => {
  * @param near where the drive starts, [ e, n ]; reach: how far from there (m); most: how many fronts at most, the nearest
  * @returns [ { f, j (its wall), t0, t1 (m along it), name, kind, room, n, real } ]
  */
-export function streetFronts( shops, footprints, { street, main, built, region = 'any', near = [ 0, 0 ], reach = 900, most = 900 } ) {
+export function streetFronts( shops, footprints, { street, main, built, region = 'any', tongue = null, near = [ 0, 0 ], reach = 900, most = 900 } ) {
 
 	const CELL = 50;
 	const spread = list => {
@@ -170,7 +190,7 @@ export function streetFronts( shops, footprints, { street, main, built, region =
 	}
 
 	// The bays between them.
-	const words = MADE_UP[ TONGUE[ region ] ?? region ] ?? MADE_UP.any;
+	const words = MADE_UP[ tongue ?? TONGUE[ region ] ?? region ] ?? MADE_UP.any;
 	const fronts = [];
 	for ( const [ w, wall ] of walls.entries() ) {
 
