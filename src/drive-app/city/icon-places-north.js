@@ -49,6 +49,7 @@ export const NORTHERN_PLACES = [
 	{ id: 'aloha-tower', lat: 21.30706, lon: - 157.866012, reach: 9, heading: 63.25, size: [ 13, 12 ], clear: [ - 7, - 6, 7, 6 ], open: 16 },
 	{ id: 'kawaiahao-church', lat: 21.304345, lon: - 157.857814, reach: 25, heading: 310.75, size: [ 45, 26 ], clear: [ - 23, - 13, 23, 13 ], open: 16 },
 	{ id: 'honolulu-hale', lat: 21.305268, lon: - 157.856976, reach: 36, heading: 231.25, size: [ 66, 67 ], clear: [ - 33, - 34, 33, 34 ], open: 16 },
+	{ id: 'iolani-bandstand', lat: 21.306928, lon: - 157.859582, reach: 9, heading: 139.25, size: [ 14, 14 ], clear: [ - 7, - 7, 7, 7 ], open: 12 },
 	{ id: 'aliiolani-hale', lat: 21.3054, lon: - 157.86016, reach: 40, heading: 55.5, size: [ 76, 53 ], clear: [ - 38, - 27, 38, 27 ], open: 16 },
 	{ id: 'royal-hawaiian-hotel', lat: 21.277374, lon: - 157.829234, reach: 75, heading: 81.75, size: [ 118, 145 ], clear: [ - 59, - 73, 59, 73 ], open: 16 },
 	{ id: 'moana-hotel', lat: 21.276525, lon: - 157.826907, reach: 58, heading: 43.75, size: [ 90, 112 ], clear: [ - 45, - 56, 45, 56 ], open: 16 },
@@ -76,6 +77,8 @@ export const NORTHERN_PLACES = [
 	{ id: 'emerald-plaza', lat: 32.716264, lon: - 117.16695, reach: 42, heading: 180, size: [ 80, 60 ], clear: [ - 40, - 30, 40, 30 ], open: 16 },
 	{ id: 'el-cortez', lat: 32.721473, lon: - 117.159005, reach: 47, heading: 180, size: [ 90, 32 ], clear: [ - 45, - 16, 45, 16 ], open: 16 },
 	{ id: 'mission-san-diego', lat: 32.784837, lon: - 117.106347, reach: 40, heading: 223.25, size: [ 76, 46 ], clear: [ - 38, - 23, 38, 23 ], open: 16 },
+	// Over Fifth Avenue's first block, its posts on the kerbs: the street runs through.
+	{ id: 'gaslamp-arch', lat: 32.70718, lon: - 117.160004, reach: 11, heading: 180, size: [ 3, 21 ], clear: [ 0, 0, 0, 0 ] },
 	{ id: 'balboa-theatre', lat: 32.714343, lon: - 117.16136, reach: 26, heading: 90.75, size: [ 29, 47 ], clear: [ - 15, - 24, 15, 24 ], open: 16 },
 ];
 // (Their models, for landmarks.js's ICONS.)
