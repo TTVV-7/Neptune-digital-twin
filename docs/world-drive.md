@@ -8048,6 +8048,9 @@ the browser builds from a pick on the globe (`src/drive-app/city/place.js`). A f
 - **Parks and works** (`scripts/blender/new_york_parks.py`): the Botanical Garden's great glasshouse with its pools, the old sugar
   refinery on the East River with the glass vault in its shell, and Green-Wood Cemetery's gothic gate, wide enough to drive through.
   `BARE` in `york-fronts.js` lists the places that get no made-up shops at their foot (the Dakota, Riverside Church).
+- **By the water and up the avenues** (`scripts/blender/new_york_waterside.py`, `new_york_towns.py`): Castle Clinton, the Seaport's
+  square-rigger and lightship at their pier, Prospect Park's Boathouse, the Soldiers' and Sailors' Monument, the High Bridge's water
+  tower, Long Island City's two gantries, Grace Church and Brooklyn's Borough Hall.
 - **The shore** (`place.js`'s `settleShore`), anywhere: where the free height map has false hills out on the water, the land's edge
   beside them is no higher than the land behind it (Ellis Island had a row of dunes round it).
 - **Fairgrounds** (`fair-plan.js`, `coasters.js`, `fair.js`): a theme park on the open map gets its roller coasters along their
@@ -8073,7 +8076,8 @@ the browser builds from a pick on the globe (`src/drive-app/city/place.js`). A f
   cathedral, arena and squares in `new_york_more.py` and `new_york_sites.py` can also have `flat` (a box of ground made level),
   `pits` (boxes of ground let open, as over a tunnel's ramp: the 9/11 Memorial's two pools, whose water is the model's), `grove`
   (rows of trees) and `isle` (hilly ground out in the water, where the open map has only a pier: Little Island on its concrete
-  tulips), and `ride` (a fairground ride turning in the middle of it: Jane's Carousel in its glass house). A building's hand-made shape (`scripts/new-york/shapes/`) makes way where a model stands. Test:
+  tulips), `ride` (a fairground ride turning in the middle of it: Jane's Carousel in its glass house) and `bare` (a box of ground left
+  as it is, but with no trees or street things: the glasshouse's own). A building's hand-made shape (`scripts/new-york/shapes/`) makes way where a model stands. Test:
   `npm run test:city-new-york-sites`.
 - **Cable cars, gondolas and chairlifts** (`cableways.js`, `cable-cars.js`), anywhere in the world the open map has one whose middle
   is in the square: towers where it has them (or spaced along the line), tall enough to clear the ground, with cabins on the move
