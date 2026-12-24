@@ -20,14 +20,15 @@ const MOST = 0.5, CREST = 1.5;	// m that rounding the overpasses off may add to 
 const NEAR = 170;	// how far from a bridge its streets are looked at (a ramp is never longer)
 
 /**
- * @param ways [ { line: [ [ x, y ], ... ], deck: is it a bridge, level, path: a footway, rail, width, rise: its known height over the water, most: how high any there is over it,
+ * @param ways [ { line: [ [ x, y ], ... ], deck: is it a bridge, level, path: a footway, rail, tram: rails in a street, quay: in a city whose quays are level: a footpath on the ground, or a street's bridge (one along the river is a street over a low quay, no higher than the rest), width, rise: its known height over the water, most: how high any there is over it,
  *   pin: ( x, y ) => its height there, for a bridge whose every height is known (own-bridges.js): what joins it comes to it } ]
  * @param ground ( x, y ) => the ground's height, 0 on water
  * @param wet ( x, y ) => whether that's sea
  * @param open ( x, y ) => whether the map goes on past there unseen (a bridge cut off there isn't at its end)
+ * @param storey how far apart one level's bridges are from the next's, where so many cross that each lifting the next would carry the whole town up ( Hong Kong ); 0: no limit
  * @returns { heights: [ per way: { line, y } or null where it lies on the ground ], tight: crossings with less than 4 m left }
  */
-export function deckHeights( ways, { ground, wet = () => false, open = () => false } ) {
+export function deckHeights( ways, { ground, wet = () => false, open = () => false, storey = 0 } ) {
 
 	const none = { heights: ways.map( () => null ), tight: 0, crossings: 0 };
 	if ( ! ways.some( w => w.deck ) ) return none;
@@ -77,6 +78,8 @@ export function deckHeights( ways, { ground, wet = () => false, open = () => fal
 			if ( w.pin ) held.set( nodes[ i ], w.pin( X[ nodes[ i ] ], Y[ nodes[ i ] ] ) );
 			if ( ! i ) continue;
 			const a = nodes[ i - 1 ], b = nodes[ i ], edge = { long: Math.hypot( X[ a ] - X[ b ], Y[ a ] - Y[ b ] ), grade: w.path ? FOOT_GRADE : GRADE, deck: w.deck, way: w };
+			// (Down a hillside steeper than that a street goes as the hill does: held to its grade it would leave it for good.)
+			if ( storey && ( ! w.deck || G[ a ] && G[ b ] ) ) edge.grade = Math.max( edge.grade, Math.abs( G[ a ] - G[ b ] ) / Math.max( 1, edge.long ) + 0.05 );
 			links[ a ].push( [ b, edge ] );
 			links[ b ].push( [ a, edge ] );
 
@@ -87,6 +90,9 @@ export function deckHeights( ways, { ground, wet = () => false, open = () => fal
 	const N = X.length;
 	// --- where bridges stand on the ground --------------------------------------------------
 	const tied = new Uint8Array( N );
+	// (A street along the river in a city of level quays, or on its way to a bridge there: it leaves the ground at the water.)
+	const waterBy = ( n, reach ) => { for ( let d = 0; d <= reach; d += 14 ) for ( let k = 0; k < 12; k ++ ) if ( wet( X[ n ] + Math.cos( k * Math.PI / 6 ) * d, Y[ n ] + Math.sin( k * Math.PI / 6 ) * d ) ) return true; return false; };
+	const quay = n => links[ n ].some( ( [ , e ] ) => e.deck && e.way.quay && ! e.way.path ) && waterBy( n, 70 );
 	for ( let n = 0; n < N; n ++ ) {
 
 		if ( ! deckAt[ n ] ) continue;
@@ -96,6 +102,7 @@ export function deckHeights( ways, { ground, wet = () => false, open = () => fal
 		// street runs across from one side to the other, the bridges either side come down to it.)
 		if ( groundAt[ n ] && ( own < 2 || ! wet( X[ n ], Y[ n ] ) && links[ n ].filter( ( [ , e ] ) => ! e.deck && ! e.way.path ).length > 1 ) ) tied[ n ] = 1;
 		else if ( own < 2 && ! open( X[ n ], Y[ n ] ) ) tied[ n ] = 1;
+		else if ( quay( n ) && ! waterBy( n, 14 ) ) tied[ n ] = 1;
 
 	}
 
@@ -131,7 +138,7 @@ export function deckHeights( ways, { ground, wet = () => false, open = () => fal
 
 		}
 
-		if ( ! foot && ! known && ! led && water <= 3 && far > 0 && far * 2 < OVERPASS ) plain.push( part ); else for ( const n of part ) fixed[ n ] = 1;
+		if ( ! foot && ! known && ! led && water <= 3 && far > 0 && ( far * 2 < OVERPASS || part.every( quay ) ) ) plain.push( part ); else for ( const n of part ) fixed[ n ] = 1;
 		const level = between( part, tied, links, rests );
 		const long = far * 2, cap = led ? 0 : known || Math.min( water > 3 ? foot ? 6 : most : 7, long * ( long > 600 ? 0.034 : 0.045 ) );
 		const grade = Math.max( 0.045, Math.min( GRADE, far ? cap / far * 1.25 : GRADE ) );
@@ -217,9 +224,13 @@ export function deckHeights( ways, { ground, wet = () => false, open = () => fal
 			if ( Math.abs( det ) < 1e-6 ) continue;
 			const t = ( ( c[ 0 ] - a[ 0 ] ) * vy - ( c[ 1 ] - a[ 1 ] ) * vx ) / det, s = ( ( c[ 0 ] - a[ 0 ] ) * uy - ( c[ 1 ] - a[ 1 ] ) * ux ) / det;
 			if ( t < 0 || t > 1 || s < 0 || s > 1 ) continue;
+			// (A tram's rails that wander over the edge of the bridge they run on, or off its end, aren't a railway under it.)
+			if ( q.c.way.tram && ! p.c.way.rail && Math.abs( det ) < 0.5 * Math.hypot( ux, uy ) * Math.hypot( vx, vy ) ) continue;
+			// (Nor does a street in a city of level quays climb over a footpath, whose own low quay isn't there.)
+			if ( q.c.way.quay && q.c.way.path && ! p.c.way.path ) continue;
 			const n0 = p.c.nodes[ p.i - 1 ], n1 = p.c.nodes[ p.i ], m0 = q.c.nodes?.[ q.i - 1 ], m1 = q.c.nodes?.[ q.i ];
 			if ( m0 !== undefined && ( n0 === m0 || n0 === m1 || n1 === m0 || n1 === m1 ) ) continue;
-			const cross = { n0, n1, t, m0, m1, s, same: q.c.way.deck && q.c.way.level === p.c.way.level, x: a[ 0 ] + ux * t, y: a[ 1 ] + uy * t, room: q.c.way.rail ? OVER_RAIL : q.c.way.path ? OVER_PATH : p.c.way.path ? 5.2 : CLEAR, foot: q.c.way.path };
+			const cross = { n0, n1, t, m0, m1, s, same: q.c.way.deck && q.c.way.level === p.c.way.level, x: a[ 0 ] + ux * t, y: a[ 1 ] + uy * t, top: storey ? Math.max( G[ n0 ], G[ n1 ] ) + 2 + storey * Math.max( 1, p.c.way.level ) : Infinity, room: q.c.way.rail ? OVER_RAIL : q.c.way.path ? OVER_PATH : p.c.way.path ? 5.2 : CLEAR, foot: q.c.way.path };
 			crossings.push( cross );
 
 		}
@@ -228,6 +239,7 @@ export function deckHeights( ways, { ground, wet = () => false, open = () => fal
 
 	const heightOf = c => H[ c.n0 ] + ( H[ c.n1 ] - H[ c.n0 ] ) * c.t;
 	const beneath = c => c.m0 === undefined ? Math.max( 0, ground( c.x, c.y ) ) : H[ c.m0 ] + ( H[ c.m1 ] - H[ c.m0 ] ) * c.s;
+	const wanted = c => Math.min( beneath( c ) + c.room, c.top );
 	for ( const c of crossings ) {
 
 		// (The map says neither is higher: the one that is already.)
@@ -266,9 +278,8 @@ export function deckHeights( ways, { ground, wet = () => false, open = () => fal
 		let lifted = 0;
 		for ( const c of crossings ) {
 
-			const short = beneath( c ) + c.room - heightOf( c );
+			const to = wanted( c ), short = to - heightOf( c );
 			if ( short < 0.1 ) continue;
-			const to = beneath( c ) + c.room;
 			// (A known one is as high as it is.)
 			for ( const n of [ c.n0, c.n1 ] ) if ( ! held.has( n ) && H[ n ] < to ) { H[ n ] = to; lifted ++; }
 
@@ -288,7 +299,7 @@ export function deckHeights( ways, { ground, wet = () => false, open = () => fal
 		last = true;
 		// (What another bridge over one of them needs is still so, as near as it can be: where streets
 		// lie on streets, each lifting the next would carry the whole town up.)
-		for ( const c of crossings ) { const to = Math.min( beneath( c ) + c.room, Math.max( before[ c.n0 ], before[ c.n1 ] ) + MOST ); if ( to - heightOf( c ) > 0.25 ) { H[ c.n0 ] = Math.max( H[ c.n0 ], to ); H[ c.n1 ] = Math.max( H[ c.n1 ], to ); } }
+		for ( const c of crossings ) { const to = Math.min( wanted( c ), Math.max( before[ c.n0 ], before[ c.n1 ] ) + MOST ); if ( to - heightOf( c ) > 0.25 ) { H[ c.n0 ] = Math.max( H[ c.n0 ], to ); H[ c.n1 ] = Math.max( H[ c.n1 ], to ); } }
 		spread();
 		alongside();
 
@@ -331,7 +342,7 @@ export function deckHeights( ways, { ground, wet = () => false, open = () => fal
 		const list = [ ...inside ].filter( n => links[ n ].every( ( [ m, e ] ) => inside.has( m ) || e.way.path ) ), floor = new Map();
 		const from = Float64Array.from( H ), taut = list.filter( n => deckAt[ n ] || H[ n ] > G[ n ] + 0.05 ), apron = list.filter( n => ! deckAt[ n ] && H[ n ] <= G[ n ] + 0.05 );
 		for ( const n of list ) floor.set( n, tied[ n ] || ! deckAt[ n ] ? G[ n ] : G[ n ] + Math.min( 0.5, ( away[ n ] < Infinity ? away[ n ] : 10 ) * 0.05 ) );
-		const needs = crossings.map( c => [ c, beneath( c ) + c.room ] ).filter( ( [ c ] ) => floor.has( c.n0 ) || floor.has( c.n1 ) );
+		const needs = crossings.map( c => [ c, wanted( c ) ] ).filter( ( [ c ] ) => floor.has( c.n0 ) || floor.has( c.n1 ) );
 		for ( const [ c, to ] of needs ) for ( const n of [ c.n0, c.n1 ] ) if ( floor.has( n ) ) floor.set( n, Math.max( floor.get( n ), to ) );
 		const back = taut.slice().reverse();
 		const about = n => {

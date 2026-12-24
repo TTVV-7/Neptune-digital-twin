@@ -19,7 +19,7 @@ export function* planTokyo( { net, corners, rules, put, stand, clear, taken, roo
 
 		if ( edge.bridge || edge.tunnel || edge.length < 18 || edge.width < 3 ) continue;
 		if ( ++ turn % 24 === 0 ) yield;
-		const p = edge.middle.p, seed = edge.id * 7.31 + Math.round( p[ 0 ] ) * 3 + Math.round( p[ 1 ] ), wide = edge.width / 2, narrow = edge.width < 9;
+		const p = edge.middle.p, seed = edge.id * 7.31 + Math.round( p[ 0 ] ) * 3 + Math.round( p[ 1 ] ), wide = edge.width / 2, narrow = edge.width < ( rules.narrow ?? 9 );
 		const spot = ( d, side, off ) => {
 
 			for ( let i = 2; i < p.length; i += 2 ) {
@@ -46,7 +46,8 @@ export function* planTokyo( { net, corners, rules, put, stand, clear, taken, roo
 					const at = spot( Math.min( last, Math.max( first, d + by ) ), side, 0.36 ), [ x, y, , out, u ] = at;
 					if ( ! clear( x, y, 0.3 ) || ! taken.free( x, y, 0.35 ) || road( x, y, 0.16 ) || roomFrom( x, y, out ) > 5.5 ) continue;
 					const heading = Math.atan2( u[ 0 ], u[ 1 ] ), roll = seed + k * 3.3;
-					put( `denchu${ Math.floor( hash( roll, 3 ) * 3 ) + ( hash( roll, 4 ) < 0.42 ? 3 : 0 ) }`, x, y, heading, 0.35 );
+					// (Its adverts are Japanese: elsewhere the pole's bare.)
+					put( `${ rules.pole ?? 'denchu' }${ ( rules.adverts === false ? 2 : Math.floor( hash( roll, 3 ) * 3 ) ) + ( hash( roll, 4 ) < 0.42 ? 3 : 0 ) }`, x, y, heading, 0.35 );
 					run.push( { e: x, n: y, heading, run: runs.length } );
 					break;
 

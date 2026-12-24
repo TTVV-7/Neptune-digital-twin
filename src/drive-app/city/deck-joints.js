@@ -57,7 +57,8 @@ export function deckJoints( roads ) {
  * The decks by where they are.
  * @returns { on( x, y, up, but, { path, inset } ): whether another deck than road `but` lies there within a metre of
  *   height `up`, `inset` m in from its edge (path: false leaves footways out); among( x, y, up ): whether that's
- *   in the way on a roadway's deck; below( x, y, up, but ): whether one passes there more than 3 m under it }
+ *   in the way on a roadway's deck; across( x, y, up, but ): whether that's well inside another roadway, near its
+ *   height, where a railing would bar the way; below( x, y, up, but ): whether one passes there more than 3 m under it }
  */
 export function deckGrid( roads ) {
 
@@ -93,6 +94,7 @@ export function deckGrid( roads ) {
 	};
 	return {
 		on: ( x, y, up, but, { path = true, inset = 0.25 } = {} ) => some( x, y, but, inset, ( p, h ) => ( path || ! p.path ) && Math.abs( h - up ) < 1 ),
+		across: ( x, y, up, but ) => some( x, y, but, 1, ( p, h ) => ! p.path && Math.abs( h - up ) < 2.5 ),
 		among: ( x, y, up ) => some( x, y, - 1, 0, ( p, h ) => ! p.path && Math.abs( h - up ) < 5 ),
 		below: ( x, y, up, but ) => some( x, y, but, - 0.8, ( p, h ) => h < up - 3 ),
 	};

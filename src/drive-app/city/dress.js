@@ -173,7 +173,7 @@ export async function furnishSquare( square, planted, { models, crowd, look, sma
 
 			const { columns, rows, spacing, west, north, kinds, kinds_names: names } = city.ground;
 			const kindAt = ( e, n ) => names[ kinds[ Math.min( rows - 1, Math.max( 0, Math.round( ( north - n ) / spacing ) ) ) * columns + Math.min( columns - 1, Math.max( 0, Math.round( ( e - west ) / spacing ) ) ) ] ];
-			put( 'gardens', buildGardens( NONE, at, footprints, { dusty: indian( city.region ), aloft: skyPlants( city.skyparks, city.size[ 0 ] / 2, small ), built, roadsNear, onWalk, kindAt, skip: ( e, n ) => skip?.( e, n ) || made.shops.before( e, n ) || !! made.fronts?.before( e, n ) } ) );
+			put( 'gardens', buildGardens( NONE, at, footprints, { dusty: indian( city.region ) || city.region === 'cairo', aloft: skyPlants( city.skyparks, city.size[ 0 ] / 2, small ), built, roadsNear, onWalk, kindAt, skip: ( e, n ) => skip?.( e, n ) || made.shops.before( e, n ) || !! made.fronts?.before( e, n ) } ) );
 
 		} ],
 		[ 'walkers', () => { if ( crowd ) put( 'walkers', buildWalkers( crowd, net, at, { region: city.region, past: made.kerb?.past, stands: [ ...planPlazas( city, { built, roadsNear } ).stands, ...skyFolk( city.skyparks, city.size[ 0 ] / 2 ) ], onWalk: raised ?? undefined, built, roadsNear: roadGrid( { roads: city.roads.filter( road => road[ 2 ] !== 'path' ) } ) } ) ); } ],

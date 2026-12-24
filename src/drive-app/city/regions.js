@@ -12,15 +12,16 @@
 //   accents           doors, shutters, shopfronts, signs: one to a building
 //   roof              { house, low, mid }: [ how many of ten are pitched, shape, pitch, colours, tiled? ]
 //   rows              houses sharing a wall look alike (a terrace), their ridges along the street
-//   typical           height (m) where the map has none, for a building that isn't a house
-//   fronts            the styles whose street fronts are built out from the wall (fronts.js, fronts-paris.js); gables: { style: [ how many of ten, pitch ] },
+//   typical           height (m) where the map has none, for a building that isn't a house; broad: how many times that for one over 260 m2 on the ground
+//   fronts            the styles whose street fronts are built out from the wall (fronts.js, fronts-paris.js); gables: { style: [ how many of ten, pitch, not only on houses? ] },
 //                     gable end to the street; shopStreets: names of the streets with shops under the flats
 //   works, wharf      what garages and warehouses are, and the sheds on its piers ( [ styles, colours ] )
 //   sheds             what small outbuildings are, in place of boarded ones
 //   crooked           a street that winds between flowerbeds (flowerbeds.js): its name, its box, how wide it is and how far they reach
 //   red               names of the streets whose asphalt is red; wide: how wide some of its streets are that the map gives no more than their class ( [ name, m ] )
-//   bank, even        a river city's ground: how high (m) it stands over the river, behind walls; how far round (m) its ups and downs are evened out
+//   bank, even        a river city's ground: how high (m) it stands over the river, behind walls; how far round (m) its ups and downs are evened out (`smooth`: how many times what's left is smoothed after, 3 if not said)
 //   lows              and how far up from the lowest heights round a spot its own is taken from (0.5, the middle one, otherwise): low where towers stand close and the elevation has their roofs
+//   hills             [ from, to ]: m above the sea between which the ground's left more and more as it came, for hills beside a flat middle
 //   sheen             by style, the names of its tall buildings' glass (walls-names.js's GLASSES)
 //   also, without     styles only its real buildings and neighbourhoods have; common ones it hasn't got
 // Weights are lists with repeats: picked by the building's own number.
@@ -52,6 +53,13 @@ const INDIAN = {
 		bombay_stone: [ '#c9b48c', '#b8a582', '#d6c6a4', '#a99a80', '#cdb794', '#b59a78' ], cp_white: [ '#f3f0e8', '#efeadf', '#f6f4ee' ], '*': [ '#efd9a8', '#e9bf98', '#d9e0c8', '#c9d9dc', '#f0e6d0', '#e8c5b8', '#d8cbb8', '#b9cfc0' ],
 	},
 	accents: [ '#2f7a8a', '#a8433a', '#d99a3a', '#3f7a55', '#5a3a62', '#e6dfd0', '#7a4a32', '#345a8a' ], roof: {}, typical: 10, dusty: true, signs: true, inTown: true, sheet: 'india-signs', also: [ 'india_trim', 'haveli' ], fronts: [ 'india_flats', 'haveli' ],
+};
+
+// What Shanghai's, Beijing's, Bangkok's and Cairo's streets have in common, and each one's colours (fronts-east.js builds their fronts out).
+const CHINESE = {
+	accents: [ '#7a2f2a', '#2f5a4a', '#8a5a2a', '#c9cdcd', '#33475a', '#b3231c', '#5a5f62', '#e6e1d4' ], signs: true, inTown: true, sheet: 'china-signs', also: [ 'east_trim' ],
+	paint: { china_flats: [ '#e9e3d6', '#dcd2bf', '#e6d0b4', '#d9b79c', '#cfd3cf', '#e3c9b6', '#c9b8a2', '#efe9dc', '#d2a98f', '#bfc6c4', '#e8dcc0' ], lilong: [ '#8d8f8e', '#9a9a96', '#7f8385', '#a39d92', '#8a7f78', '#a4644e', '#96624f' ], hutong: [ '#8f9190', '#999b99', '#84888a', '#a09f9a', '#8b8d8a' ],
+		slabs: [ '#e3dccd', '#d9cbb4', '#e6d3bb', '#d5d8d6', '#cfb9a2', '#efe8db', '#d8b9a0' ], point_tower: [ '#e6e0d4', '#d9d3c6', '#cfc4b4', '#dcd9d2' ], portland: [ '#d9cfbc', '#c9bfab', '#e0d6c3', '#beb4a2' ], deco: [ '#c9a27e', '#b98a6c', '#d6c7ab', '#a8715a', '#cdbfa6', '#8f6552' ], heritage_stone: [ '#cfc5b1', '#bdb29d', '#d9cfba' ], '*': [ '#e3ddd0', '#d6d0c4', '#cfd2d0', '#dcc9b2' ] },
 };
 
 export const REGIONS = {
@@ -149,7 +157,7 @@ export const REGIONS = {
 	},
 	// Paris inside its boulevards: cream stone, tall windows, iron balconies, mansards of zinc and slate.
 	paris: {
-		bank: 4.8, even: 50, zinc: true,
+		bank: 4.8, even: 50, zinc: true, wide: [ [ /^pont alexandre/i, 20 ], [ /^avenue des champs/i, 24 ], [ /^avenue winston.churchill/i, 20 ] ],
 		offices: [ 'glass_fins', 'concrete_office', 'glass_banded' ], towers: [ 'slabs', 'concrete_office', 'tower_white' ], mid: [ 'haussmann', 'haussmann', 'haussmann', 'haussmann', 'haussmann', 'haussmann', 'haussmann', 'haussmann', 'haussmann', 'haussmann', 'haussmann', 'tower_white', 'haussmann' ],
 		low: [ 'haussmann', 'haussmann', 'haussmann', 'haussmann', 'shuttered', 'haussmann' ], shop: [ 'haussmann', 'haussmann', 'shuttered' ], house: [ 'haussmann', 'shuttered' ], brick: [ 'deco' ], stone: [ 'haussmann' ], glass: [ 'glass_fins', 'glass_banded' ],
 		paint: { haussmann: [ '#e8dcc3', '#e3d5b9', '#ece2ce', '#ddcfb3', '#e6dac6', '#efe6d4' ], shuttered: [ '#efe6d4', '#e6d9c0', '#ece5d8' ], deco: [ '#b8765a', '#c9a27e' ], slabs: [ '#dcd6ca', '#cfcac0' ], tower_white: [ '#ddd6c8', '#d3ccbe', '#e4ded1' ], concrete_office: [ '#d8d1c3', '#cbc5b9' ] },
@@ -157,9 +165,9 @@ export const REGIONS = {
 	},
 	// Provincial France north of the sun, Brussels, Luxembourg.
 	france: {
-		offices: GLASS, towers: [ 'slabs', 'tower_white', 'slabs', 'concrete_office' ], mid: [ 'slabs', 'haussmann', 'stucco_apartments', 'tower_white', 'ornate' ], low: [ 'shuttered', 'haussmann', 'shuttered', 'ornate', 'stucco_apartments' ], shop: [ 'shuttered', 'haussmann' ],
+		offices: GLASS, towers: [ 'slabs', 'tower_white', 'slabs', 'concrete_office' ], mid: [ 'haussmann', 'haussmann', 'haussmann', 'slabs', 'stucco_apartments', 'tower_white' ], low: [ 'shuttered', 'haussmann', 'haussmann', 'shuttered', 'haussmann', 'stucco_apartments' ], shop: [ 'shuttered', 'haussmann' ],
 		house: [ 'shuttered', 'house_stucco', 'shuttered' ], brick: [ 'terrace' ], stone: [ 'haussmann' ], glass: GLASS, paint: { '*': [ ...CREAMS, ...PASTELS ], haussmann: LIMESTONE, terrace: RED_BRICK, slabs: [ '#e2ddd2', '#d5d0c5', '#e6d6bd' ] },
-		accents: [ '#8ba3a8', '#5c7a86', '#e9e7e1', '#6d3b34', '#6f7f6a', '#7a8f93', '#7b5a42', '#a9b3ad' ], roof: { house: [ 10, 'gabled', 0.85, [ ...SLATE, ...CLAY_DARK, ...CLAY ] ], low: [ 9, 'skirt', 0.8, [ ...SLATE, ...CLAY_DARK, ...SLATE ] ], mid: [ 4, 'mansard', 1, [ 'slate', 'zinc' ] ] }, typical: 11, rows: true, slates: true,
+		accents: [ '#8ba3a8', '#5c7a86', '#e9e7e1', '#6d3b34', '#6f7f6a', '#7a8f93', '#7b5a42', '#a9b3ad' ], roof: { house: [ 10, 'gabled', 0.85, [ ...SLATE, ...CLAY_DARK, ...CLAY ] ], low: [ 9, 'skirt', 0.8, [ ...SLATE, ...CLAY_DARK, ...SLATE ] ], mid: [ 4, 'mansard', 1, [ 'slate', 'zinc' ] ] }, typical: 11, rows: true, slates: true, also: [ 'paris_trim' ], fronts: [ 'haussmann' ],
 	},
 	// London: white stucco out west, yellow brick terraces with black railings, rows of Victorian houses with bays, red mansion flats, Portland stone in the
 	// middle. Its fronts are built out from the wall (fronts-london.js); each part's own mix is in scripts/london/hoods.mjs.
@@ -184,36 +192,66 @@ export const REGIONS = {
 	},
 	// The Low Countries, Denmark and the north of Germany: brick, big white windows, steep tiled roofs.
 	northsea: {
-		offices: GLASS, towers: [ 'slabs', 'glass_fins', 'balcony_tower', 'deco' ], mid: [ 'deco', 'brick_brown', 'slabs', 'glass_banded', 'loft' ], low: [ 'terrace', 'georgian', 'brick_brown', 'georgian', 'ornate' ], shop: [ 'terrace', 'georgian', 'ornate', 'shopfront' ],
-		house: [ 'terrace', 'terrace', 'terrace', 'house_stucco' ], brick: [ 'terrace', 'georgian' ], stone: [ 'ornate' ], glass: GLASS, paint: { terrace: [ ...RED_BRICK, ...BROWN_BRICK, '#5e4a44' ], georgian: [ ...RED_BRICK, ...BROWN_BRICK, '#efeae0', '#5a4b47' ], deco: [ ...RED_BRICK, ...BROWN_BRICK ], ornate: [ ...PASTELS, ...CREAMS ], '*': CREAMS },
-		accents: [ '#1f4a38', '#1d1e20', '#24405f', '#7c2a26', '#e6e3da', '#3a5a4a', '#5a4030', '#54626a' ], roof: { house: [ 10, 'gabled', 1, [ ...CLAY, ...CLAY_DARK, ...SLATE ] ], low: [ 8, 'skirt', 1, [ ...CLAY, ...SLATE ] ] }, typical: 11, rows: true, chimneys: 0.6, slates: true,
+		offices: GLASS, towers: [ 'slabs', 'glass_fins', 'balcony_tower', 'deco' ], mid: [ 'deco', 'brick_brown', 'slabs', 'glass_banded', 'loft', 'wien' ], low: [ 'gracht', 'gracht', 'gracht', 'terrace', 'gracht', 'gracht', 'wien' ], shop: [ 'gracht', 'gracht', 'wien', 'terrace' ],
+		house: [ 'terrace', 'terrace', 'terrace', 'house_stucco' ], brick: [ 'gracht', 'terrace' ], stone: [ 'wien' ], glass: GLASS, paint: { terrace: [ ...RED_BRICK, ...BROWN_BRICK, '#5e4a44' ], gracht: [ '#6e4a3c', '#7a5040', '#5b423a', '#8a5a48', '#4f3f3a', '#94604c', '#6a5048', '#3f3a38', '#a06a52', '#e4ddcc', '#7d6050' ], deco: [ ...RED_BRICK, ...BROWN_BRICK ], wien: [ ...CREAMS, '#d9d2c2', '#cfc6b4', '#e6d9c0', '#b9836a' ], '*': CREAMS },
+		accents: [ '#1f4a38', '#1d1e20', '#24405f', '#7c2a26', '#e6e3da', '#3a5a4a', '#5a4030', '#54626a' ], roof: { house: [ 10, 'gabled', 1, [ ...CLAY, ...CLAY_DARK, ...SLATE ] ], low: [ 8, 'skirt', 1, [ ...CLAY, ...SLATE ] ] }, typical: 12, rows: true, gables: { gracht: [ 7, 1.2, true ] }, also: [ 'roma_trim', 'ldn_trim' ], fronts: [ 'gracht', 'wien' ], chimneys: 0.6, slates: true,
 	},
 	// Germany, Austria, Bohemia, Poland, Hungary: ornamented plaster fronts, red tile, panel-built flats.
 	central: {
-		offices: GLASS, towers: [ 'slabs', 'slabs', 'glass_fins', 'tower_white' ], mid: [ 'ornate', 'ornate', 'slabs', 'stucco_apartments', 'glass_banded', 'ornate' ], low: [ 'ornate', 'ornate', 'ornate', 'stucco_apartments', 'shuttered' ], shop: [ 'ornate', 'ornate', 'shopfront' ],
-		house: [ 'house_stucco', 'house_stucco', 'shuttered' ], brick: [ 'terrace' ], stone: [ 'ornate' ], glass: GLASS, paint: { ornate: [ ...PASTELS, ...CREAMS, '#d9b98a', '#c8d2c0', '#e0b8a0' ], '*': [ ...CREAMS, ...PASTELS ], terrace: RED_BRICK, slabs: [ '#dcd8cd', '#e3cfae', '#cfd6d2', '#e0c0a4', '#d5d3cb' ] },
-		accents: [ '#5a4030', '#2f4a3a', '#3a3f44', '#6d3a2e', '#7a7468', '#2f4458', '#8a7a62', '#4a3630' ], roof: { house: [ 10, 'gabled', 0.95, [ ...CLAY, ...CLAY_DARK, ...CLAY ] ], low: [ 9, 'skirt', 0.95, [ ...CLAY, ...CLAY_DARK ] ], mid: [ 6, 'skirt', 0.9, [ ...CLAY, ...CLAY_DARK ] ] }, typical: 13,
+		offices: GLASS, towers: [ 'slabs', 'slabs', 'glass_fins', 'tower_white' ], mid: [ 'wien', 'wien', 'wien', 'slabs', 'wien', 'stucco_apartments', 'glass_banded', 'wien' ], low: [ 'wien', 'wien', 'wien', 'stucco_apartments', 'wien', 'shuttered', 'wien' ], shop: [ 'wien', 'wien', 'shopfront' ],
+		house: [ 'house_stucco', 'house_stucco', 'shuttered' ], brick: [ 'terrace' ], stone: [ 'wien' ], glass: GLASS, paint: { wien: [ '#e9d5a4', '#e3c98f', '#ece2cc', '#d9cdb4', '#cfd4c2', '#e6c6ae', '#dcdad0', '#e8dcc0', '#c9bda6', '#d8b79a', '#efe8d8', '#c8cfcf', '#d9b27a' ], '*': [ ...CREAMS, ...PASTELS ], terrace: RED_BRICK, slabs: [ '#dcd8cd', '#e3cfae', '#cfd6d2', '#e0c0a4', '#d5d3cb' ] },
+		accents: [ '#5a4030', '#2f4a3a', '#3a3f44', '#6d3a2e', '#7a7468', '#2f4458', '#8a7a62', '#4a3630' ], roof: { house: [ 10, 'gabled', 0.95, [ ...CLAY, ...CLAY_DARK, ...CLAY ] ], low: [ 9, 'skirt', 0.95, [ ...CLAY, ...CLAY_DARK ] ], mid: [ 6, 'skirt', 0.9, [ ...CLAY, ...CLAY_DARK ] ] }, typical: 16, eaves: 0.7, also: [ 'roma_trim' ], fronts: [ 'wien' ],
 	},
 	alps: {
 		offices: GLASS, towers: [ 'slabs', 'tower_white' ], mid: [ 'stucco_apartments', 'chalet', 'ornate' ], low: [ 'chalet', 'chalet', 'shuttered', 'chalet', 'ornate' ], shop: [ 'chalet', 'ornate' ], house: [ 'chalet', 'chalet', 'chalet', 'house_stucco' ], brick: [ 'ornate' ], stone: [ 'ornate' ], glass: GLASS,
 		paint: { '*': [ '#f2eee4', '#efe7d8', '#ece4d2' ] }, accents: [ '#6e2a24', '#2f5a42', '#5a4030', '#e6e0d2', '#7a3a2a', '#3f6b57', '#4a3a2e', '#8a5a3a' ], roof: { house: [ 10, 'gabled', 0.5, [ '#6b5a4e', '#59524c', '#7a5444', '#5f6266' ] ], low: [ 10, 'gabled', 0.5, [ '#6b5a4e', '#59524c', '#7a5444', '#5f6266' ] ], mid: [ 6, 'skirt', 0.6, SLATE ] }, typical: 10, eaves: 1.1,
 	},
 	nordic: {
-		offices: GLASS, towers: [ 'slabs', 'glass_fins', 'tower_white' ], mid: [ 'ornate', 'stucco_apartments', 'slabs', 'glass_banded' ], low: [ 'ornate', 'ornate', 'stucco_apartments', 'house_timber' ], shop: [ 'ornate', 'house_timber', 'shopfront' ], house: [ 'house_timber' ], brick: [ 'terrace' ], stone: [ 'ornate' ], glass: GLASS,
-		paint: { house_timber: [ '#9c3b30', '#a8443a', '#e9c987', '#f1efe8', '#c9d2d4', '#8b3a30', '#dfb873', '#7f9488', '#eceae2' ], ornate: [ '#e6b98a', '#e9cfa0', '#dba88a', '#efe0c2', '#e3c08f', '#d9d6c8' ], '*': CREAMS, terrace: RED_BRICK },
-		accents: DOORS, roof: { house: [ 10, 'gabled', 0.85, [ ...CLAY_DARK, ...SLATE, '#3f4347' ] ], low: [ 9, 'skirt', 0.7, [ ...SLATE, ...CLAY_DARK, '#4f7a6c' ] ], mid: [ 6, 'skirt', 0.6, [ ...SLATE, '#4f7a6c' ] ] }, typical: 12, chimneys: 0.6,
+		offices: GLASS, towers: [ 'slabs', 'glass_fins', 'tower_white' ], mid: [ 'wien', 'wien', 'stucco_apartments', 'slabs', 'glass_banded' ], low: [ 'wien', 'wien', 'wien', 'stucco_apartments', 'house_timber' ], shop: [ 'wien', 'house_timber', 'shopfront' ], house: [ 'house_timber' ], brick: [ 'terrace' ], stone: [ 'wien' ], glass: GLASS,
+		paint: { house_timber: [ '#9c3b30', '#a8443a', '#e9c987', '#f1efe8', '#c9d2d4', '#8b3a30', '#dfb873', '#7f9488', '#eceae2' ], wien: [ '#e6b98a', '#e9cfa0', '#dba88a', '#efe0c2', '#e3c08f', '#d9d6c8' ], '*': CREAMS, terrace: RED_BRICK },
+		accents: DOORS, roof: { house: [ 10, 'gabled', 0.85, [ ...CLAY_DARK, ...SLATE, '#3f4347' ] ], low: [ 9, 'skirt', 0.7, [ ...SLATE, ...CLAY_DARK, '#4f7a6c' ] ], mid: [ 6, 'skirt', 0.6, [ ...SLATE, '#4f7a6c' ] ] }, typical: 12, chimneys: 0.6, also: [ 'roma_trim' ], fronts: [ 'wien' ],
 	},
 	// Russia and its neighbours, the Baltics, the Balkans inland.
 	east: {
-		offices: GLASS, towers: [ 'slabs', 'slabs', 'slabs', 'glass_fins', 'tower_white' ], mid: [ 'slabs', 'slabs', 'slabs', 'ornate' ], low: [ 'ornate', 'slabs', 'ornate', 'slabs', 'stucco_apartments' ], shop: [ 'ornate', 'shopfront' ], house: [ 'house_stucco', 'house_timber', 'house_brick', 'house_stucco' ], brick: [ 'brick_red', 'masonry_cream' ], stone: [ 'ornate' ], glass: GLASS,
-		paint: { ornate: [ '#e9c98a', '#e6d9b8', '#d9b9a0', '#cfd9c4', '#efe6cf', '#c9d5da' ], slabs: [ '#d5d1c7', '#c9c5bb', '#e0d6c0', '#cfd6da', '#d9c5ac', '#bfc3c1' ], '*': [ ...CREAMS, ...PASTELS ] }, accents: [ '#6f8f9a', '#a86a4a', '#5a7a5f', '#c9b27a', '#5a4a42', '#8a9a9f', '#7a3a32', '#d9d5ca' ],
-		roof: { house: [ 10, 'gabled', 0.75, [ ...TIN, ...CLAY_DARK ] ], low: [ 5, 'skirt', 0.45, [ ...TIN, '#5f7a6a' ] ] }, typical: 14,
+		offices: GLASS, towers: [ 'slabs', 'slabs', 'slabs', 'glass_fins', 'tower_white' ], mid: [ 'slabs', 'slabs', 'wien', 'slabs' ], low: [ 'wien', 'slabs', 'wien', 'slabs', 'wien', 'stucco_apartments' ], shop: [ 'wien', 'shopfront' ], house: [ 'house_stucco', 'house_timber', 'house_brick', 'house_stucco' ], brick: [ 'brick_red', 'masonry_cream' ], stone: [ 'wien' ], glass: GLASS,
+		paint: { wien: [ '#e9c98a', '#e6d9b8', '#d9b9a0', '#cfd9c4', '#efe6cf', '#c9d5da' ], slabs: [ '#d5d1c7', '#c9c5bb', '#e0d6c0', '#cfd6da', '#d9c5ac', '#bfc3c1' ], '*': [ ...CREAMS, ...PASTELS ] }, accents: [ '#6f8f9a', '#a86a4a', '#5a7a5f', '#c9b27a', '#5a4a42', '#8a9a9f', '#7a3a32', '#d9d5ca' ],
+		roof: { house: [ 10, 'gabled', 0.75, [ ...TIN, ...CLAY_DARK ] ], low: [ 5, 'skirt', 0.45, [ ...TIN, '#5f7a6a' ] ] }, typical: 14, also: [ 'roma_trim' ], fronts: [ 'wien' ],
 	},
 	// The Mediterranean from Lisbon to Dubrovnik, the south of France: ochres and pinks, shutters, clay tiles.
 	med: {
 		offices: [ 'glass_fins', 'concrete_office', 'glass_banded', 'tower_white' ], towers: [ 'tower_white', 'slabs', 'tower_white', 'balcony_tower' ], mid: [ 'shuttered', 'tower_white', 'shuttered', 'stucco_apartments', 'shuttered', 'haussmann' ], low: [ 'shuttered', 'shuttered', 'shuttered', 'stucco_apartments', 'shuttered' ],
 		shop: [ 'shuttered', 'shuttered', 'shopfront' ], house: [ 'shuttered' ], brick: [ 'brick_red' ], stone: [ 'haussmann', 'shuttered' ], glass: GLASS, paint: { shuttered: OCHRES, stucco_apartments: OCHRES, haussmann: [ '#ecdcb8', '#e6cfa2', '#f0e6d0', '#e9c9a8' ], tower_white: [ '#f0ebe0', '#efe0c6', '#e9d2b4' ], '*': OCHRES }, accents: SHUTTERS,
 		roof: { house: [ 10, 'hipped', 0.42, [ ...CLAY_OLD, ...CLAY ] ], low: [ 9, 'skirt', 0.42, [ ...CLAY_OLD, ...CLAY ] ], mid: [ 5, 'skirt', 0.4, [ ...CLAY_OLD, ...CLAY ] ] }, typical: 12, terraces: true, inTown: true,
+	},
+	// Spain, and Barcelona above all: an iron balcony at every tall door, patterns cut in the plaster, flat roofs lived on. (fronts-europe.js)
+	iberia: {
+		offices: [ 'glass_fins', 'concrete_office', 'glass_banded', 'tower_white' ], towers: [ 'tower_white', 'slabs', 'tower_white', 'balcony_tower' ], mid: [ 'eixample', 'eixample', 'eixample', 'eixample', 'tower_white', 'eixample', 'stucco_apartments' ], low: [ 'eixample', 'eixample', 'eixample', 'shuttered', 'eixample', 'stucco_apartments' ],
+		shop: [ 'eixample', 'eixample', 'shuttered' ], house: [ 'shuttered', 'shuttered', 'pale' ], brick: [ 'brick_red' ], stone: [ 'eixample' ], glass: GLASS, paint: { eixample: [ '#e6cfa6', '#dcc096', '#e9dabd', '#d9b48c', '#e3bfa0', '#cfc2a8', '#d6c7a6', '#c9b08c', '#e8d6c4', '#cdbf9f', '#d8a98a', '#c4c4ae', '#ece2cc' ], shuttered: OCHRES, tower_white: [ '#efe6d6', '#e3cdb0', '#d9b99a', '#e9dcc6' ], stucco_apartments: [ '#e6cfae', '#d9b491', '#eee3cf', '#cf9f7e' ], brick_red: [ '#b06a4e', '#a4603f' ], slabs: [ '#e0cfb4', '#d3b99a', '#e6ddcc' ], '*': OCHRES },
+		accents: [ '#3f5a48', '#5b4436', '#4c6b5a', '#6f5a42', '#2f4a44', '#7a5a42', '#55684f', '#3a3f3c' ], roof: { house: [ 10, 'hipped', 0.42, [ ...CLAY_OLD, ...CLAY ] ], low: [ 2, 'skirt', 0.4, [ ...CLAY_OLD, ...CLAY ] ] }, typical: 17, terraces: true, inTown: true, fronts: [ 'eixample' ],
+	},
+	// Italy: Rome's fronts in each town's own ochres and creams.
+	italy: {
+		offices: [ 'glass_fins', 'concrete_office', 'glass_banded', 'tower_white' ], towers: [ 'tower_white', 'slabs', 'tower_white', 'balcony_tower' ], mid: [ 'roma_grand', 'roma_grand', 'tower_white', 'roma_grand', 'stucco_apartments', 'roma_grand' ], low: [ 'roma', 'roma_grand', 'roma', 'roma', 'stucco_apartments', 'roma' ],
+		shop: [ 'roma', 'roma', 'roma_grand' ], house: [ 'roma' ], brick: [ 'brick_red' ], stone: [ 'roma_grand' ], glass: GLASS, paint: { roma: [ '#e2b981', '#e9d0a2', '#dba873', '#eadcc0', '#d79a78', '#e6c79a', '#efe4cc', '#cf9068', '#e3c4ac' ], roma_grand: [ '#e6d6b8', '#dcc6a0', '#e9e0cc', '#d6b48c', '#e0cbb0', '#cfb592', '#e8d2ae' ], tower_white: [ '#f0ebe0', '#efe0c6', '#e9d2b4' ], '*': OCHRES }, accents: [ '#4f6a52', '#5f6f5e', '#6b5a47', '#3f5a48', '#7b6c57', '#5b4a3a', '#6d7b70', '#4c5f6a' ],
+		roof: { house: [ 10, 'hipped', 0.4, [ ...CLAY_OLD, ...CLAY ] ], low: [ 9, 'skirt', 0.4, [ ...CLAY_OLD, ...CLAY ] ], mid: [ 7, 'skirt', 0.38, [ ...CLAY_OLD, ...CLAY ] ] }, eaves: 0.8, typical: 14, terraces: true, inTown: true, also: [ 'roma_trim' ], fronts: [ 'roma', 'roma_grand' ],
+	},
+	// Nice, Monaco, Cannes and Marseille: belle époque palaces in cream and pink, shutters, white blocks of flats stacked up the hill.
+	riviera: {
+		even: 50, offices: [ 'glass_fins', 'tower_white', 'concrete_office' ], towers: [ 'tower_white', 'balcony_tower', 'tower_white', 'balcony_bands', 'slabs' ], mid: [ 'roma_grand', 'roma_grand', 'tower_white', 'roma_grand', 'haussmann', 'tower_white' ], low: [ 'roma_grand', 'roma', 'roma_grand', 'stucco_apartments', 'roma', 'haussmann' ],
+		shop: [ 'roma', 'roma_grand' ], house: [ 'roma', 'roma', 'shuttered' ], brick: [ 'brick_red' ], stone: [ 'haussmann', 'roma_grand' ], glass: GLASS, paint: { roma: [ '#e8c48a', '#dd9f78', '#eccf9e', '#e6b79a', '#f0dfbd', '#e9c3ab', '#d98f6c', '#f1e4cb' ], roma_grand: [ '#f0e6cf', '#ecd9b8', '#f1dccb', '#e9c9a8', '#f3ece0', '#e6cfae', '#efd0b8' ], haussmann: [ '#ecdcb8', '#f0e6d0', '#e9d8c0' ], tower_white: [ '#f3efe6', '#f0e6d4', '#eadbc4', '#f1e0cc' ], '*': OCHRES }, accents: [ '#6f8f86', '#4c7a86', '#8ba3a0', '#5f7f6a', '#93a58a', '#7a8f93', '#a8744a', '#5c7a86' ],
+		roof: { house: [ 10, 'hipped', 0.4, [ ...CLAY, ...CLAY_OLD ] ], low: [ 7, 'skirt', 0.4, [ ...CLAY, ...CLAY_OLD ] ], mid: [ 4, 'skirt', 0.4, [ ...CLAY, ...CLAY_OLD ] ] }, eaves: 0.6, typical: 15, terraces: true, inTown: true, also: [ 'roma_trim', 'paris_trim' ], fronts: [ 'roma', 'roma_grand', 'haussmann' ],
+	},
+	// Rome: ochre houses with louvred shutters in the old middle, the capital's tall palazzi of the 1880s round it, under clay tiles on deep wooden eaves.
+	// Its fronts are built out from the wall (fronts-rome.js); each part's own mix is in scripts/rome/hoods.mjs.
+	rome: {
+		bank: 9, even: 60, clearance: 8, short: true, offices: [ 'concrete_office', 'glass_banded', 'tower_white' ], towers: [ 'tower_white', 'slabs', 'tower_white' ], mid: [ 'roma_grand', 'roma_grand', 'roma_grand', 'roma_grand', 'stucco_apartments' ],
+		low: [ 'roma', 'roma_grand', 'roma', 'stucco_apartments', 'roma' ], shop: [ 'roma', 'roma_grand' ], house: [ 'roma' ], brick: [ 'brick_red' ], stone: [ 'portland', 'roma_grand' ], glass: [ 'glass_banded', 'glass_fins' ],
+		also: [ 'roma_trim', 'portland', 'shuttered', 'castle', 'deco' ], paint: {
+			roma: [ '#dba765', '#d39b5a', '#cf8c5e', '#e2b97f', '#c9805c', '#e7cb9c', '#d8a585', '#c8794f', '#ead6b4', '#dcae7c', '#b96f50', '#e0a96f' ], roma_grand: [ '#ddb47e', '#d9a682', '#e3c89f', '#cf9a72', '#e7d4b6', '#dac1a2', '#c98d68', '#ead9c2', '#d3a56e' ],
+			portland: [ '#e9dfcb', '#e3d8c2', '#efe7d6' ], tower_white: [ '#efe3cc', '#e6cfae', '#e9dcc8', '#dcc09c' ], stucco_apartments: [ '#e6c69a', '#ddb088', '#e9d7b8', '#d6a47a', '#ecdfc8' ], brick_red: [ '#b9795a', '#a96a4e' ], concrete_office: [ '#dccfb8', '#d2c6b2' ], slabs: [ '#e2d2b6', '#d9c3a2' ], '*': OCHRES },
+		accents: [ '#5f6f5e', '#6b5a47', '#4d5f50', '#7b6c57', '#828879', '#584635', '#3f5547', '#6d7b70' ], roof: { house: [ 10, 'hipped', 0.36, [ ...CLAY_OLD, ...CLAY ] ], low: [ 8, 'skirt', 0.36, [ ...CLAY_OLD, ...CLAY ] ], mid: [ 6, 'skirt', 0.36, [ ...CLAY_OLD, ...CLAY ] ] }, eaves: 0.8,
+		typical: 18, palaces: 1.15, terraces: true, inTown: true, fronts: [ 'roma', 'roma_grand' ], works: [ 'roma', 'stucco_apartments' ], sheds: [ 'roma' ],
+		shopStreets: /(via del corso|condotti|borgognona|frattina|via nazionale|cola di rienzo|tritone|babuino|ottaviano|giubbonari|campo de|governo vecchio|coronari|via cavour|candia|lungaretta|vittorio veneto|torre argentina|pellegrino|via dei serpenti|del boschetto|urbana|due macelli|sistina|della croce|ripetta|scrofa|panisperna|leccosa|cestari|gesu|plebiscito|vittorio emanuele|arenula|trastevere|della scala|del moro|san francesco a ripa|marmorata|appia nuova|merulana|principe amedeo|giolitti|marsala|san marco|crescenzio|borgo pio|conciliazione|pastini|seminario|orfani|rotonda|navona|farnese|giulia|monserrato|cappellari|baullari|cancelleria|sant.eustachio)/i,
 	},
 	// Greece, Cyprus, Malta: white flats with balconies.
 	aegean: {
@@ -249,6 +287,32 @@ export const REGIONS = {
 	delhi: {
 		offices: [ 'glass_blue', 'glass_banded', 'concrete_office', 'concrete_office' ], towers: [ 'concrete_office', 'slabs', 'glass_banded', 'india_flats' ], mid: [ 'india_flats', 'concrete_office', 'india_flats' ], low: [ 'india_flats' ], shop: [ 'india_flats' ], house: [ 'india_flats' ], brick: [ 'rough_brick' ], stone: [ 'haveli' ], glass: [ 'glass_blue', 'glass_banded' ],
 		...INDIAN, typical: 11, even: 80, lows: 0.25, pools: 6000, also: [ 'india_trim', 'haveli', 'cp_white' ], fronts: [ 'india_flats', 'haveli', 'cp_white' ],
+	},
+	// Shanghai: a mile of banks along the river, lane houses of grey and red brick behind them, flats of six floors with every balcony glazed in, towers
+	// over all of it, and glass across the water. What stands where: scripts/shanghai/hoods.mjs.
+	shanghai: {
+		offices: [ 'glass_fins', 'glass_blue', 'piers_glass', 'glass_banded', 'glass_fins' ], towers: [ 'slabs', 'point_tower', 'china_flats', 'slabs', 'point_tower' ], mid: [ 'china_flats', 'slabs', 'china_flats' ], low: [ 'china_flats', 'china_flats', 'lilong' ], shop: [ 'china_flats', 'lilong' ], house: [ 'lilong' ], brick: [ 'lilong' ], stone: [ 'portland' ], glass: [ 'glass_fins', 'glass_blue', 'piers_glass' ],
+		...CHINESE, roof: { house: [ 10, 'gabled', 0.6, [ '#8a4a38', '#7e4a3c', '#6a6664', '#94553f' ] ], low: [ 5, 'skirt', 0.4, [ '#8a4a38', '#6a6664', '#7a5a4c' ] ] }, bank: 3.6, even: 140, lows: 0.2, typical: 14, broad: 1.2, also: [ 'east_trim', 'portland', 'deco', 'heritage_stone', 'hutong' ], fronts: [ 'china_flats', 'lilong', 'hutong' ],
+	},
+	// Beijing: courtyard houses of grey brick under grey tiles, lane after lane, inside the old walls; flats of six floors, then slabs, in every ring round them.
+	// What stands where: scripts/beijing/hoods.mjs.
+	beijing: {
+		offices: [ 'glass_blue', 'glass_banded', 'glass_fins', 'concrete_office' ], towers: [ 'slabs', 'slabs', 'china_flats', 'point_tower' ], mid: [ 'china_flats', 'slabs' ], low: [ 'china_flats' ], shop: [ 'china_flats' ], house: [ 'hutong' ], brick: [ 'hutong' ], stone: [ 'heritage_stone' ], glass: [ 'glass_blue', 'glass_banded', 'glass_fins' ],
+		...CHINESE, roof: { house: [ 10, 'gabled', 0.62, [ '#66696a', '#5c5f61', '#707372', '#61605c' ] ] }, even: 140, lows: 0.25, typical: 15, broad: 1.15, also: [ 'east_trim', 'heritage_stone' ], fronts: [ 'china_flats', 'hutong' ],
+	},
+	// Bangkok: painted shophouses four and five floors high along every road, a crowd of signs over them, low houses down the lanes behind and towers standing
+	// here and there in all of it. What stands where: scripts/bangkok/hoods.mjs.
+	bangkok: {
+		offices: [ 'glass_blue', 'glass_fins', 'glass_banded', 'glass_teal' ], towers: [ 'tower_white', 'balcony_tower', 'slabs', 'point_tower' ], mid: [ 'thai_shop', 'slabs', 'tower_white' ], low: [ 'thai_shop' ], shop: [ 'thai_shop' ], house: [ 'thai_shop', 'thai_shop', 'pale' ], brick: [ 'thai_shop' ], stone: [ 'pale' ], glass: [ 'glass_blue', 'glass_fins', 'glass_teal' ],
+		paint: { thai_shop: [ '#e8e2d3', '#d9d2c0', '#efe2bd', '#c9d8d6', '#e6c9b0', '#dcdcd4', '#e9d49a', '#b9cfc0', '#e3bfb4', '#cfc6b6', '#f1ede2', '#c4cfd9', '#d6b98f' ], '*': [ '#efeadf', '#e3ddd0', '#dfe3e2', '#ecdcc0' ] }, accents: [ '#2f6a8a', '#a83a34', '#3f7a5a', '#8f9598', '#d99a35', '#e9e4d6', '#5a4a3a', '#2a5a4a' ],
+		roof: { house: [ 8, 'hipped', 0.5, [ ...TIN, '#9a5a40', '#a4664a', '#7a8a8c' ] ] }, signs: true, inTown: true, rows: true, sheet: 'thai-signs', bank: 1.8, even: 160, lows: 0.2, typical: 13, also: [ 'east_trim' ], fronts: [ 'thai_shop' ],
+	},
+	// Cairo: flats of dusty paint and bare red brick as far as the desert, the khedives' cream stone downtown, the old city's striped mosques and wooden bays, the
+	// Nile through the middle. What stands where: scripts/cairo/hoods.mjs.
+	cairo: {
+		offices: [ 'concrete_office', 'glass_banded', 'glass_blue' ], towers: [ 'cairo_flats', 'concrete_office', 'slabs' ], mid: [ 'cairo_flats', 'cairo_flats', 'cairo_brick' ], low: [ 'cairo_flats', 'cairo_brick', 'cairo_brick' ], shop: [ 'cairo_flats', 'cairo_brick' ], house: [ 'cairo_brick', 'cairo_flats' ], brick: [ 'cairo_brick' ], stone: [ 'cairo_old' ], glass: [ 'glass_blue', 'glass_banded' ],
+		paint: { cairo_flats: [ '#d9c7a4', '#cdb893', '#e2d3b5', '#c4b190', '#d6bfa0', '#bfa98a', '#e6dac0', '#c9a988', '#b8ab98', '#dccba8' ], cairo_brick: [ '#c9b8a0', '#bfa890', '#d3bfa6' ], khedivial: [ '#dccdac', '#cfbe9c', '#e4d8bd', '#c4b393', '#d6c09a', '#b9aa8f' ], cairo_old: [ '#d9c091', '#cdb283', '#e2cda3', '#c4a878' ], '*': [ '#d9c9a9', '#cbb896', '#e0d2b6', '#bfae92' ] },
+		accents: [ '#4a6a52', '#7a4a32', '#4a6a7a', '#8a6a44', '#5a4a3c', '#8a8a7c', '#d9ccb0', '#6a3a30' ], roof: {}, dusty: true, signs: true, inTown: true, sheet: 'cairo-signs', bank: 4, even: 120, lows: 0.25, typical: 17, broad: 1.2, also: [ 'east_trim', 'khedivial', 'cairo_old', 'deco' ], fronts: [ 'cairo_flats', 'cairo_brick', 'khedivial', 'cairo_old' ],
 	},
 	// Thailand to the Philippines, Singapore, Indonesia: shophouses, slab flats, tiled and tin roofs.
 	tropics: {
@@ -290,6 +354,67 @@ export const REGIONS = {
 		accents: [ '#2f7f8c', '#e9e7e0', '#d9759a', '#3a5a78', '#e58a5a', '#4fb3ad', '#f4f1ea', '#7a4a38' ], roof: { house: [ 9, 'hipped', 0.36, [ '#e9e6de', '#d9d4c8', '#c98a68', '#b9704f', '#f0eee8', '#cbbfae', '#a86a4c' ] ], low: [ 1, 'skirt', 0.4, CLAY ] }, garages: 0.7, typical: 5.5,
 		signs: true, sheet: 'miami-signs', without: [ 'metal_panel' ], also: [ 'miami_trim' ], fronts: [ 'south_beach', 'miami_condo', 'industrial' ],
 	},
+	// Rio: white and cream flats with a balcony to every floor over shops along the beaches, old Portuguese houses in the middle, and bare
+	// brick up the hills. (These four: fronts-americas.js; what stands where is in scripts/rio, toronto, mexico and buenos-aires' hoods.mjs.)
+	rio: {
+		offices: [ 'glass_banded', 'concrete_office', 'glass_fins', 'concrete_office' ], towers: [ 'latin_flats', 'latin_flats', 'tower_rails', 'latin_flats' ], mid: [ 'latin_flats' ], low: [ 'latin_flats', 'casona', 'pale' ], shop: [ 'casona', 'pale' ], house: [ 'pale', 'house_stucco', 'casona' ],
+		brick: [ 'latin_flats' ], stone: [ 'heritage_stone' ], glass: [ 'glass_banded', 'glass_fins' ],
+		paint: { latin_flats: [ '#f4f1e8', '#efe7d6', '#e6e2da', '#f2e4cc', '#dfd6c6', '#e9d3bb', '#d6dcd8', '#f6f3ec' ], casona: [ '#e9c46f', '#d98f72', '#8fb8b4', '#f0e2c2', '#c96f5a', '#a9bf8e', '#e8b48c', '#8aa6c4', '#f2ede0' ], rough_brick: [ '#b5694a', '#a85c42', '#c07a58', '#9f5a44', '#b98a70' ],
+			tower_rails: [ '#eeeae0', '#e2ddd2', '#d9dcda' ], industrial: [ '#d9d3c6', '#cfcac0', '#e2d6c0' ], '*': [ '#f0e4c8', '#e8cda0', '#dcb89a', '#cfdad2', '#f3eee2', '#e3a98c' ] },
+		accents: [ '#2f6a8a', '#efece2', '#2f6f4f', '#8a3a2a', '#c98a2e', '#3a4a56', '#5a4030', '#e6dfd0' ], roof: { house: [ 8, 'hipped', 0.42, [ ...CLAY, ...CLAY_OLD ] ], low: [ 3, 'skirt', 0.4, CLAY ] }, typical: 13, even: 130, lows: 0.25, smooth: 12, hills: [ 20, 45 ], pools: 900, rows: true, ownPaint: true, inTown: true,
+		signs: true, sheet: 'rio-signs', without: [ 'metal_panel' ], also: [ 'americas_trim', 'rough_brick' ], fronts: [ 'latin_flats', 'casona' ],
+	},
+	// Toronto: glass flats with a balcony all round every floor downtown, red brick warehouses, and streets of tall brick houses, a bay under each gable.
+	toronto: {
+		offices: [ 'glass_dark', 'glass_fins', 'glass_blue', 'concrete_office' ], towers: [ 'miami_condo', 'glass_fins', 'miami_condo', 'slabs', 'glass_blue' ], mid: [ 'miami_condo', 'slabs', 'loft', 'glass_fins' ], low: [ 'brick_red', 'shopfront', 'loft', 'brick_red' ], shop: [ 'shopfront', 'brick_red' ],
+		house: [ 'bay_gable', 'bay_gable', 'house_brick' ], brick: [ 'brick_red', 'loft' ], stone: [ 'heritage_stone' ], glass: [ 'glass_fins', 'glass_blue', 'glass_dark' ],
+		paint: { bay_gable: [ '#a4553d', '#94493a', '#b0654a', '#8a4538', '#a86a4c', '#c2a27a', '#9c5a46', '#b57a5c' ], house_brick: [ ...RED_BRICK, ...TAN_BRICK, ...BROWN_BRICK ], brick_red: [ '#a4573f', '#96503c', '#8a4a3a', '#b0644a', '#c2a27a' ], loft: [ '#9c5a44', '#8b5140', '#b07a5a', '#c9b08a', '#a4644a' ],
+			miami_condo: [ '#e6e8e8', '#dadedf', '#c9cfd2', '#eceae6', '#b9c0c4' ], slabs: [ '#cfc7b8', '#d9d2c4', '#bfb6a6', '#c9b49a' ], '*': [ '#d9cfbd', '#cbb99c', '#b98a6c', '#e2dccf' ] },
+		accents: [ '#2b3a33', '#5a2a26', '#1f2a38', '#e9e6de', '#3a3a3c', '#6b5a48', '#2f4a5a', '#7a2f2a' ], roof: { house: [ 10, 'gabled', 0.8, ASPHALT ] }, gables: { bay_gable: [ 10, 1 ] }, typical: 9.5, houses: 9.6, even: 80, lows: 0.25, smooth: 12, rows: true, porches: 0.5, gardens: true, inTown: true, short: true,
+		signs: true, sheet: 'toronto-signs', without: [ 'metal_panel' ], also: [ 'americas_trim', 'miami_trim' ], fronts: [ 'bay_gable', 'miami_condo' ],
+	},
+	// Mexico City: dark red volcanic stone round the great square, painted houses of the 1900s and flats of the thirties west of it, glass along Reforma, and plain painted blocks for miles.
+	mexico: {
+		offices: [ 'glass_blue', 'glass_fins', 'glass_banded', 'concrete_office' ], towers: [ 'latin_flats', 'glass_fins', 'glass_banded' ], mid: [ 'latin_flats', 'latin_flats', 'concrete_office', 'glass_banded' ], low: [ 'latin_flats', 'casona', 'pale' ], shop: [ 'casona', 'pale' ], house: [ 'pale', 'casona', 'pale' ],
+		brick: [ 'latin_flats' ], stone: [ 'casona' ], glass: [ 'glass_blue', 'glass_fins', 'glass_banded' ],
+		paint: { latin_flats: [ '#eae2d2', '#e3cdae', '#d9b596', '#f0e9dc', '#cdbfae', '#d98f72', '#e6d8b8', '#c9c9c2' ], casona: [ '#d98a5a', '#e2b04a', '#b5533c', '#efe0c0', '#5a86a8', '#c96f7a', '#9fb48a', '#f0e6d2', '#a84a3a' ], pale: [ '#e8d6b4', '#d98f6a', '#cf6f52', '#e9b95a', '#8fb0b8', '#f0e8d8', '#c98a9a', '#b9b6ac', '#9db58c' ],
+			rough_brick: [ '#9d8f84', '#a8745c', '#958a80' ], industrial: [ '#cfcac0', '#d9cfbd', '#bfc2c2' ], '*': [ '#e8d6b4', '#dfc19a', '#e9b98f', '#efe6d2' ] },
+		accents: [ '#2f4f7a', '#8a2f2a', '#2f6a4a', '#c98a2e', '#3a322c', '#e6dfd0', '#7a3a6a', '#5a5a58' ], roof: { house: [ 1, 'hipped', 0.35, CLAY ] }, typical: 8.5, even: 140, lows: 0.25, smooth: 12, pools: 1200, rows: true, ownPaint: true, terraces: true, inTown: true,
+		signs: true, sheet: 'mexico-signs', without: [ 'metal_panel' ], also: [ 'americas_trim', 'rough_brick' ], fronts: [ 'latin_flats', 'casona' ],
+	},
+	// Buenos Aires: Paris's stone fronts and slate roofs in the middle, flats with long balconies between plain party walls, low old houses in San Telmo and Palermo, and La Boca's painted tin.
+	buenosaires: {
+		offices: [ 'glass_fins', 'glass_blue', 'concrete_office' ], towers: [ 'latin_flats', 'latin_flats', 'tower_white', 'latin_flats' ], mid: [ 'latin_flats', 'haussmann', 'latin_flats' ], low: [ 'casona', 'latin_flats', 'casona', 'haussmann' ], shop: [ 'casona', 'haussmann' ], house: [ 'casona', 'pale', 'casona' ],
+		brick: [ 'brick_red' ], stone: [ 'haussmann' ], glass: [ 'glass_fins', 'glass_blue' ],
+		paint: { haussmann: [ '#d9cfba', '#cfc4ae', '#e2d9c6', '#c9bda6', '#ddd0b6' ], latin_flats: [ '#e9e3d6', '#d9d1c2', '#cbbfae', '#efeae0', '#c4b29c', '#dcd8d0', '#b9a48c' ], casona: [ '#e6dcc6', '#dcc8a4', '#e8d9b8', '#cfc6b4', '#d9b48e', '#c9d0c4', '#e2bfa6', '#efe8d8' ],
+			conventillo: [ '#e8b52a', '#2f73b8', '#d8432f', '#2f9a62', '#ef8a3a', '#54b8d0', '#e87aa0', '#f2ead8' ], brick_red: [ '#a8593f', '#9a4f3a', '#b56a4c' ], '*': [ '#ece2cc', '#dfd2b8', '#e6cfae', '#d5cfc2' ] },
+		accents: [ '#2f4a3f', '#3a3a3c', '#5a4030', '#1f3a4a', '#7a2f2a', '#e6dfd0', '#4a5a50', '#8a7a5a' ], roof: { mid: [ 3, 'mansard', 1, [ 'slate', 'zinc' ] ], house: [ 1, 'hipped', 0.4, [ ...CLAY, ...TIN ] ] }, typical: 12, even: 80, lows: 0.25, smooth: 12, rows: true, ownPaint: true, terraces: true, inTown: true,
+		signs: true, sheet: 'buenosaires-signs', without: [ 'metal_panel' ], also: [ 'americas_trim', 'paris_trim', 'conventillo' ], fronts: [ 'latin_flats', 'casona', 'conventillo', 'haussmann' ],
+	},
+	// Dubai: towers of glass and white balconies along one road, sand-coloured flats over shops in Deira and Bur Dubai, white villas behind their walls.
+	dubai: {
+		offices: [ 'glass_fins', 'glass_blue', 'glass_banded', 'glass_dark' ], towers: [ 'miami_condo', 'glass_blue', 'miami_condo', 'glass_fins', 'dxb_flats' ], mid: [ 'dxb_flats', 'dxb_flats', 'miami_condo', 'dxb_flats' ], low: [ 'dxb_flats', 'dxb_flats', 'pale' ], shop: [ 'dxb_flats', 'pale' ], house: [ 'pale' ], brick: [ 'dxb_flats' ], stone: [ 'pale' ], glass: [ 'glass_fins', 'glass_blue', 'glass_banded' ],
+		paint: { pale: [ '#f1ebdf', '#e8dcc6', '#f5f2ea', '#e2d2b6', '#ece3d3', '#d9c6a6', '#f3eee4' ], dxb_flats: [ '#e6d6ba', '#efe6d4', '#dcc7a4', '#f1ede4', '#d9c3a8', '#e9dcc8', '#e4c9ae', '#d6d2c8', '#f0e2c6', '#cfb797' ], miami_condo: [ '#ece4d4', '#f2eee6', '#e3d6bf', '#dfe2e2', '#d8c8ae', '#f4f1ea' ], '*': [ '#e8dcc6', '#efe6d4', '#dccbb0' ] },
+		accents: [ '#2f6f7a', '#7a4a32', '#4a5a62', '#a8864a', '#5a5a58', '#e0d6c0', '#6b3a2a', '#8a9a90' ], roof: {}, clearance: 9, storey: 6.6, typical: 7.5, even: 90, lows: 0.35, dusty: true, inTown: true, signs: true, sheet: 'dubai-signs', without: [ 'metal_panel' ], also: [ 'asia_trim', 'miami_trim' ], fronts: [ 'dxb_flats', 'miami_condo' ],
+	},
+	// Hong Kong: old blocks of flats shoulder to shoulder over the shops, every window with its cage and its air conditioner, and thin towers of tiny flats by the dozen behind them.
+	hongkong: {
+		offices: [ 'glass_fins', 'glass_blue', 'glass_banded', 'glass_dark', 'concrete_office' ], towers: [ 'hk_estate', 'hk_estate', 'hk_estate', 'hk_flats' ], mid: [ 'hk_flats', 'hk_flats', 'hk_flats', 'hk_estate' ], low: [ 'hk_flats', 'hk_flats', 'concrete_office' ], shop: [ 'hk_flats' ], house: [ 'pale', 'hk_flats' ], brick: [ 'hk_flats' ], stone: [ 'concrete_office' ], glass: [ 'glass_fins', 'glass_blue', 'glass_banded' ],
+		paint: { hk_flats: [ '#d8d0be', '#c9c3b6', '#dcc6b0', '#bfc6c0', '#e2dccb', '#c7b8a4', '#b9b4aa', '#d5b8a6', '#cfd3cd', '#a9a59b', '#e0d3b4', '#b7c3c6' ], hk_estate: [ '#e6ddcc', '#dcc3b2', '#d3dad6', '#e9e3d6', '#c9d3da', '#e3cfa8', '#d8b3a4', '#cfd6c6', '#efeae0' ], pale: [ '#ece6da', '#ddd2bf', '#e3cdb4' ], '*': [ '#d6d2c8', '#c8c4ba', '#e0dbd0' ] },
+		accents: SIGNS, roof: {}, storey: 6.6, typical: 26, broad: 1.9, even: 90, lows: 0.25, signs: true, inTown: true, sheet: 'hk-signs', without: [ 'metal_panel' ], also: [ 'asia_trim' ], fronts: [ 'hk_flats' ],
+	},
+	// Singapore: painted shophouses with a covered way along their fronts, long white housing blocks on stilts in gardens, glass towers by the bay.
+	singapore: {
+		offices: [ 'glass_fins', 'glass_blue', 'glass_banded', 'concrete_office' ], towers: [ 'sg_hdb', 'sg_hdb', 'balcony_tower', 'glass_fins' ], mid: [ 'sg_hdb', 'sg_hdb', 'sg_hdb', 'concrete_office' ], low: [ 'pale', 'concrete_office', 'pale' ], shop: [ 'sg_shophouse', 'concrete_office' ], house: [ 'pale', 'house_stucco' ], brick: [ 'sg_shophouse' ], stone: [ 'pale' ], glass: [ 'glass_fins', 'glass_blue', 'glass_banded' ],
+		paint: { sg_shophouse: [ '#f1e6cc', '#a9cdd0', '#e8b3a6', '#cfe0c0', '#f4d98f', '#f3efe6', '#b7cfe0', '#e6c79a', '#e9dfe6', '#9fc4b4', '#f0d2c4', '#f6f2ea' ], sg_hdb: [ '#f0eee8', '#ece6da', '#e6ddd0', '#eef0ee', '#e9e2d0', '#e3e8ea' ], '*': [ '#f1ede4', '#e6dfd0', '#ece4d2', '#dfe4e0' ] },
+		accents: [ '#2f7a7a', '#a83a34', '#3f8a5a', '#d99a35', '#345a8a', '#e9e4d6', '#7a4a32', '#8a5a80' ], roof: { house: [ 10, 'hipped', 0.5, [ ...CLAY, ...CLAY_DARK, '#6a5a50' ] ], low: [ 3, 'hipped', 0.4, [ ...CLAY, '#8a8f90' ] ] }, storey: 6.6, typical: 9, broad: 2.4, signs: true, ownPaint: true, inTown: true, sheet: 'sg-signs', without: [ 'metal_panel' ], also: [ 'asia_trim' ], fronts: [ 'sg_shophouse' ],
+	},
+	// Seoul: narrow shop buildings hung with signs on every floor, red brick houses of four flats up the lanes, and rank on rank of white slabs with their numbers painted on.
+	seoul: {
+		offices: [ 'glass_fins', 'glass_blue', 'glass_banded', 'concrete_office', 'glass_dark' ], towers: [ 'seoul_flats', 'seoul_flats', 'seoul_flats', 'glass_fins' ], mid: [ 'seoul_flats', 'seoul_flats', 'tokyo_office', 'concrete_office' ], low: [ 'seoul_villa', 'seoul_villa', 'seoul_villa', 'tokyo_office' ], shop: [ 'tokyo_office', 'tokyo_office', 'seoul_villa' ], house: [ 'seoul_villa' ], brick: [ 'seoul_villa' ], stone: [ 'concrete_office' ], glass: [ 'glass_fins', 'glass_blue', 'glass_banded' ],
+		paint: { seoul_villa: [ '#9a5540', '#a8634c', '#8a4c3c', '#b27a5e', '#c9b7a0', '#d8cdbb', '#7e4a3c', '#a35f4a', '#b9a48c', '#e0d9cc' ], seoul_flats: [ '#f0eee8', '#e9e4da', '#e4e8ea', '#eee6d8', '#dfe0dc' ], tokyo_office: [ '#dedbd5', '#c9cbca', '#a9745c', '#ebe8e2', '#93979a', '#ab9f90', '#e2ddd0', '#7d6a5e' ], house_japan: [ '#ece4d4', '#e2d8c4', '#d6c8ae', '#f0eae0' ], '*': [ '#d8d5ce', '#c9c6bf', '#e2ded6' ] },
+		accents: SIGNS, roof: { house: [ 2, 'hipped', 0.45, [ ...SLATE, '#3f6f5a', '#7a4438' ] ] }, storey: 6.6, typical: 11, broad: 1.5, even: 90, lows: 0.3, signs: true, inTown: true, sheet: 'seoul-signs', without: [ 'metal_panel' ], also: [ 'asia_trim', 'tokyo_trim', 'house_japan' ], fronts: [ 'seoul_villa', 'tokyo_office' ],
+	},
 	// Mexico to Brazil and Peru, the Caribbean: painted plaster, clay tiles and flat roofs, bare brick.
 	latin: {
 		offices: [ 'glass_fins', 'glass_blue', 'concrete_office', 'glass_banded' ], towers: [ 'tower_white', 'slabs', 'tower_white', 'balcony_tower' ], mid: [ 'stucco_apartments', 'tower_white', 'slabs', 'concrete_office' ], low: [ 'shuttered', 'pale', 'stucco_apartments', 'shuttered', 'pale' ], shop: [ 'shuttered', 'pale', 'shopfront' ],
@@ -300,6 +425,19 @@ export const REGIONS = {
 		offices: GLASS, towers: [ 'tower_white', 'balcony_tower', 'slabs', 'concrete_office' ], mid: [ 'tower_white', 'haussmann', 'stucco_apartments', 'ornate' ], low: [ 'ornate', 'shuttered', 'stucco_apartments', 'haussmann' ], shop: [ 'ornate', 'shuttered' ], house: [ 'shuttered', 'house_stucco', 'pale' ], brick: [ 'brick_red' ], stone: [ 'haussmann' ], glass: GLASS,
 		paint: { '*': [ ...CREAMS, ...PASTELS, '#e6dfd0' ] }, accents: SHUTTERS, roof: { house: [ 5, 'hipped', 0.45, [ ...CLAY, ...TIN ] ] }, typical: 9, terraces: true, inTown: true,
 	},
+	// Sydney: golden sandstone and glass in the middle, rows of terrace houses with iron-lace balconies round it
+	// (fronts-sydney.js), brick flats, and brick bungalows under red tiles past those.
+	sydney: {
+		even: 120, lows: 0.2, offices: [ 'glass_fins', 'glass_banded', 'glass_blue', 'concrete_office', 'eggcrate', 'glass_fins' ], towers: [ 'balcony_tower', 'tower_rails', 'slabs', 'balcony_bands', 'balcony_tower' ], mid: [ 'concrete_office', 'balcony_tower', 'loft', 'tower_rails', 'glass_banded', 'brick_brown' ],
+		low: [ 'syd_terrace', 'brick_brown', 'syd_terrace', 'brick_red', 'stucco_apartments', 'masonry_cream' ], shop: [ 'syd_terrace', 'syd_terrace', 'masonry_cream' ], house: [ 'house_brick', 'house_brick', 'house_stucco', 'syd_terrace', 'house_brick' ], brick: [ 'brick_red', 'brick_brown' ], stone: [ 'portland' ], glass: [ 'glass_fins', 'glass_blue', 'glass_banded' ],
+		also: [ 'portland', 'ldn_trim', 'loft', 'granite', 'glass_dark', 'deco', 'piers_glass', 'castle' ],
+		paint: { syd_terrace: [ '#efe6d0', '#e9dcc0', '#f2ede0', '#d9cbb0', '#c9b99a', '#e3d3b8', '#b9c3bd', '#d5b89a', '#8f9ba0', '#f0e2c4', '#b98d76', '#a5b0a4', '#e6d9d0', '#f3efe6' ], portland: [ '#dcb985', '#d6ad75', '#cfa36c', '#e2c394', '#c99b66' ], house_brick: [ '#a4573f', '#96503c', '#8a4a3a', '#9a6a4e', '#7c4335', '#a35f4a' ], house_stucco: [ '#f0ece2', '#e2dccf', '#d5d3cc', '#e9dfca' ],
+			brick_red: [ '#9a4f3a', '#8a4636', '#a65a42', '#7f4234' ], brick_brown: [ '#8b5c46', '#7a5040', '#9a6c52', '#a5805f', '#6e4a3c' ], stucco_apartments: [ '#efe9dc', '#e2d9c6', '#d8d3c8', '#e9dcc0' ], masonry_cream: [ '#e9ddc4', '#dfcfae', '#efe7d6', '#d6bd92' ], loft: [ '#96503c', '#8b5c46', '#a4573f', '#c9a274' ],
+			concrete_office: [ '#d3cdc1', '#c4beb2', '#b9a994', '#dcd8ce' ], slabs: [ '#d5cdbd', '#b98a70', '#dcd8ce', '#c4b49c' ], granite: [ '#b7a38f', '#a88a7a', '#8f7a70', '#c9b9a4' ], deco: [ '#8b5c46', '#a65a42', '#c9a274', '#7a5040' ] },
+		accents: [ '#24352c', '#1f2a38', '#5a2a26', '#2b2c2e', '#6b2f34', '#3a4a56', '#e9e7e0', '#4a5f4a', '#7a5a3a' ], roof: { house: [ 10, 'hipped', 0.55, [ ...CLAY, ...CLAY, ...CLAY_DARK, '#5a5d60', '#6a4a40' ] ], low: [ 2, 'hipped', 0.5, CLAY ] },
+		typical: 8.5, rows: true, garages: 0.35, fronts: [ 'syd_terrace', 'portland' ], works: [ 'loft' ],
+		shopStreets: /(king street|oxford street|crown street|darling street|glebe point road|george street|pitt street|castlereagh street|macleay street|victoria street|bourke street|campbell parade|hall street|enmore road|norton street|military road|miller street|argyle street|harris street|cleveland street|bondi road|campbell street|dixon street|liverpool street|goulburn street|sussex street|bayswater road|darlinghurst road|redfern street|william street)/i,
+	},
 	// Australia, New Zealand, South Africa: brick and render under tile and painted tin.
 	austral: {
 		offices: GLASS, towers: [ 'glass_fins', 'tower_rails', 'balcony_tower', 'tower_white' ], mid: [ 'tower_rails', 'brick_brown', 'glass_banded', 'concrete_office', 'metal_panel' ], low: [ 'brick_brown', 'shopfront', 'masonry_cream', 'stucco_apartments', 'brick_red' ], shop: [ 'shopfront', 'masonry_cream', 'heritage_stone' ],
@@ -307,6 +445,20 @@ export const REGIONS = {
 		accents: [ '#24352c', '#1f2a38', '#e9e7e0', '#5a2a26', '#2b2c2e', '#6b6f70', '#8a9a90', '#3a4a56' ], roof: { house: [ 10, 'hipped', 0.5, [ ...CLAY, ...CLAY_DARK, ...TIN, '#5a5d60', '#6a4a40' ] ], low: [ 3, 'skirt', 0.45, TIN ] }, garages: 0.6,
 	},
 };
+
+// Cities with a look of their own part of the world, and a river or canals between stone walls through the middle (`bank`, `even`, `clearance`: see London's).
+//   canals: at sea level, its canals the sea's own water; hump: how much higher (m) its little bridges are in the middle than at the banks; footway: how wide (m) the footways of its bridges are;
+//   carless: nobody drives there (but you).
+for ( const [ name, like, own ] of [
+	[ 'amsterdam', 'northsea', { canals: true, bank: 1.6, even: 60, clearance: 3.4, hump: 0.75, footway: 1.7 } ],
+	[ 'prague', 'central', { bank: 5, even: 60, clearance: 9 } ],
+	[ 'budapest', 'central', { bank: 6, even: 60, clearance: 13 } ],
+	[ 'vienna', 'central', { bank: 5, even: 60, clearance: 8 } ],
+	[ 'berlin', 'central', { bank: 3, even: 60, clearance: 6 } ],
+	[ 'florence', 'italy', { bank: 7, even: 60, clearance: 9.5 } ],
+	[ 'milan', 'italy', { even: 60 } ],
+	[ 'venice', 'italy', { canals: true, bank: 1, even: 60, clearance: 4.5, hump: 0.8, footway: 0.5, carless: true } ],
+] ) REGIONS[ name ] = { ...REGIONS[ like ], ...own };
 
 // Every style a part's buildings can come out as: what walls.js loads for it.
 export function regionStyles( name ) {
@@ -326,12 +478,32 @@ export function regionStyles( name ) {
 const CITIES = [
 	// (Manhattan, and what faces it across the East River.)
 	[ 'nyc', [ [ 40.755, - 73.975, 5.4 ], [ 40.71, - 74.005, 3.4 ], [ 40.8, - 73.955, 3 ], [ 40.832, - 73.945, 2.4 ], [ 40.858, - 73.932, 2 ] ] ],
+	// (Toronto's old city, from High Park to the Beaches and up past Casa Loma. Rio, with Barra. Mexico City inside its outer ring. Buenos Aires inside General Paz.)
+	[ 'toronto', [ [ 43.662, - 79.385, 9 ] ] ],
+	[ 'rio', [ [ - 22.945, - 43.215, 16 ], [ - 23.0, - 43.36, 9 ] ] ],
+	[ 'mexico', [ [ 19.4, - 99.17, 17 ] ] ],
+	[ 'buenosaires', [ [ - 34.603, - 58.43, 12 ] ] ],
 	[ 'brickcity', [ [ 41.885, - 87.64, 9 ], [ 42.353, - 71.075, 8 ], [ 39.95, - 75.165, 9 ], [ 38.905, - 77.035, 8 ], [ 39.29, - 76.612, 7 ], [ 40.44, - 79.99, 5 ], [ 38.63, - 90.2, 6 ], [ 39.105, - 84.51, 5 ], [ 43.655, - 79.385, 7 ], [ 45.51, - 73.57, 9 ], [ 46.813, - 71.21, 5 ],
 		[ 42.332, - 83.047, 4 ], [ 43.04, - 87.91, 4 ], [ 42.886, - 78.875, 5 ], [ 41.823, - 71.413, 4 ], [ 40.73, - 74.05, 6 ], [ 41.5, - 81.69, 4 ], [ 37.54, - 77.44, 4 ], [ 44.98, - 93.27, 3 ] ] ],
 	[ 'paris', [ [ 48.8605, 2.336, 7.2 ] ] ],
 	[ 'sanfrancisco', [ [ 37.76, - 122.44, 8.2 ] ] ],
 	[ 'london', [ [ 51.5, - 0.115, 17 ] ] ],
+	[ 'sydney', [ [ - 33.87, 151.2, 15 ] ] ],
+	[ 'rome', [ [ 41.8975, 12.482, 9 ] ] ],
+	[ 'amsterdam', [ [ 52.37, 4.895, 8 ] ] ],
+	[ 'prague', [ [ 50.083, 14.425, 8 ] ] ],
+	[ 'budapest', [ [ 47.5, 19.05, 8 ] ] ],
+	[ 'vienna', [ [ 48.21, 16.37, 8 ] ] ],
+	[ 'berlin', [ [ 52.517, 13.38, 11 ] ] ],
+	[ 'florence', [ [ 43.771, 11.254, 4 ] ] ],
+	[ 'milan', [ [ 45.466, 9.187, 8 ] ] ],
+	[ 'venice', [ [ 45.437, 12.333, 3.5 ] ] ],
 	[ 'central', [ [ 47.375, 8.54, 9 ], [ 46.205, 6.145, 7 ], [ 46.948, 7.447, 6 ], [ 47.56, 7.59, 7 ], [ 47.8, 13.045, 6 ], [ 47.265, 11.395, 4 ] ] ],
+	// (Hong Kong: the island's north side and Kowloon. Singapore, but for its north shore. Seoul inside its ring road. Dubai from the Creek to the Marina.)
+	[ 'hongkong', [ [ 22.31, 114.17, 11 ] ] ],
+	[ 'singapore', [ [ 1.3, 103.83, 14 ], [ 1.345, 103.93, 9 ], [ 1.34, 103.73, 9 ] ] ],
+	[ 'seoul', [ [ 37.545, 126.99, 16 ] ] ],
+	[ 'dubai', [ [ 25.22, 55.3, 13 ], [ 25.11, 55.17, 12 ] ] ],
 	[ 'china', [ [ 22.32, 114.17, 28 ], [ 22.19, 113.55, 8 ] ] ],
 	[ 'france', [ [ 50.848, 4.355, 9 ] ] ],
 	[ 'vancouver', [ [ 49.27, - 123.08, 24 ] ] ],
@@ -343,6 +515,11 @@ const CITIES = [
 	// (Mumbai's island, up to Bandra and the airport; Delhi inside its ring roads, and out to Akshardham and the Qutub Minar.)
 	[ 'mumbai', [ [ 18.98, 72.835, 14 ] ] ],
 	[ 'delhi', [ [ 28.615, 77.22, 15 ] ] ],
+	// (Shanghai inside its outer ring; Beijing out to the Fifth; Bangkok and Thonburi; Cairo and Giza's streets, short of the pyramids.)
+	[ 'shanghai', [ [ 31.225, 121.475, 15 ] ] ],
+	[ 'beijing', [ [ 39.92, 116.4, 16 ] ] ],
+	[ 'bangkok', [ [ 13.75, 100.52, 15 ] ] ],
+	[ 'cairo', [ [ 30.05, 31.25, 12 ] ] ],
 ];
 
 // Boxes of [ south, north, west, east ], the first that holds the spot; `under` a line drawn between
@@ -363,11 +540,13 @@ const BOXES = [
 	[ 'nordic', [ 55.2, 72, 4, 31.4 ] ],
 	[ 'france', [ 48.1, 50.75, 2.6, 6.4 ] ],
 	[ 'northsea', [ 50.72, 53.7, 2.5, 7.3 ] ], [ 'northsea', [ 52.1, 55.1, 6.5, 11 ] ],
-	[ 'med', [ 41.2, 44.3, 2.4, 9.7 ] ],
+	[ 'riviera', [ 43.05, 43.95, 5.2, 7.62 ] ],
+	[ 'med', [ 42.36, 44.3, 2.4, 7.5 ] ],
 	[ 'alps', [ 45.75, 47.75, 6.1, 13.6 ] ], [ 'alps', [ 44.2, 45.8, 5.9, 7.1 ] ],
+	[ 'italy', [ 44.15, 45.76, 7.05, 9 ] ],
 	[ 'france', [ 43.3, 51.2, - 5.2, 7.7 ] ],
-	[ 'med', [ 35.9, 43.9, - 9.6, 4.5 ] ], [ 'med', [ 27.5, 33.2, - 18.3, - 13.4 ] ],
-	[ 'med', [ 37.9, 46.7, 6.6, 14 ] ], [ 'med', [ 36.5, 42.2, 11.8, 18.7 ] ], [ 'med', [ 42.2, 45.6, 13.4, 17.4 ] ], [ 'med', [ 41.8, 43.4, 16.5, 18.9 ] ],
+	[ 'med', [ 36.9, 42.2, - 9.6, - 6.9 ] ], [ 'iberia', [ 35.9, 43.9, - 9.6, 4.5 ] ], [ 'med', [ 27.5, 33.2, - 18.3, - 13.4 ] ],
+	[ 'med', [ 41.2, 43.1, 8.4, 9.65 ] ], [ 'italy', [ 37.9, 46.7, 6.6, 13.5 ] ], [ 'italy', [ 37.9, 43.4, 13.4, 14 ] ], [ 'italy', [ 36.5, 42.2, 11.8, 18.7 ] ], [ 'med', [ 43.4, 46.7, 13.4, 14 ] ], [ 'med', [ 42.2, 45.6, 13.4, 17.4 ] ], [ 'med', [ 41.8, 43.4, 16.5, 18.9 ] ],
 	[ 'aegean', [ 34.7, 41.2, 19.3, 26.6 ] ], [ 'aegean', [ 35.8, 38.2, 26.4, 28.3 ] ], [ 'aegean', [ 34.5, 35.75, 32.2, 34.7 ] ], [ 'aegean', [ 35.75, 36.15, 14.1, 14.65 ] ],
 	[ 'turkey', [ 35.9, 42.2, 26, 44.8 ] ],
 	[ 'central', [ 45.4, 55, 5.8, 24.2 ] ],
@@ -472,7 +651,8 @@ export function lookOf( region, { made, kind, subtype, material, top, area, h, r
 	const roof = r.roof[ use ];
 	let pitched = null;
 	if ( roof && ! ( tall && ! house ) && ( share >>> 11 ) % 10 < roof[ 0 ] && ! /^(glass|tower|balcony|metal)/.test( style ) ) pitched = [ roof[ 1 ], roof[ 2 ], pick( roof[ 3 ], ( r.ownPaint ? h : share ) >>> 7 ) ];
-	if ( house && r.gables?.[ style ] && ( h >>> 11 ) % 10 < r.gables[ style ][ 0 ] ) pitched = [ 'gabled', r.gables[ style ][ 1 ], pick( ASPHALT, h >>> 7 ) ];
+	const gable = r.gables?.[ style ];
+	if ( gable && ( house || gable[ 2 ] && use !== 'tall' && area < 340 ) && ( h >>> 11 ) % 10 < gable[ 0 ] ) pitched = [ 'gabled', gable[ 1 ], pick( gable[ 2 ] ? r.roof.house[ 3 ] : ASPHALT, h >>> 7 ) ];
 	const sheen = ! house && top >= 14 && r.sheen?.[ style ];
 	return { style, colour: seen ?? colour ?? ( paints ? pick( paints, own >>> 5 ) : null ), house, pitched, ...sheen && { sheen: pick( sheen, h >>> 9 ) } };
 
@@ -551,7 +731,13 @@ export function pullIn( ring, by ) {
 }
 
 // Europe's own, whose cars and roofs aren't America's (models.js, traffic.js, rooftops.js).
-const EUROPE = /^(paris|france|london|britain|northsea|central|alps|nordic|east|med|aegean)$/;
+const EUROPE = /^(paris|france|london|britain|northsea|central|alps|nordic|east|med|rome|aegean|iberia|italy|milan|turkey|riviera|amsterdam|prague|budapest|vienna|berlin|florence|venice)$/;
+// Where nobody drives: no traffic, nothing parked, no meters or bollards.
+export const carless = region => !! REGIONS[ region ]?.carless;
 /** One of India's: the country's own look, or one of its cities'. */
+/** Shanghai, Beijing, Bangkok and Cairo: what they share is in fronts-east.js, east-kit.js and fleet-east.js. */
+export const eastern = region => region === 'shanghai' || region === 'beijing' || region === 'bangkok' || region === 'cairo';
 export const indian = region => region === 'india' || region === 'mumbai' || region === 'delhi';
+/** Hong Kong, Singapore, Seoul and Dubai: kerbs, taxis and signs of their own (asia-kit.js, fleet-asia.js, asia-signs.js). */
+export const asian = region => region === 'hongkong' || region === 'singapore' || region === 'seoul' || region === 'dubai';
 export const european = region => EUROPE.test( region ?? '' );

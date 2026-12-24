@@ -1,4 +1,4 @@
-import { BasicShadowMap, Box3, Color, Fog, Group, PCFShadowMap, PerspectiveCamera, Raycaster, Scene, Timer, Vector3, WebGLRenderer } from 'three';
+import { BasicShadowMap, Box3, Color, Fog, Frustum, Group, Matrix4, PCFShadowMap, PerspectiveCamera, Raycaster, Scene, Timer, Vector3, WebGLRenderer } from 'three';
 import { skyEnvironment } from './sky.js';
 import { addLights } from '../../world.js';
 import { ModelManager } from '../../models.js';
@@ -8,6 +8,7 @@ import { createDriveHud } from '../../drive-hud.js';
 import { CITY_FEEL } from '../../drive-feel.js';
 import { createSteerStick } from './steer-stick.js';
 import { drivesOn } from './driving-side.js';
+import { createAfloat } from './afloat.js';
 import { backOnStreet, streetLines, streetWay } from './road-help.js';
 import { createMainGame } from './main-game.js';
 import { createGamepad } from './gamepad.js';
@@ -81,7 +82,8 @@ import { sendPartsWith } from './part-send.js';
 import { makePlace, shapeCity, stopMaking, warmUp } from './square-maker.js';
 import { raiseSquare } from './square-shapes.js';
 import { iconsIn, inYard } from './icon-places.js';
-import { drawnBeyond, seaMoves } from './water.js';
+import { drawnBeyond, floodLies, seaMoves } from './water.js';
+import { createFlood, wading } from './flood.js';
 import { carShadows } from './car-shadows.js';
 import { startShine } from './ride-shine.js';
 import { buildStunts } from './stunts.js';
@@ -98,6 +100,10 @@ import { turnThings } from './turning.js';
 import { CITIES } from './cities.js';
 import { lookOf, placeLook } from './looks.js';
 import { closing, hazeSun, heightHaze } from './haze.js';
+import { buildWonder, loadWonder } from './wonder-land.js';
+import { buildSights } from './wonder-sights.js';
+import { buildWoods } from './wonder-woods.js';
+import { bestStart, heightIn, opened, wonderOf } from './wonders.js';
 import { softShadows } from './soft-shadows.js';
 import { updateWind } from './wind.js';
 import { buildGrass } from './grass.js';
@@ -340,8 +346,21 @@ const view = {
 };
 // Past a built place's square: the squares next to it, loaded as the ride nears them (outskirts.js).
 let skyline = null, farLand = null, skylineOff = false;
+// A wonder's country (wonder-land.js), and the clear air it's seen through: to the horizon, not the draw range.
+let wonder = null;
+const viewCone = new Frustum(), viewWay = new Matrix4();
+const CLEAR = 46000;
+function clearAir( on ) {
+
+	if ( on ) closing.set( 0, CLEAR / DRAW_RANGE ** 2 ); else closing.set( 1, 1 );
+	const far = on ? 70000 : 30000;
+	if ( camera.far !== far ) { camera.far = far; camera.updateProjectionMatrix(); }
+
+}
+// (A made-up flood, flood.js: further down.)
+let flood = null;
 let outskirts = null, outskirtProps = null, outskirtModels = null, outskirtCrowd = null, hillsFor = null;
-const grounds = () => city ? ( outskirts ? [ city.colliders, ...outskirts.colliders() ] : [ city.colliders ] ) : [];
+const grounds = () => city ? [ city.colliders, ...outskirts ? outskirts.colliders() : [], ...wonder?.sights ? [ wonder.sights.solid ] : [], ...flood?.on ? [ flood.floor ] : [] ] : [];
 const models = new ModelManager( { getGround: grounds, renderer } );
 // (The pickup's paint alone is 96 MB at full size, on a phone.)
 if ( touch ) models.loader.register( phoneModels );
@@ -575,7 +594,7 @@ function animals( dt, here, tide ) {
 	if ( ! wildlife ) {
 
 		const [ lat, lon ] = city.data.origin;
-		wildlife = startWildlife( { place: { lat, lon, raised: city.data.raised, dry: city.data.dry }, land: landOf( city, () => outskirts ), small: touch, ready: mesh => arrivals.ready( mesh, breath ).catch( () => {} ), onSpot( name, found, of ) {
+		wildlife = startWildlife( { place: { lat, lon, raised: city.data.raised, dry: city.data.dry, farms: ! city.data.wonder }, land: landOf( city, () => outskirts ), small: touch, ready: mesh => arrivals.ready( mesh, breath ).catch( () => {} ), onSpot( name, found, of ) {
 
 			const said = `Spotted: ${ name } · ${ found } of ${ of }`;
 			if ( driver.active ) driver.payTricks( [ { name: said, points: 150 } ], { boost: false } );
@@ -587,7 +606,7 @@ function animals( dt, here, tide ) {
 
 	}
 
-	wildlife.update( dt, { camera, here, driver, tide, afloat: float.on, night: daytime.state.night, height: renderer.domElement.height } );
+	wildlife.update( dt, { camera, here, driver, tide, afloat: float.on && ! driver.aircraft?.on, night: daytime.state.night, height: renderer.domElement.height } );
 
 }
 
@@ -723,6 +742,8 @@ function feelGround() {
 driver.gripOf = () => {
 
 	const wet = weather.surface();
+	// (Wading, the tyres hardly bite.)
+	if ( flooding.depth > 0.25 && ! float.on ) return { grip: 0.45, oversteer: 0.6 };
 	if ( ! underTyres ) return wet;
 	return wet ? { grip: wet.grip * underTyres.grip, oversteer: Math.max( wet.oversteer, underTyres.oversteer ) } : underTyres;
 
@@ -758,6 +779,84 @@ window.addEventListener( 'keydown', e => {
 
 } );
 showWeather();
+
+// A made-up flood (flood.js): the water raised a few metres from the chip beside the weather's (or Y), running up the
+// real streets. ?flood=3 opens with it on. It says it's made up for as long as it's there.
+const flooding = { depth: 0, deep: false, tide: 0, said: '', asked: Number( params.get( 'flood' ) ) || 0 };
+{
+
+	const tests = new WeakMap(), inBuilding = of => tests.get( of ) ?? tests.set( of, buildingTest( of ) ).get( of );
+	flood = createFlood( { scene, small: touch,
+		squares: () => city?.data?.ground ? [ { ground: city.data.ground, key: 'own' }, ...( outskirts?.ready ?? [] ).filter( tile => tile.ground ).map( ( { ground, dx, dy } ) => ( { ground, dx, dy, key: `${ dx },${ dy }` } ) ) ] : [],
+		built( east, north ) {
+
+			const out = outskirts?.under( east, north );
+			return out ? inBuilding( out.tile.footprints )( out.east, out.north ) : inBuilding( city.footprints )( east, north );
+
+		},
+		ready: mesh => arrivals.ready( mesh, breath ) } );
+
+}
+
+function showFlood() {
+
+	$( 'flood' ).replaceChildren( Object.assign( document.createElement( 'span' ), { textContent: 'Flood' } ), flood.target ? `+${ flood.target } m` : 'Off' );
+	$( 'flood' ).setAttribute( 'aria-pressed', String( flood.target > 0 ) );
+
+}
+
+function nextFlood() {
+
+	if ( city?.data?.wonder ) return;
+	flood.next();
+	if ( flood.target ) stats.once( 'city', 'flood' );
+	showFlood();
+
+}
+
+$( 'flood' ).addEventListener( 'click', e => {
+
+	nextFlood();
+	if ( ! e.detail ) sayChip( 'flood' );
+	e.currentTarget.blur();
+
+} );
+window.addEventListener( 'keydown', e => {
+
+	if ( e.code === 'KeyY' && ! e.repeat && game.here() && ! city?.data?.wonder && ! e.metaKey && ! e.ctrlKey ) nextFlood(), sayChip( 'flood' );
+
+} );
+showFlood();
+
+function floods( dt, tide, here ) {
+
+	if ( ! city?.data?.ground ) return;
+	// (Not at a wonder: its country's seen for miles past where the water would stop.)
+	$( 'flood' ).hidden = !! city.data.wonder;
+	if ( city.data.wonder ) return;
+	if ( flooding.asked && here ) { flood.raise( flooding.asked ); flooding.asked = 0; showFlood(); }
+	const at = here ?? driver;
+	flood.update( dt, { east: at.east, north: at.north, heightAt: city.heightAt, tide, hidden: !! below.state.eye || uncover.on } );
+	const depth = flooding.depth = flood.on && ! below.state.zone ? flood.depthAt( at.east, at.north ) : 0;
+	// (Mirrored in at the height it lies at round here.)
+	floodLies( flood.on ? flood.surfaceAt( at.east, at.north ) ?? ( flood.inland ? null : flood.sea ) : null );
+	// Wading takes the speed off a car on its wheels; the streets empty while the water's deep.
+	if ( driver.active && driver.grounded && ! float.on && ! driver.aircraft?.on && driver.y - city.heightAt( driver.east, driver.north ) < depth + 0.5 ) driver.speed *= wading( depth, dt );
+	flooding.deep = depth > ( flooding.deep ? 0.25 : 0.5 );
+	if ( city.traffic ) city.traffic.drowned = flooding.deep;
+	if ( city.walkers ) city.walkers.drowned = flooding.deep;
+	// What's said of it, a line at a time and only as it changes.
+	const card = $( 'flood-card' );
+	card.hidden = ! flood.on || ! here;
+	if ( card.hidden ) return;
+	const over = flood.level.toFixed( 1 ), where = flood.inland ? 'the lowest ground' : 'the usual sea';
+	const now = `${ flood.target ? flood.rising ? 'Rising' : 'Water' : 'Draining' }: ${ over } m over ${ where }`, by = depth > 0.05 ? `${ depth.toFixed( 1 ) } m deep here` : 'Dry here';
+	if ( flooding.said === now + by ) return;
+	flooding.said = now + by;
+	card.querySelector( 'b' ).textContent = now;
+	card.querySelector( 'span' ).textContent = by;
+
+}
 
 // What a crash leaves (damage.js): marks on the walls, and the car's own damage, shown top right.
 const damage = startDamage();
@@ -880,6 +979,9 @@ function placeSpec() {
 	const query = new URLSearchParams( location.search );
 	const at = query.get( 'place' )?.split( ',' ).map( Number );
 	if ( ! at || at.length !== 2 || ! at.every( Number.isFinite ) || Math.abs( at[ 0 ] ) > 85 ) return null;
+	// (A famous sight in the country: from where it's best seen. Not on the way back to a spot left before.)
+	const best = ! query.get( 'at' ) && bestStart( at );
+	if ( best ) at.splice( 0, 2, ...best );
 	const name = ( query.get( 'name' ) ?? '' ).slice( 0, 40 ) || `${ at[ 0 ].toFixed( 3 ) }, ${ at[ 1 ].toFixed( 3 ) }`;
 	return { id: 'place', name, blurb: 'Its real streets and buildings, from the open map.', file: 'about:blank#place.json', look: Math.abs( at[ 0 ] ) < 38 ? 'southern-california' : 'pacific-northwest', place: { lat: at[ 0 ], lon: at[ 1 ], ...( Number( query.get( 'half' ) ) >= 200 ? { half: Math.min( 3000, Number( query.get( 'half' ) ) ) } : {} ) } };
 
@@ -1020,11 +1122,17 @@ async function openCity( id, { hold = false } = {} ) {
 
 		}
 
+		flood.reset();
+		showFlood();
 		outskirts?.dispose();
 		outskirts = null;
 		skyline?.dispose();
 		skyline = farLand = null;
-		closing.set( 1, 1 );
+		wonder?.dispose();
+		wonder = null;
+		clearAir( false );
+		// (Its country out to the horizon, asked for now, set round it below.)
+		const country = data.wonder && params.get( 'far' ) !== '0' ? loadWonder( wonderOf( data.wonder ), { small: touch } ).catch( err => { console.warn( 'City Drive: no country round it', err ); return null; } ) : null;
 		wildlife?.dispose();
 		wildlife = null;
 		if ( city ) {
@@ -1258,7 +1366,26 @@ async function openCity( id, { hold = false } = {} ) {
 		drawnBeyond( false );
 		hillsFor = built;
 		// (A built place's come when they come: nobody waits for them. ?far=0 for none.)
-		if ( spec.place && params.get( 'far' ) !== '0' ) placeFar( data, { decode: elevationPicture, spacing: touch ? 300 : 200 } ).then( far => {
+		const land = await country;
+		if ( land ) {
+
+			const H = data.size[ 0 ] / 2;
+			wonder = buildWonder( land, { city: data, toward: facadeSun, anisotropy: touch ? 2 : 8, range: () => DRAW_RANGE,
+				squares: () => [ { dx: 0, dy: 0, half: H }, ...( outskirts?.shown ?? [] ).map( s => ( { dx: s.dx, dy: s.dy, half: outskirts.side / 2 } ) ) ] } );
+			wonder.shadeNow();
+			built.group.add( wonder.group );
+			const { near, wonder: which, more } = land;
+			const sphinx = which.id === 'giza' ? await fetch( '/cities/wonders/giza-sphinx.gz' ).then( res => res.arrayBuffer() ).then( opened ).catch( () => null ) : null;
+			wonder.sights = buildSights( which, { offset: wonder.offset, heightAt: ( e, n ) => heightIn( near, e, n ), data: { ...more, sphinx } } );
+			built.group.add( wonder.sights.group );
+			wonder.sights.group.updateMatrixWorld( true );
+			if ( which.woods && ! touch ) built.group.add( buildWoods( which, land, wonder ) );
+			useFastRaycast( wonder.sights.solid );
+			clearAir( true );
+			drawnBeyond( true );
+
+		}
+		if ( ! land && spec.place && params.get( 'far' ) !== '0' ) placeFar( data, { decode: elevationPicture, spacing: touch ? 300 : 200 } ).then( far => {
 
 			if ( ! far || hillsFor !== built ) return;
 			built.group.add( buildFar( far, { haze: AIR, // (Wet winters bring it lower on the rain coast.)
@@ -1291,6 +1418,9 @@ async function openCity( id, { hold = false } = {} ) {
 			const [ kinds, streetTrees, woods ] = await Promise.all( [ loadProps(), asked?.trees ?? null, asked && trees ? realTrees( data.region, data ) : null ] );
 			if ( woods ) data.woods = woods;
 			outskirtProps = kinds;
+			// (Stones of the country's own rock: wonders.js.)
+			const stone = lookOf( spec ).stone;
+			if ( stone ) kinds.rock?.[ 0 ].material.color.setHex( stone );
 			// (Nothing tall under a railway up on its structure: elevated.js.)
 			built.aloft = data.el ? planElevated( data.el, built.heightAt ) : null;
 			built.overhead = data.over ? planOver( data.over, built.heightAt ) : null;
@@ -1385,7 +1515,7 @@ async function openCity( id, { hold = false } = {} ) {
 				const kindAt = ( e, n ) => names[ kinds[ Math.min( rows - 1, Math.max( 0, Math.round( ( north - n ) / spacing ) ) ) * columns + Math.min( columns - 1, Math.max( 0, Math.round( ( e - west ) / spacing ) ) ) ] ];
 				// (No bed across a car park's way in.)
 				const ways = extras?.entrances ?? [];
-				built.gardens = buildGardens( extras, built.heightAt, built.footprints, { dusty: indian( data.region ), aloft: skyPlants( data.skyparks, data.size[ 0 ] / 2, touch ), built: buildingTest( built.footprints ), roadsNear, onWalk: walkTest( walkData ), kindAt, skip: ( e, n ) => skip?.( e, n ) || claimed( e, n ) || built.shops.before( e, n ) || !! built.fronts?.before( e, n ) || ways.some( ( [ x, y ] ) => Math.abs( x - e * 10 ) < 90 && Math.abs( y - n * 10 ) < 90 ) } );
+				built.gardens = buildGardens( extras, built.heightAt, built.footprints, { dusty: indian( data.region ) || data.region === 'cairo', aloft: skyPlants( data.skyparks, data.size[ 0 ] / 2, touch ), built: buildingTest( built.footprints ), roadsNear, onWalk: walkTest( walkData ), kindAt, skip: ( e, n ) => skip?.( e, n ) || claimed( e, n ) || built.shops.before( e, n ) || !! built.fronts?.before( e, n ) || ways.some( ( [ x, y ] ) => Math.abs( x - e * 10 ) < 90 && Math.abs( y - n * 10 ) < 90 ) } );
 				built.group.add( built.gardens.group );
 				await breathe();
 				// (No car park shutter across a street that runs through the building.)
@@ -1506,7 +1636,7 @@ async function openCity( id, { hold = false } = {} ) {
 				// ready (skyline-files.js). ?skyline=0 leaves them out; ?skyline=1 has them anywhere on a computer, from
 				// the map's own building tiles, megabytes a player isn't asked to load.
 				const [ lat0, lon0 ] = data.origin, asked = new URLSearchParams( location.search ).get( 'skyline' );
-				const farBlocks = asked === '0' || lastPage.kills ? null : readySkyline( { lat0, lon0, small: touch } );
+				const farBlocks = asked === '0' || data.wonder || lastPage.kills ? null : readySkyline( { lat0, lon0, small: touch } );
 				if ( farBlocks || asked === '1' && ! touch ) {
 
 					const cos = data.cos ?? Math.cos( lat0 * Math.PI / 180 );
@@ -1531,7 +1661,7 @@ async function openCity( id, { hold = false } = {} ) {
 
 		fill( $( 'start' ), data.starts.map( ( s, i ) => [ i, s.name ] ) );
 		$( 'blurb' ).textContent = spec.blurb;
-		showCredit( city.credit = data.credit.replace( '(c)', '©' ).replace( ' | ', ' · ' ) + ( city.farCredit ? ' · Mountains: Copernicus DEM, © DLR e.V. 2010-14, © Airbus DS 2014-18, EU/ESA' : '' ) + ( city.treeCredit && data.id === 'vancouver' ? ' · Street trees: City of Vancouver, Open Government Licence – Vancouver' : '' ) + ( data.woods && data.id !== 'place' ? TREES_CREDIT[ data.region ] ?? '' : '' ) + ( data.moreCredit ?? '' ) + ( data.origin && pipesUnder( ...data.origin ) ? ` · ${ PIPES_CREDIT }` : '' ) + ( city.modelCredit ?? '' ) );
+		showCredit( city.credit = data.credit.replace( '(c)', '©' ).replace( ' | ', ' · ' ) + ( city.farCredit ? ' · Mountains: Copernicus DEM, © DLR e.V. 2010-14, © Airbus DS 2014-18, EU/ESA' : '' ) + ( city.treeCredit && data.id === 'vancouver' ? ' · Street trees: City of Vancouver, Open Government Licence – Vancouver' : '' ) + ( data.woods && data.id !== 'place' ? TREES_CREDIT[ data.region ] ?? '' : '' ) + ( data.moreCredit ?? '' ) + ( data.origin && pipesUnder( ...data.origin ) ? ` · ${ PIPES_CREDIT }` : '' ) + ( city.modelCredit ?? '' ) + ( wonder ? ' · Ground colours: contains modified Copernicus Sentinel data 2025-2026' : '' ) );
 		document.title = `${ spec.name } · City Drive · World Drive`;
 		const query = new URLSearchParams( location.search );
 		if ( ! spec.place ) query.set( 'city', spec.id );
@@ -1584,7 +1714,7 @@ async function drive( put = null ) {
 		game.leaveFoot();
 		// (The boat it turns into on the water is kept for the next ride.)
 		float.boat?.mesh.removeFromParent();
-		float.on = false;
+		float.reset();
 		if ( state.entry ) models.remove( state.entry );
 		// (Its height is a ray down on all of this, which may not have been drawn yet.)
 		for ( const ground of grounds() ) ground.updateMatrixWorld();
@@ -1936,13 +2066,14 @@ const drawTo = ( near, far ) => {
 	DRAW_RANGE = far;
 	fogBase.near = scene.fog.near = near;
 	fogBase.far = scene.fog.far = far;
+	if ( wonder ) clearAir( true );
 
 };
 // The far city's plain blocks (skyline.js), with the haze that lets them be seen.
 function showSkyline( on ) {
 
 	skylineOff = ! on;
-	if ( ! skyline ) return;
+	if ( ! skyline || wonder ) return;
 	skyline.off = skylineOff;
 	if ( on ) closing.set( 0.68, skyline.reach / DRAW_RANGE );
 	else closing.set( 1, 1 );
@@ -2046,9 +2177,10 @@ function resize( ratio ) {
 
 }
 
-// On the water the ride turns into a boat (and back into itself on dry land): its own model is
-// hidden and a cruiser from the harbour's boats rides in its place, with a wake by its speed.
-const float = { boat: null, on: false, time: 0, bob: 0 };
+// On the water the ride turns into a boat (and back into itself once it's down on dry land:
+// afloat.js): its own model is hidden and a cruiser from the harbour's boats rides in its place, with
+// a wake by its speed.
+const float = Object.assign( createAfloat(), { boat: null, bob: 0 } );
 function afloat( dt ) {
 
 	const entry = state.entry;
@@ -2056,16 +2188,9 @@ function afloat( dt ) {
 	float.boat ??= city.harbour.boat();
 	const boat = float.boat;
 	if ( ! boat ) return;
-	// (The water's own level is 0: a bridge's deck, the shore and the air are all above it.)
-	const wet = ! below.state.zone && driver.grounded && driver.y < ( float.on ? 0.6 : 0.3 ) && city.heightAt( driver.east, driver.north ) < 1;
-	float.time = wet === float.on ? 0 : float.time + dt;
-	if ( float.time > 0.25 ) {
-
-		float.on = wet;
-		float.time = 0;
-		hud.flash?.( wet ? 'Boat mode' : 'Back on land' );
-
-	}
+	// (Flooded, as high as the flood is: deep enough, and not up on a bridge over it.)
+	const land = city.heightAt( driver.east, driver.north ), flooded = flooding.depth > ( float.on ? 0.65 : 0.85 ) && driver.y < land + flooding.depth + 0.6;
+	if ( float.update( dt, { grounded: driver.grounded, y: driver.y, ground: land, flooded, under: !! below.state.zone } ) ) hud.flash?.( float.on ? 'Boat mode' : 'Back on land' );
 
 	if ( boat.mesh.parent !== entry.pivot ) {
 
@@ -2079,13 +2204,15 @@ function afloat( dt ) {
 	if ( content !== boat.mesh ) content.visible = ! float.on;
 	boat.mesh.visible = float.on;
 	if ( ! float.on ) return;
-	float.bob += dt;
+	// (Off the water, on a hop or as a plane, it leaves no wake and doesn't bob.)
+	const wet = driver.grounded;
+	if ( wet ) float.bob += dt;
 	const fast = Math.min( 1, Math.abs( driver.speed ) / 30 );
 	// (A boat to the ride's own size, so the chase camera frames it as it does the ride.)
 	boat.mesh.scale.setScalar( Math.min( 7, Math.max( 3.2, ( driver.length || 4 ) * 1.5 ) ) / boat.long / ( entry.state.scale || 1 ) );
 	boat.mesh.position.set( 0, Math.sin( float.bob * 1.6 ) * 0.05, - 0.18 * boat.long * boat.mesh.scale.x );
 	boat.mesh.rotation.x = - fast * 0.07;
-	boat.wake.visible = Math.abs( driver.speed ) > 0.5;
+	boat.wake.visible = wet && Math.abs( driver.speed ) > 0.5;
 	boat.wake.scale.set( boat.beam * ( 1.6 + fast * 5 ), 1, boat.long * 0.6 + fast * 60 );
 
 }
@@ -2255,8 +2382,9 @@ renderer.setAnimationLoop( time => {
 
 	}
 
-	guard( 'harbour', () => city?.harbour?.update( camera.position, dt, tide ) );
-	guard( 'ferries', () => city?.ferries?.update( dt, tide ) );
+	guard( 'flood', () => floods( dt, tide, game.here() ) );
+	guard( 'harbour', () => city?.harbour?.update( camera.position, dt, flood.sea ) );
+	guard( 'ferries', () => city?.ferries?.update( dt, flood.sea ) );
 	guard( 'boat', () => afloat( dt ) );
 	guard( 'map', () => showChart( dt ) );
 	guard( 'uncover', () => uncover.update( dt ) );
@@ -2266,6 +2394,7 @@ renderer.setAnimationLoop( time => {
 	const here = game.here();
 	guard( 'arrivals', () => arrivals.tick( view.opening || !! window.cityLoad?.active ) );
 	guard( 'outskirts', () => outskirts?.update( { driving: !! here, east: ( here ?? driver ).east, north: ( here ?? driver ).north, heading: ( here ?? driver ).heading, speed: ( here ?? driver ).speed, flying: !! driver.aircraft?.on, camera, range: uncover.range || DRAW_RANGE, driver, dt, from: { east, north }, clock: city?.traffic?.clock ?? 0, reachFar: touch ? DRAW_RANGE * 0.73 : 0 } ) );
+	guard( 'wonder', () => { if ( wonder ) { camera.updateMatrixWorld(); wonder.update( camera, viewCone.setFromProjectionMatrix( viewWay.multiplyMatrices( camera.projectionMatrix, camera.matrixWorldInverse ) ) ); } } );
 	guard( 'skyline', () => { if ( ! skyline ) return; if ( ! skylineOff ) closing.y = skyline.reach / DRAW_RANGE; const at = here ?? driver; skyline.update( { east: at.east, north: at.north, heading: at.heading, camera, range: uncover.range || DRAW_RANGE } ); } );
 	guard( 'car park doors', () => { if ( ! city?.parking ) return; const { parkades } = city.parking; parkades.update( - camera.position.x, camera.position.z ); openNear( parkades.cuts, camera.position.x, camera.position.z ); } );
 	guard( 'trains', () => city?.trains?.update( camera.position, dt, driver, city.traffic, city.walkers ) );
@@ -2296,7 +2425,7 @@ renderer.setAnimationLoop( time => {
 	guard( 'walkers', () => city?.walkers?.update( camera.position, dt, driver, city.traffic, city.trains ) );
 	guard( 'traffic', () => city?.traffic?.update( camera.position, dt, driver, city.walkers, city.trains, game.walking ? here : null ) );
 	guard( 'signals', () => city?.signals?.update( camera.position, dt, city.traffic?.clock ?? 0 ) );
-	guard( 'animals', () => animals( dt, here, tide ) );
+	guard( 'animals', () => animals( dt, here, flood.sea ) );
 	// (Well down a tunnel, only what may be seen at its end.)
 	const range = below.state.eye?.roofed && below.state.eye.out > 60 ? Math.min( DRAW_RANGE, below.state.eye.out + 200 ) : DRAW_RANGE;
 	guard( 'tiles', () => city?.tiles?.update( camera.position, uncover.range || range ) );
@@ -2360,7 +2489,7 @@ renderer.setAnimationLoop( time => {
 } );
 
 // For the tests, and poking around from the console.
-window.cityDrive = { guard, below, game, gamepad, coach, you, chase, damage, uncover, pipes, sights, workshop, styles, weather, daytime, scene, camera, driver, models, renderer, get city() {
+window.cityDrive = { guard, flood, flooding, below, game, gamepad, coach, you, chase, damage, uncover, pipes, sights, workshop, styles, weather, daytime, scene, camera, driver, models, renderer, get city() {
 
 	return city;
 
