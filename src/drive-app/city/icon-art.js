@@ -51,6 +51,9 @@ const isSpray = ( { name } ) => /^[a-z]+_(spray|foam|jet|mist|fall)$/.test( name
 const isWindow = ( { name, metalness } ) => /(^|_)[a-z]*(pane|dark|glass|glazing)\d*(_[0-9a-f]{6})?$/.test( name ) && metalness >= 0.2;
 // (Walls under floodlights of their own colour, "es_beam_a" to "_d" by the day of the year (tower-lights.js); "_w" are lamps, white.)
 const beamOf = ( { name } ) => /_beam_([a-dw])$/.exec( name )?.[ 1 ];
+// (Under floodlights that are the same colour every night: "eg_steel_flood_blue".)
+const FLOODS = { blue: 0x4a50ff };
+export const floodOf = ( { name } ) => FLOODS[ /_flood_([a-z]+)$/.exec( name )?.[ 1 ] ];
 // (What nobody shines a lamp at: the ground, water, plants, and what gives its own light.)
 const unlit = ( { name, emissive, transparent, isMeshStandardMaterial } ) => ! isMeshStandardMaterial || transparent || emissive?.getHex() > 0
 	|| /(^|_)(water|pool|pond|lawn|grass|leaf|leaves|hedge|tree|needles|pave|paving|walk|floor|deck|road|lane|asphalt|line|earth|soil|sand|snow|rock|cliff|car|boat|hull)\d*(_[0-9a-f]{6})?$/.test( name );
@@ -163,7 +166,7 @@ function wear( material, key, { look = [ 1, 1, 0, 0, 0 ], day = '', night = '', 
 
 		Object.assign( shader.uniforms, { stoneBlock: { value: [ look[ 0 ], look[ 1 ] ] }, stoneLook: { value: [ look[ 2 ], look[ 3 ], look[ 4 ] ] }, cityDark: NIGHT, floodTop: { value: material.userData.top ?? 0 } } );
 		if ( water ) shader.uniforms.waterTime = waterTime;
-		if ( beam ) Object.assign( shader.uniforms, { beamColour: { value: beam === 'w' ? lampColour( material ) : new Color( towerLights()[ beam ] ) }, beamLamp: { value: beam === 'w' || beam === 'd' ? ( ICE.test( material.name ) ? 0.2 : INSIDE.test( material.name ) ? 0.55 : 1.5 ) : 0 }, floodTop: { value: material.userData.foot ?? 0 } } );
+		if ( beam ) Object.assign( shader.uniforms, { beamColour: { value: beam === 'w' ? lampColour( material ) : new Color( towerLights()[ beam ] ?? beam ) }, beamLamp: { value: beam === 'w' || beam === 'd' ? ( ICE.test( material.name ) ? 0.2 : INSIDE.test( material.name ) ? 0.55 : 1.5 ) : 0 }, floodTop: { value: material.userData.foot ?? 0 } } );
 		shader.vertexShader = VERTEX + shader.vertexShader.replace( '#include <begin_vertex>', '#include <begin_vertex>\nvStonePlace = position; vStoneFace = normal;' );
 		shader.fragmentShader = `${ water ? 'uniform float waterTime;\n' : '' }uniform float cityDark, floodTop;\n${ beam ? 'uniform vec3 beamColour; uniform float beamLamp;\n' : '' }${ FRAGMENT }` + shader.fragmentShader
 			.replace( '#include <color_fragment>', `#include <color_fragment>\n${ day }` ).replace( '#include <emissivemap_fragment>', `#include <emissivemap_fragment>\n${ night }` );
@@ -180,6 +183,8 @@ export function lay( material ) {
 	if ( isSpray( material ) ) return wear( Object.assign( material, { transparent: true, depthWrite: false } ), 'landmark-spray', { day: SPRAY, water: true } );
 	const beam = beamOf( material );
 	if ( beam ) return wear( material, 'landmark-beam', { look: STONE.weathered, day: LAID, night: BEAM, beam } );
+	const flood = floodOf( material );
+	if ( flood ) return wear( material, 'landmark-flood', { night: BEAM, beam: flood } );
 	if ( isPane( material ) ) return wear( Object.assign( material, { roughness: 0.14 } ), 'landmark-pane', { day: PANE, night: ROOMS } );
 	if ( isWindow( material ) ) return material.isMeshStandardMaterial && ! material.transparent ? wear( material, 'landmark-window', { night: ROOMS } ) : material;
 	const look = STONE[ made( material.name ) ], night = unlit( material ) ? '' : FLOOD;
