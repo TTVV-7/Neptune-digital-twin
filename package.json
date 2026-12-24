@@ -148,6 +148,7 @@
     "test:city-sky-parks": "node --test scripts/test-city-sky-parks.mjs",
     "test:city-park-bridges": "node --test scripts/test-city-park-bridges.mjs",
     "test:city-lanes": "node --test scripts/test-city-lanes.mjs",
+    "test:city-strung": "node --test scripts/test-city-strung.mjs",
     "test:city-america": "node --test scripts/test-city-america.mjs",
     "test:city-new-york-kerb": "node --test scripts/test-city-new-york-kerb.mjs",
     "test:city-vancouver": "node --test scripts/test-city-vancouver.mjs",

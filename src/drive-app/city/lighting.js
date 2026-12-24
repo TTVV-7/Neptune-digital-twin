@@ -200,7 +200,7 @@ const lampTint = ( e, n ) => {
 // The lights of a city: group, to add to the scene.
 //
 // lamps: [ { e, n, heading, down } ] (props.js's, `heading` the way the arm reaches, down when it's
-// been knocked over); shops: [ [ east, north, metres wide ] ]; at( east, north ): the ground's height.
+// been knocked over; `unseen`: only its light, no glow where it hangs; `strength`, 1 if not said); shops: [ [ east, north, metres wide ] ]; at( east, north ): the ground's height.
 export function cityLights( { lamps = [], shops = [], at } ) {
 
 	const CELL = 64, grid = new Map(), joined = new Set();
@@ -220,8 +220,8 @@ export function cityLights( { lamps = [], shops = [], at } ) {
 		const [ e, n ] = lamp.y === undefined && lamp.top === undefined ? head( lamp ) : [ lamp.e, lamp.n ], y = lamp.y ?? at( lamp.e, lamp.n ), tint = lamp.flood ? [ 1, 0.93, 0.8 ] : lamp.top === undefined ? lampTint( e, n ) : [ 1, 0.74, 0.42 ];
 		heads.geometry.attributes.position.setXYZ( i, - e, lamp.top ?? y + HEAD, n );
 		heads.geometry.attributes.tint.setXYZ( i, ...tint );
-		heads.geometry.attributes.shine.setX( i, 1 );
-		return { e: e + dx, n: n + dy, y, tint, reach: lamp.flood ? FLOOD : POOL, strength: lamp.flood || lamp.top === undefined ? 1 : 0.6, lamp, i, heads, out: false };
+		heads.geometry.attributes.shine.setX( i, lamp.unseen ? 0 : 1 );
+		return { e: e + dx, n: n + dy, y, tint, reach: lamp.flood ? FLOOD : POOL, strength: lamp.strength ?? ( lamp.flood || lamp.top === undefined ? 1 : 0.6 ), lamp, i, heads, out: false };
 
 	} );
 	for ( const [ e, n, wide ] of shops ) list.push( { e: e + dx, n: n + dy, y: at( e, n ), tint: [ 1, 0.84, 0.6 ], reach: SPILL + Math.min( 5, wide / 2 ), strength: 0.55 } );
