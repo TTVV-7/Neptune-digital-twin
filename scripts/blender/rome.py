@@ -20,10 +20,10 @@ from vancouver import glass, wall  # noqa: E402
 TRAVERTINE, PALE, BRICK, TUFF = 0xD8CBB0, 0xE6DCC8, 0xB07A58, 0xB59A78
 
 
-def letters(k, m, F, text, s, y, tall, d=0.05, wide=None):
-    """An inscription cut in a wall's face, its middle at s, its feet at y."""
+def letters(k, m, F, text, s, y, tall, d=0.05, wide=None, fine=1):
+    """An inscription cut in a wall's face, its middle at s, its feet at y. fine: how round its curves are, for big letters."""
     curve = bpy.data.curves.new("words", "FONT")
-    curve.body, curve.size, curve.resolution_u, curve.align_x = text, tall * 1.38, 1, "CENTER"
+    curve.body, curve.size, curve.resolution_u, curve.align_x = text, tall * 1.38, fine, "CENTER"
     o = bpy.data.objects.new("words", curve)
     bpy.context.scene.collection.objects.link(o)
     me = o.evaluated_get(bpy.context.evaluated_depsgraph_get()).to_mesh()

@@ -37,6 +37,9 @@ const LINES = [
 	{ quiet: true, line: [ 40.6723, - 73.9690, 40.6690, - 73.9300 ] }, // Eastern Parkway
 ];
 
+// Well-known buildings with no shops in them: [ lat, lon, how far round it (m) ]. The Dakota, Riverside Church.
+const BARE = [ [ 40.776776, - 73.976154, 44 ], [ 40.811829, - 73.963177, 60 ] ];
+
 // Each kind of front: what the rest of the game takes it for ( kind, and the room behind its window ).
 export const TYPES = {
 	deli: [ 'shop', 'grocery' ], market: [ 'shop', 'grocery' ], florist: [ 'shop', 'goods' ], pizza: [ 'food', 'food' ], nails: [ 'shop', 'health' ], barber: [ 'shop', 'health' ],
@@ -220,6 +223,7 @@ export function* yorkFronts( shops, footprints, { region, street, main, built, o
 	const project = ( lat, lon ) => [ ( lon - origin[ 1 ] ) * Math.PI / 180 * R * cos, ( lat - origin[ 0 ] ) * Math.PI / 180 * R ];
 	const parts = rules.parts.map( ( { at, ...rest } ) => ( { ...rest, at: project( ...at ) } ) );
 	const lines = LINES.map( ( { line: [ a, b, c, d ], ...rest } ) => ( { ...rest, a: project( a, b ), b: project( c, d ) } ) );
+	const bare = BARE.map( ( [ lat, lon, reach ] ) => [ ...project( lat, lon ), reach ] );
 	const lineAt = ( x, y ) => lines.find( ( { a, b } ) => {
 
 		const ux = b[ 0 ] - a[ 0 ], uy = b[ 1 ] - a[ 1 ], t = ( ( x - a[ 0 ] ) * ux + ( y - a[ 1 ] ) * uy ) / ( ux * ux + uy * uy );
@@ -239,6 +243,7 @@ export function* yorkFronts( shops, footprints, { region, street, main, built, o
 
 			if ( w.length < 3.2 || w.off > 0.8 ) continue;
 			const mx = w.x + w.dx * w.length / 2, my = w.y + w.dy * w.length / 2;
+			if ( bare.some( ( [ x, y, reach ] ) => Math.hypot( x - mx, y - my ) < reach ) ) continue;
 			const place = parts.find( ( { at, reach } ) => ( at[ 0 ] - mx ) ** 2 + ( at[ 1 ] - my ) ** 2 < reach * reach );
 			const walk = place?.walk ?? rules.walk;
 			// Straight out from it, a street before another building: [ how far, whether it's a big one ].

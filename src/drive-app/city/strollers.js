@@ -25,7 +25,7 @@ const wrap = a => {
  * @param blocked( e, n ) whether a spot's taken: a building, a road
  * @param apart so many metres of sidewalk a person, where it's at its busiest
  * @param past( e, n ) how far out from the kerb (m) they have to keep to get by what stands there (new-york-kerb.js), 0 for nothing
- * @param stands spots where people stand about ([ e, n, heading ]: plazas.js's), and how many of them at once at most
+ * @param stands spots where people stand about ([ e, n, heading ]: plazas.js's; and how high over the sea, for one up on something: sky-parks.js's), and how many of them at once at most
  */
 export function createStrollers( net, count, reach, blocked = () => false, random = Math.random, apart = 11, { stands = [], most = 0, past = null } = {} ) {
 
@@ -201,8 +201,8 @@ export function createStrollers( net, count, reach, blocked = () => false, rando
 		const stand = free.splice( Math.floor( random() * free.length ), 1 )[ 0 ];
 		if ( ! stand ) return;
 		taken.add( stand );
-		const [ e, n, heading ] = stand;
-		Object.assign( walker, { on: true, mode: 'stand', stand, cross: null, offE: 0, offN: 0, gone: 0, pe: e, pn: n, e, n, heading, face: heading } );
+		const [ e, n, heading, high ] = stand;
+		Object.assign( walker, { on: true, mode: 'stand', stand, cross: null, offE: 0, offN: 0, gone: 0, pe: e, pn: n, e, n, heading, face: heading, high } );
 
 	};
 
@@ -346,7 +346,8 @@ export function createStrollers( net, count, reach, blocked = () => false, rando
 
 				// --- clear of the player ------------------------------------------------------
 				let e = te + walker.offE, n = tn + walker.offN, jumping = false;
-				if ( player && Math.abs( player.east - e ) < 70 && Math.abs( player.north - n ) < 70 ) {
+				// (Not one up on a deck, for a car in the street beneath.)
+				if ( player && ! ( walker.high !== undefined && Math.abs( player.y - walker.high ) > 3 ) && Math.abs( player.east - e ) < 70 && Math.abs( player.north - n ) < 70 ) {
 
 					const half = ( player.width || 2 ) / 2 + CLEAR, long = ( player.length || 4.6 ) / 2 + CLEAR * 0.6;
 					const de = e - player.east, dn = n - player.north, ahead = de * pe + dn * pn, across = de * pn - dn * pe;
@@ -394,7 +395,7 @@ export function createStrollers( net, count, reach, blocked = () => false, rando
 
 				}
 
-				if ( walker.cross && walker.mode === 'over' || Math.hypot( walker.offE, walker.offN ) > 1 ) near.push( walker );
+				if ( walker.high === undefined && ( walker.cross && walker.mode === 'over' || Math.hypot( walker.offE, walker.offN ) > 1 ) ) near.push( walker );
 				const we = e - walker.e, wn = n - walker.n, far = Math.hypot( we, wn );
 				walker.speed = dt > 0 ? Math.min( 6, far / dt ) : 0;
 				const face = jumping || far > 0.3 * dt && walker.gone > 0 ? Math.atan2( we, wn ) : moving && step > 1e-5 ? Math.atan2( se, sn ) : walker.face ?? walker.heading;
