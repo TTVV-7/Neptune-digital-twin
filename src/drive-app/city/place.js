@@ -1490,7 +1490,8 @@ export async function buildPlace( { lat, lon, half: asked, name = 'Somewhere', f
 			if ( length < 1 ) continue;
 			const cls = path ? 'path' : kind === 'motorway' || kind === 'trunk' || kind === 'primary' || kind === 'secondary' ? 'major' : 'minor';
 			if ( bridge ) { decked.push( roads.length ); deckNames.set( roads.length, nameOf( p ) ); }
-			const oneway = path || kind === 'service' ? 0 : onlyOneWay( p );
+			// (A motorway's two sides are one-way whether the map says so or not, as it often doesn't: the Bayonne Bridge's.)
+			const oneway = path || kind === 'service' ? 0 : onlyOneWay( p ) || ( own && kind === 'motorway' ? 1 : 0 );
 			if ( oneway < 0 ) piece.reverse();
 			pieceOf[ roads.length ] = way;
 			if ( part_?.shopStreets?.test( `${ nameOf( p ) } ` ) ) shopRoads.add( roads.length );
