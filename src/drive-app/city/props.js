@@ -841,7 +841,8 @@ function parkTrees( city, at, roadsNear, random, put, look, given = null, known 
 	// (Woods and scrub too low and thin to measure, an olive grove's or a young plantation's, have small ones.)
 	const LOW = { forest: { tall: 3.6, each: 220 }, scrub: { tall: 3.2, each: 520 } };
 	const treesAt = stands && ( i => stands( i ) ?? LOW[ names[ kinds[ i ] ] ] ?? null );
-	const measured = i => !! treesAt && canopy[ i ] !== UNKNOWN;
+	// (`sparse`: a desert's cactuses, too thin to be seen from space.)
+	const sparse = names.map( name => !! look.wild?.[ name ]?.sparse ), measured = i => !! treesAt && ! sparse[ kinds[ i ] ] && canopy[ i ] !== UNKNOWN;
 	// (The country's trees are its look's own woods', not its parks'; the wide grass of the tropics has thorn trees, flat on top.)
 	const share = name => { let of = 0; for ( let i = 0; i < kinds.length; i += 5 ) if ( names[ kinds[ i ] ] === name ) of ++; return of * 5 / kinds.length; };
 	const savanna = !! treesAt && Math.abs( lat0 ) < 23.5 && share( 'meadow' ) + share( 'scrub' ) > 0.55;

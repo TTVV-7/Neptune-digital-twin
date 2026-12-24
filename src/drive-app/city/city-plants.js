@@ -87,7 +87,7 @@ function climate( lat, lon, { name } ) {
 	if ( ( name === 'Dry subtropics' || name === 'Dry-summer coast' ) && lat > 26 && lat < 36.6 && lon > - 116.5 && lon < - 104 ) return {
 		street: [ [ 'palm', 0.34 ], [ 'olive', 0.4 ], [ 'date', 0.1 ], [ 'myrtle', 0.16 ] ], park: [ [ 'olive', 0.5 ], [ 'palm', 0.24 ], [ 'oak', 0.14 ], [ 'cactus', 0.12 ] ], forest: [ [ 'pine', 0.5 ], [ 'olive', 0.5 ] ], sand: null,
 		bushes: [ [ 'agave', 0.4 ], [ 'shrub', 0.35 ], [ 'oleander', 0.25 ] ], brush: [ [ 'shrub', 0.4 ], [ 'sage', 0.35 ], [ 'agave', 0.25 ] ],
-		...( lat < 34.8 && lon > - 115 && lon < - 109.3 ? { ground: { yard: 0xb4a780, green: 0x93a065, meadow: 0xa8936a, scrub: 0x9a875f, forest: 0x7a7350, dry: 1 }, wild: Object.fromEntries( [ [ 'meadow', 1500 ], [ 'scrub', 1300 ], [ 'bare', 3200 ] ].map( ( [ ground, tree ] ) => [ ground, { tree, mix: [ [ 'cactus', 0.66 ], [ 'olive', 0.34 ] ] } ] ) ) } : {} ),
+		...( lat < 34.8 && lon > - 115 && lon < - 109.3 ? { ground: { yard: 0xb4a780, green: 0x93a065, meadow: 0xa8936a, scrub: 0x9a875f, forest: 0x7a7350, dry: 1 }, wild: Object.fromEntries( [ [ 'meadow', 1500 ], [ 'scrub', 1300 ], [ 'bare', 3200 ] ].map( ( [ ground, tree ] ) => [ ground, { tree, sparse: true, mix: [ [ 'cactus', 0.66 ], [ 'olive', 0.34 ] ] } ] ) ) } : {} ),
 	};
 	if ( name === 'Dry subtropics' ) {
 
