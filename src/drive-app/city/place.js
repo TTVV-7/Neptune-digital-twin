@@ -79,7 +79,7 @@ const SEA_BED = - 3;
 const PAINT = [ [ /golden gate/i, 0xc0362c ], [ /lions gate/i, 0x4f7f62 ], [ /tsing ma|akashi|storeb|humber|great belt/i, 0xc8c9c4 ], [ /25 de abril|ponte 25/i, 0xb2362a ], [ /bay bridge|verrazz|george washington|brooklyn|manhattan/i, 0x8f9a9e ] ];
 // How high (m) the best-known bridges' roadways are over the water at their highest (from the clearance they
 // keep for ships); any other's is worked out from its length (decks.js).
-const RISES = [ [ /golden gate/i, 67 ], [ /lions gate/i, 61 ], [ /ironworkers/i, 48 ], [ /granville (street )?bridge/i, 29 ], [ /burrard (street )?bridge/i, 29 ], [ /verrazz/i, 69 ], [ /george washington bridge/i, 65 ], [ /sydney harbour bridge/i, 52 ], [ /brooklyn bridge/i, 41 ], [ /manhattan bridge/i, 41 ], [ /tower bridge/i, 9 ], [ /zakim/i, 13 ], [ /crescent city connection/i, 46 ], [ /galata k[oö]pr/i, 7 ], [ /(atat[uü]rk|unkapan[ıi]) k[oö]pr/i, 8 ], [ /hali[cç] (metro )?k[oö]pr/i, 13 ], [ /temmuz|bo[gğ]azi[cç]i k[oö]pr/i, 64 ], [ /fatih sultan mehmet k/i, 64 ], [ /k[oö]hlbrand/i, 53 ], [ /vasco da gama/i, 30 ], [ /forth road bridge/i, 44 ], [ /queensferry crossing/i, 48 ], [ /humber bridge/i, 30 ] ];
+const RISES = [ [ /golden gate/i, 67 ], [ /lions gate/i, 61 ], [ /ironworkers/i, 48 ], [ /granville (street )?bridge/i, 29 ], [ /burrard (street )?bridge/i, 29 ], [ /verrazz/i, 69 ], [ /george washington bridge/i, 65 ], [ /sydney harbour bridge/i, 52 ], [ /brooklyn bridge/i, 41 ], [ /manhattan bridge/i, 41 ], [ /tower bridge/i, 9 ], [ /zakim/i, 13 ], [ /crescent city connection/i, 46 ], [ /erasmus ?(brug|bridge)/i, 13 ], [ /willems ?(brug|bridge)/i, 11.5 ], [ /galata k[oö]pr/i, 7 ], [ /(atat[uü]rk|unkapan[ıi]) k[oö]pr/i, 8 ], [ /hali[cç] (metro )?k[oö]pr/i, 13 ], [ /temmuz|bo[gğ]azi[cç]i k[oö]pr/i, 64 ], [ /fatih sultan mehmet k/i, 64 ], [ /k[oö]hlbrand/i, 53 ], [ /vasco da gama/i, 30 ], [ /forth road bridge/i, 44 ], [ /queensferry crossing/i, 48 ], [ /humber bridge/i, 30 ] ];
 // Whether a piece of the map's ground is paved, however few buildings stand on it: a square, a fairground, New York's round its shops and works.
 export const isPaved = ( p, region ) => p.class === 'theme_park' || p.class === 'plaza' || p.subtype === 'pedestrian' || /^(nyc|boroughs)$/.test( region ) && /^(commercial|retail|industrial)$/.test( p.class ) || region === 'vancouver' && p.class === 'industrial';
 // Whether it's a works' or a port's: gravel, coal and rails, bare from space whatever the climate.
@@ -1925,9 +1925,11 @@ export async function buildPlace( { lat, lon, half: asked, name = 'Somewhere', f
 	const moved = new Float32Array( heights.length );
 	for ( let i = 0; i < heights.length; i ++ ) moved[ i ] = before[ i ] - heights[ i ];
 	if ( part_?.bank ) embank( part_.bank );
+	const laid = part_?.beach ? layBeaches( part_.beach ) : null;
 	for ( const icon of landmarks ) if ( icon.flat && ( icon.level !== undefined || icons.includes( icon ) ) ) level( icon );
 	for ( const park of parks ) if ( park.lines.some( ( { line } ) => line.terrace ) ) for ( let i = 0; i < heights.length; i ++ ) if ( kinds[ i ] !== SEA ) heights[ i ] = banked( park, i % columns * spacing - half, half - Math.floor( i / columns ) * spacing, heights[ i ] );
 	for ( const icon of icons ) if ( icon.lift ) lift( icon );
+	for ( const icon of icons ) if ( icon.sink ) lift( icon, icon.sink, true );
 	if ( airfield && ! part_?.canals ) levelAirfield();
 	for ( const icon of landmarks ) if ( icon.isle ) for ( let i = 0; i < heights.length; i ++ ) {
 
@@ -1977,20 +1979,7 @@ export async function buildPlace( { lat, lon, half: asked, name = 'Somewhere', f
 
 		// (A city at sea level is flat: its streets are all as high as its walls.)
 		if ( part_.canals ) { for ( let i = 0; i < heights.length; i ++ ) if ( kinds[ i ] !== SEA ) heights[ i ] = bank; return; }
-		const n = heights.length, far = new Float32Array( n ).fill( 1e5 ), a = spacing, b = spacing * 1.414;
-		for ( let i = 0; i < n; i ++ ) if ( kinds[ i ] === SEA ) far[ i ] = 0;
-		const from = ( i, j, d ) => { if ( far[ j ] + d < far[ i ] ) far[ i ] = far[ j ] + d; };
-		for ( const way of [ 1, - 1 ] ) for ( let q = 0; q < n; q ++ ) {
-
-			const i = way > 0 ? q : n - 1 - q, r = ( i / columns ) | 0, c = i - r * columns, up = r - way, back = c - way;
-			if ( back >= 0 && back < columns ) from( i, i - way, a );
-			if ( up < 0 || up >= rows ) continue;
-			from( i, i - way * columns, a );
-			if ( c > 0 ) from( i, up * columns + c - 1, b );
-			if ( c < columns - 1 ) from( i, up * columns + c + 1, b );
-
-		}
-
+		const n = heights.length, far = awayFrom( i => kinds[ i ] === SEA );
 		const ease = ( lo, hi, v ) => { const t = Math.max( 0, Math.min( 1, ( v - lo ) / ( hi - lo ) ) ); return t * t * ( 3 - 2 * t ); };
 		for ( let i = 0; i < n; i ++ ) {
 
@@ -2004,6 +1993,54 @@ export async function buildPlace( { lat, lon, half: asked, name = 'Somewhere', f
 			if ( part_.strand && kinds[ i ] === SAND ) heights[ i ] = Math.min( heights[ i ], 1.4 + 0.33 * Math.max( 0, far[ i ] - spacing ) );
 
 		}
+
+	}
+
+	// How far (m) each spot of the ground is from the nearest one that is so.
+	function awayFrom( is ) {
+
+		const n = heights.length, far = new Float32Array( n ).fill( 1e5 ), a = spacing, b = spacing * 1.414;
+		for ( let i = 0; i < n; i ++ ) if ( is( i ) ) far[ i ] = 0;
+		const from = ( i, j, d ) => { if ( far[ j ] + d < far[ i ] ) far[ i ] = far[ j ] + d; };
+		for ( const way of [ 1, - 1 ] ) for ( let q = 0; q < n; q ++ ) {
+
+			const i = way > 0 ? q : n - 1 - q, r = ( i / columns ) | 0, c = i - r * columns, up = r - way, back = c - way;
+			if ( back >= 0 && back < columns ) from( i, i - way, a );
+			if ( up < 0 || up >= rows ) continue;
+			from( i, i - way * columns, a );
+			if ( c > 0 ) from( i, up * columns + c - 1, b );
+			if ( c < columns - 1 ) from( i, up * columns + c + 1, b );
+
+		}
+		return far;
+
+	}
+
+	// Beaches under a steep town (regions.js's `beach`: how steep they are): the height map, with a spot every 30 m, has the hill run down
+	// over them into the sea. They lie low along it, and the first houses behind a long one stand little higher; two streets back the hill is
+	// itself again, and right behind a small cove, whose road may cross on a bridge. Gives how far each spot was let down.
+	function layBeaches( steep ) {
+
+		const sea = awayFrom( i => kinds[ i ] === SEA ), was = heights.slice(), whole = new Int32Array( heights.length ), isSand = i => kinds[ i ] === SAND && sea[ i ] < 120;
+		for ( let s = 0; s < heights.length; s ++ ) if ( isSand( s ) && ! whole[ s ] ) {
+
+			const part = [ s ];
+			whole[ s ] = 1;
+			for ( const i of part ) for ( const [ dc, dr ] of [ [ 1, 0 ], [ - 1, 0 ], [ 0, 1 ], [ 0, - 1 ] ] ) {
+
+				const c = i % columns + dc, r = Math.floor( i / columns ) + dr, j = r * columns + c;
+				if ( c >= 0 && r >= 0 && c < columns && r < rows && isSand( j ) && ! whole[ j ] ) { whole[ j ] = 1; part.push( j ); }
+
+			}
+
+			for ( const i of part ) whole[ i ] = part.length;
+
+		}
+
+		const long = awayFrom( i => whole[ i ] * spacing * spacing >= 3500 ), any = awayFrom( i => whole[ i ] > 0 );
+		const behind = ( d, near, rise ) => 3.5 + 0.22 * Math.min( d, near ) + rise * Math.max( 0, Math.min( d, 45 ) - near ) + Math.max( rise, 1.6 ) * Math.max( 0, d - 45 );
+		for ( let i = 0; i < heights.length; i ++ ) if ( kinds[ i ] !== SEA ) heights[ i ] = Math.min( heights[ i ], ! any[ i ] ? 1 + steep * sea[ i ] : Math.min( behind( long[ i ], 30, 0.75 ), behind( any[ i ], 8, 3 ) ) );
+		return was.map( ( h, i ) => h - heights[ i ] );
 
 	}
 
@@ -2037,14 +2074,15 @@ export async function buildPlace( { lat, lon, half: asked, name = 'Somewhere', f
 	// of their lower parts (the height map takes a cathedral's roof for a hill, and slopes the square up to it).
 	// A hill the height map has worn down, put back by a landmark that stands on it (icon-places.js's `lift`). Its height is over the
 	// water there, or with `asl` over the sea (a town with no water stands on its own lowest spot, wherever its square happens to end).
-	function lift( icon ) {
+	// (down: the other way about, for a shore road at the foot of a cliff that the height map has smeared over it: icon-places.js's `sink`.)
+	function lift( icon, spots = icon.lift, down = false ) {
 
-		for ( const [ x, z, near, far, over ] of icon.lift ) for ( let i = 0; i < heights.length; i ++ ) {
+		for ( const [ x, z, near, far, over ] of spots ) for ( let i = 0; i < heights.length; i ++ ) {
 
 			if ( kinds[ i ] === SEA ) continue;
 			const high = over - ( icon.asl ? moved[ i ] : 0 );
 			const [ u, v ] = ownAxes( icon, - half + ( i % columns ) * spacing - icon.e, half - Math.floor( i / columns ) * spacing - icon.n ), off = Math.hypot( u - x, v - z );
-			if ( off > far || heights[ i ] > high ) continue;
+			if ( off > far || ( down ? heights[ i ] < high : heights[ i ] > high ) ) continue;
 			const t = Math.max( 0, ( off - near ) / ( far - near ) );
 			heights[ i ] += ( high - heights[ i ] ) * ( 1 - t * t * ( 3 - 2 * t ) );
 
@@ -2262,7 +2300,7 @@ export async function buildPlace( { lat, lon, half: asked, name = 'Somewhere', f
 
 			// (Flat: embank().)
 			if ( part_?.canals ) return part_.bank;
-			if ( ! within( x, y ) ) return elevation.at( ...unproject( x, y ) ) - moved[ cell( x, y ) ];
+			if ( ! within( x, y ) ) return elevation.at( ...unproject( x, y ) ) - moved[ cell( x, y ) ] - ( laid?.[ cell( x, y ) ] ?? 0 );
 			const c = Math.min( Math.max( ( x + half ) / spacing, 0 ), columns - 1.001 ), r = Math.min( Math.max( ( half - y ) / spacing, 0 ), rows - 1.001 );
 			const c0 = Math.floor( c ), r0 = Math.floor( r ), fc = c - c0, fr = r - r0, i = r0 * columns + c0;
 			const four = [ i, i + 1, i + columns, i + columns + 1 ], high = four.map( k => heights[ k ] );
@@ -3098,6 +3136,12 @@ export async function buildPlace( { lat, lon, half: asked, name = 'Somewhere', f
 				if ( slope > 1.05 ) kinds[ i ] = ROCK;
 				// (A dry coast's park on a hillside is brush, not lawn: Griffith Park. `hills` in regions.js: how steep.)
 				else if ( kinds[ i ] === GREEN && slope > ( part_?.hills ?? 9 ) ) kinds[ i ] = SCRUB;
+
+			// (Between the houses of a town up a cliff, ground too steep to stand on is brush and rock, not paving. `crag` in regions.js: how steep.)
+			} else if ( part_?.crag && kinds[ i ] === LAND && r > 0 && c > 0 && r < rows - 1 && c < columns - 1 && clear( x, y ) > 4 ) {
+
+				const slope = Math.hypot( heights[ i + 1 ] - heights[ i - 1 ], heights[ i + columns ] - heights[ i - columns ] ) / ( 2 * spacing );
+				if ( slope > part_.crag ) kinds[ i ] = slope > 1.05 ? ROCK : SCRUB;
 
 			}
 			// Above the snow line: snow, in patches over its lowest 200 m; a forest there is a snowy one,

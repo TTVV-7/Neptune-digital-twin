@@ -2,6 +2,7 @@ import { BufferAttribute, BufferGeometry, Color, Mesh, MeshStandardMaterial, Sha
 import { AIR_COLOUR, CLOSED } from './haze.js';
 import * as SPACE from './land-cover.js';
 import { PEAKS, peaked } from './peaks.js';
+import { NEWEST } from '../fetch-again.js';
 
 // The country round a city: the real mountains, hills and shores (scripts/make-far.py, the
 // Copernicus DEM every 150 m) out to 30 km, so the skyline past the streets is the real one (for
@@ -15,7 +16,7 @@ export async function loadFar( cityFile ) {
 	try {
 
 		const base = cityFile.replace( /\.json$/, '' );
-		const [ meta, bin ] = await Promise.all( [ fetch( `${ base }.far.json` ), fetch( `${ base }.far.bin` ) ] );
+		const [ meta, bin ] = await Promise.all( [ fetch( `${ base }.far.json`, NEWEST ), fetch( `${ base }.far.bin`, NEWEST ) ] );
 		if ( ! meta.ok || ! bin.ok ) return null;
 		return { ...( await meta.json() ), heights: new Int16Array( await bin.arrayBuffer() ) };
 

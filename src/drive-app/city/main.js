@@ -138,6 +138,7 @@ import { PIPES_CREDIT, covers as pipesUnder } from './pipes-data.js';
 import { createWorkshop } from './workshop.js';
 import { createSights } from './sights.js';
 import { createTrips } from './trips.js';
+import { NEWEST } from '../fetch-again.js';
 import { lotTest } from './car-parks.js';
 
 // City Drive (/city/, drive/city/index.html): World Drive's cars in a whole city built from
@@ -1086,7 +1087,7 @@ async function openCity( id, { hold = false } = {} ) {
 			if ( spec.place ) return null;
 			try {
 
-				const res = await fetch( spec.file.replace( /\.json$/, `.${ name }.json` ) );
+				const res = await fetch( spec.file.replace( /\.json$/, `.${ name }.json` ), NEWEST );
 				return res.ok ? await res.json() : null;
 
 			} catch {

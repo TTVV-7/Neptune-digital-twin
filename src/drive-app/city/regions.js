@@ -24,6 +24,8 @@
 //   bank, even        a river city's ground: how high (m) it stands over the river, behind walls; how far round (m) its ups and downs are evened out (`smooth`: how many times what's left is smoothed after, 3 if not said)
 //   lows              and how far up from the lowest heights round a spot its own is taken from (0.5, the middle one, otherwise): low where towers stand close and the elevation has their roofs
 //   ramparts          the old town's walls, where the map has them: { high, stone, corbels, roof, quoin } (city-walls.js)
+//   beach             its beaches lie flat along the sea, however steep the town behind (so much up for a metre in)
+//   crag              how steep the ground between its houses may be and still be paved: any steeper is brush and rock
 //   strand, sand      with `bank`: its beaches run down to the water from there; its beaches' colour, where they aren't golden
 //   hills             [ from, to ]: m above the sea between which the ground's left more and more as it came, for hills beside a flat middle
 //   sheen             by style, the names of its tall buildings' glass (walls-names.js's GLASSES)
@@ -642,9 +644,19 @@ for ( const [ name, like, own ] of [
 	// Lucerne: tall plastered fronts with shutters and painted ones among them, brown tiles, stone quays along the lake and the river.
 	[ 'lucerne', 'central', { inTown: true, bank: 2.2, even: 50, lows: 0.3, clearance: 3.5, typical: 16, mid: [ 'shuttered', 'stucco_apartments', 'shuttered', 'wien' ], low: [ 'shuttered', 'stucco_apartments', 'shuttered', 'wien', 'shuttered' ], shop: [ 'wien', 'shuttered', 'stucco_apartments' ],
 		paint: { ...REGIONS.central.paint, shuttered: [ '#efe8d6', '#e9dcc0', '#f2eee2', '#dfcfae', '#e6d3c0' ], wien: [ '#ece4d0', '#dcd3c0', '#e8d6b4', '#f0ebde' ], '*': [ '#efe8d6', '#e4d6b8', '#f1ede2', '#d9cdb8', '#e2c9b0', '#d5d3c6' ] } } ],
-	// Bruges, Ghent and Antwerp's old middle: stepped brick gables, some of them whitewashed, red tiles, canals between.
+	// Bruges and Ghent: stepped brick gables, some of them whitewashed, red tiles, canals between.
 	[ 'flanders', 'northsea', { inTown: true, canals: true, bank: 1.7, even: 60, clearance: 3, hump: 0.9, footway: 1.7, houses: 10, typical: 11, mid: [ 'gracht', 'wien', 'gracht', 'loft' ], low: [ 'gracht', 'gracht', 'gracht', 'wien', 'gracht' ], shop: [ 'gracht', 'gracht', 'gracht', 'wien' ],
 		paint: { ...REGIONS.northsea.paint, gracht: [ '#a2573f', '#8f4a37', '#b06a4c', '#efe8da', '#c39a6c', '#9a5642', '#e6dcc6', '#7f4636', '#b98a62', '#f1ece0', '#a86248' ], wien: [ '#efe8da', '#f1ece0', '#e3d6bb', '#d9cbb0', '#e9dcc4', '#d8c3a0' ] }, accents: [ '#7c2a26', '#2e4a3c', '#8a2f2a', '#1f3f36', '#e6e3da', '#3a4a5a' ], roof: { house: [ 10, 'gabled', 1.05, [ ...CLAY, ...CLAY, ...CLAY_DARK, '#5f6266' ] ], low: [ 9, 'gabled', 1.05, [ ...CLAY, ...CLAY, ...CLAY_DARK, '#5f6266' ] ] } } ],
+	// Antwerp: whitewashed and brown brick with stepped gables round the Grote Markt, tall pale 19th century fronts beyond it, slate over them; the Scheldt between quay walls.
+	[ 'antwerp', 'brussels', { inTown: true, bank: 3.2, even: 60, lows: 0.3, typical: 15, houses: 12.5, mid: [ 'wien', 'haussmann', 'gracht', 'loft', 'wien' ], low: [ 'gracht', 'wien', 'gracht', 'wien', 'haussmann', 'gracht' ], shop: [ 'gracht', 'wien', 'gracht', 'haussmann' ],
+		paint: { ...REGIONS.france.paint, gracht: [ '#efe8da', '#8f4a37', '#e6dcc6', '#a2573f', '#f1ece0', '#cfc2a8', '#7f4636', '#efe8da', '#b98a62', '#9a5642' ], wien: [ '#efe8da', '#e6dcc6', '#f3efe4', '#dcd3c0', '#d5c9b0', '#e9dcc4' ] }, accents: [ '#2e4a3c', '#7c2a26', '#1f3f36', '#e6e3da', '#5a4632', '#3a4a5a' ] } ],
+	// Rotterdam: bombed flat in 1940 and built new: brick flats and shops, concrete and glass, towers by the river; old gabled houses only in Delfshaven; the Maas and its harbours between quay walls.
+	[ 'rotterdam', 'northsea', { inTown: true, bank: 3.4, even: 60, lows: 0.3, clearance: 7, typical: 16, houses: 10, towers: [ 'glass_fins', 'glass_blue', 'slabs', 'tower_white', 'glass_banded', 'balcony_tower' ], offices: [ 'glass_fins', 'glass_banded', 'glass_blue', 'concrete_office' ], mid: [ 'brick_brown', 'glass_banded', 'slabs', 'loft', 'brick_red', 'concrete_office', 'deco' ], low: [ 'brick_brown', 'loft', 'brick_red', 'gracht', 'brick_brown', 'wien' ], shop: [ 'loft', 'brick_brown', 'glass_banded', 'brick_red' ],
+		paint: { ...REGIONS.northsea.paint, brick_brown: [ '#8a6a54', '#7a5a48', '#9a7a60', '#6a4c3e', '#a58a6c' ], brick_red: [ '#9a5642', '#8a4a38', '#a8644c' ], loft: [ '#8f5a46', '#c8bca4', '#7a4a3a', '#b9ab92', '#9a6a52' ], slabs: [ '#d9d6cd', '#c9b79a', '#b98a6c', '#e3e0d8' ] }, gables: { gracht: [ 7, 1.1, true ] } } ],
+	// The Amalfi coast: houses piled up a cliff in white, cream, yellow, pink and red plaster, terrace over terrace, flat roofs and a few of clay, over beaches of dark pebbles.
+	[ 'amalfi', 'italy', { inTown: true, terraces: true, beach: 0.05, crag: 0.42, sand: 0x8d8474, typical: 9.5, houses: 7.5, mid: [ 'roma', 'stucco_apartments', 'shuttered', 'pale' ], low: [ 'shuttered', 'pale', 'shuttered', 'roma', 'stucco_apartments', 'shuttered', 'pale' ], shop: [ 'shuttered', 'roma', 'stucco_apartments' ], house: [ 'shuttered', 'stucco_apartments', 'pale' ],
+		paint: { ...REGIONS.italy.paint, stucco_apartments: [ '#f3eee2', '#ecc983', '#e6a98c', '#f1ece0', '#e6b56a', '#d98f72', '#f4efe4', '#e8cf9c', '#c9705a' ], shuttered: [ '#f2ecdf', '#e6bd74', '#dd9576', '#f3eee4', '#c05a43', '#ebcf94', '#e6b094', '#e3a45c' ], pale: [ '#f5f2ea', '#f1ebde', '#f4efe4', '#efe3c8' ], roma: [ '#e6b45f', '#d98a6a', '#efd6a0', '#bf5742', '#f0e4cc', '#e9b99c' ] },
+		accents: [ '#4f6f58', '#5f7f68', '#6f5a44', '#3f6f86', '#7a6248', '#f1ece0' ], roof: { house: [ 3, 'hipped', 0.38, [ ...CLAY, ...CLAY_OLD ] ], low: [ 2, 'hipped', 0.38, [ ...CLAY, ...CLAY_OLD ] ], mid: [ 1, 'hipped', 0.36, [ ...CLAY, ...CLAY_OLD ] ] } } ],
 	// Dubrovnik, Split, Kotor: pale stone from the ground to the eaves, green shutters, old clay over it.
 	[ 'dalmatia', 'med', { houses: 10.5, low: [ 'shuttered', 'shuttered', 'roma', 'shuttered' ], shop: [ 'shuttered', 'roma' ], house: [ 'shuttered' ], also: [ 'roma_trim' ], accents: [ '#3f5f48', '#4a6a52', '#5a6a4a', '#6b5a44', '#4f6b60' ],
 		paint: { ...REGIONS.med.paint, shuttered: [ '#e6dcc6', '#ddd0b5', '#e9e0cc', '#d6c8ac', '#e3d3b4', '#efe7d6' ], roma: [ '#e3d6bb', '#d9caab', '#e9dfc9' ], stucco_apartments: [ '#efe7d6', '#e6d9bd', '#e9cfa6', '#f0ebe0' ] } } ],
@@ -676,6 +688,20 @@ for ( const [ name, like, own ] of [
 	[ 'rothenburg', 'strasbourg', { ramparts: { high: 5.2, stone: 0xb7a98d, roof: 0x9a5038, quoin: 0xcdbf9f }, bank: undefined, even: undefined, typical: 12.5, houses: 11.5, attics: true, gables: { fachwerk: [ 10, 1.35, true ], shuttered: [ 10, 1.35, true ] }, house: [ 'shuttered', 'fachwerk', 'shuttered' ], low: [ 'fachwerk', 'shuttered', 'shuttered', 'fachwerk', 'shuttered' ], shop: [ 'fachwerk', 'shuttered', 'shuttered' ], mid: [ 'shuttered', 'fachwerk', 'stucco_apartments' ],
 		roof: { house: [ 10, 'gabled', 1.3, [ '#94503a', '#8a4a36', '#a35c42', '#7c4434' ] ], low: [ 10, 'gabled', 1.35, [ '#94503a', '#8a4a36', '#a35c42', '#7c4434', '#a86448' ] ], mid: [ 9, 'gabled', 1.2, [ '#8a4a36', '#94503a' ] ] },
 		paint: { ...REGIONS.central.paint, fachwerk: [ '#f4efe4', '#f1e4c4', '#ecd08c', '#e9b98a', '#dca48a', '#f6f2ea', '#e4d3a4' ], shuttered: [ '#f0e6cf', '#ecd6a0', '#e6b996', '#dca08c', '#c9d2c4', '#e8c884', '#f3eee2', '#b9c6cf', '#e9c9a6' ] } } ],
+	// Colmar: timbered houses in every colour, their gables to the street and to the canal.
+	// Hallstatt: bright plaster and dark boards under grey shingles, packed between the lake and the rock.
+	[ 'hallstatt', 'alps', { bank: 1.2, even: 30, typical: 9, houses: 9, house: [ 'chalet', 'shuttered', 'chalet', 'house_stucco' ], low: [ 'chalet', 'shuttered', 'chalet', 'shuttered' ], shop: [ 'chalet', 'shuttered' ], mid: [ 'chalet', 'shuttered' ], eaves: 1.2,
+		paint: { '*': [ '#e3b04e', '#f1ede2', '#dca35f', '#e2b3a0', '#d5e2d2', '#efe2c0', '#c9d8dc', '#f3efe6', '#e0bd7a' ] }, accents: [ '#5a3a26', '#6b4128', '#2f5a42', '#4a3a2e', '#7a3a2a' ],
+		roof: { house: [ 12, 'gabled', 0.75, [ '#57504a', '#4b4540', '#66625e', '#5f5750', '#73777a' ] ], low: [ 12, 'gabled', 0.75, [ '#57504a', '#4b4540', '#66625e', '#5f5750', '#73777a' ] ], mid: [ 9, 'gabled', 0.7, [ '#57504a', '#4b4540', '#66625e' ] ] } } ],
+	// Lyon: tall plain houses of five and six floors in cream, ochre and rose, rows of high windows, low roofs of round red tiles; quays along two rivers.
+	// Marseille: cream and ochre fronts with louvred shutters, tall stone blocks of the 1860s along the two great streets, all under pale tiles; white rock behind. ( Its blocks round the Old Port were built again in honey stone after the war. )
+	[ 'marseille', 'riviera', { bank: 2, even: 55, lows: 0.5, clearance: 6, typical: 17, houses: 11, low: [ 'shuttered', 'stucco_apartments', 'shuttered', 'roma_grand', 'shuttered', 'haussmann' ], mid: [ 'haussmann', 'shuttered', 'stucco_apartments', 'tower_white', 'roma_grand' ], shop: [ 'shuttered', 'stucco_apartments', 'haussmann' ], house: [ 'shuttered', 'stucco_apartments', 'roma' ],
+		paint: { ...REGIONS.riviera.paint, shuttered: [ '#efe1c5', '#ecd3a4', '#e8c79a', '#f2e8d4', '#e6bd97', '#eedcc0', '#dfb18c', '#f0e2b8', '#e9cdb0' ], stucco_apartments: [ '#f1e6d1', '#eadbbd', '#e8cfa9', '#efe0c8', '#e4c4a4' ], roma_grand: [ '#ecdcbc', '#e6cba2', '#f0e5d0' ], haussmann: [ '#e8dabb', '#e2d1ac', '#ece2cc', '#dccaa4' ], tower_white: [ '#f2ece0', '#eaddc6', '#e4d3b5' ] } } ],
+	[ 'lyon', 'riviera', { bank: 5, even: 60, lows: 0.6, clearance: 5.5, typical: 18, houses: 14, terraces: false, low: [ 'shuttered', 'stucco_apartments', 'roma_grand', 'shuttered', 'haussmann', 'shuttered' ], mid: [ 'haussmann', 'shuttered', 'stucco_apartments', 'roma_grand', 'haussmann' ], shop: [ 'shuttered', 'stucco_apartments', 'haussmann' ], house: [ 'shuttered', 'stucco_apartments' ], brick: [ 'shuttered' ],
+		paint: { ...REGIONS.riviera.paint, shuttered: [ '#ecdcb9', '#e3bd8f', '#d99f7e', '#f0e4cb', '#e6c9a0', '#d8ab8c', '#e9d3ae', '#cf9674', '#efe0c4' ], stucco_apartments: [ '#efe3cb', '#e4cba4', '#ddb294', '#ead9b8', '#e8c79c' ], roma_grand: [ '#eadabb', '#e1bf95', '#d9a784', '#eee2ca' ], haussmann: [ '#e6dac2', '#ddcdaf', '#ebe1cd', '#d9c8a9' ] },
+		accents: [ '#8d9a94', '#a9aca3', '#6f7f7a', '#7b6a58', '#8a9aa3', '#a88a6c', '#5f6f6a' ] } ],
+	[ 'colmar', 'rothenburg', { ramparts: undefined, canals: true, bank: 2.2, even: 40, typical: 12, houses: 11, house: [ 'fachwerk', 'shuttered', 'fachwerk' ], low: [ 'fachwerk', 'fachwerk', 'shuttered', 'fachwerk', 'shuttered' ], shop: [ 'fachwerk', 'fachwerk', 'shuttered' ], mid: [ 'fachwerk', 'shuttered', 'wien' ],
+		paint: { ...REGIONS.central.paint, fachwerk: [ '#f1c55a', '#e8a94a', '#7fb0a8', '#e39a84', '#f3e6c4', '#6f9dba', '#d9775c', '#f4d98c', '#b9cf9c', '#efe4d2', '#e9b878', '#cf8f8f' ], shuttered: [ '#f0d08a', '#e7b48a', '#e9a694', '#c9d8cf', '#f3e8d0', '#9fbfc9', '#efc46e', '#d98f78' ], wien: [ '#efe0c0', '#e6c594', '#dcae94', '#e9d8ae' ] } } ],
 	[ 'siena', 'italy', { ramparts: { high: 8, stone: 0xa86a50 }, even: 60, typical: 15, low: [ 'roma', 'roma_grand', 'roma', 'roma', 'roma_grand' ], mid: [ 'roma_grand', 'roma', 'roma_grand' ], brick: [ 'roma', 'roma_grand' ], shop: [ 'roma', 'roma_grand' ], accents: [ '#4f6048', '#5a4638', '#59694f', '#4c5f50', '#6b5040' ],
 		paint: { ...REGIONS.italy.paint, roma: [ '#b9795a', '#b06a4c', '#cfa577', '#bd8060', '#d3ae7e', '#a9674a', '#c48a68' ], roma_grand: [ '#b67656', '#c99a72', '#ab6c4e', '#cda67c' ], stucco_apartments: [ '#d2a878', '#c08a62' ], brick_red: [ '#a4674a', '#ab6f50', '#98593f', '#b07a5a' ] } } ],
 	// Turin: straight streets of tall plain palaces in cream, grey rose and a mild ochre, grey-green shutters and iron balconies, quay walls along the Po.
@@ -695,6 +721,10 @@ for ( const [ name, like, own ] of [
 	[ 'zurich', 'central', { inTown: true, bank: 1.8, even: 50, lows: 0.3, clearance: 3.5, typical: 17, houses: 11, eaves: 1.0, low: [ 'shuttered', 'shuttered', 'stucco_apartments', 'shuttered', 'wien' ], mid: [ 'wien', 'shuttered', 'stucco_apartments', 'haussmann', 'slabs' ], shop: [ 'shuttered', 'wien', 'shuttered' ], stone: [ 'haussmann', 'wien' ],
 		roof: { house: [ 9, 'gabled', 1.1, [ '#6e4a3a', '#7a5241', '#614335', '#845a47' ] ], low: [ 9, 'skirt', 1.1, [ '#6e4a3a', '#7a5241', '#614335', '#845a47', '#74503f' ] ], mid: [ 7, 'skirt', 0.9, [ '#6e4a3a', '#614335', ...SLATE ] ] },
 		paint: { ...REGIONS.central.paint, shuttered: [ '#efe9da', '#f3f0e6', '#d6d9d2', '#e3cfc0', '#cdd5d8', '#e8dcc0', '#e9e4d6', '#d8c3b4' ], wien: [ '#e6dfcd', '#d8d0bd', '#ece6d8', '#d3cdbf', '#dcc9b4' ], '*': [ '#efe9da', '#e6dcc6', '#f1ede2', '#d5d3c6', '#e2cdbc', '#cfd5d3' ] } } ],
+	// Geneva: grey-green and cream fronts six storeys high with grey shutters in the old town on its hill, white and cream hotels with slate mansards along the lake, quays of pale stone.
+	[ 'geneva', 'central', { inTown: true, bank: 2, even: 60, lows: 0.3, clearance: 3.5, typical: 20, houses: 15, eaves: 0.8, low: [ 'shuttered', 'haussmann', 'shuttered', 'wien', 'shuttered', 'shuttered' ], mid: [ 'haussmann', 'wien', 'shuttered', 'haussmann', 'stucco_apartments', 'slabs' ], shop: [ 'shuttered', 'haussmann', 'wien', 'shuttered' ], stone: [ 'haussmann', 'wien' ],
+		roof: { house: [ 9, 'gabled', 1.0, [ '#6e4a3a', '#7a5241', '#614335', '#74503f' ] ], low: [ 9, 'skirt', 1.0, [ '#6e4a3a', '#7a5241', '#614335', ...SLATE ] ], mid: [ 7, 'skirt', 0.9, [ ...SLATE, '#614335' ] ] },
+		paint: { ...REGIONS.france.paint, shuttered: [ '#d8d3c0', '#e6e0d0', '#cfcbb9', '#e3d5bb', '#efeade', '#c9c6b4', '#dccdb2' ], haussmann: [ '#e6dfcf', '#ddd5c3', '#efeade', '#d3ccba' ], wien: [ '#e9e2d1', '#dad3c1', '#f0ebdf', '#d5cbb6' ], '*': [ '#e6e0d0', '#ddd5c3', '#efeade', '#d3ccba', '#e3d5bb' ] }, accents: [ '#6c7a78', '#8b9490', '#4d5f58', '#7c3530', '#5b6a72', '#e6e3da' ] } ],
 	// Gdańsk: the tall narrow merchants' houses of a Hanseatic port, a gable each, painted in faded pinks, greens and ochres between bare brick; steep red tiles.
 	[ 'gdansk', 'central', { inTown: true, bank: 1.8, even: 60, lows: 0.3, clearance: 3.5, typical: 15, houses: 13, gables: { gracht: [ 6, 1.1, true ] }, low: [ 'gracht', 'gracht', 'gracht', 'brick_red', 'gracht', 'stucco_apartments' ], mid: [ 'gracht', 'gracht', 'wien', 'gracht', 'slabs' ], shop: [ 'gracht', 'gracht', 'wien' ], brick: [ 'brick_red', 'gracht' ],
 		paint: { ...REGIONS.central.paint, gracht: [ '#d9b58c', '#c98f74', '#b9c0a2', '#e6d3ac', '#a9614c', '#cfa6a0', '#9fb0ac', '#dcc07f', '#efe6d2', '#b87a5c', '#c7b9c4', '#8f9f86' ], wien: [ '#e0c79c', '#d3a88c', '#cfd0b8', '#e8dcc2', '#c58f78' ], stucco_apartments: [ '#e0cba4', '#d2b09a', '#c9cdb8', '#e9dfc9' ], brick_red: [ '#9c5140', '#a85b48', '#8f4a3b' ] } } ],
@@ -802,6 +832,7 @@ const CITIES = [
 	[ 'zagreb', [ [ 45.810, 15.975, 9 ] ] ],
 	[ 'bern', [ [ 46.9480, 7.4470, 6 ] ] ],
 	[ 'zurich', [ [ 47.3720, 8.5410, 7 ] ] ],
+	[ 'geneva', [ [ 46.2040, 6.1500, 6 ] ] ],
 	[ 'gdansk', [ [ 54.3520, 18.6500, 7 ] ] ],
 	[ 'turin', [ [ 45.070, 7.690, 9 ] ] ],
 	[ 'siena', [ [ 43.3185, 11.331, 4 ] ] ],
@@ -814,11 +845,14 @@ const CITIES = [
 	[ 'tallinn', [ [ 59.4375, 24.745, 5 ] ] ],
 	[ 'riga', [ [ 56.9500, 24.1100, 8 ] ] ],
 	[ 'strasbourg', [ [ 48.5820, 7.7480, 6 ] ] ],
+	[ 'colmar', [ [ 48.0765, 7.3580, 4 ] ] ], [ 'hallstatt', [ [ 47.5626, 13.6493, 4 ] ] ], [ 'lyon', [ [ 45.7600, 4.8350, 9 ] ] ], [ 'marseille', [ [ 43.2960, 5.3850, 9 ] ] ],
 	[ 'frankfurt', [ [ 50.1120, 8.6720, 8 ] ] ],
 	[ 'helsinki', [ [ 60.172, 24.94, 8 ] ] ],
 	[ 'oslo', [ [ 59.915, 10.745, 8 ] ] ],
 	[ 'reykjavik', [ [ 64.14, - 21.92, 9 ] ] ],
-	[ 'flanders', [ [ 51.2085, 3.226, 2.4 ], [ 51.0535, 3.7225, 2 ], [ 51.2205, 4.4, 1 ] ] ],
+	[ 'flanders', [ [ 51.2085, 3.226, 2.4 ], [ 51.0535, 3.7225, 2 ] ] ],
+	[ 'antwerp', [ [ 51.2140, 4.4100, 5 ] ] ],
+	[ 'rotterdam', [ [ 51.9150, 4.4800, 7 ] ] ], [ 'amalfi', [ [ 40.6300, 14.5600, 13 ] ] ],
 	[ 'dalmatia', [ [ 42.65, 18.095, 7 ], [ 43.508, 16.44, 6 ], [ 42.425, 18.77, 4 ], [ 44.115, 15.225, 4 ] ] ],
 	[ 'cyclades', [ [ 36.41, 25.42, 14 ], [ 37.445, 25.37, 12 ], [ 37.05, 25.4, 24 ], [ 36.72, 25.3, 14 ] ] ],
 	[ 'moscow', [ [ 55.752, 37.62, 14 ] ] ],
@@ -1064,7 +1098,7 @@ export function pullIn( ring, by ) {
 }
 
 // Europe's own, whose cars and roofs aren't America's (models.js, traffic.js, rooftops.js).
-const EUROPE = /^(paris|france|london|britain|northsea|central|alps|nordic|east|med|rome|aegean|iberia|italy|milan|turkey|riviera|amsterdam|prague|budapest|vienna|berlin|florence|venice|cologne|munich|hamburg|brussels|copenhagen|stockholm|edinburgh|dublin|krakow|warsaw|porto|seville|pisa|verona|bologna|naples|dresden|tallinn|riga|strasbourg|siena|turin|bucharest|sofia|zagreb|bern|zurich|gdansk|york|bath|carcassonne|avignon|rothenburg|valletta|mostar|granada|frankfurt|helsinki|oslo|reykjavik|valencia|oxford|liverpool|salzburg|lucerne|flanders|dalmatia|cyclades|moscow|petersburg)$/;
+const EUROPE = /^(paris|france|london|britain|northsea|central|alps|nordic|east|med|rome|aegean|iberia|italy|milan|turkey|riviera|amsterdam|prague|budapest|vienna|berlin|florence|venice|cologne|munich|hamburg|brussels|copenhagen|stockholm|edinburgh|dublin|krakow|warsaw|porto|seville|pisa|verona|bologna|naples|dresden|tallinn|riga|strasbourg|colmar|hallstatt|lyon|marseille|siena|turin|bucharest|sofia|zagreb|bern|zurich|geneva|rotterdam|amalfi|gdansk|york|bath|carcassonne|avignon|rothenburg|valletta|mostar|granada|frankfurt|helsinki|oslo|reykjavik|valencia|oxford|liverpool|salzburg|lucerne|flanders|antwerp|dalmatia|cyclades|moscow|petersburg)$/;
 // Where nobody drives: no traffic, nothing parked, no meters or bollards.
 export const carless = region => !! REGIONS[ region ]?.carless;
 /** One of India's: the country's own look, or one of its cities'. */

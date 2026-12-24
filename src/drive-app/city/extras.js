@@ -6,6 +6,7 @@ import { mergeGeometries } from 'three/examples/jsm/utils/BufferGeometryUtils.js
 import { convexHull } from './build.js';
 import { taken } from './lists.js';
 import { carsIn } from './car-parks.js';
+import { NEWEST } from '../fetch-again.js';
 
 // City Drive's parking and piers (scripts/make-extras.py, <city>.extras.json, from OpenStreetMap):
 // - surface car parks: asphalt marked out in stalls and aisles along the lot's longest side, with
@@ -35,7 +36,7 @@ export async function loadExtras( cityFile ) {
 
 	try {
 
-		const res = await fetch( cityFile.replace( /\.json$/, '.extras.json' ) );
+		const res = await fetch( cityFile.replace( /\.json$/, '.extras.json' ), NEWEST );
 		if ( ! res.ok || ! /json/.test( res.headers.get( 'content-type' ) ?? 'json' ) ) return null;
 		return await res.json();
 

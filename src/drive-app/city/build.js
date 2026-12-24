@@ -11,7 +11,7 @@ import { AMERICAS_SIGNS } from './americas-signs.js';
 import { ASIA_SIGNS } from './asia-signs.js';
 import { cairoSigns, chinaSigns, thaiSigns } from './east-signs.js';
 import { SOUTHEAST_SIGNS } from './southeast-signs.js';
-import { fetchAgain } from '../fetch-again.js';
+import { NEWEST, fetchAgain } from '../fetch-again.js';
 import { NIGHT } from './lighting.js';
 import { asian, pullIn, REGIONS, southeastern, TIN } from './regions.js';
 import { BAYS, CORNICES, currentKit, facadeMaterial, FLOORS, HOMES, layoutOf, openKit, PLAIN, ROOFING, roofMaterial, SHEER } from './walls.js';
@@ -380,11 +380,11 @@ function slabbed( material, surface ) {
 // The city's two files: its JSON, and its ground (heights and kinds, see make-city.py).
 export async function loadCity( url ) {
 
-	const res = await fetchAgain( url );
+	const res = await fetchAgain( url, NEWEST );
 	if ( ! res.ok ) throw new Error( `the city answered ${ res.status }` );
 	const city = await res.json();
 	const file = new URL( city.ground.file, new URL( url, location.href ) );
-	const ground = await fetchAgain( file );
+	const ground = await fetchAgain( file, NEWEST );
 	if ( ! ground.ok ) throw new Error( `its ground answered ${ ground.status }` );
 	// The file as it is, or as base64 text where only text can be served (encoding: 'base64').
 	const buffer = city.ground.encoding === 'base64' ? Uint8Array.from( atob( ( await ground.text() ).trim() ), c => c.charCodeAt( 0 ) ).buffer : await ground.arrayBuffer();
@@ -656,7 +656,7 @@ function buildGround( ground, city = null, look = null, close = null ) {
 	}
 
 	const index = [];
-	const shore = shoreline( ground, columns * rows, i => ( { r: colour[ i * 3 ], g: colour[ i * 3 + 1 ], b: colour[ i * 3 + 2 ] } ) );
+	const shore = shoreline( ground, columns * rows, i => ( { r: colour[ i * 3 ], g: colour[ i * 3 + 1 ], b: colour[ i * 3 + 2 ] } ), look?.ground?.sand );
 	for ( let r = 0; r < rows - 1; r ++ ) for ( let c = 0; c < columns - 1; c ++ ) {
 
 		const a = r * columns + c, b = a + 1, d = a + columns, e = d + 1;
