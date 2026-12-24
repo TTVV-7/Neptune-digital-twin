@@ -71,6 +71,14 @@ export const ICONS = [
 	'bank-of-china', 'ifc2', 'icc', 'central-plaza', 'hk-convention-centre', 'the-center', 'jardine-house', 'hopewell-centre', 'lippo-centre', 'hsbc-building', 'old-supreme-court', 'hk-wheel', 'tst-clock-tower', 'hk-cultural-centre', 'hk-space-museum', 'peak-tower',
 	'marina-bay-sands', 'artscience-museum', 'merlion', 'esplanade', 'singapore-flyer', 'supertree-grove', 'flower-dome', 'cloud-forest', 'fullerton-hotel', 'sg-national-gallery', 'raffles-hotel', 'sultan-mosque', 'buddha-tooth-temple', 'st-andrews-cathedral', 'old-hill-street',
 	'lotte-world-tower', 'n-seoul-tower', '63-building', 'trade-tower', 'gwanghwamun', 'geunjeongjeon', 'sungnyemun', 'heunginjimun', 'ddp', 'seoul-library', 'seoul-city-hall', 'old-seoul-station', 'blue-house', 'jongno-tower', 'myeongdong-cathedral', 'national-assembly', 'king-sejong', 'admiral-yi',
+	// Shanghai's (scripts/blender/shanghai.py).
+	'shanghai-tower', 'swfc', 'jin-mao', 'oriental-pearl', 'bund-dome', 'bund-customs-house', 'bund-green-pyramid', 'yu-garden-bazaar', 'jingan-temple', 'longhua-pagoda', 'xujiahui-cathedral', 'shanghai-museum', 'tomorrow-square', 'great-world', 'exhibition-centre',
+	// Beijing's (scripts/blender/beijing.py).
+	'tiananmen', 'meridian-gate', 'hall-of-supreme-harmony', 'gate-of-divine-might', 'palace-corner-tower', 'palace-side-gate', 'palace-wall', 'palace-wall-short', 'zhengyangmen', 'zhengyangmen-arrow-tower', 'beijing-drum-tower', 'beijing-bell-tower', 'hall-of-prayer', 'white-dagoba', 'great-hall-of-the-people', 'national-museum-of-china', 'mausoleum-of-mao-zedong', 'peoples-heroes-monument', 'beijing-egg', 'cctv-headquarters', 'citic-tower', 'birds-nest', 'water-cube', 'galaxy-soho', 'beijing-railway-station',
+	// Bangkok's (scripts/blender/bangkok.py).
+	'wat-arun', 'chakri-maha-prasat', 'wat-phra-kaew', 'loha-prasat', 'phra-sumen-fort', 'giant-swing', 'golden-mount', 'marble-temple', 'wat-suthat', 'golden-buddha-temple', 'ananta-samakhom', 'democracy-monument', 'victory-monument', 'hua-lamphong-station', 'bangkok-chinatown-gate', 'mahanakhon', 'baiyoke-tower', 'state-tower',
+	// Cairo's (scripts/blender/cairo.py).
+	'cairo-tower', 'egyptian-museum', 'mogamma', 'abdeen-palace', 'ramses-station', 'maspero', 'cairo-foreign-ministry', 'baron-palace', 'mosque-of-muhammad-ali', 'mosque-of-sultan-hassan', 'al-rifai-mosque', 'al-azhar-mosque', 'al-hussein-mosque', 'mosque-of-ibn-tulun', 'al-hakim-mosque', 'bab-zuweila', 'mosque-of-al-nasir-muhammad', 'mosque-of-al-muayyad',
 ];
 const loading = {};
 
