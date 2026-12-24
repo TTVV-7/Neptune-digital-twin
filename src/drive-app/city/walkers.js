@@ -124,7 +124,8 @@ vec3 bottoms( float pick ) {
 }
 `;
 
-export function crowdPaint( { bones, map } ) {
+/** dark: how dark it is ( { value: 0 to 1 } ), for people who stand under lamps of their own, a lit rink's. */
+export function crowdPaint( { bones, map }, dark = null ) {
 
 	const material = new MeshLambertMaterial( { map } );
 	const dress = shader => {
@@ -146,10 +147,13 @@ export function crowdPaint( { bones, map } ) {
 		vec3 dyed = worn.x > 0.98 ? dye( worn.y * 7.13 ) : bottoms( worn.y * 3.71 );
 		diffuseColor.rgb = mix( diffuseColor.rgb * 1.35, dyed * ( 0.36 + ( light + least ) * 4.5 ), cloth );
 	}` );
+		if ( ! dark ) return;
+		shader.uniforms.cityDark = dark;
+		shader.fragmentShader = 'uniform float cityDark;\n' + shader.fragmentShader.replace( '#include <emissivemap_fragment>', '#include <emissivemap_fragment>\n\ttotalEmissiveRadiance += diffuseColor.rgb * vec3( 1.0, 0.95, 0.86 ) * ( 0.34 + 0.2 * worn.x ) * cityDark;' );
 
 	};
 
-	material.customProgramCacheKey = () => 'crowd-dyed';
+	material.customProgramCacheKey = () => dark ? 'crowd-dyed-lit' : 'crowd-dyed';
 	const depth = new MeshDepthMaterial( { depthPacking: RGBADepthPacking } );
 	depth.onBeforeCompile = dress;
 	depth.customProgramCacheKey = () => 'crowd-depth';

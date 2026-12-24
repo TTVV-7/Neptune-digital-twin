@@ -1,5 +1,6 @@
 import { BufferGeometry, DynamicDrawUsage, Group, InstancedBufferAttribute, InstancedMesh, Matrix4, Quaternion, Sphere, Vector3 } from 'three';
 import { upNow } from './icon-places.js';
+import { NIGHT } from './lighting.js';
 import { runs } from './turning.js';
 import { FRAMES, crowdPaint, loadCrowd } from './walkers.js';
 
@@ -60,7 +61,7 @@ export function skatersOn( [ x0, z0, a, b, high, count ], { east, north, heading
 
 	const make = crowd => {
 
-		const { material } = paint ??= crowdPaint( crowd );
+		const { material } = paint ??= crowdPaint( crowd, NIGHT );
 		for ( let kind = 0; kind < Math.min( KINDS, crowd.kinds.length ); kind ++ ) {
 
 			const total = folk.filter( who => who.id % KINDS === kind ).length, from = crowd.kinds[ ( kind * 2 + count ) % crowd.kinds.length ];

@@ -346,7 +346,7 @@ def rockefeller_rink():
     # The rink at Rockefeller Center with gilded Prometheus over it, ringed with the flags of the world. +x is east, down the
     # Channel Gardens toward Fifth Avenue. (The real one lies a floor below the street: here it's level with it.)
     k = Kit()
-    stone, ice, gold, wet, foam = mat("granite", 0xA99F92, 0.85), mat("ny_ice", 0xDDE9EE, 0.12), gilt(), water(), spray()
+    stone, ice, gold, wet, foam = mat("granite", 0xA99F92, 0.85), mat("ny_ice_beam_w", 0xDDE9EE, 0.12), gilt(), water(), spray()
     glassy, pole, red = mat("ny_rail", 0x9FB9C0, 0.15, 0.2), mat("ny_pole", 0xD9D9D4, 0.35, 0.6), mat("granite_red", 0x8E5A4A, 0.7)
     g = GROUND
     w, l = 9.2, 18.4        # half its width east and west, half its length
