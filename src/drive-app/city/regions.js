@@ -588,6 +588,10 @@ export function elevatedAt( lat, lon ) {
 
 }
 
+// Whether that's a city of its own, not a country's or the world's part.
+// (France's streets do for Brussels too.)
+export const ownCity = region => region === 'boroughs' || CITIES.some( ( [ name ] ) => name === region ) && ! BOXES.some( ( [ name ] ) => name === region );
+
 // The part of the world a spot's in (a name in REGIONS).
 export function regionAt( lat, lon ) {
 
