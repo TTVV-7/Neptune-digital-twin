@@ -17,6 +17,7 @@ import { AMERICAN_PLACES } from './icon-places-america.js';
 // and everything beside it is the model's (place.js's layAcross).
 // way: the footpath over such a bridge is a road this wide (m), since you'd want to drive it.
 // yard: the box (as `clear` is), or how far round it, of paved ground that's its own: no lawn, trees or street things there.
+// season: [ from, to ], the weeks it's up, each a month and a day (1125: November 25th), over New Year's when `to` is the earlier.
 // bare: a box of ground left as it is, but with no trees or street things on it: under a model whose mapped outline isn't its own.
 // pits: boxes [ x0, z0, x1, z1, how deep (m) ] of ground let open for what its model has below the street.
 // isle: { ring: [ x, z ... ], high, hills: [ [ x, z, how far round, how much higher (m) ] ] }: ground of its own standing `high` m out of the water,
@@ -45,6 +46,7 @@ export const ICON_PLACES = [
 	{ id: 'the-met', lat: 40.779104, lon: - 73.962662, far: 170, reach: 60, heading: 118.9, size: [ 30, 305 ], clear: [ 0, 0, 0, 0 ], yard: [ - 1, - 153, 23, 153 ], stand: [ 36, - 62, 0, 6 ], flat: true },
 	{ id: 'columbus-circle', lat: 40.76807, lon: - 73.981901, far: 110, reach: 24, heading: 209, size: [ 46, 46 ], clear: [ - 8, - 8, 8, 8 ], yard: 30, flat: true },
 	{ id: 'rockefeller-rink', lat: 40.758653, lon: - 73.978451, far: 60, reach: 20, heading: 119, size: [ 30, 48 ], clear: [ 0, 0, 0, 0 ], yard: [ - 16, - 24, 14, 24 ], flat: true },
+	{ id: 'rockefeller-tree', lat: 40.758653, lon: - 73.978451, far: 160, reach: 56, heading: 119, size: [ 80, 14 ], clear: [ 0, 0, 0, 0 ], yard: [ - 25, - 7, - 12, 7 ], bare: [ 14, - 6, 54, 6 ], stand: [ 80, 0, - 18, 0 ], open: 9, season: [ 1125, 110 ] },
 	{ id: 'atlas', lat: 40.758944, lon: - 73.977181, far: 60, reach: 8, heading: 119, size: [ 7, 7 ], clear: [ 0, 0, 0, 0 ], yard: [ - 4, - 15, 15, 15 ] },
 	{ id: 'charging-bull', lat: 40.705563, lon: - 74.013444, far: 40, reach: 5, heading: 14, size: [ 4.9, 2.4 ], clear: [ 0, 0, 0, 0 ], yard: [ - 5, - 4, 5, 4 ] },
 	{ id: 'pulitzer-fountain', lat: 40.764088, lon: - 73.973576, far: 70, reach: 15, heading: 29, size: [ 25, 23 ], clear: [ - 6, - 6, 6, 6 ], yard: [ - 14, - 14, 14, 14 ] },
@@ -841,6 +843,15 @@ export function yardOf( icon, e, n ) {
 
 }
 
+// Whether a landmark is up at this time of year.
+export function upNow( { season }, now = new Date() ) {
+
+	if ( ! season ) return true;
+	const day = ( now.getMonth() + 1 ) * 100 + now.getDate(), [ from, to ] = season;
+	return from <= to ? day >= from && day <= to : day >= from || day <= to;
+
+}
+
 // Whether a spot is in one of a city's landmarks' yards (or where it's `bare`).
 export function inYard( landmarks, east, north ) {
 
@@ -932,7 +943,7 @@ export function iconsIn( city ) {
 	for ( const icon of ICON_PLACES ) {
 
 		const e = ( icon.lon - lon0 ) * Math.PI / 180 * 6371008.8 * cos, n = ( icon.lat - lat0 ) * Math.PI / 180 * 6371008.8;
-		if ( had.has( icon.id ) || icon.kit || Math.abs( e ) > w / 2 - icon.reach || Math.abs( n ) > h / 2 - icon.reach ) continue;
+		if ( had.has( icon.id ) || icon.kit || ! upNow( icon ) || Math.abs( e ) > w / 2 - icon.reach || Math.abs( n ) > h / 2 - icon.reach ) continue;
 		landmarks.push( { id: icon.id, ...( icon.as ? { as: icon.as } : {} ), code: true, at: [ + e.toFixed( 1 ), + n.toFixed( 1 ) ], heading: icon.heading, size: icon.size ?? [ icon.reach * 2, icon.reach * 2 ], summit: icon.summit, ...( icon.deck ? { deck: true } : {} ) } );
 		city.buildings.forEach( ( [ ring ], index ) => {
 

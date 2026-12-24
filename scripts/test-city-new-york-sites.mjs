@@ -3,16 +3,25 @@
 import assert from 'node:assert/strict';
 import { existsSync, readFileSync, statSync } from 'node:fs';
 import test from 'node:test';
-import { ICON_PLACES, inPit, inYard, isleHeight, ownAxes, partOf, standOf } from '../src/drive-app/city/icon-places.js';
+import { ICON_PLACES, inPit, inYard, isleHeight, ownAxes, partOf, standOf, upNow } from '../src/drive-app/city/icon-places.js';
 import looks from '../src/drive-app/city/looks/new-york.js';
 import { ICONS } from '../src/drive-app/city/landmarks.js';
 import { TREES } from '../src/drive-app/city/street-records.js';
 import { buildTunnels, openingTest } from '../src/drive-app/city/tunnels.js';
 
 const IDS = [ 'yankee-stadium', 'citi-field', 'guggenheim', 'lincoln-center', 'grand-army-arch', 'saint-john', 'low-library', 'grants-tomb', 'natural-history', 'intrepid',
-	'vessel', 'the-shed', 'oculus', 'world-trade-memorial', 'brooklyn-arena', 'brooklyn-museum', 'red-lighthouse', 'chevron-house', 'cloisters', 'haupt-conservatory', 'greenwood-gate', 'castle-clinton', 'grace-church', 'federal-hall', 'grand-central', 'new-york-city-hall', 'ny-public-library', 'st-patricks', 'stock-exchange', 'trinity-church', 'washington-square-arch', 'brooklyn-borough-hall', 'long-island-gantries', 'high-bridge-tower', 'seaport-ships', 'prospect-park-boathouse', 'soldiers-sailors-monument', 'sugar-refinery', 'ellis-island', 'little-island', 'tram-station', 'tram-station-uptown', 'carousel-house', 'flight-center', 'belvedere', 'state-pavilion', 'pavilion-towers', 'tennis-stadium', 'hell-gate' ];
+	'vessel', 'the-shed', 'oculus', 'world-trade-memorial', 'brooklyn-arena', 'brooklyn-museum', 'red-lighthouse', 'chevron-house', 'cloisters', 'haupt-conservatory', 'greenwood-gate', 'castle-clinton', 'grace-church', 'federal-hall', 'rockefeller-tree', 'grand-central', 'new-york-city-hall', 'ny-public-library', 'st-patricks', 'stock-exchange', 'trinity-church', 'washington-square-arch', 'brooklyn-borough-hall', 'long-island-gantries', 'high-bridge-tower', 'seaport-ships', 'prospect-park-boathouse', 'soldiers-sailors-monument', 'sugar-refinery', 'ellis-island', 'little-island', 'tram-station', 'tram-station-uptown', 'carousel-house', 'flight-center', 'belvedere', 'state-pavilion', 'pavilion-towers', 'tennis-stadium', 'hell-gate' ];
 const M = 6371008.8 * Math.PI / 180, from = ( icon, [ lat, lon ] ) => [ ( lon - icon.lon ) * M * Math.cos( icon.lat * Math.PI / 180 ), ( lat - icon.lat ) * M ];
 const placeOf = id => ICON_PLACES.find( icon => icon.id === id );
+
+test( 'the tree at Rockefeller Center stands from late November into January, and not in summer', () => {
+
+	const tree = placeOf( 'rockefeller-tree' ), on = ( month, day ) => upNow( tree, new Date( 2026, month - 1, day ) );
+	assert.ok( on( 11, 25 ) && on( 12, 24 ) && on( 12, 31 ) && on( 1, 1 ) && on( 1, 10 ) );
+	assert.ok( ! on( 11, 24 ) && ! on( 1, 11 ) && ! on( 7, 4 ) );
+	assert.ok( upNow( { season: [ 601, 831 ] }, new Date( 2026, 6, 4 ) ) && ! upNow( { season: [ 601, 831 ] }, new Date( 2026, 8, 1 ) ) && upNow( {} ) );
+
+} );
 
 test( 'each has a model, no bigger than it may be, and nothing else built where it stands', () => {
 
