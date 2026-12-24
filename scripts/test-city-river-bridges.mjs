@@ -68,3 +68,21 @@ test( 'what\'s drawn of it is sound', () => {
 	assert.ok( points.every( ( [ , args ] ) => numbers( args ).every( Number.isFinite ) ), 'a point that is nowhere' );
 
 } );
+
+test( 'one that isn\'t straight is built round its bend', () => {
+
+	// (Prague's Charles Bridge: 6 m to the side in the middle, on the map in four pieces.)
+	const sway = e => 6 * Math.cos( e / 120 * Math.PI / 2 );
+	const pieces = [ - 120, - 60, 0, 60 ].map( e => piece( run( 0, e, e + 60, 10 ).map( ( [ x ] ) => [ x, sway( x ) ] ), { name: 'Karlův most' } ) );
+	const [ span ] = riverSpans( pieces, wet );
+	assert.ok( span?.bend, 'it bends' );
+	const most = Math.max( ...span.bend ), least = Math.min( ...span.bend );
+	assert.ok( most - least > 3 && most - least < 7, `${ least } to ${ most } m` );
+	assert.ok( Math.abs( span.right - span.left - 7 ) < 0.8, `${ span.right - span.left } m wide` );
+	assert.ok( ! riverSpans( [ piece( run( 0, - 120, 120 ) ) ], wet )[ 0 ].bend, 'a straight one doesn\'t' );
+	const points = [], solid = new Proxy( {}, { get: ( o, name ) => ( ...args ) => { points.push( args ); } } );
+	riverWorks( span, solid, 'budapest' );
+	const numbers = v => typeof v === 'number' ? [ v ] : Array.isArray( v ) ? v.flatMap( numbers ) : [];
+	assert.ok( points.length > 100 && points.flatMap( numbers ).every( Number.isFinite ), 'a point that is nowhere' );
+
+} );

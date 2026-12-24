@@ -10,7 +10,8 @@ import { QUIET } from '../src/drive-app/city/kyoto-quiet.js';
 import { planKyoto } from '../src/drive-app/city/kyoto-plan.js';
 import { placeLook } from '../src/drive-app/city/looks.js';
 import { KERBS } from '../src/drive-app/city/new-york-plan.js';
-import { japanese, lookOf, regionAt } from '../src/drive-app/city/regions.js';
+import { japanese, lookOf, REGIONS, regionAt } from '../src/drive-app/city/regions.js';
+import { BAYS, FLOORS } from '../src/drive-app/city/walls.js';
 
 const at = ( lat, lon, reach ) => ICON_PLACES.filter( i => Math.abs( i.lat - lat ) < reach && Math.abs( i.lon - lon ) < reach );
 const CITIES = { osaka: at( 34.67, 135.48, 0.09 ), kyoto: at( 35.0, 135.77, 0.06 ) };
@@ -78,5 +79,13 @@ test( 'no pole stands down the old streets of Kyoto that have none', () => {
 	};
 	assert.equal( poles( a ), 0 );
 	assert.ok( poles( [ a[ 0 ] + 0.02, a[ 1 ] - 0.03 ] ) > 1 );
+
+} );
+
+test( 'every wall with a width and a height of its own is one some region uses (two names run together in a merge are none)', () => {
+
+	const used = JSON.stringify( REGIONS );
+	for ( const name of Object.keys( { ...BAYS, ...FLOORS } ) ) assert.ok( used.includes( `"${ name }"` ), name );
+	assert.ok( BAYS.machiya && FLOORS.machiya );
 
 } );

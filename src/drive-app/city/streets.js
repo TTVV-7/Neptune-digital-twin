@@ -257,7 +257,7 @@ if ( walkTile > 0.86 ) {
 	slab.rgb = mix( slab.rgb, slab.rgb * ( walkTile2 < 0.5 ? vec3( 1.05, 1.01, 0.94 ) : vec3( 0.93, 0.95, 0.98 ) ), 0.8 );
 }
 // (A street laid with its own brick or stone: laid-streets.js.)
-float walkLaid = laidCount > 0 ? laidAt( vWalk ) : 0.0;
+float walkLaid = laidCount > 0 ? abs( laidAt( vWalk ) ) : 0.0;
 if ( walkLaid > 0.5 ) slab.rgb = 1.7 * laidLook( walkLaid, vWalk, min( length( dFdx( vWalk ) ), length( dFdy( vWalk ) ) ) );
 slab.rgb *= 0.9 + 0.12 * walkNoise( vWalk / 1.7 ) - 0.08 * smoothstep( 0.6, 0.9, walkNoise( vWalk / 6.0 + 3.1 ) );
 // Cracks wandering across some stretches, the odd slab replaced (paler, newer concrete), and dark

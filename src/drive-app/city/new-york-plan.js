@@ -10,10 +10,12 @@ import { planKyoto } from './kyoto-plan.js';
 import { planTokyo } from './tokyo-plan.js';
 import { planLondon } from './london-plan.js';
 import { planParis } from './paris-plan.js';
+import { planRome } from './rome-plan.js';
 import { planMiami } from './miami-plan.js';
 import { planIndia } from './india-plan.js';
 import { planAmericas } from './americas-plan.js';
 import { planAsia } from './asia-plan.js';
+import { planEast } from './east-plan.js';
 
 // How far in from the kerb each stands (its middle), m; and how much sidewalk it needs, kerb to wall.
 const OUT = { kiosk: 0.95, stand: 1.6, stop: 1.5, rack: 0.75, citybench: 1.0, basket: 0.75, cart: 1.25, papers: 0.6, mailbox: 0.75, muni: 0.55, bags: 0.75, postbox: 0.75, busflag: 0.6, litter: 0.7, hire: 1.25 };
@@ -28,7 +30,7 @@ export const KERBS = {
 	nyc: { whole: true, sheds: true, subway: [ 'iron', 'steel', 0.22, 'station' ], baskets: 0.92, carts: 0.36, papers: 0.34, mailbox: 0.16, bags: 0.4, muni: 0.6, chimneys: 0.24, signs: true, twin: 12 },
 	boroughs: { whole: true, sheds: true, subway: [ 'iron', 'steel', 0.22, 'station' ], baskets: 0.7, carts: 0.05, papers: 0.14, mailbox: 0.12, bags: 0.18, muni: 0.4, chimneys: 0, signs: true, twin: 13 },
 	// (paris-plan.js's.)
-	paris: { beside: 'paris', plan: planParis, subway: [ 'guimard', 'dervaux', 0.3, 'metro' ], bins: 0.85, columns: 0.3, papers: 0.24, posts: 0.62, out: 0.2, bikes: 0.22, benches: 0.42 },
+	paris: { beside: 'paris', plan: planParis, subway: [ 'guimard', 'dervaux', 0.3, 'metro' ], bins: 0.85, columns: 0.3, papers: 0.24, posts: 0.62, out: 0.2, bikes: 0.22, benches: 0.42, plates: 0.7 },
 	// (tokyo-plan.js's.)
 	tokyo: { beside: 'jp', plan: planTokyo, subway: [ 'chika', 'chika', 0, null ], poles: 0.9, walls: 0.8, banners: 0.13, cycles: 0.17, stops: 0.3, mirrors: 0.24 },
 	osaka: { beside: 'jp', plan: planTokyo, subway: [ 'chika', 'chika', 0, null ], poles: 0.94, walls: 0.55, banners: 0.18, cycles: 0.28, stops: 0.3, mirrors: 0.26 },
@@ -52,6 +54,13 @@ export const KERBS = {
 	dubai: { beside: 'asia', plan: planAsia, corner: [ [ 'dxbstop', 0.12, 12, 1.6, 2.6, 3.4 ] ], along: [ [ [ 'dxbtrough' ], 0.22, 0.8, 1.5, 2.6, 8 ], [ [ 'parasol1', 'parasol2', 'parasol3' ], 0.08, 2.4, 1.5, 4.2, 8 ], [ [ 'vespas1' ], 0.05, 1.05, 1.4, 2, 5, 12 ] ] },
 	// (london-plan.js's. plates: the streets' names, on the walls at so many of the corners.)
 	london: { beside: 'london', plan: planLondon, flags: true, subway: [ 'tubestairs', 'tubestone', 0.3, 'tube' ], bins: 0.62, phones: 0.2, post: 0.2, maps: 0.2, fingers: 0.1, plates: 0.7, posts: 0.3, out: 0.16, stops: 0.42, hire: 0.1, bikes: 0.2, benches: 0.14 },
+	// (rome-plan.js's.)
+	rome: { beside: 'rome', plan: planRome, subway: [ 'dervaux', 'dervaux', 0, 'metro' ], bins: 0.6, papers: 0.3, posts: 0.26, scooters: 0.5, benches: 0.12, plates: 0.8 },
+	// (east-plan.js's: what its two lists mean is there.)
+	shanghai: { beside: 'china', plan: planEast, rail: 0.35, corners: [ [ 'jianbing', 1, 0.14, 1.1, 'lanes' ], [ 'sharebikes', 2, 0.3, 1.2 ], [ 'denglong', 1, 0.05, 0.6, 'lanes' ] ], kerbs: [ [ 'sharebikes', 2, 0.13, 1.15 ], [ 'escooters', 2, 0.1, 1.15 ] ] },
+	beijing: { beside: 'china', plan: planEast, rail: 0.5, corners: [ [ 'jianbing', 1, 0.12, 1.1, 'lanes' ], [ 'sharebikes', 2, 0.32, 1.2 ], [ 'mendun', 1, 0.1, 1.1, 'lanes' ], [ 'denglong', 1, 0.08, 0.6, 'lanes' ] ], kerbs: [ [ 'sharebikes', 2, 0.14, 1.15 ], [ 'escooters', 2, 0.08, 1.15 ], [ 'mendun', 1, 0.03, 1.1, 'lanes' ] ] },
+	bangkok: { beside: 'bangkok', plan: planEast, poles: 0.85, pole: 'saofai', narrow: 13, corners: [ [ 'noodlecart', 1, 0.34, 1.7 ], [ 'fruitcart', 1, 0.2, 1 ], [ 'spirithouse', 1, 0.12, 0.7 ] ], kerbs: [ [ 'bikerow', 2, 0.16, 1.35 ], [ 'noodlecart', 1, 0.07, 1.7, 'shops' ], [ 'fruitcart', 1, 0.05, 1, 'shops' ], [ 'spirithouse', 1, 0.015, 0.7 ] ] },
+	cairo: { beside: 'cairo', plan: planEast, corners: [ [ 'coffeechairs', 1, 0.24, 1.1 ], [ 'breadracks', 1, 0.14, 0.95 ], [ 'canejuice', 1, 0.1, 1 ], [ 'waterjars', 1, 0.08, 0.75 ] ], kerbs: [ [ 'coffeechairs', 1, 0.08, 1.1, 'shops' ], [ 'thela', 3, 0.07, 1.25, 'shops' ], [ 'breadracks', 1, 0.035, 0.95, 'shops' ], [ 'bikerow', 2, 0.07, 1.35 ], [ 'kerbstripes', 1, 0.08, 1.3 ], [ 'waterjars', 1, 0.015, 0.75 ] ] },
 };
 
 /** Whether this part of the world has only these (and so not the plain ones other cities have: streetlife.js, street-things.js, models.js). */
