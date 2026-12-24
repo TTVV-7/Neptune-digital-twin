@@ -11,7 +11,7 @@ import { basinOf } from './basins.js';
 import { boatsAfloat } from './river-boats.js';
 import { riverSpans, spanHeight } from './river-bridges.js';
 import { PARK_BRIDGES, parkSpan, walkLine } from './park-bridges.js';
-import { ICON_PLACES, deckLevel, inPit, inYard, isleGround, isleHeight, ownAxes, partOf, standOf, throughArch, viewOf, yardOf } from './icon-places.js';
+import { ICON_PLACES, deckLevel, inPit, inYard, isleGround, isleHeight, ownAxes, partOf, standOf, throughArch, upNow, viewOf, yardOf } from './icon-places.js';
 import { PMTiles } from 'pmtiles';
 import { VectorTile } from '@mapbox/vector-tile';
 import Pbf from 'pbf';
@@ -650,7 +650,7 @@ export async function buildPlace( { lat, lon, half: asked, name = 'Somewhere', d
 	if ( higher.size ) for ( const [ , , p ] of built.layers.building ) if ( higher.has( p.id ) ) { p.height = higher.get( p.id ); delete p.num_floors; }
 
 	// The famous landmarks here (icon-places.js): icons.js draws them, in place of what's mapped there.
-	const icons = ICON_PLACES.map( icon => { const [ e, n ] = project( icon.lat, icon.lon ); return { ...icon, e, n }; } )
+	const icons = ICON_PLACES.filter( icon => upNow( icon ) ).map( icon => { const [ e, n ] = project( icon.lat, icon.lon ); return { ...icon, e, n }; } )
 	// (Those just past the edge too: a building of theirs can have its middle in here.)
 	const landmarks = icons.filter( icon => Math.max( Math.abs( icon.e ), Math.abs( icon.n ) ) < half + 300 );
 	icons.splice( 0, icons.length, ...icons.filter( icon => inFrame( icon.e, icon.n ) ) );

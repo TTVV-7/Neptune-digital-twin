@@ -131,6 +131,7 @@ import { createPipes } from './pipes.js';
 import { PIPES_CREDIT, covers as pipesUnder } from './pipes-data.js';
 import { createWorkshop } from './workshop.js';
 import { createSights } from './sights.js';
+import { createTrips } from './trips.js';
 
 // City Drive (/city/, drive/city/index.html): World Drive's cars in a whole city built from
 // OpenStreetMap (build.js, scripts/make-city.py) instead of Google's tiles: nothing to pay per
@@ -1943,8 +1944,10 @@ function showChart( dt ) {
 
 	}
 
-	// The sights, and the way to the one being gone to.
-	sights.onMap( g, ( east, north ) => [ ( ( east - chart.west ) * chart.scale - left ) / reach * side, ( ( chart.north - north ) * chart.scale - top ) / reach * side ], side );
+	// The sights, and the way to the one being gone to; and a trip's.
+	const put = ( east, north ) => [ ( ( east - chart.west ) * chart.scale - left ) / reach * side, ( ( chart.north - north ) * chart.scale - top ) / reach * side ];
+	trips.onMap( g, put, side );
+	sights.onMap( g, put, side );
 
 	const cx = ( px - left ) / reach * side, cy = ( py - top ) / reach * side, r = big ? 13 : 15, h = here.heading * Math.PI / 180;
 	g.save(); g.translate( cx, cy ); g.rotate( h );
@@ -2026,7 +2029,8 @@ function goToPick() {
 }
 
 // (reach: how far off a street may be, m. A sight's middle can be a long way into its park.)
-function goTo( { lat, lon, name }, reach = 120 ) {
+// (more: what else its address says, where it's a new place: trips.js's destination.)
+function goTo( { lat, lon, name }, reach = 120, more = {} ) {
 
 	const [ east, north ] = spotOf( lat, lon ), half = city.data.size[ 0 ] / 2;
 	const inside = Math.abs( east ) < half - 5 && Math.abs( north ) < half - 5;
@@ -2040,8 +2044,13 @@ function goTo( { lat, lon, name }, reach = 120 ) {
 
 	}
 
+	buildAt( { lat, lon, name }, more );
+
+}
+function buildAt( { lat, lon, name }, more = {} ) {
+
 	hud.flash?.( 'Building it…' );
-	const query = new URLSearchParams( { place: `${ lat.toFixed( 5 ) },${ lon.toFixed( 5 ) }`, name: name ? name[ 0 ].toUpperCase() + name.slice( 1 ) : 'Somewhere', go: '1', ride: state.vehicle?.id ?? '' } );
+	const query = new URLSearchParams( { place: `${ lat.toFixed( 5 ) },${ lon.toFixed( 5 ) }`, name: name ? name[ 0 ].toUpperCase() + name.slice( 1 ) : 'Somewhere', go: '1', ride: state.vehicle?.id ?? '', ...more } );
 	location.href = `/city/?${ query }`;
 
 }
@@ -2070,20 +2079,21 @@ function toggleChart( open = $( 'bigmap' ).hidden ) {
 	if ( ! game.here() ) open = false;
 	$( 'bigmap' ).hidden = ! open;
 	chart.time = 0;
+	trips.show( false );
 	if ( ! open ) return;
 	world.map?.clear();
 	showPick( null );
 	if ( world.failed || ! city?.data?.origin || new URLSearchParams( location.search ).get( 'worldmap' ) === '0' ) return;
 	const half = city.data.size[ 0 ] / 2;
 	const here = () => ( { ...whereIs( ( game.here() ?? driver ).east, ( game.here() ?? driver ).north ), heading: ( game.here() ?? driver ).heading, area: [ [ - half, - half ], [ half, - half ], [ half, half ], [ - half, half ] ].map( ( [ e, n ] ) => { const at = whereIs( e, n ); return [ at.lon, at.lat ]; } ) } );
-	if ( world.map ) { world.map.show( here() ); return; }
+	if ( world.map ) { world.map.show( here() ); trips.onOpen(); return; }
 	$( 'worldmap' ).hidden = false;
-	world.making ??= import( './worldmap.js' ).then( m => m.createWorldMap( { holder: $( 'worldmap' ), onPick: showPick } ) ).then( made => {
+	world.making ??= import( './worldmap.js' ).then( m => m.createWorldMap( { holder: $( 'worldmap' ), onPick: pick => { if ( ! trips.picking ) return showPick( pick ); world.map.clear(); trips.pick( pick ); } } ) ).then( made => {
 
 		world.map = made;
 		$( 'bigchart' ).hidden = true;
 		showPick( null );
-		if ( ! $( 'bigmap' ).hidden && city ) made.show( here() );
+		if ( ! $( 'bigmap' ).hidden && city ) { made.show( here() ); trips.onOpen(); }
 
 	} ).catch( err => {
 
@@ -2102,11 +2112,13 @@ function toggleChart( open = $( 'bigmap' ).hidden ) {
 $( 'map' ).addEventListener( 'click', () => toggleChart( true ) );
 $( 'mapclose' ).addEventListener( 'click', () => toggleChart( false ) );
 $( 'mapgo' ).addEventListener( 'click', goToPick );
+$( 'maproute' ).addEventListener( 'click', () => { const { pick } = world; world.map?.clear(); showPick( null ); trips.show( true, pick && { ...pick, name: pick.name ? `Spot ${ /^near /.test( pick.name ) ? '' : 'in ' }${ pick.name }` : 'Spot on the map' } ); } );
 $( 'bigmap' ).addEventListener( 'click', e => { if ( e.target === $( 'bigmap' ) ) toggleChart( false ); } );
 $( 'bigchart' ).addEventListener( 'click', e => {
 
 	const box = e.currentTarget.getBoundingClientRect();
 	const east = chart.west + ( e.clientX - box.left ) / box.width * chart.span, north = chart.north - ( e.clientY - box.top ) / box.height * chart.span;
+	if ( trips.picking ) return trips.pick( { ...whereIs( east, north ), name: null } );
 	const street = streetNear( east, north );
 	toggleChart( false );
 	if ( street ) drive( { at: [ street[ 0 ], street[ 1 ] ], heading: street[ 2 ] } );
@@ -2323,7 +2335,7 @@ function showNear() {
 }
 // Your level, coins, name and account, City Drive's leaderboard, the way back to the globe and the
 // goals (you.js): the main game's own, and none of them in the way of driving.
-const you = createYou( { scene, camera, driver, hud, chase, game, ride: () => state, city: () => city, vehicles: () => everyRide, whereIs, streets: () => chart.of === city ? chart.points : null, stats, resume: () => resume(), quiet: () => sights.busy, workshop: () => workshop } );
+const you = createYou( { scene, camera, driver, hud, chase, game, ride: () => state, city: () => city, vehicles: () => everyRide, whereIs, streets: () => chart.of === city ? chart.points : null, stats, resume: () => resume(), quiet: () => sights.busy || trips.on, workshop: () => workshop } );
 you.onRides( refreshRides );
 // Uncover the Earth (uncover.js): the streets you've driven stay lit, on the road, on the small map and
 // in the city from above (U).
@@ -2344,7 +2356,9 @@ const workshop = createWorkshop( {
 	onWall: () => { stats.once( 'city', 'through' ); scoreHit( 'Through a building', 150 ); },
 } );
 // The real places round you, a look at them (I), and the way there (sights.js).
-const sights = createSights( { scene, camera, driver, hud, game, city: () => city, outskirts: () => outskirts, whereIs, spotOf, streetsAt, afloat: () => float.on, goTo, named, resume: () => resume(), stats, later: () => workshop.store.lent } );
+const sights = createSights( { scene, camera, driver, hud, game, city: () => city, outskirts: () => outskirts, whereIs, spotOf, streetsAt, afloat: () => float.on, goTo, named, resume: () => resume(), stats, later: () => workshop.store.lent || trips.on, onGuide: () => trips.stop() } );
+// Directions from one place to another, anywhere (trips.js).
+const trips = createTrips( { scene, camera, driver, hud, game, city: () => city, outskirts: () => outskirts, streets: () => sights.ways, whereIs, spotOf, afloat: () => float.on, goTo, buildAt, map: () => world.map, openMap: open => toggleChart( open ), onStart: () => sights.stop(), stats } );
 you.start().catch( err => console.warn( 'City Drive: no account', err?.message ?? err ) );
 
 const timer = new Timer();
@@ -2458,6 +2472,7 @@ renderer.setAnimationLoop( time => {
 	guard( 'uncover', () => uncover.update( dt ) );
 	guard( 'pipes', () => { if ( city ) pipes.update( dt ); } );
 	guard( 'sights', () => sights.update( dt ) );
+	guard( 'trips', () => trips.update( dt ) );
 	guard( 'edge', () => holdAtEdge() );
 	const here = game.here();
 	guard( 'arrivals', () => arrivals.tick( view.opening || !! window.cityLoad?.active ) );
@@ -2567,7 +2582,7 @@ renderer.setAnimationLoop( time => {
 } );
 
 // For the tests, and poking around from the console.
-window.cityDrive = { guard, submarine, flood, flooding, below, game, gamepad, coach, you, chase, damage, uncover, pipes, sights, workshop, styles, weather, daytime, scene, camera, driver, models, renderer, get city() {
+window.cityDrive = { guard, submarine, flood, flooding, below, game, gamepad, coach, you, chase, damage, uncover, pipes, sights, trips, workshop, styles, weather, daytime, scene, camera, driver, models, renderer, get city() {
 
 	return city;
 

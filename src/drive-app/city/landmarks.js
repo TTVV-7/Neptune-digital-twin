@@ -16,6 +16,7 @@ import { buildCableways } from './cable-cars.js';
 import { buildFair, buildRide } from './fair.js';
 import { dress, lay } from './icon-art.js';
 import { AMERICAN_ICONS } from './icon-places-america.js';
+import { NORTHERN_ICONS } from './icon-places-north.js';
 import { Solid } from './district.js';
 import { goldenGate } from './golden-gate.js';
 import { buildIcon } from './icons.js';
@@ -42,7 +43,7 @@ export const ICONS = [
 	// Vancouver's (scripts/blender/vancouver.py; five more are in landmarks.glb).
 	'bloedel-conservatory', 'burrard-bridge', 'convention-centre', 'dominion-building', 'marine-building', 'planetarium', 'public-library', 'rogers-arena', 'sun-tower', 'vancouver-city-hall', 'vancouver-house',
 	// New York's (scripts/blender/new-york.py).
-	'atlas', 'bethesda-fountain', 'charging-bull', 'chevron-house', 'citi-field', 'cloisters', 'columbus-circle', 'ellis-island', 'george-washington', 'grand-army-arch', 'grants-tomb', 'greenwood-gate', 'guggenheim', 'haupt-conservatory', 'hell-gate', 'intrepid', 'vessel', 'the-shed', 'oculus', 'world-trade-memorial', 'brooklyn-arena', 'brooklyn-museum', 'red-lighthouse', 'seaport-ships', 'tram-station', 'tram-station-uptown', 'carousel-house', 'brooklyn-borough-hall', 'castle-clinton', 'grace-church', 'high-bridge-tower', 'long-island-gantries', 'prospect-park-boathouse', 'soldiers-sailors-monument', 'flight-center', 'belvedere', 'state-pavilion', 'pavilion-towers', 'tennis-stadium', 'little-island', 'lincoln-center', 'low-library', 'natural-history', 'pulitzer-fountain', 'rockefeller-rink', 'saint-john', 'sherman-monument', 'sugar-refinery', 'the-met', 'unisphere', 'washington-square-fountain', 'yankee-stadium',
+	'atlas', 'bethesda-fountain', 'charging-bull', 'chevron-house', 'citi-field', 'cloisters', 'columbus-circle', 'ellis-island', 'george-washington', 'grand-army-arch', 'grants-tomb', 'greenwood-gate', 'guggenheim', 'haupt-conservatory', 'hell-gate', 'intrepid', 'vessel', 'the-shed', 'oculus', 'world-trade-memorial', 'brooklyn-arena', 'brooklyn-museum', 'red-lighthouse', 'seaport-ships', 'tram-station', 'tram-station-uptown', 'carousel-house', 'brooklyn-borough-hall', 'castle-clinton', 'channel-gardens', 'music-hall', 'music-hall-tree', 'flatiron', 'fifth-avenue-clock', 'jefferson-market', 'grace-church', 'federal-hall', 'grand-central', 'new-york-city-hall', 'ny-public-library', 'st-patricks', 'stock-exchange', 'trinity-church', 'washington-square-arch', 'high-bridge-tower', 'long-island-gantries', 'prospect-park-boathouse', 'soldiers-sailors-monument', 'flight-center', 'belvedere', 'state-pavilion', 'pavilion-towers', 'tennis-stadium', 'little-island', 'lincoln-center', 'low-library', 'natural-history', 'pulitzer-fountain', 'rockefeller-rink', 'rockefeller-tree', 'saint-john', 'sherman-monument', 'sugar-refinery', 'the-met', 'unisphere', 'washington-square-fountain', 'yankee-stadium',
 	// San Francisco's (scripts/blender/san-francisco.py).
 	'coit-tower', 'dragon-gate', 'ferry-building', 'grace-cathedral', 'palace-of-fine-arts', 'saints-peter-and-paul', 'salesforce-tower', 'sentinel-building', 'sf-city-hall', 'sutro-tower', 'transamerica-pyramid',
 	// Paris's (scripts/blender/paris.py; the Eiffel Tower is drawn in icons.js).
@@ -70,6 +71,7 @@ export const ICONS = [
 	'albert-hall', 'battersea', 'big-ben', 'bt-tower', 'buckingham-palace', 'cheesegrater', 'gherkin', 'london-eye', 'marble-arch', 'tower-bridge', 'national-gallery', 'nelsons-column', 'parliament', 'royal-exchange', 'shard', 'st-martins', 'st-pauls', 'victoria-memorial', 'walkie-talkie', 'westminster-abbey', 'white-tower',
 	// Washington's, Boston's, Seattle's and New Orleans's.
 	...AMERICAN_ICONS,
+	...NORTHERN_ICONS,
 	// Sydney's (scripts/blender/sydney.py).
 	'opera-house', 'queen-victoria-building', 'st-marys-cathedral', 'sydney-tower', 'sydney-town-hall',
 	// Rome's (scripts/blender/rome.py).

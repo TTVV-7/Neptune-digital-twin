@@ -1,5 +1,6 @@
 import { REGIONS, regionAt } from './regions.js';
 import { AMERICAN_LOOKS } from './looks-america.js';
+import { NORTHERN_LOOKS } from './looks-north.js';
 import { wonderAt, wonderLook } from './wonders.js';
 
 // How a city's region looks: what the generator plants and paints where the map doesn't say. One
@@ -71,7 +72,7 @@ function lookThere( lat, lon, raised, dry ) {
 	};
 	// Mostly bare ground round it (place.js, from the land cover): a desert town, whatever its
 	// latitude. Few trees, and yards of dust and dry grass, not lawn.
-	if ( dry > 0.45 && ! [ 'vegas', 'losangeles' ].includes( regionAt( lat, lon ) ) ) return {
+	if ( dry > 0.45 && ! [ 'vegas', 'losangeles', 'sandiego', 'honolulu' ].includes( regionAt( lat, lon ) ) ) return {
 		name: 'Desert',
 		street: far < 37 ? [ [ 'palm', 0.35 ], [ 'maple', 0.65 ] ] : [ [ 'maple', 1 ] ], park: [ [ 'maple', 0.8 ], [ 'palm', far < 37 ? 0.2 : 0 ], [ 'cedar', far < 37 ? 0 : 0.2 ] ],
 		forest: [ [ 'maple', 0.4 ], [ 'pine', 0.3 ], [ 'cedar', 0.3 ] ],
@@ -79,7 +80,8 @@ function lookThere( lat, lon, raised, dry ) {
 		ground: { yard: 0xb4a780, green: 0x93a065, dry: 1 },
 	};
 	// Washington, Boston, Seattle and New Orleans have their own (looks-america.js).
-	const american = AMERICAN_LOOKS[ regionAt( lat, lon ) ];
+	// So have Montreal, Philadelphia, Honolulu and San Diego (looks-north.js).
+	const american = AMERICAN_LOOKS[ regionAt( lat, lon ) ] ?? NORTHERN_LOOKS[ regionAt( lat, lon ) ];
 	if ( american ) return american;
 	const rainCoast = lat > 42 && lat < 61 && lon > - 140 && lon < - 115;
 	if ( rainCoast ) return { ...LOOKS[ 'pacific-northwest' ], name: 'Rain coast', forests: [] };

@@ -41,9 +41,10 @@ const storageOf = ( where, key ) => ( {
  * @param named ( name ) => void, a place that had only its latitude and longitude for a name has one
  * @param resume () => void, on with the drive
  * @param stats the play stats
+ * @param onGuide () => void: the player's asked to be taken to one
  * @param later () => whether the offer of them waits: a new player's first minute is the ram's (workshop.js)
  */
-export function createSights( { scene, camera, driver, hud, game, city, outskirts, whereIs, spotOf, streetsAt, afloat, goTo, named, resume, stats, later = () => false } ) {
+export function createSights( { scene, camera, driver, hud, game, city, outskirts, whereIs, spotOf, streetsAt, afloat, goTo, named, resume, stats, later = () => false, onGuide = () => {} } ) {
 
 	const $ = id => document.getElementById( id );
 	const view = $( 'sights' ), line = $( 'sight-way' ), card = $( 'sight-card' );
@@ -203,7 +204,7 @@ export function createSights( { scene, camera, driver, hud, game, city, outskirt
 
 		if ( ! ways || known.size > 40 ) {
 
-			ways = createWays( [ { roads: of.data.roads } ] );
+			ways = createWays( [ { roads: of.data.roads, lanes: of.data.lanes, names: namesOf( of.data ) } ] );
 			known = new Set();
 
 		}
@@ -213,7 +214,7 @@ export function createSights( { scene, camera, driver, hud, game, city, outskirt
 			const key = `${ tile.i },${ tile.j }`;
 			if ( known.has( key ) ) continue;
 			known.add( key );
-			ways.add( { roads: tile.roads, dx: tile.dx, dy: tile.dy } );
+			ways.add( { roads: tile.roads, dx: tile.dx, dy: tile.dy, lanes: tile.lanes, names: tile.names } );
 
 		}
 
@@ -240,7 +241,7 @@ export function createSights( { scene, camera, driver, hud, game, city, outskirt
 		guide = { sight, way: null, at: null, gap: 0, squares: 0, wait: 0, off: 0, drawn: 0 };
 		offer = 0;
 		plan( here );
-		if ( ! quietly ) stats.add( 'city', 'sight_go' );
+		if ( ! quietly ) { stats.add( 'city', 'sight_go' ); onGuide(); }
 
 	}
 
@@ -527,6 +528,8 @@ export function createSights( { scene, camera, driver, hud, game, city, outskirt
 
 	return {
 		open, close, look, start, stop,
+		// The streets built now, as a graph (trips.js goes by them too).
+		get ways() { return streets(); },
 		get on() { return looking.on; },
 		get list() { return list; },
 		get state() { return state; },
@@ -615,8 +618,11 @@ export function createSights( { scene, camera, driver, hud, game, city, outskirt
 
 }
 
+// A city's street names: its own signs' where it has them (new-york-kerb.js), or its corners'.
+const namesOf = ( { names, street } ) => names ?? street?.names ?? null;
+
 // The line on the road: a strip along the street with arrow heads down it, clear at both ends.
-function makeTrail() {
+export function makeTrail( colour = '#ff3d81' ) {
 
 	const most = Math.ceil( AHEAD / EVERY ) + 2, places = new Float32Array( most * 6 ), colors = new Float32Array( most * 8 ).fill( 1 ), uvs = new Float32Array( most * 4 ), index = [];
 	for ( let i = 0; i + 1 < most; i ++ ) index.push( i * 2, i * 2 + 1, i * 2 + 2, i * 2 + 1, i * 2 + 3, i * 2 + 2 );
@@ -626,7 +632,7 @@ function makeTrail() {
 	geometry.setAttribute( 'uv', new BufferAttribute( uvs, 2 ) );
 	geometry.setIndex( index );
 	const canvas = Object.assign( document.createElement( 'canvas' ), { width: 64, height: 128 } ), g = canvas.getContext( '2d' );
-	g.fillStyle = '#ff3d81';
+	g.fillStyle = colour;
 	g.fillRect( 0, 0, 64, 128 );
 	g.strokeStyle = '#ffffff';
 	g.lineWidth = 13;
@@ -685,12 +691,12 @@ function makeTrail() {
 }
 
 // Over the sight being gone to: a tall beam, seen over the roofs, and a ring on the ground.
-function makeBeam() {
+export function makeBeam( colour = PINK ) {
 
 	const group = new Group();
 	group.name = 'sight-beam';
 	group.visible = false;
-	const paint = opacity => new MeshBasicMaterial( { color: new Color( PINK ), transparent: true, opacity, depthWrite: false, side: DoubleSide, fog: false } );
+	const paint = opacity => new MeshBasicMaterial( { color: new Color( colour ), transparent: true, opacity, depthWrite: false, side: DoubleSide, fog: false } );
 	group.add( new Mesh( new CylinderGeometry( 3, 3, 700, 16, 1, true ).translate( 0, 350, 0 ), paint( 0.42 ) ), new Mesh( new RingGeometry( 9, 12, 48 ).rotateX( - Math.PI / 2 ).translate( 0, 0.5, 0 ), paint( 0.7 ) ) );
 	return group;
 
