@@ -7924,9 +7924,10 @@ Supporter Pass (or a bonus drive earned or bought with coins, one a day).
   day an address, as before. Everyone starts with their try unused, past players too.
 - **Part of the main game** (src/drive-app/city/you.js, since 2026-12-22): the same level, XP, coins,
   nickname and account as everywhere else show at the top (tap them for the sheet), and rides a level
-  or the pass unlocks can be driven. City Drive has its own leaderboard (`world=city`, city-board.js):
-  a run there is posted as "Vancouver (City Drive)", counts on that board and its place's, and never
-  on the one for all worlds or the Earth, as smashes score far more there. While driving, this week's top three, your own place and the points to
+  or the pass unlocks can be driven. City Drive's runs are on the leaderboard for
+  all worlds with everyone else's (since 2026-12-24; Tom), and on City Drive's own (`world=city`,
+  city-board.js) and their place's, not the Earth's: one there is posted as "Vancouver (City Drive)".
+  [Tasks and landmarks](#the-leaderboard) have boards of their own. While driving, this week's top three of all worlds, your own place and the points to
   the next driver up are at the right (city/top-board.js; all time's while the week has fewer than
   three), a chip with your place on a phone; a press opens the board. **Globe** goes back to the
   globe at the spot you're at. A goal at a time comes up while driving (city/goals.js: smash, jump,
@@ -8304,6 +8305,17 @@ see. There's no sign-up: a nickname is all it takes.
   "Mars, 4.59° S, 137.44° E", else the Earth (a town called "Mars, Pennsylvania" stays on the Earth).
   "Only Furka Pass" puts the world chips away, a place being on one world already. An empty world
   board says "No one's posted on Vesta today yet. Be the first."
+- **Three kinds of board** (since 2026-12-24): **Best runs**, the scores above, and City Drive's
+  **Tasks** (the goals done, `city/goals.js`) and **Landmarks** (the sights reached, `city/sights.js`;
+  each counts once a player, ever, and not one jumped to on the map), today, this week and all time,
+  everywhere or only where you are. They started empty on the day they came. A post
+  says where it puts you this week when that's higher than before. What's done with no nickname, or no
+  connection, is kept in the browser (`world-drive.city-deeds`, `city/deeds.js`) and goes up later.
+  `POST` and `GET /api/deeds` (`worker/drive/deeds.js`, tables `city_deeds` and `city_landmarks`,
+  migration 0039): a visit's token, a post every 10 s, no more than there was time for since the last
+  (`room` in `city-deeds.js`), `DEEDS_PER_VISITOR_DAILY` (1,000) posts a day. To take a cheat's off:
+  `DELETE FROM city_deeds WHERE player_id = 'PLAYER_ID'; DELETE FROM city_landmarks WHERE player_id = 'PLAYER_ID';`.
+  Tested by `npm run test:city-deeds`.
 - **Records from before.** Every record set before the boards by world (2026-12-01) is still on the
   boards, sorted into its world. The database marks them (`legacy`, below) but the board shows no
   tag for it.

@@ -1412,20 +1412,21 @@ describe( 'World Drive leaderboard', () => {
 
 	} );
 
-	test( 'City Drive\'s scores go on its own board and its place\'s, never on the one for anywhere, and only there do its smashes count', async () => {
+	test( 'City Drive\'s scores go on its own board, its place\'s and the one for anywhere, not the Earth\'s, and only there do its smashes count', async () => {
 
 		const smasher = await player( 'Smasher' );
 		const run = { score: 987654320, tricks: '3 × Parked car + Lost the police ★★ + Backflip!', place: 'Vancouver (City Drive)', runSeconds: 9000 };
 		const later = { after: 9000 * SECOND };
 		const posted = await score( smasher, run, later );
 		assert.equal( posted.status, 200, posted.text );
-		// Where it stands is on City Drive's board.
+		// Where it stands is on the board for anywhere.
 		assert.deepEqual( [ posted.json.rank, posted.json.isNewBest, posted.json.today.rank ], [ 1, true, 1 ] );
 		const time = NOON + 3 * HOUR;
 		assert.deepEqual( await names( { period: 'all', world: 'city' }, time ), [ 'Smasher 987654320' ] );
 		assert.deepEqual( await names( { period: 'today', place: 'vancouver (city drive)' }, time ), [ 'Smasher 987654320' ] );
 		assert.equal( ( await board( { period: 'all', world: 'city' }, time ) ).json.rows[ 0 ].world, 'city' );
-		for ( const query of [ {}, { world: 'earth' } ] ) assert.ok( ! ( await names( { period: 'all', ...query }, time ) ).some( row => row.startsWith( 'Smasher' ) ) );
+		assert.equal( ( await names( { period: 'all' }, time ) )[ 0 ], 'Smasher 987654320' );
+		assert.ok( ! ( await names( { period: 'all', world: 'earth' }, time ) ).some( row => row.startsWith( 'Smasher' ) ) );
 		// A smash isn't a trick anywhere else, nor are words the game wouldn't write one in City Drive.
 		assert.equal( ( await score( smasher, { ...run, score: 500, place: 'Furka Pass' }, { after: 9020 * SECOND } ) ).status, 400 );
 		assert.equal( ( await score( smasher, { ...run, score: 500, tricks: 'Visit example' }, { after: 9040 * SECOND } ) ).status, 400 );
