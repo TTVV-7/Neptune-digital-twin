@@ -588,7 +588,7 @@ const GIVEN_UP = new Error( 'no longer wanted' );
 
 // The workers. Each tile always goes to the same one, which keeps what it has read of it; each is
 // given one thing to do at a time, the most wanted of what's asked of it.
-class Crew {
+export class Crew {
 
 	constructor( size ) {
 

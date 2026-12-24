@@ -608,7 +608,7 @@ export function createCoach( { driver, card, walking, police, onRoad } ) {
 
 	// On a touch screen, the first place under the chips at the top that's clear of the buttons and
 	// readouts, whatever their layout: in the middle if there's room, else off to a side.
-	const TAKEN = '#chips button, #you, #side button, #map, #damage, #wanted, #steer-stick, .dhud-touch button, .dhud-cluster, .dhud-tricks b';
+	const TAKEN = '#chips button, #you, #side button, #map, #damage, #wanted, #flood-card, #steer-stick, .dhud-touch button, .dhud-cluster, .dhud-tricks b';
 	const MARGIN = 6;
 	function place() {
 
