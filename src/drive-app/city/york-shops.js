@@ -1,6 +1,7 @@
 import { BufferAttribute, BufferGeometry, Group, Mesh, Sphere, Vector3 } from 'three';
 import { roadGrid } from './build.js';
 import { buildingTest } from './district.js';
+import { onBare } from './icon-places.js';
 import { regionOf } from './shop-fronts.js';
 import { FRONT_RULES, bigRoads, yorkFronts } from './york-fronts.js';
 import { CLOCK, glassMaterial, signMaterial, solidMaterial } from './york-materials.js';
@@ -267,7 +268,8 @@ export function* yorkShops( shops, footprints, at, { place, small = SMALL, bits 
 	const off = new URLSearchParams( location.search ).get( 'shops' ) === '0';
 	const roads = place.roads.filter( road => road[ 2 ] !== 'path' && road[ 1 ] >= 5.5 );
 	// ( What's before a wall down at the street: not the floors that jut out over it. )
-	const built = buildingTest( footprints.filter( f => ! f.raised || f.low - f.foot < 3 ) );
+	// ( And where a landmark's own front stands, there's no shop. )
+	const walls = buildingTest( footprints.filter( f => ! f.raised || f.low - f.foot < 3 ) ), built = place.landmarks?.some( l => l.bare ) ? ( e, n ) => walls( e, n ) || onBare( place.landmarks, e, n ) : walls;
 	yield;
 	const street = roadGrid( { roads } ), main = roadGrid( { roads: bigRoads( roads ) } );
 	yield;

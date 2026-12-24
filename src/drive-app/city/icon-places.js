@@ -18,7 +18,8 @@ import { AMERICAN_PLACES } from './icon-places-america.js';
 // way: the footpath over such a bridge is a road this wide (m), since you'd want to drive it.
 // yard: the box (as `clear` is), or how far round it, of paved ground that's its own: no lawn, trees or street things there.
 // season: [ from, to ], the weeks it's up, each a month and a day (1125: November 25th), over New Year's when `to` is the earlier.
-// bare: a box of ground left as it is, but with no trees or street things on it: under a model whose mapped outline isn't its own.
+// bare: a box of ground left as it is, but with no trees, street things or shopfronts on it: under a model whose mapped outline isn't its own,
+// or that's the front of a mapped building.
 // pits: boxes [ x0, z0, x1, z1, how deep (m) ] of ground let open for what its model has below the street.
 // isle: { ring: [ x, z ... ], high, hills: [ [ x, z, how far round, how much higher (m) ] ] }: ground of its own standing `high` m out of the water,
 // for an island the open map has only as a pier (isleHeight below; scripts/blender/ has the same sum).
@@ -46,7 +47,7 @@ export const ICON_PLACES = [
 	{ id: 'the-met', lat: 40.779104, lon: - 73.962662, far: 170, reach: 60, heading: 118.9, size: [ 30, 305 ], clear: [ 0, 0, 0, 0 ], yard: [ - 1, - 153, 23, 153 ], stand: [ 36, - 62, 0, 6 ], flat: true },
 	{ id: 'columbus-circle', lat: 40.76807, lon: - 73.981901, far: 110, reach: 24, heading: 209, size: [ 46, 46 ], clear: [ - 8, - 8, 8, 8 ], yard: 30, flat: true },
 	{ id: 'rockefeller-rink', lat: 40.758653, lon: - 73.978451, far: 60, reach: 20, heading: 119, size: [ 30, 48 ], clear: [ 0, 0, 0, 0 ], yard: [ - 16, - 24, 14, 24 ], flat: true },
-	{ id: 'rockefeller-tree', lat: 40.758653, lon: - 73.978451, far: 160, reach: 56, heading: 119, size: [ 80, 14 ], clear: [ 0, 0, 0, 0 ], yard: [ - 25, - 7, - 12, 7 ], stand: [ 82, 5.6, - 18, 3.2 ], open: 9, season: [ 1125, 110 ] },
+	{ id: 'rockefeller-tree', lat: 40.758653, lon: - 73.978451, far: 160, reach: 56, heading: 119, size: [ 80, 14 ], clear: [ 0, 0, 0, 0 ], yard: [ - 25, - 7, - 12, 7 ], stand: [ 84, 0, - 18, 0 ], open: 9, season: [ 1125, 110 ] },
 	{ id: 'channel-gardens', lat: 40.758653, lon: - 73.978451, far: 90, reach: 76, heading: 119, size: [ 56, 6 ], clear: [ 0, 0, 0, 0 ], yard: [ 16, - 8, 82, 8 ] },
 	{ id: 'atlas', lat: 40.758944, lon: - 73.977181, far: 60, reach: 8, heading: 119, size: [ 7, 7 ], clear: [ 0, 0, 0, 0 ], yard: [ - 4, - 15, 15, 15 ] },
 	{ id: 'charging-bull', lat: 40.705563, lon: - 74.013444, far: 40, reach: 5, heading: 14, size: [ 4.9, 2.4 ], clear: [ 0, 0, 0, 0 ], yard: [ - 5, - 4, 5, 4 ] },
@@ -81,7 +82,7 @@ export const ICON_PLACES = [
 	{ id: 'federal-hall', lat: 40.707328, lon: - 74.010247, far: 90, reach: 30, heading: 36.4, size: [ 64, 30 ], clear: [ - 20, - 10, 20, 10 ], yard: [ - 36, - 15, - 28, 15 ], flat: [ - 35, - 15, 29, 15 ], stand: [ - 83, - 6, - 28, 0 ], open: 14 },
 	{ id: 'washington-square-arch', lat: 40.731235, lon: - 73.997104, far: 100, reach: 14, heading: 32.7, size: [ 11, 22 ], clear: [ - 5, - 5, 5, 5 ], yard: [ - 34, - 20, 22, 20 ], flat: [ - 8, - 14, 8, 14 ], stand: [ 73, - 8, 0, 0 ], open: 16 },
 	{ id: 'new-york-city-hall', lat: 40.71277, lon: - 74.006006, far: 120, reach: 40, heading: 33.5, size: [ 56, 70 ], clear: [ - 20, - 32, 16, 36 ], yard: [ - 62, - 34, - 14, 38 ], flat: [ - 28, - 33, 16, 37 ], stand: [ - 108, 15, - 14, 0 ], open: 16 },
-	{ id: 'music-hall', lat: 40.760054, lon: - 73.979836, far: 150, reach: 40, heading: 28.9, size: [ 66, 96 ], clear: [ 0, 0, 0, 0 ], stand: [ - 62, - 36, - 26, - 18 ], open: 16 },
+	{ id: 'music-hall', lat: 40.760054, lon: - 73.979836, far: 150, reach: 40, heading: 28.9, size: [ 66, 96 ], clear: [ 0, 0, 0, 0 ], bare: [ - 36, - 24.4, 32, 28 ], stand: [ - 62, - 36, - 26, - 18 ], open: 16 },
 	{ id: 'music-hall-tree', lat: 40.760054, lon: - 73.979836, far: 150, reach: 30, heading: 28.9, size: [ 6, 6 ], clear: [ 0, 0, 0, 0 ], season: [ 1115, 105 ] },
 	{ id: 'flatiron', lat: 40.74093, lon: - 73.989688, far: 190, reach: 60, heading: 6.2, size: [ 68, 30 ], clear: [ - 16, - 13, 40, 10 ], flat: true, stand: [ 118, 14, 20, 0 ], open: 14 },
 	{ id: 'fifth-avenue-clock', lat: 40.742154, lon: - 73.98926, far: 40, reach: 3, heading: 119, size: [ 2, 2 ], clear: [ - 1, - 1, 1, 1 ], bare: [ - 1.5, - 3, 1.5, 3 ] },
@@ -858,12 +859,13 @@ export function upNow( { season }, now = new Date() ) {
 
 }
 
-// Whether a spot is in one of a city's landmarks' yards (or where it's `bare`).
-export function inYard( landmarks, east, north ) {
+// Whether a spot is in one of a city's landmarks' yards (or where it's `bare`), or only whether it's `bare`.
+export const onBare = ( landmarks, east, north ) => inYard( landmarks, east, north, true );
+export function inYard( landmarks, east, north, bareOnly = false ) {
 
-	for ( const { yard, bare, at, heading } of landmarks ?? [] ) if ( yard || bare ) {
+	for ( const { yard: paved, bare, at, heading } of landmarks ?? [] ) if ( bare || ! bareOnly && paved ) {
 
-		const dx = east - at[ 0 ], dy = north - at[ 1 ], a = heading * Math.PI / 180;
+		const yard = bareOnly ? null : paved, dx = east - at[ 0 ], dy = north - at[ 1 ], a = heading * Math.PI / 180;
 		if ( Math.abs( dx ) > 200 || Math.abs( dy ) > 200 ) continue;
 		if ( yard && ! Array.isArray( yard ) && Math.hypot( dx, dy ) < yard ) return true;
 		const x = dx * Math.sin( a ) + dy * Math.cos( a ), z = dx * Math.cos( a ) - dy * Math.sin( a );

@@ -12,6 +12,8 @@ from lib import mat  # noqa: E402
 from mason import TAU, Kit, mix  # noqa: E402
 
 g = GROUND
+# How much higher than the rink's edge the walk is at each of the gardens' six beds, from the rink up to Fifth Avenue.
+RISE = (0.0, 0.1, 0.28, 0.46, 0.6, 0.66)
 
 
 def rockefeller_tree():
@@ -62,11 +64,11 @@ def rockefeller_tree():
     glint = mat("rt_glint", 0xFFF3D8, 0.4, 0, 0xFFEBC0, 1.8)
     for i in range(6):
         for e in (-1, 1):
-            x, z = 20.6 + i * 9.4, e * 1.75
-            P = lambda a, v, d: (x - a, g + 0.45 + v, z + d)  # noqa: E731,B023
-            k.turned(white, [(0.66, g + 0.45), (0.5, g + 0.95), (0.3, g + 1.5), (0.19, g + 1.95), (0.27, g + 2.25), (0.25, g + 2.4), (0.09, g + 2.52), (0.08, g + 2.62)], 12, (x, 0, z), angle=35)
+            x, z, h = 20.6 + i * 9.4, e * 1.75, g + RISE[i]
+            P = lambda a, v, d: (x - a, h + 0.45 + v, z + d)  # noqa: E731,B023
+            k.turned(white, [(0.66, h + 0.45), (0.5, h + 0.95), (0.3, h + 1.5), (0.19, h + 1.95), (0.27, h + 2.25), (0.25, h + 2.4), (0.09, h + 2.52), (0.08, h + 2.62)], 12, (x, 0, z), angle=35)
             for v, r in ((0.02, 0.68), (0.55, 0.47), (1.05, 0.31), (1.5, 0.21)):
-                k.turned(feather, [(r, g + 0.45 + v), (r + 0.04, g + 0.49 + v), (r, g + 0.53 + v)], 12, (x, 0, z), angle=60)
+                k.turned(feather, [(r, h + 0.45 + v), (r + 0.04, h + 0.49 + v), (r, h + 0.53 + v)], 12, (x, 0, z), angle=60)
             k.ball(white, 0.155, P(0.03, 2.31, 0), (1, 1.2, 0.95), 9, 7)
             k.pipe(gold, [P(0.02 + math.cos(TAU * q / 8) * 0.2, 2.56, math.sin(TAU * q / 8) * 0.2) for q in range(9)], 0.018, 3, caps=False)
             for side in (-1, 1):
@@ -98,7 +100,7 @@ def channel_gardens():
     metal, wet, foam = bronze(), water(), spray()
     box = lambda m, x0, z0, x1, z1, h0, h1: k.box(m, (x1 - x0, h1 - h0, z1 - z0), ((x0 + x1) / 2, h0, (z0 + z1) / 2))  # noqa: E731
     for i in range(6):
-        x = 23.7 + i * 9.4
+        x, g = 23.7 + i * 9.4, GROUND + RISE[i]
         x0, x1, w = x - 3.9, x + 3.9, 2.75
         # The kerb round it, a wider coping on top.
         for a, b, c, d in ((x0, -w, x1, -w + 0.35), (x0, w - 0.35, x1, w), (x0, -w + 0.35, x0 + 0.35, w - 0.35), (x1 - 0.35, -w + 0.35, x1, w - 0.35)):
@@ -122,13 +124,20 @@ def channel_gardens():
         # Hedges along the sides, a corner bush at each end, flowers between.
         for e in (-1, 1):
             box(hedge, x0 + 0.42, e * 2.05 - 0.28 if e > 0 else -2.05 - 0.28, x1 - 0.42, e * 2.05 + 0.28 if e > 0 else -2.05 + 0.28, g + 0.3, g + 0.72)
-            for a in (x0 + 0.85, x1 - 0.85):
-                k.ball(leaf, 0.42, (a, g + 0.78, e * 1.35), (1, 0.95, 1), 9, 6)
-        for _ in range(110):
+            k.ball(leaf, 0.42, (x1 - 0.85, g + 0.78, e * 1.35), (1, 0.95, 1), 10, 7)
+            # Low leaves all over the bed between the hedge and the pool, a bumpy mound of them.
+            rows = [[(mix(x0 + 0.45, x1 - 0.45, q / 13), g + 0.36 + (0.1 + dice.uniform(-0.05, 0.05) if 0 < q < 13 and 0 < r < 3 else 0), e * mix(0.98, 1.8, r / 3)) for q in range(14)] for r in range(4)]
+            k.grid(leaf, rows if e < 0 else rows[::-1], angle=20)
+        for a0, a1 in ((x0 + 0.45, p0 - 0.02), (p1 + 0.02, x1 - 0.45)):
+            rows = [[(mix(a0, a1, q / 3), g + 0.36 + (0.1 + dice.uniform(-0.04, 0.05) if 0 < q < 3 else 0), mix(-0.98, 0.98, r / 4)) for q in range(4)] for r in range(5)]
+            k.grid(leaf, rows, angle=20)
+        for _ in range(150):
             a, b = dice.uniform(x0 + 0.5, x1 - 0.5), dice.choice((-1, 1)) * dice.uniform(1.05, 1.75)
-            if abs(a - x) > 2.6 and dice.random() < 0.5:
+            if abs(a - x) > 2.65 and dice.random() < 0.6:
                 b *= dice.random()
-            h, s = g + 0.42 + dice.uniform(0.02, 0.16), dice.uniform(0.08, 0.14)
-            k.add(blooms[(i + dice.randrange(5) // 4) % 3], [(a, h + s, b), (a + s, h, b), (a, h, b + s), (a - s, h, b), (a, h, b - s)], [(0, 2, 1), (0, 3, 2), (0, 4, 3), (0, 1, 4)], 179)
-            k.add(leaf, [(a, h - 0.02, b), (a + 0.16, h - 0.16, b), (a, h - 0.16, b + 0.16), (a - 0.16, h - 0.16, b), (a, h - 0.16, b - 0.16)], [(0, 2, 1), (0, 3, 2), (0, 4, 3), (0, 1, 4)], 179)
+            h, turn = g + 0.47 + dice.uniform(0.0, 0.07), dice.random() * TAU
+            r = dice.uniform(0.1, 0.16)
+            ray = lambda j, q, up: (a + math.cos(turn + TAU * j / 10) * r * q, h + up, b + math.sin(turn + TAU * j / 10) * r * q)  # noqa: E731,B023
+            # (Five petals round a middle, each a little up at its tip.)
+            k.add(blooms[(i + dice.randrange(5) // 4) % 3], [(a, h, b)] + [ray(j, 1 if j % 2 == 0 else 0.42, 0.035 if j % 2 == 0 else 0.01) for j in range(10)], [(0, j % 10 + 1, (j + 9) % 10 + 1) for j in range(10)], 179)
     return k.node("channel-gardens", 2.0, 0.4, 8)
