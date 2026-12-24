@@ -528,7 +528,7 @@ export const ICON_PLACES = [
 	// Nuremberg (models: scripts/blender/europe_nuremberg.py, europe_nuremberg_churches.py): the castle over the town, the square at its foot with Dürer's house, the great market with its fountain, the old houses over the Pegnitz, the two big churches.
 	{ id: 'sinwellturm', lat: 49.457782, lon: 11.076563, far: 3200, reach: 40, heading: 0, size: [ 28, 50 ], clear: [ - 9, - 9, 9, 9 ], also: [ [ 3, - 38, 14, - 21 ] ], summit: 0.5, stand: [ 114, 87, 0, 0 ], open: 14 },
 	{ id: 'kaiserburg-nurnberg', lat: 49.4577, lon: 11.0758, far: 3200, reach: 70, heading: 0, size: [ 54, 72 ], clear: [ - 8, - 68, 54, 4 ], summit: 0.5,
-		lift: [ [ 14, - 4, 16, 27, 34 ], [ 16, - 30, 15, 26, 34 ], [ 34, - 48, 17, 30, 34 ], [ 26, 12, 24, 44, 34 ], [ 17, 28, 18, 38, 34 ], [ 9, 55, 14, 34, 34 ] ], stand: [ 0, 78, 8, - 10 ], open: 8 },
+		lift: [ [ 14, - 4, 16, 27, 34 ], [ 16, - 30, 15, 26, 34 ], [ 34, - 48, 17, 30, 34 ], [ 26, 12, 24, 44, 34 ], [ 17, 28, 18, 38, 34 ], [ 9, 55, 14, 34, 34 ] ], stand: [ 6, 52, 16, - 12 ], open: 8 },
 	{ id: 'kaiserstallung-nurnberg', lat: 49.458258, lon: 11.077817, far: 2800, reach: 55, heading: 65.4, size: [ 74, 40 ], clear: [ - 38, - 32, 37, 12 ], stand: [ - 62, - 106, - 14, - 12 ], open: 16 },
 	{ id: 'duerer-haus', lat: 49.457180, lon: 11.073867, far: 900, reach: 16, heading: 352.4, size: [ 13, 24 ], clear: [ - 7, - 17, 7, 8 ], stand: [ 20, 50, 1, 0 ], open: 8 },
 	{ id: 'tiergaertnertor', lat: 49.457540, lon: 11.074194, far: 2400, reach: 30, heading: 144, size: [ 22, 60 ], clear: [ - 9, - 32, 14, 20 ], stand: [ 88, - 18, 0, 0 ], open: 8 },
