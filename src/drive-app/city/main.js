@@ -22,6 +22,7 @@ import { weatherHero } from './surface.js';
 import { buildDistrict, buildingTest } from './district.js';
 import { roomFor } from './under-roof.js';
 import { buildHarbour } from './harbour.js';
+import { buildFerries } from './ferry-boats.js';
 import { buildTraffic, switchTraffic, trafficOn } from './traffic.js';
 import { buildTrains } from './trains.js';
 import { buildMetro } from './metro.js';
@@ -1325,6 +1326,12 @@ async function openCity( id, { hold = false } = {} ) {
 			built.group.add( built.rooftops.group );
 			built.harbour = buildHarbour( extras, built.heightAt, built.footprints, { skip, nearestRoad: roadIndex( data ), built: buildingTest( built.footprints ), size: data.size } );
 			built.group.add( built.harbour.group );
+			if ( data.ferries?.length ) try {
+
+				built.ferries = buildFerries( data.ferries );
+				built.group.add( built.ferries.group );
+
+			} catch ( error ) { console.warn( 'City Drive: no ferries', error ); }
 
 		}
 
@@ -2370,6 +2377,7 @@ renderer.setAnimationLoop( time => {
 
 	guard( 'flood', () => floods( dt, tide, game.here() ) );
 	guard( 'harbour', () => city?.harbour?.update( camera.position, dt, flood.sea ) );
+	guard( 'ferries', () => city?.ferries?.update( dt, flood.sea ) );
 	guard( 'boat', () => afloat( dt ) );
 	guard( 'submarine', () => submarine.before( { tide: flood.sea } ) );
 	guard( 'map', () => showChart( dt ) );

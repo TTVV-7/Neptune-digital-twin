@@ -3,13 +3,16 @@
 // new-york-bridges.js). Plain JS, tested in node (scripts/test-city-new-york-bridges.mjs).
 //
 // `at`: its first and last tower ( lat, lon ), `top` m over the water; its side spans `side` m long ( [ before, after ] where they
-// differ ); its road `high` m up at the middle and `ends` where the side spans stop; `lead` m more of it before the first.
-// `lanes( way, d, b )`, on those whose ways are laid afresh: for one of the map's ways ( { path, bike, level, side }: which side of
+// differ ); `called`: its name, where the map's ways have several; its road `high` m up at the middle and `ends` where the side spans stop; `lead` m more of it before the first.
+// `lanes( way, d, b )`, on those whose ways are laid afresh: for one of the map's ways ( { path, bike, name, level, side }: which side of
 // the middle it's on ), `d` m along: how far from the middle it runs and how high over the road, or null for one that isn't drawn;
-// `foot`: how far past its ends its anchorages reach; `piers`: its other towers, from the first; `start`: a drive that begins on it does so far past
-// its last tower, in that lane. `wide( way )`: how wide; `lost( way, d, s )`: whether one off its ends isn't drawn either.
+// `foot`: how far past its ends its anchorages reach; `under`: how far below its road its lower floor's underside is; `piers`: its other towers, from the first; `start`: a drive that begins on it does so far past
+// its last tower, in that lane. `wide( way )`: how wide; `lost( way, d, s )`: whether one off its ends isn't drawn either;
+// `dug( way, d )`: whether one off them goes in a tunnel there (which begins or ends at one of its `cuts`), its `floor( d, ground )` so high.
 const ease = t => { t = Math.min( 1, Math.max( 0, t ) ); return t * t * ( 3 - 2 * t ); };
 const sign = v => v < 0 ? - 1 : 1;
+// (A two-floored bridge's upper road, by its name: near its ends the map has either at any level.)
+const upper = ( name, level ) => /upper/i.test( name ?? '' ) || ! /lower/i.test( name ?? '' ) && level > 1;
 
 // Brooklyn's promenade: how high over the road, in how many metres it climbs there, and how far from the middle it goes round a pier.
 export const PROMENADE = { up: 5.4, climb: 100, round: 5.3 };
@@ -47,6 +50,24 @@ export const OWN_BRIDGES = [
 	{ own: 'queensboro', test: /^queensboro bridge$/i, at: [ [ 40.758839, - 73.959019 ], [ 40.755026, - 73.950246 ] ], top: 107, side: [ 143, 140 ], high: 42, ends: [ 30, 34 ], half: 14.4, foot: [ 12, 12 ], piers: [ 360, 552 ], start: [ 100, 4.5 ],
 		lanes: ( { path, level, side } ) => path ? [ sign( side ) * 12.35, 0 ] : level > 2 ? [ sign( side ) * 3.95, 7.4 ] : [ sign( side ) * 4.5, 0 ],
 		wide: ( { path, level } ) => path ? 3.4 : level > 2 ? 7.4 : 8.6 },
+	// Two floors: four lanes each way on the upper, its road here, three each way within its trusses; a walk between each pair of cables,
+	// which goes through the towers' legs. Its cables' far ends are in the rock of the Palisades, over in New Jersey: so's the lower road,
+	// till it's out from under the upper one.
+	{ own: 'george-washington', called: 'George Washington Bridge', test: /^(george washington bridge( (upper|lower) level)?|north ?walk|south ?walk)$/i, at: [ [ 40.852863, - 73.95877 ], [ 40.850469, - 73.946529 ] ], top: 184, side: [ 184, 183 ], high: 77, ends: [ 76, 62 ], half: 18.2, foot: [ 12, 78 ], under: 9.9, start: [ 170, 6.9 ],
+		lanes: ( { path, name, level, side }, d, b ) => {
+
+			if ( path ) return [ sign( side ) * ( 16.15 + 5.9 * ease( 2.2 - Math.min( Math.abs( d - b.t0 ), Math.abs( d - b.t1 ) ) / 13 ) ), 0 ];
+			return upper( name, level ) ? [ sign( side ) * 7, 0 ] : [ sign( side ) * 6.3, - 8.7 ];
+
+		},
+		wide: ( { path, name, level } ) => path ? 2.3 : upper( name, level ) ? 13 : 11,
+		cuts: [ - 430 ], dug: ( { path, name, level }, d ) => ! path && ! upper( name, level ) && d < 0 && d > - 430,
+		// (Up from the bridge's lower floor to the ground, and out into the open where it's well to the side of the upper road.)
+		floor: ( d, ground ) => 67.3 + ( ground - 67.3 ) * ( Math.min( 430, Math.max( 0, - d ) ) / 430 ) ** 1.6 },
+	// Two floors again, the longest bridge in the country: on the upper one a lane down the middle too, which goes whichever way's the busier.
+	{ own: 'verrazzano', test: /^verrazz?ano.narrows bridge$/i, at: [ [ 40.604062, - 74.052498 ], [ 40.608627, - 74.03837 ] ], top: 211, side: [ 345, 356 ], high: 78, ends: [ 58, 57 ], half: 16, foot: [ 88, 90 ], under: 8, start: [ 260, 6.85 ],
+		lanes: ( { level, side } ) => level > 2 ? [ Math.abs( side ) < 3.6 ? 0 : sign( side ) * 6.85, 0 ] : [ sign( side ) * 6, - 6.8 ],
+		wide: ( { level }, across ) => level > 2 ? across < 1 ? 3.3 : 10 : 10.8 },
 ];
 
 /** One of them laid on a map: `project( lat, lon )` its metres east and north. */
@@ -76,17 +97,17 @@ export function layBridge( entry, project ) {
  * One of the map's ways that a bridge carries, cut where the bridge begins and ends: what's off it as the map has it, what's on it
  * where that bridge has it.
  * @param line [ [ x, y ], ... ]
- * @param way { path, bike, level }
- * @returns [ { line, on: { wide, rise( x, y ): its height } or null, by } ], or null if it isn't on the bridge at all. `by`, on the
+ * @param way { path, bike, name, level }
+ * @returns [ { line, on: { wide, rise( x, y ): its height } or null, by, dug( x, y, ground ): a tunnel's floor } ], or null if it isn't on the bridge at all. `by`, on the
  * road just off it: { wide, t }, on its way from the bridge's width ( t 0 ) to its own ( 1 ), a step narrower every few metres
  */
-const TAPER = 6, STEP = 5;
+const TAPER = 6, STEP = 5, DUG = 99;
 export function layWay( b, line, way ) {
 
 	const at = line.map( p => b.spot( ...p ) );
 	if ( b.lost && at.every( ( [ d, s ] ) => b.lost( way, d, s ) ) ) return [];
 	// Its points closer together, one of them at each end of the bridge.
-	const fine = [], ends = [ 0, b.long ];
+	const fine = [], ends = [ 0, b.long, ...b.cuts ?? [] ];
 	if ( ! way.path ) for ( let k = 1; k <= TAPER; k ++ ) ends.push( - k * STEP, b.long + k * STEP );
 	for ( let i = 0; i < line.length; i ++ ) {
 
@@ -110,7 +131,7 @@ export function layWay( b, line, way ) {
 	const on = d => d > 1e-6 && d < b.long - 1e-6 ? - 1 : way.path ? TAPER : Math.min( TAPER, Math.floor( Math.max( - d, d - b.long ) / STEP ) );
 	for ( let i = 1; i < fine.length; i ++ ) {
 
-		const step = on( ( fine[ i - 1 ][ 0 ] + fine[ i ][ 0 ] ) / 2 );
+		const d = ( fine[ i - 1 ][ 0 ] + fine[ i ][ 0 ] ) / 2, dug = !! b.dug?.( way, d ), step = dug ? DUG : on( d );
 		if ( ! piece || piece.step !== step ) pieces.push( piece = { step, points: [ fine[ i - 1 ] ] } );
 		piece.points.push( fine[ i ] );
 
@@ -118,6 +139,7 @@ export function layWay( b, line, way ) {
 
 	return pieces.flatMap( ( { step, points } ) => {
 
+		if ( step === DUG ) return [ { line: points.map( ( [ d, s, p ] ) => p ?? b.place( d, s ) ), on: null, dug: ( x, y, ground ) => b.floor( b.spot( x, y )[ 0 ], ground ), by: { wide: b.wide( way, 0 ), t: 0 } } ];
 		if ( step >= TAPER ) return [ { line: points.map( ( [ d, s, p ] ) => p ?? b.place( d, s ) ), on: null } ];
 		const side = points.reduce( ( sum, p ) => sum + p[ 1 ], 0 ) / points.length;
 		if ( step >= 0 ) return [ { line: points.map( ( [ d, s, p ] ) => p ?? b.place( d, s ) ), on: null, by: { wide: b.wide( { ...way, side }, 0 ), t: ( step + 0.5 ) / TAPER } } ];

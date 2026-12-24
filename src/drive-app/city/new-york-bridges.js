@@ -1,6 +1,7 @@
 // New York's big bridges in their own shapes, over the roads own-bridges.js lays: the Brooklyn's stone towers, its net of ropes and
 // the wooden walk above its lanes; the Manhattan's blue steel with the subway down both sides; the Williamsburg's lattice towers and
-// deep trusses; the Queensboro, which holds itself up. Measures (m) are from their drawings and from photos (docs/world-drive.md).
+// deep trusses; the Queensboro, which holds itself up; the George Washington's bare lattice and the Verrazzano's smooth legs, two
+// floors of road each. Measures (m) are from their drawings and from photos (docs/world-drive.md).
 import { DataTexture, DoubleSide, Group, LinearFilter, LinearMipmapLinearFilter, Mesh, MeshStandardMaterial, RepeatWrapping, SRGBColorSpace, Vector3 } from 'three';
 import { Parts, bars, barred, flat, hangers, railing, rails, steelPaint } from './bridge-parts.js';
 import { lay } from './icon-art.js';
@@ -174,7 +175,7 @@ function anchorage( b, end, long, half, hex, { over = 1.4, arches = 3 } = {} ) {
 	for ( const d of [ a, c ] ) bands.forEach( ( [ s0, s1 ] ) => stone.box( d - 0.6, d + 0.6, top( d ) - 1.6, top( d ) - 0.7, s0 === - half ? s0 - 1 : s0, s1 === half ? s1 + 1 : s1, hex ) );
 	stone.box( a - 0.6, c + 0.6, foot, foot + 4, - half - 0.6, half + 0.6, hex, { under: false } );
 	// The piers between its arches stand out from it.
-	const n = arches + 1, bay = ( c - a ) / ( arches + 0.5 );
+	const n = arches && arches + 1, bay = ( c - a ) / ( arches + 0.5 );
 	for ( const side of [ - 1, 1 ] ) for ( let i = 0; i < n; i ++ ) {
 
 		const d = a + ( c - a ) * i / arches, s = side * half, d0 = Math.max( a - 0.4, d - bay * 0.16 ), d1 = Math.min( c + 0.4, d + bay * 0.16 );
@@ -618,4 +619,290 @@ function queensboroPier( b, d, high, side ) {
 
 }
 
-const KINDS = { brooklyn, manhattan, williamsburg, queensboro };
+// ---------------------------------------------------------------------------------------------------- George Washington
+
+const SILVER = 0xa9aeae, SILVERSHADE = 0x8b9192, CONCRETE = 0xb2ada2;
+
+function georgeWashington( b ) {
+
+	const { parts, road, t0, t1 } = b, near = d => Math.min( Math.abs( d - t0 ), Math.abs( d - t1 ) );
+	const SIDES = [ - 17.5, - 14.8, 14.8, 17.5 ], TRUSS = 16.15, PANEL = 9.15, LOW = - 8.7;
+	for ( const t of [ t0, t1 ] ) if ( b.here( t ) ) georgeWashingtonTower( b, t );
+	const cable = hung( b, b.top - 1.2, road( ( t0 + t1 ) / 2 ) + 4.6, 3, 5 );
+	cables( b, cable, SIDES, 0.46, SILVER, { sides6: 8 } );
+	// (Its ropes in fours, a pair of trusses' panels apart; and on the outer cables, the necklace of lamps.)
+	const beads = new Parts( b.place );
+	for ( const s of SIDES ) for ( const [ d ] of b.panels( PANEL * 2 ) ) {
+
+		const y = cable( d );
+		if ( near( d ) < 9 || y < road( d ) + 1.6 ) continue;
+		for ( const e of [ - 0.34, 0.34 ] ) b.ropes.push( [ [ d + e, road( d ) - 0.6, s ], [ d + e, y, s ] ] );
+		if ( Math.abs( s ) > 16 ) beads.box( d - 0.22, d + 0.22, y + 0.5, y + 0.95, s - 0.22, s + 0.22, 0xfff2d8 );
+
+	}
+
+	// Its two floors, hung in one deep truss down each side: the lower within them, the upper on their backs.
+	const lower = d => road( d ) + LOW;
+	slab( b, road, - 14.3, 14.3, { deep: 0.6 } );
+	slab( b, lower, - 12.6, 12.6, { deep: 0.6 } );
+	for ( const s of [ - TRUSS, TRUSS ] ) truss( b, s, LOW - 1, - 1.1, PANEL, SILVER, { shade: SILVERSHADE, chord: 0.8, web: 0.46 } );
+	for ( const [ a, c ] of b.panels( PANEL ) ) {
+
+		const y = road( a );
+		parts.box( a - 0.22, a + 0.22, y - 2.1, y - 0.55, - 17.9, 17.9, SILVERSHADE );
+		parts.box( a - 0.22, a + 0.22, y + LOW - 1.6, y + LOW - 0.6, - TRUSS, TRUSS, SILVERSHADE );
+		for ( const s of [ - 10, - 5, 5, 10 ] ) for ( const h of [ - 1, LOW - 0.95 ] ) parts.beam( [ a, y + h, s ], [ c, road( c ) + h, s ], 0.3, 0.7, SILVERSHADE );
+
+	}
+
+	// Kerbs of concrete: down the middle of the upper road and along both its sides, and the same on the lower.
+	const kerb = ( high, s, w, h ) => { for ( const [ a, c ] of b.panels( 18.3 ) ) for ( const [ s0, s1, up, out ] of [ [ s - w, s + w, true ], [ s - w, s - w, false, - 1 ], [ s + w, s + w, false, 1 ] ] ) {
+
+		const y0 = high( a ), y1 = high( c );
+		if ( up ) parts.quad( [ a, y0 + h, s0 ], [ c, y1 + h, s0 ], [ c, y1 + h, s1 ], [ a, y0 + h, s1 ], [ 0, 1, 0 ], CONCRETE );
+		else parts.quad( [ a, y0, s0 ], [ c, y1, s0 ], [ c, y1 + h, s0 ], [ a, y0 + h, s0 ], [ 0, 0, out ], CONCRETE );
+
+	} };
+	kerb( road, 0, 0.25, 0.95 );
+	for ( const s of [ - 14, 14 ] ) kerb( road, s, 0.22, 1 );
+	for ( const s of [ - 12.3, 12.3 ] ) kerb( lower, s, 0.22, 0.95 );
+	for ( const s of [ - 0.45, 0.45 ] ) kerb( lower, s, 0.12, 0.95 );
+	// The walks, between each pair of cables and out through the towers' legs.
+	const swing = d => 5.9 * climbing( 2.2 - near( d ) / 13 );
+	for ( const side of [ - 1, 1 ] ) {
+
+		const within = d => side * ( 15.05 + swing( d ) ), out = d => side * ( 17.25 + swing( d ) );
+		for ( const [ d, e ] of b.panels( 4.6 ) ) {
+
+			parts.quad( [ d, road( d ) + 0.03, within( d ) ], [ e, road( e ) + 0.03, within( e ) ], [ e, road( e ) + 0.03, out( e ) ], [ d, road( d ) + 0.03, out( d ) ], [ 0, 1, 0 ], SLAB );
+			parts.quad( [ d, road( d ) - 0.4, within( d ) ], [ e, road( e ) - 0.4, within( e ) ], [ e, road( e ) - 0.4, out( e ) ], [ d, road( d ) - 0.4, out( d ) ], [ 0, - 1, 0 ], UNDER );
+			for ( const [ line, w ] of [ [ out, 0.2 ], [ within, 0.16 ] ] ) parts.beam( [ d, road( d ) - 0.2, line( d ) ], [ e, road( e ) - 0.2, line( e ) ], w, 0.5, SILVERSHADE );
+
+		}
+
+		b.group.add( railing( b.place, road, [ b.line( out ), b.line( within ) ], 2.4, barred( bars, SILVERSHADE ), 'george-washington-railing' ) );
+
+	}
+
+	// The road's own lamps, on the kerbs at its sides.
+	for ( let i = 0; i * 45.75 < b.length; i ++ ) for ( const side of [ - 1, 1 ] ) {
+
+		const d = ( i + ( side > 0 ? 0.5 : 0 ) ) * 45.75 + 8, s = side * 14;
+		if ( ! b.here( d ) || near( d ) < 12 ) continue;
+		const y = road( d );
+		parts.box( d - 0.09, d + 0.09, y + 1, y + 9.6, s - 0.09, s + 0.09, SILVERSHADE );
+		parts.beam( [ d, y + 9.5, s ], [ d, y + 10.1, s - side * 2.4 ], 0.12, 0.12, SILVERSHADE );
+		beads.box( d - 0.18, d + 0.18, y + 9.94, y + 10.12, Math.min( s - side * 2, s - side * 3 ), Math.max( s - side * 2, s - side * 3 ), 0xffe9c4 );
+
+	}
+
+	b.group.add( ...beads.meshes( GLOW, 'george-washington-lamps' ) );
+	// (Under the lower road's height, that goes on past its end too.)
+	anchorage( b, 1, 78, 30, CONCRETE, { over: 1.4 - LOW + 0.4, arches: 4 } );
+	finish( b, { rope: 0x9da2a3 } );
+
+}
+
+// Bare steel, as it was left when the stone it was to be dressed in was never paid for: two legs of lattice, a great round arch
+// between them over the road and another under it.
+function georgeWashingtonTower( b, d ) {
+
+	const { parts, road } = b, top = b.top, y = road( d ), C = SILVER, D = SILVERSHADE, IN = 16.9, OUT = 27.9;
+	const low = [ - 24, 0, 24 ].flatMap( s => [ - 9, 9 ].map( e => b.ground( d + e, s ) ) ), foot = Math.min( 0, ...low ) - 5, base = Math.max( 4.5, Math.max( ...low ) + 1.6 );
+	for ( const side of [ - 1, 1 ] ) { const [ s0, s1 ] = [ side * 12.6, side * 32 ].sort( ( p, q ) => p - q ); parts.box( d - 14, d + 14, foot, base, s0, s1, CONCRETE ); parts.box( d - 12.4, d + 12.4, base, base + 1.2, s0 + 1.4, s1 - 1.4, 0xbfbab0 ); }
+	const from = base + 1.2, deep = h => 6 + 2.9 * ( Math.max( 0, 174 - h ) / 168 ) ** 1.5;		// (Half its length along the bridge.)
+	const DECK = [ y - 7.6, y + 6.4 ];		// (Where the walk goes through a leg: the panel without its cross.)
+	const levels = [ from, ...[ 0.24, 0.47, 0.72 ].map( t => from + ( DECK[ 0 ] - 13.4 - from ) * t / 0.72 ), DECK[ 0 ], DECK[ 1 ], ...[ 1, 2, 3, 4, 5, 6 ].map( i => DECK[ 1 ] + ( 174 - DECK[ 1 ] ) * i / 7 ), 174 ];
+	const across = ( h, e, s0, s1, tall, hex = C, thick = 0.5 ) => { const a = d + e * deep( h ); parts.box( a - thick, a + thick, h - tall / 2, h + tall / 2, Math.min( s0, s1 ), Math.max( s0, s1 ), hex ); };
+	const slope = ( p, q, w = 1.15, t = 0.7, hex = D ) => parts.beam( p, q, w, t, hex );
+	for ( const side of [ - 1, 1 ] ) for ( let i = 1; i < levels.length; i ++ ) {
+
+		const h0 = levels[ i - 1 ], h1 = levels[ i ], a0 = deep( h0 ), a1 = deep( h1 ), open = h0 === DECK[ 0 ];
+		for ( const e of [ - 1, 1 ] ) {
+
+			for ( const s of [ IN, OUT ] ) parts.beam( [ d + e * a0, h0, side * s ], [ d + e * a1, h1, side * s ], 1.9, 1.7, C );
+			// (A thinner one up the middle of each face, but where the walk goes through.)
+			if ( ! open ) {
+
+				parts.beam( [ d + e * a0, h0, side * ( IN + OUT ) / 2 ], [ d + e * a1, h1, side * ( IN + OUT ) / 2 ], 0.9, 0.8, D );
+				slope( [ d + e * a0, h0, side * IN ], [ d + e * a1, h1, side * OUT ] );
+				slope( [ d + e * a0, h0, side * OUT ], [ d + e * a1, h1, side * IN ] );
+
+			} else for ( const [ s, t ] of [ [ IN, 1 ], [ OUT, - 1 ] ] ) slope( [ d + e * a1, h1 - 5, side * s ], [ d + e * a1, h1, side * ( s + t * 3.4 ) ] );
+			across( h1, e, side * ( IN - 0.9 ), side * ( OUT + 0.9 ), 1.7 );
+
+		}
+
+		for ( const s of [ IN, OUT ] ) {
+
+			slope( [ d - a0, h0, side * s ], [ d + a1, h1, side * s ] );
+			slope( [ d + a0, h0, side * s ], [ d - a1, h1, side * s ] );
+			parts.box( d - a1, d + a1, h1 - 0.8, h1 + 0.8, side * s - 0.6, side * s + 0.6, C );
+			parts.beam( [ d, h0, side * s ], [ d, h1, side * s ], 0.8, 0.8, D );
+
+		}
+
+	}
+
+	// An arch between the legs: its ring on both faces, ribs from one to the other, and the lattice from it up to `heads`.
+	const HALF = IN - 0.9, arch = ( spring, crown, heads ) => {
+
+		const n = 18, points = Array.from( { length: n + 1 }, ( _, k ) => { const t = Math.PI * k / n; return [ - Math.cos( t ) * HALF, spring + Math.sin( t ) * ( crown - spring ), - Math.cos( t ), Math.sin( t ) ]; } );
+		const rim = s => spring + ( crown - spring ) * Math.sqrt( Math.max( 0, 1 - ( s / HALF ) ** 2 ) ), RING = 1.7;
+		for ( let k = 0; k <= n; k ++ ) {
+
+			const [ s, h, u, v ] = points[ k ], a = deep( h );
+			if ( k ) {
+
+				const [ s0, h0, u0, v0 ] = points[ k - 1 ], a0 = deep( h0 );
+				for ( const e of [ - 1, 1 ] ) parts.quad( [ d + e * ( a0 + 0.6 ), h0, s0 ], [ d + e * ( a + 0.6 ), h, s ], [ d + e * ( a + 0.6 ), h + v * RING, s + u * RING ], [ d + e * ( a0 + 0.6 ), h0 + v0 * RING, s0 + u0 * RING ], [ e, 0, 0 ], C );
+				// (The ring's underside at each face, and a web of slopes across between them.)
+				for ( const e of [ - 1, 1 ] ) parts.quad( [ d + e * ( a0 + 0.6 ), h0, s0 ], [ d + e * ( a + 0.6 ), h, s ], [ d + e * ( a - 1.2 ), h, s ], [ d + e * ( a0 - 1.2 ), h0, s0 ], [ 0, - v - v0, - u - u0 ], D );
+				slope( [ d - a0, h0 + v0 * 0.4, s0 + u0 * 0.4 ], [ d + a, h + v * 0.4, s + u * 0.4 ], 0.5, 0.5 );
+				slope( [ d + a0, h0 + v0 * 0.4, s0 + u0 * 0.4 ], [ d - a, h + v * 0.4, s + u * 0.4 ], 0.5, 0.5 );
+
+			}
+
+			parts.beam( [ d - a, h + v * 0.5, s + u * 0.5 ], [ d + a, h + v * 0.5, s + u * 0.5 ], 0.7, 0.7, D );
+
+		}
+
+		const posts = [ - 1, - 2 / 3, - 1 / 3, 0, 1 / 3, 2 / 3, 1 ].map( t => t * HALF );
+		for ( const e of [ - 1, 1 ] ) for ( const [ j, head ] of heads.entries() ) {
+
+			across( head, e, - HALF, HALF, j === heads.length - 1 ? 2.2 : 1.5 );
+			for ( let i = 0; i < posts.length; i ++ ) {
+
+				const s = posts[ i ], from = j ? heads[ j - 1 ] : Math.min( head, rim( s ) + ( Math.abs( s ) === HALF ? 0 : RING ) ), a = [ d + e * deep( from ), from, s ];
+				if ( Math.abs( s ) < HALF ) parts.beam( a, [ d + e * deep( head ), head, s ], 1, 0.8, C );
+				if ( ! i ) continue;
+				const r = posts[ i - 1 ], under = j ? heads[ j - 1 ] : Math.min( head, rim( r ) + ( Math.abs( r ) === HALF ? 0 : RING ) );
+				slope( [ d + e * deep( under ), under, r ], [ d + e * deep( head ), head, s ], 0.8, 0.6 );
+				slope( a, [ d + e * deep( head ), head, r ], 0.8, 0.6 );
+
+			}
+
+		}
+
+	};
+	arch( y + 47, y + 65, [ y + 74, y + 86, 174 ] );
+	arch( y - 47, y - 33, [ y - 31, y - 21.4 ] );
+	for ( const s of [ - 1, 1 ] ) for ( const h of [ y + 74, y + 86, 174, y - 21.4 ] ) parts.box( d - deep( h ), d + deep( h ), h - 0.9, h + 0.9, s * 5.4 - 0.4, s * 5.4 + 0.4, D );
+	// Its head: a band of openings right round, a flat top, and the houses the cables go over it in.
+	const R = 7, W = 29.4;
+	parts.box( d - R, d + R, 174, 175.6, - W, W, C );
+	for ( let i = 0; i <= 20; i ++ ) { const s = - W + 0.5 + ( W * 2 - 1 ) * i / 20; for ( const e of [ - 1, 1 ] ) parts.box( d + e * ( R - 0.4 ) - 0.4, d + e * ( R - 0.4 ) + 0.4, 175.6, 181.4, s - ( i % 2 ? 0.35 : 0.7 ), s + ( i % 2 ? 0.35 : 0.7 ), C ); }
+	for ( const s of [ - W + 0.5, W - 0.5 ] ) for ( const e of [ - 0.5, 0, 0.5 ] ) parts.box( d + e * R - 0.5, d + e * R + 0.5, 175.6, 181.4, s - 0.5, s + 0.5, C );
+	parts.box( d - R + 1.4, d + R - 1.4, 175.6, 181.4, - W + 1.6, W - 1.6, 0x5f6566 );
+	parts.box( d - R - 0.4, d + R + 0.4, 181.4, top - 1, - W - 0.4, W + 0.4, C );
+	for ( const s of [ - 16.15, 16.15 ] ) parts.box( d - 4, d + 4, top - 1, top + 1, s - 2.6, s + 2.6, D );
+	parts.box( d - 0.15, d + 0.15, top + 0.6, top + 7, - 0.15, 0.15, 0xb5483a );
+
+}
+
+// ---------------------------------------------------------------------------------------------------- Verrazzano
+
+const SEA = 0x93a6a6, SEASHADE = 0x7b8f90;
+
+function verrazzano( b ) {
+
+	const { parts, road, t0, t1 } = b, near = d => Math.min( Math.abs( d - t0 ), Math.abs( d - t1 ) );
+	const SIDES = [ - 17, - 14.4, 14.4, 17 ], TRUSS = 15.7, PANEL = 7.55, LOW = - 6.8;
+	for ( const t of [ t0, t1 ] ) if ( b.here( t ) ) verrazzanoTower( b, t );
+	const cable = hung( b, b.top - 1.6, road( ( t0 + t1 ) / 2 ) + 3.6, 2, 13 );
+	cables( b, cable, SIDES, 0.46, SEA, { sides6: 8 } );
+	const beads = new Parts( b.place );
+	for ( const s of SIDES ) for ( const [ d ] of b.panels( PANEL * 2 ) ) {
+
+		const y = cable( d );
+		if ( near( d ) < 9 || y < road( d ) + 1.4 ) continue;
+		for ( const e of [ - 0.3, 0.3 ] ) b.ropes.push( [ [ d + e, road( d ) - 0.4, s ], [ d + e, y, s ] ] );
+		if ( Math.abs( s ) > 16 ) beads.box( d - 0.22, d + 0.22, y + 0.5, y + 0.95, s - 0.22, s + 0.22, 0xe9f3ff );
+
+	}
+
+	const lower = d => road( d ) + LOW;
+	slab( b, road, - 14, 14, { deep: 0.5 } );
+	slab( b, lower, - 13, 13, { deep: 0.5 } );
+	for ( const s of [ - TRUSS, TRUSS ] ) truss( b, s, LOW - 0.6, - 0.5, PANEL, SEA, { shade: SEASHADE, chord: 0.85, web: 0.44 } );
+	for ( const [ a, c ] of b.panels( PANEL ) ) {
+
+		const y = road( a );
+		parts.box( a - 0.2, a + 0.2, y - 1.5, y - 0.45, - 16.9, 16.9, SEASHADE );
+		parts.box( a - 0.2, a + 0.2, y + LOW - 1.3, y + LOW - 0.45, - TRUSS, TRUSS, SEASHADE );
+		for ( const s of [ - 9, 0, 9 ] ) for ( const h of [ - 0.85, LOW - 0.8 ] ) parts.beam( [ a, y + h, s ], [ c, road( c ) + h, s ], 0.3, 0.6, SEASHADE );
+
+	}
+
+	// Low walls of concrete at the sides of both its roads and either side of the middle, with rails on the outer ones.
+	const wall = ( high, s, w, h ) => { for ( const [ a, c ] of b.panels( 15.1 ) ) {
+
+		const y0 = high( a ), y1 = high( c );
+		parts.quad( [ a, y0 + h, s - w ], [ c, y1 + h, s - w ], [ c, y1 + h, s + w ], [ a, y0 + h, s + w ], [ 0, 1, 0 ], CONCRETE );
+		for ( const e of [ - 1, 1 ] ) parts.quad( [ a, y0, s + e * w ], [ c, y1, s + e * w ], [ c, y1 + h, s + e * w ], [ a, y0 + h, s + e * w ], [ 0, 0, e ], CONCRETE );
+
+	} };
+	for ( const s of [ - 12.2, 12.2 ] ) wall( road, s, 0.2, 0.9 );
+	for ( const s of [ - 1.76, 1.76 ] ) wall( road, s, 0.1, 0.8 );
+	for ( const s of [ - 11.9, 0, 11.9 ] ) wall( lower, s, 0.2, 0.9 );
+	b.group.add( railing( b.place, d => road( d ), [ - 1, 1 ].map( side => b.line( side * 13.85 ) ), 2.2, barred( rails, SEASHADE ), 'verrazzano-railing' ) );
+	for ( let i = 0; i * 47 < b.length; i ++ ) for ( const side of [ - 1, 1 ] ) {
+
+		const d = ( i + ( side > 0 ? 0.5 : 0 ) ) * 47 + 8, s = side * 13.9;
+		if ( ! b.here( d ) || near( d ) < 12 ) continue;
+		const y = road( d );
+		parts.box( d - 0.09, d + 0.09, y + 0.9, y + 9.6, s - 0.09, s + 0.09, SEASHADE );
+		parts.beam( [ d, y + 9.5, s ], [ d, y + 10.2, s - side * 2.6 ], 0.12, 0.12, SEASHADE );
+		beads.box( d - 0.18, d + 0.18, y + 10.04, y + 10.22, Math.min( s - side * 2.2, s - side * 3.2 ), Math.max( s - side * 2.2, s - side * 3.2 ), 0xffe9c4 );
+
+	}
+
+	b.group.add( ...beads.meshes( GLOW, 'verrazzano-lamps' ) );
+	for ( const end of [ 0, 1 ] ) anchorage( b, end, 88, 20, CONCRETE, { over: 1.4 - LOW, arches: 0 } );
+	finish( b, { rope: 0x8b9c9d } );
+
+}
+
+// Two smooth legs, a shade thinner toward the top, with a panel between them up there that an arch is cut out of, and a plain
+// strut under the road.
+function verrazzanoTower( b, d ) {
+
+	const { parts, road } = b, top = b.top, y = road( d ), C = SEA, D = SEASHADE;
+	const low = [ - 20, 0, 20 ].flatMap( s => [ - 9, 9 ].map( e => b.ground( d + e, s ) ) ), foot = Math.min( 0, ...low ) - 5, base = Math.max( 6, Math.max( ...low ) + 1.6 );
+	for ( const side of [ - 1, 1 ] ) { const [ s0, s1 ] = [ side * 9.6, side * 24 ].sort( ( p, q ) => p - q ); parts.box( d - 12, d + 12, foot, base, s0, s1, CONCRETE ); parts.box( d - 10, d + 10, base, base + 1, s0 + 1.6, s1 - 1.6, 0xbfbab0 ); }
+	const from = base + 1, shaft = top - 7, t = h => ( h - from ) / ( shaft - from ), deep = h => 7 - 1.6 * t( h ), out = h => 20.4 - 0.9 * t( h ), IN = 12.5, inner = h => IN - 0.4 * ( 1 - t( h ) );
+	const n = 9;
+	for ( const side of [ - 1, 1 ] ) for ( let i = 1; i <= n; i ++ ) {
+
+		const h0 = from + ( shaft - from ) * ( i - 1 ) / n, h1 = from + ( shaft - from ) * i / n, a0 = deep( h0 ), a1 = deep( h1 ), o0 = side * out( h0 ), o1 = side * out( h1 ), i0 = side * inner( h0 ), i1 = side * inner( h1 );
+		for ( const e of [ - 1, 1 ] ) {
+
+			parts.quad( [ d + e * a0, h0, i0 ], [ d + e * a0, h0, o0 ], [ d + e * a1, h1, o1 ], [ d + e * a1, h1, i1 ], [ e, 0, 0 ], C );
+			// (The ribs up each face where its plates meet.)
+			for ( const f of [ 0.03, 0.34, 0.66, 0.97 ] ) parts.beam( [ d + e * ( a0 + 0.08 ), h0, i0 + ( o0 - i0 ) * f ], [ d + e * ( a1 + 0.08 ), h1, i1 + ( o1 - i1 ) * f ], 0.34, 0.3, D );
+
+		}
+
+		parts.quad( [ d - a0, h0, o0 ], [ d + a0, h0, o0 ], [ d + a1, h1, o1 ], [ d - a1, h1, o1 ], [ 0, 0, side ], C );
+		parts.quad( [ d - a0, h0, i0 ], [ d + a0, h0, i0 ], [ d + a1, h1, i1 ], [ d - a1, h1, i1 ], [ 0, 0, - side ], C );
+		for ( const f of [ - 0.94, - 0.33, 0.33, 0.94 ] ) parts.beam( [ d + a0 * f, h0, o0 + side * 0.08 ], [ d + a1 * f, h1, o1 + side * 0.08 ], 0.3, 0.34, D );
+
+	}
+
+	// The panel at the head, its round arch as wide as the road's; its face set back from the legs'.
+	const thick = 3.6, ARCH = top - 25, RISE = 12.8, rim = s => ARCH - RISE + RISE * 0.94 * Math.sqrt( 1 - ( s / IN ) ** 2 );
+	arched( b, d, 0, IN, ARCH, RISE, thick, C );
+	parts.box( d - thick, d + thick, ARCH, top - 7, - IN, IN, C, { under: false } );
+	for ( const e of [ - 1, 1 ] ) for ( let i = 1; i < 10; i ++ ) { const s = - IN + IN * 2 * i / 10; parts.box( d + e * thick - 0.12, d + e * thick + 0.12, rim( s ) + 0.4, top - 7, s - 0.13, s + 0.13, D ); }
+	parts.box( d - 6, d + 6, top - 7, top - 5.6, - 20.2, 20.2, D );
+	parts.box( d - 5.2, d + 5.2, top - 5.6, top - 1, - 19.6, 19.6, C );
+	for ( const s of [ - 15.7, 15.7 ] ) parts.box( d - 3.6, d + 3.6, top - 1, top + 0.8, s - 2.4, s + 2.4, D );
+	parts.box( d - 0.15, d + 0.15, top - 1, top + 6, - 0.15, 0.15, 0xb5483a );
+	// The strut the roads go over.
+	const strut = y - 11;
+	parts.box( d - 4.6, d + 4.6, strut - 9, strut, - IN, IN, C );
+	for ( const e of [ - 1, 1 ] ) for ( const h of [ strut - 9, strut - 0.6 ] ) parts.box( d + e * 4.6 - 0.2, d + e * 4.6 + 0.2, h, h + 0.6, - IN, IN, D );
+
+}
+
+const KINDS = { brooklyn, manhattan, williamsburg, queensboro, 'george-washington': georgeWashington, verrazzano };
