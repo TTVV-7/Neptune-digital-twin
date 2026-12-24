@@ -70,6 +70,8 @@ const CITIES = {
 	Bologna: [ 44.4940, 11.3440, 'bologna', [ 'due-torri', 'san-petronio', 'palazzo-accursio', 'palazzo-re-enzo', 'san-luca' ] ],
 	Nice: [ 43.6985, 7.2625, 'riviera', [ 'place-massena', 'negresco', 'st-nicholas-nice' ] ],
 	Granada: [ 37.1775, - 3.5915, 'granada', [ 'alcazaba', 'carlos-v', 'alhambra' ] ],
+	Sofia: [ 42.6955, 23.3295, 'sofia', [ 'alexander-nevsky', 'vazov-theatre' ] ],
+	Bucharest: [ 44.4450, 26.0870, 'bucharest', [ 'parliament-bucharest', 'athenaeum', 'arcul-de-triumf' ] ],
 	Turin: [ 45.0720, 7.7200, 'turin', [ 'mole', 'palazzo-madama', 'gran-madre', 'superga' ] ],
 	Siena: [ 43.3182, 11.3306, 'siena', [ 'torre-del-mangia', 'duomo-siena' ] ],
 	Ghent: [ 51.0545, 3.7235, 'flanders', [ 'gravensteen', 'belfort-ghent', 'st-nicholas-ghent', 'st-bavo' ] ],

@@ -439,10 +439,17 @@ export const ICON_PLACES = [
 	{ id: 'negresco', lat: 43.694711, lon: 7.258017, far: 500, reach: 50, heading: 180, size: [ 90, 72 ], clear: [ - 46, - 40, 46, 40 ], flat: [ - 50, - 45, 60, 45, - 5.5 ], summit: 0.1, stand: [ 34, - 118, 18, - 25 ], open: 40 },
 	{ id: 'st-nicholas-nice', lat: 43.703835, lon: 7.253896, far: 400, reach: 30, heading: 239, size: [ 40, 32 ], clear: [ - 20, - 17, 20, 17 ], flat: 12, summit: 0.6, stand: [ 66, - 72, 6, - 3 ], open: 40 },
 	// Turin: the Mole and its spire, the castle with the baroque front, the round church over the river from the bridge, the basilica on its hilltop.
-	{ id: 'mole', lat: 45.06901, lon: 7.693223, far: 2600, reach: 28, heading: 118, size: [ 48, 56 ], clear: [ - 25, - 28, 23, 28 ], flat: [ - 27, - 30, 27, 30 ], summit: 0.1, stand: [ - 31, - 330, - 8, 0 ], open: 10 },
+	{ id: 'mole', lat: 45.06901, lon: 7.693223, far: 2600, reach: 28, heading: 118, size: [ 48, 56 ], clear: [ - 25, - 28, 23, 28 ], flat: [ - 27, - 30, 27, 30 ], summit: 0.1, stand: [ - 300, - 258, 0, 0 ], open: 14 },
 	{ id: 'palazzo-madama', lat: 45.070958, lon: 7.6858, far: 420, reach: 42, heading: 296, size: [ 64, 66 ], clear: [ - 37, - 34, 29, 36 ], flat: [ - 48, - 46, 46, 48 ], summit: 0.1, stand: [ 96, - 34, 20, - 2 ], open: 30 },
 	{ id: 'gran-madre', lat: 45.062342, lon: 7.699183, far: 600, reach: 30, heading: 310.3, size: [ 74, 42 ], clear: [ - 30, - 23, 46, 23 ], flat: [ - 30, - 24, 60, 24 ], summit: 0.1, stand: [ 150, 6, 0, 1 ], open: 20 },
 	{ id: 'superga', lat: 45.080703, lon: 7.767514, far: 2600, reach: 90, heading: 252.4, size: [ 140, 70 ], clear: [ - 110, - 38, 44, 40 ], flat: [ - 112, - 46, 62, 46 ], summit: 0.1, stand: [ 52, - 170, - 4, 0 ], open: 26 },
+	// Bucharest: the Palace of the Parliament from its square, the Athenaeum behind its garden, the Arch of Triumph on its round.
+	// (The height map has the palace itself for a hill: its ground is brought down.)
+	{ id: 'alexander-nevsky', lat: 42.695802, lon: 23.332931, far: 2200, reach: 50, heading: 281.5, size: [ 72, 54 ], clear: [ - 25, - 28, 47, 28 ], flat: true, summit: 0.1, stand: [ 150, - 1, 0, 0 ], open: 24 },
+	{ id: 'vazov-theatre', lat: 42.694206, lon: 23.326513, far: 1600, reach: 50, heading: 309.4, size: [ 98, 48 ], clear: [ - 50, - 24, 46, 24 ], flat: true, summit: 0.1, stand: [ 98, - 1, 0, 0 ], open: 14 },
+	{ id: 'parliament-bucharest', lat: 44.42747, lon: 26.087327, far: 2600, reach: 140, heading: 93.4, size: [ 232, 276 ], clear: [ - 112, - 142, 120, 142 ], flat: [ - 170, - 210, 370, 215, - 12 ], summit: 0.1, stand: [ 402, - 4, 100, 0 ], open: 40 },
+	{ id: 'athenaeum', lat: 44.441301, lon: 26.097284, far: 600, reach: 34, heading: 235.5, size: [ 64, 52 ], clear: [ - 44, - 27, 27, 27 ], flat: [ - 44, - 27, 44, 27 ], summit: 0.1, stand: [ 104, 6, 10, 0 ], open: 16 },
+	{ id: 'arcul-de-triumf', lat: 44.467189, lon: 26.078128, far: 500, reach: 16, heading: 340, size: [ 16, 34 ], clear: [ - 8, - 15, 8, 15 ], flat: 20, summit: 0.1, stand: [ - 78, - 2, 0, 0 ], open: 16 },
 	{ id: 'chain-bridge', lat: 47.498976, lon: 19.043668, far: 220, reach: 30, heading: 74.1, size: [ 372, 28 ], clear: [ - 186, - 13, 186, 13 ], stand: [ - 206, 2, 0, 2 ], deck: [ 180, 12.4, 14, 11.8, 9.9 ] },
 	{ id: 'liberty-bridge', lat: 47.485721, lon: 19.054901, far: 200, reach: 30, heading: 52.8, size: [ 306, 42 ], clear: [ - 154, - 20, 154, 20 ], stand: [ 186, - 4, 0, - 4 ], deck: [ 150, 14, 15, 11.6, 11.3 ] },
 	{ id: 'elisabeth-bridge', lat: 47.490889, lon: 19.049176, far: 200, reach: 30, heading: 62.8, size: [ 384, 36 ], clear: [ - 146, - 14, 146, 14 ], stand: [ 192, - 4, 0, - 4 ], deck: [ 144, 14.6, 15, 12, 13 ] },
