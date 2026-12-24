@@ -1,6 +1,7 @@
 import { Color, Euler, Group, InstancedBufferAttribute, InstancedMesh, Matrix4, Quaternion, Vector3 } from 'three';
 import { fleetFor, fleetPaint } from './fleet.js';
-import { carless, european, indian } from './regions.js';
+import { carless, eastern, european, indian } from './regions.js';
+import { EAST_TRAFFIC } from './fleet-east.js';
 import { PAINTS } from './extras.js';
 import { createDrivers } from './drivers.js';
 import { createCrashFx } from '../crash-fx.js';
@@ -79,7 +80,7 @@ export function buildTraffic( fleet, net, at, { region = null, standing = [] } =
 	const group = new Group();
 	group.name = 'traffic';
 	const kinds = fleetFor( fleet?.kinds, region ) ?? {};
-	const names = carless( region ) ? [] : ( region === 'london' ? LONDON : OWN[ region ] ?? ( indian( region ) ? INDIA[ region ] ?? INDIA.delhi : ASIA[ region ] ?? ( european( region ) ? EUROPE : FLEET ) ) ).filter( name => kinds[ name ] );
+	const names = carless( region ) ? [] : ( region === 'london' ? LONDON : OWN[ region ] ?? ( indian( region ) ? INDIA[ region ] ?? INDIA.delhi : eastern( region ) ? EAST_TRAFFIC[ region ] : ASIA[ region ] ?? ( european( region ) ? EUROPE : FLEET ) ) ).filter( name => kinds[ name ] );
 	const list = names.length && net.edges.length ? Array.from( { length: COUNT }, ( _, i ) => {
 
 		const name = kinds.taxi && i % CABS[ region ] === 1 ? 'taxi' : names[ i * 7 % names.length ], { length, width, radius, painted, hex } = kinds[ name ];
@@ -199,7 +200,8 @@ export function buildTraffic( fleet, net, at, { region = null, standing = [] } =
 			if ( ! cars.length ) return;
 			clock += dt;
 			crash.update( dt );
-			if ( ! wanted ) {
+			// (drowned: main.js's, while the streets are deep under a flood.)
+			if ( ! wanted || this.drowned ) {
 
 				// (Still ticking: the signals, the walkers and the streetcars go by its clock.)
 				drivers.rest( Math.min( dt, 0.1 ) );

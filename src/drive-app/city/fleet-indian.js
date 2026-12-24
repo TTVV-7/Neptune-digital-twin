@@ -68,7 +68,7 @@ function auto( fine ) {
 
 // --- the old black taxi ----------------------------------------------------------------------------
 // A small square saloon: a flat bonnet and boot, a thin-posted glasshouse, two round lamps in a bright grille, a rack on its roof.
-function kaaliPeeli( fine ) {
+function kaaliPeeli( fine, roof = 'yellow' ) {
 
 	const s = new Shape(), axles = [ 1.2, - 1.14 ], R = 0.29;
 	// [ along, half its width, the sill, the waist, the bonnet's (or the boot's) ]
@@ -92,7 +92,7 @@ function kaaliPeeli( fine ) {
 
 	const bend = fine ? 3 : 1, names = both( ringNames( bend, [ 0 ] ) );
 	const TOP = [ [ 0.86, 0.7, 0.92, - 1.2, 0.12, 0.14 ], [ 0.93, 0.68, 0.86, - 1.16, 0.12, 0.14 ], [ 1.33, 0.6, 0.36, - 0.88, 0.12, 0.14 ], [ 1.4, 0.55, 0.26, - 0.8, 0.14, 0.16 ], [ 1.44, 0.4, 0.08, - 0.62, 0.12, 0.14 ], [ 1.45, 0.004, - 0.25, - 0.26, 0.001, 0.001 ] ];
-	s.grid( TOP.map( ( [ y, w, f, b, rf, rb ] ) => ring( y, w, f, b, rf, rb, bend, [ - 0.2 ] ) ), ( i, j ) => i === 0 ? 'paint' : i === 1 ? names[ j ] === 'corner' || names[ j ] === 'tail' ? 'paint' : 'glass' : 'yellow', () => [ 0, 1.05, - 0.2 ] );
+	s.grid( TOP.map( ( [ y, w, f, b, rf, rb ] ) => ring( y, w, f, b, rf, rb, bend, [ - 0.2 ] ) ), ( i, j ) => i === 0 ? 'paint' : i === 1 ? names[ j ] === 'corner' || names[ j ] === 'tail' ? 'paint' : 'glass' : roof, () => [ 0, 1.05, - 0.2 ] );
 	for ( const side of [ 1, - 1 ] ) {
 
 		const lean = 0.05;
@@ -133,12 +133,15 @@ function kaaliPeeli( fine ) {
 
 }
 
-const shapes = { auto: null, taxi: null };
+const shapes = { auto: null, taxi: null, old: null };
 /** { auto, kaalipeeli }: each as fleet.js's own kinds are. @param region 'delhi': green ones, 'mumbai' and the rest: black */
 export function indianKinds( region ) {
 
 	const a = shapes.auto ??= { geometry: auto( false ), close: auto( true ), width: 1.33, height: 1.72, length: 2.6, radius: 0.2, painted: true };
 	const t = shapes.taxi ??= { geometry: kaaliPeeli( false ), close: kaaliPeeli( true ), width: 1.5, height: 1.5, length: 4.05, radius: 0.29, painted: true };
-	return { auto: { ...a, hex: region === 'mumbai' ? 0x101114 : 0x157a3e }, kaalipeeli: { ...t, hex: 0x101114 } };
+	const made = { auto: { ...a, hex: region === 'mumbai' ? 0x101114 : 0x157a3e }, kaalipeeli: { ...t, hex: 0x101114 } };
+	// (Cairo's old taxis are the same small saloon with a white roof: fleet-east.js.)
+	if ( region === 'cairo' ) made.oldtaxi = { ...( shapes.old ??= { ...t, geometry: kaaliPeeli( false, 'white' ), close: kaaliPeeli( true, 'white' ) } ) };
+	return made;
 
 }

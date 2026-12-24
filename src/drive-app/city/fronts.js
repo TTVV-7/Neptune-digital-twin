@@ -12,6 +12,7 @@ import { MIAMI, raiseMiami } from './fronts-miami.js';
 import { INDIA, raiseIndia } from './fronts-india.js';
 import { AMERICAS, raiseAmericas } from './fronts-americas.js';
 import { ASIA, raiseAsia } from './fronts-asia.js';
+import { EAST, raiseEast } from './fronts-east.js';
 
 // A street front built out from the wall (regions.js's `fronts`), where a flat picture of one isn't enough
 // from the driver's seat: San Francisco's bay windows, the cornice that follows them round, false fronts and gables,
@@ -39,7 +40,7 @@ const KINDS = {
 	marina: { depth: 0.6, slant: 0.75, bays: 0.72, both: 0.1, garage: 0.97, tiles: 0.6, high: 0.7, crown: 0.16, trim: null },
 	sf_flats: { depth: 0.8, slant: 0.85, bays: 0.8, garage: 0.5, frieze: [ 0.5, 1 ], high: 0.85, crown: 0.7, trim: CREAM },
 };
-export const hasFront = name => name in KINDS || name === 'haussmann' || TOKYO.has( name ) || MIAMI.has( name ) || INDIA.has( name ) || LONDON.has( name ) || SYDNEY.has( name ) || CAPE_TOWN.has( name ) || ROME.has( name ) || EUROPE.has( name ) || AMERICAS.has( name ) || ASIA.has( name );
+export const hasFront = name => name in KINDS || name === 'haussmann' || TOKYO.has( name ) || MIAMI.has( name ) || INDIA.has( name ) || LONDON.has( name ) || SYDNEY.has( name ) || CAPE_TOWN.has( name ) || ROME.has( name ) || EUROPE.has( name ) || AMERICAS.has( name ) || ASIA.has( name ) || EAST.has( name );
 
 // ctx: { walls, plain, iron (ironwork.js's), kit, name, tint, at (the ground's height), foot, floors, storey, eave, seed, index, roof (a pitched one, or null) }
 // a, b: the wall's ends, its outside on the right going from a to b; street: { room (m from the wall to the back of the sidewalk), shop }.
@@ -59,6 +60,7 @@ export function raiseFront( ctx, a, b, street ) {
 	if ( ROME.has( ctx.name ) ) return raiseRome( ctx, a, b, street );
 	if ( EUROPE.has( ctx.name ) ) return raiseEurope( ctx, a, b, street );
 	if ( ASIA.has( ctx.name ) ) return raiseAsia( ctx, a, b, street );
+	if ( EAST.has( ctx.name ) ) return raiseEast( ctx, a, b, street );
 	const { walls, plain, iron, kit, name, tint, at, foot, floors, storey, eave, seed, index, roof } = ctx, kind = KINDS[ name ];
 	const L = a.distanceTo( b ), ux = ( b.x - a.x ) / L, uy = ( b.y - a.y ) / L, nx = uy, ny = - ux;
 	const spot = ( u, out, y ) => [ - ( a.x + ux * u + nx * out ), y, a.y + uy * u + ny * out ];
