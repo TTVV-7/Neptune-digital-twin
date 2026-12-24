@@ -382,6 +382,11 @@ export const ICON_PLACES = [
 	{ id: 'mont-saint-michel', lat: 48.6361, lon: - 1.5115, far: 620, reach: 190, heading: 90, size: [ 330, 330 ], clear: [ - 170, - 170, 170, 135 ], flat: 14, stand: [ 187, 425, 0, 0 ] },
 	// (The palace, its courts and gates; from between the two gates, both open.)
 	{ id: 'versailles', lat: 48.80457, lon: 2.121167, far: 420, reach: 260, heading: 112, size: [ 270, 520 ], clear: [ - 78, - 55, 74, 54 ], also: [ [ 6, - 316, 73, - 52 ], [ 6, 52, 73, 215 ], [ 84, - 84, 186, - 56 ], [ 84, 63, 186, 88 ] ], yard: [ - 20, - 57, 186, 66 ], flat: [ - 78, - 315, 186, 215 ], stand: [ 152, 2, 40, 0 ] },
+	{ id: 'bruges-belfry', lat: 51.207967, lon: 3.225075, far: 320, reach: 45, heading: 324.75, size: [ 87, 44 ], clear: [ - 43, - 21, 43, 21 ], stand: [ 100, 8, 34, 0 ] },
+	// (The Historium beside the court, and its tower.)
+	{ id: 'bruges-court', lat: 51.208928, lon: 3.225257, far: 200, reach: 40, heading: 256.25, size: [ 42, 72 ], clear: [ - 20, - 20, 21, 21 ], also: [ [ - 13, 23, 20, 49 ] ], stand: [ 66, 14, 18, 18 ] },
+	// (With the old civil registry on its left and the Holy Blood's basilica on its right.)
+	{ id: 'bruges-town-hall', lat: 51.208119, lon: 3.227117, far: 160, reach: 35, heading: 322.25, size: [ 52, 90 ], clear: [ - 24, - 22, 24, 22 ], also: [ [ 3, 24, 20, 41 ], [ 5, - 44, 34, - 4 ] ], stand: [ 68, 6, 22, 4 ] },
 	// (From the west, where the ones still standing stand thickest.)
 	{ id: 'stonehenge', lat: 51.178882, lon: - 1.826215, far: 80, reach: 30, heading: 49.9, size: [ 60, 60 ], clear: [ - 24, - 24, 24, 24 ], flat: [ - 30, - 32, 36, 32 ], stand: [ - 43, - 24, 0, 0 ], yard: [ - 24, - 24, 24, 24 ] },
 	// (White houses down the crater's wall, which the open map draws as a few great blocks: scripts/blender/europe_isles.py has the ground they stand on.)

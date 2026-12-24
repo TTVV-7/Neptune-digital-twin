@@ -52,6 +52,7 @@ const CITIES = {
 	Pisa: [ 43.7228, 10.3966, 'pisa', [ 'pisa-baptistery', 'pisa-cathedral' ] ],
 	Moscow: [ 55.7539, 37.6208, 'moscow', [ 'christ-the-saviour', 'gum', 'historical-museum', 'kremlin-wall', 'spasskaya-tower', 'st-basils' ] ],
 	Dubrovnik: [ 42.6410, 18.1095, 'dalmatia', [ 'dubrovnik', 'lovrijenac' ] ],
+	Bruges: [ 51.2085, 3.2262, 'flanders', [ 'bruges-belfry', 'bruges-court', 'bruges-town-hall' ] ],
 	Oia: [ 36.4615, 25.3745, 'cyclades', [ 'oia' ] ],
 	Neuschwanstein: [ 47.5576, 10.7498, 'alps', [ 'neuschwanstein' ] ],
 	MontSaintMichel: [ 48.6361, - 1.5115, 'france', [ 'mont-saint-michel' ] ],
