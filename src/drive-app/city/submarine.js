@@ -254,7 +254,10 @@ export function createSubmarine( { scene, camera, driver, hud, sky, float, city,
 		try { localStorage.setItem( kept( sea.id ), JSON.stringify( sea.found ) ); } catch { /* private mode */ }
 		const lines = [ { name: `Found: ${ it.name }`, points: it.what === 'chest' ? CHEST_POINTS : FOUND_POINTS } ];
 		if ( sea.found.length >= sea.finds.length ) lines.push( { name: 'Everything under the harbour', points: ALL_POINTS } );
+		// (Each for what it's worth: a chain of tricks only runs out on the road, and would grow all the way round.)
+		driver.mult = 1;
 		driver.payTricks?.( lines, { boost: false } );
+		driver.mult = 1;
 		hud.flash?.( `${ it.name }: ${ it.about.charAt( 0 ).toLowerCase() }${ it.about.slice( 1 ) }` );
 		tell();
 

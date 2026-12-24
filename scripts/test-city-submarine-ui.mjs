@@ -124,6 +124,7 @@ test( 'Space rises, Shift goes down, W goes ahead, and the floor stops it', asyn
 
 test( 'each thing there is to find is there, and found once', async () => {
 
+	const { points } = await state();
 	const finds = await page.evaluate( () => window.cityDrive.submarine.sea.finds.map( ( { id, at, near, heading } ) => ( { id, at, near, heading } ) ) );
 	for ( const { id, at, near, heading } of finds.filter( f => ! ONLY || ONLY.includes( f.id ) ) ) {
 
@@ -146,7 +147,8 @@ test( 'each thing there is to find is there, and found once', async () => {
 
 	const now = await state();
 	console.log( JSON.stringify( now ) );
-	if ( ! ONLY ) assert.equal( now.found.length, finds.length );
+	// (400 each; the last, the chest at 1,500 with 3,000 for the lot, is two at once: half as much again.)
+	if ( ! ONLY ) assert.equal( now.found.length, finds.length ), assert.equal( now.points - points, 8 * 400 + 4500 * 1.5 );
 	assert.equal( new Set( now.found ).size, now.found.length );
 	assert.deepEqual( await page.evaluate( () => JSON.parse( localStorage.getItem( 'city-dive-vancouver' ) ) ), now.found );
 
