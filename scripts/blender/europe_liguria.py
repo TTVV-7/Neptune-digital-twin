@@ -595,7 +595,7 @@ def vernazza():
     F = facing((p[0] + q[0]) / 2, (p[1] + q[1]) / 2, -math.sin(t), math.cos(t))
     long = math.hypot(q[0] - p[0], q[1] - p[1])
     k.box(m["slab"], (long, 3.4, 6), (0, -2, 0), F)
-    k.box(m["slab"], (long, 1.6, 0.8), (0, 1.6, -2.6), F)
+    k.box(m["slab"], (long, 1.35, 0.5), (0, 1.0, -2.75), F)
     for i in range(80):
         u = rnd.random()
         e = facing(q[0], q[1], 1, 0)

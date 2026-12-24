@@ -75,6 +75,7 @@ const CITIES = {
 	Granada: [ 37.1775, - 3.5915, 'granada', [ 'alcazaba', 'carlos-v', 'alhambra' ] ],
 	Strasbourg: [ 48.5815, 7.7490, 'strasbourg', [ 'strasbourg-cathedral', 'strasbourg-tower', 'ponts-couverts-2', 'ponts-couverts-3', 'ponts-couverts-4', 'barrage-vauban' ] ],
 	Colmar: [ 48.0765, 7.3580, 'colmar', [ 'st-martin-colmar', 'koifhus', 'maison-pfister' ] ],
+	Split: [ 43.5081, 16.4400, 'dalmatia', [ 'sveti-duje', 'peristil', 'prokurative' ] ],
 	Manarola: [ 44.1066, 9.7270, 'liguria', [ 'manarola' ] ],
 	Vernazza: [ 44.1349, 9.6827, 'liguria', [ 'vernazza', 'santa-margherita-vernazza' ] ],
 	Bled: [ 46.3665, 14.0960, 'bled', [ 'bled-island', 'bled-castle', 'st-martin-bled' ] ],
