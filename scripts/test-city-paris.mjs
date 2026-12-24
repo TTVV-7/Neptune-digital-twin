@@ -6,7 +6,7 @@ import { existsSync, statSync } from 'node:fs';
 import { test } from 'node:test';
 import { fileURLToPath } from 'node:url';
 import { groundHeight } from '../src/drive-app/city/build.js';
-import { ICON_PLACES, iconsIn, inView, partOf, standOf, throughArch, viewOf } from '../src/drive-app/city/icon-places.js';
+import { ICON_PLACES, atStart, iconsIn, inView, partOf, standOf, throughArch, viewOf } from '../src/drive-app/city/icon-places.js';
 import { shoreline, toTheWall } from '../src/drive-app/city/shore.js';
 
 const PARIS = [ 'notre-dame', 'sacre-coeur', 'opera-garnier', 'louvre-pyramid', 'vendome-column', 'luxor-obelisk', 'july-column', 'paris-pantheon', 'invalides-dome', 'madeleine', 'grand-palais' ];
@@ -66,6 +66,8 @@ test( 'no tree stands in the way of a view that is kept open', () => {
 	assert.ok( inView( landmarks, 100, 35 ) && inView( landmarks, 100, 5 ) );
 	assert.ok( ! inView( landmarks, 100, 45 ) && ! inView( landmarks, 0, 20 ) && ! inView( landmarks, 230, 20 ) );
 	assert.equal( viewOf( { heading: 90, stand: [ 200, 0 ] }, 10, 20 ), null );
+	// (No lamp post right before the car there, or behind it, where it's looked at from.)
+	assert.ok( atStart( landmarks, 200, 21 ) && atStart( landmarks, 217, 20 ) && ! atStart( landmarks, 200, 25 ) && ! atStart( landmarks, 150, 20 ) );
 	assert.ok( ! inView( undefined, 0, 0 ) && ! inView( [ {} ], 0, 0 ) );
 
 } );

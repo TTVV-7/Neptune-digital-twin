@@ -219,6 +219,20 @@ test( 'in a city of level quays a street doesn\'t climb over a footpath, but its
 
 } );
 
+test( 'in a city of level quays, the bike lanes and footways that cross on a bridge cross on it, not over each other', () => {
+
+	// (Three of them zigzag over a road's bridge, none joined to it: each climbing over the last, they took O'Connell Bridge up 30 m.)
+	const wet = ( x ) => Math.abs( x ) < 20, high = quay => {
+
+		const paths = [ [ 9, - 9 ], [ - 9, 9 ], [ 6, - 7 ] ].flatMap( ( [ a, b ] ) => [ way( [ [ - 120, a ], [ - 24, a ] ], { path: true, width: 2.5 } ), bridge( [ [ - 24, a ], [ 24, b ] ], { path: true, width: 2.5 } ), way( [ [ 24, b ], [ 120, b ] ], { path: true, width: 2.5 } ) ] );
+		const { heights } = deckHeights( [ way( [ [ - 120, 0 ], [ - 24, 0 ] ] ), bridge( [ [ - 24, 0 ], [ 24, 0 ] ], { quay } ), way( [ [ 24, 0 ], [ 120, 0 ] ] ), ...paths ], { ...flat, wet } );
+		return Math.max( ...heights.flatMap( h => h?.y ?? [] ) ) - 5;
+
+	};
+	assert.ok( high( true ) < 2.5 && high( false ) > 4, `${ high( true ) } and ${ high( false ) } m up` );
+
+} );
+
 test( 'a street along the river that the map calls a bridge stays as low as its quay', () => {
 
 	// (420 m of it, the water 30 m to its north; and the same one far from any water, a viaduct.)

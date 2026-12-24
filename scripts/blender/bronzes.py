@@ -23,16 +23,16 @@ def pool(k, m, r0, r1, y, a0=0.0, a1=TAU, n=48, at=(0, 0, 0)):
     k.turned(m, [(max(r0, 0.01), y), (r1, y)], n, at, a0=a0, a1=a1)
 
 
-def jet(k, m, a, b, rise, r=0.05, n=7):
+def jet(k, m, a, b, rise, r=0.05, n=14):
     """Water thrown from one spot to another, `rise` over them at the top, breaking up as it goes."""
     pts = [(mix(a[0], b[0], i / n), mix(a[1], b[1], i / n) + 4 * rise * (i / n) * (1 - i / n), mix(a[2], b[2], i / n)) for i in range(n + 1)]
-    k.pipe(m, pts, [r * (0.7 + 1.6 * i / n) for i in range(n + 1)], 4, caps=False)
+    k.pipe(m, pts, [r * (0.7 + 1.6 * i / n) for i in range(n + 1)], 5, caps=False, angle=179)
 
 
 def plume(k, m, at, tall, r=0.16):
     """A jet straight up, falling back round itself."""
     x, y, z = at
-    k.turned(m, [(r * 2.6, 0), (r * 1.5, tall * 0.3), (r * 0.8, tall * 0.75), (r * 1.1, tall * 0.92), (0.01, tall)], 7, at, angle=70)
+    k.turned(m, [(r * 2.6, 0), (r * 1.5, tall * 0.3), (r * 0.8, tall * 0.75), (r * 1.1, tall * 0.92), (0.01, tall)], 9, at, angle=179)
 
 
 def put(at, turn=0.0, size=1.0):
