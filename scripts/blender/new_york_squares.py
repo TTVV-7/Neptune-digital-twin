@@ -58,7 +58,7 @@ def met_life_tower():
     # of its sides; over them an open gallery of five arches a side, a storey set in, a steep pyramid under a net of ribs with
     # round windows in it, a lookout on brackets, and a gilded lantern with a light at the very top.
     k = Kit()
-    stone, pale, lit = mat("ml_stone", 0xDDD5C3, 0.88), mat("ml_pale", 0xE6DFCE, 0.86), mat("ml_beam_d", 0xD9D3C4, 0.86)
+    stone, pale, lit = mat("ml_stone", 0xDDD5C3, 0.88), mat("ml_pale", 0xE6DFCE, 0.86), mat("ml_beam_b", 0xD9D3C4, 0.86)
     pane, dark, iron = mat("ml_pane", 0x46525B, 0.16, 0.5), mat("ml_dark", 0x24282B, 0.4, 0.3), mat("ml_iron", 0x3A3D3E, 0.6, 0.3)
     face, ink = mat("ml_dial_beam_w", 0xEDE9DC, 0.5), mat("ml_ink", 0x2D3A4C, 0.5, 0.2)
     gold, bronze, lamp = mat("ml_gold", 0xCFA044, 0.32, 0.75), mat("ml_bronze", 0x8A6A3E, 0.42, 0.5), mat("ml_lamp_beam_w", 0xF2E3B8, 0.4)
