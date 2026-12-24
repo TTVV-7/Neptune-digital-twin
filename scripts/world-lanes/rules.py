@@ -67,8 +67,8 @@ def lanes_of( t, left = False ):
 			if one[ 0 ] == 0: bus[ 'l' ] = KERB
 		for key, name in ( ( near, 'forward' ), ( far, 'backward' ) ):
 			said = _strip( t.get( f'{ kind }:lanes:{ name }' ) )
-			# ( From its own drivers' left. )
-			if said: bus[ key ] = KERB if said[ 0 ] == 0 and left or said[ 1 ] == said[ 2 ] - 1 and not left else MIDDLE
+			# ( From its own drivers' left. One with a turning lane beside it, at the kerb, counts as the kerb's too. )
+			if said: bus[ key ] = MIDDLE if said[ 2 ] > 1 and ( said[ 0 ] == 0 and said[ 1 ] < said[ 2 ] - 1 and not left or said[ 1 ] == said[ 2 ] - 1 and said[ 0 ] > 0 and left ) else KERB
 			elif _count( t.get( f'lanes:{ kind }:{ name }' ) ) and not bus[ key ]: bus[ key ] = KERB
 		many = _count( t.get( 'lanes:' + kind ) )
 		if many and not bus[ 'r' ] and not bus[ 'l' ]:
