@@ -8103,6 +8103,11 @@ the browser builds from a pick on the globe (`src/drive-app/city/place.js`). A f
   (`hoods.mjs`, then `CITY_LOOKS=<city> node scripts/make-looks.mjs`), house fronts (`fronts-americas.js`), shop and street signs
   (`scripts/americas/signs.mjs`), sidewalk things (`americas-plan.js`, `americas-kit.js`), streetcars, and landmarks
   (`scripts/blender/rio.py` and so on, with `americas.py`). Test: `npm run test:city-americas`.
+- **São Paulo, Melbourne and Cape Town** (`scripts/sao-paulo`, `melbourne`, `cape-town`): neighbourhoods (`hoods.mjs`) and known
+  buildings (`looks/famous.json`), landmarks (`scripts/blender/sao-paulo.py`, `melbourne.py`, `cape-town.py`), trees and street
+  character. Melbourne's tram wires are `scripts/toronto/trolley.mjs melbourne`'s, and its terraces Sydney's. Bo-Kaap's painted
+  houses, their steps and shaped walls are `fronts-cape-town.js`, on make-walls.py's `cape_row`. Tests: `npm run test:city-south`
+  (Melbourne, Cape Town) and `npm run test:city-americas` (São Paulo).
 - **What a sidewalk is laid with** (`laid-streets.js`): along a line (`laid` in `street-character.js`: brick, stone, boards,
   Copacabana's waves, setts), or a whole city's (`paving`): Rio's black and white stones, Buenos Aires' grooved tiles, another
   colour at every house.

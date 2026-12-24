@@ -6,6 +6,7 @@ src/drive-app/city/icon-places.js, uptown for both; +z to the right of that: St 
 """
 import math
 import os
+import random
 import sys
 
 sys.path.insert(0, os.path.dirname(__file__))
@@ -450,6 +451,108 @@ def st_patricks():
     return k.node("st-patricks", 6.0, 0.5, 12, True, True)
 
 
+# The churchyard's mapped paths (m, in the church's own axes), which no grave stands on.
+PATHS = (
+    ((22.4, 27.9), (24, 23.7), (28.4, 22.2), (38.4, 16), (43.2, 10.8), (43.7, 7.4), (39.2, -7.8)), ((38.4, 16), (43.7, 21.2), (51.6, 25.4), (61.5, 25.2), (73.5, 22.1)),
+    ((27.8, -7.3), (53.9, -9), (70.8, -12.4)), ((70.7, -11.8), (69.6, 4.7), (73.5, 22.1), (71.6, 29.5), (63.2, 40), (56, 42.2), (51.4, 42.4), (40.3, 40.7), (33.4, 35.5), (28.4, 22.2)),
+    ((43.2, 10.8), (57.5, 9), (69.6, 4.7)), ((27.5, -20.8), (27.7, 0.3), (21.4, 5.6)), ((27.5, -20.8), (62.8, -22.9), (70.7, -11.8)),
+    ((-23.1, 36.7), (-26.9, 38.4), (-30.6, 35), (-38.1, 2.9), (-34.6, -7.8), (-25.7, -11.6)), ((-25.8, 13.4), (-25.7, -11.6)), ((-36.8, 8.5), (-25.8, 13.4), (-20.9, 22.1), (-23.1, 36.7)),
+)
+
+
+def off_paths(x, z, room):
+    for line in PATHS:
+        for (ax, az), (bx, bz) in zip(line, line[1:]):
+            dx, dz = bx - ax, bz - az
+            t = max(0, min(1, ((x - ax) * dx + (z - az) * dz) / (dx * dx + dz * dz)))
+            if math.hypot(x - ax - dx * t, z - az - dz * t) < room:
+                return False
+    return True
+
+
+def churchyard(k, brown):
+    """Trinity's old burying ground, either side of the church: rows of worn headstones, a few flat tombs, the marble pyramid of the
+    first treasurer's, a bronze in robes, a tall carved cross behind the church and the soldiers' monument by Broadway."""
+    old, grey, dark = mat("ty_old", 0x8A6B58, 0.96), mat("ty_grey", 0x9D9C94, 0.95), mat("ty_dark", 0x5E5F60, 0.95)
+    marble, green, granite = mat("ty_marble", 0xCFCBC0, 0.85), mat("ty_green", 0x6E9C88, 0.7, 0.1), mat("ty_granite", 0x7B7168, 0.9)
+    dice = random.Random(1697)
+    heads_ = (                                               # (Half a headstone's outline: how wide, how high.)
+        ((1, 0), (1, 0.72), (0.72, 0.74), (0.6, 0.9), (0, 1.0)),
+        ((1, 0), (1, 0.62), (0.7, 0.88), (0, 1.0)),
+        ((1, 0), (1, 0.8), (0.55, 0.8), (0.4, 0.95), (0, 1.0)),
+        ((1, 0), (0.97, 0.94), (0, 1.0)),
+    )
+
+    def headstone(x, z):
+        m = dice.choice((old, old, old, grey, grey, dark))
+        w, h, t, lean, turn = dice.uniform(0.28, 0.42), dice.uniform(0.75, 1.35), dice.uniform(0.05, 0.08), dice.uniform(-0.09, 0.09), dice.uniform(-0.12, 0.12)
+        half = dice.choice(heads_)
+        line = [(q * w, v * h) for q, v in half] + [(-q * w, v * h) for q, v in reversed(half[:-1])]
+        c, n = math.cos(turn), math.sin(turn)
+        at = lambda q, v, d: (x + q * c + (d + v * lean) * n, y(v - (0.3 if v == 0 else 0)), z - q * n + (d + v * lean) * c)  # noqa: E731
+        front, back = [at(q, v, t) for q, v in line], [at(q, v, -t) for q, v in line]
+        k.poly(m, *front)
+        k.poly(m, *reversed(back))
+        k.grid(m, [front, back], False, 50)
+
+    for x0, x1, z0, z1 in ((29.5, 68.5, -19.5, 44.0), (-43.5, -27.5, -9.0, 44.0)):
+        z = z0
+        while z < z1:
+            x = x0 + dice.uniform(0, 1.2)
+            while x < x1:
+                if dice.random() < 0.66 and off_paths(x, z, 2.1) and math.hypot(x + 43, z - 8) > 4.2 and math.hypot(x + 37, z - 42) > 3 and math.hypot(x - 66, z - 14) > 3.4:
+                    if dice.random() < 0.07:                 # (A flat tomb on its box.)
+                        k.box(dice.choice((grey, old)), (0.8, 0.75, 1.75), (x, y(-0.2), z))
+                        k.box(grey, (0.98, 0.12, 1.95), (x, y(0.55), z))
+                    else:
+                        headstone(x, z + dice.uniform(-0.35, 0.35))
+                x += dice.uniform(1.7, 2.6)
+            z += 3.7
+    # The marble tomb by Rector Street: a panelled chest on a stone step, an urn at each corner, a pyramid on top.
+    hx, hz = -43.0, 8.0
+    k.box(granite, (3.7, 0.7, 4.3), (hx, y(-0.3), hz))
+    k.box(marble, (2.9, 0.25, 3.5), (hx, y(0.4), hz))
+    k.box(marble, (2.3, 1.5, 2.9), (hx, y(0.65), hz))
+    k.box(marble, (2.9, 0.22, 3.5), (hx, y(2.15), hz))
+    for i in (-1, 1):
+        for j in (-1, 1):
+            k.box(marble, (0.42, 1.5, 0.42), (hx + i * 1.06, y(0.65), hz + j * 1.36))
+            k.turned(marble, [(0.2, y(2.37)), (0.1, y(2.55)), (0.32, y(2.95)), (0.33, y(3.1)), (0.12, y(3.2)), (0, y(3.5))], 8, (hx + i * 1.1, 0, hz + j * 1.4), angle=40)
+    k.box(marble, (1.4, 3.4, 1.4), (hx, y(2.37), hz), None, 0.12)
+    # The bronze in his robes, on a dark pedestal, facing Broadway.
+    k.box(granite, (2.2, 0.8, 2.2), (-37.0, y(-0.2), 42.0))
+    k.box(granite, (1.5, 2.0, 1.5), (-37.0, y(0.6), 42.0), None, 0.92)
+    k.box(granite, (1.7, 0.22, 1.7), (-37.0, y(2.6), 42.0))
+    statue(k, green, (-37.0, y(2.82), 42.0), 2.7, math.pi / 2)
+    # The tall carved cross behind the church: a stepped foot, a shaft with figures in tiers, the cross.
+    ax, az = 1.0, -26.5
+    k.turned(grey, [(2.3, y(-0.4)), (2.3, y(0.35)), (1.7, y(0.35)), (1.7, y(0.8)), (1.1, y(1.0)), (0.9, y(2.2)), (1.05, y(2.4)), (0.62, y(2.6)), (0.5, y(8.6)), (0.8, y(8.9)), (0.5, y(9.2))], 8, (ax, 0, az), turn=math.pi / 8, angle=25)
+    for v in (2.7, 4.8, 6.8):
+        for i in range(4):
+            t = TAU * i / 4
+            k.box(grey, (0.42, 1.45, 0.42), (ax + math.cos(t) * 0.55, y(v), az + math.sin(t) * 0.55), None, 0.6)
+    k.box(grey, (0.36, 2.4, 0.36), (ax, y(9.1), az))
+    k.box(grey, (1.5, 0.36, 0.36), (ax, y(10.2), az))
+    # The soldiers' monument: a stepped foot, four pointed openings under gables, a smaller stage over them, a spire.
+    sx, sz = 76.0, 38.0
+    for i, (w, v0, v1) in enumerate(((6.0, -0.4, 0.4), (5.0, 0.4, 0.9), (4.0, 0.9, 2.6))):
+        k.box(brown, (w, v1 - v0, w), (sx, y(v0), sz))
+    for w, v0, v1, tall in ((3.0, 2.6, 6.6, 2.4), (1.9, 7.4, 10.0, 1.7)):
+        for i in range(4):
+            t = TAU * i / 4
+            ox, oz = round(math.cos(t)), round(math.sin(t))
+            F = facing(sx + ox * w / 2, sz + oz * w / 2, ox, oz)
+            pierce(k, brown, F, -w / 2, w / 2, y(v0), y(v1), 0, w * 0.27, y(v0 + 0.2), y(v1 - w * 0.62), "point", 0.35, dark, 8, (brown, 0.16, 0.1))
+            gablet(k, brown, F, 0, w * 0.46, y(v1 - w * 0.2), y(v1 + tall * 0.55), 0.02, 0.2, 3, 0.14)
+        for i in (-1, 1):
+            for j in (-1, 1):
+                spire(k, brown, sx + i * w * 0.54, sz + j * w * 0.54, w * 0.15, y(v1), y(v1 + tall), 4, 2, 0.13)
+                k.box(brown, (w * 0.2, v1 - v0, w * 0.2), (sx + i * w * 0.54, y(v0), sz + j * w * 0.54))
+        k.poly(brown, *[(sx + i * w / 2, y(v1), sz + j * w / 2) for i, j in ((-1, -1), (-1, 1), (1, 1), (1, -1))])
+    k.box(brown, (1.95, 0.9, 1.95), (sx, y(6.55), sz))
+    spire(k, brown, sx, sz, 1.05, y(10.0), y(16.5), 8, 6, 0.16)
+
+
 def trinity_church():
     # Trinity Church of 1846 at the head of Wall Street: brown sandstone in the pointed style. One tower on Broadway, stepped
     # buttresses at its corners, a deep door under a carved parapet with a red window over it, a clock in a lozenge, a pair of
@@ -633,22 +736,22 @@ def trinity_church():
                 buttress(G, p, 0.9, [(4.0, 1.5), (8.6, 0.9)], 4.8)
         for s0, s1 in ((a, m), (b, m)):
             k.poly(slate, (s0, y(v), c), (s0, y(v), d), (s1, y(r - 0.1), d), (s1, y(r - 0.1), c))
-    # The iron fence along Broadway, on its low wall, either side of the door.
+    # The iron fence along Broadway, on its low wall, from Rector Street to the far end of the churchyard, open at the doors.
     F = facing(X, Zt + H + 3.4, 0, 1)
-    for e in (-1, 1):
-        a, b = e * 4.4, e * 25.0
+    for a, b in ((-69.0, -16.6), (-13.8, -4.4), (4.4, 12.2), (15.0, 47.5)):
         k.box(trim, (abs(b - a), 0.6, 0.5), ((a + b) / 2, y(-0.1), 0), F)
         k.box(iron, (abs(b - a), 0.07, 0.07), ((a + b) / 2, y(0.75), 0), F)
         k.box(iron, (abs(b - a), 0.07, 0.07), ((a + b) / 2, y(1.9), 0), F)
-        n = 62
+        n = round((b - a) / 0.36)
         for i in range(n + 1):
             s = mix(a, b, i / n)
             k.grid(iron, [[F(s + q, y(v), d) for v in (0.5, 2.05)] for q, d in ((-0.03, -0.02), (0.03, -0.02), (0, 0.03))], True, 179)
             k.add(iron, [F(s - 0.05, y(2.05), 0), F(s + 0.05, y(2.05), 0), F(s, y(2.3), 0)], [(0, 1, 2)])
-        for i in range(5):
-            s = mix(a, b, i / 4)
+        for i in range(max(1, round((b - a) / 5.2)) + 1):
+            s = mix(a, b, i / max(1, round((b - a) / 5.2)))
             k.box(iron, (0.24, 2.3, 0.24), (s, y(0.5), 0), F)
             k.ball(iron, 0.19, F(s, y(2.95), 0), (1, 1, 1), 6, 4)
+    churchyard(k, trim)
     for i in range(3):
         k.box(mat("sp_pave", 0xB4AFA5, 0.95), (7.4 + 0.8 * i, 0.2, 3.0 + 0.45 * i), (X, y(0.4 - 0.2 * i), Zt + H + 1.4 + 0.22 * i))
     return k.node("trinity-church", 6.0, 0.5, 12, True, True)
