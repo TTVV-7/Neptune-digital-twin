@@ -733,7 +733,7 @@ def pisa_cathedral():
         k.poly(lead, H(c * 8.8, 31.2, 0), H(0, 35.5, 0), H(0, 32.6, -6), H(c * 7.9, 28.5, -6))
     k.box(white, (17.6, 0.44, 1.2), (0, 30.9, -0.4), H)
     statue(k, white, H(0, 35.5, -0.1), 2.6)
-    return k.node("pisa-cathedral", 6.0, 0.55, 14)
+    return k.node("pisa-cathedral", 6.0, 0.55, 14, broad=True)
 
 
 def pisa_baptistery():
