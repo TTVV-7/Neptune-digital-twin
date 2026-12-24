@@ -554,10 +554,19 @@ for ( const [ name, like, own ] of [
 	// The Cyclades: white cubes, blue doors, flat roofs.
 	[ 'cyclades', 'aegean', { houses: 6.2, low: [ 'pale', 'pale', 'stucco_apartments', 'pale' ], mid: [ 'pale', 'stucco_apartments' ], shop: [ 'pale' ], house: [ 'pale' ], brick: [ 'pale' ], paint: { '*': [ '#f8f6f1', '#f6f3ec', '#f8f6f1', '#f3efe6', '#f8f6f1', '#efe0c4' ] }, accents: [ '#2467b0', '#2f6fa6', '#1f5a9a', '#3a7fa8', '#f1eee6', '#29557f' ], roof: {}, typical: 6.5 } ],
 	[ 'pisa', 'italy', { bank: 6, even: 60, clearance: 8, paint: { ...REGIONS.italy.paint, roma: [ '#e9c98a', '#e3b874', '#efdcae', '#dba062', '#e9d5a4', '#d9b98c', '#efe4c8' ] } } ],
+	// Verona: faded ochre and rose plaster with green shutters, brick and pale stone among it, high quay walls along its fast green river.
+	[ 'verona', 'italy', { bank: 6.5, even: 60, clearance: 8, typical: 15, low: [ 'roma', 'roma_grand', 'roma', 'roma', 'stucco_apartments', 'brick_red' ], mid: [ 'roma_grand', 'roma', 'roma_grand', 'stucco_apartments' ], accents: [ '#4f6a52', '#3f5a48', '#5f6f5e', '#4c5f50', '#6b5a47', '#6d7b70' ],
+		paint: { ...REGIONS.italy.paint, roma: [ '#e0b684', '#d9a07c', '#e9cda0', '#d28f6e', '#e6c7a8', '#dcb27a', '#efe0c4', '#d8a58c', '#e3c08e' ], roma_grand: [ '#e6d2b0', '#dfb794', '#ead9be', '#d9ad84', '#e3c7a6', '#efe4cd' ], brick_red: [ '#b5785a', '#a96a50', '#bd8464' ] } } ],
+	// Bologna, la rossa: brick and plaster in every red and orange there is under low tiled roofs, green and brown shutters; its canals run under the streets.
+	[ 'bologna', 'italy', { even: 60, typical: 16, low: [ 'roma', 'roma_grand', 'roma', 'brick_red', 'roma', 'stucco_apartments' ], mid: [ 'roma_grand', 'roma', 'roma_grand', 'brick_red' ], accents: [ '#5a4638', '#4f6048', '#6b5040', '#59694f', '#7a4f3a', '#48584a' ],
+		paint: { ...REGIONS.italy.paint, roma: [ '#cf7f52', '#c96a48', '#dc9a5e', '#e2b071', '#bf5a42', '#d98e63', '#e6c08a', '#c87650', '#d6a27a' ], roma_grand: [ '#cc7a52', '#d99463', '#c4644a', '#e0b27e', '#d5a27a', '#b9583f' ], stucco_apartments: [ '#dca873', '#cf8a62', '#e3c39a', '#c97a58' ], brick_red: [ '#a65b41', '#b0664a', '#9c5440' ] } } ],
 	// Naples: tall tenements in Pompeii's red, ochre and faded pink, a balcony and shutters to every window, washing over dark lava streets.
 	[ 'naples', 'italy', { typical: 21, short: true, mid: [ 'roma_grand', 'roma', 'roma_grand', 'tower_white', 'roma_grand', 'stucco_apartments' ], low: [ 'roma', 'roma_grand', 'roma', 'roma', 'roma_grand' ], paint: { ...REGIONS.italy.paint, roma: [ '#c9694f', '#e0b26a', '#d98f6c', '#e9cf9a', '#b8553f', '#e6c9a0', '#dba58a', '#d9b98c', '#c98a58', '#ead9b8' ], roma_grand: [ '#d9785a', '#e6c07a', '#e3cba0', '#c4604a', '#dfae84', '#ead9bd', '#cf9a72', '#e2bfa8' ], stucco_apartments: [ '#e6c79a', '#d99a78', '#ead6b0', '#dcb48c' ], tower_white: [ '#efe3cc', '#e6cfae', '#ecdcc4', '#dcc0a4' ] } } ],
 	// Dresden: the Neumarkt's pastel baroque houses put up again, pale sandstone, and the plain slabs of the years between.
 	[ 'dresden', 'central', { bank: 4, even: 60, clearance: 9, typical: 19, low: [ 'wien', 'stucco_apartments', 'wien', 'wien', 'stucco_apartments' ], paint: { ...REGIONS.central.paint, wien: [ '#ecd9a6', '#f0e6d0', '#d9dcc6', '#e9c9a8', '#efe2c0', '#dfe2dd', '#e6d3b4', '#e4bfa6', '#f1ecdf', '#d3b98c' ], stucco_apartments: [ '#efe8d8', '#e2d6bd', '#dcd9cf', '#e8d6ae' ] } } ],
+	// Tallinn: low merchants' houses in every pale colour under steep red tiles inside the old walls, timber and stone beyond.
+	[ 'tallinn', 'central', { houses: 11, even: 60, clearance: 5, typical: 15, mid: [ 'wien', 'wien', 'stucco_apartments', 'wien', 'glass_banded' ], low: [ 'wien', 'wien', 'wien', 'stucco_apartments' ], shop: [ 'wien' ],
+		paint: { ...REGIONS.central.paint, wien: [ '#efe6c8', '#e9cf8e', '#d9e0d4', '#e6bfa6', '#f0ece0', '#c9d6d8', '#e3b48a', '#dcd8c8', '#cfdcc4', '#ead9b0' ], stucco_apartments: [ '#e9ddc2', '#dcd5c6', '#d6dcd8' ] } } ],
 	// Helsinki: Engel's empire fronts in cream and yellow, grey granite Jugend beside them. Oslo: plastered town houses in ochre, rose and stone, glass along the fjord.
 	[ 'helsinki', 'nordic', { bank: 2, even: 60, clearance: 5, typical: 20, mid: [ 'wien', 'wien', 'stucco_apartments', 'wien', 'glass_banded' ], low: [ 'wien', 'wien', 'stucco_apartments', 'wien' ], shop: [ 'wien' ],
 		paint: { ...REGIONS.nordic.paint, wien: [ '#efe0b4', '#ead08e', '#e6e0cf', '#dfc9a0', '#d8d2c4', '#f0e8d2', '#e3b98c', '#cfc6b6' ], stucco_apartments: [ '#e9ddc2', '#dcd5c6', '#e5cf9f' ] } } ],
@@ -631,10 +640,13 @@ const CITIES = [
 	[ 'liverpool', [ [ 53.405, - 2.98, 7 ] ] ],
 	[ 'oxford', [ [ 51.753, - 1.255, 4 ], [ 52.205, 0.12, 4 ] ] ],
 	[ 'pisa', [ [ 43.717, 10.4, 4 ] ] ],
+	[ 'verona', [ [ 45.4405, 10.995, 5 ] ] ],
+	[ 'bologna', [ [ 44.494, 11.344, 5.5 ] ] ],
 	[ 'salzburg', [ [ 47.8, 13.045, 6 ] ] ],
 	[ 'lucerne', [ [ 47.052, 8.308, 5 ] ] ],
 	[ 'naples', [ [ 40.85, 14.26, 11 ] ] ],
 	[ 'dresden', [ [ 51.052, 13.74, 8 ] ] ],
+	[ 'tallinn', [ [ 59.4375, 24.745, 5 ] ] ],
 	[ 'helsinki', [ [ 60.172, 24.94, 8 ] ] ],
 	[ 'oslo', [ [ 59.915, 10.745, 8 ] ] ],
 	[ 'reykjavik', [ [ 64.14, - 21.92, 9 ] ] ],
@@ -876,7 +888,7 @@ export function pullIn( ring, by ) {
 }
 
 // Europe's own, whose cars and roofs aren't America's (models.js, traffic.js, rooftops.js).
-const EUROPE = /^(paris|france|london|britain|northsea|central|alps|nordic|east|med|rome|aegean|iberia|italy|milan|turkey|riviera|amsterdam|prague|budapest|vienna|berlin|florence|venice|cologne|munich|hamburg|brussels|copenhagen|stockholm|edinburgh|dublin|krakow|warsaw|porto|seville|pisa|naples|dresden|helsinki|oslo|reykjavik|valencia|oxford|liverpool|salzburg|lucerne|flanders|dalmatia|cyclades|moscow|petersburg)$/;
+const EUROPE = /^(paris|france|london|britain|northsea|central|alps|nordic|east|med|rome|aegean|iberia|italy|milan|turkey|riviera|amsterdam|prague|budapest|vienna|berlin|florence|venice|cologne|munich|hamburg|brussels|copenhagen|stockholm|edinburgh|dublin|krakow|warsaw|porto|seville|pisa|verona|bologna|naples|dresden|tallinn|helsinki|oslo|reykjavik|valencia|oxford|liverpool|salzburg|lucerne|flanders|dalmatia|cyclades|moscow|petersburg)$/;
 // Where nobody drives: no traffic, nothing parked, no meters or bollards.
 export const carless = region => !! REGIONS[ region ]?.carless;
 /** One of India's: the country's own look, or one of its cities'. */

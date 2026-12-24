@@ -148,6 +148,7 @@ export const CHARACTER = {
 	oxford: { lamp: 'lamp_paris', laid: [ [ 'sett', 60, 51.7540, - 1.2542, 51.7530, - 1.2539 ], [ 'flag', 26, 52.2062, 0.1179, 52.2030, 0.1178 ] ] },	// Radcliffe Square's cobbles, King's Parade
 	naples: { lamp: 'lamp_paris', laid: [ [ 'sett', 330, 40.8450, 14.2490, 40.8370, 14.2490 ], [ 'flag', 330, 40.8515, 14.2620, 40.8465, 14.2530 ], [ 'sett', 130, 40.8362, 14.2480, 40.8354, 14.2496 ] ] },	// the Via Toledo and the Quarters, the old Greek streets, the Plebiscito
 	dresden: { lamp: 'lamp_paris', laid: [ [ 'granite', 260, 51.0512, 13.7405, 51.0530, 13.7440 ], [ 'granite', 170, 51.0540, 13.7362, 51.0532, 13.7385 ] ] },	// the Neumarkt and the Brühl terrace, the Theaterplatz and the Schlossplatz
+	tallinn: { lamp: 'lamp_paris', laid: [ [ 'granite', 520, 59.4345, 24.7390, 59.4425, 24.7490 ] ] },	// the old town inside its walls, up on Toompea too
 	helsinki: { lamp: 'lamp_paris', laid: [ [ 'granite', 300, 60.1705, 24.9500, 60.1685, 24.9545 ] ] },	// round the Senate Square and the market by the harbour
 	oslo: { lamp: 'lamp_paris', laid: [ [ 'granite', 60, 59.9169, 10.7290, 59.9120, 10.7480 ], [ 'granite', 180, 59.9112, 10.7320, 59.9108, 10.7345 ] ] },	// Karl Johans gate, the City Hall's square
 	reykjavik: { laid: [ [ 'flag', 25, 64.1428, -21.9290, 64.1466, -21.9345 ] ] },	// Skolavordustigur, down from the church
@@ -156,6 +157,8 @@ export const CHARACTER = {
 	flanders: { lamp: 'lamp_paris', areas: [ { in: [ 51.2075, 3.2235, 51.2098, 3.2285 ], lamp: 'lamp_paris_grand' } ], laid: [ [ 'granite', 1500, 51.2160, 3.2180, 51.1980, 3.2280 ], [ 'granite', 900, 51.0590, 3.7180, 51.0500, 3.7300 ], [ 'granite', 260, 51.2215, 4.3990, 51.2200, 4.4015 ] ] },	// Bruges' old town, Ghent's, Antwerp's Grote Markt
 	dalmatia: { lamp: 'lamp_paris', laid: [ [ 'flag', 330, 42.6425, 18.1070, 42.6400, 18.1115 ], [ 'flag', 160, 43.5083, 16.4400, 43.5080, 16.4410 ], [ 'flag', 160, 42.4246, 18.7710, 42.4240, 18.7718 ] ] },	// Dubrovnik inside its walls, Diocletian's palace in Split, Kotor
 	cyclades: { lamp: 'lamp_paris', laid: [ [ 'flag', 260, 36.4618, 25.3715, 36.4616, 25.3790 ], [ 'flag', 260, 36.4205, 25.4305, 36.4165, 25.4315 ], [ 'flag', 260, 37.4465, 25.3270, 37.4445, 25.3290 ] ] },	// Oia, Fira, Mykonos town
+	bologna: { lamp: 'lamp_paris', laid: [ [ 'flag', 420, 44.4925, 11.3395, 44.4960, 11.3480 ] ] },	// the pavement round the Piazza Maggiore and the towers
+	verona: { lamp: 'lamp_paris', laid: [ [ 'flag', 520, 45.4395, 10.9930, 45.4425, 10.9980 ], [ 'flag', 160, 45.4450, 10.9990, 45.4470, 10.9992 ] ] },	// the old town in the river's bend: the Bra, the Via Mazzini, the Piazza delle Erbe
 	pisa: { lamp: 'lamp_paris', laid: [ [ 'flag', 420, 43.7190, 10.4010, 43.7165, 10.4015 ] ] },
 	moscow: {
 		lamp: 'lamp_three', areas: [ { in: [ 55.7500, 37.6120, 55.7580, 37.6300 ], lamp: 'lamp_paris_grand' } ],	// round the Kremlin
@@ -188,7 +191,6 @@ export const CHARACTER = {
 		areas: [ { in: [ 45.4580, 9.1750, 45.4760, 9.2000 ], lamp: 'lamp_paris_grand' } ],	// inside its ring
 		laid: [ [ 'flag', 330, 45.4655, 9.1890, 45.4640, 9.1910 ] ],	// round the cathedral
 	},
-	italy: { laid: [ [ 'flag', 500, 45.4400, 10.9930, 45.4420, 10.9980 ] ] },	// Verona
 	riviera: {
 		lamp: 'lamp_three',
 		areas: [ { in: [ 43.6930, 7.2720, 43.6990, 7.2790 ], lamp: 'lamp_paris' }, { in: [ 43.7290, 7.4180, 43.7325, 7.4260 ], lamp: 'lamp_paris' } ],	// Nice's old town, Monaco's rock

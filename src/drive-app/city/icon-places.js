@@ -434,6 +434,27 @@ export const ICON_PLACES = [
 	{ id: 'spreuer-bridge', lat: 47.051984, lon: 8.301804, far: 110, reach: 40, heading: 90, size: [ 80, 60 ], clear: [ - 34, - 6, 38, 52 ], most: 520, stand: [ - 40, - 59, - 6, 10 ], open: 14 },
 	{ id: 'jesuit-church-lucerne', lat: 47.050431, lon: 8.305133, far: 180, reach: 32, heading: 348.1, size: [ 58, 32 ], clear: [ - 29, - 17, 30, 17 ], flat: true, stand: [ 121, 20, 0, 0 ], open: 20 },
 	{ id: 'hofkirche-lucerne', lat: 47.055608, lon: 8.31411, far: 260, reach: 38, heading: 239, size: [ 76, 30 ], clear: [ - 38, - 16, 38, 16 ], summit: 0.2, stand: [ 120, 0, 0, 0 ], open: 16 },
+	// (Verona: the arena on its big square, the castle and its bridge, the bridge the Romans began, the old gate and the tower over the market.)
+	{ id: 'arena-verona', lat: 45.438987, lon: 10.994402, far: 380, reach: 72, heading: 144.3, size: [ 142, 114 ], clear: [ - 71, - 56, 71, 56 ], flat: [ - 74, - 60, 74, 60 ], stand: [ - 80, 96, - 6, 0 ], open: 40 },
+	{ id: 'ponte-scaligero', lat: 45.440461, lon: 10.987255, far: 260, reach: 60, heading: 354.4, size: [ 126, 14 ], clear: [ - 62, - 6, 62, 6 ], deck: [ 62, 10.0, 12, 7.4, 6.6 ], way: 6, stand: [ 80, 68, - 10, 0 ], open: 30 },
+	{ id: 'castelvecchio', lat: 45.4398, lon: 10.9878, far: 260, reach: 60, heading: 354.4, size: [ 104, 170 ], clear: [ - 58, - 104, 46, 66 ], flat: true, stand: [ - 92, - 80, - 45, - 14 ], open: 20 },
+	{ id: 'ponte-pietra', lat: 45.447785, lon: 11.000003, far: 240, reach: 50, heading: 45.7, size: [ 106, 14 ], clear: [ - 57, - 5, - 46, 5 ], deck: [ 47.5, 9.4, 12, 6.8, 6.8 ], way: 6, stand: [ 45, 88, - 12, 0 ], open: 24 },
+	{ id: 'torre-lamberti', lat: 45.44297, lon: 10.997725, far: 420, reach: 7, heading: 244.6, size: [ 12, 12 ], clear: [ - 5, - 5, 5, 5 ], summit: true, stand: [ 190, - 26, 0, 0 ], open: 8 },
+	{ id: 'portoni-bra', lat: 45.438111, lon: 10.991467, far: 160, reach: 16, heading: 20.2, size: [ 14, 40 ], clear: [ - 6, - 17, 6, 21 ], flat: true, stand: [ 64, 14, 0, 0 ], open: 14 },
+	// (The Asinelli and, beside it, the short one that leans the more: from down the Via Rizzoli.)
+	{ id: 'due-torri', lat: 44.494199, lon: 11.346767, far: 520, reach: 9, heading: 19.9, size: [ 30, 22 ], clear: [ - 10, - 10, 22, 10 ], flat: true, stand: [ - 35, - 205, 3, 0 ], open: 8 },
+	{ id: 'san-petronio', lat: 44.492743, lon: 11.343037, far: 420, reach: 66, heading: 12.5, size: [ 138, 72 ], clear: [ - 73, - 36, 64, 34 ], also: [ [ 95, 11, 122, 23 ] ], flat: true, stand: [ 148, - 14, 50, 0 ], open: 40 },
+	// (With the notaries' palace across the corner of the square.)
+	{ id: 'palazzo-accursio', lat: 44.493956, lon: 11.342379, far: 300, reach: 40, heading: 99.3, size: [ 56, 110 ], clear: [ - 21, - 43, 3, 43 ], also: [ [ 4, 42, 34, 68 ] ], flat: true, stand: [ 82, - 6, 0, - 4 ], open: 20 },
+	{ id: 'palazzo-re-enzo', lat: 44.4943, lon: 11.3433, far: 260, reach: 34, heading: 12.5, size: [ 66, 84 ], clear: [ - 34, - 34, 32, 33 ], also: [ [ - 20, - 54, - 11, - 45 ] ], flat: true, stand: [ - 78, - 50, - 20, - 20 ], open: 30 },
+	// (On its hill over the city.)
+	{ id: 'san-luca', lat: 44.479138, lon: 11.2981385, far: 900, reach: 30, heading: 270, size: [ 80, 60 ], clear: [ - 39, - 33, 40, 24 ], flat: [ - 42, - 34, 42, 28 ], stand: [ 112, 24, 0, 0 ], open: 40 },
+	{ id: 'nevsky-tallinn', lat: 59.435735, lon: 24.73932, far: 420, reach: 24, heading: 251, size: [ 56, 40 ], clear: [ - 27, - 20, 28, 20 ], flat: true, stand: [ 42, - 74, 4, 0 ], open: 30 },
+	{ id: 'raekoda', lat: 59.437005, lon: 24.745318, far: 420, reach: 18, heading: 108.5, size: [ 42, 18 ], clear: [ - 20, - 8, 20, 8 ], flat: true, stand: [ - 25, - 60, 3, 0 ], open: 40 },
+	{ id: 'oleviste', lat: 59.44132, lon: 24.747881, far: 700, reach: 30, heading: 0, size: [ 46, 68 ], clear: [ - 25, - 33, 21, 35 ], flat: true, stand: [ - 270, - 180, 2, - 25 ], open: 10 },
+	{ id: 'viru-gate', lat: 59.436585, lon: 24.7502703, far: 220, reach: 12, heading: 0, size: [ 36, 12 ], clear: [ - 23, - 6, 9, 5 ], flat: true, stand: [ 5, 62, - 1, 0 ], open: 14 },
+	// (With the Maiden's Tower up the wall from it.)
+	{ id: 'kiek-in-de-kok', lat: 59.434701, lon: 24.741267, far: 380, reach: 10, heading: 0, size: [ 70, 48 ], clear: [ - 10, - 10, 10, 10 ], also: [ [ 43, - 32, 61, - 15 ] ], stand: [ - 56, 63, 6, - 4 ], open: 12 },
 	{ id: 'bruges-belfry', lat: 51.207967, lon: 3.225075, far: 320, reach: 45, heading: 324.75, size: [ 87, 44 ], clear: [ - 43, - 21, 43, 21 ], stand: [ 100, 8, 34, 0 ] },
 	// (The Historium beside the court, and its tower.)
 	{ id: 'bruges-court', lat: 51.208928, lon: 3.225257, far: 200, reach: 40, heading: 256.25, size: [ 42, 72 ], clear: [ - 20, - 20, 21, 21 ], also: [ [ - 13, 23, 20, 49 ] ], stand: [ 66, 14, 18, 18 ] },

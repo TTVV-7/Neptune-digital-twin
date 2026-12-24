@@ -53,7 +53,7 @@ const STYLES = {
 	amsterdam: { stone: 0x7a5446, ring: 0xcdbf9f, cope: 0xc3b799, rail: 0x1e2a27, floor: 0x7d5a4a, bay: 9, thick: 0.62 }, venice: { stone: 0xab7560, ring: MARBLE, cope: MARBLE, floor: 0x9d978b, bay: 16, thick: 0.6 },
 	dresden: { stone: 0xb59f78, bay: 17 }, helsinki: { stone: 0xa39a90, rail: 0x2c3a35, bay: 15 }, oslo: { stone: 0xa39d95, rail: 0x2c3a35, bay: 15 }, salzburg: { stone: 0xa8a294, rail: 0x3a4a44, bay: 18 }, lucerne: { stone: 0xa9a496, rail: 0x3c4844, bay: 17 }, flanders: { stone: 0x8f6a52, ring: 0xc2b59b, cope: 0xb7ab92, bay: 9, thick: 0.62 },
 	hamburg: { stone: 0x8a4f3c, ring: 0xc2b59b, cope: 0xb7ab92, bay: 16 }, copenhagen: { stone: 0x9a938a, rail: 0x26332f, bay: 14 }, stockholm: { stone: 0xa0978b, rail: 0x2c3a35, bay: 17 }, dublin: { stone: 0xaaa598, bay: 15 }, munich: { stone: 0xbfb296 },
-	pisa: { stone: PIETRA, wall: true }, moscow: { stone: 0xa79d90, rail: 0x2c3230 }, petersburg: { stone: 0x9d8f86, rail: 0x1c2422, bay: 18 }, edinburgh: { stone: 0x8f836f }, porto: { stone: 0x9a9284 },
+	pisa: { stone: PIETRA, wall: true }, verona: { stone: 0xbfae93, cope: 0xd9cfba, bay: 14 }, moscow: { stone: 0xa79d90, rail: 0x2c3230 }, petersburg: { stone: 0x9d8f86, rail: 0x1c2422, bay: 18 }, edinburgh: { stone: 0x8f836f }, porto: { stone: 0x9a9284 },
 };
 const known = ( name, region ) => ( { ...STYLES[ region ], ...KNOWN.find( ( [ test ] ) => test.test( name ) )?.[ 1 ] } );
 
