@@ -17,6 +17,8 @@ import { buildFair, buildRide } from './fair.js';
 import { newYearsBall } from './new-year.js';
 import { skatersOn } from './skaters.js';
 import { dress, lay } from './icon-art.js';
+import { commutersOn, hasCommuters } from './commuters.js';
+import { hallLevel, isHall, openHall } from './halls.js';
 import { AMERICAN_ICONS } from './icon-places-america.js';
 import { NORTHERN_ICONS } from './icon-places-north.js';
 import { Solid } from './district.js';
@@ -45,7 +47,7 @@ export const ICONS = [
 	// Vancouver's (scripts/blender/vancouver.py; five more are in landmarks.glb).
 	'bloedel-conservatory', 'burrard-bridge', 'convention-centre', 'dominion-building', 'marine-building', 'planetarium', 'public-library', 'rogers-arena', 'sun-tower', 'vancouver-city-hall', 'vancouver-house',
 	// New York's (scripts/blender/new-york.py).
-	'atlas', 'bethesda-fountain', 'riverside-church', 'cooper-union', 'brooklyn-library', 'hall-of-science', 'newtown-creek-eggs', 'new-museum', 'st-nicholas-shrine', 'bridge-bus-station', 'cleopatras-needle', 'kingsbridge-armory', 'glass-cube', 'harlem-theater', 'plaza-hotel', 'helmsley', 'met-life-tower', 'post-office', 'liberty-terminal', 'herald-square-store', 'herald-square-lights', 'bennett-clock', 'carnegie-hall', 'firehouse', 'bedford-corner', 'restaurant-corner', 'whitehall-terminal', 'pier-17', 'meadowlands-stadium', 'hoboken-terminal', 'smallpox-hospital', 'court-house', 'kosciuszko-bridge', 'st-bartholomews-church', 'bryant-fountain', 'bryant-rink', 'bryant-tree', 'wollman-rink', 'wollman-ice', 'maine-monument', 'municipal-building', 'woolworth', 'charging-bull', 'chevron-house', 'chrysler', 'citi-field', 'cloisters', 'columbus-circle', 'ellis-island', 'empire-state', 'george-washington', 'grand-army-arch', 'grants-tomb', 'greenwood-gate', 'guggenheim', 'haupt-conservatory', 'hell-gate', 'intrepid', 'vessel', 'the-shed', 'oculus', 'world-trade-memorial', 'brooklyn-arena', 'brooklyn-museum', 'red-lighthouse', 'seaport-ships', 'tram-station', 'tram-station-uptown', 'carousel-house', 'brooklyn-borough-hall', 'castle-clinton', 'channel-gardens', 'music-hall', 'music-hall-tree', 'custom-house-new-york', 'flatiron', 'fifth-avenue-clock', 'jefferson-market', 'grace-church', 'federal-hall', 'grand-central', 'new-york-city-hall', 'ny-public-library', 'st-patricks', 'stock-exchange', 'trinity-church', 'st-pauls-chapel', 'washington-square-arch', 'high-bridge-tower', 'long-island-gantries', 'prospect-park-boathouse', 'soldiers-sailors-monument', 'flight-center', 'belvedere', 'state-pavilion', 'pavilion-towers', 'tennis-stadium', 'little-island', 'lincoln-center', 'low-library', 'natural-history', 'pulitzer-fountain', 'rockefeller-rink', 'rockefeller-tree', 'saint-john', 'sherman-monument', 'sugar-refinery', 'the-met', 'unisphere', 'washington-square-fountain', 'yankee-stadium',
+	'atlas', 'grand-central-hall', 'oculus-hall', 'moynihan-hall', 'bethesda-fountain', 'riverside-church', 'cooper-union', 'brooklyn-library', 'hall-of-science', 'newtown-creek-eggs', 'new-museum', 'st-nicholas-shrine', 'bridge-bus-station', 'cleopatras-needle', 'kingsbridge-armory', 'glass-cube', 'harlem-theater', 'plaza-hotel', 'helmsley', 'met-life-tower', 'post-office', 'liberty-terminal', 'herald-square-store', 'herald-square-lights', 'bennett-clock', 'carnegie-hall', 'firehouse', 'bedford-corner', 'restaurant-corner', 'whitehall-terminal', 'pier-17', 'meadowlands-stadium', 'hoboken-terminal', 'smallpox-hospital', 'court-house', 'kosciuszko-bridge', 'st-bartholomews-church', 'bryant-fountain', 'bryant-rink', 'bryant-tree', 'wollman-rink', 'wollman-ice', 'maine-monument', 'municipal-building', 'woolworth', 'charging-bull', 'chevron-house', 'chrysler', 'citi-field', 'cloisters', 'columbus-circle', 'ellis-island', 'empire-state', 'george-washington', 'grand-army-arch', 'grants-tomb', 'greenwood-gate', 'guggenheim', 'haupt-conservatory', 'hell-gate', 'intrepid', 'vessel', 'the-shed', 'oculus', 'world-trade-memorial', 'brooklyn-arena', 'brooklyn-museum', 'red-lighthouse', 'seaport-ships', 'tram-station', 'tram-station-uptown', 'carousel-house', 'brooklyn-borough-hall', 'castle-clinton', 'channel-gardens', 'music-hall', 'music-hall-tree', 'custom-house-new-york', 'flatiron', 'fifth-avenue-clock', 'jefferson-market', 'grace-church', 'federal-hall', 'grand-central', 'new-york-city-hall', 'ny-public-library', 'st-patricks', 'stock-exchange', 'trinity-church', 'st-pauls-chapel', 'washington-square-arch', 'high-bridge-tower', 'long-island-gantries', 'prospect-park-boathouse', 'soldiers-sailors-monument', 'flight-center', 'belvedere', 'state-pavilion', 'pavilion-towers', 'tennis-stadium', 'little-island', 'lincoln-center', 'low-library', 'natural-history', 'pulitzer-fountain', 'rockefeller-rink', 'rockefeller-tree', 'saint-john', 'sherman-monument', 'sugar-refinery', 'the-met', 'unisphere', 'washington-square-fountain', 'yankee-stadium',
 	// San Francisco's (scripts/blender/san-francisco.py).
 	'coit-tower', 'dragon-gate', 'ferry-building', 'grace-cathedral', 'palace-of-fine-arts', 'saints-peter-and-paul', 'salesforce-tower', 'sentinel-building', 'sf-city-hall', 'sutro-tower', 'transamerica-pyramid',
 	// Paris's (scripts/blender/paris.py; the Eiffel Tower is drawn in icons.js).
@@ -163,6 +165,14 @@ export function buildLandmarks( city, models, { at } ) {
 		copy.rotation.y = turnToward( Math.sin( heading ), Math.cos( heading ) );
 		copy.name = landmark.id;
 		group.add( copy );
+		// (A hall to drive through, and the people in it.)
+		if ( isHall( landmark.id ) ) {
+
+			openHall( copy, landmark.id );
+			if ( hasCommuters( landmark.id ) ) group.add( commutersOn( landmark.id, { east, north, heading, floor: copy.position.y + hallLevel( landmark.id ) } ) );
+
+		}
+
 		// (A carousel in its house: the fairs' own, turning, on the house's floor.)
 		if ( landmark.ride ) {
 

@@ -26,7 +26,7 @@ import { NORTHERN_PLACES } from './icon-places-north.js';
 // way: the footpath over such a bridge is a road this wide (m), since you'd want to drive it.
 // yard: the box (as `clear` is), or how far round it, of paved ground that's its own: no lawn, trees or street things there.
 // season: [ from, to ], the weeks it's up, each a month and a day (1125: November 25th), over New Year's when `to` is the earlier.
-// bare: a box of ground left as it is, but with no trees, street things or shopfronts on it: under a model whose mapped outline isn't its own,
+// bare: a box of ground (or a list of them) left as it is, but with no trees, street things or shopfronts on it: under a model whose mapped outline isn't its own,
 // or that's the front of a mapped building.
 // pits: boxes [ x0, z0, x1, z1, how deep (m) ] of ground let open for what its model has below the street.
 // isle: { ring: [ x, z ... ], high, hills: [ [ x, z, how far round, how much higher (m) ] ] }: ground of its own standing `high` m out of the water,
@@ -112,6 +112,8 @@ export const ICON_PLACES = [
 	// runs on, and the halls and tower behind the Stock Exchange's front are still shapes (scripts/new-york/shapes/).
 	{ id: 'ny-public-library', lat: 40.753142, lon: - 73.982288, far: 130, reach: 70, heading: 28.9, size: [ 138, 106 ], clear: [ - 62, - 42, 67, 46 ], yard: [ - 60, 36, 78, 63 ], flat: [ - 62, - 42, 78, 63 ], stand: [ 8, 114, 6, 40 ], open: 24 },
 	{ id: 'grand-central', lat: 40.752648, lon: - 73.977274, far: 130, reach: 60, heading: 28.8, size: [ 102, 116 ], clear: [ 0, 0, 0, 0 ], yard: [ - 62, - 18, - 26, 18 ], stand: [ - 205, - 9, - 40, 0 ] },
+	// (Its inside, to drive through, halls.js: in from 42nd Street, out on Vanderbilt Avenue.)
+	{ id: 'grand-central-hall', lat: 40.752648, lon: - 73.977274, far: 130, reach: 60, heading: 28.8, size: [ 102, 116 ], clear: [ 0, 0, 0, 0 ], flat: [ - 50, - 43, 34, 43, 0.15 ], bare: [ [ - 72, - 6, - 40, 6 ], [ 8, - 78, 19, - 50 ] ], stand: [ - 205, - 9, - 40, 0 ] },
 	{ id: 'st-patricks', lat: 40.758591, lon: - 73.976364, far: 170, reach: 70, heading: 28.8, size: [ 52, 128 ], clear: [ - 20, - 40, 20, 62 ], yard: [ - 26, - 44, 26, 82 ], flat: true, stand: [ 67, - 63, 0, - 34 ], open: 20 },
 	{ id: 'bridge-bus-station', lat: 40.8489, lon: - 73.9383, far: 260, reach: 74, heading: 104.2, size: [ 146, 58 ], clear: [ - 84, - 26, 66, 37 ], shut: true, most: 12000, foot: [ 66, 6 ], stand: [ 64, 92, 18, 8 ], open: 14 },
 	{ id: 'st-nicholas-shrine', lat: 40.710134, lon: - 74.013199, far: 200, reach: 30, heading: 28.9, size: [ 34, 68 ], clear: [ - 34, - 47, 16, 19 ], yard: [ - 15, - 46, 15, 17 ], flat: [ 15.5, - 46, 20, 18 ], foot: [ 18, 0 ], stand: [ 26, - 74, 0, - 8 ], open: 14 },
@@ -129,6 +131,9 @@ export const ICON_PLACES = [
 	// (The clock tower on Madison Square: its top and its clocks on a light shape; and the post office's front, before its mapped building.)
 	{ id: 'met-life-tower', lat: 40.741268, lon: - 73.98736, far: 420, reach: 20, heading: 29, size: [ 28, 32 ], clear: [ 0, 0, 0, 0 ], bare: [ - 8, - 18, 8, - 12 ], stand: [ - 62, - 185, 0, - 10 ], open: 12 },
 	{ id: 'post-office', lat: 40.751292, lon: - 73.99532, far: 200, reach: 76, heading: 28.9, size: [ 118, 150 ], clear: [ 0, 0, 0, 0 ], yard: [ - 45.4, 58, 45.4, 75 ], bare: [ - 60, 56, 60, 78 ], stand: [ - 95, 88, 0, 72 ], open: 14 },
+	// (The train hall in its court, to drive through, halls.js: in from 33rd Street, out to 31st.)
+	{ id: 'moynihan-hall', lat: 40.751292, lon: - 73.99532, far: 200, reach: 76, heading: 28.9, size: [ 118, 150 ], clear: [ 0, 0, 0, 0 ], flat: [ - 60, - 22, 60, 35 ], bare: [ - 74, - 2, 74, 14.4 ], stand: [ 79, - 40, 40, 6 ],
+		pits: [ [ - 30.2, - 7.95, - 20.6, - 5.25, 5 ], [ - 30.2, 17.85, - 20.6, 20.55, 5 ], [ - 12.9, - 7.95, - 3.3, - 5.25, 5 ], [ - 12.9, 17.85, - 3.3, 20.55, 5 ], [ 4.3, - 7.95, 13.9, - 5.25, 5 ], [ 4.3, 17.85, 13.9, 20.55, 5 ], [ 21.6, - 7.95, 31.2, - 5.25, 5 ], [ 21.6, 17.85, 31.2, 20.55, 5 ] ] },
 	{ id: 'carnegie-hall', lat: 40.765041, lon: - 73.979914, far: 220, reach: 42, heading: 29.2, size: [ 72, 52 ], clear: [ 0, 0, 0, 0 ], bare: [ - 38, - 27, 36, 27 ], stand: [ 42, - 80, 18, - 12 ], open: 12 },
 	// The terminal of the orange ferries, its name in blue neon (its front is where the map has it, the canopy out over the plaza).
 	{ id: 'pier-17', lat: 40.705522, lon: - 74.001573, far: 170, reach: 62, heading: 320, size: [ 112, 72 ], floods: [ [ 62, - 48, 0.35 ] ], clear: [ - 54, - 33, 54, 33 ], bare: [ - 53, - 42, 72, 33 ], stand: [ 92, - 62, 24, - 12 ], open: 14 },
@@ -178,6 +183,9 @@ export const ICON_PLACES = [
 	{ id: 'vessel', lat: 40.753806, lon: - 74.002172, far: 90, reach: 24, heading: 29, size: [ 84, 84 ], floods: [ [ 0, 0, 0.4 ] ], clear: [ - 12, - 12, 12, 12 ], yard: 41, stand: [ 98, - 13 ], open: 9, flat: true },
 	{ id: 'the-shed', lat: 40.753283, lon: - 74.002666, far: 120, reach: 45, heading: 29, size: [ 48, 86 ], clear: [ - 15, - 20, 15, 20 ] },
 	{ id: 'oculus', lat: 40.711533, lon: - 74.011430, far: 150, reach: 56, heading: 307, size: [ 116, 66 ], clear: [ - 20, - 12, 20, 12 ], stand: [ 112, 0 ], open: 16, flat: [ - 54, - 20, 54, 20 ] },
+	// (Its inside, to drive through, halls.js: from Church Street or Greenwich Street onto a balcony, and down a ramp to the marble floor.)
+	{ id: 'oculus-hall', lat: 40.711533, lon: - 74.011430, far: 150, reach: 56, heading: 307, size: [ 116, 66 ], clear: [ 0, 0, 0, 0 ], stand: [ 112, 0 ], open: 16, bare: [ - 82, - 7.5, 82, 7.5 ], flat: [ - 54, - 20, 54, 20 ],
+		pits: [ [ - 21.5, - 15.6, 21.5, 15.6, 8.5 ], [ 21.5, - 15.4, 29.8, 15.4, 8.5 ], [ - 29.8, - 15.4, - 21.5, 15.4, 8.5 ], [ 29.8, - 14.3, 35.7, 14.3, 8.5 ], [ - 35.7, - 14.3, - 29.8, 14.3, 8.5 ], [ 35.7, - 13.2, 40.2, 13.2, 8.5 ], [ - 40.2, - 13.2, - 35.7, 13.2, 8.5 ], [ 40.2, - 12.1, 41, 12.1, 8.5 ], [ - 41, - 12.1, - 40.2, 12.1, 8.5 ] ] },
 	{ id: 'world-trade-memorial', lat: 40.7115, lon: - 74.0131, far: 110, reach: 100, heading: 29, size: [ 250, 160 ], floods: [ [ 0, - 5, 0.32 ], [ 60, 24, 0.3 ] ], clear: [ [ 0, - 6, 40, 60 ], [ 125, - 20, 160, 15 ] ], pits: [ [ - 72.4, - 0.6, - 17.6, 54.2, 12 ], [ 31.6, - 67.4, 86.4, - 12.6, 12 ] ], stand: [ 13, - 66, 59, - 38 ], open: 10, flat: [ - 80, - 76, 95, 62 ],
 		grove: [ [ 'oak', 9, - 82, - 72, - 8, - 10, 7.6 ], [ 'oak', 9, - 82, - 2, - 81, 60, 7.6 ], [ 'oak', 9, - 74, 63, - 14, 64, 7.6 ], [ 'oak', 9, 50, - 3, 90, 56, 8.4 ], [ 'oak', 9, 96, - 72, 97, - 8, 8.4 ] ] },
 	{ id: 'brooklyn-arena', lat: 40.6826, lon: - 73.9754, far: 170, reach: 110, heading: 299, size: [ 206, 164 ], floods: [ [ 85, 10, 0.4 ] ], clear: [ [ - 25, - 15, 25, 30 ], [ - 45, - 72, - 25, - 55 ], [ 124, 28, 144, 44 ] ], stand: [ 165, 20, 60, 10 ], open: 20, flat: [ - 90, - 60, 100, 70 ] },
@@ -1318,7 +1326,7 @@ export function inYard( landmarks, east, north, bareOnly = false ) {
 		if ( Math.abs( dx ) > 200 || Math.abs( dy ) > 200 ) continue;
 		if ( yard && ! Array.isArray( yard ) && Math.hypot( dx, dy ) < yard ) return true;
 		const x = dx * Math.sin( a ) + dy * Math.cos( a ), z = dx * Math.cos( a ) - dy * Math.sin( a );
-		for ( const box of [ Array.isArray( yard ) ? yard : null, bare ] ) if ( box && x > box[ 0 ] && x < box[ 2 ] && z > box[ 1 ] && z < box[ 3 ] ) return true;
+		for ( const box of [ Array.isArray( yard ) ? yard : null, ...Array.isArray( bare?.[ 0 ] ) ? bare : [ bare ] ] ) if ( box && x > box[ 0 ] && x < box[ 2 ] && z > box[ 1 ] && z < box[ 3 ] ) return true;
 
 	}
 	return false;
