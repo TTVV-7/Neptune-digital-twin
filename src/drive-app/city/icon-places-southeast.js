@@ -23,7 +23,7 @@ export const SOUTHEAST_PLACES = [
 	{ id: 'parliament-house-kl', lat: 3.150004, lon: 101.679227, far: 170, reach: 70, heading: 62, size: [ 122, 142 ], clear: [ - 62, - 72, 62, 72 ], flat: true, stand: [ 157, 61 ], open: 16 },
 	// (street: a stretch of street that stays level with itself, but no footway's tunnel opens in it.)
 	{ id: 'petaling-street-canopy', lat: 3.143901, lon: 101.697696, far: 60, reach: 54, heading: 353.05, size: [ 102, 11 ], clear: [ - 53, - 2.5, 53, 2.5 ], stand: [ - 78, 1 ], street: true, open: 16 },
-	{ id: 'batu-caves-murugan', lat: 3.2373, lon: 101.684, far: 110, reach: 16, heading: 180, size: [ 126, 138 ], clear: [ - 116, - 62, 20, 74 ], flat: [ - 50, - 60, 120, 110 ], low: [ 200, 9 ], stand: [ 114, 76, 0, 10 ], open: 16 },
+	{ id: 'batu-caves-murugan', lat: 3.2373, lon: 101.684, far: 110, reach: 16, heading: 180, size: [ 126, 138 ], clear: [ - 116, - 62, 20, 74 ], flat: [ - 50, - 60, 120, 110 ], low: [ 200, 9 ], stand: [ 114, 76, 0, 10 ], open: 34 },
 	// Jakarta. (The Welcome statue with the whole of its roundabout's pool.)
 	{ id: 'monas', lat: - 6.175406, lon: 106.827168, far: 230, reach: 50, heading: 0, size: [ 93, 93 ], clear: [ - 50, - 50, 50, 50 ], yard: [ - 48, - 48, 48, 48 ], flat: true, stand: [ - 162, 138 ], open: 16 },
 	{ id: 'istiqlal-mosque', lat: - 6.170226, lon: 106.831152, far: 190, reach: 110, heading: 41.25, size: [ 178, 228 ], clear: [ - 90, - 115, 90, 115 ], flat: true, stand: [ 221, - 91 ], open: 16 },
