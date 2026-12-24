@@ -146,6 +146,7 @@ export const ICON_PLACES = [
 	{ id: 'grand-army-arch', lat: 40.672989, lon: - 73.969902, far: 80, reach: 16, heading: 170.5, size: [ 10, 26 ], clear: [ - 6, - 13, 6, 13 ], yard: [ - 12, - 16, 12, 16 ], stand: [ 93, 7 ], open: 16, flat: true },
 	{ id: 'saint-john', lat: 40.803753, lon: - 73.961648, far: 170, reach: 95, heading: 299, size: [ 182, 80 ], clear: [ - 40, - 24, 40, 24 ], yard: [ 86, - 42, 110, 42 ], stand: [ 160, - 4, 90, - 4 ], open: 20, flat: [ - 40, - 24, 40, 24 ] },
 	{ id: 'low-library', lat: 40.808223, lon: - 73.961836, far: 140, reach: 40, heading: 209, size: [ 62, 62 ], floods: [ [ 40, 0, 0.4 ] ], clear: [ [ - 12, - 12, 12, 12 ], [ 45, - 10, 70, 34 ] ], yard: [ - 31, - 31, 78, 34 ], stand: [ 118, 0, 20, 0 ], open: 26, flat: true },
+	{ id: 'riverside-church', lat: 40.811829, lon: - 73.963177, far: 260, reach: 74, heading: 29.5, size: [ 98, 34 ], clear: [ 0, 0, 0, 0 ], stand: [ - 46, - 40, - 6, 0 ], open: 20 },
 	{ id: 'grants-tomb', lat: 40.813453, lon: - 73.963051, far: 90, reach: 24, heading: 200.8, size: [ 46, 30 ], clear: [ - 6, - 6, 6, 6 ], yard: [ - 16, - 18, 26, 18 ], stand: [ 80, 0 ], open: 18, flat: true },
 	{ id: 'natural-history', lat: 40.781212, lon: - 73.97408, far: 210, reach: 110, heading: 119, size: [ 215, 205 ], clear: [ - 85, - 90, 95, 95 ], stand: [ 150, - 14, 103, - 14 ], open: 24, flat: true },
 	{ id: 'intrepid', lat: 40.764774, lon: - 74.00088, far: 240, reach: 150, heading: 119, size: [ 278, 130 ], clear: [ [ - 135, - 28, 135, 28 ], [ 20, - 82, 110, - 62 ] ], stand: [ 190, 40, 110, 0 ], open: 26 },
