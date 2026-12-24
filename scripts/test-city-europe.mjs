@@ -38,7 +38,7 @@ const CITIES = {
 	Istanbul: [ 41.0082, 28.9784, null, [ 'blue-mosque', 'suleymaniye', 'maidens-tower', 'galata-tower', 'hagia-sophia' ] ],
 	Athens: [ 37.9755, 23.7348, 'aegean', [ 'parthenon', 'erechtheion', 'propylaea', 'odeon', 'dionysus' ] ],
 	Cologne: [ 50.9400, 6.9580, 'cologne', [ 'cologne-cathedral' ] ],
-	Munich: [ 48.1374, 11.5755, 'munich', [ 'frauenkirche', 'munich-rathaus' ] ],
+	Munich: [ 48.1374, 11.5755, 'munich', [ 'frauenkirche', 'munich-rathaus', 'theatinerkirche', 'feldherrnhalle', 'old-peter' ] ],
 	Hamburg: [ 53.5503, 9.9930, 'hamburg', [ 'elbphilharmonie', 'hamburg-rathaus', 'st-michaelis' ] ],
 	Brussels: [ 50.8467, 4.3525, 'brussels', [ 'brussels-cathedral', 'brussels-town-hall', 'guild-houses' ] ],
 	Copenhagen: [ 55.6761, 12.5700, 'copenhagen', [ 'copenhagen-city-hall', 'rosenborg', 'marmorkirken', 'christiansborg' ] ],

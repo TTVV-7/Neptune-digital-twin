@@ -425,6 +425,9 @@ export const ICON_PLACES = [
 	// The next cities (europe_north.py, europe_east.py, europe_sun.py, europe_halls.py).
 	{ id: 'cologne-cathedral', lat: 50.941305, lon: 6.958117, far: 260, reach: 74, heading: 88.5, size: [ 146, 78 ], clear: [ - 75, - 44, 74, 44 ], stand: [ - 357, - 34 ], open: 14 },
 	{ id: 'frauenkirche', lat: 48.138603, lon: 11.573601, far: 200, reach: 56, heading: 89, size: [ 112, 48 ], clear: [ - 57, - 26, 57, 26 ], stand: [ 279, - 25 ] },
+	{ id: 'theatinerkirche', lat: 48.142097, lon: 11.576571, far: 300, reach: 40, heading: 105.5, size: [ 78, 54 ], clear: [ - 40, - 27, 40, 27 ], most: 3200, stand: [ 62, - 150, 50, 4 ], open: 14 },
+	{ id: 'feldherrnhalle', lat: 48.141678, lon: 11.577315, far: 250, reach: 18, heading: 17, size: [ 17, 37 ], clear: [ - 8, - 19, 12, 19 ], most: 700, flat: true, stand: [ 112, 6, 0, 0 ], open: 14 },
+	{ id: 'old-peter', lat: 48.136476, lon: 11.576032, far: 300, reach: 40, heading: 284.25, size: [ 82, 34 ], clear: [ - 42, - 17, 40, 17 ], stand: [ 170, - 131, 20, 0 ], open: 14 },
 	{ id: 'munich-rathaus', lat: 48.137767, lon: 11.575946, far: 150, reach: 55, heading: 18, size: [ 96, 106 ], clear: [ - 49, - 56, 49, 52 ], stand: [ - 163, - 103 ], open: 18 },
 	{ id: 'elbphilharmonie', lat: 53.541213, lon: 9.984104, far: 300, reach: 58, heading: 85.5, size: [ 114, 98 ], clear: [ - 57, - 57, 60, 44 ], stand: [ - 177, 332 ] },
 	{ id: 'hamburg-rathaus', lat: 53.550411, lon: 9.992406, far: 170, reach: 56, heading: 48.5, size: [ 54, 114 ], clear: [ - 30, - 58, 30, 58 ], stand: [ 180, 127 ], open: 18 },

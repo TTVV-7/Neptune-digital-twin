@@ -198,7 +198,8 @@ def oia():
     white, cream, warm = mat("oi_white", 0xF1EEE6, 0.92), mat("oi_cream", 0xE6D3B0, 0.93), mat("oi_ochre", 0xD6A56E, 0.93)
     rust, floor, rock = mat("oi_rust", 0xB56A50, 0.93), mat("oi_floor", 0xD5CFC2, 0.95), mat("oi_lava", 0x5C4A42, 0.98)
     blue, sea, door = mat("oi_dome", 0x2467B0, 0.45), mat("oi_pool", 0x3FA9C9, 0.15, 0.1), mat("oi_door", 0x2F6FA6, 0.6)
-    glass, green, pink = mat("oi_glass", 0x2D3A44, 0.35, 0.2), mat("oi_leaf", 0x55703E, 0.95), mat("oi_bloom", 0xC2337F, 0.9)
+    glass, green, pink = mat("oi_glass", 0x2D3A44, 0.35, 0.2), mat("oi_leaf", 0x55703E, 0.95), mat("oi_bloom", 0xB0347A, 0.9)
+    leaf, rose, heart = mat("oi_leaf2", 0x6F8A4C, 0.95), mat("oi_bloom2", 0xCB5E9A, 0.9), mat("oi_heart", 0x33442A, 1.0)
     shade, bell, wood = mat("oi_shade", 0xEDE6D4, 0.9), mat("oi_bell", 0x8A7440, 0.5, 0.5), mat("oi_wood", 0x7A5A3E, 0.9)
     zero = oia_ground(0, 0)
     ground = lambda x, z: oia_ground(x, z) - zero
@@ -225,13 +226,35 @@ def oia():
         k.turned(wood, [(0.4, y + 0.72), (0.02, y + 0.74)], 7, (x + 0.9, 0, z + 0.2))
 
     def bush(x, y, z, r, m):
-        # (A clump of small uneven cushions, a few of them green where it's in flower.)
+        # (A dark uneven heart, and over it many small leaves turned every way; a flowering one has its colour in patches among the green.)
         wild = random.Random(round(x * 31 + z * 17))
-        for i in range(4):
-            a, q = i * 2.4 + wild.random(), 0 if i == 0 else r * wild.uniform(0.45, 0.8)
-            c = (x + math.cos(a) * q * 1.15, y + r * (0.62 if i == 0 else wild.uniform(0.25, 0.75)), z + math.sin(a) * q)
-            b = r * (0.72 if i == 0 else wild.uniform(0.34, 0.5))
-            k.grid(green if m is pink and i == 2 else m, [[(c[0] + b * f * math.sin(math.pi * u / 3) * math.cos(TAU * v / 6), c[1] + b * f * 0.9 * math.cos(math.pi * u / 3), c[2] + b * f * math.sin(math.pi * u / 3) * math.sin(TAU * v / 6)) for v in range(6) for f in (wild.uniform(0.82, 1.16) if 0 < u < 3 else 1,)] for u in range(4)], True, 80)
+        b = r * 0.74
+        k.grid(heart, [[(x + b * f * 1.1 * math.sin(math.pi * u / 3) * math.cos(TAU * v / 6), y + r * 0.62 + b * f * 0.85 * math.cos(math.pi * u / 3), z + b * f * math.sin(math.pi * u / 3) * math.sin(TAU * v / 6)) for v in range(6) for f in (wild.uniform(0.86, 1.1) if 0 < u < 3 else 1,)] for u in range(4)], True, 80)
+        leaves = {}
+        spots = [wild.uniform(0, TAU) for _ in range(3)]
+        for i in range(int(26 + 20 * min(1.4, r))):
+            up, a = wild.uniform(-0.45, 1.0), wild.uniform(0, TAU)
+            flat = math.sqrt(1 - up * up)
+            n = (flat * math.cos(a), up, flat * math.sin(a))
+            q = r * wild.uniform(0.74, 1.02)
+            c = (x + n[0] * q * 1.12, y + r * 0.62 + n[1] * q * 0.86, z + n[2] * q)
+            # (Leaning every way, but always more or less outward.)
+            n = [n[j] + wild.uniform(-0.55, 0.55) for j in range(3)]
+            long = math.sqrt(sum(p * p for p in n))
+            n = [p / long for p in n]
+            t = (-n[2], 0.0, n[0]) if abs(n[1]) < 0.9 else (1.0, 0.0, 0.0)
+            long = math.sqrt(sum(p * p for p in t))
+            t = [p / long for p in t]
+            s = (n[1] * t[2] - n[2] * t[1], n[2] * t[0] - n[0] * t[2], n[0] * t[1] - n[1] * t[0])
+            e, w = wild.uniform(0, TAU), wild.uniform(0.17, 0.27) * (0.55 + 0.45 * r)
+            flower = m is pink and min(abs((a - p + math.pi) % TAU - math.pi) for p in spots) < 0.85 and up > -0.2
+            tone = (pink if i % 3 else rose) if flower else (green if i % 2 else leaf)
+            ring = [tuple(c[j] + w * f * (math.cos(e + g) * t[j] + math.sin(e + g) * s[j]) for j in range(3)) for g, f in ((0, 1.25), (1.9, 0.8), (math.pi, 1.0), (4.6, 0.75))]
+            verts, faces = leaves.setdefault(tone, ([], []))
+            faces.append(tuple(len(verts) + j for j in range(4)))
+            verts += ring
+        for tone, (verts, faces) in leaves.items():
+            k.add(tone, verts, faces, 20)
 
     def house(x, z, w, d, m, kind):
         """One house: its back in the hill, its terrace out over the roof of the one below."""
