@@ -137,6 +137,23 @@ for ( const [ name, of ] of [ [ 'computer', () => desk ], [ 'phone', () => phone
 		assert.ok( deep.depth > 1.2 && deep.wet > 100, `deep: ${ JSON.stringify( deep ) }` );
 		assert.ok( Math.abs( deep.up - deep.depth ) < 0.5, `floats on it: ${ JSON.stringify( deep ) }` );
 		assert.ok( deep.empty );
+		// A hop off the flood, and down on it again: a boat all the way (the ride's own model stays put away).
+		if ( name === 'computer' ) {
+
+			await page.waitForFunction( () => window.cityDrive.driver.grounded && ! window.cityDrive.driver.entry.pivot.children[ 0 ].visible, null, { timeout: 60000 } );
+			const hop = page.evaluate( async () => {
+
+				const { driver } = window.cityDrive, ride = driver.entry.pivot.children[ 0 ];
+				let flew = 0, car = 0, after = 0;
+				for ( let i = 0; i < 1200 && after < 40; i ++ ) { await new Promise( requestAnimationFrame ); if ( ! driver.grounded ) flew ++; else if ( flew ) after ++; if ( ride.visible ) car ++; }
+				return { flew, car, after };
+
+			} );
+			await page.keyboard.press( 'Space', { delay: 60 } );
+			const got = await hop;
+			assert.ok( got.flew > 0 && got.car === 0 && got.after > 0, `a boat through a hop: ${ JSON.stringify( got ) }` );
+
+		}
 		assert.match( await card( page ), /m deep here/ );
 		await shot( page, `flood-${ name }-deep` );
 

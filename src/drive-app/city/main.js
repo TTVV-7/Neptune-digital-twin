@@ -8,6 +8,7 @@ import { createDriveHud } from '../../drive-hud.js';
 import { CITY_FEEL } from '../../drive-feel.js';
 import { createSteerStick } from './steer-stick.js';
 import { drivesOn } from './driving-side.js';
+import { createAfloat } from './afloat.js';
 import { backOnStreet, streetLines, streetWay } from './road-help.js';
 import { createMainGame } from './main-game.js';
 import { createGamepad } from './gamepad.js';
@@ -602,7 +603,7 @@ function animals( dt, here, tide ) {
 
 	}
 
-	wildlife.update( dt, { camera, here, driver, tide, afloat: float.on, night: daytime.state.night, height: renderer.domElement.height } );
+	wildlife.update( dt, { camera, here, driver, tide, afloat: float.on && ! driver.aircraft?.on, night: daytime.state.night, height: renderer.domElement.height } );
 
 }
 
@@ -1689,7 +1690,7 @@ async function drive( put = null ) {
 		game.leaveFoot();
 		// (The boat it turns into on the water is kept for the next ride.)
 		float.boat?.mesh.removeFromParent();
-		float.on = false;
+		float.reset();
 		if ( state.entry ) models.remove( state.entry );
 		// (Its height is a ray down on all of this, which may not have been drawn yet.)
 		for ( const ground of grounds() ) ground.updateMatrixWorld();
@@ -2152,9 +2153,10 @@ function resize( ratio ) {
 
 }
 
-// On the water the ride turns into a boat (and back into itself on dry land): its own model is
-// hidden and a cruiser from the harbour's boats rides in its place, with a wake by its speed.
-const float = { boat: null, on: false, time: 0, bob: 0 };
+// On the water the ride turns into a boat (and back into itself once it's down on dry land:
+// afloat.js): its own model is hidden and a cruiser from the harbour's boats rides in its place, with
+// a wake by its speed.
+const float = Object.assign( createAfloat(), { boat: null, bob: 0 } );
 function afloat( dt ) {
 
 	const entry = state.entry;
@@ -2162,18 +2164,9 @@ function afloat( dt ) {
 	float.boat ??= city.harbour.boat();
 	const boat = float.boat;
 	if ( ! boat ) return;
-	// (The water's own level is 0: a bridge's deck, the shore and the air are all above it.)
-	// (Or, flooded, as high as the flood is: deep enough, and not up on a bridge over it.)
-	const flooded = flooding.depth > ( float.on ? 0.65 : 0.85 ) && driver.y < city.heightAt( driver.east, driver.north ) + flooding.depth + 0.6;
-	const wet = ! below.state.zone && driver.grounded && ( flooded || driver.y < ( float.on ? 0.6 : 0.3 ) && city.heightAt( driver.east, driver.north ) < 1 );
-	float.time = wet === float.on ? 0 : float.time + dt;
-	if ( float.time > 0.25 ) {
-
-		float.on = wet;
-		float.time = 0;
-		hud.flash?.( wet ? 'Boat mode' : 'Back on land' );
-
-	}
+	// (Flooded, as high as the flood is: deep enough, and not up on a bridge over it.)
+	const land = city.heightAt( driver.east, driver.north ), flooded = flooding.depth > ( float.on ? 0.65 : 0.85 ) && driver.y < land + flooding.depth + 0.6;
+	if ( float.update( dt, { grounded: driver.grounded, y: driver.y, ground: land, flooded, under: !! below.state.zone } ) ) hud.flash?.( float.on ? 'Boat mode' : 'Back on land' );
 
 	if ( boat.mesh.parent !== entry.pivot ) {
 
@@ -2187,13 +2180,15 @@ function afloat( dt ) {
 	if ( content !== boat.mesh ) content.visible = ! float.on;
 	boat.mesh.visible = float.on;
 	if ( ! float.on ) return;
-	float.bob += dt;
+	// (Off the water, on a hop or as a plane, it leaves no wake and doesn't bob.)
+	const wet = driver.grounded;
+	if ( wet ) float.bob += dt;
 	const fast = Math.min( 1, Math.abs( driver.speed ) / 30 );
 	// (A boat to the ride's own size, so the chase camera frames it as it does the ride.)
 	boat.mesh.scale.setScalar( Math.min( 7, Math.max( 3.2, ( driver.length || 4 ) * 1.5 ) ) / boat.long / ( entry.state.scale || 1 ) );
 	boat.mesh.position.set( 0, Math.sin( float.bob * 1.6 ) * 0.05, - 0.18 * boat.long * boat.mesh.scale.x );
 	boat.mesh.rotation.x = - fast * 0.07;
-	boat.wake.visible = Math.abs( driver.speed ) > 0.5;
+	boat.wake.visible = wet && Math.abs( driver.speed ) > 0.5;
 	boat.wake.scale.set( boat.beam * ( 1.6 + fast * 5 ), 1, boat.long * 0.6 + fast * 60 );
 
 }
