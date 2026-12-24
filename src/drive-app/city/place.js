@@ -1768,7 +1768,7 @@ export async function buildPlace( { lat, lon, half: asked, name = 'Somewhere', d
 	// its middle, eased back to the lie of the land over 30 m.
 	function level( icon ) {
 
-		const a = icon.heading * Math.PI / 180, [ x0, z0, x1, z1 ] = Array.isArray( icon.yard ) ? icon.yard : icon.yard ? [ - icon.yard, - icon.yard, icon.yard, icon.yard ] : icon.clear, wide = Math.hypot( x1 - x0, z1 - z0 ) + 60, under = [];
+		const a = icon.heading * Math.PI / 180, [ x0, z0, x1, z1 ] = Array.isArray( icon.flat ) ? icon.flat : Array.isArray( icon.yard ) ? icon.yard : icon.yard ? [ - icon.yard, - icon.yard, icon.yard, icon.yard ] : icon.clear, wide = Math.hypot( x1 - x0, z1 - z0 ) + 60, under = [];
 		const c0 = Math.max( 0, Math.floor( ( icon.e - wide + half ) / spacing ) ), c1 = Math.min( columns - 1, Math.ceil( ( icon.e + wide + half ) / spacing ) );
 		const r0 = Math.max( 0, Math.floor( ( half - icon.n - wide ) / spacing ) ), r1 = Math.min( rows - 1, Math.ceil( ( half - icon.n + wide ) / spacing ) );
 		const all = [];
@@ -1786,6 +1786,15 @@ export async function buildPlace( { lat, lon, half: asked, name = 'Somewhere', d
 		if ( ! under.length ) return;
 		const y = under.sort( ( p, q ) => p - q )[ under.length >> 1 ];
 		for ( const [ i, off ] of all ) { const k = Math.max( 0, Math.min( 1, ( off - 10 ) / 30 ) ); heights[ i ] = y + ( heights[ i ] - y ) * k * k * ( 3 - 2 * k ); }
+		if ( ! icon.hollow ) return;
+		const [ hx0, hz0, hx1, hz1, deep ] = icon.hollow;
+		for ( let i = 0; i < heights.length; i ++ ) {
+
+			const dx = - half + ( i % columns ) * spacing - icon.e, dy = half - Math.floor( i / columns ) * spacing - icon.n;
+			const x = dx * Math.sin( a ) + dy * Math.cos( a ), z = dx * Math.cos( a ) - dy * Math.sin( a );
+			heights[ i ] = Math.min( heights[ i ], y - deep + Math.hypot( Math.max( hx0 - x, 0, x - hx1 ), Math.max( hz0 - z, 0, z - hz1 ) ) * 1.8 );
+
+		}
 
 	}
 
@@ -2598,8 +2607,8 @@ export async function buildPlace( { lat, lon, half: asked, name = 'Somewhere', d
 
 		if ( type !== 1 ) continue;
 		const kind = { street_lamp: 'lamp', traffic_signals: 'signal', bus_stop: 'stop', bench: 'bench', picnic_table: 'bench', fire_hydrant: 'hydrant' }[ p.class ];
-		// (Nobody's put a red hydrant on an Indian street, whatever the map says of its fire mains.)
-		if ( kind && ! ( kind === 'hydrant' && indian( region ) ) ) put( kind, at );
+		// (Nobody's put a red hydrant on an Indian street, whatever the map says of its fire mains; Japan's are under lids in the road.)
+		if ( kind && ! ( kind === 'hydrant' && ( indian( region ) || japanese( region ) ) ) ) put( kind, at );
 
 	}
 

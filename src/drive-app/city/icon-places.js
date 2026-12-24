@@ -12,7 +12,7 @@
 // deck: [ how far either way from its middle (m) it carries the road, how high over the water ], for a bridge: the road there is level,
 // and everything beside it is the model's (place.js's layAcross).
 // yard: the box (as `clear` is), or how far round it, of paved ground that's its own: no lawn, trees or street things there.
-// flat: the ground in its `yard`, or its `clear`, is made level. open: no trees within this many metres of the line between that spot and it.
+// flat: the ground in its `yard`, or its `clear`, is made level; or in a box of its own (as `clear` is), where a pond or a garden is to stay as it is. hollow: [ x0, z0, x1, z1, how deep ], ground that falls away beside it, below its own level (a ravine full of trees is a slope on the height map). open: no trees within this many metres of the line between that spot and it.
 // Add one here and its builder in icons.js, or its model's file to landmarks.js's ICONS.
 export const ICON_PLACES = [
 	{ id: 'eiffel-tower', lat: 48.85826, lon: 2.29451, reach: 72, heading: 46 },
@@ -108,29 +108,29 @@ export const ICON_PLACES = [
 	{ id: 'big-sight', lat: 35.629785, lon: 139.794071, far: 170, reach: 68, heading: 0, size: [ 130, 130 ], clear: [ - 44, - 44, 44, 44 ], flat: true },
 	// Osaka (models: scripts/blender/osaka.py).
 	{ id: 'osaka-castle', lat: 34.687373, lon: 135.525855, far: 170, reach: 24, heading: 183.75, size: [ 46, 43 ], clear: [ - 23, - 21, 40, 21 ], flat: true, stand: [ - 78, 207 ], open: 16 },
-	{ id: 'tsutenkaku', lat: 34.652538, lon: 135.50631, far: 120, reach: 16, heading: 14.5, size: [ 26, 26 ], clear: [ - 13, - 13, 13, 13 ], stand: [ - 202, - 7 ], open: 16 },
+	{ id: 'tsutenkaku', lat: 34.652538, lon: 135.50631, far: 120, reach: 16, heading: 14.5, size: [ 26, 26 ], clear: [ - 13, - 13, 13, 13 ], stand: [ 351, - 7 ], open: 16 },
 	{ id: 'umeda-sky', lat: 34.705295, lon: 135.490139, far: 260, reach: 62, heading: 182.5, size: [ 57, 110 ], clear: [ - 30, - 56, 30, 56 ], stand: [ - 402, 91 ], open: 16 },
-	{ id: 'abeno-harukas', lat: 34.645749, lon: 135.514474, far: 380, reach: 140, heading: 13.5, size: [ 98, 272 ], clear: [ - 42, - 137, 51, 90 ], stand: [ 582, 497 ], open: 16 },
-	{ id: 'dotonbori-crab', lat: 34.668848, lon: 135.501504, far: 44, reach: 9, heading: 181, size: [ 19, 16 ], clear: [ - 6, - 6, 6, 6 ], stand: [ 18, 40 ], open: 16 },
+	{ id: 'abeno-harukas', lat: 34.645749, lon: 135.514474, far: 380, reach: 140, heading: 13.5, size: [ 98, 272 ], clear: [ - 42, - 137, 51, 90 ], stand: [ - 130, 430, 0, - 92 ], open: 16 },
+	{ id: 'dotonbori-crab', lat: 34.668848, lon: 135.501504, far: 44, reach: 9, heading: 181, size: [ 19, 16 ], clear: [ - 6, - 6, 6, 6 ], stand: [ 13.5, 42 ], open: 16 },
 	{ id: 'shitennoji', lat: 34.65362, lon: 135.516467, far: 90, reach: 45, heading: 176.5, size: [ 80, 52 ], clear: [ - 44, - 27, 35, 27 ], flat: true, stand: [ 69, 44 ], open: 16 },
 	{ id: 'sumiyoshi-bridge', lat: 34.612505, lon: 135.492233, far: 40, reach: 12, heading: 278.5, size: [ 24, 7 ], clear: [ 0, 0, 0, 0 ], stand: [ 48, 0 ], open: 16 },
 	{ id: 'tempozan-wheel', lat: 34.656124, lon: 135.430847, far: 190, reach: 30, heading: 48.75, size: [ 24, 100 ], clear: [ - 13, - 30, 13, 30 ], stand: [ 317, - 35 ], open: 16 },
 	{ id: 'kaiyukan', lat: 34.654548, lon: 135.428923, far: 130, reach: 36, heading: 46.75, size: [ 66, 74 ], clear: [ - 32, - 32, 32, 32 ], stand: [ 185, 67 ], open: 16 },
 	{ id: 'osaka-public-hall', lat: 34.693533, lon: 135.504008, far: 100, reach: 34, heading: 91.75, size: [ 63, 57 ], clear: [ - 32, - 30, 32, 30 ], stand: [ 179, 58 ], open: 16 },
-	{ id: 'kyocera-dome', lat: 34.669341, lon: 135.476091, far: 240, reach: 108, heading: 358.25, size: [ 216, 216 ], clear: [ - 80, - 30, 60, 30 ], stand: [ - 117, - 118 ], open: 16 },
-	{ id: 'hep-five-wheel', lat: 34.704073, lon: 135.500289, far: 140, reach: 6, heading: 84.75, size: [ 14, 75 ], clear: [ 0, 0, 0, 0 ], stand: [ 224, - 134 ], open: 16 },
+	{ id: 'kyocera-dome', lat: 34.669341, lon: 135.476091, far: 240, reach: 108, heading: 358.25, size: [ 216, 216 ], clear: [ - 80, - 30, 60, 30 ], stand: [ 21, 284 ], open: 16 },
+	{ id: 'hep-five-wheel', lat: 34.704073, lon: 135.500289, far: 140, reach: 6, heading: 84.75, size: [ 14, 75 ], clear: [ 0, 0, 0, 0 ], stand: [ 412, - 228 ], open: 16 },
 	{ id: 'yasaka-lion', lat: 34.661366, lon: 135.496556, far: 40, reach: 8, heading: 181.5, size: [ 12, 12 ], clear: [ - 5, - 5, 5, 5 ], stand: [ - 9, - 32 ], open: 16 },
 	// Kyoto (models: scripts/blender/kyoto.py).
-	{ id: 'kiyomizu-stage', lat: 34.994823, lon: 135.78497, far: 100, reach: 24, heading: 170.25, size: [ 37, 44 ], clear: [ - 18, - 22, 26, 22 ], stand: [ 25, 45 ], open: 16 },
-	{ id: 'kiyomizu-gate', lat: 34.995428, lon: 135.783339, far: 50, reach: 10, heading: 293.5, size: [ 22, 16 ], clear: [ - 6, - 8, 6, 8 ], stand: [ 33, - 5 ], open: 16 },
+	{ id: 'kiyomizu-stage', lat: 34.994823, lon: 135.78497, far: 100, reach: 24, heading: 170.25, size: [ 37, 44 ], clear: [ - 18, - 22, 26, 22 ], summit: true, flat: [ - 18, - 24, 10, 24 ], hollow: [ 13, - 24, 62, 62, 12.5 ], stand: [ 54, 28 ], open: 16 },
+	{ id: 'kiyomizu-gate', lat: 34.995428, lon: 135.783339, far: 50, reach: 10, heading: 293.5, size: [ 22, 16 ], clear: [ - 6, - 8, 6, 8 ], stand: [ 41, - 6 ], open: 16 },
 	{ id: 'kiyomizu-pagoda', lat: 34.995063, lon: 135.783838, far: 60, reach: 8, heading: 198.25, size: [ 13, 13 ], clear: [ - 6, - 6, 6, 6 ], stand: [ 39, 104 ], open: 16 },
 	{ id: 'yasaka-pagoda', lat: 34.998556, lon: 135.77925, far: 80, reach: 8, heading: 178.25, size: [ 12, 12 ], clear: [ - 7, - 7, 7, 7 ], stand: [ - 11, 109 ], open: 16 },
 	{ id: 'toji-pagoda', lat: 34.979872, lon: 135.748723, far: 110, reach: 11, heading: 180, size: [ 17, 17 ], clear: [ - 9, - 9, 9, 9 ], stand: [ - 212, 37 ], open: 16 },
 	{ id: 'fushimi-inari', lat: 34.967131, lon: 135.77265, far: 90, reach: 16, heading: 268.25, size: [ 24, 30 ], clear: [ - 6, - 15, 6, 15 ], stand: [ 64, - 3 ], open: 16 },
-	{ id: 'kinkaku', lat: 35.039512, lon: 135.728456, far: 70, reach: 9, heading: 182.25, size: [ 14, 20 ], clear: [ - 7, - 8, 7, 12 ], stand: [ 80, - 3 ], open: 16 },
-	{ id: 'ginkaku', lat: 35.02654, lon: 135.798043, far: 50, reach: 6, heading: 90, size: [ 11, 12 ], clear: [ - 5, - 5, 5, 5 ], stand: [ 20, - 12 ], open: 16 },
+	{ id: 'kinkaku', lat: 35.039512, lon: 135.728456, far: 70, reach: 9, heading: 182.25, size: [ 14, 20 ], clear: [ - 7, - 8, 7, 12 ], flat: [ - 15, - 45, 85, 65 ], stand: [ 80, - 3 ], open: 16 },
+	{ id: 'ginkaku', lat: 35.02654, lon: 135.798043, far: 50, reach: 6, heading: 90, size: [ 11, 12 ], clear: [ - 5, - 5, 5, 5 ], flat: [ - 10, - 34, 56, 18 ], stand: [ 22, - 13 ], open: 16 },
 	{ id: 'kyoto-tower', lat: 34.987519, lon: 135.759325, far: 170, reach: 30, heading: 180, size: [ 44, 54 ], clear: [ - 22, - 27, 22, 27 ], stand: [ 33, - 432 ], open: 16 },
-	{ id: 'kyoto-station', lat: 34.985242, lon: 135.758596, far: 240, reach: 130, heading: 0, size: [ 232, 476 ], clear: [ - 112, - 252, 112, 225 ], stand: [ 150, 60 ], open: 16 },
+	{ id: 'kyoto-station', lat: 34.985242, lon: 135.758596, far: 240, reach: 130, heading: 0, size: [ 232, 476 ], clear: [ - 112, - 252, 112, 225 ], stand: [ 102, - 221 ], open: 16 },
 	{ id: 'heian-gate', lat: 35.015433, lon: 135.782446, far: 90, reach: 14, heading: 180, size: [ 11, 76 ], clear: [ - 8, - 30, 8, 30 ], flat: true, stand: [ 80, 0 ], open: 16 },
 	{ id: 'heian-hall', lat: 35.016523, lon: 135.782422, far: 90, reach: 24, heading: 180, size: [ 27, 42 ], clear: [ - 12, - 22, 12, 22 ], flat: true, stand: [ 80, 0 ], open: 16 },
 	{ id: 'heian-torii', lat: 35.012315, lon: 135.782707, far: 110, reach: 12, heading: 176, size: [ 5, 27 ], clear: [ 0, 0, 0, 0 ], stand: [ 86, 5 ], open: 16 },
