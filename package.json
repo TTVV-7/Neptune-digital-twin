@@ -185,6 +185,8 @@
     "test:city-first-ui": "node --test scripts/test-city-first-ui.mjs",
     "test:city-workshop": "node --test scripts/test-city-workshop.mjs",
     "test:city-workshop-ui": "node --test scripts/test-city-workshop-ui.mjs",
+    "test:city-flood": "node --test scripts/test-city-flood.mjs",
+    "test:city-flood-ui": "node --test scripts/test-city-flood-ui.mjs",
     "test:city-pipes": "node --test scripts/test-city-pipes.mjs",
     "test:city-uncover": "node --test scripts/test-city-uncover.mjs",
     "test:city-sights": "node --test scripts/test-city-sights.mjs",

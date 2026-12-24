@@ -15,8 +15,8 @@ export function createAfloat() {
 		on: false,
 		reset() { float.on = false; time = 0; flew = false; },
 		// Each frame: grounded, y: the ride's; ground: the land's own height there (the sea's bed);
-		// under: it's in a tunnel. True on the frame it turns.
-		update( dt, { grounded, y, ground, under = false } ) {
+		// flooded: it's on a flood's deep water, however high that lies (flood.js); under: it's in a tunnel. True on the frame it turns.
+		update( dt, { grounded, y, ground, flooded = false, under = false } ) {
 
 			// (In the air it's whatever it was when it left.)
 			if ( ! grounded ) {
@@ -26,7 +26,7 @@ export function createAfloat() {
 
 			}
 
-			const wet = ! under && y < ( float.on && ! flew ? WET_BOAT : WET ) && ground < 1;
+			const wet = ! under && ( flooded || y < ( float.on && ! flew ? WET_BOAT : WET ) && ground < 1 );
 			if ( wet ) flew = false;
 			time = wet === float.on ? 0 : time + dt;
 			if ( time <= TURN ) return false;
