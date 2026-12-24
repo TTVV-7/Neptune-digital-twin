@@ -516,7 +516,7 @@ export async function buildOutskirt( city, { look = null, pause = async () => {}
 
 export async function addLandmarks( city, colliders, at ) {
 
-	if ( city.landmarks?.length || city.bridges?.length || city.spans?.length || city.viaducts || city.fair ) colliders.add( buildLandmarks( city, await loadLandmarks( city ), { at } ) );
+	if ( city.landmarks?.length || city.bridges?.length || city.spans?.length || city.viaducts || city.fair || city.cableways ) colliders.add( buildLandmarks( city, await loadLandmarks( city ), { at } ) );
 
 }
 
