@@ -4,7 +4,7 @@
 // (scripts/make-far-towers.mjs), two things drawn. The haze thins up where they stand (haze.js's `aloft`), or none would show.
 import { BufferAttribute, BufferGeometry, Color, InstancedBufferAttribute, InstancedMesh, Matrix4, Mesh, MeshLambertMaterial, BoxGeometry, Quaternion, Vector3 } from 'three';
 import { NEW_YORK_TOWERS } from './famous-towers.js';
-import { NIGHT } from './lighting.js';
+import { farWindows } from './far-windows.js';
 import { towerLights } from './tower-lights.js';
 
 const R = 6371008.8, RAD = Math.PI / 180;
@@ -80,76 +80,24 @@ export function shapeOf( { turn, hue, stacks, hues = [], lit = [] }, lights ) {
 // Greys and browns for those the map has no colour for.
 const PLAIN = [ 0x9a968f, 0xaaa59c, 0x868a90, 0x9b8878, 0xb7b1a7, 0x7f8a96, 0x8ea0ac ];
 
-const WINDOWS = `
-if ( cityDark > 0.01 ) {
-	if ( vGlow.r + vGlow.g + vGlow.b > 0.01 ) totalEmissiveRadiance += vGlow * cityDark * 0.85;
-	else if ( abs( vUp ) < 0.6 ) {
-		// Its rooms with the lights on; from further off, several to a light, so that they never shimmer.
-		vec2 at = vFace / vec2( 4.4, 3.9 );
-		float level = max( 0.0, log2( max( fwidth( at.x ), fwidth( at.y ) ) * 2.4 + 1e-5 ) ), whole = floor( level );
-		vec3 lamp = mix( vec3( 1.0, 0.72, 0.42 ), vec3( 0.86, 0.92, 1.0 ), farChance( vec2( vOwn * 91.0, 3.0 ) ) * 0.75 );
-		totalEmissiveRadiance += lamp * mix( farRooms( at, whole ), farRooms( at, whole + 1.0 ), level - whole ) * cityDark;
-	}
-}
-`;
-const CHANCE = `
-varying vec3 vGlow;
-varying vec2 vFace;
-varying float vUp;
-varying float vOwn;
-uniform float cityDark;
-float farChance( vec2 p ) { p = fract( p * vec2( 0.1031, 0.1130 ) ); p += dot( p, p.yx + 33.33 ); return fract( ( p.x + p.y ) * p.x ); }
-float farRooms( vec2 at, float level ) {
-	vec2 cell = floor( at / exp2( level ) );
-	float own = farChance( cell + level * 17.0 + floor( vOwn * 400.0 ) ), row = farChance( vec2( cell.y + 5.0, floor( vOwn * 700.0 ) ) );
-	// (More of them make a smoother light.)
-	return mix( step( 0.62, own * 0.75 + row * 0.25 ) * ( 0.3 + 0.55 * own ), 0.1 + 0.32 * own, clamp( level * 0.3, 0.0, 0.7 ) );
-}
-`;
-
 // A tower's `until`: how near (m) it's left out, as its real one, or the plain block for it, is drawn there.
 function material( key ) {
 
 	const made = new MeshLambertMaterial( key === 'famous' ? { vertexColors: true } : {} );
 	made.onBeforeCompile = shader => {
 
-		shader.uniforms.cityDark = NIGHT;
-		shader.vertexShader = shader.vertexShader.replace( '#include <common>', `#include <common>
-attribute float until;
-#ifndef USE_INSTANCING
-attribute vec3 glow;
-attribute vec2 middle;
-#endif
-varying vec3 vGlow;
-varying vec2 vFace;
-varying float vUp;
-varying float vOwn;` ).replace( '#include <project_vertex>', `#include <project_vertex>
-{
-#ifdef USE_INSTANCING
-	vec2 mid = instanceMatrix[ 3 ].xz;
-	vec3 out_ = normalize( mat3( instanceMatrix ) * ( normal / vec3( dot( instanceMatrix[ 0 ], instanceMatrix[ 0 ] ), dot( instanceMatrix[ 1 ], instanceMatrix[ 1 ] ), dot( instanceMatrix[ 2 ], instanceMatrix[ 2 ] ) ) ) );
-	vec3 stands = ( instanceMatrix * vec4( transformed, 1.0 ) ).xyz;
+		farWindows( shader, {
+			declare: 'attribute float until;\n#ifndef USE_INSTANCING\nattribute vec3 glow;\nattribute vec2 middle;\n#endif\nvarying vec3 vGlow;',
+			more: `#ifdef USE_INSTANCING
 	vGlow = vec3( 0.0 );
 #else
-	vec2 mid = middle;
-	vec3 out_ = normal, stands = transformed;
 	vGlow = glow;
 #endif
-	vUp = out_.y;
-	vOwn = fract( dot( mid, vec2( 0.0137, 0.0291 ) ) );
-	vec2 along = length( out_.xz ) > 0.01 ? normalize( vec2( - out_.z, out_.x ) ) : vec2( 1.0, 0.0 );
-	vFace = vec2( dot( stands.xz - mid, along ), stands.y );
-	if ( distance( mid, cameraPosition.xz ) < until ) gl_Position = vec4( 2.0, 2.0, 2.0, 1.0 );
-}` );
-		shader.fragmentShader = shader.fragmentShader.replace( '#include <common>', `#include <common>${ CHANCE }` )
-			.replace( '#include <color_fragment>', `#include <color_fragment>
-{
-	// Its floors and its bays, a little lighter and darker: no smooth slab.
-	vec2 at = vFace / vec2( 9.0, 12.0 ), fine = fwidth( at );
-	float shade = ( farChance( floor( at ) + floor( vOwn * 300.0 ) ) - 0.5 ) * 0.3 * ( 1.0 - smoothstep( 0.4, 1.4, max( fine.x, fine.y ) ) );
-	diffuseColor.rgb *= 1.0 + shade * step( abs( vUp ), 0.6 );
-}` )
-			.replace( '#include <emissivemap_fragment>', `#include <emissivemap_fragment>\n${ WINDOWS }` );
+	if ( distance( mid, cameraPosition.xz ) < until ) gl_Position = vec4( 2.0, 2.0, 2.0, 1.0 );`,
+			unless: 'vGlow.r + vGlow.g + vGlow.b > 0.01',
+		} );
+		shader.fragmentShader = shader.fragmentShader.replace( '#include <common>', '#include <common>\nvarying vec3 vGlow;' )
+			.replace( '#include <emissivemap_fragment>', '#include <emissivemap_fragment>\ntotalEmissiveRadiance += vGlow * cityDark * 0.85;' );
 
 	};
 	made.customProgramCacheKey = () => `far-towers-${ key }`;

@@ -6,6 +6,7 @@
 // They're drawn a cell of the outskirts' grid at a time, and each cell is one instanced box: 76 bytes a
 // building, against some 26,000 for a real one.
 import { calmed } from './calmed.js';
+import { farWindows } from './far-windows.js';
 import { BoxGeometry, Color, InstancedMesh, Matrix4, MeshLambertMaterial, Quaternion, Vector3 } from 'three';
 
 const R = 6371008.8, Z = 14;
@@ -134,11 +135,11 @@ export function createSkyline( { scene, half, side, small = false, ask, ground, 
 	const material = past => {
 
 		const made = new MeshLambertMaterial();
-		if ( past ) made.onBeforeCompile = shader => {
+		made.onBeforeCompile = shader => {
 
+			if ( ! past ) return farWindows( shader );
 			shader.uniforms.pastFrom = from;
-			shader.vertexShader = shader.vertexShader.replace( '#include <common>', '#include <common>\nuniform float pastFrom;' )
-				.replace( '#include <project_vertex>', '#include <project_vertex>\nif ( distance( instanceMatrix[ 3 ].xz, cameraPosition.xz ) < pastFrom ) gl_Position = vec4( 2.0, 2.0, 2.0, 1.0 );' );
+			farWindows( shader, { declare: 'uniform float pastFrom;', more: 'if ( distance( mid, cameraPosition.xz ) < pastFrom ) gl_Position = vec4( 2.0, 2.0, 2.0, 1.0 );' } );
 
 		};
 		made.customProgramCacheKey = () => past ? 'skyline-past' : 'skyline';
