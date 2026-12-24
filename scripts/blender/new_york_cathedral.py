@@ -460,8 +460,8 @@ PATHS = (
 )
 
 
-def off_paths(x, z, room):
-    for line in PATHS:
+def off_paths(x, z, room, paths=PATHS):
+    for line in paths:
         for (ax, az), (bx, bz) in zip(line, line[1:]):
             dx, dz = bx - ax, bz - az
             t = max(0, min(1, ((x - ax) * dx + (z - az) * dz) / (dx * dx + dz * dz)))
@@ -470,44 +470,55 @@ def off_paths(x, z, room):
     return True
 
 
-def churchyard(k, brown):
-    """Trinity's old burying ground, either side of the church: rows of worn headstones, a few flat tombs, the marble pyramid of the
-    first treasurer's, a bronze in robes, a tall carved cross behind the church and the soldiers' monument by Broadway."""
-    old, grey, dark = mat("ty_old", 0x8A6B58, 0.96), mat("ty_grey", 0x9D9C94, 0.95), mat("ty_dark", 0x5E5F60, 0.95)
-    marble, green, granite = mat("ty_marble", 0xCFCBC0, 0.85), mat("ty_green", 0x6E9C88, 0.7, 0.1), mat("ty_granite", 0x7B7168, 0.9)
-    dice = random.Random(1697)
-    heads_ = (                                               # (Half a headstone's outline: how wide, how high.)
-        ((1, 0), (1, 0.72), (0.72, 0.74), (0.6, 0.9), (0, 1.0)),
-        ((1, 0), (1, 0.62), (0.7, 0.88), (0, 1.0)),
-        ((1, 0), (1, 0.8), (0.55, 0.8), (0.4, 0.95), (0, 1.0)),
-        ((1, 0), (0.97, 0.94), (0, 1.0)),
-    )
+# Half a headstone's outline: how wide, how high.
+HEADSTONES = (
+    ((1, 0), (1, 0.72), (0.72, 0.74), (0.6, 0.9), (0, 1.0)),
+    ((1, 0), (1, 0.62), (0.7, 0.88), (0, 1.0)),
+    ((1, 0), (1, 0.8), (0.55, 0.8), (0.4, 0.95), (0, 1.0)),
+    ((1, 0), (0.97, 0.94), (0, 1.0)),
+)
+
+
+def graves(k, stones, seed, strips, paths, free, low=lambda x, z: 0.0, fill=0.66):
+    """Rows of worn headstones, a few flat tombs among them. stones: old, grey and dark ones' materials; strips: ( x0, x1, z0, z1 ) of
+    ground they stand in, off the paths and where `free( x, z )`; low: how high the ground is there."""
+    old, grey, dark = stones
+    dice = random.Random(seed)
 
     def headstone(x, z):
         m = dice.choice((old, old, old, grey, grey, dark))
         w, h, t, lean, turn = dice.uniform(0.28, 0.42), dice.uniform(0.75, 1.35), dice.uniform(0.05, 0.08), dice.uniform(-0.09, 0.09), dice.uniform(-0.12, 0.12)
-        half = dice.choice(heads_)
+        half = dice.choice(HEADSTONES)
         line = [(q * w, v * h) for q, v in half] + [(-q * w, v * h) for q, v in reversed(half[:-1])]
-        c, n = math.cos(turn), math.sin(turn)
-        at = lambda q, v, d: (x + q * c + (d + v * lean) * n, y(v - (0.3 if v == 0 else 0)), z - q * n + (d + v * lean) * c)  # noqa: E731
+        c, n, up = math.cos(turn), math.sin(turn), low(x, z)
+        at = lambda q, v, d: (x + q * c + (d + v * lean) * n, y(up + v - (0.3 if v == 0 else 0)), z - q * n + (d + v * lean) * c)  # noqa: E731
         front, back = [at(q, v, t) for q, v in line], [at(q, v, -t) for q, v in line]
         k.poly(m, *front)
         k.poly(m, *reversed(back))
         k.grid(m, [front, back], False, 50)
 
-    for x0, x1, z0, z1 in ((29.5, 68.5, -19.5, 44.0), (-43.5, -27.5, -9.0, 44.0)):
+    for x0, x1, z0, z1 in strips:
         z = z0
         while z < z1:
             x = x0 + dice.uniform(0, 1.2)
             while x < x1:
-                if dice.random() < 0.66 and off_paths(x, z, 2.1) and math.hypot(x + 43, z - 8) > 4.2 and math.hypot(x + 37, z - 42) > 3 and math.hypot(x - 66, z - 14) > 3.4:
+                if dice.random() < fill and off_paths(x, z, 2.1, paths) and free(x, z):
                     if dice.random() < 0.07:                 # (A flat tomb on its box.)
-                        k.box(dice.choice((grey, old)), (0.8, 0.75, 1.75), (x, y(-0.2), z))
-                        k.box(grey, (0.98, 0.12, 1.95), (x, y(0.55), z))
+                        k.box(dice.choice((grey, old)), (0.8, 0.75, 1.75), (x, y(low(x, z) - 0.2), z))
+                        k.box(grey, (0.98, 0.12, 1.95), (x, y(low(x, z) + 0.55), z))
                     else:
                         headstone(x, z + dice.uniform(-0.35, 0.35))
                 x += dice.uniform(1.7, 2.6)
             z += 3.7
+
+
+def churchyard(k, brown):
+    """Trinity's old burying ground, either side of the church: rows of worn headstones, a few flat tombs, the marble pyramid of the
+    first treasurer's, a bronze in robes, a tall carved cross behind the church and the soldiers' monument by Broadway."""
+    old, grey, dark = mat("ty_old", 0x8A6B58, 0.96), mat("ty_grey", 0x9D9C94, 0.95), mat("ty_dark", 0x5E5F60, 0.95)
+    marble, green, granite = mat("ty_marble", 0xCFCBC0, 0.85), mat("ty_green", 0x6E9C88, 0.7, 0.1), mat("ty_granite", 0x7B7168, 0.9)
+    graves(k, (old, grey, dark), 1697, ((29.5, 68.5, -19.5, 44.0), (-43.5, -27.5, -9.0, 44.0)), PATHS,
+           lambda x, z: math.hypot(x + 43, z - 8) > 4.2 and math.hypot(x + 37, z - 42) > 3 and math.hypot(x - 66, z - 14) > 3.4)
     # The marble tomb by Rector Street: a panelled chest on a stone step, an urn at each corner, a pyramid on top.
     hx, hz = -43.0, 8.0
     k.box(granite, (3.7, 0.7, 4.3), (hx, y(-0.3), hz))

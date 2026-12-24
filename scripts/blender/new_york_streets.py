@@ -1,5 +1,5 @@
 """New York's best-known ordinary corners, from films and television as much as from the street: the apartment house at Bedford and Grove
-Streets in Greenwich Village. For City Drive: new-york.py makes them.
+Streets in Greenwich Village, and the restaurant at Broadway and 112th Street. For City Drive: new-york.py makes them.
 Metres, y up, +x along the entry's heading, +z to the right of that; from photos anyone may look at. No signs with anyone's name.
 """
 import math
@@ -9,13 +9,15 @@ import sys
 sys.path.insert(0, os.path.dirname(__file__))
 from lib import mat  # noqa: E402
 from mason import TAU, Frame, Kit, mix  # noqa: E402
-from new_york_midtown import flat, y  # noqa: E402
+from new_york_harbor import SIGN, letter  # noqa: E402
+from new_york_midtown import aside, flat, y  # noqa: E402
+from new_york_uptown import quoins  # noqa: E402
 
 
-def sash(k, frame, pane, F, s, v0, v1, half, d=-0.22, arched=False):
+def sash(k, frame, pane, F, s, v0, v1, half, d=-0.22, arched=False, rise=1.0):
     """A window set into its opening: the pane, a black frame round it, the bar where its two halves meet."""
     n = 8
-    top = [(s - half * math.cos(math.pi * i / n), v1 + half * math.sin(math.pi * i / n)) for i in range(n + 1)] if arched else [(s - half, v1), (s + half, v1)]
+    top = [(s - half * math.cos(math.pi * i / n), v1 + half * rise * math.sin(math.pi * i / n)) for i in range(n + 1)] if arched else [(s - half, v1), (s + half, v1)]
     line = [(s - half, v0)] + top + [(s + half, v0)]
     k.poly(pane, *[F(a, y(b), d) for a, b in line[::-1]])
     inner = [(mix(a, s, 0.14), mix(b, mix(v0, v1, 0.5), 0.05)) for a, b in line]
@@ -257,3 +259,234 @@ def bedford_corner():
     # ---- Its fire escape, down the Grove Street front.
     fire_escape(k, iron, N, -1.85, 3.95, (4.75, 7.95, 11.05, 14.1, 17.05))
     return k.node("bedford-corner", 5.0, 0.5, 14, broad=True)
+
+
+def restaurant_corner():
+    # The restaurant at Broadway and West 112th Street, whose neon sign a television show about nothing cut to every week: RESTAURANT in red tubes on a
+    # blue band round the corner, over cream panels and wide windows, at the foot of an apartment house of about 1900. (Its owner's name, over the
+    # front one, left out.) The house: two floors of pale stone, arched windows with carved keystones on the second, five of tan
+    # brick above.
+    k = Kit()
+    stone, joint, brick, trim = mat("rc_stone", 0xD3CFC2, 0.88), mat("rc_joint", 0x9C988B, 0.95), mat("rc_brick", 0xB09A7E, 0.92), mat("rc_trim", 0xC8BDA6, 0.86)
+    pane, frame, roof, iron = mat("rc_pane", 0x39454C, 0.12, 0.5), mat("rc_frame", 0x24282A, 0.55), mat("rc_roof", 0x57524C, 0.95), mat("rc_iron", 0x232524, 0.5, 0.4)
+    cream, seam, blue, edge = mat("rc_cream", 0xE6E1D0, 0.6), mat("rc_seam", 0xB9B4A3, 0.8), mat("rc_blue", 0x1C5FB4, 0.45), mat("rc_edge", 0xF1F0EA, 0.5)
+    face, side, tube = mat("rc_face", 0xF3D6CE, 0.5), mat("rc_side", 0xE9E4DA, 0.5), mat("rc_tube_beam_w", 0xFF3B26, 0.35)
+    glass, room, lamp = mat("rc_glass", 0x9DB2B4, 0.05, 0.1, alpha=0.2), mat("rc_door_beam_w", 0xC79A60, 0.6), mat("rc_lamp_beam_w", 0xFFD9A0, 0.4)
+    wood, seat, table, orange = mat("rc_wood", 0x5E3B26, 0.7), mat("rc_seat", 0x9E2B22, 0.55), mat("rc_table", 0xD9D4C6, 0.5), mat("rc_orange", 0xE2571F, 0.55)
+    cloth, stripe, green = mat("rc_cloth", 0x1E57A6, 0.85), mat("rc_stripe", 0xB2242A, 0.85), mat("rc_green", 0x2F5A41, 0.85)
+    X0, X1, Z0, Z1 = -15.0, 15.2, -14.2, 14.2
+    # Broadway's front, 112th Street's, each measured the way it's read; the two backs.
+    W, S = Frame(((X0 + X1) / 2, 0, Z0), (-1, 0), (0, -1)), Frame((X0, 0, 0), (0, 1), (-1, 0))
+    N, E = Frame((X1, 0, 0), (0, -1), (1, 0)), Frame(((X0 + X1) / 2, 0, Z1), (1, 0), (0, 1))
+    LW, LS = (X1 - X0) / 2, Z1
+    GROUND, SECOND, TOP, FLOOR = 4.9, 8.45, 24.4, 3.06
+    broadway, street = [-13.3, -10.0, -6.7, -3.4, -0.1, 3.2, 6.5, 9.7, 12.8], [-12.1, -9.0, -5.1, -1.6, 1.9, 5.4, 8.9, 12.2]
+
+    for F, cols, h, corner in ((W, broadway, LW, 1), (S, street, LS, -1)):
+        cuts = [-h] + [(p + q) / 2 for p, q in zip(cols, cols[1:])] + [h]
+        for i, s in enumerate(cols):
+            a, b = cuts[i], cuts[i + 1]
+            # The second floor: low arches, a carved keystone up to the course above.
+            half, foot, spring = 0.72 if F is W else 0.6, 5.72, 7.55
+            k.arch(stone, F, a, b, y(GROUND), y(SECOND), s, half, y(spring), foot=y(foot), thick=0.26, rise=0.42)
+            sash(k, frame, pane, F, s, foot, spring, half, -0.26, True, 0.42)
+            k.box(stone, (0.34, 0.78, 0.2), (s, y(spring + half * 0.42 - 0.06), 0.04), F, 1.35)
+            k.box(stone, (half * 2 + 0.36, 0.14, 0.24), (s, y(foot - 0.14), 0.06), F)
+            # Five floors of brick, each window between pale strips, under a hood on the third and the fifth.
+            for q in range(5):
+                v = SECOND + 0.65 + FLOOR * q
+                opening(k, brick, F, a, b, v, v + FLOOR, s, 0.55, v + 0.55, v + 2.42)
+                sash(k, frame, pane, F, s, v + 0.55, v + 2.42, 0.55)
+                for e in (-1, 1):
+                    k.box(trim, (0.24, 1.87, 0.12), (s + e * 0.68, y(v + 0.55), 0.03), F)
+                k.box(trim, (1.62, 0.3, 0.14), (s, y(v + 2.42), 0.03), F, 1.04)
+                k.box(trim, (1.66, 0.14, 0.26), (s, y(v + 0.41), 0.07), F)
+                if q in (0, 2):
+                    k.box(trim, (1.95, 0.13, 0.42), (s, y(v + 2.72), 0.16), F, 1.05)
+                    for e in (-1, 1):
+                        k.box(trim, (0.16, 0.34, 0.3), (s + e * 0.68, y(v + 2.4), 0.12), F)
+                if (i * 5 + q * 7 + (3 if F is S else 0)) % 6 == 0:                # (Someone's air conditioner.)
+                    k.box(trim, (0.62, 0.42, 0.5), (s, y(v + 0.57), 0.06), F)
+        # Bands of stone up its two ends.
+        for e in (-1, 1):
+            quoins(k, trim, F, e * h, SECOND + 0.7, TOP, -e, 1.05, 0.7, 0.55, 0.05)
+        # The course over the second floor, the one under the top floor and the cornice, each as far past the corner as it stands out.
+        for m, prof in (
+                (stone, [(0, SECOND), (0.1, SECOND + 0.02), (0.1, SECOND + 0.3), (0.34, SECOND + 0.4), (0.4, SECOND + 0.58), (0, SECOND + 0.66)]),
+                (trim, [(0, TOP - 3.15), (0.14, TOP - 3.12), (0.2, TOP - 2.9), (0, TOP - 2.86)]),
+                (trim, [(0, TOP - 0.2), (0.1, TOP - 0.16), (0.1, TOP + 0.4), (0.5, TOP + 0.55), (0.72, TOP + 0.72), (0.78, TOP + 1.0), (0.05, TOP + 1.05), (0.05, TOP + 1.5), (-0.3, TOP + 1.5), (-0.3, TOP + 0.2)])):
+            k.grid(m, [[F(-h - (max(0, d) if corner < 0 else 0), y(v), d) for d, v in prof], [F(h + (max(0, d) if corner > 0 else 0), y(v), d) for d, v in prof]], angle=20)
+            k.poly(m, *[F(-h * corner, y(v), d) for d, v in prof])
+        n = round(2 * h / 0.6)
+        for i in range(n):
+            k.box(trim, (0.2, 0.3, 0.42), (-h + 2 * h * (i + 0.5) / n, y(TOP + 0.24), 0.26), F)
+        # The stone's joints.
+        for v in (5.3, 6.4, 7.35):
+            line = [-h] + [q for s in cols for q in (s - 0.76, s + 0.76)] + [h]
+            for a, b in zip(line[::2], line[1::2]) if v > 5.6 else ((-h, h),):
+                if b - a > 0.1:
+                    k.box(joint, (b - a, 0.025, 0.02), ((a + b) / 2, y(v), 0.0), F)
+
+    # ---- The two backs, and the roof.
+    flat(k, brick, N, -LS, LS, 0, TOP + 1.3)
+    flat(k, brick, E, -LW, LW, 0, TOP + 1.3)
+    k.poly(roof, *[(x, y(TOP + 0.3), z) for x, z in ((X0, Z0), (X0, Z1), (X1, Z1), (X1, Z0))])
+    k.box(brick, (4.2, 2.8, 3.4), (4, y(TOP + 0.3), 3))
+    k.box(roof, (4.5, 0.12, 3.7), (4, y(TOP + 3.1), 3))
+
+    # ---- The restaurant: cream panels standing out from the stone, from the corner so far along each street.
+    OUT, SILL, HEAD, SHELF, SIGN_TOP = 0.42, 1.08, 3.36, 3.72, 5.1
+    CW, CS = LW + OUT, -LS - OUT                                    # (Its own corner, on each front.)
+    WEST, EAST = 2.6, -5.5                                          # (Where it ends.)
+    # On Broadway: ( from, to, what ), from its end to the corner.
+    fronts = ((W, [(WEST, 3.05, 0), (3.05, 6.1, 3), (6.1, 6.5, 0), (6.5, 7.7, 1), (7.7, 8.25, 0), (8.25, 9.55, -1), (9.55, 9.95, 0), (9.95, 13.75, 2), (13.75, CW, 0)], 1),
+              (S, [(CS, -13.15, 0), (-13.15, -6.2, 4), (-6.2, EAST, 0)], -1))
+    for F, runs, corner in fronts:
+        a0, b0 = runs[0][0], runs[-1][1]
+        flat(k, cream, F, a0, b0, HEAD, SHELF + 0.05, OUT)
+        for a, b, n in runs:
+            if n == 0:                                              # A pier: two panels, one over the other.
+                flat(k, cream, F, a, b, 0, HEAD, OUT)
+                if b - a > 0.42:
+                    for v0, v1 in ((0.22, 0.98), (1.12, 3.2)):
+                        k.box(seam, (b - a - 0.2, v1 - v0, 0.02), ((a + b) / 2, y(v0), OUT), F)
+                        k.box(cream, (b - a - 0.26, v1 - v0 - 0.06, 0.04), ((a + b) / 2, y(v0 + 0.03), OUT + 0.01), F)
+                continue
+            if n < 0:                                               # The way in, set back: a door of glass, the light over it.
+                for s, e in ((a, 1), (b, -1)):
+                    k.poly(cream, *[F(s, y(v), d) for v, d in ((0, OUT), (0, -0.55), (HEAD, -0.55), (HEAD, OUT))][::e])
+                flat(k, glass, F, a + 0.1, b - 0.1, 0.35, 2.3, -0.52)
+                for s in (a + 0.08, b - 0.08):
+                    k.box(frame, (0.13, 2.42, 0.08), (s, y(0), -0.52), F)
+                for v, t in ((0, 0.34), (2.3, 0.12), (HEAD - 0.1, 0.1)):
+                    k.box(frame, (b - a, t, 0.08), ((a + b) / 2, y(v), -0.52), F)
+                flat(k, glass, F, a + 0.1, b - 0.1, 2.42, HEAD - 0.1, -0.52)
+                k.box(edge, (0.05, 0.7, 0.05), (b - 0.28, y(0.85), -0.45), F)
+                k.poly(seam, F(a, y(0.02), OUT), F(b, y(0.02), OUT), F(b, y(0.02), -0.55), F(a, y(0.02), -0.55))
+                continue
+            flat(k, cream, F, a, b, 0, SILL, OUT)                   # Under a window: a panel to each pane.
+            for i in range(n):
+                c, w = a + (b - a) * (i + 0.5) / n, (b - a) / n
+                k.box(seam, (w - 0.12, 0.72, 0.02), (c, y(0.2), OUT), F)
+                k.box(cream, (w - 0.18, 0.66, 0.04), (c, y(0.23), OUT + 0.01), F)
+            k.box(cream, (b - a + 0.1, 0.08, 0.2), ((a + b) / 2, y(SILL - 0.04), OUT + 0.02), F)
+            flat(k, glass, F, a, b, SILL, HEAD, OUT - 0.1)
+            for i in range(n + 1):
+                k.box(edge if i % n else cream, (0.08, HEAD - SILL, 0.14), (a + (b - a) * i / n, y(SILL), OUT - 0.08), F)
+            k.box(cream, (b - a, 0.1, 0.16), ((a + b) / 2, y(HEAD - 0.06), OUT - 0.08), F)
+        k.box(seam, (b0 - a0, 0.14, 0.05), ((a0 + b0) / 2, y(0), OUT), F)
+        # Its end, back to the stone.
+        s = b0 if corner < 0 else a0
+        k.poly(cream, *[F(s, y(v), d) for v, d in ((0, 0), (0, OUT), (SHELF, OUT), (SHELF, 0))][::-corner])
+    # Inside, behind the glass: a floor of tiles, warm walls, a counter with its stools, tables between red seats along the windows, lamps over them.
+    INX, INZ = -2.5, -7.2                                           # (As far in as you see.)
+    k.poly(table, *[(x, y(0.03), z) for x, z in ((X0 - 0.3, Z0 - 0.3), (X0 - 0.3, -5.6), (INX, -5.6), (INX, Z0 - 0.3))])
+    k.poly(cream, *[(x, y(3.45), z) for x, z in ((X0 - 0.3, Z0 - 0.3), (INX, Z0 - 0.3), (INX, -5.6), (X0 - 0.3, -5.6))])
+    k.poly(room, *[(x, y(v), INZ) for x, v in ((X0 - 0.3, 0), (INX, 0), (INX, 3.45), (X0 - 0.3, 3.45))])
+    k.poly(room, *[(INX, y(v), z) for z, v in ((Z0 - 0.3, 0), (INZ, 0), (INZ, 3.45), (Z0 - 0.3, 3.45))])
+    k.poly(room, *[(x, y(v), -5.62) for x, v in ((X0 - 0.3, 0), (X0 + 0.02, 0), (X0 + 0.02, 3.45), (X0 - 0.3, 3.45))])
+    k.box(wood, (8.0, 1.05, 0.6), (-7.6, y(0), INZ + 0.9 - 2.2))
+    k.box(table, (8.2, 0.07, 0.75), (-7.6, y(1.05), INZ + 0.9 - 2.2))
+    for i in range(8):
+        x = -11.2 + 1.05 * i
+        k.pipe(iron, [(x, y(0), INZ - 2.1), (x, y(0.7), INZ - 2.1)], 0.05, 5)
+        k.pipe(seat, [(x, y(0.7), INZ - 2.1), (x, y(0.82), INZ - 2.1)], 0.2, 8)
+    k.box(wood, (8.0, 0.05, 0.3), (-7.6, y(1.7), INZ + 0.15 - 0.35))
+    k.box(wood, (8.0, 0.05, 0.3), (-7.6, y(2.2), INZ + 0.15 - 0.35))
+    for i in range(15):
+        k.box((orange, edge, green, seat, cloth)[i * 3 % 5], (0.16, 0.2 + 0.05 * (i % 3), 0.16), (-11.3 + 0.52 * i, y(1.75 if i % 2 else 2.25), INZ - 0.2))
+
+    def booth(x, z, across):
+        """A table and the two seats that face over it. across: the way they face, along z or along x."""
+        size = lambda a, b: (a, b) if across else (b, a)            # noqa: E731
+        w, d = size(1.15, 0.62)
+        k.box(table, (w, 0.05, d), (x, y(0.74), z))
+        k.box(iron, (0.1, 0.74, 0.1), (x, y(0), z))
+        for e in (-1, 1):
+            w, d = size(1.15, 0.46)
+            k.box(seat, (w, 0.46, d), (x, y(0), z + e * 0.62) if across else (x + e * 0.62, y(0), z))
+            w, d = size(1.15, 0.12)
+            k.box(seat, (w, 1.12, d), (x, y(0), z + e * 0.88) if across else (x + e * 0.88, y(0), z))
+        k.pipe(iron, [(x, y(3.45), z), (x, y(2.35), z)], 0.012, 3)
+        k.turned(lamp, [(0.04, 0.2), (0.2, 0.02), (0.2, 0.0)], 8, (x, y(2.15), z))
+
+    for z in (-12.3, -10.4, -8.5):
+        booth(X0 + 0.45, z, True)
+    for x in (-11.4, -4.4):
+        booth(x, Z0 + 0.5, False)
+    # The sign: a blue band in a white edge, bent round the corner, a word on each side in letters edged with tube.
+    R, D, n = 0.55, OUT + 0.34, 6
+    ax, az = X0 - D + R, Z0 - D + R
+    end_w, end_s = (X0 + X1) / 2 - WEST + 0.1, EAST + 0.1
+    path = [(end_w, Z0 - 0.02), (end_w, Z0 - D)] + [(ax - R * math.sin(math.pi / 2 * i / n), az - R * math.cos(math.pi / 2 * i / n)) for i in range(n + 1)] + [(X0 - D, end_s), (X0 - 0.02, end_s)]
+    k.grid(blue, [[(x, y(v), z) for x, z in path] for v in (SHELF, SIGN_TOP)], angle=30)
+    for v in (SHELF, SIGN_TOP):
+        k.poly(edge, *([(x, y(v), z) for x, z in path] + [(X0, y(v), Z0)])[::1 if v == SHELF else -1])
+        k.pipe(edge, [(x, y(v), z) for x, z in path[1:-1]], 0.055, 5)
+    for x, z in (path[1], path[-2]):
+        k.pipe(edge, [(x, y(SHELF), z), (x, y(SIGN_TOP), z)], 0.055, 5)
+    HIGH, GAP = 0.86, 0.2
+    long = sum(SIGN[c][0] + GAP for c in "RESTAURANT") * HIGH - GAP * HIGH
+    for F, mid in ((W, (WEST + LW + D - R) / 2), (S, (EAST - LS - D + R) / 2)):
+        at = mid - long / 2
+        for c in "RESTAURANT":
+            at += letter(k, face, side, tube, aside(F, at, D + 0.1), c, SHELF + 0.26, HIGH, 0.16, 0.026) + GAP * HIGH
+    # On the sidewalk before it: tables under blue umbrellas, orange chairs, a low rail with blue cloth.
+    for s in (4.6, 11.6):
+        at = W(s, y(0), 1.75)
+        k.pipe(edge, [W(s, y(0), 1.75), W(s, y(2.45), 1.75)], 0.03, 5)
+        k.turned(cloth, [(1.35, 2.0), (0.7, 2.28), (0.05, 2.5)], 8, (at[0], y(0), at[2]))
+        k.turned(cloth, [(0.05, 2.47), (0.7, 2.25), (1.35, 1.97)], 8, (at[0], y(0), at[2]))
+        k.box(table, (0.75, 0.05, 0.75), (s, y(0.72), 1.75), W)
+        k.box(iron, (0.4, 0.04, 0.4), (s, y(0), 1.75), W)
+        for e in (-1, 1):
+            k.box(orange, (0.42, 0.06, 0.42), (s + e * 0.75, y(0.43), 1.75), W)
+            k.box(orange, (0.05, 0.46, 0.42), (s + e * 0.95, y(0.46), 1.75), W)
+            for p in (-0.17, 0.17):
+                for q in (-0.17, 0.17):
+                    k.box(orange, (0.035, 0.43, 0.035), (s + e * 0.75 + p, y(0), 1.75 + q), W)
+    for a, b in ((2.9, 7.6), (10.2, 13.4)):
+        for s in (a, (a + b) / 2, b):
+            k.box(orange, (0.05, 0.98, 0.05), (s, y(0), 2.75), W)
+        for c in ((a * 3 + b) / 4, (a + b * 3) / 4):
+            k.box(cloth, ((b - a) / 2 - 0.14, 0.7, 0.03), (c, y(0.16), 2.75), W)
+        k.box(orange, (b - a, 0.045, 0.045), ((a + b) / 2, y(0.94), 2.75), W)
+
+    # ---- The other shops on Broadway, under cloth awnings, and the stone between them.
+    flat(k, stone, W, -LW, WEST, 3.9, GROUND)
+    for i, (a, b, m) in enumerate(((-15.1, -9.3, green), (-9.3, -3.3, stripe), (-3.3, 2.6, cloth))):
+        for s, w in ((a + 0.25, 0.5), (b - 0.25, 0.5)):
+            k.box(stone, (w, 3.9, 0.16), (s, y(0), 0.0), W)
+        flat(k, frame, W, a + 0.5, b - 0.5, 0, 0.55, 0.0)
+        flat(k, room, W, a + 0.5, b - 0.5, 0.55, 3.9, -0.06)
+        door = b - 1.3 if i % 2 else a + 1.3
+        for q in range(5):
+            s = mix(a + 0.55, b - 0.55, q / 4)
+            k.box(frame, (0.09, 3.35, 0.1), (s, y(0.55), 0.0), W)
+        k.box(frame, (b - a - 1, 0.1, 0.1), ((a + b) / 2, y(2.75), 0.0), W)
+        k.box(m, (1.1, 2.5, 0.06), (door, y(0), 0.03), W)
+        flat(k, room, W, door - 0.4, door + 0.4, 0.5, 2.3, 0.07)
+        awning(k, m, W, a + 0.35, b - 0.35, 3.85, 1.35, 0.7, 0.26)
+        if m is stripe:
+            for q in range(7):
+                s = mix(a + 0.35, b - 0.35, (q + 0.5) / 7)
+                k.grid(edge, [[W(s + e * 0.19, y(v) + 0.012, d + 0.012) for d, v in ((0.03, 3.85), (1.35, 3.15), (1.35, 2.89))] for e in (-1, 1)], angle=20)
+
+    # ---- The rest of 112th Street's ground floor: stone, small windows behind bars, a door for the kitchen, railings.
+    flat(k, stone, S, EAST, LS, 0, GROUND)
+    for v in (0.9, 1.8, 2.7, 3.6, 4.3):
+        k.box(joint, (LS - EAST, 0.025, 0.02), ((LS + EAST) / 2, y(v), 0.0), S)
+    k.box(stone, (LS - EAST, 0.8, 0.12), ((LS + EAST) / 2, y(0), 0.02), S)
+    for s in (-3.4, -0.6, 2.2, 7.9, 10.6, 13.0):
+        flat(k, pane, S, s - 0.42, s + 0.42, 1.75, 3.35, 0.02)
+        k.box(stone, (1.1, 0.12, 0.2), (s, y(1.63), 0.05), S)
+        k.box(stone, (1.1, 0.24, 0.12), (s, y(3.35), 0.03), S)
+        for i in range(5):
+            k.box(iron, (0.025, 1.6, 0.025), (s - 0.36 + 0.18 * i, y(1.75), 0.1), S)
+    k.box(stone, (1.7, 3.2, 0.2), (5.1, y(0), 0.02), S)
+    k.box(frame, (1.1, 2.6, 0.06), (5.1, y(0), 0.13), S)
+    k.box(lamp, (0.22, 0.3, 0.22), (5.1, y(2.75), 0.28), S)
+    for i in range(33):
+        k.box(iron, (0.025, 1.0, 0.025), (6.6 + 0.23 * i, y(0), 1.1), S)
+    k.box(iron, (7.5, 0.04, 0.04), (6.6 + 3.7, y(0.92), 1.1), S)
+    return k.node("restaurant-corner", 5.0, 0.5, 14, broad=True)
