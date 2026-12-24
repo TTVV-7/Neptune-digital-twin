@@ -275,7 +275,7 @@ export function finder( streets, buildings ) {
 }
 
 /**
- * @param tunnels [ { line: [ [ x, y ], ... ], kind: 'road', 'path' or 'rail', level (1: the first under the ground), half (its half width, walls and all) } ]
+ * @param tunnels [ { line: [ [ x, y ], ... ], kind: 'road', 'path' or 'rail', level (1: the first under the ground), half (its half width, walls and all), as (its floor's height, where that's settled) } ]
  * @param streets what's on the ground and over it: [ { line, width, path, rail, deck, raised: ( x, y ) => m over the ground } ]
  * @param stations [ { x, y, name } ]
  * @param buildings [ [ ring in dm, ... ] ]
@@ -393,6 +393,16 @@ export function planUnderground( { tunnels, streets = [], stations = [], buildin
 	const lay = ( { line, y }, half, high ) => line.forEach( ( [ x, h ], i ) => { const k = cellOf( x, h ); if ( ! laid.has( k ) ) laid.set( k, [] ); laid.get( k ).push( { x, y: h, h: y[ i ], half, high } ); } );
 	const laidBy = ( x, y, half ) => { const found = []; for ( let i = - 1; i <= 1; i ++ ) for ( let j = - 1; j <= 1; j ++ ) for ( const p of laid.get( cellOf( x + i * C, y + j * C ) ) ?? [] ) if ( Math.hypot( p.x - x, p.y - y ) < half + p.half + STEP / 2 ) found.push( p ); return found; };
 
+	// (Those whose heights are given: `as( x, y, the ground there )`, a two-floored bridge's lower road in the rock off its end.)
+	tunnels.forEach( ( { line, as, half = 2 }, id ) => {
+
+		if ( ! as || line.length < 2 ) return;
+		const points = dense( line, STEP );
+		lay( out[ id ] = { line: points, y: points.map( p => as( ...p, ground( ...p ) ) ), capped: [ false, false ] }, half, HIGH.road );
+		count.road ++;
+
+	} );
+
 	for ( const kind of [ 'road', 'path', 'rail' ] ) {
 
 		// --- the tunnels as one net: a node every STEP m, joined where the map joins them ----------
@@ -414,7 +424,7 @@ export function planUnderground( { tunnels, streets = [], stations = [], buildin
 		const chains = [];
 		tunnels.forEach( ( t, id ) => {
 
-			if ( t.kind !== kind || t.line.length < 2 ) return;
+			if ( t.kind !== kind || t.as || t.line.length < 2 ) return;
 			// (A footway along inside a road tunnel is that tunnel's own walkway.)
 			if ( kind === 'path' && laid.size ) { const all = dense( t.line, STEP ); if ( all.filter( ( [ x, y ] ) => laidBy( x, y, 0 ).some( p => p.half > 2.2 ) ).length > all.length * 0.6 ) { count.within = ( count.within ?? 0 ) + 1; return; } }
 			const own = new Set( t.line ), nodes = [];
