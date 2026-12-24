@@ -461,6 +461,10 @@ export const ICON_PLACES = [
 	{ id: 'marian-column-zagreb', lat: 45.814623, lon: 15.978860, far: 900, reach: 10, heading: 282, size: [ 20, 20 ], clear: [ - 10, - 10, 10, 10 ], yard: [ - 12, - 11, 21, 11 ], flat: true, summit: 0.1, stand: [ 34, - 6, 0, 0 ], open: 10 },
 	{ id: 'art-pavilion-zagreb', lat: 45.807083, lon: 15.978627, far: 2400, reach: 28, heading: 178.25, size: [ 38, 56 ], clear: [ - 21, - 28, 17, 28 ], flat: true, summit: 0.1, stand: [ 104, 0, 0, 0 ], open: 16 },
 	// Bern: the Swiss parliament on its square, the clock tower over the Kramgasse, the minster's openwork spire, the painted fountains down the middle of the old streets.
+	{ id: 'york-minster', lat: 53.962340, lon: - 1.082086, far: 1500, reach: 78, heading: 268.25, size: [ 164, 98 ], clear: [ - 82, - 48, 82, 29 ], also: [ [ - 47, 20, - 5, 48 ] ], flat: true, summit: 0.1, stand: [ 190, - 98, 72, - 12 ], open: 16 },
+	{ id: 'cliffords-tower', lat: 53.955822, lon: - 1.080006, far: 500, reach: 13, heading: 144.75, size: [ 50, 28 ], clear: [ - 14, - 14, 15, 14 ], summit: 0.1, lift: [ [ 0, 0, 15, 37, 19 ] ], stand: [ 66, 0, 0, 0 ], open: 12 },
+	{ id: 'bootham-bar', lat: 53.962720, lon: - 1.085050, far: 300, reach: 6, heading: 310.5, size: [ 12, 13 ], clear: [ - 6, - 6, 6, 6 ], flat: true, summit: 0, stand: [ 44, 3, 0, 0 ], open: 8 },
+	{ id: 'micklegate-bar', lat: 53.955861, lon: - 1.090882, far: 320, reach: 6, heading: 214.5, size: [ 11, 13 ], clear: [ - 6, - 6, 6, 6 ], flat: true, summit: 0, stand: [ 50, 4, 0, 0 ], open: 8 },
 	{ id: 'zuraw-gdansk', lat: 54.350563, lon: 18.657487, far: 700, reach: 15, heading: 111.5, size: [ 22, 32 ], clear: [ - 8, - 16, 9, 16 ], flat: true, summit: 0, stand: [ 70, - 38, 0, 0 ], open: 14 },
 	{ id: 'gdansk-town-hall', lat: 54.348906, lon: 18.652733, far: 1100, reach: 21, heading: 118.75, size: [ 42, 38 ], clear: [ - 21, - 18, 21, 19 ], flat: true, summit: 0.1, stand: [ 190, 5, 10, 4 ], open: 14 },
 	{ id: 'artus-court', lat: 54.348810, lon: 18.653397, far: 420, reach: 14, heading: 200, size: [ 52, 22 ], clear: [ - 13, - 9, 15, 9.5 ], flat: true, yard: [ 14, - 7, 36, 8 ], summit: 0.1, stand: [ 48, - 32, 8, 0 ], open: 14 },

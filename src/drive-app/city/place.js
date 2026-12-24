@@ -677,10 +677,11 @@ export async function buildPlace( { lat, lon, half: asked, name = 'Somewhere', d
 		if ( p.is_underground ) return;
 		const kind = p.class ?? '';
 		const h = hash( String( p.id ?? `${ cx.toFixed( 1 ) },${ cy.toFixed( 1 ) }` ) );
-		// (Where the map has no height: what's usual there for a building in town, and for one as big as a palace: `palaces`.)
-		const usual = part_?.typical && ! TYPICAL[ kind ] && area > 45 && ( area > 260 || part_.inTown ) ? ( hoodAt?.( cx, cy )?.typical ?? part_.typical ) * ( area > 260 ? hoodAt?.( cx, cy )?.broad ?? part_.broad ?? 1 : 1 ) * ( part_.palaces && area > 2500 ? part_.palaces : 0.75 + ( h >>> 9 ) % 11 * 0.05 ) : null;
+		// (Where the map has no height: what's usual there for a building in town, and for one as big as a palace: `palaces`. A shop in an old town has the town's floors over it.)
+		const common = kind === 'retail' && part_?.houses && part_.inTown ? undefined : TYPICAL[ kind ];
+		const usual = part_?.typical && ! common && area > 45 && ( area > 260 || part_.inTown ) ? ( hoodAt?.( cx, cy )?.typical ?? part_.typical ) * ( area > 260 ? hoodAt?.( cx, cy )?.broad ?? part_.broad ?? 1 : 1 ) * ( part_.palaces && area > 2500 ? part_.palaces : 0.75 + ( h >>> 9 ) % 11 * 0.05 ) : null;
 		// (`houses`: how tall a city's own houses are, where they're not the two floors usual elsewhere.)
-		let top = heightOf( p ) ?? ( part_?.houses && area > 60 && /^(house|terrace|semidetached_house|detached|residential)$/.test( kind ) ? part_.houses * ( 0.85 + ( h >>> 9 ) % 7 * 0.05 ) : null ) ?? TYPICAL[ kind ] ?? usual ?? ( area < 60 ? 4 : area < 260 ? 7 : 10 );
+		let top = heightOf( p ) ?? ( part_?.houses && area > 60 && /^(house|terrace|semidetached_house|detached|residential)$/.test( kind ) ? part_.houses * ( 0.85 + ( h >>> 9 ) % 7 * 0.05 ) : null ) ?? common ?? usual ?? TYPICAL[ kind ] ?? ( area < 60 ? 4 : area < 260 ? 7 : 10 );
 		// (One the size of a kiosk, whatever it's called: a ticket booth or a carousel, not flats one room wide.)
 		if ( ! part && area < 30 && heightOf( p ) === null ) top = Math.min( top, 4 );
 		// (Heights a computer guessed from above, which come with many decimals, make a city of terraces a storey or two too low: `short`.)
