@@ -20,7 +20,7 @@ def rockefeller_tree():
     # A Norway spruce 23 m tall behind the gilded Prometheus, fifty thousand little lights of every colour on it (some of them here)
     # and a star of white crystal at its tip. The ground's middle is the rink's (rockefeller-rink), +x down the gardens.
     k, dice = Kit(), random.Random(24)
-    needles, bark, crystal = mat("rt_needles", 0x47744A, 0.95), mat("rt_bark", 0x4A3A2C, 0.95), mat("rt_star", 0xFFFFFF, 0.3, 0, 0xFFFBEA, 1.6)
+    needles, bark, crystal = mat("rt_needles", 0x47744A, 0.95, 0, 0x1E4A24, 0.12), mat("rt_bark", 0x4A3A2C, 0.95), mat("rt_star", 0xFFFFFF, 0.3, 0, 0xFFFBEA, 1.6)
     lamps = [mat("rt_lamp%d" % i, c, 0.4, 0, c, 1.6) for i, c in enumerate((0xFF2A1C, 0xFFB020, 0x2F6BFF, 0x1FD45A, 0xFF4FBE, 0xFFE9B8))]
     X, foot, tall, wide, tiers = -18.6, g + 2.2, 20.6, 5.9, 31
     k.pipe(bark, [(X, g - 0.4, 0), (X, foot + 3, 0)], 0.42, 9)
@@ -45,7 +45,7 @@ def rockefeller_tree():
         r, v, drop, turn, reach, sag = skirt[t]
         j, q = dice.randrange(n), dice.uniform(0.6, 1.02)
         h = v + (mix(drop * 0.42, -drop * 0.12, (q - 0.68) / 0.32) if q > 0.68 else mix(drop * 1.1, drop * 0.42, (q - 0.22) / 0.46)) + sag[j]
-        x, z, s = X + math.cos(turn + TAU * j / n) * reach[j] * q, math.sin(turn + TAU * j / n) * reach[j] * q, 0.125
+        x, z, s = X + math.cos(turn + TAU * j / n) * reach[j] * q, math.sin(turn + TAU * j / n) * reach[j] * q, 0.15
         out = (math.cos(turn + TAU * j / n) * 0.07, math.sin(turn + TAU * j / n) * 0.07)
         p = [(x + out[0], h + 0.05 + s, z + out[1]), (x + out[0] + s, h + 0.05 - s, z + out[1]), (x + out[0] - s * 0.5, h + 0.05 - s, z + out[1] + s * 0.87), (x + out[0] - s * 0.5, h + 0.05 - s, z + out[1] - s * 0.87)]
         k.add(lamps[dice.choice((0, 0, 1, 1, 2, 2, 3, 4, 5))], p, [(0, 1, 2), (0, 2, 3), (0, 3, 1), (1, 3, 2)], 179)
@@ -64,12 +64,13 @@ def rockefeller_tree():
     glint = mat("rt_glint", 0xFFF3D8, 0.4, 0, 0xFFEBC0, 1.8)
     for i in range(6):
         for e in (-1, 1):
-            x, z, h = 20.6 + i * 9.4, e * 1.75, g + RISE[i]
-            P = lambda a, v, d: (x - a, h + 0.45 + v, z + d)  # noqa: E731,B023
-            k.turned(white, [(0.66, h + 0.45), (0.5, h + 0.95), (0.3, h + 1.5), (0.19, h + 1.95), (0.27, h + 2.25), (0.25, h + 2.4), (0.09, h + 2.52), (0.08, h + 2.62)], 12, (x, 0, z), angle=35)
+            x, z, h, big = 20.6 + i * 9.4, e * 2.1, g + RISE[i], 0.84
+            P = lambda a, v, d: (x - a * big, h + 0.45 + v * big, z + d * big)  # noqa: E731,B023
+            up = lambda line: [(r * big, h + 0.45 + v * big) for r, v in line]  # noqa: E731,B023
+            k.turned(white, up([(0.66, 0), (0.5, 0.5), (0.3, 1.05), (0.19, 1.5), (0.27, 1.8), (0.25, 1.95), (0.09, 2.07), (0.08, 2.17)]), 12, (x, 0, z), angle=35)
             for v, r in ((0.02, 0.68), (0.55, 0.47), (1.05, 0.31), (1.5, 0.21)):
-                k.turned(feather, [(r, h + 0.45 + v), (r + 0.04, h + 0.49 + v), (r, h + 0.53 + v)], 12, (x, 0, z), angle=60)
-            k.ball(white, 0.155, P(0.03, 2.31, 0), (1, 1.2, 0.95), 9, 7)
+                k.turned(feather, up([(r, v - 0.03), (r + 0.04, v), (r, v + 0.04)]), 12, (x, 0, z), angle=60)
+            k.ball(white, 0.155 * big, P(0.03, 2.31, 0), (1, 1.2, 0.95), 9, 7)
             k.pipe(gold, [P(0.02 + math.cos(TAU * q / 8) * 0.2, 2.56, math.sin(TAU * q / 8) * 0.2) for q in range(9)], 0.018, 3, caps=False)
             for side in (-1, 1):
                 # Its long feathers, then two rows of shorter ones over their roots.
@@ -87,6 +88,19 @@ def rockefeller_tree():
                 k.pipe(white, [P(0.02, 1.93, side * 0.22), P(0.3, 1.78, side * 0.3), P(0.62, 2.18, side * 0.07)], [0.08, 0.06, 0.04], 5, angle=80)
             k.pipe(gold, [P(0.15, 2.3, 0), P(1.62, 3.12, 0)], [0.02, 0.032], 6, angle=80)
             k.pipe(gold, [P(1.62, 3.12, 0), P(1.8, 3.22, 0), P(1.9, 3.28, 0)], [0.032, 0.09, 0.2], 10, caps=False, angle=80)
+    # Little white lights over the hedges and bushes of the beds (channel_gardens).
+    def light(x, h, z, s=0.03):
+        k.add(glint, [(x, h + s, z), (x + s, h - s, z), (x - s * 0.5, h - s, z + s * 0.87), (x - s * 0.5, h - s, z - s * 0.87)], [(0, 1, 2), (0, 2, 3), (0, 3, 1), (1, 3, 2)], 179)
+
+    for i in range(6):
+        x, h = 23.7 + i * 9.4, g + RISE[i]
+        for e in (-1, 1):
+            for j in range(34):
+                light(x + mix(-3.4, 3.4, (j + dice.random()) / 34), h + (0.74 if j % 3 else 0.5), e * (2.05 + (dice.uniform(-0.25, 0.25) if j % 3 else 0.3)))
+            for j in range(16):
+                a, v = j * 2.4, mix(-0.3, 0.95, j / 15)
+                r = 0.44 * math.sqrt(max(0, 1 - v * v))
+                light(x + 3.05 + math.cos(a) * r, h + 0.78 + 0.42 * v, e * 1.35 + math.sin(a) * r)
     return k.node("rockefeller-tree", 5.0, 0.5, 12)
 
 
