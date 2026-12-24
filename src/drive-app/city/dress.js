@@ -12,7 +12,7 @@
 // (a few MB a square to fetch: the names are made up here).
 import { Group } from 'three';
 import { bridgeParts } from './bridges.js';
-import { roadGrid, roadIndex } from './build.js';
+import { roadGrid, roadIndex, streetGrid } from './build.js';
 import { buildingTest, districtParts } from './district.js';
 import { elevatedParts, planElevated } from './elevated.js';
 import { overParts, planOver, trackTest } from './rail-bridge-parts.js';
@@ -36,6 +36,7 @@ import { walkTest } from './streets.js';
 import { openingTest } from './tunnels.js';
 import { planPlazas } from './plazas.js';
 import { buildWalkers } from './walkers.js';
+import { buildCyclists } from './cyclists.js';
 
 // The lists make-extras.py makes for a listed city, which a built place hasn't got.
 const NONE = Object.fromEntries( [ 'lots', 'parkades', 'rooftops', 'piers', 'pier_lines', 'industrial', 'cranes', 'silos', 'rails', 'boxes', 'sites', 'helipads', 'airgates', 'pitches', 'gardens', 'playgrounds', 'entrances' ].map( key => [ key, [] ] ) );
@@ -107,7 +108,7 @@ export async function plantSquare( square, { kinds, look, wild, trees = true, sh
 	settle( yards.group, parent, false );
 	if ( ! await pause() ) return null;
 	// (Nothing tall under a railway up on its structure.)
-	const aloft = city.el ? planElevated( city.el, at ) : null, overhead = city.over ? planOver( city.over, at ) : null;
+	const aloft = city.el ? planElevated( city.el, at, streetGrid( city ) ) : null, overhead = city.over ? planOver( city.over, at ) : null;
 	const props = await slow( 'props', propsParts( city, kinds, {
 		at, roadsNear: work.roadsNear, nearestRoad: work.nearestRoad, nearestStreet: work.nearestStreet, onWalk: work.onWalk, trees, cut: ( e, n ) => work.cut( e, n, 0.6 ) || !! aloft?.over( e, n ) || !! overhead?.over( e, n ),
 		spots: signalSpots( work.net, { roadsNear: work.roadsNear, built: work.built, low: kerbside( city ), twin: KERBS[ city.region ]?.twin } ), lone: loneSignals( work.net ), look, wild, yards: yards.yardTrees,
@@ -177,6 +178,7 @@ export async function furnishSquare( square, planted, { models, crowd, look, sma
 
 		} ],
 		[ 'walkers', () => { if ( crowd ) put( 'walkers', buildWalkers( crowd, net, at, { region: city.region, past: made.kerb?.past, stands: [ ...planPlazas( city, { built, roadsNear } ).stands, ...skyFolk( city.skyparks, city.size[ 0 ] / 2 ) ], onWalk: raised ?? undefined, built, roadsNear: roadGrid( { roads: city.roads.filter( road => road[ 2 ] !== 'path' ) } ) } ) ); } ],
+		[ 'cyclists', () => { if ( crowd ) put( 'cyclists', buildCyclists( city, net, at, { built, onWalk: raised } ) ); } ],
 		[ 'grass', () => { made.lawn = grass?.plot( city, { look, town, paving: [ ...yards.paving ?? [], ...made.fronts?.paving ?? [] ], dx, dy } ) ?? null; } ],
 	];
 	made.dispose = () => {
@@ -189,6 +191,7 @@ export async function furnishSquare( square, planted, { models, crowd, look, sma
 		group.removeFromParent();
 		made.shops?.dispose();
 		made.walkers?.dispose();
+		made.cyclists?.dispose();
 		// (Shapes set out many times over are the kits' own, shared: only their lists of places go.)
 		group.traverse( o => o.isInstancedMesh || o.isBatchedMesh ? o.dispose() : o.geometry?.dispose() );
 

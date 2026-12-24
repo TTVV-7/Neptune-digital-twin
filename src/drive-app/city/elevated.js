@@ -1,6 +1,7 @@
 import { BufferAttribute, BufferGeometry, Color, Group, MeshLambertMaterial } from 'three';
 import { Copies, Solid } from './district.js';
 import { whole } from './slices.js';
+import { GUIDEWAYS, guidewayParts, bricked } from './guideway.js';
 
 // The railways that run over the streets on a steel structure, as New York's El and Chicago's L do: place.js
 // brings where their tracks run, their platforms and how many storeys up (city.el), and this works out the
@@ -16,6 +17,7 @@ import { whole } from './slices.js';
 
 export const STEP = 5;	// m between a track's points
 const BAY = 3;	// and points to a bay
+const OVER = 6.6, CROSSED = 45, FALL = 0.06;	// the rails over a street they cross on their way down, how long a crossing may be (m), and how steeply they go on down
 const CLEAR = 7.4, STOREY = 4.8;	// the rails over the street (m), and each storey more
 const EDGE = 2.1;	// from an outer track's middle to the edge girder's
 const PANEL = 2.4;	// one length of deck
@@ -25,6 +27,8 @@ const RISE = 1.05;	// a platform over its rails
 const STYLES = {
 	newyork: { steel: 0x64796f, dark: 0x4a5a52, roof: 0x3c5245, wall: 0xc9c6b4, train: 0xc4cacd, cars: 6 },
 	chicago: { steel: 0x8c8674, dark: 0x6a6557, roof: 0x5c4a3c, wall: 0xc4b99a, train: 0xc9ced1, cars: 4 },
+	// (On concrete, or brick arches: guideway.js.)
+	...GUIDEWAYS,
 };
 
 // ( u: the way along; right of it is ( u.n, - u.e ) )
@@ -36,9 +40,10 @@ export const alongOf = ( p, e, n ) => ( e - p.e ) * p.ue + ( n - p.n ) * p.un;
  * Where everything of it goes, without drawing it (tested in node).
  * @param el place.js's: { style, tracks: [ [ line (dm), storeys up, which ends come down (1 its start, 2 its end), its heights (dm) where they're known ] ], halls: [ ring (dm) ], bay }
  * @param at the ground's height at (east, north)
+ * @param onStreet whether a spot's on a street at ground level (build.js's streetGrid): one that comes down stays clear of those it crosses
  * @returns { tracks: [ { points: [ { e, n, h, ue, un, s } ] } ], runs: [ [ section ] ], platforms, over( e, n, margin ) }
  */
-export function planElevated( el, at ) {
+export function planElevated( el, at, onStreet = null ) {
 
 	const bay = el?.bay ?? BAY;
 	const tracks = ( el?.tracks ?? [] ).map( ( [ line, level, low, heights ], id ) => {
@@ -101,6 +106,27 @@ export function planElevated( el, at ) {
 	}
 
 	for ( const p of ends ) if ( p.twins ) { const all = [ p, ...p.twins ], h = all.reduce( ( sum, q ) => sum + q.h, 0 ) / all.length; for ( const q of all ) q.h = h; }
+
+	// Coming down, they stay clear of the streets they cross (along the middle of one, they may land in it).
+	const held = [];
+	if ( onStreet && heads.length ) for ( const { points } of tracks ) for ( let k = 0, from = - 1; k <= points.length; k ++ ) {
+
+		const p = points[ k ], on = !! p && [ - 1.6, 1.6 ].some( lat => onStreet( ...side( p, lat ) ) );
+		if ( on && from < 0 ) from = k;
+		if ( on || from < 0 ) continue;
+		const cross = points.slice( Math.max( 0, from - 1 ), k + 1 );
+		from = - 1;
+		if ( cross.length * STEP > CROSSED ) continue;
+		for ( const q of cross ) if ( q.h < Math.max( q.g, 0 ) + OVER ) { q.h = Math.max( q.g, 0 ) + OVER; held.push( q ); }
+
+	}
+
+	for ( let k = 0; k < held.length; k ++ ) for ( const q of held[ k ].next ) {
+
+		const h = held[ k ].h - FALL * Math.hypot( q.e - held[ k ].e, q.n - held[ k ].n );
+		if ( q.h < h - 0.01 ) { q.h = h; held.push( q ); }
+
+	}
 
 	// The points by where they are.
 	const CELL = 24, grid = new Map(), cellOf = ( e, n ) => `${ Math.floor( e / CELL ) },${ Math.floor( n / CELL ) }`;
@@ -218,13 +244,14 @@ export const elevatedRails = plan => ( {
 	tracks: plan.tracks.map( ( { points } ) => [ points.flatMap( p => [ p.e * 10, p.n * 10 ] ), points.map( p => p.h * 10 ) ] ),
 	halls: plan.platforms.map( ( { strip } ) => { const p = strip[ strip.length >> 1 ]; return { line: [ p.e * 10, p.n * 10 ], y: [ p.h * 10 ] }; } ),
 } );
-export const elevatedTrains = plan => { const { train, cars } = STYLES[ plan.style ] ?? STYLES.newyork; return { liveries: [ train ], form: [ [ 'subwayend', false ], ...Array.from( { length: cars - 2 }, () => [ 'subwaycar', false ] ), [ 'subwayend', true ] ], lit: 0.25, name: 'elevated-train' }; };
+export const elevatedTrains = plan => { const { train, trains = [ train ], cars } = STYLES[ plan.style ] ?? STYLES.newyork; return { liveries: trains, form: [ [ 'subwayend', false ], ...Array.from( { length: cars - 2 }, () => [ 'subwaycar', false ] ), [ 'subwayend', true ] ], lit: 0.25, name: 'elevated-train' }; };
 
 // One length of deck: ties, rails, a guard timber and the third rail's cover. Its rails' tops on y = 0, along z.
-let panel = null;
-export function deckPanel() {
+// (On a guideway's own floor there are only the rails, on their pads.)
+const panels = {};
+export function deckPanel( slab = false ) {
 
-	if ( panel ) return panel;
+	if ( panels[ slab ] ) return panels[ slab ];
 	const position = [], normal = [], color = [], c = new Color();
 	const box = ( x0, x1, y0, y1, z0, z1, hex, ends ) => {
 
@@ -237,11 +264,12 @@ export function deckPanel() {
 
 	};
 
-	for ( let k = 0; k < 4; k ++ ) box( - 1.35, 1.35, - 0.38, - 0.16, - 1.01 + k * 0.6, - 0.79 + k * 0.6, k % 2 ? 0x63574a : 0x574c41, true );
+	if ( slab ) for ( const x of [ - 0.92, 0.51 ] ) box( x, x + 0.41, - 0.3, - 0.16, - PANEL / 2, PANEL / 2, 0xa9a69c, false );
+	else for ( let k = 0; k < 4; k ++ ) box( - 1.35, 1.35, - 0.38, - 0.16, - 1.01 + k * 0.6, - 0.79 + k * 0.6, k % 2 ? 0x63574a : 0x574c41, true );
 	for ( const x of [ - 0.75, 0.68 ] ) box( x, x + 0.07, - 0.16, 0, - PANEL / 2, PANEL / 2, 0x7d7468, false );
-	box( 1.12, 1.27, - 0.16, - 0.02, - PANEL / 2, PANEL / 2, 0x6a5d4d, false );
-	box( - 1.34, - 1.12, - 0.02, 0.06, - PANEL / 2, PANEL / 2, 0x9c8a62, false );
-	panel = new BufferGeometry();
+	if ( ! slab ) box( 1.12, 1.27, - 0.16, - 0.02, - PANEL / 2, PANEL / 2, 0x6a5d4d, false );
+	if ( ! slab ) box( - 1.34, - 1.12, - 0.02, 0.06, - PANEL / 2, PANEL / 2, 0x9c8a62, false );
+	const panel = panels[ slab ] = new BufferGeometry();
 	panel.setAttribute( 'position', new BufferAttribute( new Float32Array( position ), 3 ) );
 	panel.setAttribute( 'normal', new BufferAttribute( new Float32Array( normal ), 3 ) );
 	panel.setAttribute( 'color', new BufferAttribute( new Uint8Array( color ), 3, true ) );
@@ -312,7 +340,8 @@ export function* elevatedParts( plan, at, { built = () => false, roadsNear = () 
 
 	};
 
-	for ( const run of plan.runs ) {
+	if ( style.guideway ) yield* guidewayParts( plan, style, EDGE, { solid: () => solid, move: at120, sheet, floor, ground, side, up, latOf, platformBy, posts, count, built, roadsNear, nearestRoad } );
+	else for ( const run of plan.runs ) {
 
 		for ( const [ k, b ] of run.entries() ) {
 
@@ -547,7 +576,7 @@ export function* elevatedParts( plan, at, { built = () => false, roadsNear = () 
 
 	}
 
-	const material = new MeshLambertMaterial( { vertexColors: true } );
+	const material = style.arches ? bricked( new MeshLambertMaterial( { vertexColors: true } ) ) : new MeshLambertMaterial( { vertexColors: true } );
 	for ( const part of solids.values() ) {
 
 		if ( ! part.position.length ) continue;
@@ -559,7 +588,7 @@ export function* elevatedParts( plan, at, { built = () => false, roadsNear = () 
 	}
 
 	// The decks.
-	const decks = new Copies( deckPanel(), new MeshLambertMaterial( { vertexColors: true } ), 120 );
+	const decks = new Copies( deckPanel( !! style.guideway ), new MeshLambertMaterial( { vertexColors: true } ), 120 );
 	for ( const { points, long } of plan.tracks ) {
 
 		const many = Math.max( 1, Math.round( long / PANEL ) ), each = long / many;

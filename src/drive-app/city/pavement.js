@@ -17,7 +17,8 @@ const TOUCH = typeof navigator !== 'undefined' && navigator.maxTouchPoints > 0;
 // How wide sidewalks are (m), how high over the ground (streets lie 0.18 and 0.21 over it), how far out
 // the ground beside them takes to come down to itself, and the gutter's width.
 export const WALK = 2.5;
-const TOP = 0.33, VERGE = 1.7, GUTTER = 0.34;
+export const TOP = 0.33;
+const VERGE = 1.7, GUTTER = 0.34;
 // The grid's squares round junctions, and a corner's radius between two streets proper, and at an alley.
 const CELL = TOUCH ? 1.5 : 1, ROUND = 4.2, ROUND_ALLEY = 1.6;
 // (A slip road's lies just under the highway it leaves, so the two don't flicker where they're one.)
@@ -1120,6 +1121,24 @@ export function buildPavement( { roads, size, crossings, field, built, land, at,
 	};
 
 }
+
+/**
+ * How high something laid over the ground lies where a sidewalk may run (a cycleway: build.js): on the sidewalk's top, and down the verge beyond it.
+ * @param onWalk whether a spot's on a sidewalk
+ * @returns ( e, n, y, over ) => y, or over m above the sidewalk
+ */
+export const overWalks = ( field, at, onWalk ) => ( e, n, y, over ) => {
+
+	const q = field.near( e, n );
+	if ( ! q || q.edge > WALK + VERGE ) return y;
+	const { edge, s } = q, t = Math.min( s.long, Math.max( 0, ( e - s.ax ) * s.ux + ( n - s.ay ) * s.uy ) );
+	// (Beyond it, whether there's one: just inside its edge.)
+	const dx = e - s.ax - s.ux * t, dy = n - s.ay - s.uy * t, far = Math.hypot( dx, dy ) || 1, back = Math.max( 0, edge - WALK + 0.1 ) / far;
+	if ( ! onWalk( e - dx * back, n - dy * back ) ) return y;
+	const ground = at( e, n ), top = Math.max( ground + TOP, field.height( s, e, n ) + 0.11 );
+	return Math.max( y, top + ( ground - top ) * Math.min( 1, Math.max( 0, ( edge - WALK ) / VERGE ) ) + over );
+
+};
 
 // Whether a stretch of street has a sidewalk at a spot. (A wide road has none, except right in a town.)
 // (Never a highway's: gravel and grass, whatever's built beside it. Nor on a street's side to a slip road running
