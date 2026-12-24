@@ -8096,8 +8096,15 @@ the browser builds from a pick on the globe (`src/drive-app/city/place.js`). A f
   were light shapes before. The halls behind the Exchange and the street floor under Grand Central's terrace are still shapes.
   `broad` on a model's node lights its big plain faces by their middle, so a cornice's shade doesn't spread over the wall. A `yard`
   clears lawn on a grid of about 10 m: draw its box that much past the paving's edge. Test: `npm run test:city-new-york-sites`.
-- **The holidays** (`scripts/blender/new_york_season.py`): Rockefeller Center's tree with its star and the angels down the gardens. A
-  landmark's `season` in `icon-places.js` is the weeks it's up, so it comes back each year by itself.
+- **More of New York's corners** (`new_york_corners.py`, `new_york_neon.py`): the Flatiron Building (`Walls` is a path right round
+  a building's outline, mitred at the corners), the gilt clock across Fifth Avenue from it, Jefferson Market's clock tower, and the
+  neon of the music hall on Sixth Avenue, whose building is still the map's: `bare` over its sidewalk keeps shopfronts from opening
+  under the marquee. Its letters are tubes along a path (`script`, `block`) and say only general things, no company's name.
+- **The holidays** (`scripts/blender/new_york_season.py`): Rockefeller Center's tree with its star, the angels down the gardens
+  (`channel-gardens`, there all year), and the red tree on the music hall's marquee. A landmark's `season` in `icon-places.js` is
+  the weeks it's up, so it comes back each year by itself.
+- **Fountains** (`icon-art.js`), in every city: a model's material named `<two letters>_spray`, `_jet`, `_foam`, `_mist` or `_fall`
+  is drawn as running water you can see through.
 - **The shore** (`place.js`'s `settleShore`), anywhere: where the free height map has false hills out on the water, the land's edge
   beside them is no higher than the land behind it (Ellis Island had a row of dunes round it).
 - **Fairgrounds** (`fair-plan.js`, `coasters.js`, `fair.js`): a theme park on the open map gets its roller coasters along their
