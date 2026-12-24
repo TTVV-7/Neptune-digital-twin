@@ -651,6 +651,13 @@ for ( const [ name, like, own ] of [
 	[ 'rothenburg', 'strasbourg', { ramparts: { high: 5.2, stone: 0xb7a98d, roof: 0x9a5038, quoin: 0xcdbf9f }, bank: undefined, even: undefined, typical: 12.5, houses: 11.5, attics: true, gables: { fachwerk: [ 10, 1.35, true ], shuttered: [ 10, 1.35, true ] }, house: [ 'shuttered', 'fachwerk', 'shuttered' ], low: [ 'fachwerk', 'shuttered', 'shuttered', 'fachwerk', 'shuttered' ], shop: [ 'fachwerk', 'shuttered', 'shuttered' ], mid: [ 'shuttered', 'fachwerk', 'stucco_apartments' ],
 		roof: { house: [ 10, 'gabled', 1.3, [ '#94503a', '#8a4a36', '#a35c42', '#7c4434' ] ], low: [ 10, 'gabled', 1.35, [ '#94503a', '#8a4a36', '#a35c42', '#7c4434', '#a86448' ] ], mid: [ 9, 'gabled', 1.2, [ '#8a4a36', '#94503a' ] ] },
 		paint: { ...REGIONS.central.paint, fachwerk: [ '#f4efe4', '#f1e4c4', '#ecd08c', '#e9b98a', '#dca48a', '#f6f2ea', '#e4d3a4' ], shuttered: [ '#f0e6cf', '#ecd6a0', '#e6b996', '#dca08c', '#c9d2c4', '#e8c884', '#f3eee2', '#b9c6cf', '#e9c9a6' ] } } ],
+	// Colmar: timbered houses in every colour, their gables to the street and to the canal.
+	// Hallstatt: bright plaster and dark boards under grey shingles, packed between the lake and the rock.
+	[ 'hallstatt', 'alps', { bank: 1.2, even: 30, typical: 9, houses: 9, house: [ 'chalet', 'shuttered', 'chalet', 'house_stucco' ], low: [ 'chalet', 'shuttered', 'chalet', 'shuttered' ], shop: [ 'chalet', 'shuttered' ], mid: [ 'chalet', 'shuttered' ], eaves: 1.2,
+		paint: { '*': [ '#e3b04e', '#f1ede2', '#dca35f', '#e2b3a0', '#d5e2d2', '#efe2c0', '#c9d8dc', '#f3efe6', '#e0bd7a' ] }, accents: [ '#5a3a26', '#6b4128', '#2f5a42', '#4a3a2e', '#7a3a2a' ],
+		roof: { house: [ 12, 'gabled', 0.75, [ '#57504a', '#4b4540', '#66625e', '#5f5750', '#73777a' ] ], low: [ 12, 'gabled', 0.75, [ '#57504a', '#4b4540', '#66625e', '#5f5750', '#73777a' ] ], mid: [ 9, 'gabled', 0.7, [ '#57504a', '#4b4540', '#66625e' ] ] } } ],
+	[ 'colmar', 'rothenburg', { ramparts: undefined, canals: true, bank: 2.2, even: 40, typical: 12, houses: 11, house: [ 'fachwerk', 'shuttered', 'fachwerk' ], low: [ 'fachwerk', 'fachwerk', 'shuttered', 'fachwerk', 'shuttered' ], shop: [ 'fachwerk', 'fachwerk', 'shuttered' ], mid: [ 'fachwerk', 'shuttered', 'wien' ],
+		paint: { ...REGIONS.central.paint, fachwerk: [ '#f1c55a', '#e8a94a', '#7fb0a8', '#e39a84', '#f3e6c4', '#6f9dba', '#d9775c', '#f4d98c', '#b9cf9c', '#efe4d2', '#e9b878', '#cf8f8f' ], shuttered: [ '#f0d08a', '#e7b48a', '#e9a694', '#c9d8cf', '#f3e8d0', '#9fbfc9', '#efc46e', '#d98f78' ], wien: [ '#efe0c0', '#e6c594', '#dcae94', '#e9d8ae' ] } } ],
 	[ 'siena', 'italy', { ramparts: { high: 8, stone: 0xa86a50 }, even: 60, typical: 15, low: [ 'roma', 'roma_grand', 'roma', 'roma', 'roma_grand' ], mid: [ 'roma_grand', 'roma', 'roma_grand' ], brick: [ 'roma', 'roma_grand' ], shop: [ 'roma', 'roma_grand' ], accents: [ '#4f6048', '#5a4638', '#59694f', '#4c5f50', '#6b5040' ],
 		paint: { ...REGIONS.italy.paint, roma: [ '#b9795a', '#b06a4c', '#cfa577', '#bd8060', '#d3ae7e', '#a9674a', '#c48a68' ], roma_grand: [ '#b67656', '#c99a72', '#ab6c4e', '#cda67c' ], stucco_apartments: [ '#d2a878', '#c08a62' ], brick_red: [ '#a4674a', '#ab6f50', '#98593f', '#b07a5a' ] } } ],
 	// Turin: straight streets of tall plain palaces in cream, grey rose and a mild ochre, grey-green shutters and iron balconies, quay walls along the Po.
@@ -789,6 +796,7 @@ const CITIES = [
 	[ 'tallinn', [ [ 59.4375, 24.745, 5 ] ] ],
 	[ 'riga', [ [ 56.9500, 24.1100, 8 ] ] ],
 	[ 'strasbourg', [ [ 48.5820, 7.7480, 6 ] ] ],
+	[ 'colmar', [ [ 48.0765, 7.3580, 4 ] ] ], [ 'hallstatt', [ [ 47.5626, 13.6493, 4 ] ] ],
 	[ 'frankfurt', [ [ 50.1120, 8.6720, 8 ] ] ],
 	[ 'helsinki', [ [ 60.172, 24.94, 8 ] ] ],
 	[ 'oslo', [ [ 59.915, 10.745, 8 ] ] ],
@@ -1035,7 +1043,7 @@ export function pullIn( ring, by ) {
 }
 
 // Europe's own, whose cars and roofs aren't America's (models.js, traffic.js, rooftops.js).
-const EUROPE = /^(paris|france|london|britain|northsea|central|alps|nordic|east|med|rome|aegean|iberia|italy|milan|turkey|riviera|amsterdam|prague|budapest|vienna|berlin|florence|venice|cologne|munich|hamburg|brussels|copenhagen|stockholm|edinburgh|dublin|krakow|warsaw|porto|seville|pisa|verona|bologna|naples|dresden|tallinn|riga|strasbourg|siena|turin|bucharest|sofia|zagreb|bern|zurich|gdansk|york|bath|carcassonne|avignon|rothenburg|valletta|mostar|granada|frankfurt|helsinki|oslo|reykjavik|valencia|oxford|liverpool|salzburg|lucerne|flanders|dalmatia|cyclades|moscow|petersburg)$/;
+const EUROPE = /^(paris|france|london|britain|northsea|central|alps|nordic|east|med|rome|aegean|iberia|italy|milan|turkey|riviera|amsterdam|prague|budapest|vienna|berlin|florence|venice|cologne|munich|hamburg|brussels|copenhagen|stockholm|edinburgh|dublin|krakow|warsaw|porto|seville|pisa|verona|bologna|naples|dresden|tallinn|riga|strasbourg|colmar|hallstatt|siena|turin|bucharest|sofia|zagreb|bern|zurich|gdansk|york|bath|carcassonne|avignon|rothenburg|valletta|mostar|granada|frankfurt|helsinki|oslo|reykjavik|valencia|oxford|liverpool|salzburg|lucerne|flanders|dalmatia|cyclades|moscow|petersburg)$/;
 // Where nobody drives: no traffic, nothing parked, no meters or bollards.
 export const carless = region => !! REGIONS[ region ]?.carless;
 /** One of India's: the country's own look, or one of its cities'. */

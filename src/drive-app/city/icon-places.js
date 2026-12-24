@@ -470,6 +470,15 @@ export const ICON_PLACES = [
 	// (The height map has the palace itself for a hill: its ground is brought down.)
 	{ id: 'alexander-nevsky', lat: 42.695802, lon: 23.332931, far: 2200, reach: 50, heading: 281.5, size: [ 72, 54 ], clear: [ - 25, - 28, 47, 28 ], flat: true, summit: 0.1, stand: [ 150, - 1, 0, 0 ], open: 24 },
 	{ id: 'vazov-theatre', lat: 42.694206, lon: 23.326513, far: 1600, reach: 50, heading: 309.4, size: [ 98, 48 ], clear: [ - 50, - 24, 46, 24 ], also: [ [ 68, - 26, 82, - 8 ] ], flat: true, summit: 0.1, stand: [ 139, - 1, 0, 0 ], open: 14 },
+	// Hallstatt (scripts/blender/europe_hallstatt.py): the needle spire by the lake, the parish church on its ledge, the boat sheds, the market's column.
+	{ id: 'christuskirche-hallstatt', lat: 47.562703, lon: 13.649541, far: 900, reach: 18, heading: 343.2, size: [ 26, 19 ], clear: [ - 13, - 9, 14, 11 ], summit: 0.1, stand: [ 63.5, 12.4, 0, - 1 ], open: 10 },
+	{ id: 'maria-am-berg', lat: 47.563424, lon: 13.648822, far: 900, reach: 26, heading: 9.5, size: [ 34, 34 ], clear: [ [ - 15, - 17, 13, 16 ], [ 16, - 20, 28, - 8 ] ], flat: [ - 17, - 18, 30, 20, - 6 ], bare: [ - 18, - 18, 31, 21 ], summit: 0.1, stand: [ 146.6, 63.2, 0, 0 ], open: 8 },
+	{ id: 'boathouses-hallstatt', lat: 47.561068, lon: 13.648941, far: 300, reach: 26, heading: 180, size: [ 18, 47 ], clear: [ - 15, - 26, 10, 26 ], bare: [ - 12, - 25, 14, 25 ], stand: [ 8, - 38, 8, 10 ], open: 6 },
+	{ id: 'trinity-hallstatt', lat: 47.56238, lon: 13.64926, far: 120, reach: 6, heading: 0, size: [ 9, 9 ], clear: [ 0, 0, 0, 0 ], yard: [ - 5, - 5, 10, 5 ], flat: true, stand: [ - 4, - 19, 0, 0 ], open: 6 },
+	// (Colmar: St Martin's under its diamond-patterned roofs, the old customs house on its square, the Pfister house on its corner.)
+	{ id: 'st-martin-colmar', lat: 48.077319, lon: 7.358228, far: 3000, reach: 45, heading: 112, size: [ 80, 42 ], clear: [ - 38, - 20, 41, 19 ], summit: 0.1, stand: [ 60, - 54, - 6, 0 ], open: 10 },
+	{ id: 'koifhus', lat: 48.075847, lon: 7.35903, far: 900, reach: 28, heading: 123.7, size: [ 34, 44 ], clear: [ - 16.5, - 26.5, 17.5, 15.5 ], summit: 0.1, stand: [ 44, - 16, 5, - 6 ], open: 8 },
+	{ id: 'maison-pfister', lat: 48.076739, lon: 7.358147, far: 700, reach: 12, heading: 110, size: [ 10, 13 ], clear: [ - 5, - 6.3, 5, 7 ], summit: 0.1, stand: [ 24.4, 30.4, 3, 3 ], open: 6 },
 	// (Strasbourg: the cathedral's one spire over its island of half-timbered houses; the four towers of the Ponts Couverts and the lock of arches behind them.)
 	{ id: 'strasbourg-cathedral', lat: 48.581873, lon: 7.751022, far: 9000, reach: 62, heading: 240.5, size: [ 122, 72 ], clear: [ - 51.5, - 37, 62, 37 ], flat: true, summit: 0.1, stand: [ 205, 2, 40, 4 ], open: 12 },
 	{ id: 'strasbourg-tower', lat: 48.580286, lon: 7.739053, far: 1400, reach: 6, heading: 65.5, size: [ 10, 10 ], clear: [ - 5.5, - 5.5, 5.5, 5.5 ], summit: 0.1, stand: [ - 60, 108, 0, 20 ], open: 14 },

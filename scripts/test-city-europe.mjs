@@ -71,6 +71,8 @@ const CITIES = {
 	Nice: [ 43.6985, 7.2625, 'riviera', [ 'place-massena', 'negresco', 'st-nicholas-nice' ] ],
 	Granada: [ 37.1775, - 3.5915, 'granada', [ 'alcazaba', 'carlos-v', 'alhambra' ] ],
 	Strasbourg: [ 48.5815, 7.7490, 'strasbourg', [ 'strasbourg-cathedral', 'strasbourg-tower', 'ponts-couverts-2', 'ponts-couverts-3', 'ponts-couverts-4', 'barrage-vauban' ] ],
+	Colmar: [ 48.0765, 7.3580, 'colmar', [ 'st-martin-colmar', 'koifhus', 'maison-pfister' ] ],
+	Hallstatt: [ 47.5626, 13.6493, 'hallstatt', [ 'christuskirche-hallstatt', 'maria-am-berg', 'boathouses-hallstatt', 'trinity-hallstatt' ] ],
 	Sofia: [ 42.6955, 23.3295, 'sofia', [ 'alexander-nevsky', 'vazov-theatre' ] ],
 	Zagreb: [ 45.8125, 15.9750, 'zagreb', [ 'marko-zagreb', 'hnk-zagreb', 'zagreb-cathedral', 'marian-column-zagreb', 'art-pavilion-zagreb' ] ],
 	'Zürich': [ 47.3705, 8.5425, 'zurich', [ 'grossmunster', 'fraumunster', 'st-peter-zurich', 'opernhaus-zurich' ] ],
