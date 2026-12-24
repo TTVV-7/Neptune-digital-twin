@@ -33,6 +33,7 @@ import {
 import { Ellipsoid } from '3d-tiles-renderer';
 import { sunShadowGlsl, sunShadowUniforms } from '../drive-sun-shadow.js';
 import { BASE_GROUND_GLSL, baseGroundUniforms } from './base-ground.js';
+import { COLONY_GROUND_GLSL, colonyGroundUniforms } from './colony-ground.js';
 import { useFastRaycast } from '../raycast.js';
 import { createGround, noise } from './body-height.js';
 import { groundTile, GROUND_TEXELS, marsTile } from './moon-ground.js';
@@ -128,6 +129,8 @@ export const LOOKS = {
 		star: { size: 0.00306 * SUN_SHOWN, glow: 0.43 },
 		// Its own tile (marsTile): rocky plain where the ground is dark, rippled dust where it's
 		// bright, layered rock on slopes; no rays (its fresh craters are darker, not brighter).
+		// (Your colony's ground there: colony-ground.js.)
+		colony: true,
 		variety: { tile: 'mars', dark: [ 0.1, 0.16 ], rays: false },
 	},
 	// The asteroids: no air, so the stars day and night, and a sun smaller and dimmer than ours (2.4
@@ -1260,9 +1263,10 @@ function makeMaterial( look, world ) {
 			lensHigh: { value: 1 },
 			lensStep: { value: 1000 },
 			// The vehicle's shadow from the sun (drive-sun-shadow.js), and the Moon base's paving, lamp
-			// light and shadows (base-ground.js; the Moon's alone).
+			// light and shadows (base-ground.js; the Moon's alone), or the Mars colony's (colony-ground.js).
 			...sunShadowUniforms,
 			...look.base ? baseGroundUniforms : {},
+			...look.colony ? colonyGroundUniforms : {},
 		},
 		vertexShader: /* glsl */ `
 			attribute vec3 worldDir;
@@ -1319,7 +1323,7 @@ function makeMaterial( look, world ) {
 			#include <common>
 			#include <logdepthbuf_pars_fragment>
 			${ sunShadowGlsl() }
-			${ look.base ? BASE_GROUND_GLSL : '' }
+			${ look.base ? BASE_GROUND_GLSL : look.colony ? COLONY_GROUND_GLSL : '' }
 
 			vec4 triplanar4( vec3 p, vec3 w ) {
 				return texture2D( grit, p.yz ) * w.x + texture2D( grit, p.zx ) * w.y + texture2D( grit, p.xy ) * w.z;
@@ -1387,6 +1391,11 @@ function makeMaterial( look, world ) {
 					baseGround( vWorld, mix( 0.5, c.r, near ), albedo, paved, lamps );
 					bare = 1.0 - paved * 0.85;
 				}` : '' }
+				${ look.colony ? `ColonyGround plot = ColonyGround( 0.0, 0.0, 0.0, vec3( 0.0 ) );
+				if ( bgOn.x > 0.0 ) {
+					plot = colonyGround( vWorld, mix( 0.5, c.r, near ), albedo );
+					bare = 1.0 - plot.smoothed * 0.8;
+				}` : '' }
 				if ( near > 0.0 ) {
 					float coarse = c.r;
 					vec3 fineAt = vGrit * gritScale.x + coarse * gritWarp.x;
@@ -1429,13 +1438,17 @@ function makeMaterial( look, world ) {
 					n = normalize( abs( det ) * n - grad );
 				}
 
+				${ look.colony ? 'n = normalize( n + plot.tip );' : '' }
 				float mu0 = max( dot( n, sun ), 0.0 );
 				float mu = max( dot( n, view ), 0.0 );
 				float dust = 2.0 * mu0 / ( mu0 + mu + 1e-3 );
 				// (Where the vehicle hides the sun, only the light from all round.)
 				vec3 light = mix( mu0, min( dust, 1.6 ), lommel ) * sunLight * ( 1.0 - ssShadow( vWorld ) * ssInfo.x ) + ambient;
 				${ look.base ? 'light = mix( light, ambient, baseShade( vWorld ) ) + lamps;' : '' }
+				${ look.colony ? `float hid = baseShade( vWorld );
+				light = mix( light, ambient * 1.15, hid );` : '' }
 				vec3 colour = albedo * light;
+				${ look.colony ? 'if ( plot.ice + plot.ore > 0.0 ) colour += colonyShine( plot, n, view, sun, haze.rgb, 1.0 - hid );' : '' }
 				if ( hazeHalf > 0.0 ) colour = mix( colour, haze.rgb, ( 1.0 - exp2( - distance / hazeHalf ) ) * haze.w );
 				gl_FragColor = vec4( colour, 1.0 );
 				#include <tonemapping_fragment>
