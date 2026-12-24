@@ -389,6 +389,34 @@ export const ICON_PLACES = [
 	{ id: 'san-francesco-di-paola', lat: 40.835336, lon: 14.247566, far: 260, reach: 75, heading: 58, size: [ 127, 154 ], clear: [ - 60, - 40, 12, 40 ], also: [ [ 6, - 80, 72, - 18 ], [ 6, 18, 72, 80 ] ], yard: [ 6, - 66, 160, 66 ], summit: 0.2, flat: [ 2, - 70, 130, 66 ], stand: [ 140, 14, 0, 0 ], open: 30 },
 	{ id: 'palazzo-reale-naples', lat: 40.836154, lon: 14.249390, far: 260, reach: 70, heading: 239, size: [ 232, 138 ], clear: [ - 232, - 70, 1, 70 ], summit: 0.2, flat: [ - 26, - 70, 14, 70 ], stand: [ 60, - 40, 0, 0 ], open: 20 },
 	{ id: 'castel-dell-ovo', lat: 40.827721, lon: 14.248038, far: 420, reach: 60, heading: 329, size: [ 214, 56 ], clear: [ - 108, - 28, 108, 28 ], stand: [ 276, 17, 20, 0 ], open: 20 },
+	// Dresden: the Frauenkirche on the Neumarkt, the opera on its square by the Elbe, the Zwinger's court, the court church.
+	{ id: 'frauenkirche-dresden', lat: 51.051945, lon: 13.741633, far: 180, reach: 26, heading: 283.25, size: [ 51, 44 ], clear: [ - 27, - 24, 25, 24 ], stand: [ 58, - 128, 0, 0 ], open: 20 },
+	{ id: 'semperoper', lat: 51.054513, lon: 13.735180, far: 200, reach: 46, heading: 147.25, size: [ 90, 82 ], clear: [ - 46, - 43, 47, 43 ], stand: [ 128, 44, 0, 0 ], open: 24 },
+	{ id: 'zwinger', lat: 51.053022, lon: 13.733853, far: 200, reach: 110, heading: 327, size: [ 224, 166 ], clear: [ - 112, - 80, 112, 86 ], yard: [ - 110, - 76, 110, 82 ], flat: true, stand: [ 14, 34, 1, - 70 ], open: 40 },
+	{ id: 'hofkirche-dresden', lat: 51.053503, lon: 13.737352, far: 200, reach: 46, heading: 61.75, size: [ 95, 56 ], clear: [ - 50, - 30, 48, 30 ], stand: [ 205, - 75, 20, 0 ], open: 20 },
+	// Helsinki: the white cathedral at the head of its great stair, the red one on its rock.
+	{ id: 'helsinki-cathedral', lat: 60.170380, lon: 24.952182, far: 200, reach: 36, heading: 176.5, size: [ 62, 62 ], clear: [ - 32, - 32, 32, 32 ], yard: [ - 40, - 32, 60, 32 ], flat: [ - 42, - 34, 22, 34 ], summit: 0.2, stand: [ 136, 56, 0, 0 ], open: 20 },
+	{ id: 'uspenski-cathedral', lat: 60.168458, lon: 24.959954, far: 200, reach: 30, heading: 268.25, size: [ 34, 50 ], clear: [ - 20, - 24, 20, 24 ], yard: [ - 24, - 14, 32, 27 ], flat: [ - 24, - 22, 26, 27 ], summit: 0.2, stand: [ 160, - 30, 0, 0 ], open: 20 },
+	// Oslo: the opera that comes up out of the fjord, the palace at the top of Karl Johans gate, the City Hall's two towers.
+	{ id: 'oslo-opera', lat: 59.907476, lon: 10.752647, far: 260, reach: 90, heading: 197.5, size: [ 125, 226 ], clear: [ - 64, - 115, 64, 115 ], stand: [ 20, 214, 0, 20 ], open: 30 },
+	{ id: 'oslo-palace', lat: 59.917178, lon: 10.727288, far: 220, reach: 54, heading: 120.25, size: [ 76, 101 ], clear: [ - 38, - 52, 40, 52 ], yard: [ 30, - 50, 130, 50 ], flat: [ - 38, - 52, 60, 52 ], summit: 0.2, stand: [ 150, 26, 10, - 4 ], open: 30 },
+	{ id: 'oslo-city-hall', lat: 59.912045, lon: 10.733689, far: 240, reach: 44, heading: 204, size: [ 84, 64 ], clear: [ - 43, - 34, 44, 34 ], stand: [ 140, 40, 0, 0 ], open: 24 },
+	// Reykjavik: the church on the hill, looked up at from its own street; the concert hall on the harbour.
+	{ id: 'hallgrimskirkja', lat: 64.141747, lon: - 21.926631, far: 260, reach: 40, heading: 327.75, size: [ 120, 50 ], clear: [ - 36, - 27, 35, 27 ], yard: [ 34, - 30, 100, 30 ], flat: [ - 36, - 27, 60, 27 ], summit: 0.2, stand: [ 192, 4, 26, 0 ], open: 20 },
+	{ id: 'harpa', lat: 64.150390, lon: - 21.932826, far: 240, reach: 54, heading: 74.5, size: [ 104, 87 ], clear: [ - 53, - 44, 54, 44 ], stand: [ - 16, 126, 6, 20 ], open: 30 },
+	// Valencia: the City of Arts and Sciences in the old river bed, seen over its pools, and the Serranos gate.
+	{ id: 'hemisferic', lat: 39.456681, lon: - 0.353882, far: 160, reach: 52, heading: 128.8, size: [ 104, 52 ], clear: [ - 52, - 25, 52, 25 ], flat: true, stand: [ 41, 85, - 6, 0 ], open: 30 },
+	{ id: 'palau-arts', lat: 39.458045, lon: - 0.355915, far: 260, reach: 100, heading: 130, size: [ 212, 90 ], clear: [ - 92, - 46, 92, 46 ], flat: true, stand: [ 175, 92, 0, 0 ], open: 30 },
+	{ id: 'museu-ciencies', lat: 39.455632, lon: - 0.351836, far: 220, reach: 104, heading: 131, size: [ 222, 142 ], clear: [ - 104, - 72, 104, 72 ], flat: [ - 104, - 72, 104, 34 ], stand: [ 76, 108, - 20, 10 ], open: 30 },
+	{ id: 'umbracle', lat: 39.455332, lon: - 0.353759, far: 180, reach: 136, heading: 130.9, size: [ 270, 40 ], clear: [ - 136, - 20, 136, 20 ], yard: [ - 136, - 20, 136, 21 ], flat: true, stand: [ - 178, 26, 0, 6 ], open: 16 },
+	{ id: 'agora', lat: 39.453921, lon: - 0.349733, far: 240, reach: 54, heading: 36.8, size: [ 118, 72 ], clear: [ - 54, - 36, 54, 36 ], flat: true, stand: [ - 150, - 130, 0, 0 ], open: 24 },
+	{ id: 'assut-or', lat: 39.453878, lon: - 0.351004, far: 260, reach: 30, heading: 49.4, size: [ 196, 8 ], clear: [ 0, 0, 0, 0 ], summit: 0.1, stand: [ 210, - 13, 0, 0 ], open: 14 },
+	{ id: 'serranos', lat: 39.479258, lon: - 0.375998, far: 110, reach: 26, heading: 111.75, size: [ 57, 30 ], clear: [ - 29, - 16, 29, 16 ], stand: [ 0, - 100 ], open: 18 },
+	// Oxford: the Radcliffe Camera on its lawn, the bridge over New College Lane (the lane goes on under it). Cambridge: King's.
+	{ id: 'radcliffe-camera', lat: 51.753442, lon: - 1.254003, far: 90, reach: 20, heading: 167, size: [ 36, 36 ], clear: [ - 19, - 19, 19, 19 ], stand: [ 44, - 22 ], open: 14 },
+	{ id: 'bridge-of-sighs-oxford', lat: 51.754487, lon: - 1.253780, far: 50, reach: 7, heading: 83, size: [ 5, 12 ], clear: [ - 2.5, - 5, 2.5, 5 ], stand: [ 44, 0 ], open: 8 },
+	{ id: 'kings-chapel', lat: 52.204781, lon: 0.116543, far: 150, reach: 50, heading: 83, size: [ 100, 26 ], clear: [ - 50, - 13, 50, 13 ], stand: [ 60, 92, 20, 0 ], open: 14 },
+	{ id: 'kings-gate', lat: 52.204345, lon: 0.117244, far: 70, reach: 20, heading: 84, size: [ 11, 88 ], clear: [ - 9, - 45, 9, 45 ], also: [ [ 9, - 58, 30, - 18 ] ], stand: [ 37, - 44, 0, 0 ], open: 12 },
 	{ id: 'bruges-belfry', lat: 51.207967, lon: 3.225075, far: 320, reach: 45, heading: 324.75, size: [ 87, 44 ], clear: [ - 43, - 21, 43, 21 ], stand: [ 100, 8, 34, 0 ] },
 	// (The Historium beside the court, and its tower.)
 	{ id: 'bruges-court', lat: 51.208928, lon: 3.225257, far: 200, reach: 40, heading: 256.25, size: [ 42, 72 ], clear: [ - 20, - 20, 21, 21 ], also: [ [ - 13, 23, 20, 49 ] ], stand: [ 66, 14, 18, 18 ] },
