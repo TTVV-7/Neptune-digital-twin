@@ -46,6 +46,21 @@ test( 'a tunnel through a hill goes straight through', () => {
 
 } );
 
+test( 'a gap in the map halfway through a mountain is no way out of its railway', () => {
+
+	const rail = line => ( { line, rail: true, width: 3 } ), dig = line => ( { line, kind: 'rail', level: 1 } );
+	const outside = [ rail( [ [ - 900, 0 ], [ - 600, 0 ] ] ), rail( [ [ 600, 0 ], [ 900, 0 ] ] ) ];
+	const mountain = x => 20 + 200 * Math.max( 0, 1 - Math.abs( x ) / 580 );
+	const plan = planUnderground( { tunnels: [ dig( [ [ - 600, 0 ], [ - 8, 0 ] ] ), dig( [ [ 8, 0 ], [ 600, 0 ] ] ) ], streets: [ ...outside, rail( [ [ - 8, 0 ], [ 8, 0 ] ] ) ], ground: mountain } );
+	assert.equal( plan.count.mouths, 2, 'the real ones, either side of the mountain' );
+	for ( const { line, y } of plan.tunnels ) assert.ok( line.every( ( [ x ], i ) => Math.abs( x ) > 540 || y[ i ] < mountain( x ) - 5 ) && Math.max( ...y ) < 60, `the tracks stay down in it (up to ${ Math.max( ...y ).toFixed( 1 ) } m)` );
+	// (A line that climbs as railways do still comes out at both its ends.)
+	const climbing = planUnderground( { tunnels: [ dig( [ [ - 600, 0 ], [ 600, 0 ] ] ) ], streets: outside, ground: x => 44 + x * 0.04 + 80 * Math.max( 0, 1 - Math.abs( x ) / 580 ) } ), { y } = climbing.tunnels[ 0 ];
+	assert.equal( climbing.count.mouths, 2 );
+	assert.ok( y[ y.length - 1 ] - y[ 0 ] > 40 );
+
+} );
+
 test( 'two tracks side by side run at one depth, with one station for both', () => {
 
 	const track = ( y, level ) => ( { line: [ [ - 400, y ], [ 400, y ] ], kind: 'rail', level, metro: true } );
