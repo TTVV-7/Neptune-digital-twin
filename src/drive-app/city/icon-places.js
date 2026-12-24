@@ -158,7 +158,7 @@ export const ICON_PLACES = [
 	// (The tram's two stations, their mouths to the river: cableways.js ends its cables in them.)
 	{ id: 'tram-station', lat: 40.757312, lon: - 73.9541, far: 110, reach: 20, heading: 296.1, size: [ 40, 30 ], clear: [ - 12, - 10, 12, 10 ], stand: [ 66, 40, 0, 0 ], open: 12 },
 	{ id: 'tram-station-uptown', lat: 40.761212, lon: - 73.964221, far: 110, reach: 20, heading: 116.7, size: [ 36, 30 ], clear: [ - 12, - 10, 12, 10 ], stand: [ 62, 24, 0, 0 ], open: 12 },
-	{ id: 'carousel-house', lat: 40.704433, lon: - 73.992384, far: 70, reach: 20, heading: 270, size: [ 44, 40 ], clear: [ - 10, - 10, 10, 10 ], stand: [ - 8, 62, 0, 0 ], open: 12, ride: [ 'carousel', 2 ] },
+	{ id: 'carousel-house', lat: 40.704433, lon: - 73.992384, far: 70, reach: 20, heading: 270, size: [ 44, 40 ], floods: [ [ 0, 0, 0.5 ] ], clear: [ - 10, - 10, 10, 10 ], stand: [ - 8, 62, 0, 0 ], open: 12, ride: [ 'carousel', 2 ] },
 	{ id: 'flight-center', lat: 40.645755, lon: - 73.777746, far: 200, reach: 120, heading: 265, size: [ 150, 215 ], clear: [ - 62, - 92, 15, 96 ], stand: [ 92, - 34, 0, 5 ], open: 30, flat: [ - 80, - 100, 48, 110 ] },
 	{ id: 'belvedere', lat: 40.779327, lon: - 73.968887, far: 90, reach: 36, heading: 29, size: [ 64, 64 ], clear: [ - 8, - 34, 20, 9 ], summit: true, stand: [ 100, 22, 0, - 8 ], open: 22 },
 	{ id: 'christ-the-redeemer', lat: - 22.95192, lon: - 43.21049, reach: 14, heading: 90, size: [ 28, 28 ], clear: [ - 110, - 70, 60, 70 ], most: 3000, summit: true, stand: [ - 80, - 3, 0, 0 ], open: 14 },
