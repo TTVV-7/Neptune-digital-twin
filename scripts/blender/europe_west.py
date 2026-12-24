@@ -20,11 +20,11 @@ from rome import cupola, flat, giant, horse, person, window  # noqa: E402
 from vancouver import wall  # noqa: E402
 
 
-def bowed(k, pane, trim, F, s, y0, y1, w, t=0.2, bars=True):
+def bowed(k, pane, trim, F, s, y0, y1, w, t=0.2, bars=True, n=8):
     """A round-headed window laid on a wall, a moulding round it."""
-    k.poly(pane, F(s - w, y0, 0.05), F(s + w, y0, 0.05), *[F(s + w * math.cos(math.pi * i / 8), y1 - w + w * math.sin(math.pi * i / 8), 0.05) for i in range(9)])
+    k.poly(pane, F(s - w, y0, 0.05), F(s + w, y0, 0.05), *[F(s + w * math.cos(math.pi * i / n), y1 - w + w * math.sin(math.pi * i / n), 0.05) for i in range(n + 1)])
     if trim:
-        k.pipe(trim, [F(s - w - t / 2, y0, 0.1), F(s - w - t / 2, y1 - w, 0.1)] + [F(s - (w + t / 2) * math.cos(math.pi * i / 8), y1 - w + (w + t / 2) * math.sin(math.pi * i / 8), 0.1) for i in range(1, 8)] + [F(s + w + t / 2, y1 - w, 0.1), F(s + w + t / 2, y0, 0.1)], t, 4, caps=False)
+        k.pipe(trim, [F(s - w - t / 2, y0, 0.1), F(s - w - t / 2, y1 - w, 0.1)] + [F(s - (w + t / 2) * math.cos(math.pi * i / n), y1 - w + (w + t / 2) * math.sin(math.pi * i / n), 0.1) for i in range(1, n)] + [F(s + w + t / 2, y1 - w, 0.1), F(s + w + t / 2, y0, 0.1)], t, 4, caps=False)
         k.box(trim, (2 * w + 3 * t, t * 1.2, 0.4), (s, y0 - t * 1.2, 0.16), F)
         if bars:
             k.box(trim, (t * 0.4, y1 - y0 - 0.1, 0.08), (s, y0, 0.08), F)

@@ -7,7 +7,7 @@ import { NORTHERN_PLACES } from './icon-places-north.js';
 // draws it. heading: degrees from north that its front (the model's +x) faces. summit: it stands on
 // the ground at its middle, not on the lowest round it. clear: [ x0, z0, x1, z1 ], in place of `reach`,
 // the box ( m along its heading, m to the right of that ) in which a mapped building's middle makes it
-// part of the landmark: for one among others in a city's middle (or a list of such boxes: one with a `yard`). most: the largest (m2) that can be. size: how long and wide it is. far: how
+// part of the landmark: for one among others in a city's middle (or a list of such boxes: one with a `yard`; also: more of them beside it). most: the largest (m2) that can be. size: how long and wide it is. far: how
 // far off (m) a drive to see it begins, where `reach` doesn't say (one much taller, or wider, than most).
 // stand: [ x, z ] or [ x, z, to x, to z ], m along its heading and to the right of that: where a drive to see it
 // begins, and the spot it faces (its middle, if not said), for one with a view of it that everybody knows.
@@ -16,6 +16,9 @@ import { NORTHERN_PLACES } from './icon-places-north.js';
 // deck: [ how far either way from its middle (m) it carries the road, how high over the water, how far to either side is its own (12 m
 // if not said), how high at the end behind it and the end before it (as high as in the middle) ], for a bridge: the road there runs so,
 // and everything beside it is the model's (place.js's layAcross).
+// upper: [ from, to (m along), how high ], for one with a second road over the first: where that one runs, level (which is which is the map's own numbers).
+// lift: [ m along, m to the right, how far round it's whole, how far round it reaches, how high ], hills to put back where the height map has worn them down.
+// grit: [ [ x0, z0, x1, z1 ], ... ], gravel or dust there, whatever park the map has: a palace garden's walks, a bare hilltop (its lawns stay).
 // way: the footpath over such a bridge is a road this wide (m), since you'd want to drive it.
 // yard: the box (as `clear` is), or how far round it, of paved ground that's its own: no lawn, trees or street things there.
 // season: [ from, to ], the weeks it's up, each a month and a day (1125: November 25th), over New Year's when `to` is the earlier.
@@ -202,11 +205,12 @@ export const ICON_PLACES = [
 	{ id: 'sainte-chapelle', lat: 48.855385, lon: 2.345028, far: 110, reach: 24, heading: 30, size: [ 20, 46 ], clear: [ - 10, - 22, 10, 22 ], stand: [ 33, 97, 0, 0 ], open: 10 },
 	{ id: 'tour-saint-jacques', lat: 48.857999, lon: 2.348914, far: 110, reach: 9, heading: 22, size: [ 16, 16 ], clear: [ - 7, - 7, 7, 7 ], stand: [ 136, 8 ], open: 10 },
 	{ id: 'tour-montparnasse', lat: 48.842113, lon: 2.321979, far: 330, reach: 33, heading: 39, size: [ 62, 39 ], clear: [ - 31, - 20, 31, 20 ], stand: [ 513, - 49 ] },
-	{ id: 'arc-du-carrousel', lat: 48.861747, lon: 2.332906, far: 70, reach: 11, heading: 296, size: [ 9, 22 ], clear: [ - 5, - 11, 5, 11 ], stand: [ - 62, 5, 0, 0 ], open: 12 },
+	{ id: 'arc-du-carrousel', lat: 48.861747, lon: 2.332906, far: 70, reach: 11, heading: 296, size: [ 9, 22 ], clear: [ - 5, - 11, 5, 11 ], stand: [ - 62, 5, 0, 0 ], open: 12, grit: [ [ 175, - 155, 850, 150 ] ] },
 	{ id: 'hotel-de-ville', lat: 48.856426, lon: 2.35253, far: 140, reach: 80, heading: 20, size: [ 146, 92 ], clear: [ - 73, - 46, 73, 46 ], stand: [ 4, - 159 ], open: 12, flat: true },
 	{ id: 'musee-dorsay', lat: 48.859947, lon: 2.3265, far: 170, reach: 95, heading: 24.5, size: [ 80, 190 ], clear: [ - 40, - 95, 40, 95 ], stand: [ 51, - 120, 38, 10 ], open: 10, flat: true },
 	{ id: 'saint-sulpice', lat: 48.851006, lon: 2.334886, far: 150, reach: 62, heading: 83.5, size: [ 124, 60 ], clear: [ - 62, - 30, 62, 30 ], stand: [ - 161, - 51 ], open: 10, flat: true },
 	{ id: 'palais-de-chaillot', lat: 48.86236, lon: 2.288145, far: 220, reach: 190, heading: 133.4, size: [ 135, 440 ], clear: [ - 26, - 110, 30, 110 ], stand: [ - 85, - 8, 0, 0 ], open: 16, summit: true },
+	{ id: 'luxembourg', lat: 48.848558, lon: 2.337109, far: 200, reach: 80, heading: 2, size: [ 152, 120 ], clear: [ - 77, - 62, 77, 61 ], stand: [ - 165, - 30, - 60, 14 ], open: 26, flat: true, grit: [ [ - 330, - 80, - 62, 85 ] ] },
 	{ id: 'institut-de-france', lat: 48.857264, lon: 2.336992, far: 150, reach: 100, heading: 19.2, size: [ 175, 180 ], clear: [ - 20, 21, - 14, 33 ], stand: [ 62, 80, 5, 0 ], open: 12, summit: true },
 	{ id: 'pont-alexandre-iii', lat: 48.863699, lon: 2.313552, far: 200, reach: 30, heading: 4.5, size: [ 156, 54 ], clear: [ - 78, - 30, 70, 30 ], stand: [ - 108, 4, 0, 4 ], deck: [ 74, 9.8, 20, 8.2, 7.8 ] },
 	// Tokyo (models: scripts/blender/tokyo.py).
@@ -404,7 +408,11 @@ export const ICON_PLACES = [
 	{ id: 'galata-tower', lat: 41.025635, lon: 28.974213, reach: 9, heading: 0, size: [ 18, 18 ], clear: [ - 7, - 7, 7, 7 ], stand: [ - 123, 117 ] },
 	{ id: 'hagia-sophia', lat: 41.00856, lon: 28.98017, reach: 55, heading: 123, size: [ 122, 90 ], clear: [ - 66, - 46, 57, 108 ], low: [ 150, 6 ], stand: [ - 64, 170, 0, 0 ], open: 16 },
 	{ id: 'blue-mosque', lat: 41.005409, lon: 28.976655, reach: 58, heading: 44, size: [ 66, 115 ], clear: [ - 38, - 62, 36, 60 ], stand: [ - 3, 149 ] },
-	{ id: 'parthenon', lat: 37.971503, lon: 23.726616, reach: 36, heading: 77, size: [ 73, 35 ], clear: [ - 38, - 19, 40, 19 ], low: [ 260, 5 ], stand: [ - 70, - 37, - 6, 0 ], open: 12 },
+	{ id: 'parthenon', lat: 37.971503, lon: 23.726616, reach: 36, heading: 77, size: [ 73, 35 ], clear: [ - 38, - 19, 40, 19 ], also: [ [ - 32, - 60, 6, - 41 ], [ - 40, 20, 42, 41 ], [ - 42, - 105, - 10, - 88 ], [ - 62, - 104, - 38, - 86 ] ], low: [ 260, 5 ], stand: [ - 70, - 37, - 6, 0 ], open: 12, grit: [ [ - 140, - 95, 130, 34 ] ] },
+	{ id: 'erechtheion', lat: 37.97209, lon: 23.726478, far: 60, reach: 14, heading: 85.5, size: [ 28, 26 ], clear: [ - 17, - 18, 15, 11 ], summit: true, stand: [ - 34, 40, - 3, 4 ], open: 12 },
+	{ id: 'propylaea', lat: 37.971729, lon: 23.72517, far: 80, reach: 20, heading: 77, size: [ 32, 48 ], clear: [ - 40, - 38, 25, 24 ], summit: true, stand: [ 52, 12, 10, 0 ], open: 10 },
+	{ id: 'odeon', lat: 37.97072, lon: 23.724552, far: 100, reach: 42, heading: 186.6, size: [ 64, 80 ], clear: [ - 45, - 47, 36, 47 ], summit: true, stand: [ 79, 2, 12, 0 ], open: 16 },
+	{ id: 'dionysus', lat: 37.970313, lon: 23.727794, far: 80, reach: 30, heading: 167, size: [ 52, 78 ], clear: [ - 42, - 34, 12, 30 ], summit: true, flat: [ - 20, - 18, 13, 18 ], stand: [ 46, 0, 0, 0 ], open: 10 },
 	// Italy, Spain and Portugal (europe_south.py).
 	{ id: 'florence-duomo', lat: 43.773123, lon: 11.256576, reach: 78, heading: 1.5, size: [ 97, 156 ], clear: [ - 46, - 74, 46, 76 ], stand: [ - 46, - 203 ] },
 	{ id: 'giottos-campanile', lat: 43.772851, lon: 11.255697, reach: 8, heading: 2, size: [ 16, 16 ], clear: [ - 8, - 8, 8, 8 ], stand: [ - 19, - 199 ] },
@@ -412,12 +420,14 @@ export const ICON_PLACES = [
 	{ id: 'san-marco-campanile', lat: 45.434039, lon: 12.339045, reach: 7, heading: 70.5, size: [ 13, 14 ], clear: [ - 7, - 7, 7, 7 ], stand: [ - 145, 92 ] },
 	{ id: 'milan-duomo', lat: 45.464186, lon: 9.191612, reach: 78, heading: 0.5, size: [ 90, 157 ], clear: [ - 46, - 80, 46, 80 ], stand: [ 36, - 188, - 2, - 76 ], flat: 150 },
 	{ id: 'puerta-de-alcala', lat: 40.419985, lon: - 3.688727, reach: 22, heading: 80, size: [ 13, 44 ], clear: [ - 7, - 22, 7, 22 ], stand: [ - 70, - 3, 0, 0 ], open: 18 },
+	{ id: 'cibeles', lat: 40.418836, lon: - 3.691952, reach: 85, heading: 309.5, size: [ 132, 170 ], clear: [ - 72, - 62, 42, 72 ], far: 240, stand: [ 158, - 22, 0, 0 ], open: 18 },
 	{ id: 'rua-augusta-arch', lat: 38.708434, lon: - 9.136814, reach: 10, heading: 72.5, size: [ 21, 17 ], clear: [ - 9, - 8, 9, 8 ], stand: [ 0, 74 ] },
 	// More of them (europe_west.py).
 	{ id: 'san-marco', lat: 45.434573, lon: 12.339884, reach: 46, heading: 73, size: [ 92, 64 ], clear: [ - 46, - 27, 30, 33 ], stand: [ - 150, 0 ] },
 	{ id: 'doges-palace', lat: 45.434211, lon: 12.340244, reach: 74, heading: 76.5, size: [ 79, 148 ], clear: [ - 40, - 74, 41, 74 ], stand: [ - 67, - 5, - 34, 36 ] },
 	{ id: 'monte-carlo-casino', lat: 43.739236, lon: 7.428466, reach: 64, heading: 37, size: [ 128, 62 ], clear: [ - 66, - 32, 66, 32 ], stand: [ - 27, - 90, - 4, - 30 ], open: 24 },
 	{ id: 'st-stephens-basilica', lat: 47.500814, lon: 19.054025, reach: 46, heading: 81, size: [ 90, 62 ], clear: [ - 45, - 32, 46, 32 ], stand: [ - 189, - 2 ] },
+	{ id: 'wien-rathaus', lat: 48.210833, lon: 16.357377, far: 300, reach: 95, heading: 101, size: [ 144, 158 ], clear: [ - 74, - 80, 71, 80 ], stand: [ 250, 0, 60, 0 ], open: 30 },
 	{ id: 'vienna-opera', lat: 48.203248, lon: 16.369108, reach: 61, heading: 18.5, size: [ 122, 100 ], clear: [ - 61, - 50, 61, 50 ], stand: [ - 95, 62 ] },
 	{ id: 'riesenrad', lat: 48.216682, lon: 16.395865, reach: 36, heading: 12.5, size: [ 74, 30 ], clear: [ - 34, - 16, 40, 20 ], stand: [ 77, - 155 ], open: 20 },
 	{ id: 'metropolis-madrid', lat: 40.418826, lon: - 3.697487, reach: 22, heading: 66.5, size: [ 43, 30 ], clear: [ - 22, - 15, 22, 15 ], stand: [ 119, 36 ], open: 14 },
@@ -428,6 +438,8 @@ export const ICON_PLACES = [
 	{ id: 'dam-palace', lat: 52.373145, lon: 4.891335, reach: 41, heading: 1.5, size: [ 82, 68 ], clear: [ - 41, - 35, 41, 35 ], stand: [ - 51, 139 ] },
 	{ id: 'siegessaeule', lat: 52.514543, lon: 13.350119, reach: 15, heading: 265, size: [ 30, 30 ], clear: [ - 16, - 16, 16, 16 ], stand: [ 232, - 6 ] },
 	// Its bridges (europe_bridges.py).
+	{ id: 'matthias-church', lat: 47.501998, lon: 19.03429, far: 220, reach: 36, heading: 68.1, size: [ 62, 42 ], clear: [ - 31, - 21, 33, 21 ], stand: [ - 109, 41, - 6, 0 ], open: 12 },
+	{ id: 'fishermans-bastion', lat: 47.502266, lon: 19.034776, far: 200, reach: 60, heading: 62.5, size: [ 50, 100 ], clear: [ - 8, - 82, 37, 17 ], also: [ [ - 24, 14, 22, 72 ], [ - 52, 55, - 28, 66 ] ], summit: true, yard: [ - 85, - 85, 2, 62 ], flat: true, stand: [ - 4, 46, 12, - 40 ], open: 12 },
 	{ id: 'chain-bridge', lat: 47.498976, lon: 19.043668, far: 220, reach: 30, heading: 74.1, size: [ 372, 28 ], clear: [ - 186, - 13, 186, 13 ], stand: [ - 206, 2, 0, 2 ], deck: [ 180, 12.4, 14, 11.8, 9.9 ] },
 	{ id: 'liberty-bridge', lat: 47.485721, lon: 19.054901, far: 200, reach: 30, heading: 52.8, size: [ 306, 42 ], clear: [ - 154, - 20, 154, 20 ], stand: [ 186, - 4, 0, - 4 ], deck: [ 150, 14, 15, 11.6, 11.3 ] },
 	{ id: 'elisabeth-bridge', lat: 47.490889, lon: 19.049176, far: 200, reach: 30, heading: 62.8, size: [ 384, 36 ], clear: [ - 146, - 14, 146, 14 ], stand: [ 192, - 4, 0, - 4 ], deck: [ 144, 14.6, 15, 12, 13 ] },
@@ -439,6 +451,62 @@ export const ICON_PLACES = [
 	{ id: 'ponte-vecchio', lat: 43.768049, lon: 11.253169, far: 160, reach: 30, heading: 27.9, size: [ 96, 28 ], clear: [ - 47, - 13, 47, 13 ], stand: [ 46.3, - 128, 16, - 6 ], open: 14, deck: [ 47, 8.9, 13, 7.8, 7.3 ] },
 	{ id: 'oberbaum-bridge', lat: 52.501749, lon: 13.445630, far: 130, reach: 30, heading: 38, size: [ 154, 42 ], clear: [ - 76, - 14, 76, 21 ], stand: [ - 118, 4, 0, 12 ], open: 18, deck: [ 75, 5.6, 20, 3.6, 3.6 ] },
 	{ id: 'magere-brug', lat: 52.363582, lon: 4.902357, far: 90, reach: 16, heading: 72.8, size: [ 78, 8 ], clear: [ - 38, - 5, 38, 5 ], stand: [ - 68, 0 ], open: 10, deck: [ 38, 4.2, 6, 1.8, 1.8 ], way: 4.8 },
+	// The next cities (europe_north.py, europe_east.py, europe_sun.py, europe_halls.py).
+	{ id: 'cologne-cathedral', lat: 50.941305, lon: 6.958117, far: 260, reach: 74, heading: 88.5, size: [ 146, 78 ], clear: [ - 75, - 44, 74, 44 ], stand: [ - 357, - 34 ], open: 14 },
+	{ id: 'frauenkirche', lat: 48.138603, lon: 11.573601, far: 200, reach: 56, heading: 89, size: [ 112, 48 ], clear: [ - 57, - 26, 57, 26 ], stand: [ 279, - 25 ] },
+	{ id: 'munich-rathaus', lat: 48.137767, lon: 11.575946, far: 150, reach: 55, heading: 18, size: [ 96, 106 ], clear: [ - 49, - 56, 49, 52 ], stand: [ - 163, - 103 ], open: 18 },
+	{ id: 'elbphilharmonie', lat: 53.541213, lon: 9.984104, far: 300, reach: 58, heading: 85.5, size: [ 114, 98 ], clear: [ - 57, - 57, 60, 44 ], stand: [ - 177, 332 ] },
+	{ id: 'hamburg-rathaus', lat: 53.550411, lon: 9.992406, far: 170, reach: 56, heading: 48.5, size: [ 54, 114 ], clear: [ - 30, - 58, 30, 58 ], stand: [ 180, 127 ], open: 18 },
+	{ id: 'st-michaelis', lat: 53.5484, lon: 9.9788, far: 260, reach: 45, heading: 87, size: [ 74, 54 ], clear: [ - 31, - 29, 46, 29 ], stand: [ - 63, 367 ], open: 20 },
+	{ id: 'brussels-town-hall', lat: 50.8465, lon: 4.3518, far: 110, reach: 38, heading: 50.5, size: [ 56, 72 ], clear: [ - 31, - 38, 26, 34 ], stand: [ 71, 44, 0, 0 ], open: 16 },
+	// (All the houses round the Grand-Place.)
+	{ id: 'guild-houses', lat: 50.84675, lon: 4.35245, far: 150, reach: 34, heading: 41, size: [ 106, 160 ], clear: [ - 24, - 73, 26, - 46 ], also: [ [ 27, - 53, 47, - 18 ], [ 26, - 17, 50, 18 ], [ 24, 20, 45, 63 ], [ - 8, 60, 12, 86 ], [ 22.5, 66, 28.5, 95 ], [ - 38, 60, - 26.5, 84 ], [ - 47, 19, - 32, 60 ] ], stand: [ - 2, 41, - 2, - 60 ], open: 14 },
+	{ id: 'brussels-cathedral', lat: 50.847837, lon: 4.360048, far: 170, reach: 60, heading: 88, size: [ 118, 58 ], clear: [ - 68, - 30, 50, 30 ], stand: [ - 196, 6, - 40, 0 ], open: 18 },
+	{ id: 'marmorkirken', lat: 55.684966, lon: 12.589589, far: 260, reach: 32, heading: 25.5, size: [ 48, 62 ], clear: [ - 26, - 30, 26, 34 ], stand: [ 1, 213 ], open: 14 },
+	{ id: 'copenhagen-city-hall', lat: 55.675275, lon: 12.570327, far: 190, reach: 67, heading: 41.5, size: [ 80, 134 ], clear: [ - 41, - 69, 41, 68 ], stand: [ 49, - 263 ], open: 18 },
+	{ id: 'christiansborg', lat: 55.675631, lon: 12.578943, far: 240, reach: 138, heading: 57.5, size: [ 282, 184 ], clear: [ - 142, - 92, 142, 92 ], stand: [ - 185, - 5 ], open: 20 },
+	{ id: 'rosenborg', lat: 55.685686, lon: 12.577433, reach: 30, heading: 40.5, size: [ 26, 48 ], clear: [ - 13, - 24, 12, 24 ], far: 130, stand: [ 74, 38 ], open: 14 },
+	{ id: 'stockholm-city-hall', lat: 59.327472, lon: 18.054875, far: 300, reach: 68, heading: 82.5, size: [ 136, 78 ], clear: [ - 70, - 41, 70, 41 ], stand: [ 346, 320, 40, 20 ], open: 14 },
+	{ id: 'stockholm-palace', lat: 59.326883, lon: 18.071603, far: 220, reach: 108, heading: 58.5, size: [ 214, 142 ], clear: [ - 96, - 73, 96, 73 ], stand: [ - 1, - 133 ] },
+	{ id: 'scott-monument', lat: 55.952363, lon: - 3.193255, far: 140, reach: 10, heading: 74.5, size: [ 20, 20 ], stand: [ - 4, - 126 ], open: 12 },
+	{ id: 'balmoral', lat: 55.952836, lon: - 3.189513, far: 200, reach: 30, heading: 74, size: [ 58, 60 ], clear: [ - 31, - 32, 31, 32 ], stand: [ 146, - 118, 0, - 24 ], open: 12 },
+	{ id: 'st-giles', lat: 55.949479, lon: - 3.190867, far: 130, reach: 34, heading: 81.5, size: [ 68, 46 ], clear: [ - 34, - 24, 34, 24 ], stand: [ - 92, - 11 ] },
+	// (With its rock, which the height map has 30 m too low.)
+	{ id: 'edinburgh-castle', lat: 55.9486, lon: - 3.2005, far: 320, reach: 150, heading: 90, size: [ 330, 250 ], clear: [ - 131, - 97, 123, 78 ], stand: [ 222, - 8, 90, 10 ], summit: true, open: 20 },
+	{ id: 'st-marys-krakow', lat: 50.061659, lon: 19.939315, far: 150, reach: 48, heading: 92, size: [ 80, 38 ], clear: [ - 36, - 21, 56, 21 ], stand: [ - 164, - 102 ], open: 16 },
+	{ id: 'cloth-hall', lat: 50.061699, lon: 19.937351, far: 130, reach: 56, heading: 27.5, size: [ 112, 37 ], clear: [ - 57, - 20, 57, 20 ], stand: [ - 48, - 61 ], open: 14 },
+	{ id: 'krakow-tower', lat: 50.061475, lon: 19.936407, far: 110, reach: 9, heading: 27.5, size: [ 16, 15 ], stand: [ - 33, 86 ], open: 14 },
+	{ id: 'wawel', lat: 50.054664, lon: 19.935495, reach: 48, heading: 75, size: [ 80, 52 ], clear: [ - 40, - 32, 40, 21 ], far: 200, stand: [ - 6, 84 ], open: 14 },
+	{ id: 'palace-of-culture', lat: 52.231768, lon: 21.00619, far: 420, reach: 126, heading: 70, size: [ 207, 252 ], clear: [ - 106, - 137, 106, 137 ], stand: [ 252, 350 ], open: 18, most: 40000 },
+	{ id: 'warsaw-castle', lat: 52.247913, lon: 21.014820, reach: 82, heading: 5.5, size: [ 154, 98 ], clear: [ - 62, - 42, 58, 46 ], far: 200, stand: [ - 62, - 118, - 23, - 43 ], open: 16 },
+	{ id: 'sigismund-column', lat: 52.247276, lon: 21.013323, reach: 7, heading: 3, size: [ 11.4, 11.4 ], clear: [ - 6, - 6, 6, 6 ], yard: 8, far: 70, stand: [ - 38, 6 ], open: 10 },
+	{ id: 'dom-luis-bridge', lat: 41.139875, lon: - 8.609418, far: 200, reach: 30, heading: 166.7, size: [ 424, 24 ], clear: [ - 100, - 14, 100, 14 ], stand: [ - 120.5, 203, 20, 0 ], deck: [ 89.4, 10, 12, 9.9, 6 ], upper: [ - 234, 178, 48.2 ], lift: [ [ 214, 6, 34, 86, 47.8 ], [ 112, 0, 20, 56, 4.4 ] ] },
+	{ id: 'clerigos', lat: 41.145761, lon: - 8.614261, far: 170, reach: 41, heading: 71.5, size: [ 81, 22 ], clear: [ - 40, - 12, 43, 12 ], stand: [ 157, 27, - 33, 0 ], open: 12 },
+	{ id: 'plaza-de-espana', lat: 37.377286, lon: - 5.98636, far: 260, reach: 172, heading: 64.5, size: [ 210, 344 ], clear: [ - 122, - 175, 94, 175 ], stand: [ - 183, 0 ], flat: true, yard: [ - 175, - 140, 40, 140 ], most: 30000, open: 18 },
+	{ id: 'seville-cathedral', lat: 37.385917, lon: - 5.993149, far: 170, reach: 82, heading: 85, size: [ 138, 163 ], clear: [ - 70, - 84, 73, 83 ], stand: [ 60, 173, - 30, 0 ], most: 30000 },
+	{ id: 'torre-del-oro', lat: 37.382404, lon: - 5.996313, far: 130, reach: 9, heading: 60, size: [ 16, 16 ], stand: [ 87, 60 ], open: 12 },
+	{ id: 'castello-sforzesco', lat: 45.470326, lon: 9.179613, far: 300, reach: 110, heading: 137.1, size: [ 206, 224 ], clear: [ - 102, - 112, 103, 112 ], stand: [ 190, 6, 90, 6 ], flat: true, open: 30 },
+	{ id: 'setas', lat: 37.39312, lon: - 5.991727, far: 200, reach: 45, heading: 82, size: [ 86, 106 ], clear: [ - 47, - 77, 40, 30 ], stand: [ 21, - 86, - 2, 0 ], flat: true, open: 24 },
+	{ id: 'belem-tower', lat: 38.6916, lon: - 9.215908, far: 220, reach: 18, heading: 9.3, size: [ 42, 26 ], clear: [ - 22, - 15, 23, 12 ], stand: [ 61, 112, 0, 0 ], open: 16 },
+	{ id: 'pisa-cathedral', lat: 43.723287, lon: 10.395709, far: 150, reach: 51, heading: 91, size: [ 102, 73 ], clear: [ - 53, - 39, 51, 39 ], stand: [ - 90, 4 ], open: 14 },
+	{ id: 'pisa-baptistery', lat: 43.723267, lon: 10.394197, far: 120, reach: 21, heading: 91, size: [ 41, 41 ], stand: [ 148, 86 ], open: 14 },
+	{ id: 'st-basils', lat: 55.752519, lon: 37.62308, far: 220, reach: 26, heading: 55.5, size: [ 48, 48 ], clear: [ - 27, - 26, 27, 27 ], stand: [ - 54, - 197 ], open: 20 },
+	{ id: 'spasskaya-tower', lat: 55.752539, lon: 37.621404, far: 170, reach: 15, heading: 42.5, size: [ 26, 18 ], stand: [ 95, - 70 ], open: 16 },
+	{ id: 'christ-the-saviour', lat: 55.744588, lon: 37.605461, far: 330, reach: 85, heading: 124.7, size: [ 210, 190 ], clear: [ - 116, - 100, 125, 106 ], stand: [ 107, - 279, 0, 0 ], open: 26 },
+	{ id: 'gum', lat: 55.754671, lon: 37.621431, reach: 145, heading: 41.5, size: [ 100, 266 ], clear: [ - 50, - 134, 50, 134 ], far: 300, stand: [ - 118, 34 ], most: 26000, open: 18 },
+	{ id: 'historical-museum', lat: 55.755328, lon: 37.617733, reach: 72, heading: 45, size: [ 54, 121 ], clear: [ - 27.5, - 60.5, 27.5, 60.5 ], far: 260, stand: [ 0, 160 ], open: 18 },
+	{ id: 'kremlin-wall', lat: 55.7539, lon: 37.6190, reach: 165, heading: 42.5, size: [ 60, 314 ], clear: [ - 21, - 116, 41, 206 ], far: 320, stand: [ 74, 112, 6, 44 ], open: 18 },
+	{ id: 'st-isaacs', lat: 59.934093, lon: 30.306143, far: 280, reach: 50, heading: 53.5, size: [ 100, 96 ], clear: [ - 53, - 50, 51, 52 ], stand: [ 3, 268 ], open: 16 },
+	{ id: 'saviour-on-blood', lat: 59.940054, lon: 30.328857, far: 230, reach: 30, heading: 102, size: [ 56, 40 ], clear: [ - 33, - 22, 27, 22 ], stand: [ - 18, 151 ], open: 12 },
+	{ id: 'winter-palace', lat: 59.940449, lon: 30.313885, far: 260, reach: 114, heading: 53.5, size: [ 228, 186 ], clear: [ - 116, - 95, 116, 95 ], stand: [ - 40, 185 ], most: 40000, flat: true, open: 18 },
+	{ id: 'admiralty', lat: 59.938004, lon: 30.307811, reach: 215, heading: 52.5, size: [ 416, 178 ], clear: [ - 160, - 6, 160, 88 ], far: 300, stand: [ 4, 214, 0, 72 ], open: 18 },
+	{ id: 'kazan-cathedral', lat: 59.934404, lon: 30.324683, reach: 72, heading: 16.5, size: [ 116, 122 ], clear: [ - 58, - 61, 58, 61 ], far: 220, stand: [ 88, 0 ], open: 34 },
+	{ id: 'peter-and-paul', lat: 59.950187, lon: 30.316465, reach: 40, heading: 64.5, size: [ 590, 434 ], clear: [ - 34, - 28, 34, 14 ], far: 260, stand: [ - 24, - 299, 0, 0 ], open: 18 },
+	{ id: 'custom-house', lat: 53.34868, lon: - 6.253191, far: 200, reach: 60, heading: 0, size: [ 68, 119 ], clear: [ - 37, - 61, 33, 61 ], stand: [ - 157, - 2 ], open: 14 },
+	{ id: 'dublin-spire', lat: 53.349811, lon: - 6.260270, far: 200, reach: 4, heading: 76, size: [ 7, 7 ], clear: [ - 3, - 3, 3, 3 ], stand: [ 4, 190 ], open: 16 },
+	{ id: 'dublin-gpo', lat: 53.349286, lon: - 6.261226, far: 120, reach: 34, heading: 76, size: [ 122, 68 ], clear: [ - 34, - 22, 60, 22 ], stand: [ 78, 74 ], open: 14 },
+	{ id: 'beckett-bridge', lat: 53.346913, lon: - 6.241330, far: 180, reach: 30, heading: 6.2, size: [ 136, 42 ], clear: [ - 60, - 18, 60, 18 ], stand: [ - 80, 166, 0, 0 ], open: 16, deck: [ 58, 5, 20, 4.3, 4.4 ] },
+	{ id: 'four-courts', lat: 53.346151, lon: - 6.273435, far: 200, reach: 67, heading: 7, size: [ 101, 134 ], clear: [ - 57, - 68, 53, 68 ], stand: [ - 137, 113 ], open: 14 },
 	// Rio de Janeiro (models: scripts/blender/rio.py).
 	{ id: 'theatro-municipal', lat: - 22.909048, lon: - 43.176668, reach: 47, heading: 158.5, size: [ 86, 60 ], clear: [ - 43, - 30, 38, 30 ], stand: [ 111, 6, 0, 0 ], open: 13 },
 	{ id: 'arcos-da-lapa', lat: - 22.913026, lon: - 43.179955, reach: 133, heading: 15, size: [ 296, 6 ], clear: [ - 156, - 4, 156, 4 ], stand: [ 88, - 17, 0, 0 ], open: 13 },
@@ -859,7 +927,7 @@ export function partOf( icon, dx, dy, area = 0 ) {
 	if ( area > icon.most ) return false;
 	if ( ! icon.clear ) return dx * dx + dy * dy < icon.reach ** 2;
 	const [ x, z ] = ownAxes( icon, dx, dy );
-	return ( Array.isArray( icon.clear[ 0 ] ) ? icon.clear : [ icon.clear ] ).some( ( [ x0, z0, x1, z1 ] ) => x > x0 && x < x1 && z > z0 && z < z1 );
+	return [ ...( Array.isArray( icon.clear[ 0 ] ) ? icon.clear : [ icon.clear ] ), ...icon.also ?? [] ].some( ( [ x0, z0, x1, z1 ] ) => x > x0 && x < x1 && z > z0 && z < z1 );
 
 }
 
@@ -964,6 +1032,19 @@ export function squareLights( landmarks, at ) {
 		return { e: east, n: north, y, top: y + 20, heading: 0, flood: true, strength, unseen: true };
 
 	} ) );
+
+}
+
+// Whether a post there would stand in the middle of the picture a landmark's drive begins with.
+export function atStart( landmarks, east, north ) {
+
+	return ( landmarks ?? [] ).some( ( { view } ) => {
+
+		if ( ! view ) return false;
+		const [ e0, n0, e1, n1 ] = view, dx = e1 - e0, dy = n1 - n0, length = Math.hypot( dx, dy ) || 1, along = ( ( east - e0 ) * dx + ( north - n0 ) * dy ) / length;
+		return along > - 10 && along < 16 && Math.abs( ( east - e0 ) * dy - ( north - n0 ) * dx ) / length < 2.6;
+
+	} );
 
 }
 

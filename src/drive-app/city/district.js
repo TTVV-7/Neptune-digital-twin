@@ -232,6 +232,28 @@ export class Copies {
 
 }
 
+// ( e, n ) => true out on one of a place's mapped paved squares ( its `hard` ): the houses round the Grand Place have no gardens on it.
+export function squareTest( hard ) {
+
+	const boxed = ( hard ?? [] ).map( ring => {
+
+		const box = [ Infinity, Infinity, - Infinity, - Infinity ];
+		for ( let i = 0; i < ring.length; i += 2 ) { box[ 0 ] = Math.min( box[ 0 ], ring[ i ] ); box[ 1 ] = Math.min( box[ 1 ], ring[ i + 1 ] ); box[ 2 ] = Math.max( box[ 2 ], ring[ i ] ); box[ 3 ] = Math.max( box[ 3 ], ring[ i + 1 ] ); }
+		return [ ring, box ];
+
+	} );
+	return ( e, n ) => boxed.some( ( [ ring, box ] ) => {
+
+		const x = e * 10, y = n * 10;
+		if ( x < box[ 0 ] || y < box[ 1 ] || x > box[ 2 ] || y > box[ 3 ] ) return false;
+		let on = false;
+		for ( let i = 0, j = ring.length - 2; i < ring.length; j = i, i += 2 ) if ( ( ring[ i + 1 ] > y ) !== ( ring[ j + 1 ] > y ) && x < ( ring[ j ] - ring[ i ] ) * ( y - ring[ i + 1 ] ) / ( ring[ j + 1 ] - ring[ i + 1 ] ) + ring[ i ] ) on = ! on;
+		return on;
+
+	} );
+
+}
+
 // Whether a spot is in a building (or, with a margin, within that of its box), other than `but`:
 // ( east, north, but, margin ) => boolean, from build.js's footprints.
 // (Made once for a list of buildings, however many builders ask for it.)
@@ -629,7 +651,8 @@ export function* districtParts( extras, at, footprints, { crooked = null, skip =
 		const [ dx, dy ] = spot( front, door );
 		const g = at( dx, dy );
 		// (A front built out from the wall has its own steps, drive and hedge: fronts.js. It keeps its back yard.)
-		const plainFront = ! f.laid;
+		// (Nor has a house on a paved square a garden, a wall or a drive out on it.)
+		const plainFront = ! f.laid && ! skip?.( ...spot( front + depth / 2, 0 ) );
 		// Steps, and on some a porch over them.
 		const stoop = 0.3 + hash( id, 2 ) * 0.45;
 		const trim = pick( [ 0xe9e6dc, 0xd9d4c6, 0x8a6b4a, 0xb9b6ad ], id, 3 );

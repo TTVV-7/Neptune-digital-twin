@@ -16,6 +16,7 @@ import { asian, pullIn, REGIONS, TIN } from './regions.js';
 import { BAYS, CORNICES, currentKit, facadeMaterial, FLOORS, HOMES, layoutOf, openKit, PLAIN, ROOFING, roofMaterial, SHEER } from './walls.js';
 import { FRONTS, frontPlan } from './front-walls.js';
 import { SMALL_THINGS } from './front-tools.js';
+import { basinWaters, raiseBasins } from './basins.js';
 import { deckGrid, deckJoints, outline } from './deck-joints.js';
 import { deckGates, gateLining, wallAround, wallOpenings } from './deck-gates.js';
 import { buildTunnels, cutOpenings, tunnelParts } from './tunnels.js';
@@ -475,7 +476,7 @@ export function buildCity( city, { trees = true, exclude, extras = null, look = 
 // The ponds' water over the ground's painted patches (none of it solid).
 function addPonds( ground, group ) {
 
-	const ponds = pondSurfaces( ground, pondMaterial() );
+	const ponds = pondSurfaces( ground, pondMaterial(), ground.basins ? basinWaters( ground.basins, ( e, n ) => Math.max( groundHeight( ground, e, n ), SHORE ) ) : [] );
 	if ( ponds ) group.add( ponds );
 
 }
@@ -507,7 +508,7 @@ export async function buildOutskirt( city, { look = null, pause = async () => {}
 	const grade = buildingGrades( city, at );
 	for ( let i = 0; i < city.buildings.length; i += 1200 ) {
 
-		footprints.push( ...buildBuildings( { ...city, buildings: city.buildings.slice( i, i + 1200 ) }, colliders, at, undefined, { wet: ( east, north ) => groundHeight( ground, east, north ) < 0.1, grade: ( index, p ) => grade( i + index, p ), group } ) );
+		footprints.push( ...buildBuildings( { ...city, buildings: city.buildings.slice( i, i + 1200 ) }, colliders, at, undefined, { wet: ( east, north ) => groundHeight( ground, east, north ) < 0.1, grade: ( index, p ) => grade( i + index, p ), group, ...( i && { basins: null } ) } ) );
 		await pause();
 
 	}
@@ -2200,7 +2201,7 @@ function roofUnits( plain, roofs, p, box, y, index, tall, units ) {
 
 }
 
-function buildBuildings( city, colliders, at, exclude, { parkades = [], wet = null, works = null, stores = [], tanks = [], grade = buildingGrades( city, at ), group = colliders } = {} ) {
+function buildBuildings( city, colliders, at, exclude, { parkades = [], wet = null, works = null, stores = [], tanks = [], grade = buildingGrades( city, at ), group = colliders, basins = city.ground?.basins } = {} ) {
 
 	const styles = city.styles ?? [];
 	// A place somewhere in the world (regions.js) has its buildings' styles picked for it already; the
@@ -2567,6 +2568,7 @@ function buildBuildings( city, colliders, at, exclude, { parkades = [], wet = nu
 
 	}
 
+	if ( basins?.length ) raiseBasins( plain, basins, at, city.region );
 	const facadeMat = materialOf( 'facade' );
 	colliders.add( Object.assign( walls.mesh( facadeMat ), { name: 'buildings' } ) );
 	colliders.add( Object.assign( plain.mesh( facadeMat ), { name: 'parapets' } ) );
