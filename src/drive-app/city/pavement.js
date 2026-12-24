@@ -783,9 +783,10 @@ export function keep( ring, value, cut = null ) {
  * The sidewalks, kerbs, gutters and verges.
  * @param land build.js's ground's own look: colour, splat, lay, as its points have them (for the verges)
  * @param fill( ring, street ) takes the bits of roadway a street's own strip leaves out (corners, dead ends): [ x, y, z, e, n ], and the stretch nearest: { road, ux, uy }
+ * @param onLot( e, n ) whether a spot's in a car park: a lane through one has its tarmac beside it, not a verge
  * @return { walks, verges, test( e, n ): whether a spot's on a sidewalk }
  */
-export function buildPavement( { roads, size, crossings, field, built, land, at, walkMaterial, landMaterial, fill } ) {
+export function buildPavement( { roads, size, crossings, field, built, land, at, walkMaterial, landMaterial, fill, onLot = null } ) {
 
 	const walks = new Sheet( [ [ 'uv', 2 ] ] ), verges = new Sheet( [ [ 'color', 3 ], [ 'splat', 4 ], [ 'lay', 3 ] ] );
 	const paved = pavedBy( built, field ), highways = field.segments.some( s => s.highway );
@@ -885,6 +886,7 @@ export function buildPavement( { roads, size, crossings, field, built, land, at,
 		const { s } = a;
 		if ( ! a.walked ) {
 
+			if ( onLot && onLot( ...a.a ) && onLot( ...b.a ) ) return;
 			// Gravel at the asphalt's edge, then down to the ground.
 			const A = verge( ...a.k, a.foot - 0.004, s, 0.95 ), B = verge( ...b.k, b.foot - 0.004, s, 0.95 ), C = verge( ...b.a, b.ah, s, 0.8 ), D = verge( ...a.a, a.ah, s, 0.8 );
 			verges.tri( A, B, C ); verges.tri( A, C, D );
@@ -1089,6 +1091,7 @@ export function buildPavement( { roads, size, crossings, field, built, land, at,
 		if ( road.length > 2 && road.some( p => ! inStrip( p[ 0 ], p[ 1 ] ) ) ) fill( road.map( ( [ x, y ] ) => [ - x, foot( x, y ) - 0.006, y, x, y ] ), s );
 		if ( ! walked ) {
 
+			if ( onLot?.( mx, my ) ) continue;
 			const near = keep( ring, p => p[ 2 ] ), out = keep( near, p => WALK - p[ 2 ] );
 			if ( out.length > 2 ) verges.fan( out.map( ( [ x, y, e ] ) => {
 

@@ -135,6 +135,7 @@ import { PIPES_CREDIT, covers as pipesUnder } from './pipes-data.js';
 import { createWorkshop } from './workshop.js';
 import { createSights } from './sights.js';
 import { createTrips } from './trips.js';
+import { lotTest } from './car-parks.js';
 
 // City Drive (/city/, drive/city/index.html): World Drive's cars in a whole city built from
 // OpenStreetMap (build.js, scripts/make-city.py) instead of Google's tiles: nothing to pay per
@@ -198,7 +199,7 @@ nightLights();
 longShade();
 const shade = startShade( { renderer, toward: facadeSun, near: () => nearShadows ? lights.sun.target.position : null, night: () => daytime.state.night, sunny: () => sky.dome.material.uniforms.sunShare.value } );
 // Meshes that cast: the buildings, their roofs, landmarks and street things; not the flat ground.
-const FLAT = new Set( [ 'land', 'ponds', 'roads', 'sidewalks', 'plazas', 'airfield', 'airfield lines', 'water', 'far', 'crossings', 'lines', 'gutters', 'pitches', 'beds', 'aprons', 'paths', 'tunnel-lining', 'tunnel-roof', 'tunnel-signs', 'tunnel-glare' ] );
+const FLAT = new Set( [ 'land', 'ponds', 'roads', 'sidewalks', 'plazas', 'lots', 'airfield', 'airfield lines', 'water', 'far', 'crossings', 'lines', 'gutters', 'pitches', 'beds', 'aprons', 'paths', 'tunnel-lining', 'tunnel-roof', 'tunnel-signs', 'tunnel-glare' ] );
 if ( shadows ) {
 
 	renderer.shadowMap.enabled = lights.sun.castShadow = true;
@@ -1331,8 +1332,9 @@ async function openCity( id, { hold = false } = {} ) {
 		}
 
 		const roadsNear = roadGrid( data );
-		// (Kept for checking from outside that nothing's been put on a street.)
-		built.roadsNear = roadsNear;
+		// (Kept for checking from outside that nothing's been put on a street. A car park's as good as one to drive on.)
+		const onLot = lotTest( data.lots );
+		built.roadsNear = onLot ? ( e, n, by ) => roadsNear( e, n, by ) || onLot( e, n ) : roadsNear;
 		let skip, block;
 		{
 
@@ -1345,7 +1347,9 @@ async function openCity( id, { hold = false } = {} ) {
 			if ( onField ) { const other = skip; skip = ( e, n ) => !! other?.( e, n ) || onField.on( e, n, 6 ); }
 			// (The ways up to the roofs cars park on come first: no cars where there's none.)
 			console.info( 'City Drive: roof car parks', JSON.stringify( roofWays( built.footprints, built.heightAt, { built: buildingTest( built.footprints ), roadsNear, skip } ) ) );
-			built.extras = buildExtras( extras, built.heightAt, built.footprints, { skip } );
+			built.extras = buildExtras( extras, built.heightAt, built.footprints, { skip, bays: data.bays, few: touch } );
+			// (Nor in a car park, from here on: no garden, table or bin among the stalls.)
+			if ( onLot ) { const other = skip; skip = ( e, n ) => !! other?.( e, n ) || onLot( e, n ); }
 			built.colliders.add( built.extras.colliders );
 			built.group.add( built.extras.group );
 			await breathe();
@@ -1684,7 +1688,7 @@ async function openCity( id, { hold = false } = {} ) {
 		{
 
 			const ground = [];
-			built.group.traverse( o => o.isMesh && [ 'roads', 'sidewalks', 'plazas', 'airfield', 'land' ].includes( o.name ) && ground.push( o ) );
+			built.group.traverse( o => o.isMesh && [ 'roads', 'sidewalks', 'plazas', 'lots', 'airfield', 'land' ].includes( o.name ) && ground.push( o ) );
 			weather.ground( ground );
 			// A built place carries on past its square: the next ones over load as the ride nears them.
 			if ( data.id === 'place' && data.ground.moved && new URLSearchParams( location.search ).get( 'outskirts' ) !== '0' && lastPage.kills < 3 ) {
@@ -2531,7 +2535,8 @@ renderer.setAnimationLoop( time => {
 	guard( 'skyline', () => { if ( ! skyline ) return; if ( ! skylineOff ) closing.y = skyline.reach / DRAW_RANGE; const at = here ?? driver; skyline.update( { east: at.east, north: at.north, heading: at.heading, camera, range: uncover.range || DRAW_RANGE } ); } );
 	guard( 'far towers', () => {
 
-		if ( ! farTowers ) return;
+		// (They can be here before the place is.)
+		if ( ! farTowers || ! city ) return;
 		const shown = ! skylineOff && ! uncover.range;
 		farTowers.update( { range: DRAW_RANGE, half: city.data.size[ 0 ] / 2, side: outskirts?.side, real: () => new Set( ( outskirts?.shown ?? [] ).filter( tile => tile.shown === 1 ).map( tile => `${ tile.i },${ tile.j }` ) ), blocks: key => !! skyline?.has( key ), shown } );
 		// (Not in the weather's fog, which brings the far distance in.)

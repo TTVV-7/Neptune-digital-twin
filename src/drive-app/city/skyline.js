@@ -5,6 +5,7 @@
 // (skyline-files.js), or read here off the page's thread (?skyline=1: place-worker.js calls blocksIn).
 // They're drawn a cell of the outskirts' grid at a time, and each cell is one instanced box: 76 bytes a
 // building, against some 26,000 for a real one.
+import { calmed } from './calmed.js';
 import { BoxGeometry, Color, InstancedMesh, Matrix4, MeshLambertMaterial, Quaternion, Vector3 } from 'three';
 
 const R = 6371008.8, Z = 14;
@@ -170,7 +171,7 @@ export function createSkyline( { scene, half, side, small = false, ask, ground, 
 				// well down, as the ground's only roughly known. A little within its own walls.)
 				m.compose( at.set( - e, y - 12, north ), q.setFromAxisAngle( up, turn - Math.PI ), size.set( Math.max( 1, along - 0.8 ), high + 12, Math.max( 1, across - 0.8 ) ) );
 				mesh.setMatrixAt( i, m );
-				mesh.setColorAt( i, colour.set( hex || PLAIN[ i % PLAIN.length ] ).multiplyScalar( 0.85 ) );
+				mesh.setColorAt( i, colour.set( hex ? calmed( `#${ hex.toString( 16 ).padStart( 6, '0' ) }` ) : PLAIN[ i % PLAIN.length ] ).multiplyScalar( 0.85 ) );
 
 			}
 

@@ -39,6 +39,7 @@ import { openingTest } from './tunnels.js';
 import { planPlazas } from './plazas.js';
 import { buildWalkers } from './walkers.js';
 import { buildCyclists } from './cyclists.js';
+import { lotTest } from './car-parks.js';
 
 // The lists make-extras.py makes for a listed city, which a built place hasn't got.
 const NONE = Object.fromEntries( [ 'lots', 'parkades', 'rooftops', 'piers', 'pier_lines', 'industrial', 'cranes', 'silos', 'rails', 'boxes', 'sites', 'helipads', 'airgates', 'pitches', 'gardens', 'playgrounds', 'entrances' ].map( key => [ key, [] ] ) );
@@ -74,12 +75,12 @@ function* groundwork( { city, footprints, onWalk, crossings, under, roadsNear } 
 	const nearestRoad = roadIndex( city );
 	yield;
 	const nearestStreet = roadIndex( { roads: streets.filter( road => ! road[ 7 ] ) } );
-	const field = airfieldTest( city.airport );
+	const field = airfieldTest( city.airport ), onLot = lotTest( city.lots );
 	yield;
 	return {
 		built, onWalk: walkTest( onWalk ), roadsNear, nearestRoad, nearestStreet,
 		// (Nothing stands over a ramp down to a tunnel.)
-		cut, skip: field || under?.openings?.length || city.landmarks?.some( l => l.yard || l.bare ) ? ( e, n ) => !! field?.on( e, n, 6 ) || !! under?.openings?.length && cut( e, n, 1 ) || inYard( city.landmarks, e, n ) : null,
+		cut, skip: field || onLot || under?.openings?.length || city.landmarks?.some( l => l.yard || l.bare ) ? ( e, n ) => !! field?.on( e, n, 6 ) || !! onLot?.( e, n ) || !! under?.openings?.length && cut( e, n, 1 ) || inYard( city.landmarks, e, n ) : null,
 		net: buildNet( city, crossings ?? [] ),
 	};
 
