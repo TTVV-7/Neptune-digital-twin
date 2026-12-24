@@ -522,11 +522,11 @@ export const ICON_PLACES = [
 	{ id: 'alte-oper', lat: 50.116035, lon: 8.671981, far: 420, reach: 46, heading: 200.3, size: [ 98, 52 ], clear: [ - 48, - 26, 50, 26 ], flat: true, stand: [ 105, 6, 46, 0 ], open: 40 },
 	{ id: 'eschenheimer-turm', lat: 50.116947, lon: 8.679693, far: 340, reach: 7, heading: 0, size: [ 18, 18 ], clear: [ - 8, - 8, 8, 8 ], flat: true, stand: [ 130, - 57, 0, 0 ], open: 14 },
 	// (The tower by the river, and the old customs hall and the palace on its right.)
-	{ id: 'rententurm', lat: 50.109421, lon: 8.682702, far: 360, reach: 28, heading: 165.3, size: [ 14, 56 ], clear: [ 5, - 24, 18, 31 ], flat: true, stand: [ 35, 60, 12, 12 ], open: 20 },
+	{ id: 'rententurm', lat: 50.109421, lon: 8.682702, far: 360, reach: 28, heading: 165.3, size: [ 14, 56 ], clear: [ 5, - 24, 18, 31 ], flat: true, stand: [ 26, 106, 12, 16 ], open: 20 },
 	{ id: 'eiserner-steg', lat: 50.1080826, lon: 8.6821314, far: 320, reach: 87, heading: 167, size: [ 176, 8 ], clear: [ - 87, - 4, 87, 4 ], also: [ [ - 94, - 28, - 82, - 11 ] ], deck: [ 87, 8.4, 6, 5.6, 5.6 ], way: 5, stand: [ 92, - 58, - 20, 30 ], open: 24 },
-	{ id: 'commerzbank-tower', lat: 50.111178, lon: 8.674362, far: 1600, reach: 28, heading: 0, size: [ 62, 60 ], clear: [ - 28, - 28, 28, 28 ], flat: true, stand: [ 171, 450, 0, 0 ], open: 6 },
-	{ id: 'messeturm', lat: 50.112376, lon: 8.652718, far: 1600, reach: 20, heading: 35, size: [ 42, 42 ], clear: [ - 21, - 21, 21, 21 ], flat: true, stand: [ 56, - 450, 0, 0 ], open: 6 },
-	{ id: 'main-tower', lat: 50.112521, lon: 8.67219, far: 1400, reach: 20, heading: 0, size: [ 50, 40 ], clear: [ - 12, - 8, 4, 8 ], flat: true, stand: [ 93, - 416, 0, 0 ], open: 6 },
+	{ id: 'commerzbank-tower', lat: 50.111178, lon: 8.674362, far: 1600, reach: 28, heading: 0, size: [ 62, 60 ], clear: [ - 28, - 28, 28, 28 ], flat: true, stand: [ - 700, 76, 0, 0 ], open: 6 },
+	{ id: 'messeturm', lat: 50.112376, lon: 8.652718, far: 1600, reach: 20, heading: 35, size: [ 42, 42 ], clear: [ - 21, - 21, 21, 21 ], flat: true, stand: [ 36, - 711, 0, 0 ], open: 6 },
+	{ id: 'main-tower', lat: 50.112521, lon: 8.67219, far: 1400, reach: 20, heading: 0, size: [ 50, 40 ], clear: [ - 12, - 8, 4, 8 ], flat: true, stand: [ - 306, - 546, 0, 0 ], open: 6 },
 	// (Monaco: the palace on its rock, the museum at the cliff's edge whose other face goes on down it, the cathedral between them.)
 	{ id: 'monaco-palace', lat: 43.73125, lon: 7.42055, far: 600, reach: 60, heading: 135, size: [ 104, 108 ], clear: [ - 90, - 36, 17, 76 ], flat: [ - 20, - 32, 64, 42 ], summit: 0.1, stand: [ 60, 8, 14, 2 ], open: 40 },
 	{ id: 'oceano-monaco', lat: 43.7307, lon: 7.4255, far: 600, reach: 40, heading: 322, size: [ 36, 104 ], clear: [ - 16, - 54, 18, 52 ], flat: [ - 3, - 53, 30, 52 ], summit: 0.1, stand: [ 26, - 46, 12, 0 ], open: 20 },
