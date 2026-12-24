@@ -16,17 +16,18 @@ import { finder, letUnder, planUnderground, underRecord } from './underground.js
 import { LOOKS_CREDIT, matchLooks, realLooks, spotter } from './real-looks.js';
 import { RECORDS_CREDIT, cityRecords, readSite } from './records.js';
 import { TREES_CREDIT, realTrees } from './real-trees.js';
+import * as SPACE from './land-cover.js';
 import { STREETS_CREDIT, THINGS, TREES, cityStreets } from './street-records.js';
 import { sectionFor, surfaceOf, widthFor } from './street-section.js';
 import { streetLanes } from './lane-records.js';
 import { cutLedges, offsetOf, viewsOf, wonderAt, wonderHeights, wonderStart } from './wonders.js';
-import { eastern, european, indian, lookOf, pullIn, REGIONS, regionAt, setbacks, elevatedAt } from './regions.js';
+import { eastern, european, indian, lookOf, ownCity, pullIn, REGIONS, regionAt, setbacks, elevatedAt } from './regions.js';
 import { frontStyles } from './front-walls.js';
 import { guidewayAt, longEnough } from './guideway.js';
 import { GLASSES } from './walls-names.js';
 import { KERBS } from './new-york-plan.js';
 import { drivesOn } from './driving-side.js';
-import { narrowWaters, shoreFromRings, withNarrows } from './shore-line.js';
+import { banksOf, narrowWaters, shoreFromRings, withNarrows } from './shore-line.js';
 import { flatLand } from './flats.js';
 import { airfieldTest, hasAirfield, LEVEL_MARGIN, levelGround, levelShare, parkPlanes, readAirfield, runwayStart, slender, tilesPast, joinRunways, towerSpot } from './airfields.js';
 import { openStart } from './under-roof.js';
@@ -54,6 +55,10 @@ const LAND = 0, SEA = 1, GREEN = 2, SAND = 3, LAKE = 4, FOREST = 5, SCRUB = 6, M
 // The open map's land cover (its `land_cover` layer, read from satellite pictures: what grows on
 // the ground where nobody has drawn a park or a wood), as the ground's kinds.
 const COVER = { forest: FOREST, mangrove: FOREST, shrub: SCRUB, grass: MEADOW, crop: CROP, barren: BARE, snow: SNOW, moss: TUNDRA, wetland: MARSH };
+// The satellites' own classes (land-cover.js), finer than that: as the ground's kinds.
+const SEEN = { [ SPACE.TREES ]: FOREST, [ SPACE.MANGROVE ]: FOREST, [ SPACE.SHRUBS ]: SCRUB, [ SPACE.GRASS ]: MEADOW, [ SPACE.CROPS ]: CROP, [ SPACE.EARTH ]: BARE, [ SPACE.ICE ]: SNOW, [ SPACE.REEDS ]: MARSH, [ SPACE.MOSS ]: TUNDRA };
+// ?land=0: by the open map alone (a worker's told: place-worker.js).
+const NO_LAND = globalThis.noLand === true || /[?&]land=0/.test( globalThis.location?.search ?? '' );
 const SEA_BED = - 3;
 // Hung bridges' paint by name, where it's known (most are grey); place.js's hang().
 const PAINT = [ [ /golden gate/i, 0xc0362c ], [ /lions gate/i, 0x4f7f62 ], [ /tsing ma|akashi|storeb|humber|great belt/i, 0xc8c9c4 ], [ /25 de abril|ponte 25/i, 0xb2362a ], [ /bay bridge|verrazz|george washington|brooklyn|manhattan/i, 0x8f9a9e ] ];
@@ -115,6 +120,12 @@ const ROOF_SHAPES = { gabled: 'gabled', hipped: 'hipped', half_hipped: 'hipped',
 // (Its boards: street-character.js. Lamps and benches stand along it.)
 const BOARDWALKS = [ { name: /riegelmann|coney island board/i, wide: 19, shift: [ 0, - 3.5 ] } ];
 const GREEN_USE = new Set( [ 'park', 'recreation', 'golf', 'cemetery', 'horticulture', 'agriculture' ] );
+// (Somebody mows these; the rest of the green is country, and what grows there is seen from space.)
+const TENDED = new Set( [ 'park', 'recreation', 'golf', 'cemetery' ] );
+// The waters the map has as lines, and how wide (m) they're drawn: no less than the ground's points can hold.
+const NARROW = { river: 14, canal: 13 };
+// (A park this big, m², is country too: a national one, a moor.)
+const WILD_PARK = 5e6;
 const GREEN_LAND = new Set( [ 'forest', 'grass', 'shrub', 'wetland', 'crater' ] );
 
 function hash( text ) {
@@ -589,7 +600,7 @@ export async function buildPlace( { lat, lon, half: asked, name = 'Somewhere', d
 
 	progress( 0.06, 'Reading the map' );
 	const t0 = Date.now();
-	const [ built, ways, base, elevation, photographed, recorded, kept, woods, laneOf ] = await Promise.all( [ read( 'buildings', 14 ), read( 'transportation', 14 ), read( 'base', 13 ), readElevation(), region ? realLooks( region, { south, north, west, east }, looks, site ) : null, region ? cityRecords( region, tilesOver( 14 ), site ) : null, region ? cityStreets( region, tilesOver( 14 ), site ) : null, region ? realTrees( region, { origin: [ lat, lon ], cos: cos0, size: [ 2 * half, 2 * half ] }, site ) : null, streetLanes( tilesOver( 14 ), site ) ] );
+	const [ built, ways, base, elevation, photographed, recorded, kept, woods, laneOf, land ] = await Promise.all( [ read( 'buildings', 14 ), read( 'transportation', 14 ), read( 'base', 13 ), readElevation(), region ? realLooks( region, { south, north, west, east }, looks, site ) : null, region ? cityRecords( region, tilesOver( 14 ), site ) : null, region ? cityStreets( region, tilesOver( 14 ), site ) : null, region ? realTrees( region, { origin: [ lat, lon ], cos: cos0, size: [ 2 * half, 2 * half ] }, site ) : null, streetLanes( tilesOver( 14 ), site ), NO_LAND || mapped || wonder ? null : landHere() ] );
 	const fetched = Date.now() - t0;
 	if ( wonder?.own ) { const own = await wonderHeights( wonder, site ); elevation.at = own.at; }
 	// The airport, if there's one: its runways whole, and the lie of the land there (airfields.js).
@@ -1070,7 +1081,7 @@ export async function buildPlace( { lat, lon, half: asked, name = 'Somewhere', d
 				}
 
 				if ( ! found_ || best > 14 || hidden( x + nx * 0.4, y + ny * 0.4, found_[ 0 ], found_[ 1 ] ) ) continue;
-				fronts.push( i / 2, Math.round( best * 10 ), hood?.busy ? 2 : found_[ 2 ][ 5 ] || shops ? 1 : 0 );
+				fronts.push( i / 2, Math.round( best * 10 ), hood?.busy ? 2 : hood?.quiet ? 3 : found_[ 2 ][ 5 ] || shops ? 1 : 0 );
 
 			}
 
@@ -1557,7 +1568,7 @@ export async function buildPlace( { lat, lon, half: asked, name = 'Somewhere', d
 	}
 
 	const counts = {};
-	const wood = new Uint8Array( columns * rows );
+	const wood = new Uint8Array( columns * rows ), tended = new Uint8Array( columns * rows );
 	const paint = ( ring, kind, into = kinds, holes = [] ) => {
 
 		let y0 = Infinity, y1 = - Infinity;
@@ -1591,6 +1602,7 @@ export async function buildPlace( { lat, lon, half: asked, name = 'Somewhere', d
 	const polygons = ( layer, test ) => ( base.layers[ layer ] ?? [] ).filter( ( [ type, , p ] ) => type === 3 && test( p ) );
 	for ( const [ , ring ] of polygons( 'land_use', p => GREEN_USE.has( p.subtype ) && p.class !== 'beach_resort' || p.class === 'grass' || p.class === 'meadow' || p.class === 'garden' ) ) paint( ring, GREEN );
 	for ( const [ , ring ] of polygons( 'land', p => GREEN_LAND.has( p.subtype ) ) ) paint( ring, GREEN );
+	for ( const [ , ring ] of polygons( 'land_use', p => TENDED.has( p.subtype ) && p.class !== 'beach_resort' || p.class === 'garden' ) ) if ( Math.abs( area2( ring ) ) < WILD_PARK ) paint( ring, 1, tended );
 	for ( const [ , ring ] of polygons( 'land', p => p.subtype === 'sand' ) ) paint( ring, SAND );
 	for ( const [ , ring ] of polygons( 'land_use', p => p.class === 'beach' || p.class === 'beach_resort' ) ) paint( ring, SAND );
 	// (A landmark's own paved ground, whatever park it's in.)
@@ -2678,6 +2690,19 @@ export async function buildPlace( { lat, lon, half: asked, name = 'Somewhere', d
 	{
 
 		const tally = {};
+		// (Woods with hardly a tree in them, by the height map, are scrub, if it knows this place's woods at all.)
+		const { cover: classes, canopy } = land ?? {};
+		let woods = 0, high = 0;
+		if ( canopy ) for ( let i = 0; i < canopy.length; i += 3 ) if ( classes[ i ] === SPACE.TREES && canopy[ i ] !== SPACE.UNKNOWN ) { woods ++; if ( canopy[ i ] >= 6 ) high ++; }
+		const sure = high > woods * 0.35;
+		const seenAt = i => {
+
+			const kind = SEEN[ classes?.[ i ] ] ?? 0;
+			if ( kind === FOREST && sure && classes[ i ] === SPACE.TREES && canopy[ i ] < 4 ) return SCRUB;
+			// (A tall wood it took for something else.)
+			return kind && kind !== FOREST && canopy && canopy[ i ] !== SPACE.UNKNOWN && canopy[ i ] >= 24 ? FOREST : kind;
+
+		};
 		const snowLine = snowLineAt( lat );
 		counts.snowLine = Math.round( snowLine );
 		for ( let r = 0; r < rows; r ++ ) for ( let c = 0; c < columns; c ++ ) {
@@ -2686,14 +2711,19 @@ export async function buildPlace( { lat, lon, half: asked, name = 'Somewhere', d
 			const was = kinds[ i ];
 			if ( was !== LAND && was !== GREEN ) continue;
 			const x = - half + c * spacing, y = half - r * spacing;
-			if ( wood[ i ] ) kinds[ i ] = FOREST;
+			// (What's seen there from space, if anything is; the trees of a felled wood are gone, whatever the map says.)
+			const seen = seenAt( i );
+			if ( seen && ( wood[ i ] || was === GREEN && ! tended[ i ] ) ) kinds[ i ] = seen;
+			else if ( wood[ i ] ) kinds[ i ] = FOREST;
 			// (Nor is the square a landmark stands in bare earth, whatever it looks like from space.)
 			// (Satellites take Sydney's harbour lawns, dry in a summer, for bare earth.)
-			else if ( was === LAND && cover[ i ] && ! ( cover[ i ] === BARE && region === 'sydney' ) && clear( x, y ) >= CELL && ! icons.some( icon => icon.flat && Math.hypot( x - icon.e, y - icon.n ) < icon.reach + 70 ) ) kinds[ i ] = cover[ i ];
+			else if ( was === LAND && ( seen || cover[ i ] ) && ! ( ( seen || cover[ i ] ) === BARE && region === 'sydney' ) && clear( x, y ) >= CELL && ! icons.some( icon => icon.flat && Math.hypot( x - icon.e, y - icon.n ) < icon.reach + 70 ) ) kinds[ i ] = seen || cover[ i ];
 			if ( r > 0 && c > 0 && r < rows - 1 && c < columns - 1 && ( kinds[ i ] !== LAND || clear( x, y ) >= CELL ) ) {
 
 				const slope = Math.hypot( heights[ i + 1 ] - heights[ i - 1 ], heights[ i + columns ] - heights[ i - columns ] ) / ( 2 * spacing );
 				if ( slope > 1.05 ) kinds[ i ] = ROCK;
+				// (A dry coast's park on a hillside is brush, not lawn: Griffith Park. `hills` in regions.js: how steep.)
+				else if ( kinds[ i ] === GREEN && slope > ( part_?.hills ?? 9 ) ) kinds[ i ] = SCRUB;
 
 			}
 			// Above the snow line: snow, in patches over its lowest 200 m; a forest there is a snowy one,
@@ -2708,6 +2738,53 @@ export async function buildPlace( { lat, lon, half: asked, name = 'Somewhere', d
 
 		}
 
+		// A small river nobody's drawn the banks of (the map has it as a line) runs as a pond's water does, between its own banks; under a
+		// street on the ground it's piped, and not where it'd run by a house. (Streams narrower still are the trees along them. A city
+		// rebuilt from its photos has its waters as they were checked.)
+		if ( ! ownCity( region ) && ! mapped && ! wonder ) {
+
+			const wet = new Uint8Array( columns * rows ), rings = [];
+			for ( const [ type, line, p ] of base.layers.water ?? [] ) {
+
+				if ( type !== 2 || ! NARROW[ p.class ] || p.level < 0 || p.is_intermittent ) continue;
+				const ring = banksOf( line, NARROW[ p.class ] );
+				if ( ring ) { rings.push( ring ); paint( ring, 1, wet ); }
+
+			}
+
+			if ( rings.length ) {
+
+				// (A road with heights of its own is a bridge's: it goes over.)
+				for ( const [ line, width, , deck ] of roads ) if ( ! deck ) for ( let k = 0; k + 3 < line.length; k += 2 ) {
+
+					const [ x0, y0, x1, y1 ] = line.slice( k, k + 4 ).map( v => v / 10 ), length = Math.hypot( x1 - x0, y1 - y0 ), off = width / 2 + 9;
+					for ( let d = 0; ; d = Math.min( length, d + 6 ) ) {
+
+						const x = x0 + ( x1 - x0 ) * d / ( length || 1 ), y = y0 + ( y1 - y0 ) * d / ( length || 1 );
+						for ( let r = Math.max( 0, Math.ceil( ( half - y - off ) / spacing ) ); r <= Math.min( rows - 1, ( half - y + off ) / spacing ); r ++ ) for ( let c = Math.max( 0, Math.ceil( ( x - off + half ) / spacing ) ); c <= Math.min( columns - 1, ( x + off + half ) / spacing ); c ++ ) if ( Math.hypot( - half + c * spacing - x, half - r * spacing - y ) < off ) wet[ r * columns + c ] = 0;
+						if ( d >= length ) break;
+
+					}
+
+				}
+
+				let some = 0;
+				for ( let i = 0; i < wet.length; i ++ ) {
+
+					if ( ! wet[ i ] || kinds[ i ] === SEA || kinds[ i ] === LAKE ) continue;
+					const x = - half + ( i % columns ) * spacing, y = half - Math.floor( i / columns ) * spacing;
+					if ( clear( x, y ) < 9 ) continue;
+					kinds[ i ] = LAKE;
+					some ++;
+
+				}
+
+				if ( some ) outlines.push( ...rings );
+				counts.rivers = some;
+
+			}
+
+		}
 		// (What a wonder has in their place.)
 		if ( wonder?.kinds ) {
 
@@ -2841,13 +2918,13 @@ export async function buildPlace( { lat, lon, half: asked, name = 'Somewhere', d
 	}
 
 	const city = {
-		id: 'place', name, credit: PLACE_CREDIT + ( recorded?.length ? RECORDS_CREDIT[ region ] ?? '' : '' ) + ( photographed?.facts?.length ? LOOKS_CREDIT[ region ] ?? '' : '' ) + ( kept ? STREETS_CREDIT[ region ] ?? '' : '' ) + ( woods ? TREES_CREDIT[ region ] ?? '' : '' ) + groundCredit( region, lat, lon ), origin: [ lat, lon ], size: [ 2 * half, 2 * half ], raised: Math.round( raised ), dry: counts.dry ?? 0, cos: cos0,
+		id: 'place', name, credit: PLACE_CREDIT + ( recorded?.length ? RECORDS_CREDIT[ region ] ?? '' : '' ) + ( photographed?.facts?.length ? LOOKS_CREDIT[ region ] ?? '' : '' ) + ( kept ? STREETS_CREDIT[ region ] ?? '' : '' ) + ( woods ? TREES_CREDIT[ region ] ?? '' : '' ) + ( land ? SPACE.LAND_CREDIT : '' ) + groundCredit( region, lat, lon ), origin: [ lat, lon ], size: [ 2 * half, 2 * half ], raised: Math.round( raised ), dry: counts.dry ?? 0, cos: cos0,
 		starts: [ { name, at: start.at, heading: start.heading } ],
-		ground: { columns, rows, spacing, west: - half, north: half, kinds_names: KINDS, heights, kinds, moved, shores: narrows ? withNarrows( shoreFromRings( outlines, { columns, rows, spacing, half } ), narrows, i => kinds[ i ] === SEA || kinds[ i ] === LAKE, dug ) : shoreFromRings( outlines, { columns, rows, spacing, half } ), ...part_?.bank ? { walled: true } : {} },
+		ground: { columns, rows, spacing, west: - half, north: half, kinds_names: KINDS, heights, kinds, moved, ...( land?.canopy ? { canopy: land.canopy } : {} ), shores: narrows ? withNarrows( shoreFromRings( outlines, { columns, rows, spacing, half } ), narrows, i => kinds[ i ] === SEA || kinds[ i ] === LAKE, dug ) : shoreFromRings( outlines, { columns, rows, spacing, half } ), ...part_?.bank ? { walled: true } : {} },
 		graded: true, ...( airfield ? { airport: airfield.record } : {} ), ...wonder && { wonder: wonder.id, ...wonder.water && { water: wonder.water }, calm: !! wonder.calm, views: viewsOf( wonder, [ lat, lon ], cos0 ) }, region, styles, buildings: notHere.size ? buildings.filter( b => ! notHere.has( b ) ) : buildings, roads: standing, lanes, crosswalks, ...( names ? { names } : {} ), ...( el ? { el } : {} ), ...( lifted.length ? { viaducts: lifted } : {} ), ...( cableways ? { cableways } : {} ), ...( ferries.length ? { ferries } : {} ), rails: rails.filter( ( _, i ) => ! paved[ i ] ), trams, ...crooked.length && { crooked: { lines: crooked, width: part_.crooked.width, deep: part_.crooked.deep } }, landmarks: icons.map( icon => ( { id: icon.id, ...( icon.as ? { as: icon.as } : {} ), ...( icon.kit ? {} : { code: true } ), at: [ + icon.e.toFixed( 1 ), + icon.n.toFixed( 1 ) ], heading: icon.heading, summit: icon.summit, ...icon.yard && { yard: icon.yard }, ...icon.pits && { pits: icon.pits }, ...icon.deck && { deck: true }, ...icon.ride && { ride: icon.ride }, size: icon.size ?? [ icon.reach * 2, icon.reach * 2 ], view: viewOf( icon, icon.e, icon.n ) ?? undefined } ) ), props, named_roads: {}, bridges: suspended, ...crossings.length && { spans: crossings }, under, passages, entrances, ...trees && { trees }, ...street && { street }, ...woods && { woods }, ...fair && { fair }, ...hard.length && { hard },
 	};
 	progress( 0.9, 'Nearly there' );
-	return { city, took: { all: Date.now() - began, fetched }, counts: { ...counts, buildings: buildings.length, roads: roads.length, trees: props.tree.length / 2, bytes: built.bytes + ways.bytes + base.bytes + elevation.bytes, release: version } };
+	return { city, took: { all: Date.now() - began, fetched }, counts: { ...counts, buildings: buildings.length, roads: roads.length, trees: props.tree.length / 2, bytes: built.bytes + ways.bytes + base.bytes + elevation.bytes + ( land?.bytes ?? 0 ), land: land?.bytes ?? 0, release: version } };
 
 	// The airport's record, its runways followed onto the next map tiles where they run off these, and how high its ground is.
 	async function findAirfield() {
@@ -3082,6 +3159,14 @@ export async function buildPlace( { lat, lon, half: asked, name = 'Somewhere', d
 
 	// The elevation tiles over the square, and the height (m) at a latitude and longitude between
 	// their points.
+	// What grows on each spot of the ground, from space, and how tall (land-cover.js; the same grid as the ground's, below).
+	async function landHere() {
+
+		const spacing = 10, n = Math.round( 2 * half / spacing ) + 1;
+		return SPACE.landCover( { columns: n, rows: n, latAt: r => unproject( 0, half - r * spacing )[ 0 ], lonAt: c => unproject( c * spacing - half, 0 )[ 1 ] }, { read: site } ).catch( () => null );
+
+	}
+
 	async function readElevation() {
 
 		const z = 14;

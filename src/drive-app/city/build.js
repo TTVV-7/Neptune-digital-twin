@@ -5,6 +5,7 @@ import { dormers } from './fronts-paris.js';
 import { ironMaterial } from './ironwork.js';
 import { signsMaterial } from './tokyo-signs.js';
 import { signsMaterial as miamiSigns } from './miami-signs.js';
+import { usaSigns } from './usa-signs.js';
 import { signsMaterial as indiaSigns } from './india-signs.js';
 import { AMERICAS_SIGNS } from './americas-signs.js';
 import { ASIA_SIGNS } from './asia-signs.js';
@@ -405,6 +406,7 @@ const MATERIALS = {
 MATERIALS.plaza = plazaMaterial;
 // (An airport's, each drawn over the one before: airfield-shapes.js.)
 Object.assign( MATERIALS, { 'air-apron': () => airfieldMaterial( 4 ), 'air-taxi': () => airfieldMaterial( 8 ), 'air-runway': () => airfieldMaterial( 12 ), 'air-white': () => paintMaterial( 'white', 16 ), 'air-yellow': () => paintMaterial( 'yellow', 14 ) } );
+for ( const name of [ 'chicago', 'losangeles', 'vegas' ] ) MATERIALS[ `${ name }-signs` ] = usaSigns( name );
 for ( const k of [ 1, 2, 3 ] ) MATERIALS[ `laid-${ k }` ] = () => laidMaterial( k );
 // (4: red asphalt, as the Mall's.)
 MATERIALS[ 'laid-4' ] = () => roadMaterial( { color: new Color().setRGB( 3.1, 1.12, 0.92 ) } );
@@ -653,7 +655,7 @@ function buildGround( ground, city = null, look = null, close = null ) {
 	if ( close ) {
 
 		// (What it's made of close up: ground-materials.js.)
-		close.land = { colour, ...groundLook( ground, names, city?.roads ?? [], close.built ) };
+		close.land = { colour, ...groundLook( ground, names, city?.roads ?? [], close.built, look?.ground?.gravel ) };
 		close.material = materialOf( 'land', look );
 		// (The shore's own points, shore.js, after the grid's, look as the nearest of the grid's do.)
 		const { splat, lay } = close.land, own = columns * rows, extra = shore.position.length / 3;
@@ -2400,7 +2402,7 @@ function buildBuildings( city, colliders, at, exclude, { parkades = [], wet = nu
 		// Its walls on a street, built out from the wall (fronts.js).
 		const mine = footprints[ footprints.length - 1 ];
 		const fronts = streets && ! raised && ! parkade && ! store && ! onWater && ! onWorks && hasFront( name ) ? new Map() : null;
-		if ( fronts ) for ( let k = 0; k < streets.length; k += 3 ) fronts.set( turned ? ( 2 * p.length - 2 - streets[ k ] ) % p.length : streets[ k ], { room: streets[ k + 1 ] / 10, shop: !! streets[ k + 2 ], busy: streets[ k + 2 ] === 2 } );
+		if ( fronts ) for ( let k = 0; k < streets.length; k += 3 ) fronts.set( turned ? ( 2 * p.length - 2 - streets[ k ] ) % p.length : streets[ k ], { room: streets[ k + 1 ] / 10, shop: !! streets[ k + 2 ], busy: streets[ k + 2 ] === 2, quiet: streets[ k + 2 ] === 3 } );
 		for ( let i = 0; i < p.length; i ++ ) {
 
 			const a = p[ i ], b = p[ ( i + 1 ) % p.length ];

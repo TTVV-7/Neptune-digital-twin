@@ -8085,6 +8085,33 @@ the browser builds from a pick on the globe (`src/drive-app/city/place.js`). A f
 - **`gardens`** in `regions.js`: behind its rows of houses, and round its estates of flats, are lawns
   and yards rather than paving, however closely they're built (`pavement.js`'s `builtUp`).
 
+### The country as it's seen from space (since 2026-12-23)
+
+Overture's map has farms and grassland as plain green, so City Drive drew a wheat field and a savanna as a park. What
+grows where now comes from two open maps made from satellite pictures (`src/drive-app/city/land-cover.js`), both CC BY 4.0
+(commercial use allowed, credited on the page's credits):
+
+- **ESA WorldCover 2021** (10 m a point): each spot of the ground is trees, scrub, grass, crops, bare earth, marsh, moss
+  or snow. It decides the ground where a wood, a farm or open land is mapped, or nothing is; not in mown parks, golf
+  courses, cemeteries, nor within 20 m of a building, nor a park under 5 km².
+- **Canopy Height Maps v2, Meta and World Resources Institute** (8 to 14 m a point as we read it): how tall the trees are.
+  `props.js`'s `parkTrees` plants trees where it has some, as tall as they are and as close as a wood or a hedge has them,
+  in the parks too; none where it has none. Its kinds of tree are still the region's (`looks.js`), or flat-topped thorn trees
+  on the wide grass of the tropics. It's kept as `ground.canopy` (quarter metres, 255 not known).
+
+**How it gets here**: neither shelf (Amazon's open data) lets another site's page read it, so the page asks our Worker,
+`GET /api/land?cover=<1|16>/<N48W123>/<tile>` or `?canopy=<12|13>/<x>/<y>` (`worker/drive/land.js`). It finds the tile in its file and
+passes it on still packed: no work to speak of, kept in Cloudflare's cache and the browser's for a year. 0.1 to 0.7 MB a place;
+a place that doesn't get it in 9 s, or at all, is drawn by the open map alone. The dev server answers the same
+address itself (vite.drive.config.js), as `scripts/site-files.mjs` does in node.
+
+**Far off** (`far.js`), the hills to 30 km are coloured by the same cover at 160 m a point, 25 to 70 KB more.
+
+**Small rivers**: rivers and canals the map has only as a line are drawn 13 to 14 m wide, as ponds are (`banksOf`),
+piped under streets on the ground, and not beside houses nor in the cities rebuilt from photos. Streams are only the trees along them.
+
+`/city/?land=0` switches the satellite maps off, to compare. Vancouver and Los Angeles (files of their own) don't use them. Test: `npm run test:city-land`.
+
 ### Places ready ahead of time (since 2026-12-22)
 
 City Drive builds a place in the browser from about 12 MB of open map tiles. For the places picked most
@@ -12511,7 +12538,8 @@ drive/public/                also robots.txt, site.webmanifest, the icons and og
                              places/towns.tsv (Natural Earth's towns, which scripts/make-towns.mjs
                              makes) that drop-in places are named by
 worker/drive/                the Worker: index.js (routes), limits.js (caps, the search queue and
-                             the leaderboard's turns), turnstile.js, search.js; the leaderboard:
+                             the leaderboard's turns), turnstile.js, search.js, land.js (/api/land, what grows
+                             where, from space); the leaderboard:
                              players.js, scores.js, boards.js, names.js (rules and the filter),
                              visits.js (visit tokens), settings.js (settings, AdSense's ids
                              checked; index.js answers /ads.txt); the Supporter Pass: accounts.js (sign-in,

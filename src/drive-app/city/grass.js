@@ -77,12 +77,12 @@ function growthMap( city, { look = null, lots = [], paving = [], town = null } )
 	const styles = names.map( name => {
 
 		const grows = GROWS[ name ] ?? 0;
-		if ( ! grows ) return null;
+		if ( ! grows || look?.ground?.gravel && name !== 'green' ) return null;
 		return css( look?.ground?.[ name ] ?? ( name === 'green' ? 0x7fa86a : name === 'meadow' ? 0x95b466 : name === 'marsh' ? 0x6c8c62 : name === 'forest' ? 0x4d6b40 : name === 'crop' ? 0xbfb56c : 0x8e9a62 ), grows );
 
 	} );
 	// Each ground point's square (centred on it, as the ground's colours blend).
-	const cell = spacing / per, open = names.indexOf( 'land' ), lawn = css( look?.ground?.yard ?? YARD, LAWN ), paved = town ? null : pavedPoints( city );
+	const cell = spacing / per, open = names.indexOf( 'land' ), lawn = look?.ground?.gravel ? null : css( look?.ground?.yard ?? YARD, LAWN ), paved = town ? null : pavedPoints( city );
 	for ( let r = 0; r < rows; r ++ ) for ( let c = 0; c < columns; c ++ ) {
 
 		// (Plain land is lawn too, but where it's paved round the big buildings.)
