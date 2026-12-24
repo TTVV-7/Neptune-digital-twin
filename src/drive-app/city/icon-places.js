@@ -361,6 +361,8 @@ export const ICON_PLACES = [
 	{ id: 'galata-tower', lat: 41.025635, lon: 28.974213, reach: 9, heading: 0, size: [ 18, 18 ], clear: [ - 7, - 7, 7, 7 ], stand: [ - 123, 117 ] },
 	{ id: 'hagia-sophia', lat: 41.00856, lon: 28.98017, reach: 55, heading: 123, size: [ 122, 90 ], clear: [ - 66, - 46, 57, 108 ], low: [ 150, 6 ], stand: [ - 64, 170, 0, 0 ], open: 16 },
 	{ id: 'blue-mosque', lat: 41.005409, lon: 28.976655, reach: 58, heading: 44, size: [ 66, 115 ], clear: [ - 38, - 62, 36, 60 ], stand: [ - 3, 149 ] },
+	{ id: 'suleymaniye', lat: 41.016241, lon: 28.963825, far: 700, reach: 40, heading: 137.8, size: [ 172, 66 ], clear: [ - 60, - 36, 60, 36 ], also: [ [ 74, - 11, 95, 10 ], [ 97, - 29, 116, - 11 ] ], flat: [ - 64, - 38, 64, 38 ], stand: [ - 93, 80, 0, 0 ], open: 30 },
+	{ id: 'maidens-tower', lat: 41.021107, lon: 29.004078, far: 500, reach: 9, heading: 82, size: [ 40, 40 ], clear: [ - 12, - 11, 12, 11 ], stand: [ 222, - 20, 0, 0 ], open: 12 },
 	{ id: 'parthenon', lat: 37.971503, lon: 23.726616, reach: 36, heading: 77, size: [ 73, 35 ], clear: [ - 38, - 19, 40, 19 ], also: [ [ - 32, - 60, 6, - 41 ], [ - 40, 20, 42, 41 ], [ - 42, - 105, - 10, - 88 ], [ - 62, - 104, - 38, - 86 ] ], low: [ 260, 5 ], stand: [ - 70, - 37, - 6, 0 ], open: 12, grit: [ [ - 140, - 95, 130, 34 ] ] },
 	{ id: 'erechtheion', lat: 37.97209, lon: 23.726478, far: 60, reach: 14, heading: 85.5, size: [ 28, 26 ], clear: [ - 17, - 18, 15, 11 ], summit: true, stand: [ - 34, 40, - 3, 4 ], open: 12 },
 	{ id: 'propylaea', lat: 37.971729, lon: 23.72517, far: 80, reach: 20, heading: 77, size: [ 32, 48 ], clear: [ - 40, - 38, 25, 24 ], summit: true, stand: [ 52, 12, 10, 0 ], open: 10 },
@@ -506,10 +508,10 @@ export const ICON_PLACES = [
 	{ id: 'torre-lamberti', lat: 45.44297, lon: 10.997725, far: 420, reach: 7, heading: 244.6, size: [ 12, 12 ], clear: [ - 5, - 5, 5, 5 ], summit: true, stand: [ - 8, - 274, 0, 0 ], open: 8 },
 	{ id: 'portoni-bra', lat: 45.438111, lon: 10.991467, far: 160, reach: 16, heading: 20.2, size: [ 14, 40 ], clear: [ - 6, - 17, 6, 21 ], flat: true, stand: [ 64, 14, 0, 0 ], open: 14 },
 	// (The Asinelli and, beside it, the short one that leans the more: from down the Via Rizzoli.)
-	{ id: 'due-torri', lat: 44.494199, lon: 11.346767, far: 520, reach: 9, heading: 19.9, size: [ 30, 22 ], clear: [ - 10, - 10, 22, 10 ], flat: true, stand: [ - 35, - 205, 3, 0 ], open: 8 },
-	{ id: 'san-petronio', lat: 44.492743, lon: 11.343037, far: 420, reach: 66, heading: 12.5, size: [ 138, 72 ], clear: [ - 73, - 36, 64, 34 ], also: [ [ 95, 11, 122, 23 ] ], flat: true, stand: [ 148, - 14, 50, 0 ], open: 40 },
+	{ id: 'due-torri', lat: 44.494199, lon: 11.346767, far: 520, reach: 9, heading: 19.9, size: [ 30, 22 ], clear: [ - 10, - 10, 22, 10 ], flat: true, stand: [ - 34, - 262, 3, 0 ], open: 8 },
+	{ id: 'san-petronio', lat: 44.492743, lon: 11.343037, far: 420, reach: 66, heading: 12.5, size: [ 138, 72 ], clear: [ - 73, - 36, 64, 34 ], also: [ [ 95, 11, 122, 23 ] ], flat: true, stand: [ 126, - 16, 50, 0 ], open: 40 },
 	// (With the notaries' palace across the corner of the square.)
-	{ id: 'palazzo-accursio', lat: 44.493956, lon: 11.342379, far: 300, reach: 40, heading: 99.3, size: [ 56, 110 ], clear: [ - 21, - 43, 3, 43 ], also: [ [ 4, 42, 34, 68 ] ], flat: true, stand: [ 82, - 6, 0, - 4 ], open: 20 },
+	{ id: 'palazzo-accursio', lat: 44.493956, lon: 11.342379, far: 300, reach: 40, heading: 99.3, size: [ 56, 110 ], clear: [ - 21, - 43, 3, 43 ], also: [ [ 4, 42, 34, 68 ], [ 28, 9, 36, 17 ] ], flat: true, stand: [ 82, - 6, 0, - 4 ], open: 20 },
 	{ id: 'palazzo-re-enzo', lat: 44.4943, lon: 11.3433, far: 260, reach: 34, heading: 12.5, size: [ 66, 84 ], clear: [ - 34, - 34, 32, 33 ], also: [ [ - 20, - 54, - 11, - 45 ] ], flat: true, stand: [ - 78, - 50, - 20, - 20 ], open: 30 },
 	// (On its hill over the city.)
 	{ id: 'san-luca', lat: 44.479138, lon: 11.2981385, far: 900, reach: 30, heading: 270, size: [ 80, 60 ], clear: [ - 39, - 33, 40, 24 ], flat: [ - 42, - 34, 42, 28 ], stand: [ 112, 24, 0, 0 ], open: 40 },

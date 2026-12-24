@@ -35,7 +35,7 @@ const CITIES = {
 	Belem: [ 38.6950, - 9.2060, 'med', [ 'belem-tower' ] ],
 	Milan: [ 45.4642, 9.1900, 'milan', [ 'milan-duomo', 'castello-sforzesco' ] ],
 	Monaco: [ 43.7396, 7.4272, 'riviera', [ 'monte-carlo-casino', 'monaco-palace', 'oceano-monaco', 'cathedral-monaco' ] ],
-	Istanbul: [ 41.0082, 28.9784, null, [ 'blue-mosque', 'galata-tower', 'hagia-sophia' ] ],
+	Istanbul: [ 41.0082, 28.9784, null, [ 'blue-mosque', 'suleymaniye', 'maidens-tower', 'galata-tower', 'hagia-sophia' ] ],
 	Athens: [ 37.9755, 23.7348, 'aegean', [ 'parthenon', 'erechtheion', 'propylaea', 'odeon', 'dionysus' ] ],
 	Cologne: [ 50.9400, 6.9580, 'cologne', [ 'cologne-cathedral' ] ],
 	Munich: [ 48.1374, 11.5755, 'munich', [ 'frauenkirche', 'munich-rathaus' ] ],
