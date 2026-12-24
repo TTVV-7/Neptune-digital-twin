@@ -195,6 +195,26 @@ export const CHARACTER = {
 			[ 'setts', 9, 19.34960, - 99.17000, 19.34930, - 99.16200 ],
 		],
 	},
+	// Melbourne: awnings over the footpaths of nearly every street of shops, the trams' wires, bluestone lanes off the city's streets.
+	melbourne: {
+		canopies: 0.84, solid: 1, deep: 2.8, trolley: () => import( './looks/melbourne-trolley.js' ),
+		areas: [
+			// Spring Street, the gardens and Collins Street's top end: green iron lamps.
+			{ in: [ - 37.8165, 144.9700, - 37.8030, 144.9790 ], lamp: 'lamp_acorn', canopies: 0.25 },
+			// Carlton, Fitzroy, and St Kilda by the bay.
+			{ in: [ - 37.8060, 144.9640, - 37.7940, 144.9800 ], lamp: 'lamp_acorn' },
+			{ in: [ - 37.8700, 144.9700, - 37.8590, 144.9850 ], lamp: 'lamp_globes' },
+			// Docklands and Southbank's towers.
+			{ in: [ - 37.8260, 144.9330, - 37.8110, 144.9515 ], canopies: 0.3, solid: 0.2 },
+			{ in: [ - 37.8290, 144.9550, - 37.8200, 144.9700 ], canopies: 0.35, solid: 0.3 },
+		],
+		laid: [
+			[ 'setts', 7, - 37.81710, 144.96545, - 37.81790, 144.96580 ],
+			[ 'setts', 7, - 37.81610, 144.96555, - 37.81690, 144.96590 ],
+			[ 'setts', 7, - 37.81225, 144.96075, - 37.81405, 144.96155 ],
+			[ 'setts', 6, - 37.81655, 144.96915, - 37.81590, 144.96885 ],
+		],
+	},
 	// São Paulo: black and white stones underfoot in the old middle, Liberdade's red posts and white lanterns, globes round the cathedral, setts in the lane of painted walls.
 	saopaulo: {
 		lamp: 'lamp_cobra',

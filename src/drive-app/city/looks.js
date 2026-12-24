@@ -309,6 +309,22 @@ export function placeLook( lat, lon, raised = 0, dry = 0 ) {
 		],
 		ground: { yard: 0x7f9a55, green: 0x6a9a48, dry: 0.1 },
 	};
+	// Melbourne: planes and elms down its wide streets and through its gardens, gums along the river, cypresses up to the Shrine, palms by the bay.
+	if ( regionAt( lat, lon ) === 'melbourne' ) return {
+		name: 'Melbourne',
+		street: [ [ 'plane', 0.56 ], [ 'maple', 0.14 ], [ 'linden', 0.12 ], [ 'olive', 0.12 ], [ 'palm', 0.03 ], [ 'jacaranda', 0.03 ] ],
+		park: [ [ 'oak', 0.34 ], [ 'linden', 0.24 ], [ 'olive', 0.22 ], [ 'plane', 0.12 ], [ 'palm', 0.05 ], [ 'cypress', 0.03 ] ],
+		forest: [ [ 'olive', 0.6 ], [ 'oak', 0.25 ], [ 'maple', 0.15 ] ],
+		each: { park: 260, forest: 120, shrub: 55 }, forests: [], gap: 13, bare: 0.3, under: 0.25,
+		avenues: [
+			// (The way up to the Shrine; the gardens' avenues to the Exhibition Building; the Esplanade, Acland Street and Catani Gardens by the bay; St Kilda Road and Royal Parade.)
+			{ line: [ - 37.8290, 144.9728, - 37.8318, 144.9740 ], reach: 45, street: [ [ 'cypress', 1 ] ] },
+			{ line: [ - 37.8610, 144.9700, - 37.8685, 144.9790 ], reach: 170, street: [ [ 'palm', 1 ] ] },
+			{ line: [ - 37.8215, 144.9695, - 37.8560, 144.9815 ], reach: 26, street: [ [ 'linden', 0.5 ], [ 'plane', 0.5 ] ] },
+			{ line: [ - 37.8010, 144.9575, - 37.7800, 144.9605 ], reach: 30, street: [ [ 'linden', 1 ] ] },
+		],
+		ground: { yard: 0x86945a, green: 0x74994c, forest: 0x5a6440, scrub: 0x6f7446, meadow: 0x9a9458, dry: 0.35 },
+	};
 	// Sydney: planes in the city's streets, big figs in its parks, paperbarks, gums and jacarandas down the rows of terraces, palms by the harbour; gum woods with scrub under them.
 	if ( regionAt( lat, lon ) === 'sydney' ) return {
 		name: 'Sydney',

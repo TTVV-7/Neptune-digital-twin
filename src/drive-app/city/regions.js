@@ -401,6 +401,22 @@ export const REGIONS = {
 		offices: GLASS, towers: [ 'tower_white', 'balcony_tower', 'slabs', 'concrete_office' ], mid: [ 'tower_white', 'haussmann', 'stucco_apartments', 'ornate' ], low: [ 'ornate', 'shuttered', 'stucco_apartments', 'haussmann' ], shop: [ 'ornate', 'shuttered' ], house: [ 'shuttered', 'house_stucco', 'pale' ], brick: [ 'brick_red' ], stone: [ 'haussmann' ], glass: GLASS,
 		paint: { '*': [ ...CREAMS, ...PASTELS, '#e6dfd0' ] }, accents: SHUTTERS, roof: { house: [ 5, 'hipped', 0.45, [ ...CLAY, ...TIN ] ] }, typical: 9, terraces: true, inTown: true,
 	},
+	// Melbourne: glass and bluestone in Hoddle's grid of streets, terraces with iron-lace balconies and awninged
+	// shops all round it (fronts-sydney.js), brick warehouses, blocks of cream brick flats, and past those brick and
+	// weatherboard villas under red tiles and tin.
+	melbourne: {
+		even: 120, lows: 0.2, offices: [ 'glass_fins', 'glass_blue', 'glass_banded', 'concrete_office', 'granite', 'glass_fins' ], towers: [ 'balcony_tower', 'glass_fins', 'tower_rails', 'slabs', 'balcony_tower' ], mid: [ 'loft', 'concrete_office', 'balcony_tower', 'glass_banded', 'brick_brown' ],
+		low: [ 'syd_terrace', 'loft', 'syd_terrace', 'brick_brown', 'syd_terrace' ], shop: [ 'syd_terrace', 'syd_terrace', 'syd_terrace', 'loft' ], house: [ 'house_brick', 'house_siding', 'house_brick', 'syd_terrace', 'house_stucco' ], brick: [ 'loft', 'brick_brown' ], stone: [ 'portland' ], glass: [ 'glass_fins', 'glass_blue', 'glass_banded' ],
+		also: [ 'portland', 'ldn_trim', 'granite', 'glass_dark', 'deco', 'castle' ],
+		paint: { syd_terrace: [ '#efe6d0', '#f3efe6', '#e6dfd0', '#d9cbb0', '#c9b99a', '#b98d76', '#a4573f', '#8b5c46', '#e3d3b8', '#cfd3cf', '#b9c3bd', '#f0e2c4', '#7f8a8c', '#e9dcc0' ], portland: [ '#d9ccb0', '#cdbf9f', '#e3d8c0', '#c4b592', '#b9ae98', '#8f9496', '#dfd0ae' ],
+			house_brick: [ '#a4573f', '#96503c', '#8a4a3a', '#b98a62', '#c9a274', '#7c4335', '#a35f4a' ], house_stucco: [ '#f0ece2', '#e2dccf', '#d5d3cc', '#e9dfca' ], house_siding: [ '#f2efe8', '#e6e2d6', '#d8dcd8', '#c9d0cc', '#e9dfca', '#b9c0c0', '#9aa6a8' ],
+			brick_brown: [ '#d6bd92', '#c9ab7a', '#8b5c46', '#9a6c52', '#cdb58c', '#a5805f' ], loft: [ '#96503c', '#8b5c46', '#a4573f', '#c9a274', '#e6dfd0', '#7f8a8c', '#b5745a' ], concrete_office: [ '#d3cdc1', '#c4beb2', '#b9a994', '#a9a49a', '#8f8a82' ], slabs: [ '#d5cdbd', '#c4b49c', '#dcd8ce', '#b9b2a6' ],
+			granite: [ '#8f8a86', '#6f7478', '#b7a38f', '#a88a7a', '#5f666b' ], deco: [ '#d6bd92', '#8b5c46', '#e6d9bc', '#a65a42' ] },
+		sheen: { glass_fins: [ 'sky', 'blue', 'aqua', 'deep', 'silver', 'smoke' ], glass_banded: [ 'sky', 'aqua', 'smoke', 'silver' ], balcony_tower: [ 'aqua', 'sky', 'smoke', 'clear' ], tower_rails: [ 'aqua', 'sky', 'clear' ] },
+		accents: [ '#1f4234', '#1f2a38', '#6f1d21', '#16181b', '#5a2a26', '#3a4a56', '#e9e7e0', '#24505e', '#b88a2e' ], roof: { house: [ 10, 'hipped', 0.55, [ ...CLAY, ...CLAY_DARK, '#8d9698', '#a3a9a8', '#5a5d60', '#6a4a40' ] ], low: [ 2, 'hipped', 0.5, [ '#8d9698', ...CLAY_DARK ] ] },
+		typical: 7.5, rows: true, garages: 0.35, fronts: [ 'syd_terrace', 'portland' ], works: [ 'loft' ],
+		shopStreets: /(swanston|bourke|collins|elizabeth|flinders|lonsdale|russell|queen|little (bourke|collins|lonsdale)|lygon|brunswick|gertrude|smith|johnston|chapel|acland|fitzroy|barkly|carlisle|clarendon|coventry|swan|church|bridge|victoria|sydney|nicholson|errol|rathdowne|greville|high|bay|puckle|racecourse) (street|road)|glenferrie road|toorak road|burke road|hardware lane|degraves street/i,
+	},
 	// Sydney: golden sandstone and glass in the middle, rows of terrace houses with iron-lace balconies round it
 	// (fronts-sydney.js), brick flats, and brick bungalows under red tiles past those.
 	sydney: {
@@ -466,6 +482,7 @@ const CITIES = [
 	[ 'sanfrancisco', [ [ 37.76, - 122.44, 8.2 ] ] ],
 	[ 'london', [ [ 51.5, - 0.115, 17 ] ] ],
 	[ 'sydney', [ [ - 33.87, 151.2, 15 ] ] ],
+	[ 'melbourne', [ [ - 37.825, 144.975, 13 ] ] ],
 	[ 'rome', [ [ 41.8975, 12.482, 9 ] ] ],
 	[ 'amsterdam', [ [ 52.37, 4.895, 8 ] ] ],
 	[ 'prague', [ [ 50.083, 14.425, 8 ] ] ],
