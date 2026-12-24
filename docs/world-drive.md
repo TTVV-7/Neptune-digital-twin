@@ -7980,10 +7980,24 @@ the browser builds from a pick on the globe (`src/drive-app/city/place.js`). A f
   them off, to compare. Tests: `npm run test:city-street-fronts`, `test:city-york`, `test:city-new-york-kerb`.
 - **Railways over the street** (`elevated.js`): wherever the open map has a subway line on a bridge over a street, in the
   cities `regions.js`'s `elevatedAt` names (New York, Chicago). Test: `npm run test:city-elevated`.
-- **Its six big bridges** (`own-bridges.js` lays their roads, `new-york-bridges.js` draws them with `bridge-parts.js`): the
-  Brooklyn's stone towers, net of ropes and wooden walk, the Manhattan's blue steel and trains, the Williamsburg, the
-  Queensboro, and the George Washington and the Verrazzano with one road under another (`under`), each in every square that has
-  some of it. Tests: `npm run test:city-new-york-bridges`, `npm run bridges:check -- gwb verrazzano`.
+- **Railways on bridges and viaducts of their own** (`rail-bridges.js` lays them, `rail-bridge-parts.js` draws them, trains and
+  all), anywhere the open map has one: steel girders on piers, trusses over water, brick arches in London and Britain. How high
+  one runs comes from what it has to clear; `KNOWN_RAILS` has the few whose real height is known. The Hell Gate Bridge's arch is a
+  model (`scripts/blender/new_york_bridges.py`) with the viaducts up to it drawn on either side. Test: `npm run test:city-rail-bridges`.
+- **The High Line** (`sky-parks.js` lays it, `sky-park-parts.js` draws it): its deck, girders and columns, stairs, benches, flyover
+  and the seats over 10th Avenue, stretch by stretch as the photos show (`zones`), with trees (`props.js`), grasses and flowers
+  (`gardens.js`) and people (`walkers.js`) up on it. The low blocks the map has along it make way, and a building it runs through is
+  let open round it. You can drive up it from 34th Street. Another city's: an entry in `SKY_PARKS`. Test: `npm run test:city-sky-parks`.
+- **Its nine big bridges** (`own-bridges.js` lays their roads, `new-york-bridges.js` and `east-river-bridges.js` draw them with
+  `bridge-parts.js` and `bridge-frame.js`): the Brooklyn's stone towers, net of ropes and wooden walk, the Manhattan's blue steel and trains, the Williamsburg, the
+  Queensboro, the George Washington and the Verrazzano with one road under another (`under`), and up the East River the
+  Triborough, the Whitestone and the Throgs Neck, each in every square that has some of it. Tests: `npm run test:city-new-york-bridges`, `npm run bridges:check -- gwb verrazzano`.
+- **Central Park's little bridges** (`park-bridges.js`): Bow Bridge, Gapstow Bridge and four iron ones over the bridle path, where
+  the open map has only a path across. The path is laid over each, so you can walk or drive over it. Another: an entry in
+  `PARK_BRIDGES`. Test: `npm run test:city-park-bridges`.
+- **Buildings known by their shape** (`scripts/blender/new_york_round.py`): the apartments with curling steel bands by the High Line,
+  Ellis Island's great hall, and the Cloisters. `cloister`, `rampart` and `pantile` (`icon-art.js`) are rough stone and roof tiles
+  worked out in the shader, for any model whose materials have those names.
 - **Fairgrounds** (`fair-plan.js`, `coasters.js`, `fair.js`): a theme park on the open map gets its roller coasters along their
   mapped tracks, and rides and stalls on its open ground; the big ones turn (`turning.js`) and stop cars. Coney Island also has
   its Wonder Wheel and Parachute Jump (`coney-island.js`), a boardwalk of real planks and a beach of sand. Test:

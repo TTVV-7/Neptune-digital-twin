@@ -1,4 +1,4 @@
-import { BoxGeometry, ConeGeometry, Group, MeshLambertMaterial, ShapeUtils, Vector2 } from 'three';
+import { BoxGeometry, ConeGeometry, Group, MeshLambertMaterial, OctahedronGeometry, ShapeUtils, Vector2 } from 'three';
 import { mergeGeometries } from 'three/examples/jsm/utils/BufferGeometryUtils.js';
 import { hedge, paintedMaterial } from './bushes.js';
 import { Copies, Solid } from './district.js';
@@ -30,6 +30,7 @@ let kitMade = null;
 const kit = () => kitMade ??= makeKit();
 function makeKit() {
 
+	const stalk = ( r, h, lean, turn, hex, x, y, z ) => part( new ConeGeometry( r, h, 3, 1, true ).translate( 0, h / 2, 0 ).rotateZ( - lean ).rotateY( turn ), hex, x, y, z );
 	const bed = box( 3, 0.07, 1.1, MULCH, 0, 0, 0.55 );
 	const edge = box( 3, 0.11, 0.07, 0x8f8b84, 0, 0, 1.12 );
 	const blade = ( x, z, h, lean ) => part( new ConeGeometry( 0.2, h, 5 ).rotateZ( lean ), 0xa9b36a, x, h / 2 + 0.05, z );
@@ -42,6 +43,14 @@ function makeKit() {
 		// (A garden's own: a hedge run with no bed, a flower clump, a shrub, a bench.)
 		wall: hedge( 3, 0.98, 0.6, 0x4c6e40, 0, 0, 0, 'x' ),
 		clump: mergeGeometries( Array.from( { length: 7 }, ( _, i ) => bush( 0.2 + ( i % 3 ) * 0.05, 0xffffff, Math.cos( i * 2.4 ) * ( 0.15 + ( i % 4 ) * 0.16 ), 0.24, Math.sin( i * 2.4 ) * ( 0.15 + ( i % 4 ) * 0.16 ) ) ) ),
+		// (A tuft of tall grass, its blades bending out; and flowers on thin stalks among leaves.)
+		tuft: mergeGeometries( Array.from( { length: 26 }, ( _, i ) => { const a = i * 2.4, r = 0.02 + ( i % 5 ) * 0.035, h = 0.5 + ( i * 7 % 6 ) * 0.09; return stalk( 0.014, h, 0.05 + ( i % 5 ) * 0.13, a, i % 4 ? 0xffffff : 0xcfc59a, Math.cos( a ) * r, 0, - Math.sin( a ) * r ); } ) ),
+		meadow: mergeGeometries( Array.from( { length: 18 }, ( _, i ) => {
+
+			const a = i * 2.4, r = 0.04 + ( i % 4 ) * 0.09, h = 0.42 + ( i * 5 % 7 ) * 0.06, lean = 0.04 + ( i % 4 ) * 0.06, x = Math.cos( a ), z = - Math.sin( a ), e = r + Math.sin( lean ) * h;
+			return [ stalk( 0.011, h, lean, a, 0xa9b58a, x * r, 0, z * r ), stalk( 0.03, h * 0.55, lean + 0.35, a + 0.8, 0xa3b07c, x * r, 0, z * r ), part( new OctahedronGeometry( 0.026 + ( i % 3 ) * 0.006 ).scale( 1, i % 2 ? 0.75 : 1.5, 1 ), i % 5 ? 0xffffff : 0xe2dcd8, x * e, Math.cos( lean ) * h, z * e ) ];
+
+		} ).flat() ),
 		shrub: mergeGeometries( [ bush( 0.6, 0xffffff, 0, 0.45, 0 ), bush( 0.4, 0xdfe8d8, 0.5, 0.32, 0.25 ) ] ),
 		seat: mergeGeometries( [ box( 0.45, 0.06, 1.6, 0x8a6a45, 0, 0.42, 0 ), box( 0.06, 0.42, 1.6, 0x8a6a45, - 0.22, 0.5, 0 ), box( 0.4, 0.42, 0.06, 0x2b2e31, 0, 0, - 0.7 ), box( 0.4, 0.42, 0.06, 0x2b2e31, 0, 0, 0.7 ) ] ),
 	};
@@ -56,7 +65,7 @@ function makeKit() {
  * @param kindAt the ground's kind at a spot ('land', 'green', 'sea', ...)
  * @param skip (east, north) => true where nothing should be put
  */
-export function buildGardens( extras, at, footprints, { built = () => false, roadsNear = () => false, onWalk = null, kindAt = () => 'land', skip = null, dusty = false } = {} ) {
+export function buildGardens( extras, at, footprints, { built = () => false, roadsNear = () => false, onWalk = null, kindAt = () => 'land', skip = null, dusty = false, aloft = [] } = {} ) {
 
 	const group = new Group();
 	group.name = 'gardens';
@@ -199,6 +208,9 @@ export function buildGardens( extras, at, footprints, { built = () => false, roa
 		if ( any ) count.planted ++;
 
 	}
+
+	// --- up on an old railway's viaduct (sky-parks.js) --------------------------------------------
+	for ( const [ kind, e, y, n, heading, hex, wide, tall ] of aloft ) copies[ { bloom: 'meadow' }[ kind ] ?? kind ].add( e, y, n, heading, 0, wide, tall, wide, hex );
 
 	const squares = [];
 	for ( const list of Object.values( copies ) ) list.build( group, squares, false, PLANTS_TO );

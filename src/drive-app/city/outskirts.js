@@ -303,7 +303,7 @@ export function createOutskirts( { data, scene, look = null, shared = {}, shadow
 		planted.props.update( eye, ride, dt, e, n );
 		planted.smash.update( ride, dt, e, n );
 		planted.signals?.update( local, dt, clock );
-		if ( planted.elevated ) { planted.elevated.update( local ); onColumn?.( away( tile, east, north ) < 20 && ! ride.aircraft?.on ? planted.elevated.hold( ride ) : 0 ); }
+		for ( const up of [ planted.elevated, planted.overpasses ] ) if ( up ) { up.update( local ); onColumn?.( away( tile, east, north ) < 20 && ! ride.aircraft?.on ? up.hold( ride ) : 0 ); }
 		// (The small things a part each frame, in turn, as main.js's showNear().)
 		const jumped = ! tile.eye || tile.eye.distanceToSquared( local ) > 20 * 20 || tile.knocked !== planted.smash.version;
 		( tile.eye ??= new Vector3() ).copy( local );
