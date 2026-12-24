@@ -1,4 +1,5 @@
 import { AMERICAN_PLACES } from './icon-places-america.js';
+import { NORTHERN_PLACES } from './icon-places-north.js';
 
 // The world's best-known landmarks that the open map can't draw (it has the Eiffel Tower as a stack
 // of solid floors), where they stand. A place built round one (place.js) leaves out the mapped
@@ -247,6 +248,7 @@ export const ICON_PLACES = [
 	{ id: 'natural-history-museum', lat: 51.496469, lon: - 0.176688, far: 130, reach: 100, heading: 173, size: [ 120, 178 ], clear: [ - 62, - 88, 64, 88 ], stand: [ 103, 78, 63, - 13 ], flat: true },
 	// Washington, Boston, Seattle and New Orleans.
 	...AMERICAN_PLACES,
+	...NORTHERN_PLACES,
 	// Sydney.
 	{ id: 'opera-house', lat: - 33.8571, lon: 151.2151, far: 330, reach: 100, heading: 0, size: [ 172, 136 ], clear: [ - 76, - 64, 90, 75 ], stand: [ - 7, - 456 ], open: 14, flat: true },
 	{ id: 'queen-victoria-building', lat: - 33.871771, lon: 151.206689, far: 150, reach: 95, heading: 87.5, size: [ 34, 190 ], clear: [ - 17, - 95, 17, 95 ], stand: [ 29, 117, 14, 40 ] },

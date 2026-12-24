@@ -41,6 +41,10 @@ export const KERBS = {
 	boston: { beside: 'us', plan: planAmerica, cafes: 0.16, cloths: [ 0, 1, 2 ], racks: 0.16, bikes: 0.1, dock: 1 },
 	seattle: { beside: 'us', plan: planAmerica, cafes: 0.2, cloths: [ 0, 0, 2 ], racks: 0.12 },
 	neworleans: { beside: 'us', plan: planAmerica, cafes: 0.18, cloths: [ 0, 2, 3 ], racks: 0.12, bikes: 0.05, dock: 1 },
+	philadelphia: { beside: 'us', plan: planAmerica, cafes: 0.14, cloths: [ 0, 1, 2 ], racks: 0.2, bikes: 0.08, dock: 1 },
+	montreal: { beside: 'us', plan: planAmerica, cafes: 0.24, cloths: [ 0, 1, 2, 3 ], racks: 0.3, bikes: 0.14, dock: 0 },
+	sandiego: { beside: 'us', plan: planMiami, cafes: 0.24, racks: 0.3, scooters: 0.24, valets: 0.08 },
+	honolulu: { beside: 'us', plan: planMiami, cafes: 0.16, racks: 0.3, scooters: 0.1, valets: 0.08 },
 	// (usa-plan.js's, which says what each line means.)
 	chicago: { beside: 'us', plan: planUsa, things: [
 		{ kinds: [ 'flowerbed0', 'flowerbed1', 'flowerbed2' ], share: 0.8, out: 1.35, r: 1.4, run: 4, step: 5.2, each: 34, wide: 9, room: 3, near: [ [ 41.8690, - 87.6262, 41.9010, - 87.6215 ], [ 41.8755, - 87.6295, 41.8900, - 87.6262 ] ] },

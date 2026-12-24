@@ -5,6 +5,7 @@ import { PLAIN } from './walls.js';
 // The street fronts of four American cities built out from the wall, as fronts.js does San Francisco's and fronts-london.js London's:
 //   Boston       bowed brick fronts at the head of stone steps, Beacon Hill's flat ones with their shutters, three-deckers with a porch to each floor
 //   Washington   brick rows with a bay up the whole of each house, a slate turret or a gable on it, iron steps, a front garden
+//   Philadelphia flat brick rows two windows wide, white marble steps straight onto the sidewalk
 //   New Orleans  townhouses behind galleries of iron lace that stand on posts at the kerb, ferns hung along them; shotgun houses under a deep porch
 //   Seattle      bungalows with a wide porch on tapered posts
 // The pictures are scripts/walls_america.py's; the shops under the brick rows are `ldn_trim`'s.
@@ -12,7 +13,7 @@ import { PLAIN } from './walls.js';
 const TOUCH = typeof navigator !== 'undefined' && navigator.maxTouchPoints > 0;
 // A style's tiles, in walls.js's order.
 const GROUND = 0, UPPER = 1, BLANK = 2, WAY_IN = 3, TOP = 4, BAY = 5;
-const WHITE = new Color( '#efece4' ), BROWNSTONE = new Color( '#83604f' ), GRANITE = new Color( '#b9b4aa' ), PAVED = new Color( '#a59f95' ), IRON = new Color( '#17191b' ), SLATE = new Color( '#565b61' ), DARK = new Color( '#4c4843' ), PIT = new Color( '#1f2326' ), BOARD = new Color( '#8d8577' ), TIN = new Color( '#8e938f' ), FERN = new Color( '#4f7a3a' ), CREAM = new Color( '#e8dfcb' ), COPPER = new Color( '#6f9a86' );
+const WHITE = new Color( '#efece4' ), BROWNSTONE = new Color( '#83604f' ), MARBLE = new Color( '#ebe8df' ), GRANITE = new Color( '#b9b4aa' ), PAVED = new Color( '#a59f95' ), IRON = new Color( '#17191b' ), SLATE = new Color( '#565b61' ), DARK = new Color( '#4c4843' ), PIT = new Color( '#1f2326' ), BOARD = new Color( '#8d8577' ), TIN = new Color( '#8e938f' ), FERN = new Color( '#4f7a3a' ), CREAM = new Color( '#e8dfcb' ), COPPER = new Color( '#6f9a86' );
 // What New Orleans paints its ironwork, and what Washington paints its cornices.
 const LACE = [ '#17191b', '#17191b', '#1f3a2f', '#e9e6dc', '#23392f', '#20262c' ].map( c => new Color( c ) );
 const CROWNS = [ '#e6e1d5', '#3a3f44', '#5a3a30', '#d9d2c2', '#2f4038', '#c9c0ac', '#6b4a3a' ].map( c => new Color( c ) );
@@ -22,6 +23,7 @@ const chance = ( index, k ) => ( ( Math.sin( index * 12.9898 + k * 78.233 ) * 43
 const KINDS = {
 	bos_row: { part: 2.45, per: 3, rise: 0.95, stone: BROWNSTONE, bow: 0.8, stacks: 0.9 },
 	bos_hill: { part: 2.45, per: 3, rise: 0.5, stone: GRANITE, bow: 0.16, stacks: 0.9 },
+	phl_row: { part: 2.45, per: 2, rise: 0.6, stone: MARBLE, bow: 0, stacks: 0.7, crown: true },
 	dc_row: { part: 2.85, per: 2, rise: 1.05, stone: GRANITE, bays: 0.86, stacks: 0.35 },
 	creole: { part: 3.3 },
 	shotgun: { part: 3.9, rise: 0.6 },
@@ -106,7 +108,7 @@ export function raiseAmerica( ctx, a, b, street ) {
 				if ( ! shops && ! TOUCH && rise > 0.65 && j !== door && ! behind ) block( ( s + t ) / 2 - 0.45, ( s + t ) / 2 + 0.45, 0, 0.02, y0 - 0.55, y0 - 0.14, PIT, 'f' );
 
 			}
-			const crown = kind.bays ? CROWNS[ Math.floor( chance( number, 5 ) * CROWNS.length ) ] : shade.copy( tint ).multiplyScalar( 0.9 ).clone();
+			const crown = kind.bays || kind.crown ? CROWNS[ Math.floor( chance( number, 5 ) * CROWNS.length ) ] : shade.copy( tint ).multiplyScalar( 0.9 ).clone();
 			if ( wantsBay ) bay( k, ( b0 + b1 ) / 2 * W, Math.min( ( b1 - b0 ) * W / 2 - 0.12, kind.bow ? 2.35 : 1.75 ), out, shops ? first + 0.02 : y0, it, crown, number );
 			if ( left > 1 ) ledge( u0, u1, eave - 0.3, kind.bays ? 0.42 : 0.26, 0.34, crown );
 			if ( ! shops ) {

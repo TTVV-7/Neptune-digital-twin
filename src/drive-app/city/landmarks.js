@@ -16,6 +16,7 @@ import { buildCableways } from './cable-cars.js';
 import { buildFair, buildRide } from './fair.js';
 import { dress } from './icon-art.js';
 import { AMERICAN_ICONS } from './icon-places-america.js';
+import { NORTHERN_ICONS } from './icon-places-north.js';
 import { Solid } from './district.js';
 import { goldenGate } from './golden-gate.js';
 import { buildIcon } from './icons.js';
@@ -62,6 +63,7 @@ export const ICONS = [
 	'albert-hall', 'battersea', 'big-ben', 'bt-tower', 'buckingham-palace', 'cheesegrater', 'gherkin', 'london-eye', 'marble-arch', 'tower-bridge', 'national-gallery', 'nelsons-column', 'parliament', 'royal-exchange', 'shard', 'st-martins', 'st-pauls', 'victoria-memorial', 'walkie-talkie', 'westminster-abbey', 'white-tower',
 	// Washington's, Boston's, Seattle's and New Orleans's.
 	...AMERICAN_ICONS,
+	...NORTHERN_ICONS,
 	// Sydney's (scripts/blender/sydney.py).
 	'opera-house', 'queen-victoria-building', 'st-marys-cathedral', 'sydney-tower', 'sydney-town-hall',
 	// Rome's (scripts/blender/rome.py).
