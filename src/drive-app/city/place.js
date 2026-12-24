@@ -1853,9 +1853,20 @@ export async function buildPlace( { lat, lon, half: asked, name = 'Somewhere', d
 	for ( const icon of spans ) layAcross( icon );
 	const crossings = part_?.bank ? overRiver() : [], parkbridges = inThePark();
 	const notHere = pylons();
-	for ( const b of spare ) notHere.add( b );
+	for ( const b of [ ...spare, ...moored() ] ) notHere.add( b );
 	const lifted = viaducts(), skyparks = parksOver();
 	const under = goUnder();
+
+	// What a computer took for buildings from above, out on open water one or two together: a ferry at its landing, a barge.
+	// (Many side by side are a village on stilts, or houseboats.)
+	function moored() {
+
+		const wet = ( [ x, y ] ) => { const c = Math.round( ( x + half ) / spacing ), r = Math.round( ( half - y ) / spacing ), kind = c >= 0 && r >= 0 && c < columns && r < rows ? kinds[ r * columns + c ] : LAND; return kind === SEA || kind === LAKE; };
+		const afloat = [];
+		for ( const [ b, { ring, p } ] of records ) if ( ! p[ '@name' ] && ! p.class && ! p.subtype && ring.every( wet ) ) afloat.push( { b, at: [ 0, 1 ].map( k => ring.reduce( ( sum, q ) => sum + q[ k ], 0 ) / ring.length ) } );
+		return afloat.filter( a => wet( a.at ) && afloat.filter( o => Math.hypot( o.at[ 0 ] - a.at[ 0 ], o.at[ 1 ] - a.at[ 1 ] ) < 100 ).length < 3 ).map( a => a.b );
+
+	}
 
 	// A river between stone walls (regions.js's `bank`: how high (m) over it the city stands). The ground the map
 	// gives is a radar's from orbit: roofs and all in a dense city, and running down into the water at the banks. So
