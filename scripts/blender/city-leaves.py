@@ -44,6 +44,8 @@ SHAPES = {
 	'birch': simple( [ 0.0, 0.2, 0.33, 0.34, 0.27, 0.18, 0.08, 0.0 ] ),
 	'oval': simple( [ 0.0, 0.14, 0.23, 0.26, 0.24, 0.17, 0.0 ] ),
 	'lance': simple( [ 0.0, 0.06, 0.1, 0.11, 0.09, 0.05, 0.0 ] ),
+	'sickle': [ ( x + 0.1 * y * y, y ) for x, y in simple( [ 0.0, 0.035, 0.06, 0.066, 0.058, 0.04, 0.02, 0.0 ] ) ],
+	'broad': simple( [ 0.0, 0.17, 0.27, 0.31, 0.3, 0.23, 0.11, 0.0 ] ),
 	'petal': simple( [ 0.04, 0.2, 0.34, 0.36, 0.24, 0.08 ] ),
 }
 
@@ -120,6 +122,24 @@ def spray( rng, shape, colour, size, count, twig=( 0.16, 0.11, 0.07 ), droop=0.0
 		p.z = ( rng.random() - 0.3 ) * 0.16
 		c = tip if tip and rng.random() < 0.12 + p.length * 0.5 else colour
 		m.leaf( shape, p, size * ( 0.75 + rng.random() * 0.5 ), out + rng.gauss( 0, 0.65 ), rng.gauss( - 0.2, 0.45 ), rng.gauss( 0, 0.5 ), vary( rng, c ), droop=0.2 + rng.random() * 0.2 )
+		n += 1
+	return m
+
+# Thin twigs arching over, and long narrow leaves hanging straight down from them.
+def hanging( rng, colour, tip ):
+	m = Mesh(); twigs = []
+	for k in range( 11 ):
+		a = ( k - 5 ) * 0.3 + rng.gauss( 0, 0.08 ); p = Vector( ( rng.gauss( 0, 0.02 ), - 0.2, 0 ) )
+		for i in range( 6 ):
+			q = p + Vector( ( math.sin( a ), math.cos( a ), rng.gauss( 0, 0.2 ) ) ) * 0.1
+			if q.length > 0.44: break
+			m.stick( p, q, 0.006 * ( 1 - i * 0.1 ), 0.005 * ( 1 - i * 0.1 ), ( 0.3, 0.16, 0.1, 1 ) ); twigs.append( ( p.copy(), q.copy() ) )
+			p = q; a += math.copysign( 0.16, a )
+	n = 0
+	while n < 420:
+		a, b = rng.choice( twigs ); p = a.lerp( b, rng.random() ) + Vector( ( rng.gauss( 0, 0.05 ), rng.gauss( 0.02, 0.05 ), ( rng.random() - 0.3 ) * 0.16 ) ); l = 0.2 * ( 0.7 + rng.random() * 0.55 )
+		if Vector( ( p.x, p.y - l * 0.6 ) ).length > 0.45 or p.length > 0.47 or p.y - l < - 0.49: continue
+		m.leaf( 'sickle', p, l, PI + rng.gauss( 0, 0.33 ), rng.gauss( 0, 0.3 ), rng.gauss( 0, 0.9 ), vary( rng, tip if rng.random() < 0.3 else colour, 0.22 ), droop=0.1 )
 		n += 1
 	return m
 
@@ -280,6 +300,10 @@ KINDS = {
 	'grass': lambda r: grass( r ),
 	'royal': lambda r: frond( r, ( 0.13, 0.26, 0.07 ), False ),
 	'coconut': lambda r: frond( r, ( 0.23, 0.34, 0.08 ), True ),
+	# A gum's long curved leaves, all hanging; a fig's or magnolia's broad glossy ones; and blossom nearly white, for the tree to colour.
+	'gum': lambda r: hanging( r, ( 0.2, 0.29, 0.13 ), ( 0.33, 0.38, 0.2 ) ),
+	'glossy': lambda r: spray( r, 'broad', ( 0.1, 0.215, 0.05 ), 0.125, 300, tip=( 0.19, 0.33, 0.085 ) ),
+	'bloom': lambda r: blossom( r, ( 0.92, 0.92, 0.92 ), balls=78, each=12, size=0.052 ),
 }
 
 def render( name, mesh ):

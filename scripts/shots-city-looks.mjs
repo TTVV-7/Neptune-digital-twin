@@ -171,9 +171,34 @@ for ( const given of ( list ?? Object.keys( SPOTS ).join() ).split( ',' ) ) {
 		return { chase: null, street: [ ...on( - 12, 0 ), 1.7, h, 0, 60 ], kerb: [ ...on( 4, 7 ), 1.6, h - 35, 0, 60 ], back: [ ...on( 10, 0 ), 5, h + 180, 4, 60 ], above: [ ...on( - 160, 0 ), 95, h, 22, 55 ], high: [ ...on( - 700, 0 ), 420, h, 24, 55 ], ...water(), ...shopViews(), ...views && { left: [ ...on( 0, 32 ), 5, h - 90, 0, 60 ], right: [ ...on( 0, - 32 ), 5, h + 90, 0, 60 ] } };
 
 	}, views );
+	// WILD=dog,cat,...: a close look at a group of each of these animals, wherever they've settled by the start (a kind that hasn't come is left out).
+	if ( process.env.WILD ) Object.assign( cameras, await page.evaluate( async ids => {
+
+		const { wildlife, driver, city } = window.cityDrive, { wild, herds } = wildlife, found = {};
+		const player = { east: driver.east, north: driver.north, heading: 0, speed: 0, long: 4.6, wide: 1.9, low: false, afloat: false, active: true };
+		for ( let round = 0; round < 60; round ++ ) {
+
+			for ( let i = 0; i < 40; i ++ ) wild.update( 0.1, player );
+			for ( const group of wild.groups ) if ( ids.includes( group.id ) && ! found[ group.id ] && ( group.state ?? 'down' ) === 'down' ) found[ group.id ] = group;
+			if ( ids.every( id => found[ id ] ) ) break;
+			for ( const group of [ ...wild.groups ] ) if ( found[ group.id ] !== group ) wild.groups.splice( wild.groups.indexOf( group ), 1 );
+
+		}
+
+		for ( let i = 0; i < 200 && Object.keys( found ).some( id => ! herds.get( id ) ); i ++ ) await new Promise( done => setTimeout( done, 300 ) );
+		return Object.fromEntries( Object.entries( found ).map( ( [ id, { folk, kind } ] ) => {
+
+			// (From the side with nothing in the way.)
+			const one = folk[ 0 ], off = Math.max( 1.2, kind.length * 2.4 + Math.sqrt( folk.length ) * kind.length * 0.6 ), h = [ 0, 1, 2, 3, 4, 5, 6, 7 ].map( k => k * 45 ).find( h => [ 0.5, 1, 1.4 ].every( s => ! window.cityDrive.wildlife.land.blocked( one.e - Math.sin( h * Math.PI / 180 ) * off * s, one.n - Math.cos( h * Math.PI / 180 ) * off * s, 0.5 ) ) ) ?? 0;
+			const soars = kind.does === 'soar', up = soars ? 1.7 : kind.length * 0.9 + 0.35;
+			return [ `wild-${ id }`, [ one.e - Math.sin( h * Math.PI / 180 ) * off, one.n - Math.cos( h * Math.PI / 180 ) * off, up, h, soars ? - 45 : 12, 50 ] ];
+
+		} ) );
+
+	}, process.env.WILD.split( ',' ) ) );
 	for ( const [ view, pose ] of Object.entries( cameras ) ) {
 
-		if ( views && ! views.includes( view ) ) continue;
+		if ( views && ! views.includes( view ) && ! view.startsWith( 'wild-' ) ) continue;
 		const got = await page.evaluate( async pose => {
 
 			const d = window.cityDrive, { camera, renderer, driver } = d;

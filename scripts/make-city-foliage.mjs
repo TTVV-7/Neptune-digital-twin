@@ -1,7 +1,7 @@
 // City Drive's trees and shrubs: real branches with cards of leaves on them, grown here by code, and
 // a picture of each from a few heights for far away. Makes, in drive/public/cities/kit/:
 //   foliage.glb          each kind close up (about 1,500 to 2,500 triangles) and a little way off (about 300)
-//   foliage.webp         the leaves and bark they're all cut from, 2048 square (scripts/blender/city-leaves.py's)
+//   foliage.webp         the leaves and bark they're all cut from, 2048 by 2560 (scripts/blender/city-leaves.py's)
 //   foliage-far.webp     each kind seen from 0, 35 and 70 degrees up, two sides of it, for far away
 //   foliage-small.webp, foliage-far-small.webp    the same at half the size, for phones
 //
@@ -26,10 +26,11 @@ const ROOT = resolve( import.meta.dirname, '..' );
 const LEAVES = resolve( process.argv[ 2 ] ?? '.' );
 const KIT = join( ROOT, 'drive/public/cities/kit' );
 
-// --- the picture of leaves: twelve squares of 512, five strips of bark, and two palm fronds down the right side --------
-const CELLS = [ 'maple', 'linden', 'oak', 'birch', 'cherry', 'jacaranda', 'fir', 'pine', 'cedar', 'shrub', 'palm', 'olive' ];
+// --- the picture of leaves: fifteen squares of 512, five strips of bark, and two palm fronds down the right side --------
+const CELLS = [ 'maple', 'linden', 'oak', 'birch', 'cherry', 'jacaranda', 'fir', 'pine', 'cedar', 'shrub', 'palm', 'olive', 'gum', 'glossy', 'bloom' ];
 const BARKS = [ 'furrowed', 'birch', 'scaly', 'palm', 'smooth' ];
-const ATLAS = 2048, CELL = 512, STRIP = 76;
+// (bushes.js reads its shrub by where it is in here: how many rows there are is there too.)
+const ATLAS = 2048, HIGH = 2560, CELL = 512, STRIP = 76;
 // Down the last 128 across, two feather palms' fronds, a half each.
 const FRONDS = [ 'royal', 'coconut' ], FROND = 128, FROND_AT = ATLAS - FROND;
 
@@ -75,10 +76,10 @@ function bleed( data, w, h ) {
 
 async function paintAtlas() {
 
-	const out = Buffer.alloc( ATLAS * ATLAS * 4 );
+	const out = Buffer.alloc( ATLAS * HIGH * 4 );
 	const lay = ( data, w, h, x0, y0 ) => { for ( let y = 0; y < h; y ++ ) Buffer.from( data.buffer, data.byteOffset + y * w * 4, w * 4 ).copy( out, ( ( y0 + y ) * ATLAS + x0 ) * 4 ); };
 	for ( const [ i, name ] of CELLS.entries() ) lay( await bled( join( LEAVES, name + '.png' ) ), CELL, CELL, i % 3 * CELL, Math.floor( i / 3 ) * CELL );
-	for ( const [ i, name ] of BARKS.entries() ) lay( ( await sharp( join( LEAVES, `bark-${ name }.png` ) ).resize( STRIP, ATLAS, { fit: 'fill' } ).ensureAlpha().raw().toBuffer() ), STRIP, ATLAS, CELL * 3 + i * STRIP, 0 );
+	for ( const [ i, name ] of BARKS.entries() ) lay( ( await sharp( join( LEAVES, `bark-${ name }.png` ) ).resize( STRIP, HIGH, { fit: 'fill' } ).ensureAlpha().raw().toBuffer() ), STRIP, HIGH, CELL * 3 + i * STRIP, 0 );
 	for ( const [ i, name ] of FRONDS.entries() ) {
 
 		const { data } = await sharp( join( LEAVES, name + '.png' ) ).extract( { left: 384, top: 0, width: 256, height: 1024 } ).resize( FROND, 1024, { fit: 'fill' } ).ensureAlpha().raw().toBuffer( { resolveWithObject: true } );
@@ -155,7 +156,7 @@ class Shape {
 				p = add( p, out, - Math.abs( x ) * fold * wide / 2 );
 				p = add( p, [ 0, - 1, 0 ], droop * tall * t * t );
 				const u = x0 + ( x1 - x0 ) * ( x * flip * 0.5 + 0.5 ), v = y0 + ( y1 - y0 ) * ( 1 - t ), d = dark( p );
-				row.push( this.vertex( p, add( normalAt( p ), out, 0.22 * Math.sign( dot( out, normalAt( p ) ) || 1 ) ), [ ( cu + u * CELL ) / ATLAS, ( cv + v * CELL ) / ATLAS ], [ tint[ 0 ] * d, tint[ 1 ] * d, tint[ 2 ] * d, 1 ] ) );
+				row.push( this.vertex( p, add( normalAt( p ), out, 0.22 * Math.sign( dot( out, normalAt( p ) ) || 1 ) ), [ ( cu + u * CELL ) / ATLAS, ( cv + v * CELL ) / HIGH ], [ tint[ 0 ] * d, tint[ 1 ] * d, tint[ 2 ] * d, 1 ] ) );
 
 			}
 			rows.push( row );
@@ -183,7 +184,7 @@ Shape.prototype.frond = function ( { at, a, rise, bend, long, wide, fold, pieces
 		const t = r / pieces;
 		pitch = rise - bend * t;
 		const along = [ Math.cos( a ) * Math.cos( pitch ), Math.sin( pitch ), Math.sin( a ) * Math.cos( pitch ) ], up = [ - Math.cos( a ) * Math.sin( pitch ), Math.cos( pitch ), - Math.sin( a ) * Math.sin( pitch ) ];
-		const v = ( v0 + 1024 * ( 0.997 - 0.99 * t ) ) / ATLAS, d = dark( t ), shade = [ tint[ 0 ] * d, tint[ 1 ] * d, tint[ 2 ] * d, 1 ];
+		const v = ( v0 + 1024 * ( 0.997 - 0.99 * t ) ) / HIGH, d = dark( t ), shade = [ tint[ 0 ] * d, tint[ 1 ] * d, tint[ 2 ] * d, 1 ];
 		rows.push( [ - 1, 0, 1 ].map( x => this.vertex( add( add( p, side, x * wide / 2 * Math.cos( fold ) ), up, - Math.abs( x ) * wide / 2 * Math.sin( fold ) ), add( add( up, side, x * 0.5 ), [ Math.cos( a ), 0.4, Math.sin( a ) ], 0.35 ), [ u( x ), v ], shade ) ) );
 		p = add( p, along, long / pieces );
 
@@ -293,11 +294,29 @@ function broadleaf( o, near ) {
 		const face = radial ? unit( cross( out, jitter ) ) : unit( add( out, jitter, 1.15 ) );
 		const tip = radial ? add( out, [ 0, - ( o.hang ?? 0 ), 0 ] ) : add( add( mul( [ random() - 0.5, random() - 0.35 - ( o.hang ?? 0 ) * 1.4, random() - 0.5 ], 1.6 ), out, 0.55 ), [ out[ 0 ], 0, out[ 2 ] ], 0.3 );
 		const s = size * ( 0.82 + random() * 0.36 );
+		// (In flower: so many of its outer sprays are blossom, the upper ones most.)
+		const flower = o.blooms && ! inner && random() < o.blooms * ( 0.75 + 0.5 * clamp( crownOut[ 1 ], - 0.4, 0.6 ) );
 		shape.card( {
-			at: p, tip, face, wide: s, tall: s, cell: o.cell, fold: near ? 0.2 : 0, droop: near ? 0.08 + ( o.hang ?? 0 ) * 0.12 : 0, flat: ! near,
+			at: p, tip, face, wide: s, tall: s, cell: flower ? 'bloom' : o.cell, fold: near ? 0.2 : 0, droop: near ? 0.08 + ( o.hang ?? 0 ) * 0.12 : 0, flat: ! near,
 			normalAt: q => add( mul( unit( sub( q, l ) ), 0.62 ), unit( [ q[ 0 ] / R, ( q[ 1 ] - cy ) / Ry, q[ 2 ] / R ] ), 0.55 ),
-			dark, tint: tinted( random, o.tint ),
+			dark, tint: tinted( random, flower ? o.bloom : o.tint ),
 		} );
+
+	}
+	// What hangs from it: a willow's curtains to near the ground, a live oak's grey moss.
+	const { hangs } = o;
+	if ( hangs ) for ( let i = 0, n = near ? hangs.many : Math.round( hangs.many * 0.45 ); i < n; i ++ ) {
+
+		const a = i * 2.39996, r = R * ( hangs.from + ( 1 - hangs.from ) * Math.sqrt( random() ) ), long = hangs.long * ( 0.5 + random() * 0.8 ), wide = hangs.wide * ( near ? 1 : 1.5 ) * ( 0.8 + random() * 0.4 );
+		const y = cy + Ry * ( hangs.up ?? 0.5 ) * Math.sqrt( Math.max( 0, 1 - ( r / R ) ** 2 ) ) - long * 0.42, at = [ Math.cos( a ) * r, Math.max( long * 0.5 + 0.5, y ), Math.sin( a ) * r ], turn = a + ( random() - 0.5 ) * 1.8;
+		shape.card( { at, tip: [ 0, 1, 0 ], face: [ Math.cos( turn ), 0, Math.sin( turn ) ], wide, tall: long, cell: 'gum', flat: ! near, fold: 0.25, normalAt: q => [ q[ 0 ] / R, 0.35, q[ 2 ] / R ], dark: q => 0.55 + 0.45 * dark( q ), tint: tinted( random, hangs.tint ), crop: [ 0.05, 0.95, 0.2, 0.95 ] } );
+
+	}
+	// (Its fruit: only close up.)
+	if ( o.fruit && near ) for ( let i = 0; i < o.fruit.many; i ++ ) {
+
+		const { p } = spot( false ), k = o.fruit.size, c = add( p, unit( sub( p, middle ) ), 0.16 );
+		shape.limb( [ [ c[ 0 ], c[ 1 ] - k, c[ 2 ], k * 0.25 ], [ ...c, k ], [ c[ 0 ], c[ 1 ] + k, c[ 2 ], k * 0.25 ] ], 5, 'smooth', () => 1, o.fruit.tint );
 
 	}
 	return shape;
@@ -435,8 +454,39 @@ function shrub( o, near ) {
 
 		const y = i ? 1 - ( i + 0.5 ) / n * 1.05 : 0.96, r = Math.sqrt( 1 - y * y ), a = i * 2.39996 + random() * 0.5, d = [ Math.cos( a ) * r, y, Math.sin( a ) * r ];
 		const p = [ d[ 0 ] * R * 0.78, 0.2 + d[ 1 ] * 0.52, d[ 2 ] * R * 0.78 ], s = ( near ? 0.62 : 0.9 ) * ( 0.85 + random() * 0.3 );
-		shape.card( { at: p, tip: add( add( d, [ 0, 0.5, 0 ] ), [ random() - 0.5, 0, random() - 0.5 ], 0.8 ), face: add( d, [ random() - 0.5, random() - 0.3, random() - 0.5 ], 0.9 ), wide: s, tall: s, cell: 'shrub', flat: true,
+		shape.card( { at: p, tip: add( add( d, [ 0, 0.5, 0 ] ), [ random() - 0.5, 0, random() - 0.5 ], 0.8 ), face: add( d, [ random() - 0.5, random() - 0.3, random() - 0.5 ], 0.9 ), wide: s, tall: s, cell: o.blooms && i % 10 < o.blooms * 10 ? 'bloom' : 'shrub', flat: true,
 			normalAt: q => [ q[ 0 ], q[ 1 ] + 0.05, q[ 2 ] ], dark: q => clamp( 0.32 + 0.75 * q[ 1 ], 0.3, 1 ), tint: tinted( random, o.tint ) } );
+
+	}
+	return shape;
+
+}
+
+// An agave: a rosette of thick pointed blades, unit size.
+function agave( o, near ) {
+
+	const random = seeded( o.seed ), shape = new Shape(), n = near ? 24 : 12;
+	for ( let i = 0; i < n; i ++ ) {
+
+		const t = ( i + 0.5 ) / n, a = i * 2.39996, rise = 1.35 - t * 1.15, long = 0.95 * ( 0.8 + 0.25 * random() ), w = near ? 0.085 : 0.11, d = [ Math.cos( a ), 0, Math.sin( a ) ];
+		const at = s => add( [ 0, 0.06, 0 ], [ d[ 0 ] * Math.cos( rise ), Math.sin( rise ) + 0.12 * s, d[ 2 ] * Math.cos( rise ) ], s * long ), light = 0.75 + random() * 0.3;
+		shape.limb( ( near ? [ 0, 0.4, 0.8, 1 ] : [ 0, 0.5, 1 ] ).map( s => [ ...at( s ), s === 1 ? 0.006 : w * ( 0.7 + 0.6 * s * ( 1.2 - s ) ) ] ), 3, 'smooth', p => clamp( ( 0.4 + 1.1 * Math.hypot( p[ 0 ], p[ 2 ] ) ) * light, 0, 1 ), o.tint );
+
+	}
+	return shape;
+
+}
+
+// A column cactus: a ribbed trunk and a few arms bent up from it.
+function cactus( o, near ) {
+
+	const random = seeded( o.seed ), shape = new Shape(), H = o.tall, sides = near ? 9 : 5;
+	const column = points => shape.limb( points, sides, 'smooth', p => 0.7 + 0.3 * clamp( p[ 1 ] / H, 0, 1 ), o.tint );
+	column( [ [ 0, - 0.2, 0, 0.2 ], [ 0, 0.5, 0, 0.24 ], [ 0, H * 0.6, 0, 0.27 ], [ 0, H * 0.93, 0, 0.23 ], [ 0, H * 0.985, 0, 0.13 ], [ 0, H, 0, 0.01 ] ] );
+	for ( let i = 0; i < 4; i ++ ) {
+
+		const a = i * 1.75 + random() * 0.5, y = H * ( 0.3 + 0.09 * i ), out = 0.62 + random() * 0.2, top = y + H * ( 0.2 + random() * 0.2 ), at = ( r, h, w ) => [ Math.cos( a ) * r, h, Math.sin( a ) * r, w ];
+		column( [ at( 0.1, y, 0.13 ), at( out * 0.75, y + 0.08, 0.16 ), at( out, y + 0.4, 0.17 ), at( out, top - 0.2, 0.16 ), at( out, top, 0.02 ) ] );
 
 	}
 	return shape;
@@ -468,6 +518,27 @@ const KINDS = {
 	coconut: { make: feather, tall: 10.5, seed: 131, trunkTall: 8.2, trunk: 0.16, lean: 1.3, bark: 'palm', fronds: 22, span: 2.35, bend: 1.5, long: 3.7, wide: 1.3, fold: 0.6, which: 'coconut', old: true, nuts: true, tint: [ 1, 1, 0.9 ] },
 	banyan: { make: banyan, tall: 11.76, seed: 137, cell: 'shrub', bark: 'furrowed', barkTint: [ 0.88, 0.84, 0.8 ], trunk: 0.62, fork: 2.6, crown: [ 7.0, 6.9, 4.4 ], lobes: 15, lobe: 0.38, shape: y => 1.12 - 0.3 * Math.max( 0, y ), cards: 330, far: 135, leaf: 2.3, thick: 0.6, tint: [ 0.9, 0.98, 0.86 ] },
 	ashoka: { make: column, tall: 11.95, seed: 139, wide: 1.15, cards: 170, leaf: 1.5, cell: 'olive', down: true, tint: [ 0.72, 0.95, 0.62 ] },
+	// More cities' own. A gum: pale bare trunk, open crown, its leaves all hanging.
+	gum: { make: broadleaf, tall: 17, seed: 149, cell: 'gum', bark: 'smooth', barkTint: [ 1, 0.95, 0.86 ], trunk: 0.36, fork: 5.2, crown: [ 11.8, 5.0, 5.4 ], lobes: 12, lobe: 0.36, shape: y => 0.95 + 0.25 * y, cards: 300, far: 120, leaf: 2.1, hang: 0.5, thick: 0.38, tint: [ 1.0, 1.0, 0.96 ] },
+	// A flame tree (flamboyant): low, wide and flat, red all over its top.
+	flame: { make: broadleaf, tall: 8, seed: 151, cell: 'jacaranda', bark: 'smooth', barkTint: [ 0.8, 0.76, 0.7 ], trunk: 0.3, fork: 2.4, crown: [ 5.9, 5.4, 2.0 ], lobes: 13, lobe: 0.34, cards: 270, far: 115, leaf: 1.75, thick: 0.45, tint: [ 0.7, 1.0, 0.6 ], blooms: 1, bloom: [ 1.0, 0.22, 0.1 ] },
+	// A rain tree: a great shallow dome on boughs that start low.
+	raintree: { make: broadleaf, tall: 14, seed: 157, cell: 'linden', bark: 'furrowed', barkTint: [ 0.72, 0.68, 0.62 ], trunk: 0.55, fork: 3.3, crown: [ 9.9, 9.2, 3.9 ], lobes: 17, lobe: 0.3, cards: 380, far: 150, leaf: 2.6, thick: 0.5, tint: [ 0.86, 0.95, 0.8 ] },
+	// A tree in flower with hardly a leaf, nearly white: foliage.js colours it (trumpet trees, crepe myrtles, golden showers).
+	trumpet: { make: broadleaf, tall: 8, seed: 163, cell: 'linden', bark: 'furrowed', barkTint: [ 0.95, 0.92, 0.88 ], trunk: 0.2, fork: 2.3, crown: [ 5.4, 3.0, 2.7 ], lobes: 11, lobe: 0.42, cards: 230, far: 100, leaf: 1.5, thick: 0.35, tint: [ 0.8, 1.0, 0.7 ], blooms: 0.97, bloom: [ 1, 1, 1 ] },
+	// A dense dark glossy one (camphors, figs, magnolias).
+	laurel: { make: broadleaf, tall: 9, seed: 167, cell: 'glossy', bark: 'smooth', barkTint: [ 0.72, 0.68, 0.62 ], trunk: 0.27, fork: 2.3, crown: [ 5.7, 3.7, 3.4 ], lobes: 11, lobe: 0.48, cards: 260, far: 105, leaf: 1.75, thick: 0.62, tint: [ 0.86, 0.95, 0.84 ] },
+	// A street orange: small, round and clipped, with its fruit.
+	orange: { make: broadleaf, tall: 4.6, seed: 173, cell: 'glossy', bark: 'smooth', barkTint: [ 0.6, 0.54, 0.46 ], trunk: 0.11, fork: 1.6, crown: [ 3.1, 1.55, 1.5 ], lobes: 8, lobe: 0.56, cards: 150, far: 65, leaf: 0.95, thick: 0.6, tint: [ 0.9, 1.0, 0.84 ], fruit: { many: 34, size: 0.075, tint: [ 1, 0.42, 0.04 ] } },
+	willow: { make: broadleaf, tall: 10, seed: 179, cell: 'olive', bark: 'furrowed', trunk: 0.36, fork: 2.4, crown: [ 7.0, 4.3, 2.9 ], lobes: 11, lobe: 0.42, cards: 140, far: 60, leaf: 1.7, hang: 0.9, thick: 0.4, tint: [ 0.95, 1.0, 0.7 ], hangs: { many: 130, from: 0.42, long: 4.6, wide: 1.5, tint: [ 1.0, 1.0, 0.72 ] } },
+	// The South's live oak: wider than it's high, grey moss hanging from it.
+	liveoak: { make: broadleaf, tall: 10.5, seed: 181, cell: 'oak', bark: 'furrowed', barkTint: [ 0.74, 0.7, 0.66 ], trunk: 0.55, fork: 2.2, crown: [ 6.7, 7.6, 3.5 ], lobes: 16, lobe: 0.31, cards: 330, far: 130, leaf: 2.1, thick: 0.5, tint: [ 0.8, 0.9, 0.8 ], hangs: { many: 60, from: 0.3, up: 0.15, long: 2.0, wide: 0.6, tint: [ 1.0, 0.95, 1.0 ] } },
+	// A date palm: a thick rough trunk under a round head of stiff grey-green fronds.
+	date: { make: feather, tall: 12, seed: 191, trunkTall: 9.2, trunk: 0.34, lean: 0.15, bark: 'palm', barkTint: [ 0.82, 0.72, 0.6 ], fronds: 34, span: 2.2, bend: 1.0, long: 3.7, wide: 0.95, fold: 0.7, which: 'royal', old: true, tint: [ 0.82, 0.92, 0.86 ] },
+	// A bush in flower, nearly white too (bougainvillea, oleander, azalea, hydrangea, lavender), an agave and a cactus.
+	flowers: { make: shrub, tall: 1, seed: 193, blooms: 0.7, tint: [ 1, 1, 1 ] },
+	agave: { make: agave, tall: 1, seed: 197, tint: [ 0.42, 0.58, 0.5 ] },
+	cactus: { make: cactus, tall: 5, seed: 199, tint: [ 0.42, 0.6, 0.34 ] },
 };
 
 // --- into one file -----------------------------------------------------------------------------------
@@ -498,9 +569,9 @@ for ( const name of names ) for ( const near of [ true, false ] ) {
 scene.setExtras( { order: names, sizes, columns: 12, rows: Math.ceil( names.length / 2 ) } );
 await MeshoptEncoder.ready;
 const atlas = await paintAtlas();
-const raw = { raw: { width: ATLAS, height: ATLAS, channels: 4 } };
+const raw = { raw: { width: ATLAS, height: HIGH, channels: 4 } };
 await sharp( atlas, raw ).webp( { quality: 82, alphaQuality: 90, exact: true } ).toFile( join( KIT, 'foliage.webp' ) );
-await sharp( atlas, raw ).resize( 1024, 1024 ).webp( { quality: 78, alphaQuality: 85, exact: true } ).toFile( join( KIT, 'foliage-small.webp' ) );
+await sharp( atlas, raw ).resize( ATLAS / 2, HIGH / 2 ).webp( { quality: 78, alphaQuality: 85, exact: true } ).toFile( join( KIT, 'foliage-small.webp' ) );
 await doc.transform( meshopt( { encoder: MeshoptEncoder, level: 'medium', quantizeTexcoord: 16, quantizePosition: 13, quantizeNormal: 8 } ) );
 const io = new NodeIO().registerExtensions( ALL_EXTENSIONS ).registerDependencies( { 'meshopt.encoder': MeshoptEncoder } );
 writeFileSync( join( KIT, 'foliage.glb' ), await io.writeBinary( doc ) );

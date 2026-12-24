@@ -214,6 +214,7 @@
     "test:city-trips": "node --test scripts/test-city-trips.mjs",
     "test:city-trips-ui": "node --test scripts/test-city-trips-ui.mjs",
     "test:city-uncover-ui": "node --test scripts/test-city-uncover-ui.mjs",
+    "test:city-plants": "node --test scripts/test-city-plants.mjs",
     "test:city-wildlife": "node --test scripts/test-city-wildlife.mjs",
     "test:city-drive-ui": "node --test scripts/test-city-drive-ui.mjs",
     "test:city-main-game-ui": "node --test scripts/test-city-main-game-ui.mjs",
