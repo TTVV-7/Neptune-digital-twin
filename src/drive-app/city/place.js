@@ -1080,7 +1080,7 @@ export async function buildPlace( { lat, lon, half: asked, name = 'Somewhere', d
 				}
 
 				if ( ! found_ || best > 14 || hidden( x + nx * 0.4, y + ny * 0.4, found_[ 0 ], found_[ 1 ] ) ) continue;
-				fronts.push( i / 2, Math.round( best * 10 ), hood?.busy ? 2 : found_[ 2 ][ 5 ] || shops ? 1 : 0 );
+				fronts.push( i / 2, Math.round( best * 10 ), hood?.busy ? 2 : hood?.quiet ? 3 : found_[ 2 ][ 5 ] || shops ? 1 : 0 );
 
 			}
 
@@ -2800,6 +2800,8 @@ export async function buildPlace( { lat, lon, half: asked, name = 'Somewhere', d
 
 				const slope = Math.hypot( heights[ i + 1 ] - heights[ i - 1 ], heights[ i + columns ] - heights[ i - columns ] ) / ( 2 * spacing );
 				if ( slope > 1.05 ) kinds[ i ] = ROCK;
+				// (A dry coast's park on a hillside is brush, not lawn: Griffith Park. `hills` in regions.js: how steep.)
+				else if ( kinds[ i ] === GREEN && slope > ( part_?.hills ?? 9 ) ) kinds[ i ] = SCRUB;
 
 			}
 			// Above the snow line: snow, in patches over its lowest 200 m; a forest there is a snowy one,
