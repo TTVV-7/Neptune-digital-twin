@@ -23,14 +23,13 @@ const clamp = ( v, a, b ) => Math.min( b, Math.max( a, v ) );
 const ease = ( rate, dt ) => 1 - Math.exp( - rate * dt );
 
 const STYLE = `
-#dive { position: fixed; z-index: 6; left: 50%; bottom: calc( 150px + env( safe-area-inset-bottom ) ); transform: translateX( -50% ); display: flex; align-items: center; gap: 9px; padding: 10px 18px 10px 14px; border: 1.5px solid rgba( 160, 240, 235, 0.6 ); border-radius: 999px; background: rgba( 6, 62, 78, 0.82 ); color: #e9fffd; font: 700 16px/1 system-ui, sans-serif; letter-spacing: 0.02em; cursor: pointer; box-shadow: 0 6px 22px rgba( 0, 20, 30, 0.35 ); }
+#dive { position: fixed; z-index: 6; right: 256px; bottom: calc( 40px + env( safe-area-inset-bottom ) ); display: flex; align-items: center; gap: 9px; padding: 10px 18px 10px 14px; border: 1.5px solid rgba( 160, 240, 235, 0.6 ); border-radius: 999px; background: rgba( 6, 62, 78, 0.82 ); color: #e9fffd; font: 700 16px/1 system-ui, sans-serif; letter-spacing: 0.02em; cursor: pointer; box-shadow: 0 6px 22px rgba( 0, 20, 30, 0.35 ); }
 #dive[hidden] { display: none; }
 #dive:hover { background: rgba( 9, 88, 108, 0.92 ); }
 #dive svg { width: 24px; height: 24px; fill: none; stroke: currentColor; stroke-width: 1.8; stroke-linecap: round; stroke-linejoin: round; }
 #dive kbd { padding: 3px 7px; border-radius: 6px; background: rgba( 255, 255, 255, 0.18 ); font: inherit; font-size: 12px; }
 body.touch #dive kbd { display: none; }
-body.diving #dive { bottom: auto; top: calc( 84px + env( safe-area-inset-top ) ); padding: 7px 14px 7px 11px; font-size: 13px; }
-body.diving #dive svg { transform: scaleY( -1 ); width: 20px; height: 20px; }
+body.diving #dive svg { transform: scaleY( -1 ); }
 body.diving #hud .dhud-touch .plane { display: none; }
 .dive-panel { display: grid; grid-template-columns: auto auto; column-gap: 18px; row-gap: 5px; align-items: center; color: #e9fffd; font: 600 13px/1.1 system-ui, sans-serif; }
 .dive-panel b { font-size: 34px; font-weight: 800; font-variant-numeric: tabular-nums; }
@@ -46,16 +45,16 @@ body.touch .dive-panel .ping i { width: 28px; height: 28px; }
 body.touch .dive-panel .ping i::after { margin-top: -11px; border-bottom-width: 13px; transform-origin: 50% 11px; }
 `;
 
-// A model's own materials as they are under water, one for each of its own.
-function drowned( root, options ) {
+// A model's own materials as they are under water: one for each look, shared by all that have it.
+function drowned( root, options, made = new Map() ) {
 
-	const made = new Map();
 	root.traverse( o => {
 
 		if ( ! o.isMesh ) return;
 		const was = o.material;
-		if ( ! made.has( was ) ) made.set( was, soak( new MeshLambertMaterial( { color: was.color, map: was.map ?? null, vertexColors: !! o.geometry.attributes.color, emissive: was.emissive ?? 0, emissiveIntensity: was.emissiveIntensity ?? 1, transparent: was.transparent && was.opacity < 1, opacity: was.opacity, depthWrite: was.opacity >= 1, side: was.side } ), options ) );
-		o.material = made.get( was );
+		const look = [ was.color.getHex(), was.map?.uuid, !! o.geometry.attributes.color, was.emissive?.getHex(), was.opacity, was.side, options?.grown, options?.sway ].join();
+		if ( ! made.has( look ) ) made.set( look, soak( new MeshLambertMaterial( { color: was.color, map: was.map ?? null, vertexColors: !! o.geometry.attributes.color, emissive: was.emissive ?? 0, emissiveIntensity: was.emissiveIntensity ?? 1, transparent: was.transparent && was.opacity < 1, opacity: was.opacity, depthWrite: was.opacity >= 1, side: was.side } ), options ) );
+		o.material = made.get( look );
 		o.castShadow = o.receiveShadow = false;
 
 	} );
@@ -68,7 +67,7 @@ function drowned( root, options ) {
  * @param city() the open city; loader: the cars' models'; ready( object ) => a promise: its shaders are made
  * @param small: a phone
  */
-export function createSubmarine( { scene, camera, driver, hud, sky, float, city, loader, ready = async () => {}, small = false } ) {
+export function createSubmarine( { scene, camera, driver, hud, sky, float, city, loader, ready = async () => {}, small = false, onDive = () => {} } ) {
 
 	document.head.append( Object.assign( document.createElement( 'style' ), { textContent: STYLE } ) );
 	const button = Object.assign( document.createElement( 'button' ), { type: 'button', id: 'dive', hidden: true, title: 'Dive: the boat becomes a submarine (P)' } );
@@ -80,7 +79,7 @@ export function createSubmarine( { scene, camera, driver, hud, sky, float, city,
 	const shown = new Map(), say = ( element, text ) => { if ( shown.get( element ) !== text ) { shown.set( element, text ); element.textContent = text; } };
 
 	// The open city's waters: { id, spec, bed, water, finds, solid, found }, made once the ride's afloat there.
-	let sea = null, making = null, wanted = false;
+	let sea = null, making = null, failed = null, wanted = false;
 	let sub = null, body = null, prop = null, sinking = 0, under = false, tide = 0, spin = 0, puff = 0, rested = 0, clock = 0;
 	const lampAt = new Vector3(), beam = new Vector3(), eye = new Vector3(), look = new Vector3(), way = new Vector3(), turned = new Euler( 0, 0, 0, 'YXZ' ), q = new Quaternion();
 
@@ -92,12 +91,12 @@ export function createSubmarine( { scene, camera, driver, hud, sky, float, city,
 
 		const art = await loadArt( 'submarine' );
 		if ( ! art ) throw new Error( 'no submarine' );
-		const part = name => art.getObjectByName( name ).clone();
+		const looks = new Map(), part = name => art.getObjectByName( name ).clone();
 		body = new Group();
 		body.name = 'submarine';
-		prop = drowned( part( 'sub-prop' ) );
-		const glass = drowned( part( 'sub-glass' ) );
-		body.add( drowned( part( 'sub' ) ), prop, glass );
+		prop = drowned( part( 'sub-prop' ), {}, looks );
+		const glass = drowned( part( 'sub-glass' ), {}, looks );
+		body.add( drowned( part( 'sub' ), {}, looks ), prop, glass );
 		glass.traverse( o => { o.renderOrder = 3; } );
 		body.visible = false;
 		await Promise.all( [ loadShipArt( 'boats' ), loadShipArt( 'ships' ), loadPlaneArt() ].map( each => Promise.resolve( each ).catch( () => false ) ) );
@@ -146,6 +145,7 @@ export function createSubmarine( { scene, camera, driver, hud, sky, float, city,
 		const id = now.data.id ?? now.spec.id, spec = DIVES[ id ], bed = createSeabed( now.data.ground, now.data.depths ?? null ), finds = spec.finds;
 		const around = { beaver: 13, tug: 11, freighter: 0, plane: 7, car: 5, octopus: 6, chest: 5 };
 		const places = finds.map( ( { what, at: [ e, n ] } ) => what === 'kelp' ? { what, e, n, r: 46 } : what === 'garden' ? { what, e, n, r: 24 } : { what: 'clear', e, n, r: around[ what ] } );
+		for ( const { what, at: [ e, n ] } of finds ) if ( what !== 'octopus' ) places.push( { what: 'school', e, n, r: 0, fish: { freighter: 13, tug: 8, kelp: 7 }[ what ] ?? 4.5 } );
 		const freighter = finds.find( f => f.what === 'freighter' );
 		if ( freighter ) for ( let d = - 55; d <= 55; d += 11 ) places.push( { what: 'clear', e: freighter.at[ 0 ] + Math.sin( freighter.heading * RAD ) * d, n: freighter.at[ 1 ] + Math.cos( freighter.heading * RAD ) * d, r: 12 } );
 		const water = createUnderwater( { bed, places, scene, camera, sky, small } ), solid = [];
@@ -159,7 +159,7 @@ export function createSubmarine( { scene, camera, driver, hud, sky, float, city,
 		body.visible = true;
 		water.group.visible = true;
 		// (Not in the picture while its shaders are made; then it's only ever shown whole.)
-		await ready( water.group ).catch?.( () => {} );
+		await ready( water.group )?.catch?.( () => {} );
 		water.group.visible = false;
 		if ( city() !== now ) { water.dispose(); return null; }
 		scene.add( water.group );
@@ -177,11 +177,12 @@ export function createSubmarine( { scene, camera, driver, hud, sky, float, city,
 		if ( ! canDive() || ! plan() ) return false;
 		if ( ! sea ) { wanted = true; hud.flash?.( 'Getting the submarine ready…' ); return true; }
 		wanted = false;
-		if ( ! deepHere() ) { hud.flash?.( 'Too shallow to dive here: head for deeper water' ); return false; }
+		if ( ! deepHere() ) { hud.flash?.( 'Too shallow to dive here: head for deeper water' ); return true; }
 		sub = createSub( { east: driver.east, north: driver.north, heading: driver.heading, speed: clamp( driver.speed, 0, 12 ), y: 0 } );
 		sinking = SINK;
 		for ( let i = 0; i < 40; i ++ ) bubbleBy( ( Math.random() - 0.5 ) * 3, - 1.5 - Math.random() * 3, ( Math.random() - 0.5 ) * 6 );
 		board();
+		onDive();
 		hud.flash?.( document.body.classList.contains( 'touch' ) ? 'Submarine! RISE and DIVE to go up and down' : document.body.dataset.input === 'pad' ? 'Submarine! A to rise, B to go down' : 'Submarine! Space to rise · Shift to go down' );
 		return true;
 
@@ -265,10 +266,10 @@ export function createSubmarine( { scene, camera, driver, hud, sky, float, city,
 
 	const machine = {
 		panel,
-		keys: [ 'KeyP', 'KeyB', 'KeyX' ],
+		keys: [ 'KeyB', 'KeyX' ],
 		press( code ) {
 
-			if ( code === 'KeyP' || code === 'KeyR' ) surface();
+			if ( code === 'KeyR' ) surface();
 			else if ( code === 'KeyT' || code === 'KeyF' ) hud.flash?.( 'Come up to the surface first' );
 
 		},
@@ -340,15 +341,15 @@ export function createSubmarine( { scene, camera, driver, hud, sky, float, city,
 
 		} else {
 
-			const far = 8.6 * ( driver.chaseZoom ?? 1 ) * ( driver.lens ?? 1 ), swing = 0.27 - nod - sub.pitch * 0.45;
+			const far = 11 * ( driver.chaseZoom ?? 1 ) * ( driver.lens ?? 1 ), swing = 0.36 - nod - sub.pitch * 0.45;
 			eye.copy( body.position ).addScaledVector( ahead, - far * Math.cos( swing ) );
-			eye.y += 0.6 + far * Math.sin( swing );
+			eye.y += 0.8 + far * Math.sin( swing );
 			const floor = sea.bed.floor( - eye.x, eye.z ) + 0.7;
 			if ( eye.y < floor ) eye.y = floor;
 			camera.position.lerp( eye, driver.cameraCut ? 1 : ease( 7, dt ) );
 			camera.position.y = Math.max( camera.position.y, sea.bed.floor( - camera.position.x, camera.position.z ) + 0.6 );
-			look.copy( body.position ).addScaledVector( ahead, 7 );
-			look.y += 0.5 + ( free.pitch > 0 ? 7 * Math.tan( nod ) : 0 ) + sub.pitch * 3;
+			look.copy( body.position ).addScaledVector( ahead, 9 );
+			look.y += 1.3 + ( free.pitch > 0 ? 7 * Math.tan( nod ) : 0 ) + sub.pitch * 3;
 
 		}
 
@@ -368,8 +369,8 @@ export function createSubmarine( { scene, camera, driver, hud, sky, float, city,
 	button.addEventListener( 'click', () => { if ( sub ) surface(); else dive(); button.blur(); } );
 	window.addEventListener( 'keydown', e => {
 
-		if ( e.code !== 'KeyP' || e.repeat || e.metaKey || e.ctrlKey || e.altKey || sub || /^(input|textarea|select)$/i.test( e.target?.tagName ?? '' ) || e.target?.isContentEditable ) return;
-		if ( canDive() && plan() ) dive();
+		if ( e.code !== 'KeyP' || e.repeat || e.metaKey || e.ctrlKey || e.altKey || ! driver.active || /^(input|textarea|select)$/i.test( e.target?.tagName ?? '' ) || e.target?.isContentEditable ) return;
+		if ( sub ) surface(); else dive();
 
 	} );
 
@@ -390,21 +391,23 @@ export function createSubmarine( { scene, camera, driver, hud, sky, float, city,
 			tide = now.tide;
 			const open = plan();
 			if ( sea && sea.of !== open ) { const old = sea; this.reset(); sea = null; old.water.dispose(); }
-			if ( open && ! sea && ! making && float.on && driver.active ) making = prepare( open ).then( made => { sea = made; making = null; if ( wanted && canDive() ) dive(); }, err => { console.warn( 'City Drive: no submarine', err?.message ?? err ); making = 'failed'; } );
+			if ( open && ! sea && ! making && failed !== open && float.on && driver.active ) making = prepare( open ).then( made => { sea = made; making = null; if ( wanted && canDive() ) dive(); }, err => { console.warn( 'City Drive: no submarine', err?.message ?? err ); making = null; failed = open; } );
 			if ( sub && driver.active && driver.machine !== machine ) board();
-			const offer = !! sub && driver.active || canDive() && !! open && making !== 'failed' && ( ! sea || deepHere() );
+			const offer = !! sub && driver.active || canDive() && !! open && failed !== open && ( ! sea || deepHere() );
 			if ( button.hidden === offer ) button.hidden = ! offer;
 			if ( offer ) say( button.querySelector( 'span' ), sub ? 'Surface' : 'Dive' );
 
 		},
 		// Once everything's been moved and lit, before the picture: day 0 to 1, toSun, tall (px).
-		after( dt, { day, toSun, tall } ) {
+		after( dt, { day, toSun, tall, busy = false } ) {
 
 			if ( ! sea ) return;
 			const paused = sub && ! driver.active;
-			sea.water.show( !! sub && under );
-			if ( sub && ! under ) { sea.water.group.visible = true; wet.uwTop.value = tide; }
-			if ( ! sub || ! under ) return;
+			sea.water.show( !! sub && under && ! busy );
+			// (The sub's still to be seen as it goes down from above.)
+			if ( sub && ! under && ! busy ) { sea.water.group.visible = true; sea.water.above(); wet.uwTop.value = tide; }
+			else if ( ! sub ) sea.water.group.visible = false;
+			if ( ! sub || ! under || busy ) return;
 			wet.uwLit.value = 0.35 + 0.65 * Math.max( 1 - day, clamp( - sub.y / 30, 0, 1 ) );
 			sea.water.update( paused ? 0 : dt, { deep: tide - camera.position.y, day, toSun, tide, tall } );
 

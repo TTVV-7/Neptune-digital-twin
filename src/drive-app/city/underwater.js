@@ -1,4 +1,4 @@
-import { AdditiveBlending, BackSide, BufferAttribute, BufferGeometry, Color, ConeGeometry, CylinderGeometry, DoubleSide, DynamicDrawUsage, Euler, Group, IcosahedronGeometry, InstancedBufferAttribute, InstancedMesh, Matrix4, Mesh, MeshLambertMaterial, NormalBlending, PlaneGeometry, Points, Quaternion, ShaderMaterial, Sphere, SphereGeometry, Vector2, Vector3 } from 'three';
+import { AdditiveBlending, BackSide, BufferAttribute, BufferGeometry, Color, ConeGeometry, CylinderGeometry, DoubleSide, DynamicDrawUsage, Euler, FrontSide, Group, IcosahedronGeometry, InstancedBufferAttribute, InstancedMesh, Matrix4, Mesh, MeshLambertMaterial, NormalBlending, PlaneGeometry, Points, Quaternion, ShaderMaterial, Sphere, SphereGeometry, Vector2, Vector3 } from 'three';
 import { mergeGeometries, mergeVertices } from 'three/addons/utils/BufferGeometryUtils.js';
 import { rolling } from './seabed.js';
 import { closing } from './haze.js';
@@ -36,6 +36,9 @@ const SWAY = {
 	kelp: 'float bend = max( position.y, 0.0 ); transformed.x += sin( uwTime * 0.55 + seat.x * 0.13 + bend * 0.32 ) * bend * bend * 0.011; transformed.z += cos( uwTime * 0.43 + seat.z * 0.17 + bend * 0.27 ) * bend * bend * 0.008;',
 	grass: 'float bend = max( position.y, 0.0 ); transformed.x += sin( uwTime * 1.1 + seat.x * 0.9 + seat.z * 0.5 ) * bend * bend * 0.32;',
 	soft: 'float bend = max( position.y, 0.0 ); transformed.x += sin( uwTime * 0.8 + seat.x + position.z * 3.0 ) * bend * bend * 0.06; transformed.z += cos( uwTime * 0.7 + seat.z + position.x * 3.0 ) * bend * bend * 0.06;',
+	// A school goes round and round its middle, each fish at its own distance and height (told by how its seat's
+	// turned), nose first, its tail beating.
+	fish: 'float own = atan( instanceMatrix[ 0 ].z, instanceMatrix[ 0 ].x ), size = length( instanceMatrix[ 0 ].xyz ); float a1 = fract( sin( own * 91.7 ) * 437.5 ), a2 = fract( a1 * 57.3 ), a3 = fract( a1 * 913.1 ); float out_ = 2.6 + 5.5 * a1; float round_ = uwTime * 1.5 / out_ + a2 * 6.283; vec2 ray = vec2( cos( round_ ), sin( round_ ) ); float beat = sin( uwTime * 9.0 + a3 * 6.283 + position.z * 5.0 ) * 0.07 * ( 0.35 - position.z ); float side_ = out_ / size + position.x + beat; transformed.xz = ray * side_ + vec2( - ray.y, ray.x ) * position.z; transformed.y += ( ( a3 - 0.5 ) * 4.5 + 0.4 * sin( uwTime * 0.5 + a2 * 9.0 ) ) / size;',
 	// The octopus: its head breathes, its arms curl.
 	octopus: 'float out_ = length( position.xz ); float arm = smoothstep( 1.0, 5.0, out_ ); transformed.y += arm * ( 0.35 + 0.4 * sin( uwTime * 0.9 + atan( position.z, position.x ) * 3.0 ) ); transformed.xz += vec2( - position.z, position.x ) * arm * 0.1 * sin( uwTime * 0.6 + out_ * 0.8 ); transformed.xz *= 1.0 + 0.05 * sin( uwTime * 1.3 ) * smoothstep( 1.2, 2.6, position.y );',
 };
@@ -66,9 +69,15 @@ export function soak( material, { sway = null, grown = 0, floor = false } = {} )
 			.replace( '#include <color_fragment>', `#include <color_fragment>
 	${ grown || floor ? 'vec3 uwSpots = texture2D( uwWeb, vUw.xz / 23.0 + vUw.y / 31.0 ).rgb;' : '' }
 	${ floor ? `float uwFine = texture2D( uwWeb, vUw.xz / 5.3 ).r + texture2D( uwWeb, vUw.zx / 1.7 ).g - 1.0;
-	diffuseColor.rgb *= 1.0 + 0.75 * uwFine + 0.5 * ( uwSpots.r - 0.5 );` : '' }
-	${ grown ? `float uwWeed = clamp( ( uwSpots.r + texture2D( uwWeb, vUw.zy / 6.1 ).g - 1.0 ) * 3.0 + 0.55, 0.0, 1.0 ) * ${ grown.toFixed( 2 ) };
+	diffuseColor.rgb *= 1.0 + 0.75 * uwFine + 0.5 * ( uwSpots.r - 0.5 );
+	// (The sub's shade on it, softer the higher it is.)
+	vec2 uwOff = vUw.xz - uwLamp.xz + uwBeam.xz * 1.7;
+	float uwHigh = max( uwLamp.y - vUw.y, 0.0 );
+	diffuseColor.rgb *= 1.0 - 0.6 * exp( - dot( uwOff, uwOff ) / ( 5.0 + uwHigh ) ) * exp( - uwHigh * 0.09 );` : '' }
+	${ grown ? `float uwWeed = clamp( ( uwSpots.r + texture2D( uwWeb, vec2( vUw.x + vUw.z, vUw.y * 1.3 ) / 7.3 ).g - 1.0 ) * 3.0 + 0.55, 0.0, 1.0 ) * ${ grown.toFixed( 2 ) };
 	diffuseColor.rgb = mix( diffuseColor.rgb * mix( vec3( 1.0 ), vec3( 0.62, 0.5, 0.4 ), ${ grown.toFixed( 2 ) } ), mix( vec3( 0.13, 0.15, 0.07 ), vec3( 0.26, 0.16, 0.08 ), uwSpots.g ), uwWeed );` : '' }` )
+			// (Leaves and tufts: lit the same from both sides.)
+			.replace( '#include <normal_fragment_begin>', sway && sway !== 'octopus' ? 'vec3 normal = normalize( vNormal );\n\tvec3 nonPerturbedNormal = normal;\n\tfloat faceDirection = 1.0;' : '#include <normal_fragment_begin>' )
 			.replace( '#include <opaque_fragment>', `{
 		float deep = max( uwTop - vUw.y, 0.0 );
 		float up = clamp( dot( normal, ( viewMatrix * vec4( 0.0, 1.0, 0.0, 0.0 ) ).xyz ) * 0.7 + 0.3, 0.0, 1.0 );
@@ -79,7 +88,8 @@ export function soak( material, { sway = null, grown = 0, floor = false } = {} )
 		float web = min( texture2D( uwWeb, p / 34.0 + uwTime * vec2( 0.009, 0.004 ) ).a, texture2D( uwWeb, p.yx / 27.0 - uwTime * vec2( 0.006, 0.008 ) ).a );
 		web = smoothstep( 0.4, 0.86, web );
 		outgoingLight += diffuseColor.rgb * vec3( 0.75, 1.0, 0.9 ) * web * web * up * uwSun * 2.6 * exp( - deep * 0.045 );
-		// The sub's lamps.
+		// The sub's lamps, and what of them the water sends back.
+		outgoingLight += diffuseColor.rgb * vec3( 0.05, 0.1, 0.11 ) * uwLit;
 		vec3 to = vUw - uwLamp;
 		float far = length( to );
 		float beam = smoothstep( 0.8, 0.965, dot( to / max( far, 0.01 ), uwBeam ) );
@@ -148,7 +158,7 @@ function shapes( small ) {
 	for ( let k = 0; k < blades; k ++ ) {
 
 		const a = k / blades * 6.283 + 0.3 * Math.sin( k * 7 ), long = 2.6 + 1.5 * Math.abs( Math.sin( k * 3.3 ) ), points = [];
-		for ( let i = 0; i <= 7; i ++ ) { const t = i / 7, out = 0.15 + long * ( t * 0.62 + 0.1 * Math.sin( t * 5 + k ) ); points.push( [ Math.cos( a ) * out, 9.75 + 0.5 * Math.sin( t * 3.1 ) - long * 0.62 * t * t, Math.sin( a ) * out ] ); }
+		for ( let i = 0; i <= 7; i ++ ) { const t = i / 7, out = 0.15 + long * ( t * 0.62 + 0.1 * Math.sin( t * 5 + k ) ); points.push( [ Math.cos( a ) * out * 0.8 + 2.4 * t * t, 9.75 + 0.5 * Math.sin( t * 3.1 + k ) - long * 0.26 * t * t, Math.sin( a ) * out * 0.8 + 1.1 * t * t ] ); }
 		kelp.push( ribbon( points, t => 0.42 * Math.sin( Math.PI * ( 0.12 + 0.86 * t ) ) + 0.03, [ - Math.sin( a ), 0.25, Math.cos( a ) ], 0x8a7a22, ( x, y ) => 0.8 + 0.35 * clamp( ( y - 8 ) / 2, 0, 1 ) ) );
 
 	}
@@ -180,13 +190,19 @@ function shapes( small ) {
 	star.setIndex( si );
 	const stars = star.toNonIndexed();
 	stars.computeVertexNormals();
-	return { rock: boulder, kelp: joined( kelp ), grass: joined( grass ), anemone: joined( anemone ), pen: joined( pen ), star: painted( stars, 0xffffff ) };
+	// (Lit as the round things they are, not blade by blade.)
+	const round = ( geometry, y0 ) => { const { position: p, normal: n } = geometry.attributes; for ( let i = 0; i < p.count; i ++ ) { v.set( p.getX( i ), p.getY( i ) - y0 + 0.02, p.getZ( i ) ).normalize(); n.setXYZ( i, v.x, v.y, v.z ); } return geometry; };
+	const fish = [
+		painted( new SphereGeometry( 1, 8, 6 ).scale( 0.055, 0.12, 0.34 ), 0xc6d2d4, ( x, y ) => y > 0.02 ? 0.42 : 1.1 ),
+		painted( new BufferGeometry().setAttribute( 'position', new BufferAttribute( new Float32Array( [ 0, 0, - 0.3, 0, 0.15, - 0.52, 0, - 0.15, - 0.52, 0, 0.1, 0.1, 0, 0.19, - 0.04, 0, 0.08, - 0.14 ] ), 3 ) ).setAttribute( 'normal', new BufferAttribute( new Float32Array( 18 ).fill( 0.577 ), 3 ) ), 0x8fa3a3 ),
+	];
+	return { fish: joined( fish ), rock: boulder, kelp: round( joined( kelp ), 3 ), grass: joined( grass ), anemone: round( joined( anemone ), 0.45 ), pen: joined( pen ), star: painted( stars, 0xffffff ) };
 
 }
 
-const MOST = { rock: 460, kelp: 520, grass: 1300, anemone: 700, pen: 320, star: 220 };
-const SWAYS = { kelp: 'kelp', grass: 'grass', anemone: 'soft', pen: 'soft' };
-const COLOURS = { anemone: [ 0xf6f1e6, 0xf6f1e6, 0xe9894a, 0xb5653a ], star: [ 0x7a3f8f, 0xd9742c, 0xb23a3a ], rock: [ 0xffffff, 0xd8d2c0, 0xb9c0b4 ], kelp: [ 0xffffff, 0xd6c97a ], grass: [ 0xffffff, 0xc9d690 ], pen: [ 0xffffff ] };
+const MOST = { fish: 360, rock: 460, kelp: 520, grass: 1300, anemone: 700, pen: 320, star: 220 };
+const SWAYS = { fish: 'fish', kelp: 'kelp', grass: 'grass', anemone: 'soft', pen: 'soft' };
+const COLOURS = { fish: [ 0xffffff ], anemone: [ 0xfffaf0, 0xf6f1e6, 0xff9a58, 0xffc68a ], star: [ 0x7a3f8f, 0xd9742c, 0xb23a3a ], rock: [ 0xffffff, 0xd8d2c0, 0xb9c0b4 ], kelp: [ 0xffffff, 0xd6c97a ], grass: [ 0xffffff, 0xc9d690 ], pen: [ 0xffffff ] };
 
 // (A small square's own dice: the same rocks each time it's come back to.)
 const dice = ( a, b ) => {
@@ -211,7 +227,7 @@ export function createUnderwater( { bed, places = [], scene, camera, sky, small 
 	// --- the floor ---
 	const material = soak( new MeshLambertMaterial( { vertexColors: true } ), { floor: true } );
 	const side = STEPS + 1, index = [];
-	for ( let r = 0; r < STEPS; r ++ ) for ( let c = 0; c < STEPS; c ++ ) { const i = r * side + c; index.push( i, i + side, i + 1, i + 1, i + side, i + side + 1 ); }
+	for ( let r = 0; r < STEPS; r ++ ) for ( let c = 0; c < STEPS; c ++ ) { const i = r * side + c; index.push( i, i + 1, i + side, i + 1, i + side + 1, i + side ); }
 	const cells = new Map(), spare = [], wanted = [], shared = new BufferAttribute( new Uint16Array( index ), 1 );
 	const edge = side + 2, heights = new Float32Array( edge * edge ), cell = CHUNK / STEPS;
 	const SAND = new Color( 0xa89a74 ), MUD = new Color( 0x6b6a55 ), STONE = new Color( 0x55544d ), WEED = new Color( 0x56683a ), mixed = new Color();
@@ -258,7 +274,7 @@ export function createUnderwater( { bed, places = [], scene, camera, sky, small 
 	// What's on a square of it: { rock: [ x, y, z, turn, scale, tall, colour ] ... }.
 	function grow( cx, cn ) {
 
-		const roll = dice( cx, cn ), life = { rock: [], kelp: [], grass: [], anemone: [], pen: [], star: [] }, thin = small ? 0.55 : 1;
+		const roll = dice( cx, cn ), life = { fish: [], rock: [], kelp: [], grass: [], anemone: [], pen: [], star: [] }, thin = small ? 0.55 : 1;
 		const spot = () => { const e = ( cx + roll() ) * CHUNK, n = ( cn + roll() ) * CHUNK; return { e, n, y: bed.floor( e, n ), out: bed.inWater( e, n ) }; };
 		const near = ( what, e, n ) => places.some( p => p.what === what && Math.hypot( p.e - e, p.n - n ) < p.r );
 		const add = ( kind, s, scale, tall = scale, sink = 0 ) => { if ( s.out > 6 && s.y < - 2.6 && ! near( 'clear', s.e, s.n ) ) life[ kind ].push( [ - s.e, s.y - sink, s.n, roll() * 6.283, scale, tall, COLOURS[ kind ][ Math.floor( roll() * COLOURS[ kind ].length ) ] ] ); };
@@ -293,6 +309,10 @@ export function createUnderwater( { bed, places = [], scene, camera, sky, small 
 
 		for ( let i = 0; i < 90 * thin; i ++ ) { const s = spot(); if ( s.y > - 13 && rolling( s.e / 19, s.n / 19, 45 ) > - 0.15 ) add( 'grass', s, 0.8 + roll(), 0.7 + 0.9 * roll() ); }
 		if ( rolling( middle[ 0 ] / 90, middle[ 1 ] / 90, 47 ) > - 0.1 ) for ( let i = 0; i < 16 * thin; i ++ ) { const s = spot(); if ( s.y < - 13 ) add( 'pen', s, 0.7 + 0.8 * roll() ); }
+		// Schools: round the wrecks and the like, and here and there over open floor.
+		const schools = places.filter( p => p.fish && Math.floor( p.e / CHUNK ) === cx && Math.floor( p.n / CHUNK ) === cn ).map( p => ( { e: p.e, n: p.n, y: bed.floor( p.e, p.n ) + p.fish, big: true } ) );
+		if ( roll() < 0.3 ) { const s = spot(); if ( s.out > 12 && s.y < - 9 ) schools.push( { ...s, y: s.y + 3.5 + 3 * roll() } ); }
+		for ( const { e, n, y, big } of schools ) { const size = 0.6 + 0.7 * roll(), warm = roll() < 0.3 ? 0xffb07a : roll() < 0.4 ? 0xb9d7ff : 0xffffff; for ( let i = 0, many = ( big ? 46 : 30 ) * thin; i < many; i ++ ) { const each = size * ( 0.8 + 0.4 * roll() ); life.fish.push( [ - e, Math.min( - 4, y ), n, roll() * 6.283, each, each, warm ] ); } }
 		return life;
 
 	}
@@ -300,7 +320,7 @@ export function createUnderwater( { bed, places = [], scene, camera, sky, small 
 	const forms = shapes( small ), plants = {}, m = new Matrix4(), q = new Quaternion(), turned = new Euler(), p = new Vector3(), s = new Vector3(), tint = new Color();
 	for ( const [ kind, geometry ] of Object.entries( forms ) ) {
 
-		const mesh = new InstancedMesh( geometry, soak( new MeshLambertMaterial( { vertexColors: true, side: kind === 'rock' || kind === 'star' ? undefined : DoubleSide } ), { sway: SWAYS[ kind ] ?? null, grown: kind === 'rock' ? 0.55 : 0 } ), MOST[ kind ] );
+		const mesh = new InstancedMesh( geometry, soak( new MeshLambertMaterial( { vertexColors: true, side: kind === 'rock' || kind === 'star' ? FrontSide : DoubleSide } ), { sway: SWAYS[ kind ] ?? null, grown: kind === 'rock' ? 0.55 : 0 } ), MOST[ kind ] );
 		mesh.instanceMatrix.setUsage( DynamicDrawUsage );
 		mesh.instanceColor = new InstancedBufferAttribute( new Float32Array( MOST[ kind ] * 3 ).fill( 1 ), 3 );
 		mesh.frustumCulled = false;
@@ -402,7 +422,7 @@ varying float vShow;
 void main() {
 	vec2 home = seat.xy * ${ WIDE.toFixed( 1 ) };
 	vec2 off = mod( home - cameraPosition.xz + ${ ( WIDE / 2 ).toFixed( 1 ) }, ${ WIDE.toFixed( 1 ) } ) - ${ ( WIDE / 2 ).toFixed( 1 ) };
-	float wide = 1.4 + 3.6 * seat.z, tall = 26.0 + 10.0 * seat.z;
+	float wide = 3.0 + 6.0 * seat.z, tall = 26.0 + 10.0 * seat.z;
 	vec3 top = vec3( cameraPosition.x + off.x, uwTop, cameraPosition.z + off.y );
 	vec3 lean = normalize( vec3( sunWay.x, max( sunWay.y, 0.55 ), sunWay.z ) );
 	vec3 axis = top + lean * position.y * tall;
@@ -421,8 +441,8 @@ varying float vShow;
 void main() {
 	float soft = sin( vAt.x * 3.14159 );
 	float streak = 0.5 + texture2D( uwWeb, vec2( vAt.x * 0.22 + uwTime * 0.006, 0.3 ) ).r;
-	float a = soft * soft * streak * ( 1.0 - vAt.y ) * smoothstep( 0.0, 0.06, vAt.y ) * max( vShow, 0.0 );
-	gl_FragColor = vec4( vec3( 0.55, 0.95, 0.85 ) * a * uwSun * 0.17, 1.0 );
+	float a = soft * soft * soft * streak * ( 1.0 - vAt.y ) * smoothstep( 0.0, 0.3, vAt.y ) * max( vShow, 0.0 );
+	gl_FragColor = vec4( vec3( 0.55, 0.95, 0.85 ) * a * uwSun * 0.12, 1.0 );
 	${ FINISH }
 }`,
 	} ), SHAFTS );
@@ -468,11 +488,14 @@ void main() {
 
 		},
 		get on() { return was.on; },
+		// Seen from above, only what's put in it (the sub): the sea hides the rest.
+		above() { for ( const each of [ dome, surface, shafts, specks, bubbles ] ) each.visible = false; },
 		// In or out of it (the camera, that is): the city's own sky and far view give way to the water.
 		show( on ) {
 
 			if ( on === was.on ) return;
 			was.on = group.visible = on;
+			for ( const each of [ dome, surface, shafts, specks, bubbles ] ) each.visible = true;
 			if ( on ) {
 
 				was.far = camera.far;
@@ -498,7 +521,7 @@ void main() {
 
 			const { x, z } = camera.position;
 			floorRound( - x, z );
-			const bright = 0.05 + 0.95 * day, down = clamp( deep / 42, 0, 1 );
+			const bright = 0.14 + 0.86 * day, down = clamp( deep / 42, 0, 1 );
 			wet.uwWater.value.copy( GREEN ).lerp( BLUE, Math.sqrt( down ) ).multiplyScalar( bright * ( 1.05 - 0.55 * down ) );
 			wet.uwTop.value = tide;
 			wet.uwSun.value = day * clamp( toSun.y * 3, 0.15, 1 );
