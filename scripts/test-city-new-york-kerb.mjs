@@ -5,6 +5,7 @@ import assert from 'node:assert/strict';
 import { test } from 'node:test';
 import { Group, InstancedMesh, Matrix4, Vector3 } from 'three';
 import { openUp, roadGrid } from '../src/drive-app/city/build.js';
+import { FLAGS } from '../src/drive-app/city/flags-kit.js';
 import { buildingTest } from '../src/drive-app/city/district.js';
 import { buildKerb, kerbKinds, lampsOf } from '../src/drive-app/city/new-york-kerb.js';
 import { BAY, CORNER, DEPTHS, KIT, SIGNAL, WELL, shapeOf } from '../src/drive-app/city/new-york-kit.js';
@@ -350,7 +351,7 @@ test( 'the holiday markets are up in their weeks alone, every stall apart from t
 
 test( 'lit trees go right down the middle of the avenue at Christmas', () => {
 
-	for ( const run of RUNS ) {
+	for ( const run of RUNS.filter( r => r.season ) ) {
 
 		const eve = new Date( 2026, 11, 24 ), origin = run.along[ 1 ], spots = runSpots( run, origin, 480, eve );
 		assert.equal( runSpots( run, origin, 480, new Date( 2026, 6, 4 ) ).length, 0 );
@@ -359,6 +360,26 @@ test( 'lit trees go right down the middle of the avenue at Christmas', () => {
 		// (The same trees whichever place they're seen from.)
 		const [ lat, lon ] = [ origin[ 0 ] + 0.002, origin[ 1 ] ], other = runSpots( run, [ lat, lon ], 480, eve );
 		assert.ok( other.filter( s => spots.some( t => Math.hypot( s.e - t.e, s.n + 0.002 * 111195 - t.n ) < 0.3 ) ).length > 50 );
+
+	}
+
+} );
+
+test( 'the United Nations\' flags stand in one long line, all year, every country\'s in its turn', () => {
+
+	const run = RUNS.find( r => r.id === 'united-nations' ), origin = run.along[ 4 ], spots = runSpots( run, origin, 480, new Date( 2026, 6, 4 ) );
+	assert.equal( run.kinds, FLAGS.length );
+	assert.ok( spots.length > 170 && spots.length < 200, `${ spots.length }` );
+	spots.forEach( ( { kind }, i ) => assert.equal( kind, `nationflag${ i % FLAGS.length }` ) );
+	assert.equal( runSpots( run, origin, 480, new Date( 2026, 11, 24 ) ).length, spots.length );
+	// (All the same way, as the wind has them; and by the alphabet.)
+	assert.equal( new Set( spots.map( s => s.heading ) ).size, 1 );
+	const names = FLAGS.map( ( [ name ] ) => name );
+	assert.deepEqual( names, [ ...names ].sort( ( a, b ) => a.localeCompare( b, 'en' ) ) );
+	for ( let i = 0; i < FLAGS.length; i ++ ) {
+
+		const near = KIT[ `nationflag${ i }` ](), far = KIT[ `nationflag${ i }-far` ]();
+		assert.ok( near.triangles < 260 && far.triangles < 80, `${ names[ i ] } ${ near.triangles } ${ far.triangles }` );
 
 	}
 

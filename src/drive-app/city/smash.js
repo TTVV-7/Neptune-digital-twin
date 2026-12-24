@@ -114,6 +114,8 @@ export const SMASH = {
 	'ny-winterhut': [ 'Market stall', 90, 1.45, 0.05 ],
 	'ny-winterbooth': [ 'Market stall', 90, 1.45, 0.04 ],
 	'ny-winterfir': [ 'Christmas tree', 50, 0.5, 0.03 ],
+	// (The United Nations' flags, flags-kit.js.)
+	'ny-nationflag': [ 'Flagpole', 40, 0.12, 0.03 ],
 	'ny-stand': [ 'Newsstand', 90, 1.1, 0.07 ],
 	'ny-stop': [ 'Bus shelter', 70, 1.4, 0.06 ],
 	'ny-hotdogs': [ 'Hot dog cart', 80, 1, 0.05 ],

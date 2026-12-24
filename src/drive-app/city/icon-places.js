@@ -102,6 +102,8 @@ export const ICON_PLACES = [
 	{ id: 'met-life-tower', lat: 40.741268, lon: - 73.98736, far: 420, reach: 20, heading: 29, size: [ 28, 32 ], clear: [ 0, 0, 0, 0 ], bare: [ - 8, - 18, 8, - 12 ], stand: [ - 62, - 185, 0, - 10 ], open: 12 },
 	{ id: 'post-office', lat: 40.751292, lon: - 73.99532, far: 200, reach: 76, heading: 28.9, size: [ 118, 150 ], clear: [ 0, 0, 0, 0 ], yard: [ - 45.4, 58, 45.4, 75 ], bare: [ - 60, 56, 60, 78 ], stand: [ - 95, 88, 0, 72 ], open: 14 },
 	{ id: 'carnegie-hall', lat: 40.765041, lon: - 73.979914, far: 220, reach: 42, heading: 29.2, size: [ 72, 52 ], clear: [ 0, 0, 0, 0 ], bare: [ - 38, - 27, 36, 27 ], stand: [ 42, - 80, 18, - 12 ], open: 12 },
+	{ id: 'firehouse', lat: 40.71956, lon: - 74.00665, far: 140, reach: 16, heading: 8, size: [ 27, 10 ], clear: [ - 9, 0, 9, 5 ], bare: [ - 14, - 8, 20, 7 ], stand: [ 52, - 18, 10, 0 ], open: 6 },
+	{ id: 'court-house', lat: 40.714275, lon: - 74.001491, far: 240, reach: 66, heading: 45.7, size: [ 100, 120 ], clear: [ 0, 0, 0, 0 ], bare: [ - 54, - 72, - 8, - 36 ], stand: [ 24, - 104, - 26, - 46 ], open: 14 },
 	{ id: 'helmsley', lat: 40.754453, lon: - 73.97628, far: 300, reach: 56, heading: 29.6, size: [ 62, 106 ], clear: [ 0, 0, 0, 0 ], bare: [ 24, 0, 36, 49 ], stand: [ 170, 12, 28, 23 ], open: 14 },
 	{ id: 'chrysler', lat: 40.751577, lon: - 73.975402, far: 260, reach: 40, heading: 29.1, size: [ 63, 64 ], clear: [ 0, 0, 0, 0 ], bare: [ - 9, - 33, 18, - 27 ], stand: [ - 300, - 40.5, 0, - 10 ], open: 12 },
 	{ id: 'empire-state', lat: 40.748443, lon: - 73.985657, far: 300, reach: 66, heading: 29.1, size: [ 60, 130 ], clear: [ 0, 0, 0, 0 ], bare: [ - 9.5, 63, 9.5, 69 ], stand: [ 270, 80, 0, 20 ], open: 12 },

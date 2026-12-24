@@ -1,4 +1,4 @@
-// Where New York's holiday markets stand, and which weeks (season-kit.js says what they look like; new-york-plan.js puts them there, a thing
+// Where New York's holiday markets stand, and which weeks, and the United Nations' flags, all year (season-kit.js and flags-kit.js say what they look like; new-york-plan.js puts them there, a thing
 // at a time, wherever a tree, a lamp or a wall isn't): plain sums, for the tests to ask.
 import { upNow } from './icon-places.js';
 
@@ -29,9 +29,14 @@ export const MARKETS = [
 	},
 ];
 
-// Lit trees one after another down the middle of a street: along [ lat, lon ] points, `every` so many metres.
+// The line the flags stand in, from 48th Street down to 42nd: along the fence, drawn in a little before the assembly hall.
+const UN = [ [ 40.751917, - 73.967346 ], [ 40.750853, - 73.968118 ], [ 40.750667, - 73.968213 ], [ 40.750429, - 73.968331 ], [ 40.750105, - 73.968539 ], [ 40.749798, - 73.968789 ], [ 40.749579, - 73.969002 ], [ 40.749435, - 73.969148 ], [ 40.748686, - 73.969691 ] ];
+
+// Things one after another along a line, `along` [ lat, lon ] points, `every` so many metres: lit trees down the middle of a street; a row of flags ( kinds: how many
+// sorts, one after the other; heading: which way they all fly, degrees; r: the room each needs ).
 export const RUNS = [
 	{ id: 'park-avenue', name: 'Park Avenue', season: [ 1201, 125 ], every: 9.5, along: [ [ 40.759572, - 73.972247 ], [ 40.771224, - 73.963734 ], [ 40.786722, - 73.952428 ] ] },
+	{ id: 'united-nations', name: 'United Nations', every: 2.2, kind: 'nationflag', kinds: 50, heading: 128, r: 0.3, along: UN },
 ];
 
 const LOOKS = { 'x+': [ 1, 0 ], 'x-': [ - 1, 0 ], 'z+': [ 0, 1 ], 'z-': [ 0, - 1 ] };
@@ -63,17 +68,17 @@ export function marketSpots( market, origin, now ) {
 
 }
 
-/** A run's trees within `reach` m of the origin, by the map: { kind, e, n, heading, r }. */
+/** A run's things within `reach` m of the origin, by the map: { kind, e, n, heading, r }. */
 export function runSpots( run, origin, reach, now ) {
 
 	if ( ! upNow( run, now ) ) return [];
 	const across = 111195 * Math.cos( origin[ 0 ] * Math.PI / 180 ), at = run.along.map( ( [ lat, lon ] ) => [ ( lon - origin[ 1 ] ) * across, ( lat - origin[ 0 ] ) * 111195 ] ), spots = [];
-	let left = 0;
+	let left = 0, k = 0;
 	for ( let i = 1; i < at.length; i ++ ) {
 
 		const [ [ e0, n0 ], [ e1, n1 ] ] = [ at[ i - 1 ], at[ i ] ], long = Math.hypot( e1 - e0, n1 - n0 );
 		let d = left;
-		for ( ; d <= long; d += run.every ) { const e = e0 + ( e1 - e0 ) * d / long, n = n0 + ( n1 - n0 ) * d / long; if ( Math.abs( e ) < reach && Math.abs( n ) < reach ) spots.push( { kind: 'winterfir', e, n, heading: d, r: 0.8 } ); }
+		for ( ; d <= long; d += run.every, k ++ ) { const e = e0 + ( e1 - e0 ) * d / long, n = n0 + ( n1 - n0 ) * d / long; if ( Math.abs( e ) < reach && Math.abs( n ) < reach ) spots.push( { kind: `${ run.kind ?? 'winterfir' }${ run.kinds ? k % run.kinds : '' }`, e, n, heading: run.heading === undefined ? d : run.heading * Math.PI / 180, r: run.r ?? 0.8 } ); }
 		left = d - long;
 
 	}

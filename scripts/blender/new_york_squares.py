@@ -1,6 +1,6 @@
 """The clock tower on Madison Square (its top and its clocks, on a light shape of the floors under them: scripts/new-york/shapes) and the
-long-columned post office on Eighth Avenue (its front, before the mapped building), and Carnegie Hall's two street fronts, for City Drive:
-new-york.py makes them.
+long-columned post office on Eighth Avenue (its front, before the mapped building), Carnegie Hall's two street fronts,
+the firehouse on Varick Street and the court house's temple on Foley Square, for City Drive: new-york.py makes them.
 Metres, y up, +x uptown, +z to the right of that; from photos anyone may look at.
 """
 import math
@@ -13,8 +13,9 @@ from lib import mat  # noqa: E402
 from mason import TAU, Frame, Kit, around, mix  # noqa: E402
 from new_york_corners import spread, windows  # noqa: E402
 from new_york_midtown import aside, entablature, flat, y  # noqa: E402
+from new_york_uptown import quoins  # noqa: E402
 from new_york_waterside import corinthian, flown  # noqa: E402
-from paris import disc  # noqa: E402
+from paris import disc, statue, temple_front  # noqa: E402
 from rome import letters  # noqa: E402
 
 g = GROUND
@@ -645,3 +646,258 @@ def carnegie_hall():
         for i in range(4):
             k.box(clay, (0.25, 0.4, 0.8), (-1.8 + 1.2 * i, y(v - 0.4), 0.4), T)
     return k.node("carnegie-hall", 6.0, 0.5, 12, broad=True)
+
+
+# ---------------------------------------------------------------- The firehouse on Varick Street
+
+def firehouse():
+    # Hook & Ladder 8 (1903), the firehouse everyone knows from a film about ghosts: a pale stone ground floor all but filled by one great black
+    # iron arch with red doors, blue discs with a white star either side of its name; over it red brick, a bay of tall windows in
+    # toothed stone, pairs of long brackets under the cornice; and the same again, narrower, all along Varick Street.
+    k = Kit()
+    stone, trim, red = mat("fh_stone", 0xCFC0AE, 0.9), mat("fh_trim", 0xD9CCBB, 0.86), mat("fh_brick", 0x9A3F33, 0.92)
+    iron, door, gilt = mat("fh_iron", 0x1E1F20, 0.45, 0.5), mat("fh_door", 0xA81F1F, 0.5), mat("fh_gilt", 0xC79A3E, 0.35, 0.7)
+    pane, bar, dark = mat("fh_pane", 0x48555C, 0.12, 0.5), mat("fh_bar", 0x22302C, 0.55), mat("fh_ink", 0x3A332C, 0.9)
+    blue, star, post = mat("fh_blue", 0x2F6F9A, 0.6), mat("fh_star", 0xF0EEE6, 0.7), mat("fh_post", 0xE3B32A, 0.6)
+    lamp, roof = mat("fh_lamp_beam_w", 0xFFE9BF, 0.4), mat("fh_roof", 0x6E6A64, 0.95)
+    X, Z, D, FOOT, LEDGE, TOP = 12.9, -1.6, 25.9, 5.35, 5.9, 16.9
+    H = 4.15                                                        # (Half its width.)
+    N, V = Frame((X, 0, Z + H), (0, 1), (1, 0)), Frame((X - D / 2, 0, Z), (1, 0), (0, -1))
+    S, E = Frame((X - D, 0, Z + H), (0, -1), (-1, 0)), Frame((X - D / 2, 0, Z + 2 * H), (-1, 0), (0, 1))
+    L = D / 2
+
+    # ---- The front's ground floor: the arch, its iron, its doors.
+    half, spring, rise = 2.12, 3.0, 0.78
+    k.arch(stone, N, -H, H, y(0), y(4.8), 0, half, y(spring), foot=y(0), thick=0.35, n=14, inside=stone, rise=rise)
+    ring = lambda q, d: [N(-q, y(0), d)] + [N(-q * math.cos(math.pi * i / 14), y(spring) + (q * rise - (0 if q > 2 else 0.04)) * math.sin(math.pi * i / 14), d) for i in range(15)] + [N(q, y(0), d)]  # noqa: E731
+    k.grid(iron, [ring(2.12, -0.05), ring(2.06, 0.06), ring(1.94, 0.1), ring(1.88, 0.0), ring(1.78, 0.02), ring(1.7, -0.3), ring(1.7, -0.8)], angle=30)
+    k.poly(door, *ring(1.72, -0.75))
+    for i in range(1, 4):
+        k.box(iron if i == 2 else door, (0.05 if i == 2 else 0.12, 4.4, 0.08), (-1.7 + 0.85 * i, y(0), -0.7), N)
+    for i in range(4):
+        m = -1.275 + 0.85 * i
+        for v, t in ((0.25, 0.75), (1.15, 0.75)):
+            k.box(door, (0.6, t, 0.08), (m, y(v), -0.72), N)
+        for j in range(2):
+            for v in (2.15, 2.75):
+                k.box(pane, (0.27, 0.5, 0.05), (m - 0.16 + 0.32 * j, y(v), -0.71), N)
+    k.box(iron, (3.4, 0.14, 0.12), (0, y(3.35), -0.68), N)
+    for i in range(4):
+        k.box(pane, (0.6, 0.62 if i in (1, 2) else 0.34, 0.05), (-1.275 + 0.85 * i, y(3.6), -0.71), N)
+    # The gilded scroll on its crown, a lamp each side, the two yellow posts, the red call boxes.
+    k.grid(gilt, [[N(math.cos(TAU * i / 12) * q * 1.25, y(4.2) + math.sin(TAU * i / 12) * q, d) for i in range(12)] for q, d in ((0.36, 0.1), (0.34, 0.26), (0.24, 0.3), (0.17, 0.2))], True, 40)
+    k.poly(iron, *disc(N, 0.18, 0.2, 0, y(4.2), 10))
+    for e in (-1, 1):
+        for a, b, q in ((0.48, 4.3, 0.15), (0.42, 3.98, 0.12), (0.2, 4.5, 0.11)):
+            k.ball(gilt, q, N(e * a, y(b), 0.2), (1, 1, 0.6), 6, 4)
+        k.box(lamp, (0.42, 0.12, 0.3), (e * 1.55, y(4.42), 0.16), N)
+        k.turned(post, [(0.17, y(0)), (0.17, y(0.55)), (0.1, y(0.75)), (0.0, y(0.8))], 8, N(e * 1.82, 0, 0.4), angle=40)
+        k.box(door, (0.22, 0.34, 0.16), (e * 2.62, y(1.9), 0.08), N)
+        k.box(stone, (H - 2.12 + 0.12, 1.15, 0.12), (e * (H + 2.12 + 0.12) / 2, y(0), 0.06), N)
+        k.box(trim, (H - 2.12 + 0.12, 0.1, 0.18), (e * (H + 2.12 + 0.12) / 2, y(1.15), 0.06), N)
+    for v in (1.85, 2.5, 3.15, 3.8, 4.4):                           # (The joints of its courses.)
+        for e in (-1, 1):
+            a = 2.14 if v < 3.1 else 2.14 * math.sqrt(max(0.0, 1 - ((v - spring) / (2.12 * rise)) ** 2)) + 0.03
+            k.box(dark, (H - a - 0.02, 0.025, 0.02), (e * (H + a) / 2, y(v), 0.0), N)
+
+    # Its name, between the discs.
+    for F, h in ((N, H), (V, L), (S, H), (E, L)):
+        flat(k, stone, F, -h, h, 4.8, FOOT)
+        k.cornice(trim, F, -h, h, [(0, y(4.72)), (0.1, y(4.74)), (0.1, y(4.84)), (0, y(4.86))])
+        k.cornice(trim, F, -h, h, [(0, y(FOOT)), (0.08, y(FOOT)), (0.12, y(FOOT + 0.14)), (0.42, y(FOOT + 0.22)), (0.46, y(FOOT + 0.42)), (0.05, y(LEDGE)), (0, y(LEDGE))])
+    letters(k, dark, N, "8\u00b7HOOK & LADDER\u00b78", 0, y(4.95), 0.27, 0.03, 3.6, 2)
+    for s in (-3.85, -2.1, 2.1, 3.85):
+        k.poly(blue, *disc(N, 0.17, 0.05, s, y(5.09), 14))
+        k.poly(star, *[N(s + math.sin(TAU * i / 10) * (0.13 if i % 2 == 0 else 0.055), y(5.09) + math.cos(TAU * i / 10) * (0.13 if i % 2 == 0 else 0.055), 0.07) for i in range(10)])
+
+    def bay(F, mid, half_, wide):
+        """The windows of both floors in one toothed frame of stone: wide = three lights with a flat arch over them."""
+        cut = half_ + 0.42
+        for e in (-1, 1):
+            quoins(k, trim, F, mid + e * half_, LEDGE + 0.05, 13.5, e, 0.72, 0.42, 0.42, 0.06)
+        lift = 0.5 if wide else 0.0
+        for v0, v1, head in ((LEDGE + 0.1, 9.35, 0), (10.75, 13.35, lift)):
+            top = [(mid - half_, v1)] + [(mid - half_ + 2 * half_ * i / 8, v1 + head * math.sin(math.pi * i / 8)) for i in range(1, 8)] + [(mid + half_, v1)]
+            k.poly(pane, *[F(s, y(v), -0.3) for s, v in [(mid + half_, v0), (mid - half_, v0)] + top][::-1])
+            line = [(mid - half_, v0)] + top + [(mid + half_, v0), (mid - half_, v0)]
+            k.grid(trim, [[F(s, y(v), d) for s, v in line] for d in (0.06, -0.32)], angle=30)
+            cuts = (mid - half_ + 0.06, mid - half_ * 0.42, mid + half_ * 0.42, mid + half_ - 0.06) if wide else (mid - half_ + 0.05, mid + half_ - 0.05)
+            for s in cuts:
+                k.box(bar, (0.13, v1 - v0 + (head * 0.75 if abs(s - mid) < half_ * 0.6 else 0), 0.14), (s, y(v0), -0.22), F)
+            for v, t in ((v0, 0.12), (mix(v0, v1, 0.36), 0.08), (v1 - (0.85 if wide else 0.7), 0.16), (v1 - 0.1, 0.1 if not head else 0.02)):
+                k.box(bar, (half_ * 2, t, 0.14), (mid, y(v), -0.22), F)
+        flat(k, trim, F, mid - half_, mid + half_, 9.35, 10.75, 0.05)
+        for i in range(3 if wide else 1):
+            w = 2 * half_ / (3 if wide else 1)
+            s = mid - half_ + w * (i + 0.5)
+            k.box(stone, (w - 0.25, 0.85, 0.05), (s, y(9.65), 0.07), F)
+        k.box(trim, (half_ * 2 + 0.5, 0.14, 0.24), (mid, y(10.62), 0.1), F)
+        if wide:
+            # The flat arch and its keystone.
+            k.grid(trim, [[F(mid - half_ + 2 * half_ * i / 10, y(13.35 + 0.5 * math.sin(math.pi * i / 10)), 0.07) for i in range(11)], [F(mid - cut + 2 * cut * i / 10, y(14.55), 0.07) for i in range(11)]], angle=70)
+            for e in (-1, 1):
+                k.poly(trim, *[F(mid + e * a, y(v), 0.07) for a, v in ((half_, 13.35), (cut, 13.35), (cut, 14.55))][::e])
+            k.box(trim, (0.5, 1.05, 0.3), (mid, y(13.8), 0.12), F)
+            k.box(trim, (0.7, 0.16, 0.42), (mid, y(14.7), 0.16), F)
+        else:
+            k.box(trim, (half_ * 2 + 0.7, 0.36, 0.12), (mid, y(13.35), 0.04), F)
+
+    # ---- The brick over it, and the windows in it.
+    def wall(F, h, cuts):
+        """Brick from the ledge to the cornice, but where the windows are."""
+        line = [-h] + [q for m, r in cuts for q in (m - r, m + r)] + [h]
+        for a, b in zip(line[::2], line[1::2]):
+            flat(k, red, F, a, b, LEDGE, 15.0)
+        for m, r in cuts:
+            flat(k, red, F, m - r, m + r, 13.35 if r < 1.5 else 14.0, 15.0)
+            flat(k, red, F, m - r, m + r, 9.35, 10.75, -0.02)
+
+    wall(N, H, [(0, 1.72)])
+    bay(N, 0, 1.72, True)
+    side = [(-L + L * 2 / 5 * (i + 0.5), 0.62 if i % 2 == 0 else 1.0) for i in range(5)]
+    wall(V, L, side)
+    for m, r in side:
+        bay(V, m, r, False)
+    wall(S, H, [])
+    wall(E, L, [])
+    # The little iron balcony under the front's first windows.
+    for i in range(18):
+        k.box(iron, (0.04, 0.62, 0.04), (-1.7 + 3.4 * i / 17, y(LEDGE), 0.34), N, 0.9)
+    k.box(iron, (3.5, 0.06, 0.06), (0, y(LEDGE + 0.6), 0.34), N)
+
+    # ---- The ground floor on Varick Street and behind.
+    k.poly(stone, S(-H, y(0)), S(H, y(0)), S(H, y(4.8)), S(-H, y(4.8)))
+    k.poly(stone, E(-L, y(0)), E(L, y(0)), E(L, y(4.8)), E(-L, y(4.8)))
+    flat(k, stone, V, -L, L, 0, 4.8)
+    k.box(trim, (D, 1.1, 0.12), (0, y(0), 0.05), V)
+    for i, (m, r) in enumerate(side):
+        v0 = 0.0 if i == 1 else 1.75
+        k.box(trim, (1.7, 4.05 - v0, 0.12), (m, y(v0), 0.05), V)
+        k.box(door if i == 1 else pane, (1.3, 3.8 - v0, 0.14), (m, y(v0), 0.06), V)
+        k.box(bar, (0.08, 3.8 - v0, 0.2), (m, y(v0), 0.06), V)
+        k.box(bar, (1.3, 0.1, 0.2), (m, y(2.8), 0.06), V)
+        k.box(trim, (2.0, 0.24, 0.3), (m, y(4.05), 0.1), V)
+    for v in (1.85, 2.5, 3.15, 3.8, 4.4):
+        k.box(dark, (D, 0.025, 0.02), (0, y(v), 0.0), V)
+
+    # ---- Under the roof: a band, pairs of long scrolled brackets, the cornice, a brick wall with a stone cap.
+    for F, h in ((N, H), (V, L), (S, H), (E, L)):
+        gap = 2.05 if F is N else 0
+        for a, b in (((-h, -gap), (gap, h)) if gap else ((-h, h),)):
+            k.cornice(trim, F, a, b, [(0, y(13.4)), (0.12, y(13.42)), (0.16, y(13.62)), (0.06, y(13.7)), (0, y(13.72))], False)
+        k.cornice(trim, F, -h, h, [(0, y(14.95)), (0.14, y(15.0)), (0.18, y(15.2)), (0.6, y(15.28)), (0.66, y(15.5)), (0.8, y(15.62)), (0.8, y(15.78)), (0, y(15.95))])
+        flat(k, red, F, -h, h, 15.9, TOP - 0.2)
+        k.cornice(trim, F, -h, h, [(0, y(TOP - 0.22)), (0.1, y(TOP - 0.2)), (0.1, y(TOP)), (-0.35, y(TOP)), (-0.35, y(TOP - 0.7))])
+    at = [(N, s) for s in (-3.85, -2.75, 2.75, 3.85)] + [(V, s) for s in (-L + 0.3, -L + 1.3, L - 1.3, L - 0.3)] + [(V, side[1][0] + q) for q in (1.9, 2.7)] + [(V, side[3][0] - q) for q in (1.9, 2.7)]
+    for F, s in at:
+        n, prof = 9, [(0.06, 13.72), (0.2, 13.74), (0.26, 13.95), (0.2, 14.2), (0.24, 14.45), (0.42, 14.7), (0.6, 14.85), (0.62, 15.25), (0.06, 15.25)]
+        for e in (-1, 1):
+            k.poly(trim, *[F(s + e * 0.19, y(v), d) for d, v in prof][::-e])
+        k.grid(trim, [[F(s + e * 0.19, y(v), d) for d, v in prof] for e in (-1, 1)], angle=40)
+    k.poly(roof, *[(x, y(TOP - 0.7), z) for x, z in ((X - 0.35, Z + 0.35), (X - D + 0.35, Z + 0.35), (X - D + 0.35, Z + 2 * H - 0.35), (X - 0.35, Z + 2 * H - 0.35))][::-1])
+    k.box(roof, (3.2, 2.4, 3.0), (X - 17, y(TOP - 0.7), Z + H))
+    flown(k, (X - 1.2, y(TOP - 0.7), Z + H), 7.0, 2.6, 1.5, "stars", (0.35, 0.94))
+    return k.node("firehouse", 6.0, 0.5, 12, broad=False)
+
+
+# ---------------------------------------------------------------- The court house on Foley Square
+
+JUSTICE = "THE TRVE ADMINISTRATION OF JVSTICE IS THE FIRMEST PILLAR OF GOOD GOVERNMENT"
+
+
+def court_house():
+    # The county court house on Foley Square (1927), whose steps are in every film with a lawyer in it: a broad flight of steps between
+    # blocks of granite, ten fluted Corinthian columns, the words over them, a gable full of figures with three more standing on it.
+    # (The six-sided building behind is a light shape: scripts/new-york/shapes/60-centre.mjs, and its measures along the front are these.)
+    k = Kit()
+    stone, pale, step = mat("co_stone", 0xD3CDC0, 0.9), mat("co_pale", 0xDDD7CB, 0.88), mat("co_step", 0xC4BDAF, 0.93)
+    pane, frame, ink = mat("co_pane", 0x39444C, 0.16, 0.5), mat("co_frame", 0x3A342B, 0.5, 0.5), mat("co_ink", 0x857E70, 0.9)
+    rail, bronze = mat("co_rail", 0x4A4236, 0.45, 0.6), mat("co_bronze", 0x5C4A32, 0.45, 0.6)
+    warm = mat("co_lamp_beam_w", 0xFFE9BF, 0.4)
+    F = Frame((-21.6, 0, -37.7), (0.8649, -0.502), (-0.502, -0.8649))
+    FLOOR, SPRING, BEAM, HALF, LINE = 6.6, 21.4, 25.2, 20.6, 10.8
+
+    # The steps, the blocks each side with a lamp on each, three rails up them.
+    n = 26
+    line = [(24.4, 0.0)]
+    for i in range(n):
+        d = 24.4 - i * 0.43
+        line += [(d, (i + 1) * FLOOR / n), (d - 0.43, (i + 1) * FLOOR / n)]
+    line[-1] = (0.0, FLOOR)
+    W = 17.0
+    k.grid(step, [[F(s, y(v), d) for s in (-W, W)] for d, v in line], angle=20)
+    k.poly(step, *[F(s, y(FLOOR), d) for s, d in ((-HALF, 0), (-HALF, 12.6), (-W, 12.6), (-W, 0))][::-1])
+    k.poly(step, *[F(s, y(FLOOR), d) for s, d in ((W, 0), (W, 12.6), (HALF, 12.6), (HALF, 0))][::-1])
+    for e in (-1, 1):
+        k.box(stone, (3.6, FLOOR + 0.28, 14.2), (e * (W + 1.8), y(-0.3), 5.6), F)
+        k.box(stone, (2.4, 4.4, 5.2), (e * (W + 1.2), y(-0.3), 15.2), F)
+        k.box(stone, (2.4, 2.3, 5.6), (e * (W + 1.2), y(-0.3), 20.4), F)
+        k.box(pale, (2.7, 0.3, 5.4), (e * (W + 1.2), y(4.0), 15.2), F)
+        k.box(pale, (2.7, 0.3, 5.8), (e * (W + 1.2), y(1.9), 20.4), F)
+        q, up = F(e * (W + 1.2), 0, 21.4), y(2.2)
+        k.turned(bronze, [(0.42, up), (0.4, up + 0.25), (0.14, up + 0.5), (0.1, up + 2.6), (0.26, up + 2.8)], 8, q, angle=40)
+        k.ball(warm, 0.36, (q[0], up + 3.1, q[2]), (1, 1.1, 1), 8, 6)
+    slope = lambda d: max(0.0, min(FLOOR, (24.4 - d) / (n * 0.43) * FLOOR))  # noqa: E731
+    for s in (-8.6, 0.0, 8.6):
+        k.pipe(rail, [F(s, y(slope(d) + h_), d) for d, h_ in ((24.8, 0.7), (24.3, 0.95), (13.4, 0.95), (12.6, 0.95))], 0.05, 4)
+        for i in range(6):
+            d = 24.2 - i * 2.2
+            k.pipe(rail, [F(s, y(slope(d)), d), F(s, y(slope(d) + 0.95), d)], 0.04, 4, caps=False)
+
+    # The wall behind the columns: three bronze doors, windows on two floors between piers.
+    xs = [-18.6 + i * 4.133 for i in range(10)]
+    G = aside(F, 0, 0.1)
+    flat(k, stone, G, -HALF, HALF, FLOOR, SPRING)
+    for i in range(9):
+        m = (xs[i] + xs[i + 1]) / 2
+        gate = i in (3, 4, 5)
+        if gate:
+            k.box(pale, (3.1, 7.2, 0.4), (m, y(FLOOR), 0.1), G)
+            k.box(pale, (3.6, 0.5, 0.8), (m, y(FLOOR + 7.2), 0.2), G)
+            k.box(bronze, (2.2, 6.4, 0.44), (m, y(FLOOR), 0.12), G)
+            for j in range(2):
+                for v in (0.5, 2.3, 4.6):
+                    k.box(frame, (0.8, 1.4, 0.06), (m - 0.52 + 1.04 * j, y(FLOOR + v), 0.36), G)
+        else:
+            k.box(pale, (2.4, 5.0, 0.24), (m, y(FLOOR + 1.6), 0.04), G)
+            k.box(pane, (1.8, 4.4, 0.3), (m, y(FLOOR + 1.9), 0.04), G)
+            for v in (0, 1.45, 2.9, 4.3):
+                k.box(frame, (1.8, 0.1, 0.36), (m, y(FLOOR + 1.9 + v), 0.04), G)
+            k.box(frame, (0.1, 4.4, 0.36), (m, y(FLOOR + 1.9), 0.04), G)
+            k.box(pale, (2.8, 0.3, 0.6), (m, y(FLOOR + 6.6), 0.1), G)
+        k.box(pale, (2.2, 3.4, 0.22), (m, y(16.0), 0.04), G)
+        k.box(pane, (1.7, 2.9, 0.28), (m, y(16.25), 0.04), G)
+        k.box(frame, (0.09, 2.9, 0.34), (m, y(16.25), 0.04), G)
+        k.box(frame, (1.7, 0.09, 0.34), (m, y(17.7), 0.04), G)
+    for i, x in enumerate(xs):
+        k.box(pale, (1.5, SPRING - FLOOR, 0.35), (x, y(FLOOR), 0.1), G)
+        q = F(x, 0, LINE)
+        corinthian(k, pale, Frame(q, F.t, F.n), y(FLOOR), y(SPRING), 0.95, 12)
+    for e in (-1, 1):
+        q = F(e * 18.6, 0, 6.2)
+        corinthian(k, pale, Frame(q, F.t, F.n), y(FLOOR), y(SPRING), 0.95, 12)
+
+    # What they carry: the beam and its words, right round the porch; its ceiling; the gable; the three who stand on it.
+    P = aside(F, 0, 0)
+    HB = 20.0
+    entablature(k, stone, P, -HB, HB, SPRING, BEAM, LINE + 0.95, 1.25, 1.0, ends=False)
+    letters(k, ink, F, JUSTICE, 0, y(SPRING + (BEAM - SPRING) * 0.43), 0.85, LINE + 0.99, 37.0, 1)
+    for e in (-1, 1):
+        o = F(e * HB, 0, (LINE + 0.95) / 2)
+        side = Frame(o, (F.n[0] * -e, F.n[1] * -e), (F.t[0] * e, F.t[1] * e))
+        entablature(k, stone, side, -(LINE + 2.2) / 2, (LINE + 2.2) / 2, SPRING, BEAM, 0.0, 1.25, 1.0, ends=False)
+    k.poly(stone, *[F(s, y(SPRING), d) for s, d in ((-HB, 0), (-HB, LINE + 0.95), (HB, LINE + 0.95), (HB, 0))])
+    T = Frame(F(0, 0, LINE + 0.9), F.t, F.n)
+    temple_front(k, stone, pale, T, HB + 0.2, y(BEAM), 6.4, 17.0, 1.2, False)
+    way = math.atan2(F.n[1], F.n[0])
+    for i in range(-7, 8):
+        s = i * 2.35
+        tall = 6.4 * (1 - abs(s) / (HB + 0.2)) * 0.86
+        statue(k, pale, T(s, y(BEAM), 0.3), max(tall, 1.1), way + 0.25 * i / 7)
+    for s, tall in ((0, 3.4), (-19.0, 2.9), (19.0, 2.9)):
+        top = y(BEAM + 6.4 * (1 - abs(s) / (HB + 0.2)) + 0.95)
+        k.box(pale, (1.5, 1.1, 1.5), (s, top - 0.5, 0.3), T)
+        statue(k, pale, T(s, top + 0.55, 0.3), tall, way)
+    for s in (-13.0, 13.0):
+        flown(k, F(s, y(33.8), -4.0), 11.0, 4.2, 2.4, "stars" if s < 0 else "blue", (0.55, 0.83))
+    return k.node("court-house", 8.0, 0.5, 12, broad=True)
