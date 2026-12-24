@@ -127,6 +127,31 @@ export function placeLook( lat, lon, raised = 0, dry = 0 ) {
 		],
 		ground: { yard: 0x8f927a, green: 0x6f9a4c, dry: 0.12 },
 	};
+	// Osaka: ginkgos down Midosuji, zelkovas and camphors on the rest, hardly a tree in the back streets; cherries round the castle.
+	if ( regionAt( lat, lon ) === 'osaka' ) return {
+		name: 'Osaka',
+		street: [ [ 'ginkgo', 0.5 ], [ 'zelkova', 0.26 ], [ 'oak', 0.12 ], [ 'cherry', 0.06 ], [ 'olive', 0.06 ] ],
+		park: [ [ 'zelkova', 0.28 ], [ 'oak', 0.26 ], [ 'cherry', 0.22 ], [ 'bonsai', 0.1 ], [ 'ginkgo', 0.08 ], [ 'maple', 0.06 ] ],
+		forest: [ [ 'oak', 0.5 ], [ 'zelkova', 0.24 ], [ 'maple', 0.1 ], [ 'cedar', 0.06 ], [ 'cherry', 0.1 ] ],
+		each: { park: 200, forest: 110 }, forests: [], gap: 11, bare: 0.78, small: 0.66, under: 0.3,
+		avenues: [ { line: [ 34.7008, 135.4985, 34.6650, 135.5012 ], reach: 30, street: [ [ 'ginkgo', 1 ] ] } ],
+		ground: { yard: 0x939279, green: 0x6f984c, dry: 0.14 },
+	};
+	// Kyoto: cherries by its streams, maples and pines in its temples, cedars and oaks on the hills round it.
+	if ( regionAt( lat, lon ) === 'kyoto' ) return {
+		name: 'Kyoto',
+		street: [ [ 'ginkgo', 0.36 ], [ 'zelkova', 0.26 ], [ 'cherry', 0.2 ], [ 'maple', 0.18 ] ],
+		park: [ [ 'maple', 0.26 ], [ 'cherry', 0.2 ], [ 'bonsai', 0.24 ], [ 'oak', 0.14 ], [ 'zelkova', 0.1 ], [ 'cedar', 0.06 ] ],
+		forest: [ [ 'oak', 0.36 ], [ 'cedar', 0.3 ], [ 'maple', 0.2 ], [ 'zelkova', 0.09 ], [ 'cherry', 0.05 ] ],
+		each: { park: 170, forest: 95 }, forests: [], gap: 11, bare: 0.68, small: 0.6, under: 0.35,
+		avenues: [
+			// (The cherries of the Shirakawa and the Kiyamachi canal, and the cherries of the Philosopher's Path.)
+			{ line: [ 35.0056, 135.7722, 35.0062, 135.7760 ], reach: 14, street: [ [ 'cherry', 0.7 ], [ 'zelkova', 0.3 ] ] },
+			{ line: [ 35.0115, 135.7702, 34.9950, 135.7676 ], reach: 14, street: [ [ 'cherry', 0.75 ], [ 'zelkova', 0.25 ] ] },
+			{ line: [ 35.0266, 135.7947, 35.0140, 135.7936 ], reach: 26, street: [ [ 'cherry', 1 ] ] },
+		],
+		ground: { yard: 0x9a9279, green: 0x6d9048, dry: 0.12 },
+	};
 	// Hong Kong: banyans on the old walls and in the parks, camphors and flame trees along the wider roads, hardly a tree in the old streets; thick green hills.
 	if ( regionAt( lat, lon ) === 'hongkong' ) return {
 		name: 'Hong Kong',

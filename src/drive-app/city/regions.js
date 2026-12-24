@@ -347,6 +347,21 @@ export const REGIONS = {
 		paint: { japan_flats: [ '#e8e3d9', '#d9cdb8', '#a9745c', '#dcdad4', '#bfae98', '#928c86', '#f0ede5', '#9c8574', '#e3d6c3', '#c7c4be', '#8a5a48', '#efe9dc' ], tokyo_office: [ '#dedbd5', '#c9cbca', '#bdb4a7', '#ebe8e2', '#93979a', '#ab9f90', '#7d6a5e', '#e2ddd0', '#6e7377', '#d2cfc8' ], house_japan: [ '#ece6da', '#d9cfbd', '#c9c6be', '#b8a892', '#e3dccd', '#a39a8c', '#8a8580', '#f0ede6', '#6f665e' ], '*': [ '#d6d4cf', '#c8c6c1', '#e0ddd6' ] },
 		accents: SIGNS, roof: { house: [ 7, 'hipped', 0.5, [ '#5a6068', '#4d5257', '#6a6d70', '#55606c', '#7a5444', '#66686a' ] ] }, even: 120, lows: 0.2, typical: 7.6, broad: 1.55, pools: 900, signs: true, inTown: true, without: [ 'metal_panel' ], also: [ 'tokyo_trim', 'piers_glass' ], fronts: [ 'japan_flats', 'tokyo_office' ],
 	},
+	// Osaka: Tokyo's streets with more tile and more signs, and older houses. What stands where: scripts/osaka/hoods.mjs.
+	osaka: {
+		offices: [ 'glass_fins', 'concrete_office', 'glass_banded', 'glass_blue', 'tokyo_office' ], towers: [ 'japan_flats', 'japan_flats', 'glass_fins', 'japan_flats' ], mid: [ 'japan_flats', 'tokyo_office', 'japan_flats', 'concrete_office', 'japan_flats' ], low: [ 'japan_flats', 'tokyo_office', 'tokyo_office', 'japan_flats' ],
+		shop: [ 'tokyo_office', 'tokyo_office', 'japan_flats' ], house: [ 'house_japan', 'house_japan', 'house_japan', 'machiya' ], brick: [ 'japan_flats' ], stone: [ 'concrete_office' ], glass: [ 'glass_fins', 'glass_banded', 'glass_blue' ],
+		paint: { japan_flats: [ '#e6dfd2', '#cdb9a0', '#a56a50', '#d9d4ca', '#b59c82', '#8a5f4c', '#efeae0', '#9c7f6a', '#dfcfb8', '#c4bdb2', '#7d4a3a', '#e9e0ce' ], tokyo_office: [ '#dcd8d0', '#c9c4ba', '#b9a893', '#ebe6dc', '#8f8c88', '#a98f78', '#7d6456', '#e0d7c6', '#6e6c6b', '#cfc6b8' ], house_japan: [ '#e6dcc8', '#d3c4aa', '#c4b9a6', '#a8937a', '#dcd2be', '#968a7a', '#857d74', '#ece6d8', '#6a5d52' ], machiya: [ '#ded2ba', '#cfc0a4', '#e8e0ce', '#b9a88c' ], '*': [ '#d6d1c7', '#c8c2b7', '#e0dbd0' ] },
+		accents: SIGNS, roof: { house: [ 8, 'hipped', 0.5, [ '#565b60', '#4a4e52', '#66686a', '#5b6066', '#6e5548', '#505458' ] ] }, gables: { machiya: [ 10, 0.45 ] }, tiles: [ '#4d5155', '#565a5d', '#43474a' ], even: 120, lows: 0.2, typical: 8, broad: 1.5, pools: 900, signs: true, inTown: true, without: [ 'metal_panel' ], also: [ 'tokyo_trim', 'piers_glass' ], fronts: [ 'japan_flats', 'tokyo_office', 'machiya' ],
+	},
+	// Kyoto: nothing over 31 m but its tower and its station, brown and grey by its rules, few signs, and townhouses of dark timber
+	// under grey tiles (machiya) between all of it. What stands where: scripts/kyoto/hoods.mjs.
+	kyoto: {
+		offices: [ 'concrete_office', 'glass_banded', 'tokyo_office' ], towers: [ 'japan_flats', 'concrete_office' ], mid: [ 'japan_flats', 'tokyo_office', 'japan_flats', 'concrete_office' ], low: [ 'japan_flats', 'machiya', 'tokyo_office', 'japan_flats' ],
+		shop: [ 'machiya', 'tokyo_office', 'machiya' ], house: [ 'house_japan', 'machiya', 'house_japan', 'machiya', 'house_japan' ], brick: [ 'japan_flats' ], stone: [ 'concrete_office' ], glass: [ 'glass_banded', 'glass_fins' ],
+		paint: { japan_flats: [ '#d8cfbe', '#b9a58a', '#8f6f58', '#cfc8ba', '#a89378', '#7a6252', '#e2dac9', '#9a8468', '#c4b8a2', '#6e5a4c' ], tokyo_office: [ '#d3cabb', '#b5a58e', '#8a7866', '#c8c0b2', '#9c8e7c', '#6f6258', '#ddd5c6' ], concrete_office: [ '#cfc6b6', '#b8ad9b', '#a4978a', '#d9d1c2' ], house_japan: [ '#e2d6bf', '#cfbf9f', '#c2b08e', '#ddd0b6', '#a8957a', '#8c7a66', '#e8dfcc', '#b5a68c' ], machiya: [ '#e2d4b4', '#d6c49e', '#ece3cf', '#c9b48c', '#dccba8' ], '*': [ '#d2c8b6', '#bfb39e', '#ddd4c3' ] },
+		accents: [ '#4a3a2e', '#5e4a3a', '#3b4a3f', '#6b2f26', '#33383d' ], roof: { house: [ 10, 'gabled', 0.45, [ '#4d5155', '#565a5d', '#43474a', '#5f6366' ] ] }, gables: { machiya: [ 10, 0.45 ] }, tiles: [ '#4d5155', '#565a5d', '#43474a', '#505459' ], even: 120, lows: 0.2, typical: 7, broad: 1.4, pools: 900, inTown: true, without: [ 'metal_panel' ], also: [ 'tokyo_trim' ], fronts: [ 'japan_flats', 'tokyo_office', 'machiya' ],
+	},
 	// Miami, its beaches and its nearest suburbs: hotels of the thirties in ice-cream colours, white towers of balconies along the water,
 	// warehouses covered in murals, small stucco houses under white or clay tiles. What stands where: scripts/miami/hoods.mjs. (`sheet`: whose signs its fronts wear.)
 	miami: {
@@ -600,6 +615,9 @@ const CITIES = [
 	[ 'northwest', [ [ 49.2, - 123.0, 60 ], [ 47.6, - 122.3, 45 ], [ 48.43, - 123.37, 15 ] ] ],
 	// (Tokyo's middle, out to Setagaya, Ikebukuro and the bay.)
 	[ 'tokyo', [ [ 35.685, 139.745, 14 ] ] ],
+	// (Osaka from the Yodo to Sumiyoshi and the bay; Kyoto's basin, from Arashiyama to Fushimi.)
+	[ 'osaka', [ [ 34.675, 135.49, 9.5 ] ] ],
+	[ 'kyoto', [ [ 35.005, 135.745, 8.6 ] ] ],
 	// (Miami and Miami Beach, out to Coral Gables, Key Biscayne and Hialeah.)
 	[ 'miami', [ [ 25.785, - 80.205, 15 ] ] ],
 	// (Mumbai's island, up to Bandra and the airport; Delhi inside its ring roads, and out to Akshardham and the Qutub Minar.)
@@ -696,6 +714,7 @@ const pick = ( list, h ) => list[ h % list.length ];
 // One building's look: { style, colour, house, pitched: [ shape, pitch, colour ] or null, sheen: its glass's name }.
 //   made: what place.js's own rules call it (sheds, works and civic buildings stay as they say);
 //   h: its number; row: the number it shares with the houses it's joined to.
+//   (`halls`: a temple's, whose high ones have roofs too.)
 //   local: what its neighbourhood does otherwise, or its own kind (real-looks.js; `homes`: whether it's a house, where that's known).
 //   record: the city's own word on it (records.js): its style, colour and roof, or what it's used for (`use`).
 export function lookOf( region, { made, kind, subtype, material, top, area, h, row = h, colour = null, joined = false, local = null, seen = null, record = null } ) {
@@ -720,13 +739,13 @@ export function lookOf( region, { made, kind, subtype, material, top, area, h, r
 	if ( made === 'shed' && r.sheds && ( area < 90 || ! r.works ) ) { const style = pick( r.sheds, h >>> 3 ); return { style, colour: pick( r.paint[ style ] ?? r.paint[ '*' ], h >>> 5 ), house: false, pitched: null }; }
 	if ( made === 'shed' && area < 90 ) return { style: made, colour: null, house: false, pitched: null };
 	// (Flats look like flats and offices don't, where it's known which it is. Over a shop there can be either.
-	// Past three floors none is a wooden house drawn out, nor has a house's roof.)
-	const lived = /flats|^house_/, tall = !! used && top > 12, fit = list => { if ( tall && list.some( name => ! /^house_/.test( name ) ) ) list = list.filter( name => ! /^house_/.test( name ) ); if ( ! used || /^shop_/.test( used ) ) return list; const own = list.filter( name => lived.test( name ) === /^(home|flats)$/.test( used ) ); return own.length ? own : ( /^(home|flats)$/.test( used ) ? REGIONS[ region ].mid : r.shop ).filter( name => lived.test( name ) === /^(home|flats)$/.test( used ) ); };
+	// Past three floors none is a wooden house drawn out, nor has a house's roof; a townhouse is never bigger than one.)
+	const lived = /flats|^house_/, timber = /^(house_|machiya)/, tall = ( !! used || japanese( region ) ) && top > 12 && ! r.halls, drawn = japanese( region ) && ! r.halls && ( top > 8.9 || area > 480 ), fit = list => { if ( drawn ) list = list.filter( name => name !== 'machiya' ); if ( tall && list.some( name => ! timber.test( name ) ) ) list = list.filter( name => ! timber.test( name ) ); if ( ! list.length ) list = REGIONS[ region ].mid; if ( ! used || /^shop_/.test( used ) ) return list; const own = list.filter( name => lived.test( name ) === /^(home|flats)$/.test( used ) ); return own.length ? own : ( /^(home|flats)$/.test( used ) ? REGIONS[ region ].mid : r.shop ).filter( name => lived.test( name ) === /^(home|flats)$/.test( used ) ); };
 	if ( house ) { style = likely( r.house, share >>> 3 ); use = 'house'; }
 	// (Among offices and shops it's a station or a depot under one, not a tin shed.)
 	else if ( used === 'works' && r.homes !== false && top < 18 && area > 150 ) style = r.works ? pick( r.works, h >>> 3 ) : 'industrial';
-	else if ( material === 'brick' && top < 60 ) style = likely( r.brick, share >>> 3 );
-	else if ( material === 'stone' && top < 60 ) style = likely( r.stone, share >>> 3 );
+	else if ( material === 'brick' && top < 60 ) style = likely( drawn ? fit( r.brick ) : r.brick, share >>> 3 );
+	else if ( material === 'stone' && top < 60 ) style = likely( drawn ? fit( r.stone ) : r.stone, share >>> 3 );
 	else if ( material === 'glass' ) style = likely( r.glass, h >>> 3 );
 	// (`works`: what a city's garages and warehouses are in its streets, in place of tin sheds.)
 	else if ( ( made === 'industrial' || made === 'shed' && r.sheds ) && r.works ) style = pick( r.works, h >>> 3 );
@@ -742,7 +761,7 @@ export function lookOf( region, { made, kind, subtype, material, top, area, h, r
 	let pitched = null;
 	if ( roof && ! ( tall && ! house ) && ( share >>> 11 ) % 10 < roof[ 0 ] && ! /^(glass|tower|balcony|metal)/.test( style ) ) pitched = [ roof[ 1 ], roof[ 2 ], pick( roof[ 3 ], ( r.ownPaint ? h : share ) >>> 7 ) ];
 	const gable = r.gables?.[ style ];
-	if ( gable && ( house || gable[ 2 ] && use !== 'tall' && area < 340 ) && ( h >>> 11 ) % 10 < gable[ 0 ] ) pitched = [ 'gabled', gable[ 1 ], pick( gable[ 2 ] ? r.roof.house[ 3 ] : ASPHALT, h >>> 7 ) ];
+	if ( gable && ( house || style === 'machiya' || gable[ 2 ] && use !== 'tall' && area < 340 ) && ( h >>> 11 ) % 10 < gable[ 0 ] ) pitched = [ 'gabled', gable[ 1 ], pick( r.tiles ?? ( gable[ 2 ] ? r.roof.house[ 3 ] : ASPHALT ), h >>> 7 ) ];
 	const sheen = ! house && top >= 14 && r.sheen?.[ style ];
 	return { style, colour: seen ?? colour ?? ( paints ? pick( paints, own >>> 5 ) : null ), house, pitched, ...sheen && { sheen: pick( sheen, h >>> 9 ) } };
 
@@ -830,4 +849,6 @@ export const eastern = region => region === 'shanghai' || region === 'beijing' |
 export const indian = region => region === 'india' || region === 'mumbai' || region === 'delhi';
 /** Hong Kong, Singapore, Seoul and Dubai: kerbs, taxis and signs of their own (asia-kit.js, fleet-asia.js, asia-signs.js). */
 export const asian = region => region === 'hongkong' || region === 'singapore' || region === 'seoul' || region === 'dubai';
+/** Tokyo, Osaka and Kyoto: traffic lights on their side, poles and wires, no meters or hot dogs (tokyo-kit.js). */
+export const japanese = region => region === 'tokyo' || region === 'osaka' || region === 'kyoto';
 export const european = region => EUROPE.test( region ?? '' );

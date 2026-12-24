@@ -4,7 +4,8 @@ import { KIT, WELL } from './new-york-kit.js';
 // What stands on Tokyo's streets, made here in code and painted with new-york-paint.js's one material, so that it goes in
 // the same one draw as New York's things do (new-york-kerb.js): concrete poles with their crossarms and transformers
 // (tokyo-plan.js strings the wires), tall cloth banners outside the shops, round orange mirrors at blind corners, the
-// three-sided stop sign, bicycles with baskets, the subway's roofed stairs, and traffic lights that lie on their side.
+// three-sided stop sign, bicycles with baskets, the subway's roofed stairs, traffic lights that lie on their side, and the
+// red gates that stand in rows up Kyoto's Fushimi Inari (kyoto-plan.js).
 // Each stands on y = 0, its middle over the origin, its front to +z. Names no brand; the words are only what such things say.
 
 const CONCRETE = 0xa9a69e, STEEL = 0x8d9396, PALE = 0xd9dcda, DARK = 0x24272a, ORANGE = 0xe2621b, WHITE = 0xf2f2ee, RED = 0xc3221f, BLUE = 0x1f4f9c;
@@ -248,9 +249,26 @@ const hachi = ( far = false ) => made( m => {
 
 } );
 
+// One of the thousand gates of Fushimi Inari: vermilion posts on black feet, close enough to touch from inside, the next one a step on.
+const senbon = ( far = false ) => made( m => {
+
+	const red = 0xd8411c, black = 0x1d1b1a;
+	for ( const s of [ - 1, 1 ] ) {
+
+		m.pipe( [ s * 0.86, 0.34, 0 ], [ s * 0.8, 2.5, 0 ], 0.105, red, far ? 4 : 8, 0.095 );
+		m.pipe( [ s * 0.87, - 0.5, 0 ], [ s * 0.86, 0.34, 0 ], 0.125, black, far ? 4 : 8 );
+
+	}
+
+	m.box( 0, 2.1, 0, 1.9, 0.15, 0.09, red, 'xXyYzZ' );
+	m.box( 0, 2.44, 0, 2.3, 0.15, 0.2, red, 'xXyYzZ' );
+	m.box( 0, 2.59, 0, 2.46, 0.09, 0.27, black, 'xXyYzZ' );
+
+} );
+
 KIT.shingo = shingo;
 const both = ( name, make ) => { KIT[ name ] = () => make( false ); KIT[ `${ name }-far` ] = () => make( true ); };
-for ( const [ name, make ] of Object.entries( { mirror, tomare, chari, chika, hachi } ) ) both( name, make );
+for ( const [ name, make ] of Object.entries( { mirror, tomare, chari, chika, hachi, senbon } ) ) both( name, make );
 both( 'charib', chari2 );
 for ( const k of [ 0, 1, 2 ] ) both( `hei${ k }`, far => hei( k, far ) );
 // (The same with its board in English alone, for Hong Kong, Singapore and Seoul.)

@@ -3399,6 +3399,103 @@ def tokyo_office( col, rng ):
 		C.paint( g[ 'steel' ], 0, W, 3.12, H, 0.11 )
 
 
+def machiya( col, rng ):
+
+	"""A Kyoto townhouse: dark timber lattices from post to post below, earth plaster above with a low window of clay bars
+	(mushiko) or a reed blind hung over a lattice; its way in a sliding door with a short curtain over it. (Its eaves are real, fronts-kyoto.js.)"""
+	c = g[ 'render' ]
+	oak, lath, deep = k( 'mwood', '#4b3527', pattern = 'grain' ), k( 'mlath', '#5a4130' ), k( 'mdark', '#17120e' )
+	glow, reed, cloth = k( 'mglow', '#8d7046', glass = 0.35 ), k( 'mreed', '#b59a62' ), g[ 'aflat' ]
+
+	def bars( x0, x1, z0, z1, step, w, d = 0.0, behind = deep ):
+		C.paint( behind, x0, x1, z0, z1, d - 0.12 )
+		n = max( 1, round( ( x1 - x0 ) / step ) )
+		for i in range( n ):
+			m = x0 + ( x1 - x0 ) * ( i + 0.5 ) / n
+			C.paint( lath, m - w / 2, m + w / 2, z0, z1, d )
+
+	def posts( z1 ):
+		for x in ( 0, W ):
+			C.paint( oak, x - 0.08, x + 0.08, 0, z1, 0.05 )
+
+	if col == 'bay':
+		# The tiles of the little roof over its ground floor, seen from above: round ones up every joint, rows across.
+		grey, round_, under = k( 'mtile', '#5b6064' ), k( 'mtileround', '#6d7276' ), k( 'mtilejoint', '#3f4346' )
+		C.paint( grey, 0, W, 0, H, 0 )
+		for i in range( 5 ):
+			C.paint( under, 0, W, i * H / 5, i * H / 5 + 0.09, - 0.03 )
+		for i in range( 15 ):
+			C.paint( round_, i * 0.24 + 0.07, i * 0.24 + 0.17, 0, H, 0.06 )
+		C.paint( round_, 0, W, 0, 0.14, 0.1 )
+		return
+	if col in ( 'ground', 'entrance', 'garage' ):
+		C.paint( oak, 0, W, 0, H, 0 )
+		C.paint( c, 0, W, 2.72, H, - 0.03 )
+		C.paint( oak, 0, W, 2.5, 2.72, 0.04 )
+		if col == 'ground':
+			# A lattice window that stands out from the wall, boards under it, a bamboo fender leant on the foot of the wall.
+			bars( 0.16, 2.3, 0.78, 2.4, 0.075, 0.034, 0.12, glow )
+			for z in ( 0.78, 1.3, 1.86, 2.4 ):
+				C.paint( oak, 0.12, 2.34, z - 0.035, z + 0.035, 0.14 )
+			C.paint( g[ 'timber' ], 0.12, 2.34, 0.14, 0.74, 0.08 )
+			bars( 2.5, W - 0.14, 0.2, 2.4, 0.13, 0.06, 0.02 )
+			C.paint( oak, 2.42, 2.52, 0, 2.5, 0.06 )
+			C.paint( oak, 2.5, W - 0.1, 1.2, 1.28, 0.03 )
+			for i in range( 22 ):
+				C.paint( reed, 0.14 + i * 0.1, 0.21 + i * 0.1, 0, 0.56, 0.3 )
+			C.paint( lath, 0.1, 2.36, 0.47, 0.52, 0.32 )
+		elif col == 'entrance':
+			C.h[ C.span( 0.75, 2.85, 0, 2.4 ) ] = - 0.4
+			C.paint( deep, 0.75, 2.85, 0, 2.4, - 0.4 )
+			for x0, d in ( ( 0.8, - 0.3 ), ( 1.78, - 0.24 ) ):
+				C.paint( oak, x0, x0 + 1.02, 0.04, 2.1, d )
+				bars( x0 + 0.08, x0 + 0.94, 0.62, 2.0, 0.085, 0.034, d + 0.01, glow )
+				C.paint( oak, x0 + 0.06, x0 + 0.96, 1.28, 1.34, d + 0.02 )
+			C.paint( oak, 0.7, 2.9, 2.1, 2.2, - 0.02 )
+			for i in range( 4 ):
+				C.paint( cloth, 0.86 + i * 0.48, 1.32 + i * 0.48, 1.56, 2.1, 0.02 )
+			bars( 0.1, 0.66, 0.2, 2.4, 0.1, 0.045, 0.02 )
+			bars( 2.95, W - 0.1, 0.2, 2.4, 0.1, 0.045, 0.02 )
+		else:
+			# A shop or a place to eat: open to the street behind a long curtain, a lit case, a lantern.
+			C.h[ C.span( 0.14, 3.46, 0, 2.45 ) ] = - 0.35
+			C.paint( k( 'mshop', '#d9b06a', glass = 0.3 ), 0.14, 3.46, 0, 2.45, - 0.33 )
+			for x in ( 1.24, 2.34 ):
+				C.paint( oak, x - 0.045, x + 0.045, 0, 2.45, - 0.1 )
+			C.paint( oak, 0.14, 1.2, 0, 0.8, - 0.12 )
+			C.paint( reed, 0.2, 1.14, 0.8, 0.86, - 0.05 )
+			for z in ( 1.15, 1.5 ):
+				C.paint( oak, 0.18, 1.18, z, z + 0.04, - 0.2 )
+			bars( 2.4, 3.42, 0.5, 2.3, 0.1, 0.04, - 0.15, k( 'mshop', '#d9b06a', glass = 0.3 ) )
+			C.paint( oak, 2.38, 3.44, 0, 0.5, - 0.12 )
+			for i in range( 6 ):
+				C.paint( cloth, 0.2 + i * 0.54, 0.72 + i * 0.54, 1.62, 2.42, 0.04 )
+			C.paint( oak, 0.1, 3.5, 2.4, 2.46, 0.06 )
+		C.paint( g[ 'plinth' ], 0, W, 0, 0.13, 0.1 )
+		posts( 2.72 )
+		return
+	C.paint( c, 0, W, 0, H, 0 )
+	C.paint( oak, 0, W, 0, 0.16, 0.05 )
+	if col == 'upper':
+		C.paint( c, 0.55, 3.05, 0.78, 1.92, 0.03 )
+		C.h[ C.span( 0.66, 2.94, 0.88, 1.82 ) ] = - 0.1
+		C.paint( deep, 0.66, 2.94, 0.88, 1.82, - 0.1 )
+		for i in range( 15 ):
+			m = 0.74 + i * 0.151
+			C.paint( c, m - 0.042, m + 0.042, 0.88, 1.82, 0.02 )
+	else:
+		bars( 0.3, 3.3, 0.6, 2.2, 0.1, 0.04, 0.03, glow )
+		for z in ( 0.6, 2.2 ):
+			C.paint( oak, 0.22, 3.38, z - 0.05, z + 0.05, 0.08 )
+		for x0, foot in ( ( 0.36, 1.02 ), ( 1.36, 1.3 ), ( 2.36, 0.94 ) ):
+			C.paint( reed, x0, x0 + 0.9, foot, 2.18, 0.14 )
+			for i in range( int( ( 2.18 - foot ) / 0.045 ) ):
+				C.paint( k( 'mreedline', '#8f7747' ), x0, x0 + 0.9, foot + i * 0.045, foot + i * 0.045 + 0.012, 0.135 )
+	C.paint( oak, 0, W, 2.86, 3.0, 0.06 )
+	for x in ( 0, W ):
+		C.paint( oak, x - 0.07, x + 0.07, 0, H, 0.045 )
+
+
 def tokyo_trim( col, rng ):
 
 	"""Not a wall: what Tokyo's street fronts are dressed with (fronts-tokyo.js). A small shop with its board, the sliding
@@ -5359,7 +5456,7 @@ NEW = {
 	'mies': mies, 'piers_glass': piers_glass, 'ribbon': ribbon, 'white_brick': white_brick, 'granite': granite, 'brownstone': brownstone,
 	'cast_iron': cast_iron, 'prewar': prewar, 'gothic': gothic, 'eggcrate': eggcrate, 'rockefeller': rockefeller, 'theatre': theatre,
 	'victorian': victorian, 'edwardian': edwardian, 'marina': marina, 'sf_flats': sf_flats, 'sf_trim': sf_trim, 'paris_trim': paris_trim,
-	'point_tower': point_tower, 'balcony_bands': balcony_bands, 'tokyo_office': tokyo_office, 'tokyo_trim': tokyo_trim,
+	'point_tower': point_tower, 'balcony_bands': balcony_bands, 'tokyo_office': tokyo_office, 'tokyo_trim': tokyo_trim, 'machiya': machiya,
 	'south_beach': south_beach, 'miami_condo': miami_condo, 'miami_trim': miami_trim,
 	'ldn_stucco': ldn_stucco, 'portland': portland, 'ldn_mansion': ldn_mansion, 'ldn_trim': ldn_trim,
 	'ldn_brick': ldn_brick, 'ldn_villa': ldn_villa,
@@ -5382,8 +5479,9 @@ for style in ( 'haussmann', 'shuttered', 'ornate', 'terrace', 'georgian', 'tenem
 # (A brownstone's is its ground floor with the door at the sidewalk, not a balcony.)
 for style in ( 'haussmann', 'shuttered', 'ornate', 'georgian', 'tenement', 'deco', 'brownstone' ):
 	COLUMNS[ style ].append( 'noble' )
-for style in ( 'house_brick', 'house_siding', 'house_stucco' ):
+for style in ( 'house_brick', 'house_siding', 'house_stucco', 'machiya' ):
 	COLUMNS[ style ].append( 'garage' )
+COLUMNS[ 'machiya' ].append( 'bay' )
 for style in ( 'victorian', 'edwardian', 'marina' ):
 	COLUMNS[ style ] += [ 'garage', 'bay' ]
 COLUMNS[ 'sf_flats' ] += [ 'top', 'bay' ]
