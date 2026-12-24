@@ -375,8 +375,8 @@ export const KEYS = [
 	] ],
 	[ 'Submarine', [
 		[ '{P}', '{Dive}', '{D-pad up}', 'dive, from the boat (in Vancouver\'s harbour), and back up' ],
-		[ '{Space}', '{RISE}', '{A}', 'rise' ],
-		[ '{Shift}', '{DIVE}', '{B}', 'go down' ],
+		[ '{Space}', '{UP}', '{A}', 'rise' ],
+		[ '{Shift}', '{DOWN}', '{B}', 'go down' ],
 		[ '{W} {S}', '{GAS} {BRAKE}', '{RT} {LT}', 'ahead, astern' ],
 		[ '{A} {D}', '{Round stick}', '{Left stick}', 'steer' ],
 	] ],

@@ -48,7 +48,14 @@ before( async () => {
 	} );
 	await page.goto( `${ BASE }/city/?trees=0&loan=0` );
 	await page.waitForFunction( () => ! document.getElementById( 'menu' ).hidden, null, { timeout: 400000 } );
-	await page.evaluate( () => document.getElementById( 'go' ).click() );
+	// (From the starting place out on the water.)
+	await page.evaluate( () => {
+
+		const start = document.getElementById( 'start' );
+		start.value = [ ...start.options ].find( option => /submarine/.test( option.textContent ) ).value;
+		document.getElementById( 'go' ).click();
+
+	} );
 	await page.waitForFunction( () => window.cityDrive.driver.active && window.cityDrive.city.harbour?.boat(), null, { timeout: 120000 } );
 	await page.evaluate( () => localStorage.removeItem( 'city-dive-vancouver' ) );
 
@@ -77,12 +84,11 @@ const state = () => page.evaluate( () => {
 	return { on: s.on, under: s.under, y: s.sub?.y, east: driver.east, north: driver.north, speed: driver.speed, grounded: driver.grounded, machine: !! driver.machine, ride: driver.entry.pivot.visible, fog: scene.fog.far, sea: city.sea.visible, far: window.cityDrive.camera.far, found: s.sea?.found.slice(), panel: document.querySelector( '.dive-panel' )?.innerText, points: driver.score };
 
 } );
-const put = at => page.evaluate( ( [ east, north, heading ] ) => Object.assign( window.cityDrive.driver, { east, north, heading, course: heading, view: heading, y: 0.05, vy: 0, air: null, speed: 0, grounded: true } ), at );
 const waitFor = ( fn, arg ) => page.waitForFunction( fn, arg, { timeout: 180000 } );
 
 test( 'on the harbour the boat dives, down through the surface', async () => {
 
-	await put( [ - 2880, 1290, 300 ] );
+	await waitFor( () => window.cityDrive.driver.entry.pivot.children[ 1 ]?.visible );
 	await waitFor( () => window.cityDrive.submarine.sea && ! document.getElementById( 'dive' ).hidden );
 	await pass( 0.3 );
 	await shot( '0-boat' );

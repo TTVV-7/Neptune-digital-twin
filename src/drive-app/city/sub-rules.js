@@ -92,7 +92,7 @@ export function moveSub( sub, input, sea, dt ) {
 // broke up in 1892); the rest is made up, and says so by its name.
 export const DIVES = {
 	vancouver: {
-		start: { at: [ - 2880, 1290 ], heading: 300 },
+		start: { name: 'The harbour (dive in a submarine)', at: [ - 2880, 1290 ], heading: 300 },
 		finds: [
 			{ id: 'beaver', what: 'beaver', name: 'Steamer Beaver', about: 'She really sank here, off Prospect Point, in 1892', at: [ - 3105, 1375 ], heading: 62, near: 24 },
 			{ id: 'kelp', what: 'kelp', name: 'Kelp forest', about: 'Giant bull kelp, off Siwash Rock', at: [ - 4345, 800 ], heading: 0, near: 24 },

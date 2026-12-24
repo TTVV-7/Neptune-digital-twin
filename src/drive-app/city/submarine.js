@@ -29,12 +29,19 @@ const STYLE = `
 #dive svg { width: 24px; height: 24px; fill: none; stroke: currentColor; stroke-width: 1.8; stroke-linecap: round; stroke-linejoin: round; }
 #dive kbd { padding: 3px 7px; border-radius: 6px; background: rgba( 255, 255, 255, 0.18 ); font: inherit; font-size: 12px; }
 body.touch #dive kbd { display: none; }
+body.touch #dive { right: calc( 12px + env( safe-area-inset-right ) ); bottom: calc( 204px + env( safe-area-inset-bottom ) ); }
+@media ( orientation: portrait ) {
+	body.touch #dive { right: auto; left: calc( 20px + env( safe-area-inset-left ) ); bottom: calc( 170px + env( safe-area-inset-bottom ) ); }
+	/* (Up over down.) */
+	body.touch.diving #hud .dhud-touch .drift { translate: 0 -68px; }
+	body.touch.diving #hud .dhud-touch .booster { translate: 0 88px; }
+}
 body.diving #dive svg { transform: scaleY( -1 ); }
 body.diving #hud .dhud-touch .plane { display: none; }
 .dive-panel { display: grid; grid-template-columns: auto auto; column-gap: 18px; row-gap: 5px; align-items: center; color: #e9fffd; font: 600 13px/1.1 system-ui, sans-serif; }
 .dive-panel b { font-size: 34px; font-weight: 800; font-variant-numeric: tabular-nums; }
 .dive-panel small { opacity: 0.75; font-size: 12px; font-weight: 600; }
-.dive-panel .ping { display: flex; align-items: center; gap: 8px; min-width: 92px; font-variant-numeric: tabular-nums; }
+.dive-panel .ping { white-space: nowrap; display: flex; align-items: center; gap: 8px; min-width: 92px; font-variant-numeric: tabular-nums; }
 .dive-panel .ping i { flex: none; width: 34px; height: 34px; border-radius: 50%; border: 1.5px solid rgba( 126, 240, 224, 0.7 ); background: radial-gradient( circle, rgba( 60, 220, 200, 0.35 ), rgba( 0, 50, 60, 0.5 ) ); position: relative; }
 .dive-panel .ping i::after { content: ''; position: absolute; left: 50%; top: 50%; width: 0; height: 0; margin: -13px 0 0 -6px; border: 6px solid transparent; border-top: 0; border-bottom: 15px solid #7ef0e0; transform: rotate( var( --turn, 0deg ) ); transform-origin: 50% 13px; }
 .dive-panel .got { grid-column: 1 / -1; }
@@ -183,7 +190,7 @@ export function createSubmarine( { scene, camera, driver, hud, sky, float, city,
 		for ( let i = 0; i < 40; i ++ ) bubbleBy( ( Math.random() - 0.5 ) * 3, - 1.5 - Math.random() * 3, ( Math.random() - 0.5 ) * 6 );
 		board();
 		onDive();
-		hud.flash?.( document.body.classList.contains( 'touch' ) ? 'Submarine! RISE and DIVE to go up and down' : document.body.dataset.input === 'pad' ? 'Submarine! A to rise, B to go down' : 'Submarine! Space to rise · Shift to go down' );
+		hud.flash?.( document.body.classList.contains( 'touch' ) ? 'Submarine! UP and DOWN on the right, GAS to go' : document.body.dataset.input === 'pad' ? 'Submarine! A to rise, B to go down' : 'Submarine! Space to rise · Shift to go down' );
 		return true;
 
 	}
@@ -197,8 +204,8 @@ export function createSubmarine( { scene, camera, driver, hud, sky, float, city,
 		document.body.classList.add( 'diving' );
 		const root = document.getElementById( 'hud' );
 		const word = ( which, text ) => { const b = root.querySelector( `.dhud-touch .${ which }` ); if ( b ) { b.firstChild.textContent = text; b.hidden = false; } };
-		word( 'drift', 'RISE' );
-		word( 'booster', 'DIVE' );
+		word( 'drift', 'UP' );
+		word( 'booster', 'DOWN' );
 		root.querySelector( '.dhud-drift-hold' ).hidden = true;
 		driver.entry.pivot.visible = false;
 		tell();
@@ -341,7 +348,7 @@ export function createSubmarine( { scene, camera, driver, hud, sky, float, city,
 
 		} else {
 
-			const far = 11 * ( driver.chaseZoom ?? 1 ) * ( driver.lens ?? 1 ), swing = 0.36 - nod - sub.pitch * 0.45;
+			const far = ( camera.aspect < 0.8 ? 17 : 11 ) * ( driver.chaseZoom ?? 1 ) * ( driver.lens ?? 1 ), swing = 0.36 - nod - sub.pitch * 0.45;
 			eye.copy( body.position ).addScaledVector( ahead, - far * Math.cos( swing ) );
 			eye.y += 0.8 + far * Math.sin( swing );
 			const floor = sea.bed.floor( - eye.x, eye.z ) + 0.7;

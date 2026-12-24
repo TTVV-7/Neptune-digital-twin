@@ -10,6 +10,7 @@ import { createSteerStick } from './steer-stick.js';
 import { drivesOn } from './driving-side.js';
 import { createAfloat } from './afloat.js';
 import { createSubmarine } from './submarine.js';
+import { DIVES } from './sub-rules.js';
 import { backOnStreet, streetLines, streetWay } from './road-help.js';
 import { createMainGame } from './main-game.js';
 import { createGamepad } from './gamepad.js';
@@ -1637,6 +1638,8 @@ async function openCity( id, { hold = false } = {} ) {
 
 		}
 
+		// (On the water, where there's something under it.)
+		if ( DIVES[ data.id ] && ! data.starts.includes( DIVES[ data.id ].start ) ) data.starts = [ ...data.starts, DIVES[ data.id ].start ];
 		fill( $( 'start' ), data.starts.map( ( s, i ) => [ i, s.name ] ) );
 		$( 'blurb' ).textContent = spec.blurb;
 		showCredit( city.credit = data.credit.replace( '(c)', '©' ).replace( ' | ', ' · ' ) + ( city.farCredit ? ' · Mountains: Copernicus DEM, © DLR e.V. 2010-14, © Airbus DS 2014-18, EU/ESA' : '' ) + ( city.treeCredit && data.id === 'vancouver' ? ' · Street trees: City of Vancouver, Open Government Licence – Vancouver' : '' ) + ( data.woods && data.id !== 'place' ? TREES_CREDIT[ data.region ] ?? '' : '' ) + ( data.moreCredit ?? '' ) + ( data.origin && pipesUnder( ...data.origin ) ? ` · ${ PIPES_CREDIT }` : '' ) + ( city.modelCredit ?? '' ) + ( wonder ? ' · Ground colours: contains modified Copernicus Sentinel data 2025-2026' : '' ) );
