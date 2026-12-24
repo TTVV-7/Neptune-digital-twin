@@ -36,6 +36,10 @@ export const READY_SPOTS = [
 	{ id: 'yosemite', lat: 37.74668, lon: - 119.58954 },
 	{ id: 'giza', lat: 29.9753, lon: 31.1388 },
 	{ id: 'machu-picchu', lat: - 13.16534, lon: - 72.54465 },
+	{ id: 'stelvio', lat: 46.533509, lon: 10.481822 },
+	{ id: 'big-sur', lat: 36.369475, lon: - 121.90188 },
+	{ id: 'nordschleife', lat: 50.339892, lon: 6.955393 },
+	{ id: 'spa', lat: 50.4436, lon: 5.96558 },
 	// (The galaxy view's Vancouver card: city-cards.js.)
 	{ id: 'vancouver', lat: 49.2827, lon: - 123.1207 },
 ];

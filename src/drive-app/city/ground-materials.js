@@ -639,3 +639,137 @@ export const paintMaterial = colour => dressed( `paint-${ colour }`, { polygonOf
 		${ WET }`,
 } );
 
+
+// A famous road or race track (drive-build.js), in a wonder's country: all of it in one material, so that it's drawn whole.
+// way: m across from the middle (+ to the left), m along, the half width (m); what: which part of it (0 asphalt, 1 shoulder,
+// 2 kerb, 3 concrete slabs), how hard it's braked on (0 to 1), where across it's driven (0 right to 1 left), and its paint.
+export const driveMaterial = kind => dressed( `drive-${ kind }`, {}, {
+	uniforms: wonderUniforms,
+	after: wonderLit,
+	attributes: 'attribute vec3 way;\nattribute vec4 what;\nvarying highp vec3 vWay;\nvarying vec4 vWhat;', vertex: 'vWay = way;\nvWhat = what;',
+	pars: `varying highp vec3 vWay;
+varying vec4 vWhat;
+vec2 wonderSees;
+${ WONDER }`,
+	colour: /* glsl */`
+		wonderSees = wonderLight( wonderSpot( at ) );
+		vec4 tile = G_TILE( at, 1.1, 0.0 );
+		float across = vWay.x, along = vWay.y, wide = vWay.z, part = floor( vWhat.x * 255.0 + 0.5 );
+		vec3 c;
+		if ( part > 1.5 && part < 2.5 ) {
+			// A kerb: red and white by turns, tyre-black down the side nearest the track.
+			float turns = fract( along / 2.4 ), edge = clamp( ( abs( turns - 0.5 ) - 0.25 ) * 2.4 / max( fwidth( along ), 0.004 ) + 0.5, 0.0, 1.0 );
+			edge = mix( edge, 0.5, smoothstep( 0.8, 2.4, fwidth( along ) ) );
+			c = mix( vec3( 0.62, 0.62, 0.60 ), vec3( 0.42, 0.028, 0.022 ), edge ) * ( 0.7 + 0.6 * tile.r );
+			c = mix( c, vec3( 0.05 ), 0.5 * gNoise( vec2( along * 0.13, across * 3.0 ) ) );
+			bump = ( tile.gb - 0.5 ) * 0.6;
+		} else if ( part > 0.5 && part < 1.5 ) {
+			// The shoulder: grit, and earth and grass creeping in over it.
+			vec4 grit = G_TILE( at, 1.15, 5.0 );
+			c = gLit( mix( vec3( 0.16, 0.145, 0.118 ), vec3( 0.105, 0.115, 0.06 ), smoothstep( 0.35, 0.7, gNoise( at * 0.7 ) ) ), grit, 0.9, 0.2 );
+			bump = grit.gb - 0.5;
+		} else if ( part > 3.5 ) {
+			// A gravel trap, raked, with the ruts of whoever found it.
+			vec4 grit = G_TILE( at, 0.8, 5.0 );
+			c = gLit( vec3( 0.36, 0.325, 0.265 ) * ( 0.85 + 0.25 * gNoise( at * 0.4 ) ), grit, 1.0, 0.2 );
+			c *= 1.0 - 0.12 * ( 1.0 - smoothstep( 0.02, 0.2, px ) ) * smoothstep( 0.3, 0.7, gNoise( vec2( across * 4.0, along * 0.3 ) ) );
+			c = mix( c, vec3( 0.10, 0.12, 0.05 ) * ( 0.6 + 0.8 * grit.r ), smoothstep( 0.62, 0.75, gNoise( at * 0.23 + 5.0 ) ) );
+			bump = ( grit.gb - 0.5 ) * 1.3;
+		} else {
+			float reach = gNoise( vec2( along * 0.011, 3.0 ) ), age = clamp( ${ kind === 'race' ? '0.10 + 0.5' : kind === 'pass' ? '0.45 + 0.55' : '0.35 + 0.5' } * reach, 0.0, 1.0 );
+			c = mix( vec3( 0.050, 0.052, 0.056 ), vec3( 0.150, 0.147, 0.140 ), age );
+			float grain = tile.r * 2.0 - 1.0;
+			#ifndef GROUND_SMALL
+				vec4 broad = G_TILE( mat2( 0.8, 0.6, -0.6, 0.8 ) * at, 8.3, 0.0 );
+				grain += ( broad.r * 2.0 - 1.0 ) * 0.4;
+			#endif
+			c *= max( 0.1, 1.0 + grain * mix( 0.6, 1.0, age ) );
+			c *= 0.86 + 0.28 * gNoise( at * 0.31 + 11.0 );
+			bump = tile.gb - 0.5;
+			if ( part > 2.5 ) {
+				// Concrete slabs, stained, with their joints.
+				vec4 slab = G_TILE( at, 2.3, 1.0 );
+				c = vec3( 0.30, 0.29, 0.265 ) * ( 0.45 + 1.1 * slab.r ) * ( 0.8 + 0.4 * gNoise( at * 0.6 ) );
+				c *= 1.0 - 0.7 * gBand( ( fract( along / 5.0 ) - 0.5 ) * 5.0, 0.03, px );
+				bump = slab.gb - 0.5;
+			}
+			// Resurfaced a lane at a time, with the joint the paver left down the middle.
+			float laid = floor( along / 173.0 ), half_ = gHash( vec2( laid, step( 0.0, across ) ) );
+			c *= 0.90 + 0.20 * half_;
+			c *= 1.0 - 0.35 * gBand( across - 0.12 * ( gNoise( vec2( along * 0.02, 1.0 ) ) - 0.5 ), 0.014, px );
+			${ kind === 'race' ? /* glsl */`
+			// Where they drive: rubber laid down in a band that swings from side to side, blackest where they brake and lean; clean marbles off it.
+			float line = ( vWhat.z * 2.0 - 1.0 ) * ( wide - 1.5 ), off = across - line;
+			float band = exp( - off * off / 3.4 ), streaks = 0.55 + 0.9 * gNoise( vec2( across * 5.0, along * 0.035 ) );
+			float rubber = band * ( 0.34 + 0.62 * vWhat.y ) * streaks;
+			c *= 1.0 - 0.62 * clamp( rubber, 0.0, 1.0 );
+			shine = 1.0 - 0.22 * clamp( rubber, 0.0, 1.0 );
+			float skid = step( 0.72, gHash( vec2( floor( along / 47.0 ), 5.0 ) ) ) * vWhat.y;
+			float from = fract( along / 47.0 ) * 47.0, slew = off + 0.7 * sin( from * 0.06 + laid );
+			c *= 1.0 - 0.55 * skid * ( gBand( slew - 0.75, 0.11, px ) + gBand( slew + 0.75, 0.11, px ) ) * smoothstep( 3.0, 9.0, from ) * smoothstep( 34.0, 24.0, from );
+			` : /* glsl */`
+			// Wheel paths polished by the traffic, and the oil dripped between them.
+			float lane = wide - 0.5, inLane = abs( across ) - lane * 0.5;
+			float wheel = 1.0 - smoothstep( 0.12, 0.5, abs( abs( inLane ) - 0.78 ) ), oil = ( 1.0 - smoothstep( 0.05, 0.6, abs( inLane ) ) ) * ( 0.4 + 0.6 * gNoise( vec2( along * 0.2, across ) ) );
+			c *= 1.0 + 0.05 * wheel - 0.14 * oil;
+			shine = 1.0 - 0.05 * wheel - 0.1 * oil;
+			` }
+			// Repairs, squared off and sealed round; and tarred cracks, more of them where it's old.
+			float cell = floor( along / 19.0 ), side = step( 0.0, across ), pick = gHash( vec2( cell, side + 9.0 ) );
+			if ( pick > ${ kind === 'race' ? '0.86' : '0.72' } ) {
+				float run = fract( along / 19.0 ) * 19.0, a0 = 2.0 + 6.0 * gHash( vec2( cell, 2.0 ) ), a1 = a0 + 2.0 + 7.0 * gHash( vec2( cell, 4.0 ) ), out_ = max( max( a0 - run, run - a1 ), max( 0.15 - abs( across ), abs( across ) - wide * ( 0.55 + 0.35 * gHash( vec2( cell, 6.0 ) ) ) ) );
+				c *= mix( 1.0, pick > 0.93 ? 1.16 : 0.72, clamp( 0.5 - out_ / max( px, 0.01 ), 0.0, 1.0 ) );
+				c *= 1.0 - 0.5 * gBand( out_ + 0.03 * tile.r, 0.03, px );
+			}
+			#ifndef GROUND_SMALL
+				float worn = smoothstep( 0.5, 0.7, gNoise( at * 0.12 + 31.0 ) ) * age;
+				if ( worn > 0.01 ) c *= 1.0 - 0.75 * worn * gBand( gLine( at * 0.5 + gNoise( at * 2.1 ) * 0.25 ) / 0.5, 0.006 + 0.014 * gNoise( at * 1.7 ), px );
+			#endif
+			c = mix( c, vec3( 0.17, 0.155, 0.13 ) * ( 0.7 + 0.6 * tile.r ), 0.55 * smoothstep( wide - 0.45, wide, abs( across ) ) * smoothstep( 0.3, 0.7, gNoise( at * 0.55 ) ) );
+			// The paint.
+			float edgeLine = gBand( wide - ${ kind === 'race' ? '0.16' : '0.32' } - abs( across ), ${ kind === 'race' ? '0.075' : '0.06' }, px ), flaked = smoothstep( 0.66, 0.5, gNoise( at * 1.3 ) * 0.45 + gNoise( at * 0.09 ) * 0.35 + ( 1.0 - tile.r ) * 0.2 );
+			${ kind === 'race' ? /* glsl */`
+			vec3 white = vec3( 0.60, 0.60, 0.575 ) * ( 0.6 + 0.8 * tile.r );
+			c = mix( c, white, edgeLine * ( 0.45 + 0.5 * flaked ) * step( part, 2.5 ) );
+			// (The start: a line, and the chequers.)
+			if ( vWhat.w > 0.5 ) { vec2 check = floor( vec2( across, along ) / 0.6 ); c = mix( white, vec3( 0.03 ), mod( check.x + check.y, 2.0 ) ); }
+			` : kind === 'pass' ? /* glsl */`
+			vec3 white = vec3( 0.58, 0.58, 0.555 ) * ( 0.6 + 0.8 * tile.r );
+			float dash = clamp( ( 1.5 - abs( fract( along / 7.5 ) * 7.5 - 3.75 ) ) / max( fwidth( along ), 0.01 ) + 0.5, 0.0, 1.0 );
+			c = mix( c, white, max( edgeLine * 0.8, gBand( across, 0.055, px ) * dash ) * ( 0.25 + 0.7 * flaked ) );
+			` : /* glsl */`
+			vec3 white = vec3( 0.60, 0.60, 0.575 ) * ( 0.6 + 0.8 * tile.r ), yellow = vec3( 0.58, 0.34, 0.03 ) * ( 0.6 + 0.8 * tile.r );
+			c = mix( c, white, edgeLine * ( 0.4 + 0.6 * flaked ) );
+			c = mix( c, yellow, max( gBand( across - 0.13, 0.055, px ), gBand( across + 0.13, 0.055, px ) ) * ( 0.5 + 0.5 * flaked ) );
+			` }
+		}
+		diffuseColor.rgb *= max( c, vec3( 0.012 ) );
+		${ WET }`,
+} );
+
+// What stands along it, in the same light: walls of stone (stone: m along, m up), rails, posts, concrete.
+export const besideMaterial = ( what, options = {} ) => dressed( `beside-${ what }`, options, {
+	uniforms: wonderUniforms,
+	after: wonderLit,
+	attributes: 'varying vec2 vStone;', vertex: 'vStone = uv;',
+	pars: `varying vec2 vStone;
+vec2 wonderSees;
+${ WONDER }`,
+	colour: /* glsl */`
+		wonderSees = wonderLight( wonderSpot( at ) );
+		${ what === 'stone' ? /* glsl */`
+		// Squared stones in courses, each its own shade, with the mortar between.
+		highp vec2 laid = vec2( vStone.x, vStone.y ) / vec2( 0.62, 0.27 );
+		float row = floor( laid.y );
+		laid.x += 0.5 * mod( row, 2.0 ) + 0.35 * gHash( vec2( row, 3.0 ) ) + 0.12 * gNoise( vStone * 3.0 );
+		vec2 in_ = fract( laid ), joint = min( in_, 1.0 - in_ ) * vec2( 0.62, 0.27 );
+		float size = length( fwidth( vStone ) ), own = gHash( floor( laid ) ), gap = mix( 1.0 - smoothstep( 0.012, 0.012 + 0.02 + size, min( joint.x, joint.y ) ), 0.12, smoothstep( 0.05, 0.25, size ) );
+		vec3 c = mix( vec3( 0.20, 0.19, 0.175 ), vec3( 0.36, 0.345, 0.32 ), mix( own, 0.5, smoothstep( 0.2, 0.6, size ) ) );
+		c *= 0.72 + 0.5 * gNoise( vStone * 9.0 ) * ( 1.0 - smoothstep( 0.05, 0.2, size ) ) + 0.12 * gNoise( vStone * 0.4 );
+		c = mix( c, vec3( 0.115, 0.11, 0.10 ), gap );
+		c = mix( c, vec3( 0.10, 0.115, 0.07 ), 0.4 * smoothstep( 0.55, 0.8, gNoise( vStone * 1.1 + 7.0 ) ) );
+		diffuseColor.rgb *= c;
+		` : what === 'concrete' ? /* glsl */`
+		diffuseColor.rgb *= 0.82 + 0.22 * gNoise( vStone * vec2( 0.7, 0.35 ) ) + 0.12 * gNoise( vStone * 5.0 ) - 0.16 * smoothstep( 0.5, 0.8, gNoise( vec2( vStone.x * 2.3, vStone.y * 0.2 ) ) );
+		` : '' }`,
+} );
