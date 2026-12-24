@@ -37,13 +37,13 @@ export function viaduct( v, { at, half } ) {
 
 	};
 	// Across its way, facing along it.
-	const across = ( d, out, top, wide = FACE ) => {
+	const across = ( d, out, top, from = - FACE, to = FACE, foot = Math.min( ground( d, - FACE ), ground( d, FACE ) ) - 0.5 ) => {
 
-		const foot = Math.min( ground( d, - wide ), ground( d, wide ) ) - 0.5, rows = Math.max( 1, Math.round( ( top - foot ) / 0.72 ) );
-		for ( let i = 0; i < 9; i ++ ) for ( let k = 0; k < rows; k ++ ) {
+		const n = Math.max( 1, Math.round( ( to - from ) / 1.56 ) ), rows = Math.max( 1, Math.round( ( top - foot ) / 0.72 ) );
+		for ( let i = 0; i <= n; i ++ ) for ( let k = 0; k < rows; k ++ ) {
 
 			// (Its joints step over those of the course below.)
-			const cut = j => Math.max( - wide, Math.min( wide, - wide + 2 * wide * ( j - k % 2 / 2 ) / 8 ) ), s0 = cut( i ), s1 = cut( i + 1 ), y0 = foot + ( top - foot ) * k / rows, y1 = foot + ( top - foot ) * ( k + 1 ) / rows;
+			const cut = j => Math.max( from, Math.min( to, from + ( to - from ) * ( j - k % 2 / 2 ) / n ) ), s0 = cut( i ), s1 = cut( i + 1 ), y0 = foot + ( top - foot ) * k / rows, y1 = foot + ( top - foot ) * ( k + 1 ) / rows;
 			p.quad( [ d, y0, s0 ], [ d, y0, s1 ], [ d, y1, s1 ], [ d, y1, s0 ], [ out, 0, 0 ], GRANITE[ ( i * 7 + k * 5 + ( i + k ) % 3 ) % 4 ] );
 
 		}
@@ -74,8 +74,30 @@ export function viaduct( v, { at, half } ) {
 
 		if ( ! here( ( a + b ) / 2 ) ) continue;
 		for ( const e of [ - 1, 1 ] ) masonry( a, b, e * FACE, e, d => road( d ) - 0.2 );
-		if ( i ) across( a, - 1, road( a ) - 0.2 );
-		across( b, 1, road( b ) - 0.2 );
+		// (The last stands before the terminal's doors, and it's open in the middle: the way in from the street.)
+		const { through } = v;
+		if ( through && i === solid.length - 1 ) {
+
+			// (High enough for the camera behind a car as well.)
+			const over = Math.min( Math.max( ground( a, 0 ), ground( b, 0 ) ) + 6.4, Math.min( road( a ), road( b ) ) - 0.8 );
+			for ( const [ d, out ] of [ [ a, - 1 ], [ b, 1 ] ] ) {
+
+				across( d, out, road( d ) - 0.2, - FACE, through[ 0 ] );
+				across( d, out, road( d ) - 0.2, through[ 1 ], FACE );
+				across( d, out, road( d ) - 0.2, through[ 0 ], through[ 1 ], over );
+
+			}
+
+			through.forEach( ( s, i ) => masonry( a, b, s, i ? - 1 : 1, () => over ) );
+			p.quad( [ a, over, through[ 0 ] ], [ b, over, through[ 0 ] ], [ b, over, through[ 1 ] ], [ a, over, through[ 1 ] ], [ 0, - 1, 0 ], CAP );
+
+		} else {
+
+			if ( i ) across( a, - 1, road( a ) - 0.2 );
+			across( b, 1, road( b ) - 0.2 );
+
+		}
+
 		if ( ! i ) continue;
 		// Each pier's face stands out as a pillar, up past the road to a lamp.
 		const m = i === solid.length - 1 ? a + 1.6 : ( a + b ) / 2, r = Math.min( 1.3, ( b - a ) / 2 - 0.2 );

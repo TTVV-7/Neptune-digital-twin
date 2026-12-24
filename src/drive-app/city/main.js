@@ -107,6 +107,7 @@ import { countedHere } from '../visit-counted.js';
 import { buildWires, planWires } from './wires.js';
 import { buildLandmarks, loadLandmarks } from './landmarks.js';
 import { turnThings } from './turning.js';
+import { halls, hallsLight, updateHalls } from './halls.js';
 import { AIRPORTS, CITIES } from './cities.js';
 import { lookOf, placeLook } from './looks.js';
 import { aloft, closing, hazeSun, heightHaze } from './haze.js';
@@ -485,7 +486,7 @@ const game = createMainGame( {
 	renderer, scene, camera, canvas: renderer.domElement, driver, hud, walker, grounds, showMenu, resumeDrive: () => resume(),
 	ride: () => state,
 	onPad: () => you.pad(),
-	echo: () => below.state.share,
+	echo: () => Math.max( below.state.share, halls.ride * 0.8 ),
 	hideMenu: () => { $( 'menu' ).hidden = true; },
 	free: () => $( 'bigmap' ).hidden && ! keysCard.open && ! document.querySelector( 'dialog[open]' ),
 	chased: () => ! $( 'wanted' ).hidden,
@@ -731,6 +732,7 @@ function light( dt ) {
 	chase.light( moving, night );
 	moving.end();
 	below.light( { lights, scene, base: weather.base, night: daytime.state.night, glare: undergrounds().flatMap( u => u.under?.glare ?? [] ), ride: driver.active ? driver : null } );
+	hallsLight( { lights, scene, night: daytime.state.night } );
 
 }
 
@@ -2470,6 +2472,7 @@ renderer.setAnimationLoop( time => {
 
 	guard( 'workshop', () => workshop.update( camera, dt ) );
 	guard( 'models', () => models.update( dt ) );
+	guard( 'halls', () => { const call = updateHalls( dt, { scene, camera, ride: driver.active ? driver : null } ); if ( call ) hud.flash?.( call ); } );
 	guard( 'rides', () => turnThings( dt, scene, camera ) );
 	guard( 'below', () => below.update( dt, game.here(), camera, undergrounds(), city?.marks?.children ) );
 	guard( 'game', () => game.update( dt ) );
@@ -2619,7 +2622,7 @@ renderer.setAnimationLoop( time => {
 	guard( 'late tiles', () => city?.lateTiles?.update( camera.position, uncover.range || range ) );
 	guard( 'weather', () => {
 
-		weather.shelter( !! ( below.state.eye?.roofed || below.state.zone?.roofed || submarine.under ) );
+		weather.shelter( !! ( below.state.eye?.roofed || below.state.zone?.roofed || submarine.under || halls.eye > 0.3 ) );
 		weather.update( dt );
 
 	} );

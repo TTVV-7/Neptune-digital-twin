@@ -1,3 +1,4 @@
+import { seaHole } from './sea-hole.js';
 import { Color, DataTexture, DoubleSide, FrontSide, LinearFilter, LinearMipmapLinearFilter, Matrix4, Mesh, MeshLambertMaterial, MeshStandardMaterial, NoColorSpace, RepeatWrapping, RGBAFormat, RGFormat, RingGeometry, ShaderChunk, Uniform, UnsignedByteType, Vector2, Vector3, Vector4 } from 'three';
 import { seaDistance } from './shore.js';
 
@@ -169,13 +170,15 @@ function material( { pond = false, pool = false, flood = null } = {} ) {
 	made.defines = { ...made.defines, ...( TOUCH ? { WATER_PLAIN: 1 } : {} ), ...( pond || pool ? { WATER_POND: 1 } : {} ), ...( pool ? { WATER_POOL: 1 } : {} ), ...( flood ? { WATER_FLOOD: 1 } : {} ) };
 	made.onBeforeCompile = shader => {
 
-		Object.assign( shader.uniforms, shared, { waterMirrored: mirrored }, flood );
+		Object.assign( shader.uniforms, shared, { waterMirrored: mirrored, seaHoleAt: seaHole.at, seaHoleSize: seaHole.size }, flood );
 		shader.vertexShader = 'varying vec3 vWater;\n' + shader.vertexShader.replace( '#include <project_vertex>', '#include <project_vertex>\n\tvWater = ( modelMatrix * vec4( transformed, 1.0 ) ).xyz;' );
 		// (A flood's surface: a picture of its heights, a texel a corner, flood.js.)
 		if ( flood ) shader.vertexShader = 'uniform highp sampler2D floodMap;\nuniform float floodMix;\nuniform int floodSide;\nvarying vec2 vFlood;\n' + shader.vertexShader.replace( '#include <begin_vertex>', '#include <begin_vertex>\n\tvec4 flooded = texelFetch( floodMap, ivec2( gl_VertexID % floodSide, gl_VertexID / floodSide ), 0 );\n\ttransformed.y = mix( flooded.x, flooded.y, floodMix );\n\tvFlood = flooded.zw;' );
 		shader.fragmentShader = shader.fragmentShader
 			.replace( '#include <common>', /* glsl */`#include <common>
 varying vec3 vWater;
+uniform vec4 seaHoleAt;
+uniform vec2 seaHoleSize;
 #ifdef WATER_FLOOD
 varying vec2 vFlood;
 #endif
@@ -189,6 +192,9 @@ uniform float waterMirrored;
 ${ WAVES }` )
 			.replace( '#include <color_fragment>', /* glsl */`
 	vec2 waterP = vWater.xz;
+	#if ! defined( WATER_POND ) && ! defined( WATER_POOL ) && ! defined( WATER_FLOOD )
+	{ vec2 off = waterP - seaHoleAt.xy; if ( abs( dot( off, seaHoleAt.zw ) ) < seaHoleSize.x && abs( off.y * seaHoleAt.z - off.x * seaHoleAt.w ) < seaHoleSize.y ) discard; }
+	#endif
 	vec3 waterLook = normalize( vWater - cameraPosition );
 	vec4 waves = waterWaves( waterP, dFdx( waterP ), dFdy( waterP ) );
 	vec3 waterN = normalize( vec3( - waves.x, 1.0, - waves.y ) );
@@ -283,7 +289,7 @@ ${ WAVES }` )
 
 	};
 
-	made.customProgramCacheKey = () => `city-water4${ TOUCH ? '-plain' : '' }${ pond ? '-pond' : '' }${ pool ? '-pool' : '' }${ flood ? '-flood' : '' }`;
+	made.customProgramCacheKey = () => `city-water5${ TOUCH ? '-plain' : '' }${ pond ? '-pond' : '' }${ pool ? '-pool' : '' }${ flood ? '-flood' : '' }`;
 	return made;
 
 }
