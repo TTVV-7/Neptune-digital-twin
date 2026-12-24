@@ -417,6 +417,14 @@ export const ICON_PLACES = [
 	{ id: 'bridge-of-sighs-oxford', lat: 51.754487, lon: - 1.253780, far: 50, reach: 7, heading: 83, size: [ 5, 12 ], clear: [ - 2.5, - 5, 2.5, 5 ], stand: [ 44, 0 ], open: 8 },
 	{ id: 'kings-chapel', lat: 52.204781, lon: 0.116543, far: 150, reach: 50, heading: 83, size: [ 100, 26 ], clear: [ - 50, - 13, 50, 13 ], stand: [ 60, 92, 20, 0 ], open: 14 },
 	{ id: 'kings-gate', lat: 52.204345, lon: 0.117244, far: 70, reach: 20, heading: 84, size: [ 11, 88 ], clear: [ - 9, - 45, 9, 45 ], also: [ [ 9, - 58, 30, - 18 ] ], stand: [ 37, - 44, 0, 0 ], open: 12 },
+	// Liverpool: the Three Graces, seen from the Pier Head; the Albert Dock (its boxes stand round the water: 116 m, 48 m from here is its middle); the two cathedrals and St George's Hall.
+	{ id: 'royal-liver', lat: 53.405832, lon: - 2.995887, far: 300, reach: 50, heading: 239, size: [ 98, 56 ], clear: [ - 49, - 28, 49, 28 ], flat: true, stand: [ 125, 30, 20, - 6 ], open: 20 },
+	{ id: 'cunard', lat: 53.405185, lon: - 2.995308, far: 170, reach: 46, heading: 241.75, size: [ 93, 57 ], clear: [ - 47, - 29, 47, 29 ], flat: true, stand: [ 112, 38, 20, - 2 ], open: 14 },
+	{ id: 'port-of-liverpool', lat: 53.404391, lon: - 2.994883, far: 240, reach: 40, heading: 243.5, size: [ 65, 80 ], clear: [ - 33, - 40, 33, 40 ], flat: true, stand: [ 120, 20, 10, 0 ], open: 20 },
+	{ id: 'albert-dock', lat: 53.399913, lon: - 2.993852, far: 200, reach: 130, heading: 67.5, size: [ 216, 274 ], clear: [ - 20, - 136, 196, 138 ], summit: 0.1, stand: [ 60, - 140, 40, 60 ], open: 20 },
+	{ id: 'metropolitan-cathedral', lat: 53.404726, lon: - 2.968732, far: 260, reach: 60, heading: 198.25, size: [ 170, 95 ], clear: [ - 108, - 48, 62, 48 ], flat: [ 64, - 18, 128, 22 ], summit: 0.1, stand: [ 196, - 5, 20, 0 ], open: 24 },
+	{ id: 'liverpool-cathedral', lat: 53.397385, lon: - 2.973261, far: 320, reach: 95, heading: 268.25, size: [ 72, 186 ], clear: [ - 37, - 93, 37, 93 ], summit: 0.1, stand: [ 191, 60, 0, 0 ], open: 40 },
+	{ id: 'st-georges-hall', lat: 53.408639, lon: - 2.980171, far: 220, reach: 80, heading: 105.75, size: [ 52, 156 ], clear: [ - 26, - 78, 26, 78 ], flat: true, stand: [ 80, 72, 10, - 20 ], open: 20 },
 	{ id: 'bruges-belfry', lat: 51.207967, lon: 3.225075, far: 320, reach: 45, heading: 324.75, size: [ 87, 44 ], clear: [ - 43, - 21, 43, 21 ], stand: [ 100, 8, 34, 0 ] },
 	// (The Historium beside the court, and its tower.)
 	{ id: 'bruges-court', lat: 51.208928, lon: 3.225257, far: 200, reach: 40, heading: 256.25, size: [ 42, 72 ], clear: [ - 20, - 20, 21, 21 ], also: [ [ - 13, 23, 20, 49 ] ], stand: [ 66, 14, 18, 18 ] },

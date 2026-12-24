@@ -487,6 +487,9 @@ for ( const [ name, like, own ] of [
 	// Oxford and Cambridge: colleges in honey stone, plastered and yellow-brick town houses between them, slate and clay over it all.
 	[ 'oxford', 'britain', { even: 60, lows: 0.2, typical: 10, low: [ 'georgian', 'terrace', 'georgian', 'portland', 'terrace' ], mid: [ 'georgian', 'portland', 'georgian', 'terrace' ], shop: [ 'georgian', 'terrace', 'portland' ], house: [ 'terrace', 'terrace', 'georgian' ], brick: [ 'terrace' ], stone: [ 'georgian', 'portland' ], also: [ 'ldn_trim' ], fronts: [ 'portland' ],
 		paint: { ...REGIONS.britain.paint, georgian: [ '#d8c190', '#cfb684', '#e2cfa4', '#d9c79c', '#efe6d0', '#c9b487' ], portland: [ '#d8c49a', '#cdb88a', '#e0cfa8', '#c9b68e' ], terrace: [ '#c9a878', '#b98a62', '#d9c39a', '#e9dfc8', '#a9694c' ] } } ],
+	// Liverpool: merchants' offices in Portland stone and granite down to the river, Georgian brick up the hill, terraces round them.
+	[ 'liverpool', 'britain', { even: 60, lows: 0.2, bank: 4, typical: 13, low: [ 'georgian', 'terrace', 'georgian', 'brick_red', 'portland' ], mid: [ 'portland', 'georgian', 'brick_red', 'glass_banded', 'portland', 'concrete_office' ], shop: [ 'georgian', 'portland', 'terrace' ], house: [ 'terrace', 'terrace', 'georgian' ], stone: [ 'portland' ], also: [ 'ldn_trim' ], fronts: [ 'portland' ],
+		paint: { ...REGIONS.britain.paint, georgian: [ '#96523f', '#a8654c', '#8a4b3b', '#b07a5e', '#a05a45', '#e6dfcf' ], portland: [ '#cfc6b2', '#bfb39c', '#d8d0bf', '#b3a58c', '#c7bba4' ], terrace: [ '#a85f48', '#96523f', '#b8765a', '#8f4c3c', '#c9a27a' ] } } ],
 	// Dublin: Georgian red brick with bright doors, granite and render by the Liffey.
 	[ 'dublin', 'britain', { bank: 4, even: 60, clearance: 5, low: [ 'georgian', 'georgian', 'georgian', 'terrace', 'georgian', 'brick_brown' ], mid: [ 'georgian', 'glass_banded', 'georgian', 'concrete_office', 'brick_red' ], shop: [ 'georgian', 'georgian', 'terrace' ], also: [ 'ldn_trim' ], typical: 12,
 		paint: { ...REGIONS.britain.paint, georgian: [ '#9a5642', '#a8654c', '#8f5040', '#b07a5e', '#a85f48', '#e6dfcf', '#c9b79a' ], terrace: [ '#a85f48', '#9a5642', '#b8765a', '#e0d3bc', '#c9a27a' ] } } ],
@@ -582,6 +585,7 @@ const CITIES = [
 	[ 'porto', [ [ 41.147, - 8.615, 6 ] ] ],
 	[ 'seville', [ [ 37.385, - 5.99, 7 ] ] ],
 	[ 'valencia', [ [ 39.468, - 0.37, 7 ] ] ],
+	[ 'liverpool', [ [ 53.405, - 2.98, 7 ] ] ],
 	[ 'oxford', [ [ 51.753, - 1.255, 4 ], [ 52.205, 0.12, 4 ] ] ],
 	[ 'pisa', [ [ 43.717, 10.4, 4 ] ] ],
 	[ 'salzburg', [ [ 47.8, 13.045, 6 ] ] ],
@@ -824,7 +828,7 @@ export function pullIn( ring, by ) {
 }
 
 // Europe's own, whose cars and roofs aren't America's (models.js, traffic.js, rooftops.js).
-const EUROPE = /^(paris|france|london|britain|northsea|central|alps|nordic|east|med|rome|aegean|iberia|italy|milan|turkey|riviera|amsterdam|prague|budapest|vienna|berlin|florence|venice|cologne|munich|hamburg|brussels|copenhagen|stockholm|edinburgh|dublin|krakow|warsaw|porto|seville|pisa|naples|dresden|helsinki|oslo|reykjavik|valencia|oxford|salzburg|flanders|dalmatia|cyclades|moscow|petersburg)$/;
+const EUROPE = /^(paris|france|london|britain|northsea|central|alps|nordic|east|med|rome|aegean|iberia|italy|milan|turkey|riviera|amsterdam|prague|budapest|vienna|berlin|florence|venice|cologne|munich|hamburg|brussels|copenhagen|stockholm|edinburgh|dublin|krakow|warsaw|porto|seville|pisa|naples|dresden|helsinki|oslo|reykjavik|valencia|oxford|liverpool|salzburg|flanders|dalmatia|cyclades|moscow|petersburg)$/;
 // Where nobody drives: no traffic, nothing parked, no meters or bollards.
 export const carless = region => !! REGIONS[ region ]?.carless;
 /** One of India's: the country's own look, or one of its cities'. */
