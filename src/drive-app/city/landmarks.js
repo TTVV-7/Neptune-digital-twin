@@ -12,7 +12,8 @@ import {
 } from 'three';
 import { GLTFLoader } from 'three/examples/jsm/loaders/GLTFLoader.js';
 import { MeshoptDecoder } from 'three/examples/jsm/libs/meshopt_decoder.module.js';
-import { buildFair } from './fair.js';
+import { buildCableways } from './cable-cars.js';
+import { buildFair, buildRide } from './fair.js';
 import { dress } from './icon-art.js';
 import { Solid } from './district.js';
 import { goldenGate } from './golden-gate.js';
@@ -36,7 +37,7 @@ export const ICONS = [
 	// Vancouver's (scripts/blender/vancouver.py; five more are in landmarks.glb).
 	'bloedel-conservatory', 'burrard-bridge', 'convention-centre', 'dominion-building', 'marine-building', 'planetarium', 'public-library', 'rogers-arena', 'sun-tower', 'vancouver-city-hall', 'vancouver-house',
 	// New York's (scripts/blender/new-york.py).
-	'atlas', 'bethesda-fountain', 'charging-bull', 'columbus-circle', 'george-washington', 'pulitzer-fountain', 'rockefeller-rink', 'sherman-monument', 'the-met', 'unisphere', 'washington-square-fountain',
+	'atlas', 'bethesda-fountain', 'charging-bull', 'citi-field', 'columbus-circle', 'george-washington', 'grand-army-arch', 'grants-tomb', 'guggenheim', 'intrepid', 'vessel', 'the-shed', 'oculus', 'world-trade-memorial', 'brooklyn-arena', 'brooklyn-museum', 'red-lighthouse', 'tram-station', 'tram-station-uptown', 'carousel-house', 'flight-center', 'belvedere', 'state-pavilion', 'pavilion-towers', 'tennis-stadium', 'little-island', 'lincoln-center', 'low-library', 'natural-history', 'pulitzer-fountain', 'rockefeller-rink', 'saint-john', 'sherman-monument', 'the-met', 'unisphere', 'washington-square-fountain', 'yankee-stadium',
 	// San Francisco's (scripts/blender/san-francisco.py).
 	'coit-tower', 'dragon-gate', 'ferry-building', 'grace-cathedral', 'palace-of-fine-arts', 'saints-peter-and-paul', 'salesforce-tower', 'sentinel-building', 'sf-city-hall', 'sutro-tower', 'transamerica-pyramid',
 	// Paris's (scripts/blender/paris.py; the Eiffel Tower is drawn in icons.js).
@@ -128,12 +129,15 @@ export function buildLandmarks( city, models, { at } ) {
 		copy.rotation.y = turnToward( Math.sin( heading ), Math.cos( heading ) );
 		copy.name = landmark.id;
 		group.add( copy );
+		// (A carousel in its house: the fairs' own, turning, on the house's floor.)
+		if ( landmark.ride ) group.add( buildRide( { kind: landmark.ride[ 0 ], e: east, n: north, turn: Math.PI / 2 - heading, seed: landmark.ride[ 1 ] }, y + 0.15 ) );
 
 	}
 
 	for ( const bridge of city.bridges ?? [] ) group.add( bridge.own === 'golden-gate' ? goldenGate( bridge, { at } ) : bridge.own ? newYorkBridge( bridge, models, { at } ) : suspensionBridge( bridge, models, at ) );
 	for ( const v of city.viaducts ?? [] ) group.add( viaduct( v, { at, half: city.size[ 0 ] / 2 } ) );
 	if ( city.fair ) group.add( buildFair( city, { at } ) );
+	if ( city.cableways ) group.add( buildCableways( city.cableways ) );
 	// (A river city's: arches between piers, river-bridges.js. One mesh.)
 	if ( city.spans?.length ) {
 
