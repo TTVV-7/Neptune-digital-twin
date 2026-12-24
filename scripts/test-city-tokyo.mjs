@@ -51,7 +51,7 @@ test( 'a drive to see one begins facing it, and far enough off', () => {
 test( 'Tokyo has its own region, trees and traffic lights, and its neighbours don\'t', () => {
 
 	assert.equal( regionAt( 35.6595, 139.7005 ), 'tokyo' );
-	assert.equal( regionAt( 34.6937, 135.5023 ), 'japan' );
+	assert.equal( regionAt( 35.1709, 136.8815 ), 'japan' );
 	const look = placeLook( 35.6595, 139.7005 );
 	assert.equal( look.name, 'Tokyo' );
 	for ( const list of [ look.street, look.park, look.forest ] ) assert.ok( Math.abs( list.reduce( ( sum, [ , share ] ) => sum + share, 0 ) - 1 ) < 0.011 );

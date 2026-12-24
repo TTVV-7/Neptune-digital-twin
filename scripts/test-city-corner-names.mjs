@@ -10,7 +10,7 @@ import { GROWS, PERCHES, crossingOf, grownBy, nameWriter, namesOf, shortName } f
 import { bladesFit, nameSpot } from '../src/drive-app/city/kerb-kit.js';
 import { buildNet } from '../src/drive-app/city/roadnet.js';
 import { buildCornerNames } from '../src/drive-app/city/corner-names.js';
-import { lampsOf } from '../src/drive-app/city/new-york-kerb.js';
+import { lampsOf, perchOf } from '../src/drive-app/city/new-york-kerb.js';
 import { mirrored } from '../src/drive-app/city/signals.js';
 import { letUnder } from '../src/drive-app/city/underground.js';
 
@@ -86,6 +86,7 @@ test( "where they drive on the left the lights' arms, faces and lamps are the ot
 
 	const melbourne = { origin: [ - 37.81, 144.96 ], region: 'melbourne' };
 	assert.deepEqual( lampsOf( melbourne, false ), {} );
+	assert.deepEqual( [ melbourne, { origin: [ 40.7, - 74 ], region: 'nyc' }, { origin: [ 34.69, 135.5 ], region: 'osaka' }, { origin: [ 48.86, 2.35 ], region: 'paris' } ].map( perchOf ), [ 'arm', 'york', 'tokyo', 'post' ] );
 	assert.ok( lampsOf( melbourne, true ).heads.every( x => x < 0 ) );
 
 } );

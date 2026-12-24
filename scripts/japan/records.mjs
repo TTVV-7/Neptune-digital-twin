@@ -1,8 +1,9 @@
-// Tokyo's buildings as Japan's open 3D city records have them (Project PLATEAU), made into what the game reads: how high
+// A Japanese city's buildings as Japan's open 3D city records have them (Project PLATEAU), made into what the game reads: how high
 // each one is, how high its floors are and what it's used for. (Three in four have no height on the open map.)
-//   python3 scripts/tokyo/fetch-records.py <folder>     the records, a list to a ward (a few minutes, 200 MB kept)
-//   node scripts/tokyo/records.mjs <folder>             drive/public/cities/records/tokyo/<x>-<y>.bin, one to a map tile, and
-//                                                       src/drive-app/city/looks/tokyo-records.js, which tiles there are
+//   python3 scripts/japan/fetch-records.py <folder> <code>     the records, a list to a ward (a few minutes, 200 MB kept)
+//   node scripts/japan/records.mjs <folder> <city>             drive/public/cities/records/<city>/<x>-<y>.bin, one to a map tile, and
+//                                                              src/drive-app/city/looks/<city>-records.js, which tiles there are
+// <city>: its part of regions.js (tokyo, osaka, kyoto).
 // Licence: Public Data License 1.0, any use with the source named and that it's been worked on (RECORDS_CREDIT in records.js).
 import { mkdirSync, readFileSync, readdirSync, rmSync, writeFileSync } from 'node:fs';
 import { createRequire } from 'node:module';
@@ -12,7 +13,7 @@ import { heightOf } from '../../src/drive-app/city/place.js';
 import { regionAt } from '../../src/drive-app/city/regions.js';
 import { inside } from '../new-york/common.mjs';
 
-const RAW = process.argv[ 2 ], REPO = join( import.meta.dirname, '../..' ), OUT = join( REPO, 'drive/public/cities/records/tokyo' ), DRY = process.argv.includes( '--dry' );
+const RAW = process.argv[ 2 ], CITY = process.argv[ 3 ] ?? 'tokyo', REPO = join( import.meta.dirname, '../..' ), OUT = join( REPO, 'drive/public/cities/records', CITY ), DRY = process.argv.includes( '--dry' );
 const MAP = process.env.CITY_MAP ?? 'https://overturemaps-extras-us-west-2.s3.us-west-2.amazonaws.com/tiles/2026-12-16.0/buildings.pmtiles';
 const Z = 14, ONLY = process.env.ONLY?.split( ',' );	// (ONLY=x-y,...: these tiles, to try things out)
 const USES = { 住宅: 'home', 共同住宅: 'flats', 店舗等併用住宅: 'shop_home', 作業所併用住宅: 'shop_home', 店舗等併用共同住宅: 'shop_flats', 業務施設: 'office', 商業施設: 'shop', 宿泊施設: 'hotel', 文教厚生施設: 'civic', 官公庁施設: 'civic', 運輸倉庫施設: 'works', 工場: 'works', 供給処理施設: 'works', 農林漁業用施設: 'works' };
@@ -25,7 +26,7 @@ for ( const file of readdirSync( RAW ).filter( f => f.endsWith( '.tsv' ) ) ) for
 
 	const [ id, lon, lat, high, floors, use, made, area, box, most ] = line.split( '\t' );
 	// (One on two wards' border is in both their lists.)
-	if ( ! most || had.has( id ) || regionAt( + lat, + lon ) !== 'tokyo' ) continue;
+	if ( ! most || had.has( id ) || regionAt( + lat, + lon ) !== CITY ) continue;
 	had.add( id );
 	const x = tileX( + lon ), y = tileY( + lat ), key = `${ Math.floor( x ) }-${ Math.floor( y ) }`, [ wide, deep ] = box.split( 'x' ).map( Number );
 	if ( ! tiles.has( key ) ) tiles.set( key, [] );
@@ -131,5 +132,5 @@ for ( const { key, records } of made.sort( ( a, b ) => a.key < b.key ? - 1 : 1 )
 
 }
 
-writeFileSync( join( REPO, 'src/drive-app/city/looks/tokyo-records.js' ), `// Made by scripts/tokyo/records.mjs: the map tiles (zoom ${ Z }: column, its rows) there's a file of the city's records for, cities/records/tokyo/<column>-<row>.bin (records.js).\nexport default ${ JSON.stringify( rowsOf ) };\n` );
+writeFileSync( join( REPO, `src/drive-app/city/looks/${ CITY }-records.js` ), `// Made by scripts/japan/records.mjs: the map tiles (zoom ${ Z }: column, its rows) there's a file of the city's records for, cities/records/${ CITY }/<column>-<row>.bin (records.js).\nexport default ${ JSON.stringify( rowsOf ) };\n` );
 say( Math.round( bytes / 1024 ), 'KB in', made.length, 'files' );

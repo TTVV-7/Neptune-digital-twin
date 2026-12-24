@@ -1,7 +1,7 @@
-"""Tokyo's buildings from Japan's open 3D city records (Project PLATEAU, MLIT): where each is, its height, floors, use and
+"""A Japanese city's buildings from Japan's open 3D city records (Project PLATEAU, MLIT): where each is, its height, floors, use and
 structure, for records.mjs. No shapes or pictures are kept, only the list beside each tile's models.
 
-python3 fetch-records.py OUT [ward code...]   -> OUT/<ward>.tsv: id, lon, lat, height (m), floors, use, structure, m2 of its roof, its box (m), the height of most of its roof (m)
+python3 fetch-records.py OUT CODE [ward code...]   -> OUT/<ward>.tsv, of the city whose code starts so (131 Tokyo's wards, 26100 Kyoto, 27100 Osaka): id, lon, lat, height (m), floors, use, structure, m2 of its roof, its box (m), the height of most of its roof (m)
 
 Licence: Public Data License 1.0 / CC BY 4.0, any use with the source named and that it's been worked on
 (https://www.mlit.go.jp/plateau/site-policy/). RECORDS_CREDIT in records.js names it."""
@@ -98,7 +98,8 @@ def rows(url):
 
 
 def ward(d, out):
-    file, had = os.path.join(out, f'{d["city_code"]}.tsv'), {}
+    code = d['ward_code'] or d['city_code']
+    file, had = os.path.join(out, f'{code}.tsv'), {}
     if not os.path.exists(file):
         with concurrent.futures.ThreadPoolExecutor(8) as pool:
             for got in pool.map(lambda url: list(rows(url)), tiles(d['url'])):
@@ -106,13 +107,13 @@ def ward(d, out):
         with open(file + '.part', 'w') as f:
             f.writelines(had.values())
         os.replace(file + '.part', file)
-    return d['city_code'], len(had)
+    return code, len(had)
 
 
 if __name__ == '__main__':
-    out, wards = sys.argv[1], sys.argv[2:]
+    out, city, wards = sys.argv[1], sys.argv[2], sys.argv[3:]
     os.makedirs(out, exist_ok=True)
-    sets = [d for d in json.loads(get(LIST))['datasets'] if (d['city_code'] or '').startswith('131') and d['type_en'] == 'bldg' and d['lod'] == '1' and d['format'] == '3D Tiles']
+    sets = [d for d in json.loads(get(LIST))['datasets'] if (d['city_code'] or '').startswith(city) and d['type_en'] == 'bldg' and d['lod'] == '1' and d['format'] == '3D Tiles']
     with concurrent.futures.ProcessPoolExecutor(4) as pool:
-        for job in concurrent.futures.as_completed([pool.submit(ward, d, out) for d in sets if not wards or d['city_code'] in wards]):
+        for job in concurrent.futures.as_completed([pool.submit(ward, d, out) for d in sets if not wards or (d['ward_code'] or d['city_code']) in wards]):
             print(*job.result(), flush=True)
