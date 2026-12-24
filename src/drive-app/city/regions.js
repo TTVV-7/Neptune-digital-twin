@@ -26,6 +26,8 @@
 //   also, without     styles only its real buildings and neighbourhoods have; common ones it hasn't got
 // Weights are lists with repeats: picked by the building's own number.
 
+import { AMERICAN, AMERICAN_CITIES } from './regions-america.js';
+
 const RED_BRICK = [ '#a4573f', '#96503c', '#8a4a3a', '#b0644a', '#7c4335', '#a35f4a' ];
 const BROWN_BRICK = [ '#8b6552', '#7a5a4a', '#9a7560', '#6e5145' ];
 const TAN_BRICK = [ '#c9ab84', '#b99a74', '#d3bc98', '#bfa58a' ];
@@ -459,6 +461,8 @@ export const REGIONS = {
 		house: [ 'house_brick', 'house_stucco', 'house_brick', 'house_siding' ], brick: [ 'brick_red', 'brick_brown' ], stone: [ 'heritage_stone' ], glass: GLASS, paint: { house_brick: [ ...RED_BRICK, ...TAN_BRICK, ...BROWN_BRICK ], house_stucco: [ '#f0ece2', '#e2dccf', '#d5d3cc', '#e9dfca' ] },
 		accents: [ '#24352c', '#1f2a38', '#e9e7e0', '#5a2a26', '#2b2c2e', '#6b6f70', '#8a9a90', '#3a4a56' ], roof: { house: [ 10, 'hipped', 0.5, [ ...CLAY, ...CLAY_DARK, ...TIN, '#5a5d60', '#6a4a40' ] ], low: [ 3, 'skirt', 0.45, TIN ] }, garages: 0.6,
 	},
+	// (Washington, Boston, Seattle and New Orleans.)
+	...AMERICAN,
 };
 
 // Cities with a look of their own part of the world, and a river or canals between stone walls through the middle (`bank`, `even`, `clearance`: see London's).
@@ -491,6 +495,7 @@ export function regionStyles( name ) {
 
 // Cities that aren't like the country round them: [ latitude, longitude, km ].
 const CITIES = [
+	...AMERICAN_CITIES,
 	// (Manhattan, and what faces it across the East River.)
 	[ 'nyc', [ [ 40.755, - 73.975, 5.4 ], [ 40.71, - 74.005, 3.4 ], [ 40.8, - 73.955, 3 ], [ 40.832, - 73.945, 2.4 ], [ 40.858, - 73.932, 2 ] ] ],
 	// (Toronto's old city, from High Park to the Beaches and up past Casa Loma. Rio, with Barra. Mexico City inside its outer ring. Buenos Aires inside General Paz.)
@@ -498,7 +503,7 @@ const CITIES = [
 	[ 'rio', [ [ - 22.945, - 43.215, 16 ], [ - 23.0, - 43.36, 9 ] ] ],
 	[ 'mexico', [ [ 19.4, - 99.17, 17 ] ] ],
 	[ 'buenosaires', [ [ - 34.603, - 58.43, 12 ] ] ],
-	[ 'brickcity', [ [ 41.885, - 87.64, 9 ], [ 42.353, - 71.075, 8 ], [ 39.95, - 75.165, 9 ], [ 38.905, - 77.035, 8 ], [ 39.29, - 76.612, 7 ], [ 40.44, - 79.99, 5 ], [ 38.63, - 90.2, 6 ], [ 39.105, - 84.51, 5 ], [ 43.655, - 79.385, 7 ], [ 45.51, - 73.57, 9 ], [ 46.813, - 71.21, 5 ],
+	[ 'brickcity', [ [ 41.885, - 87.64, 9 ], [ 39.95, - 75.165, 9 ], [ 39.29, - 76.612, 7 ], [ 40.44, - 79.99, 5 ], [ 38.63, - 90.2, 6 ], [ 39.105, - 84.51, 5 ], [ 43.655, - 79.385, 7 ], [ 45.51, - 73.57, 9 ], [ 46.813, - 71.21, 5 ],
 		[ 42.332, - 83.047, 4 ], [ 43.04, - 87.91, 4 ], [ 42.886, - 78.875, 5 ], [ 41.823, - 71.413, 4 ], [ 40.73, - 74.05, 6 ], [ 41.5, - 81.69, 4 ], [ 37.54, - 77.44, 4 ], [ 44.98, - 93.27, 3 ] ] ],
 	[ 'paris', [ [ 48.8605, 2.336, 7.2 ] ] ],
 	[ 'sanfrancisco', [ [ 37.76, - 122.44, 8.2 ] ] ],

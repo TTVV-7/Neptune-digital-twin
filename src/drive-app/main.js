@@ -1441,6 +1441,9 @@ export async function start( { key, left = null, visit: token = null, earthVisit
 		},
 		onUnload: () => unloadHaul(),
 		terra: () => terraNow(),
+		// (For its shadows, colony-ground.js.)
+		sun: () => bodies[ COLONY.world ]?.material.uniforms.sun.value ?? null,
+		renderer, phone: phoneScreen,
 	} );
 	marsColony.setWorld( offEarth() ? world : null );
 	let wayAt = 0, wayTo = null;

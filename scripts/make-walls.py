@@ -5012,6 +5012,10 @@ for style in ( 'india_flats', 'bombay_stone', 'cp_white', 'haveli', 'india_trim'
 for style in ( 'hk_flats', 'sg_shophouse', 'seoul_villa', 'dxb_flats', 'asia_trim' ):
 	COLUMNS[ style ].append( 'top' )
 
+# Four American cities' walls are in a file of their own, that shares this one's brushes.
+with open( os.path.join( os.path.dirname( os.path.abspath( __file__ ) ), 'walls_america.py' ) ) as america:
+	exec( compile( america.read(), 'walls_america.py', 'exec' ) )
+
 for style in ( 'latin_flats', 'casona', 'americas_trim' ):
 	COLUMNS[ style ].append( 'top' )
 COLUMNS[ 'casona' ].append( 'noble' )
