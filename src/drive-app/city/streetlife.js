@@ -377,7 +377,7 @@ export function buildStreetLife( city, models, at, { nearestStreet, nearestRoad,
 	const squares = [];
 	for ( const list of Object.values( copies ) ) list.build( group, squares, false, LIFE_TO );
 	// (New York's lights have names of their own on them: new-york-kerb.js.)
-	const names = named ? buildCornerNames( city, { posts: corners, signals: regionOf( city.origin ) === 'us' && ! hasKerb( city ) ? signals : [], isDown: ( e, n ) => !! smash?.isDown( e, n ) } ) : null;
+	const names = named ? buildCornerNames( city, { posts: corners, signals: [ 'us', 'qc' ].includes( regionOf( city.origin ) ) && ! hasKerb( city ) ? signals : [], isDown: ( e, n ) => !! smash?.isDown( e, n ) } ) : null;
 	if ( names ) group.add( names.mesh ), count.names = names.count;
 	const own = characterOf( city );
 	if ( own ) {

@@ -505,6 +505,7 @@
 			<button type="button" data-do="horn" title="Honk (H)"><span class="hud-icon for-touch" data-hud-icon="horn"></span><span class="word">Horn</span> <kbd>H</kbd></button>
 			<button type="button" data-do="workshop" class="to-workshop" title="The Workshop: build with what you smash (O)"><span class="hud-icon for-touch" data-hud-icon="build"></span><span class="word">Workshop</span> <kbd>O</kbd></button>
 			<button type="button" data-do="sights" title="The sights round here, and the way to them (I)"><svg class="for-touch" viewBox="0 0 24 24" aria-hidden="true"><path d="M12 21s-6.5-6-6.5-11a6.5 6.5 0 0 1 13 0c0 5-6.5 11-6.5 11z"/><circle cx="12" cy="10" r="2.2"/></svg><span class="word">Sights</span> <kbd>I</kbd></button>
+			<button type="button" data-do="route" title="Directions from one place to another"><svg class="for-touch" viewBox="0 0 24 24" aria-hidden="true"><circle cx="6" cy="18.5" r="2.2"/><path d="M8.5 18.5H15a3.5 3.5 0 0 0 0-7H9a3.5 3.5 0 0 1 0-7h8M14.5 1.8l3 2.7-3 2.7"/></svg><span class="word">Directions</span></button>
 			<button type="button" data-do="globe" title="Back to World Drive's globe, at this spot"><svg class="for-touch" viewBox="0 0 24 24" aria-hidden="true"><circle cx="12" cy="12" r="8.5"/><path d="M3.5 12h17M12 3.5c5 5 5 12 0 17M12 3.5c-5 5-5 12 0 17"/></svg><span class="word">Globe</span></button>
 			<!-- On a touch screen: opens the tray, which walking, the horn, the globe, the weather and the time are moved to (touch-ui.js). -->
 			<button type="button" class="for-touch" data-do="more" aria-label="More: change your ride, walk, horn, weather, time of day, the globe" aria-expanded="false" aria-controls="tray"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M5.5 12h.01M12 12h.01M18.5 12h.01" stroke-width="3.6"/></svg></button>
@@ -516,6 +517,8 @@
 			<button type="button" id="you" title="Your level, coins, account and the leaderboard" hidden><b class="level"></b><span class="bar"><i></i></span><span class="coins"></span></button>
 			<div id="goal" hidden><i class="arrow" hidden aria-hidden="true"></i><span class="what"></span><b class="count"></b><button type="button" class="skip" title="Another goal" aria-label="Another goal">Skip</button></div>
 			<div id="sight-way" hidden><i class="arrow" aria-hidden="true"></i><span class="what"></span><b class="count"></b><button type="button"></button></div>
+			<!-- The trip being driven (trips.js): the next turn, and how far there is to go. -->
+			<div id="trip-way" hidden><svg viewBox="0 0 24 24" aria-hidden="true"><path class="t-on" d="M12 21V4M6 10l6-6 6 6"/><path class="t-turn" d="M6 21v-8a4 4 0 0 1 4-4h9M14 4l5 5-5 5"/><path class="t-bear" d="M8 21v-7l8.5-8.5M10 5h7v7"/><path class="t-back" d="M17 21V9a5 5 0 0 0-10 0v9M3 14l4 4 4-4"/></svg><span class="next"><b class="count"></b><span class="what"></span></span><span class="all"></span><button type="button" title="Stop the directions">Stop</button></div>
 			<p id="gained" role="status" hidden></p>
 			<p id="loan" hidden>Ram on loan: smash buildings <b></b></p>
 			<p id="haul" role="status" hidden></p>
@@ -652,9 +655,22 @@
 			<button type="button" class="close">Keep driving <kbd>I</kbd></button>
 		</div>
 		<div id="bigmap" hidden>
+			<!-- Directions (trips.js): from one place to another. -->
+			<form id="trip" hidden aria-label="Directions" autocomplete="off">
+				<header>Directions <button type="button" class="shut" aria-label="Close directions">✕</button></header>
+				<div class="ends">
+					<label><span>From</span><input id="trip-from" type="text" enterkeyhint="search" maxlength="120" placeholder="Where you are" /></label>
+					<label><span>To</span><input id="trip-to" type="text" enterkeyhint="search" maxlength="120" placeholder="A place or an address" /></label>
+					<button type="button" class="swap" title="Swap the two" aria-label="Swap the two">⇅</button>
+				</div>
+				<button type="submit" hidden></button>
+				<div class="found" role="status"></div>
+				<p class="sum" role="status"></p>
+				<button type="button" class="begin" disabled>Start</button>
+			</form>
 			<div id="worldmap" hidden></div>
 			<canvas id="bigchart" width="1024" height="1024"></canvas>
-			<p><span id="maphint">Click anywhere to go there</span> <button type="button" id="mapgo" hidden>Drive here</button><i> · </i><a href="/" class="to-globe">the globe</a><i> · </i><button type="button" id="mapclose">Close</button></p>
+			<p id="mapbar"><span id="maphint">Click anywhere to go there</span> <button type="button" id="mapgo" hidden>Drive here</button><i> · </i><button type="button" id="maproute">Directions</button><i> · </i><a href="/" class="to-globe">the globe</a><i> · </i><button type="button" id="mapclose">Close</button></p>
 		</div>
 		<div id="chips">
 			<button id="weather" type="button" title="Change the weather (N)"><span>Weather</span>Clear</button>

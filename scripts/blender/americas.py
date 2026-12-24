@@ -22,7 +22,7 @@ def ledge(k, m, F, s0, s1, y, h=0.5, out=0.6):
     k.box(m, (s1 - s0, h, out + 0.1), ((s0 + s1) / 2, y, out / 2 - 0.05), F)
 
 
-def front(k, m, trim, pane, F, s0, s1, rows, bay=4.0, fill=0.5, deep=0.5, piers=None, ledges=True):
+def front(k, m, trim, pane, F, s0, s1, rows, bay=4.0, fill=0.5, deep=0.5, piers=None, ledges=True, lintels=True):
     """A masonry front, a row of windows to a storey: rows [ ( y0, y1, 'arch' | 'sq' | 'door' | 'blank' ) ].
     piers: ( from y, to y, half how wide ) flat columns between the bays."""
     n = max(1, round((s1 - s0) / bay))
@@ -40,7 +40,7 @@ def front(k, m, trim, pane, F, s0, s1, rows, bay=4.0, fill=0.5, deep=0.5, piers=
         else:
             side = (1 - fill) / 2
             k.panels(m, lambda u, v, d, y0=y0, y1=y1: F(mix(s0, s1, u), mix(y0, y1, v), d), n, 1, (side, 0.2), deep, pane)
-            if ledges and h > 3.2:
+            if ledges and lintels and h > 3.2:
                 for i in range(n):
                     k.box(trim, (w * fill + 0.5, 0.22, 0.5), (s0 + (i + 0.5) * w, y1 - h * 0.17, 0.15), F)
         if ledges:
@@ -51,7 +51,7 @@ def front(k, m, trim, pane, F, s0, s1, rows, bay=4.0, fill=0.5, deep=0.5, piers=
             k.box(trim, (2 * q, p1 - p0, 0.45), (s0 + i * w, p0, 0.12), F)
 
 
-def mass(k, m, trim, pane, box, rows, bay=4.0, fill=0.5, deep=0.5, roof=None, crown=1.2, piers=None, sides=(0, 1, 2, 3), out=0.9):
+def mass(k, m, trim, pane, box, rows, bay=4.0, fill=0.5, deep=0.5, roof=None, crown=1.2, piers=None, sides=(0, 1, 2, 3), out=0.9, lintels=True):
     """A block of such fronts on an oblong ( x0, x1, z0, z1 ), its cornice and its flat roof."""
     x0, x1, z0, z1 = box
     top = rows[-1][1]
@@ -59,7 +59,7 @@ def mass(k, m, trim, pane, box, rows, bay=4.0, fill=0.5, deep=0.5, roof=None, cr
         F = facing((x0 + x1) / 2 + ax * (x1 - x0) / 2, (z0 + z1) / 2 + az * (z1 - z0) / 2, ax, az)
         h = (z1 - z0) / 2 if ax else (x1 - x0) / 2
         if i in sides:
-            front(k, m, trim, pane, F, -h, h, rows, bay, fill, deep, piers)
+            front(k, m, trim, pane, F, -h, h, rows, bay, fill, deep, piers, lintels=lintels)
         else:
             k.poly(m, F(-h, rows[0][0]), F(h, rows[0][0]), F(h, top), F(-h, top))
         if crown:
