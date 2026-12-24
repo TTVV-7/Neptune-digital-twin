@@ -144,7 +144,8 @@ export function buildLandmarks( city, models, { at } ) {
 		// The ground under it: the lowest round its middle (as buildings stand), never below the sea.
 		const r = Math.min( landmark.size[ 1 ] / 2, 20 );
 		// (One on a summit stands on the summit, its own footing going down the slope; a bridge, over the water itself, 0.)
-		const y = landmark.deck ? 0 : landmark.summit ? at( east, north ) + ( landmark.summit === true ? 0.5 : landmark.summit ) : Math.max( 0, Math.min( ...[ [ 0, 0 ], [ r, 0 ], [ - r, 0 ], [ 0, r ], [ 0, - r ] ].map( ( [ dx, dy ] ) => at( east + dx, north + dy ) ) ) );
+		const own = ( x, z ) => at( east + x * Math.sin( heading ) + z * Math.cos( heading ), north + x * Math.cos( heading ) - z * Math.sin( heading ) );
+		const y = landmark.deck ? 0 : landmark.foot ? own( ...landmark.foot ) + 0.5 : landmark.summit ? at( east, north ) + ( landmark.summit === true ? 0.5 : landmark.summit ) : Math.max( 0, Math.min( ...[ [ 0, 0 ], [ r, 0 ], [ - r, 0 ], [ 0, r ], [ 0, - r ] ].map( ( [ dx, dy ] ) => at( east + dx, north + dy ) ) ) );
 		// Buildings sink half a metre (for slopes); small things stand on the sidewalk.
 		copy.position.set( - east, y + ( landmark.size[ 0 ] < 5 ? 0.15 : - 0.5 ), north );
 		copy.rotation.y = turnToward( Math.sin( heading ), Math.cos( heading ) );
