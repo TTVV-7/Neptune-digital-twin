@@ -73,6 +73,8 @@ const CITIES = {
 	Strasbourg: [ 48.5815, 7.7490, 'strasbourg', [ 'strasbourg-cathedral', 'strasbourg-tower', 'ponts-couverts-2', 'ponts-couverts-3', 'ponts-couverts-4', 'barrage-vauban' ] ],
 	Sofia: [ 42.6955, 23.3295, 'sofia', [ 'alexander-nevsky', 'vazov-theatre' ] ],
 	Zagreb: [ 45.8125, 15.9750, 'zagreb', [ 'marko-zagreb', 'hnk-zagreb', 'zagreb-cathedral', 'marian-column-zagreb', 'art-pavilion-zagreb' ] ],
+	'Zürich': [ 47.3705, 8.5425, 'zurich', [ 'grossmunster', 'fraumunster', 'st-peter-zurich', 'opernhaus-zurich' ] ],
+	'Gdańsk': [ 54.3490, 18.6540, 'gdansk', [ 'zuraw-gdansk', 'gdansk-town-hall', 'artus-court', 'st-marys-gdansk', 'great-armoury' ] ],
 	Bern: [ 46.9475, 7.4480, 'bern', [ 'bundeshaus', 'zytglogge', 'bern-minster', 'bern-fountain', 'bern-fountain-5' ] ],
 	Bucharest: [ 44.4450, 26.0870, 'bucharest', [ 'parliament-bucharest', 'athenaeum', 'arcul-de-triumf' ] ],
 	Turin: [ 45.0720, 7.7200, 'turin', [ 'mole', 'palazzo-madama', 'gran-madre', 'superga' ] ],
