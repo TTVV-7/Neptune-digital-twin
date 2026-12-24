@@ -155,7 +155,7 @@ export function paintedMaterial() {
 			.replace( '#include <common>', '#include <common>\nvarying vec3 vLeaf;\nuniform sampler2D leafPicture;\nuniform float leafReady;' )
 			.replace( '#include <map_fragment>', `#include <map_fragment>
 // (The picture looked up whether it's a leaf or not, so its small copies are chosen right on every card.)
-vec2 leafAt = vec2( vLeaf.x, 3.0 + vLeaf.y ) * 0.25;
+vec2 leafAt = vec2( vLeaf.x * 0.25, ( 3.0 + vLeaf.y ) * 0.2 );
 vec4 leafTexel = texture2D( leafPicture, leafAt );
 vec2 leafSize = vec2( textureSize( leafPicture, 0 ) ), leafDx = dFdx( leafAt ) * leafSize, leafDy = dFdy( leafAt ) * leafSize;
 if ( vLeaf.z > 0.25 ) {
