@@ -60,7 +60,7 @@ import { setUpSectionLines } from './section-lines.js';
 import { setUpIfcExport } from './ifc-export-button.js';
 import { blankFog, createBlankGround, setUpNorthArrow } from './blank-ground.js';
 import { setUpOriginHeight } from './origin-height.js';
-import { MAP, OWN_COVERS, OWN_MAP, asMapped, inUse, setUpMapChoice, takePose } from './map-choice.js';
+import { CITY_COVERS, MAP, OWN_MAP, asMapped, inUse, mapTitle, setUpMapChoice, takePose, use } from './map-choice.js';
 import { OwnMap } from './vancouver/own-map.js';
 import { setUpUtilities } from './vancouver/utilities.js';
 
@@ -73,6 +73,9 @@ const FEATURES = [ setUpEarthworks, setUpExcavator, setUpLaydown, setUpTowerCran
 const STORAGE_KEY = 'neptune-twin.google-api-key';
 const ENV_KEY = import.meta.env.VITE_GOOGLE_MAPS_API_KEY || '';
 const $ = id => document.getElementById( id );
+
+// city-map/city-map.js's, once boot() has it.
+let CityMap = null;
 
 boot();
 
@@ -87,8 +90,11 @@ async function boot() {
 		const config = await loadConfig();
 		// A blank site (blank-site.js) has no map at all: no key was asked for, and nothing to say about it.
 		if ( SITE.blank ) return start( null, 'World Drive Build', null );
-		// Our own Vancouver or Surrey (map-choice.js): no key was asked for that either.
-		if ( MAP === 'own' ) return start( null, 'World Drive Build', null );
+		// Our own city model (city-map/, map-choice.js), when it's the map or Google's can't be had. City
+		// Drive's code comes only for it.
+		if ( MAP === 'city' || ( CITY_COVERS && MAP === 'google' && ! config?.mapsKey ) ) ( { CityMap } = await import( './city-map/city-map.js' ) );
+		// No key was asked for ours.
+		if ( MAP !== 'google' ) return start( null, 'World Drive Build', null );
 		start( config?.mapsKey ?? null, 'World Drive Build', noMapReason( config ? config.mapsReason : 'unreachable', config?.plan, config?.premium?.billing?.hidden === true ) );
 		return;
 
@@ -172,6 +178,32 @@ function envTag() {
 
 }
 
+// Why there's no Google map, less its offer of the flat ground there's no need of on ours.
+const withoutFlatGround = saying => saying.replace( / You can still lay out on flat ground.*$| Until then, lay out on flat ground\.$/, '' );
+
+// How far the city is made, over the view till it's there.
+function setUpCityLoading( city ) {
+
+	const note = document.createElement( 'div' );
+	note.id = 'city-loading';
+	note.setAttribute( 'role', 'status' );
+	const saying = document.createElement( 'span' );
+	const bar = document.createElement( 'progress' );
+	bar.max = 1;
+	note.append( saying, bar );
+	document.body.append( note );
+	const show = ( { share, saying: text } ) => {
+
+		saying.textContent = `Building the city: ${ ( text || 'nearly there' ).toLowerCase() }`;
+		bar.value = share;
+
+	};
+	show( city.stage );
+	city.addEventListener( 'progress', show );
+	city.ready.finally( () => note.remove() );
+
+}
+
 function start( apiKey, keySource, noKeySaying = 'Running without Google tiles: flat placeholder ground only. Press H to add an API key.' ) {
 
 	const renderer = new WebGLRenderer( { antialias: true, logarithmicDepthBuffer: true } );
@@ -181,7 +213,7 @@ function start( apiKey, keySource, noKeySaying = 'Running without Google tiles: 
 
 	const scene = new Scene();
 	const camera = new PerspectiveCamera( 70, window.innerWidth / window.innerHeight, 0.1, 60000 );
-	addLights( scene );
+	const lights = addLights( scene );
 
 	// The ground is either Google's photorealistic tiles or a flat stand-in, or for World Drive
 	// Build's blank site its own plain ground with a metre grid (blank-ground.js), or in Vancouver and
@@ -237,11 +269,20 @@ function start( apiKey, keySource, noKeySaying = 'Running without Google tiles: 
 		blankFog( scene );
 		document.body.classList.add( 'blank-site' );
 
-	} else if ( OWN_COVERS ) {
+	} else if ( CityMap ) {
 
-		// Google's was asked for and couldn't be had: say why, on ours rather than flat ground.
-		if ( MAP === 'google' ) showBanner( `${ noKeySaying.replace( / You can still lay out on flat ground.*$| Until then, lay out on flat ground\.$/, '' ) } Meanwhile, this is our own map of ${ OWN_MAP.name }.`, 15000 );
-		inUse.own = true;
+		if ( MAP === 'google' ) showBanner( `${ withoutFlatGround( noKeySaying ) } Meanwhile, this is our own model of the city.`, 15000 );
+		use( 'city' );
+		document.body.classList.add( 'own-map', 'city-map' );
+		tiles = new CityMap( { site: SITE, camera, renderer, scene, lights, onError: ( { error } ) => showBanner( `The city around this site didn't load (${ error?.message ?? 'unknown error' }). Check your connection and reload. Meanwhile you can lay out on flat ground.` ) } );
+		ground = tiles.group;
+		setUpCityLoading( tiles );
+		// (Something to lay out on all the same, if the open map can't be reached.)
+		tiles.ready.then( () => tiles.failed && ! tiles.root && ground.add( createPlaceholderGround( { sea: false } ) ) );
+
+	} else if ( OWN_MAP ) {
+
+		use( 'own' );
 		document.body.classList.add( 'own-map' );
 		tiles = new OwnMap( { site: SITE, camera, renderer, scene, onError: ( { tile, error } ) => {
 
@@ -277,7 +318,7 @@ function start( apiKey, keySource, noKeySaying = 'Running without Google tiles: 
 	controls.setPose( enuToLocal( START.east, START.north, START.up ), START.heading, START.pitch );
 	controls.setMode( START.mode );
 	// The other map just turned on: looking from where you were on the last.
-	const pose = OWN_COVERS ? takePose() : null;
+	const pose = CITY_COVERS ? takePose() : null;
 	if ( pose ) controls.setPose( new Vector3( ...pose.position ), pose.heading, pose.pitch );
 	// Before race mode and the sidebar, so that Esc closing the help reaches it first.
 	const { toggleHelp } = setUpOverlays( controls );
@@ -474,7 +515,7 @@ function start( apiKey, keySource, noKeySaying = 'Running without Google tiles: 
 		// See below ground (I): the ground see-through, what's under it outlined (map or blank site).
 		seeBelow = setUpSeeBelow( features );
 		// What's buried under our own cities.
-		const utilities = setUpUtilities( { ...features, getSeeBelow: () => seeBelow, terrain: started[ FEATURES.indexOf( setUpEarthworks ) ]?.terrain, isBusy: () => driver.active || !! sidebar.getTool?.() } );
+		const utilities = setUpUtilities( { ...features, tiles: tiles?.isCityMap ? tiles.buried : tiles, getSeeBelow: () => seeBelow, terrain: started[ FEATURES.indexOf( setUpEarthworks ) ]?.terrain, isBusy: () => driver.active || !! sidebar.getTool?.() } );
 		if ( window.twin ) window.twin.utilities = utilities;
 		// Existing structures joined into one solid (Join in the edit bar).
 		joins = setUpJoins( features );
@@ -701,7 +742,7 @@ function updateStatus( camera, controls, tiles, driver, driving, layers, undergr
 	else if ( layers && ! [ 'before', 'after' ].includes( layers.view ) ) lines.push( `PHASE: ${ layers.phases.phases.find( phase => phase.id === layers.view )?.name ?? '' }, only what's in it (B for the next)` );
 	if ( underground?.on ) lines.push( `UNDERGROUND: ${ groundIs } cut away over your models (U)` );
 	else if ( underground?.active ) lines.push( `Under the ground in your model: ${ groundIs } cut away over it` );
-	if ( underground?.mapHidden ) lines.push( `${ inUse.own ? `${ OWN_MAP.name } map` : 'Google 3D map' } hidden (Show panel)` );
+	if ( underground?.mapHidden ) lines.push( `${ inUse.own ? mapTitle() : 'Google 3D map' } hidden (Show panel)` );
 	if ( tiles && tiles.loadProgress < 1 ) lines.push( `loading ${ inUse.own ? 'the map' : 'tiles' } ${ Math.round( tiles.loadProgress * 100 ) }%` );
 
 	const status = $( 'status' );
@@ -719,7 +760,9 @@ function updateAttribution( tiles, models, mapEdited ) {
 	if ( el.hidden ) return;
 	if ( inUse.own ) {
 
-		if ( ! el.dataset.own ) creditOwnMap( el );
+		// (Our city model's grow as it's built.)
+		const credits = tiles.credits ?? OWN_MAP.credits;
+		if ( el.dataset.own !== String( credits.length ) ) creditOwnMap( el, credits );
 		return;
 
 	}
@@ -737,11 +780,21 @@ function updateAttribution( tiles, models, mapEdited ) {
 }
 
 // Our own map's sources, as their licences ask, in place of Google's logo and credits.
-function creditOwnMap( el ) {
+function creditOwnMap( el, credits ) {
 
-	el.dataset.own = '1';
-	el.querySelector( 'img' ).remove();
-	$( 'attribution-credits' ).replaceChildren( ...OWN_MAP.credits.flatMap( ( { text, href }, k ) => [ k ? ' · ' : '', Object.assign( document.createElement( 'a' ), { href, textContent: text, target: '_blank', rel: 'noopener' } ) ] ) );
+	el.dataset.own = String( credits.length );
+	el.querySelector( 'img' )?.remove();
+	const linked = credits.filter( ( { href } ) => href ), said = credits.filter( ( { href } ) => ! href );
+	const line = $( 'attribution-credits' );
+	line.replaceChildren( ...linked.flatMap( ( { text, href }, k ) => [ k ? ' · ' : '', Object.assign( document.createElement( 'a' ), { href, textContent: text, target: '_blank', rel: 'noopener' } ) ] ) );
+	if ( said.length ) {
+
+		const more = document.createElement( 'details' );
+		more.append( Object.assign( document.createElement( 'summary' ), { textContent: 'More credits' } ), ...said.map( ( { text } ) => Object.assign( document.createElement( 'div' ), { textContent: text } ) ) );
+		line.append( ' ', more );
+
+	}
+
 	const note = $( 'attribution-hybrid' );
 	note.hidden = false;
 	note.textContent = 'Our own model, made from open data: check anything that matters on site.';

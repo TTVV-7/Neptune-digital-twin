@@ -1,7 +1,7 @@
 import { Box3, Matrix4, Raycaster, Vector3, Vector4 } from 'three';
 import { addHitFilter, isTyping } from './walk.js';
 import { SITE } from './config.js';
-import { OWN_MAP, inUse } from './map-choice.js';
+import { inUse, mapName as ownName, mapTitle } from './map-choice.js';
 
 // Under Google's ground in your own models (ones you dropped in or listed in MODELS, not library
 // items or earthworks): Google's mesh (or, with no API key, the flat stand-in ground) is cut away
@@ -69,7 +69,7 @@ export function setUpUnderground( { tiles, ground, models, camera, controls, dri
 	// of it). Not World Drive Build's blank site, which has no models of your own under it.
 	const surface = tiles ? tiles.group : SITE.blank ? null : ground;
 	if ( ! surface ) return null;
-	const mapName = inUse.own ? `The map of ${ OWN_MAP.name }` : tiles ? 'Google\'s 3D map' : 'The stand-in ground';
+	const mapName = inUse.own ? ownName() : tiles ? 'Google\'s 3D map' : 'The stand-in ground';
 	const groundName = inUse.own ? 'the map\'s ground' : tiles ? 'Google\'s ground' : 'the stand-in ground';
 
 	const uniforms = {
@@ -327,7 +327,7 @@ export function setUpUnderground( { tiles, ground, models, camera, controls, dri
 	} );
 	// Not on World Drive Build's blank site, which has no map (blank-site.js).
 	if ( ! SITE.blank ) layers?.addLayer( MAP_LAYER, {
-		name: inUse.own ? `${ OWN_MAP.name } map` : tiles ? 'Google 3D map' : 'Stand-in ground',
+		name: inUse.own ? mapTitle() : tiles ? 'Google 3D map' : 'Stand-in ground',
 		count: () => true,
 		setShown: () => setMapHidden( ! layers.isLayerShown( MAP_LAYER ), ! starting ),
 	} );

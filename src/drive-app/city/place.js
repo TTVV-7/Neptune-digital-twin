@@ -27,6 +27,7 @@ import { drivesOn } from './driving-side.js';
 import { narrowWaters, shoreFromRings, withNarrows } from './shore-line.js';
 import { flatLand } from './flats.js';
 import { openStart } from './under-roof.js';
+import { asItIs } from './as-it-lies.js';
 import { peaked } from './peaks.js';
 import { HIGHWAY, LINKS, SLIP, highwayProfiles, highwayWidth } from './highways.js';
 
@@ -449,7 +450,8 @@ export async function release( fetcher ) {
 // how far the first one's ground was moved down ({ columns, rows, spacing, half, values, dx, dy }:
 // its grid, and where its middle is from this one's, m), so the heights meet at the join.
 // `region`: which part of the world its buildings are like (regions.js); null, as the first cities' are.
-export async function buildPlace( { lat, lon, half: asked, name = 'Somewhere', decodeElevation, progress = () => {}, fetcher = fetch, cos = null, shift = null, region = PLAIN ? null : regionAt( lat, lon ), mapped = null, looks = null, site = readSite } ) {
+// `asItLies`: the ground keeps its own slopes, for work that's measured on it.
+export async function buildPlace( { lat, lon, half: asked, name = 'Somewhere', decodeElevation, progress = () => {}, fetcher = fetch, cos = null, shift = null, region = PLAIN ? null : regionAt( lat, lon ), mapped = null, looks = null, site = readSite, asItLies = false } ) {
 
 	const began = Date.now();
 	const cos0 = cos ?? Math.cos( lat * Math.PI / 180 );
@@ -1681,6 +1683,10 @@ export async function buildPlace( { lat, lon, half: asked, name = 'Somewhere', d
 		for ( let i = 0; i < heights.length; i ++ ) { heights[ i ] -= wonder.level; if ( kinds[ i ] === LAKE ) kinds[ i ] = heights[ i ] < 1.2 ? SEA : wonder.rapids ? BARE : LAKE; }
 		const from = offsetOf( wonder, [ lat, lon ], cos0 );
 		cutLedges( wonder, heights, { columns, rows, spacing, east: from.east - half, north: from.north + half, wide: from.wide } );
+
+	} else if ( asItLies ) {
+
+		asItIs( heights, kinds, columns, { SEA, LAKE } );
 
 	} else {
 
