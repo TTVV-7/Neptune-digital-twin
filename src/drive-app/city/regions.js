@@ -640,6 +640,11 @@ for ( const [ name, like, own ] of [
 		paint: { ...REGIONS.med.paint, shuttered: [ '#cdb68e', '#d8c49e', '#c4ab82', '#dccdb0', '#bfa680', '#d3bd97' ], roma: [ '#d6c096', '#ccb287', '#e0cfa9' ], stucco_apartments: [ '#dfd0b0', '#e6dac0', '#d3bf98' ] } } ],
 	// Avignon: pale golden limestone and lime plaster, faded shutters, low roofs of old round tiles; walls all round on arched corbels.
 	[ 'avignon', 'carcassonne', { ramparts: { high: 7.5, stone: 0xc9b78f, corbels: true }, even: 40, lows: 0.4, typical: 12.5, houses: 9.5, low: [ 'shuttered', 'stucco_apartments', 'shuttered', 'roma', 'shuttered' ], mid: [ 'stucco_apartments', 'shuttered', 'haussmann' ], shop: [ 'shuttered', 'stucco_apartments' ] } ],
+	// Valletta: streets of honey limestone four floors high, painted wooden balconies closed in with glass, flat roofs, bastions down to the water. Half its blocks are empty on the map (city-infill.js).
+	[ 'valletta', 'aegean', { ramparts: { high: 9, stone: 0xcdb486, quoin: 0xd9c59c }, infill: { front: [ 6.5, 13 ], deep: 11 }, even: 40, bank: 3, typical: 16, houses: 14.5, fronts: [ 'gallarija' ], also: [ 'roma_trim' ],
+		low: [ 'gallarija', 'gallarija', 'gallarija', 'gallarija', 'roma_grand' ], mid: [ 'gallarija', 'gallarija', 'roma_grand' ], shop: [ 'gallarija' ], house: [ 'gallarija' ], brick: [ 'gallarija' ], stone: [ 'gallarija' ], sheds: [ 'gallarija' ], works: [ 'gallarija' ],
+		accents: [ '#1f6b48', '#8a1f24', '#4a83ad', '#1d3f33', '#7a5c4a', '#2a3442', '#2f7d5a', '#93505a' ], roof: {},
+		paint: { '*': [ '#e3cb97', '#dcc18a', '#e9d5a8', '#d6b880', '#e6d2a6', '#dfc592' ], gallarija: [ '#e3cb97', '#dcc18a', '#ead7ac', '#d3b67e', '#e6d2a6', '#dfc592', '#e0c78f' ], roma_grand: [ '#e0c891', '#e9d5a8' ] } } ],
 	// Rothenburg ob der Tauber: tall gables on the street, plaster and timber framing by turns, steep roofs of red-brown tiles; a covered walk along the walls.
 	[ 'rothenburg', 'strasbourg', { ramparts: { high: 5.2, stone: 0xb7a98d, roof: 0x9a5038, quoin: 0xcdbf9f }, bank: undefined, even: undefined, typical: 12.5, houses: 11.5, attics: true, gables: { fachwerk: [ 10, 1.35, true ], shuttered: [ 10, 1.35, true ] }, house: [ 'shuttered', 'fachwerk', 'shuttered' ], low: [ 'fachwerk', 'shuttered', 'shuttered', 'fachwerk', 'shuttered' ], shop: [ 'fachwerk', 'shuttered', 'shuttered' ], mid: [ 'shuttered', 'fachwerk', 'stucco_apartments' ],
 		roof: { house: [ 10, 'gabled', 1.3, [ '#94503a', '#8a4a36', '#a35c42', '#7c4434' ] ], low: [ 10, 'gabled', 1.35, [ '#94503a', '#8a4a36', '#a35c42', '#7c4434', '#a86448' ] ], mid: [ 9, 'gabled', 1.2, [ '#8a4a36', '#94503a' ] ] },
@@ -772,7 +777,7 @@ const CITIES = [
 	[ 'gdansk', [ [ 54.3520, 18.6500, 7 ] ] ],
 	[ 'turin', [ [ 45.070, 7.690, 9 ] ] ],
 	[ 'siena', [ [ 43.3185, 11.331, 4 ] ] ],
-	[ 'carcassonne', [ [ 43.2085, 2.358, 4 ] ] ], [ 'avignon', [ [ 43.9495, 4.808, 5 ] ] ], [ 'rothenburg', [ [ 49.3775, 10.179, 4 ] ] ],
+	[ 'carcassonne', [ [ 43.2085, 2.358, 4 ] ] ], [ 'avignon', [ [ 43.9495, 4.808, 5 ] ] ], [ 'rothenburg', [ [ 49.3775, 10.179, 4 ] ] ], [ 'valletta', [ [ 35.8965, 14.511, 3.4 ] ] ],
 	[ 'mostar', [ [ 43.341, 17.812, 5 ] ] ],
 	[ 'salzburg', [ [ 47.8, 13.045, 6 ] ] ],
 	[ 'lucerne', [ [ 47.052, 8.308, 5 ] ] ],
@@ -1027,7 +1032,7 @@ export function pullIn( ring, by ) {
 }
 
 // Europe's own, whose cars and roofs aren't America's (models.js, traffic.js, rooftops.js).
-const EUROPE = /^(paris|france|london|britain|northsea|central|alps|nordic|east|med|rome|aegean|iberia|italy|milan|turkey|riviera|amsterdam|prague|budapest|vienna|berlin|florence|venice|cologne|munich|hamburg|brussels|copenhagen|stockholm|edinburgh|dublin|krakow|warsaw|porto|seville|pisa|verona|bologna|naples|dresden|tallinn|riga|strasbourg|siena|turin|bucharest|sofia|zagreb|bern|zurich|gdansk|york|bath|carcassonne|avignon|rothenburg|mostar|granada|frankfurt|helsinki|oslo|reykjavik|valencia|oxford|liverpool|salzburg|lucerne|flanders|dalmatia|cyclades|moscow|petersburg)$/;
+const EUROPE = /^(paris|france|london|britain|northsea|central|alps|nordic|east|med|rome|aegean|iberia|italy|milan|turkey|riviera|amsterdam|prague|budapest|vienna|berlin|florence|venice|cologne|munich|hamburg|brussels|copenhagen|stockholm|edinburgh|dublin|krakow|warsaw|porto|seville|pisa|verona|bologna|naples|dresden|tallinn|riga|strasbourg|siena|turin|bucharest|sofia|zagreb|bern|zurich|gdansk|york|bath|carcassonne|avignon|rothenburg|valletta|mostar|granada|frankfurt|helsinki|oslo|reykjavik|valencia|oxford|liverpool|salzburg|lucerne|flanders|dalmatia|cyclades|moscow|petersburg)$/;
 // Where nobody drives: no traffic, nothing parked, no meters or bollards.
 export const carless = region => !! REGIONS[ region ]?.carless;
 /** One of India's: the country's own look, or one of its cities'. */

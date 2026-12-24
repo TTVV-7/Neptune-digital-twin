@@ -112,10 +112,10 @@ function outlineOf( line, thick ) {
  * The walls the map has ( features: Overture's infrastructure, in metres ), each as an outline cut fine enough to follow
  * the ground: { p: [ dm … ], gate: how high an opening each side has under it (dm, 0 for none), out: 1 where it looks away from the town, high (m), brick }.
  */
-export function cityWalls( features, { inFrame = () => true, icons = [], roads = [], buildings = [], high = HIGH, facts = null, roofed = false, gone = null } = {} ) {
+export function cityWalls( features, { inFrame = () => true, icons = [], roads = [], buildings = [], high = HIGH, facts = null, roofed = false, town = false, gone = null } = {} ) {
 
 	const found = features.filter( ( [ type, , p ] ) => ( type === 2 || type === 3 ) && p.class === 'city_wall' ), walls = [];
-	if ( ! found.length ) return walls;
+	if ( ! found.length && ! town ) return walls;
 	const built = builtUp( buildings ), way = ways( roads );
 	const taken = ( x, y ) => icons.some( icon => {
 
@@ -162,21 +162,46 @@ export function cityWalls( features, { inFrame = () => true, icons = [], roads =
 	}
 
 	// The towers in them: a slim building of nobody's at the wall ( facts: what the map says of each ), its name or its height
-	// a tower's. Drawn as stone, and not as the house it would be ( gone: the set they're added to ).
-	const line_ = facts && gone ? walls.flatMap( w => Array.from( { length: w.p.length / 2 }, ( _, i ) => [ w.p[ i * 2 ] / 10, w.p[ i * 2 + 1 ] / 10 ] ) ) : [];
-	if ( line_.length ) for ( const b of buildings ) {
+	// a tower's; and the pieces of wall that the map holds as buildings, long and thin, from one to the next. Drawn as stone,
+	// and not as the houses they'd be ( gone: the set they're added to ). In a town known for its walls ( town ), one called a
+	// tower needn't stand at any.
+	if ( facts && gone && ( walls.length || town ) ) {
 
-		const p = facts.get( b )?.p, flat = b[ 0 ];
-		if ( ! p || p.class || p.subtype || b[ 1 ] || flat.length > 60 ) continue;
-		let ring = [];
-		for ( let i = 0; i < flat.length; i += 2 ) ring.push( [ flat[ i ] / 10, flat[ i + 1 ] / 10 ] );
-		const size = Math.abs( area( ring ) ), round = ring.reduce( ( sum, q, i ) => { const o = ring[ ( i + 1 ) % ring.length ]; return sum + Math.hypot( o[ 0 ] - q[ 0 ], o[ 1 ] - q[ 1 ] ); }, 0 );
-		if ( size < 12 || size > 160 || 4 * Math.PI * size / round ** 2 < 0.6 ) continue;
-		const wide = Math.sqrt( size ), told = Number.isFinite( p.height ) && p.height >= 8 ? p.height : 0, named = TOWER.test( p.names?.primary ?? '' );
-		if ( ! named && told < wide || ! line_.some( q => ring.some( ( a, i ) => near( q, a, ring[ ( i + 1 ) % ring.length ] ) < 3 ) ) ) continue;
-		const all = told || Math.max( high + 4, wide * 1.6 ), pointed = roofed || /pyram|con|spher|dome|round/.test( p.roof_shape ?? '' ), rise = pointed ? Math.min( all * 0.4, Math.max( p.roof_height || 0, wide * 0.95 ) ) : 0;
-		gone.add( b );
-		raise( ring, 0, Math.round( ( all - rise ) * 10 ) / 10, 0, { tower: Math.round( rise * 10 ) } );
+		const line_ = [], add = wall => { for ( let i = 0; i < wall.p.length; i += 2 ) line_.push( [ wall.p[ i ] / 10, wall.p[ i + 1 ] / 10 ] ); };
+		for ( const wall of walls ) add( wall );
+		const at = ( ring, far ) => line_.some( q => Math.abs( q[ 0 ] - ring[ 0 ][ 0 ] ) < 140 && Math.abs( q[ 1 ] - ring[ 0 ][ 1 ] ) < 140 && ring.some( ( a, i ) => near( q, a, ring[ ( i + 1 ) % ring.length ] ) < far ) );
+		let likely = [];
+		for ( const b of buildings ) {
+
+			const p = facts.get( b )?.p, flat = b[ 0 ];
+			if ( ! p || p.class || p.subtype || b[ 1 ] || flat.length > 160 ) continue;
+			const ring = [];
+			for ( let i = 0; i < flat.length; i += 2 ) ring.push( [ flat[ i ] / 10, flat[ i + 1 ] / 10 ] );
+			const size = Math.abs( area( ring ) ), round = ring.reduce( ( sum, q, i ) => { const o = ring[ ( i + 1 ) % ring.length ]; return sum + Math.hypot( o[ 0 ] - q[ 0 ], o[ 1 ] - q[ 1 ] ); }, 0 );
+			const told = Number.isFinite( p.height ) ? p.height : 0, even = 4 * Math.PI * size / round ** 2, circle = even > 0.9 && ring.length > 7;
+			if ( town && size > 45 && round > 40 && 2 * size / round < 4.6 && told < 16 ) { likely.push( { b, ring, reach: 2, tall: told >= 4 ? Math.min( told, high + 3 ) : high } ); continue; }
+			if ( size < 12 || size > ( circle ? 420 : 160 ) || even < 0.6 ) continue;
+			const wide = Math.sqrt( size ), named = TOWER.test( p.names?.primary ?? '' );
+			if ( ! named && ! circle && ( told < 8 || told < wide ) ) continue;
+			const all = told >= 8 ? told : Math.max( high + 4, Math.min( wide, 11 ) * 1.6 ), pointed = roofed || /pyram|con|spher|dome|round/.test( p.roof_shape ?? '' ), rise = pointed ? Math.min( all * 0.4, Math.max( p.roof_height || 0, wide * 0.95 ) ) : 0;
+			likely.push( { b, ring, reach: named && town ? Infinity : 3, tall: Math.round( ( all - rise ) * 10 ) / 10, tower: { tower: Math.round( rise * 10 ) } } );
+
+		}
+		for ( let more = true; more && likely.length; ) {
+
+			more = false;
+			likely = likely.filter( ( { b, ring, reach, tall, tower } ) => {
+
+				if ( reach < 9 && ! at( ring, reach ) ) return true;
+				gone.add( b );
+				raise( ring, 0, tall, 0, tower );
+				add( walls.at( - 1 ) );
+				more = true;
+				return false;
+
+			} );
+
+		}
 
 	}
 

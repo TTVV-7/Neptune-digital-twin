@@ -1,5 +1,6 @@
 import { CLEAR, deckHeights, dense } from './decks.js';
 import { OWN_BRIDGES, layBridge, layWay, walksOn } from './own-bridges.js';
+import { infill, keepsOff } from './city-infill.js';
 import { cityWalls } from './city-walls.js';
 import { VIADUCTS, layViaduct, raiseViaduct } from './viaducts.js';
 import { SKY_PARKS, clearWay, layPark, onPark, openGround, parkRecord } from './sky-parks.js';
@@ -653,6 +654,20 @@ export async function buildPlace( { lat, lon, half: asked, name = 'Somewhere', d
 	// (Those just past the edge too: a building of theirs can have its middle in here.)
 	const landmarks = icons.filter( icon => Math.max( Math.abs( icon.e ), Math.abs( icon.n ) ) < half + 300 );
 	icons.splice( 0, icons.length, ...icons.filter( icon => inFrame( icon.e, icon.n ) ) );
+	// (The houses the map hasn't got, in a town where whole blocks come empty: city-infill.js.)
+	if ( REGIONS[ region ]?.infill ) {
+
+		const own = icons_ => icons_.flatMap( icon => { const h = icon.heading * Math.PI / 180, to = ( x, z ) => [ icon.e + x * Math.sin( h ) + z * Math.cos( h ), icon.n + x * Math.cos( h ) - z * Math.sin( h ) ]; return [ icon.clear, ...icon.also ?? [], icon.bare ].filter( Array.isArray ).map( ( [ x0, z0, x1, z1 ] ) => [ to( x0, z0 ), to( x1, z0 ), to( x1, z1 ), to( x0, z1 ) ] ); } );
+		const sheets = layer => ( base.layers[ layer ] ?? [] ).filter( ( [ type, , p ] ) => type === 3 && ( layer === 'water' || keepsOff( p ) ) ).map( ( [ , ring ] ) => ring );
+		const made = infill( {
+			half, buildings: ( built.layers.building ?? [] ).map( ( [ , ring ] ) => ring ), open: [ ...sheets( 'land_use' ), ...sheets( 'water' ), ...sheets( 'infrastructure' ), ...own( landmarks ) ],
+			roads: ( ways.layers.segment ?? [] ).filter( ( [ type, , p ] ) => type === 2 && p.subtype === 'road' && ! /is_tunnel/.test( p.road_flags ?? '' ) ).map( ( [ , line, p ] ) => [ line, p.class ] ),
+			walls: ( base.layers.infrastructure ?? [] ).filter( ( [ type, , p ] ) => type === 2 && p.class === 'city_wall' ).map( ( [ , line ] ) => [ line, 2 ] ),
+		}, REGIONS[ region ].infill );
+		for ( const ring of made ) ( built.layers.building ??= [] ).push( [ 3, ring, { id: `infill:${ Math.round( ring[ 0 ][ 0 ] ) },${ Math.round( ring[ 0 ][ 1 ] ) }` } ] );
+
+	}
+
 	// Buildings: a building mapped as parts is drawn as its parts.
 	const buildings = [], styles = region ? [] : STYLES, part_ = REGIONS[ region ];
 	// (Whether houses of a style stand gable end to the street: where rows' ridges run along it, only the styles that say so.)
@@ -1969,12 +1984,14 @@ export async function buildPlace( { lat, lon, half: asked, name = 'Somewhere', d
 	// The ground under a great building (icon-places.js's `flat`) made level, as it was for it: all of it at the height of
 	// its middle, eased back to the lie of the land over 30 m. A number: so are the squares that many metres round it, at the height
 	// of their lower parts (the height map takes a cathedral's roof for a hill, and slopes the square up to it).
-	// A hill the height map has worn down, put back by a landmark that stands on it (icon-places.js's `lift`).
+	// A hill the height map has worn down, put back by a landmark that stands on it (icon-places.js's `lift`). Its height is over the
+	// water there, or with `asl` over the sea (a town with no water stands on its own lowest spot, wherever its square happens to end).
 	function lift( icon ) {
 
-		for ( const [ x, z, near, far, high ] of icon.lift ) for ( let i = 0; i < heights.length; i ++ ) {
+		for ( const [ x, z, near, far, over ] of icon.lift ) for ( let i = 0; i < heights.length; i ++ ) {
 
 			if ( kinds[ i ] === SEA ) continue;
+			const high = over - ( icon.asl ? moved[ i ] : 0 );
 			const [ u, v ] = ownAxes( icon, - half + ( i % columns ) * spacing - icon.e, half - Math.floor( i / columns ) * spacing - icon.n ), off = Math.hypot( u - x, v - z );
 			if ( off > far || heights[ i ] > high ) continue;
 			const t = Math.max( 0, ( off - near ) / ( far - near ) );
@@ -3139,7 +3156,7 @@ export async function buildPlace( { lat, lon, half: asked, name = 'Somewhere', d
 	}
 
 	// (Old walls: city-walls.js.)
-	const ramparts = wonder ? [] : cityWalls( base.layers.infrastructure ?? [], { inFrame, icons: landmarks, roads: standing, buildings: notHere.size ? buildings.filter( b => ! notHere.has( b ) ) : buildings, high: part_?.ramparts?.high, facts: records, roofed: !! part_?.ramparts?.roof, gone: notHere } );
+	const ramparts = wonder ? [] : cityWalls( base.layers.infrastructure ?? [], { inFrame, icons: landmarks, roads: standing, buildings: notHere.size ? buildings.filter( b => ! notHere.has( b ) ) : buildings, high: part_?.ramparts?.high, facts: records, roofed: !! part_?.ramparts?.roof, town: !! part_?.ramparts, gone: notHere } );
 	const city = {
 		id: 'place', name, credit: PLACE_CREDIT + ( recorded?.length ? RECORDS_CREDIT[ region ] ?? '' : '' ) + ( photographed?.facts?.length ? LOOKS_CREDIT[ region ] ?? '' : '' ) + ( kept ? STREETS_CREDIT[ region ] ?? '' : '' ) + ( woods ? TREES_CREDIT[ region ] ?? '' : '' ) + ( land ? SPACE.LAND_CREDIT : '' ) + groundCredit( region, lat, lon ), origin: [ lat, lon ], size: [ 2 * half, 2 * half ], raised: Math.round( raised ), dry: counts.dry ?? 0, cos: cos0,
 		starts: [ { name, at: start.at, heading: start.heading } ],

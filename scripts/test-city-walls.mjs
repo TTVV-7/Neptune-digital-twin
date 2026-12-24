@@ -2,6 +2,7 @@
 import assert from 'node:assert/strict';
 import { test } from 'node:test';
 import { Solid } from '../src/drive-app/city/district.js';
+import { infill, keepsOff } from '../src/drive-app/city/city-infill.js';
 import { cityWalls, wallWorks } from '../src/drive-app/city/city-walls.js';
 
 const tags = more => ( { class: 'city_wall', ...( more ? { source_tags: JSON.stringify( more ) } : {} ) } );
@@ -100,5 +101,29 @@ test( 'a slim tower at the wall is stone, with its roof, and not a house', () =>
 		assert.ok( ys.length / 3 < 2200, `${ ys.length / 3 } triangles` );
 
 	}
+
+} );
+
+test( 'an empty block between streets gets houses round it, and only an empty one', () => {
+
+	// Two blocks 60 m by 60, one with a big building all over it; a park in a third.
+	const roads = [ [ [ [ - 95, - 30 ], [ 95, - 30 ] ], 'residential' ], [ [ [ - 95, 30 ], [ 95, 30 ] ], 'residential' ], ...[ - 90, - 30, 30, 90 ].map( x => [ [ [ x, - 35 ], [ x, 35 ] ], 'residential' ] ) ];
+	const full = [ [ 36, - 24 ], [ 84, - 24 ], [ 84, 24 ], [ 36, 24 ] ], park = [ [ - 86, - 26 ], [ - 34, - 26 ], [ - 34, 26 ], [ - 86, 26 ] ];
+	const houses = infill( { half: 120, roads, buildings: [ full ], open: [ park ] } );
+	assert.ok( houses.length > 12 && houses.length < 34, `${ houses.length } houses` );
+	const inside = ( [ x, y ], ring ) => { let on = false; for ( let i = 0, j = ring.length - 1; i < ring.length; j = i ++ ) if ( ring[ i ][ 1 ] > y !== ring[ j ][ 1 ] > y && x < ( ring[ j ][ 0 ] - ring[ i ][ 0 ] ) * ( y - ring[ i ][ 1 ] ) / ( ring[ j ][ 1 ] - ring[ i ][ 1 ] ) + ring[ i ][ 0 ] ) on = ! on; return on; };
+	for ( const ring of houses ) {
+
+		// (The map's own way round, which place.js takes for a building and not for a hole in one.)
+		assert.ok( ring.reduce( ( sum, p, i ) => sum + ( ring.at( i - 1 )[ 0 ] - p[ 0 ] ) * ( ring.at( i - 1 )[ 1 ] + p[ 1 ] ), 0 ) < 0 );
+		const middle = [ ( ring[ 0 ][ 0 ] + ring[ 2 ][ 0 ] ) / 2, ( ring[ 0 ][ 1 ] + ring[ 2 ][ 1 ] ) / 2 ];
+		assert.ok( Math.abs( middle[ 0 ] ) < 27 && Math.abs( middle[ 1 ] ) < 27, `in the empty block: ${ middle }` );
+		assert.equal( houses.filter( other => inside( middle, other ) ).length, 1, 'none on another' );
+		for ( const [ x, y ] of ring ) assert.ok( Math.abs( x ) < 27.05 && Math.abs( y ) < 27.05, `clear of the street: ${ x }, ${ y }` );
+
+	}
+
+	assert.deepEqual( infill( { half: 120, roads, buildings: [], open: [] }, {} ).length > houses.length * 2, true );
+	assert.ok( keepsOff( { subtype: 'park' } ) && keepsOff( { subtype: 'religious' } ) && ! keepsOff( { subtype: 'residential', class: 'residential' } ) );
 
 } );

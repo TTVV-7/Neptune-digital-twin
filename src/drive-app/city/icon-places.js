@@ -18,6 +18,7 @@ import { AMERICAN_PLACES } from './icon-places-america.js';
 // and everything beside it is the model's (place.js's layAcross).
 // upper: [ from, to (m along), how high ], for one with a second road over the first: where that one runs, level (which is which is the map's own numbers).
 // lift: [ m along, m to the right, how far round it's whole, how far round it reaches, how high ], hills to put back where the height map has worn them down.
+// asl: true: those heights are over the sea, not over the water there (for a town with none: rothenburg-rathaus).
 // grit: [ [ x0, z0, x1, z1 ], ... ], gravel or dust there, whatever park the map has: a palace garden's walks, a bare hilltop (its lawns stay).
 // way: the footpath over such a bridge is a road this wide (m), since you'd want to drive it.
 // yard: the box (as `clear` is), or how far round it, of paved ground that's its own: no lawn, trees or street things there.
@@ -480,10 +481,13 @@ export const ICON_PLACES = [
 	{ id: 'siebersturm', lat: 49.373954, lon: 10.180259, far: 600, reach: 10, heading: 352, size: [ 10, 10 ], clear: [ - 5, - 5, 5, 5 ], summit: 0.3, stand: [ 52, - 2.2 ], open: 8 },
 	{ id: 'kobolzeller-tor', walls: 9, lat: 49.373884, lon: 10.179863, far: 500, reach: 8, heading: 13.2, size: [ 8, 8 ], clear: [ - 4, - 4, 4, 4 ], summit: 0.1, stand: [ 44, - 4 ], open: 8 },
 	{ id: 'markusturm', lat: 49.37712, lon: 10.1812, far: 600, reach: 20, heading: 0, size: [ 24, 30 ], clear: [ - 9, - 7, 5, 15 ], summit: 0.1, stand: [ - 4, 54, - 3, 0 ], open: 8 },
-	{ id: 'rothenburg-rathaus', lat: 49.37724, lon: 10.178565, far: 900, reach: 40, heading: 353.7, size: [ 60, 62 ], clear: [ - 28, - 25, 28, 22 ], also: [ [ 13, 26, 32, 39 ] ], bare: [ - 38, 14, 16, 50 ], summit: 2.5, lift: [ [ - 32, 42, 12, 34, 91.5 ], [ - 62, 32, 10, 38, 89.2 ], [ - 96, 25, 12, 46, 86.4 ], [ - 134, 20, 12, 52, 83.2 ] ], stand: [ - 30, 42, - 2, 8 ], open: 10 },
+	{ id: 'rothenburg-rathaus', lat: 49.37724, lon: 10.178565, far: 900, reach: 40, heading: 353.7, size: [ 60, 62 ], clear: [ - 28, - 25, 28, 22 ], also: [ [ 13, 26, 32, 39 ] ], bare: [ - 38, 14, 16, 50 ], summit: 2.5, asl: true, lift: [ [ - 32, 42, 14, 36, 429.8 ], [ - 62, 32, 10, 40, 427.8 ], [ - 96, 25, 12, 48, 424.8 ], [ - 134, 20, 12, 54, 421.4 ] ], stand: [ - 30, 42, - 2, 8 ], open: 10 },
 	{ id: 'st-jakob', lat: 49.377912, lon: 10.177675, far: 900, reach: 46, heading: 80.9, size: [ 90, 34 ], clear: [ - 24, - 10, 24, 10 ], bare: [ - 44, - 17, 46, 18 ], summit: 0.1, stand: [ 98, 22.5, 16, 3 ], open: 10 },
 	{ id: 'rodertor', walls: 26, lat: 49.376671, lon: 10.184345, far: 700, reach: 40, heading: 0, size: [ 70, 80 ], clear: [ - 20, 8, 8, 34 ], also: [ [ - 30, 22, - 20, 29 ], [ 14, - 30, 27, - 14 ], [ - 26, - 2, - 19, 6 ] ], bare: [ - 34, - 2, 12, 60 ], summit: 0.1, stand: [ - 37, 53.5, - 4, 0 ], open: 12 },
-	{ id: 'weisser-turm', lat: 49.378182, lon: 10.180302, far: 600, reach: 8, heading: 58, size: [ 8, 8 ], clear: [ - 4, - 4, 4, 4 ], summit: 0.1, stand: [ 46, 0 ], open: 8 },
+	{ id: 'weisser-turm', lat: 49.378182, lon: 10.180302, far: 600, reach: 8, heading: 58, size: [ 8, 8 ], clear: [ - 4, - 4, 4, 4 ], summit: 0.1, stand: [ 58, 1 ], open: 8 },
+	{ id: 'carmelite-dome', lat: 35.900201, lon: 14.512301, far: 1600, reach: 24, heading: 52.4, size: [ 48, 26 ], clear: [ - 24, - 12.5, 24, 12.5 ], summit: 0.9, stand: [ - 130, 16, 0, 4 ], open: 6 },
+	{ id: 'st-pauls-valletta', lat: 35.900697, lon: 14.512012, far: 1600, reach: 26, heading: 53.6, size: [ 56, 34 ], clear: [ - 27, - 17, 25, 17 ], bare: [ - 26, - 17, 50, 17 ], flat: [ - 26, - 17, 50, 17, 2 ], summit: 0.1, stand: [ - 200, - 70, - 10, 12 ], open: 4 },
+	{ id: 'st-johns-valletta', lat: 35.897709, lon: 14.512628, far: 900, reach: 34, heading: 52.1, size: [ 66, 42 ], clear: [ - 33, - 20, 33, 23 ], bare: [ - 45, - 20, 33, 23 ], flat: [ - 46, - 20, 33, 23 ], summit: 0.1, stand: [ - 70, 5, - 31, 0 ], open: 8 },
 	{ id: 'royal-crescent', lat: 51.3868007, lon: - 2.3683818, far: 900, reach: 95, heading: 195.94, size: [ 170, 194 ], clear: [ - 79, - 92, - 4, 93 ], flat: [ - 84, - 100, 8, 100 ], bare: [ - 84, - 96, 16, 96 ], summit: 0.1, stand: [ 0, - 64, - 44, 14 ], open: 10 },
 	{ id: 'bath-circus', lat: 51.385944, lon: - 2.364047, far: 700, reach: 60, heading: 0, size: [ 124, 124 ], clear: [ 25, - 51, 56, 34 ], also: [ [ - 58, - 60, 6, 58 ], [ 12, 43, 31, 56 ] ], flat: [ - 64, - 64, 64, 64 ], bare: [ - 64, 26, 64, 64 ], summit: 0.1, stand: [ - 33, 25, 26, 41 ], open: 4 },
 	{ id: 'bath-abbey', lat: 51.381417, lon: - 2.358847, far: 1200, reach: 34, heading: 261.5, size: [ 72, 48 ], clear: [ - 36, - 23, 36, 23 ], flat: true, summit: 0.1, stand: [ 92, - 8, 30, - 1 ], open: 14 },

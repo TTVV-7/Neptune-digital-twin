@@ -12,14 +12,15 @@ import { PLAIN } from './walls.js';
 //   fachwerk  Alsace's, Franconia's and York's half-timbered houses: each floor standing out a little past the one under it, geraniums at
 //             the windows;
 //   lauben    Bern's sandstone houses, that stand over the sidewalk on round arches, their piers leaning out at the foot, under very wide eaves;
-//   portici   Bologna's, on columns, in red and ochre plaster.
+//   portici   Bologna's, on columns, in red and ochre plaster;
+//   gallarija Valletta's, of honey limestone, with closed balconies of painted wood standing out over the street on stone brackets.
 // The pictures are make-walls.py's styles of the same names; shops are roma_trim's (stone frames) and ldn_trim's (painted wood).
 
 const TOUCH = typeof navigator !== 'undefined' && navigator.maxTouchPoints > 0;
 // A style's tiles, in walls.js's order.
 const GROUND = 0, UPPER = 1, UPPER2 = 2, WAY_IN = 3, TOP = 4, NOBLE = 5;
 const STUCK = new Color( '#efe9da' ), CARVED = new Color( '#ddd2bc' ), LIJST = new Color( '#ece8dc' ), SANDSTONE = new Color( '#d6c9ae' ), BLUESTONE = new Color( '#83888a' );
-const IRON = new Color( '#17191b' ), GREEN = new Color( '#22352c' ), LEAD = new Color( '#6f7a7c' ), OAK = new Color( '#4a3a2e' ), SOFFIT = new Color( '#cfcbbd' ), RED = new Color( '#c8242b' ), CROSS = new Color( '#f4f1ea' ), LEAVES = new Color( '#4d6a35' ), BLOOM = [ '#b8323a', '#c94a5a', '#d8606a', '#a92e4a' ].map( c => new Color( c ) ), COPPER = new Color( '#7fa593' ), FLAT = [ [ 0, 0 ], [ 0, 0 ], [ 0, 0.5 ] ];
+const IRON = new Color( '#17191b' ), GREEN = new Color( '#22352c' ), LEAD = new Color( '#6f7a7c' ), OAK = new Color( '#4a3a2e' ), SOFFIT = new Color( '#cfcbbd' ), RED = new Color( '#c8242b' ), CROSS = new Color( '#f4f1ea' ), LEAVES = new Color( '#4d6a35' ), LID = new Color( '#857d6d' ), BLOOM = [ '#b8323a', '#c94a5a', '#d8606a', '#a92e4a' ].map( c => new Color( c ) ), COPPER = new Color( '#7fa593' ), FLAT = [ [ 0, 0 ], [ 0, 0 ], [ 0, 0.5 ] ];
 
 // part: metres of front to one picture. head, sill: how high they are in a storey, column by column, as fronts-rome.js has them.
 const KINDS = {
@@ -30,6 +31,8 @@ const KINDS = {
 	// (half, spring, rise: the arch in the ground floor's picture, as shares of a bay's width and of a storey: make-walls.py's arcade_tile.)
 	lauben: { part: 4, half: 1.36 / 3.6, spring: 1.5 / 3.2, rise: 1.1 / 3.2 },
 	portici: { part: 3.9, half: 1.44 / 3.6, spring: 1.86 / 3.2, rise: 0.98 / 3.2, columns: true },
+	// (box: where the closed balcony is in the upper floors' picture, along and up.)
+	gallarija: { part: 4.3, box: [ 0.85 / 3.6, 2.75 / 3.6, 0.4 / 3.2, 2.54 / 3.2 ] },
 };
 export const EUROPE = new Set( Object.keys( KINDS ) );
 // The windows across a tile, as shares of its width.
@@ -43,6 +46,7 @@ export function raiseEurope( ctx, a, b, street ) {
 	if ( name === 'gracht' ) return canalHouse();
 	if ( name === 'fachwerk' ) return timbered();
 	if ( kind.spring ) return arcaded();
+	if ( kind.box ) return boxed();
 	const stone = new Color().copy( name === 'wien' ? STUCK : CARVED ).lerp( tint, name === 'wien' ? 0.12 : 0.3 );
 	const n = Math.max( 1, Math.round( L / kind.part ) ), W = L / n, tight = W < 3.1, flip = seed % 2 === 1;
 	const door = n === 1 ? - 1 : Math.min( n - 1, Math.floor( n * ( 0.3 + 0.4 * chance( index, 1 ) ) ) );
@@ -430,6 +434,75 @@ export function raiseEurope( ctx, a, b, street ) {
 
 			}
 			for ( const s of [ - 0.02, 0.02 ] ) { const q = [ spot( u + s, 0, y - 0.02 ), spot( u + s, far, y + rise - 0.02 ), spot( u + s, far, y + rise + 0.03 ), spot( u + s, 0, y + 0.03 ) ]; plain.slab( ...( s < 0 ? q : [ q[ 1 ], q[ 0 ], q[ 3 ], q[ 2 ] ] ), OAK ); }
+
+		}
+
+	}
+
+	// A house of Valletta's: a closed balcony at some of its windows, mostly one over the other up the front, the wall's own picture of one on its front and cheeks.
+	function boxed() {
+
+		const n = Math.max( 1, Math.round( L / kind.part ) ), W = L / n, tight = W < 2.9, { g, first, left } = stand( 0, L ), up = w => w === left ? eave : first + ( w - 1 ) * storey;
+		const stone = new Color().copy( CARVED ).lerp( tint, 0.55 ), near = Math.hypot( a.x, a.y ) < ( TOUCH ? SMALL_THINGS / 2 : SMALL_THINGS ), deep = Math.min( 0.85, room + 2.6 );	// (A storey up, so they may hang over a narrow sidewalk.)
+		const door = n > 1 ? Math.min( n - 1, Math.floor( n * ( 0.3 + 0.4 * chance( index, 1 ) ) ) ) : - 1, some = shops ? 1 : chance( index, 5 ) < 0.3 ? 0.35 : 0;
+		const wearing = Array.from( { length: n }, ( _, k ) => ! tight && chance( index * 3 + k, 6 ) < 0.6 ), half = tight ? [ 0, 0.5 ] : [ 0, 1 ];
+		if ( ! tight && ! wearing.some( Boolean ) ) wearing[ seed % n ] = true;
+		for ( let k = 0; k < n; k ++ ) {
+
+			const shop = chance( index + k, 7 ) < some && kit.has( 'roma_trim' ) && k !== door && ! tight;
+			face( k * W, 0, ( k + 1 ) * W, 0, g, first, shop || ! tight ? cells( k ) : cells( k, 0, 1, 0.5, 1 ), k === door && ! tight ? tile( left, WAY_IN ) : shop ? tile( left, chance( index + k, 8 ) < 0.7 ? 0 : 1, kit.base( 'roma_trim' ), seed + k * 131 ) : tile( left, GROUND ) );
+			for ( let w = 1; w < left; w ++ ) {
+
+				const top = w === left - 1 && left > 3, box = wearing[ k ] && ! top && ( w === 1 || chance( index + k * 3 + w, 9 ) < 0.72 ), y0 = up( w ), y1 = up( w + 1 ), wears = tile( left - w + 1, top ? TOP : box ? UPPER : UPPER2 );
+				face( k * W, 0, ( k + 1 ) * W, 0, y0, y1, cells( k, 0, 1, ...half ), wears );
+				if ( box && near && deep > 0.4 && w < 5 ) closed( k, y0, y1, wears );
+				else if ( ! box && w === 1 && ! top && near && ! TOUCH && ! tight && chance( index + k, 10 ) < 0.4 ) balcony( { iron, plain, spot }, ( k + 0.1 ) * W, ( k + 0.4 ) * W, y0 + storey * 0.17, { out: Math.min( 0.6, deep ), high: 1, thick: 0.16, stone, colour: IRON, band: chance( index, 17 ) < 0.6 ? RAIL : BARS } );
+
+			}
+
+		}
+
+		// The ledge along the top.
+		if ( left > 3 && near ) {
+
+			const y = eave - storey * 0.169, out = 0.34, e0 = grow( 0, out ), e1 = grow( 1, out ), t = y + storey * 0.062;
+			plain.slab( spot( 0, 0.01, y - 0.12 ), spot( L, 0.01, y - 0.12 ), spot( L + e1, out, y ), spot( - e0, out, y ), stone );
+			plain.slab( spot( - e0, out, y ), spot( L + e1, out, y ), spot( L + e1, out, t ), spot( - e0, out, t ), stone );
+			plain.slab( spot( - e0, out, t ), spot( L + e1, out, t ), spot( L, 0, t + 0.05 ), spot( 0, 0, t + 0.05 ), stone );
+			for ( const [ end, u ] of [ [ 0, 0 ], [ 1, L ] ] ) if ( ! joined[ end ] ) block( u, u, 0, out, y, t, stone, end ? 'r' : 'l' );
+
+		}
+
+		return { laid: [], hedges: [] };
+
+		function closed( k, y0, y1, wears ) {
+
+			const [ s0, s1, v0, v1 ] = kind.box, u0 = ( k + s0 ) * W, u1 = ( k + s1 ) * W, tall = y1 - y0, b0 = y0 + tall * v0, b1 = y0 + tall * v1, light = ( s1 - s0 ) / 4;
+			face( u0, deep, u1, deep, b0, b1, cells( k, v0, v1, s0, s1 ), wears );
+			face( u0, 0, u0, deep, b0, b1, cells( k, v0, v1, s0, s0 + light * 2 ), wears );
+			face( u1, deep, u1, 0, b0, b1, cells( k, v0, v1, s1 - light * 2, s1 ), wears );
+			// Its floor of stone on brackets, its little roof running down to the street.
+			block( u0 - 0.08, u1 + 0.08, 0, deep + 0.08, b0 - 0.15, b0, stone, 'flrtu' );
+			const o = deep + 0.16, l = u0 - 0.13, r = u1 + 0.13, y = b1 - 0.02, t = b1 + 0.3;
+			block( l, r, 0, o, y - 0.07, y, LID, 'flru' );
+			plain.slab( spot( l, o, y ), spot( r, o, y ), spot( r - 0.04, 0, t ), spot( l + 0.04, 0, t ), LID );
+			plain.tri( spot( l, 0, y ), spot( l, o, y ), spot( l + 0.04, 0, t ), FLAT, PLAIN, LID );
+			plain.tri( spot( r, o, y ), spot( r, 0, y ), spot( r - 0.04, 0, t ), FLAT, PLAIN, LID );
+			if ( TOUCH ) return;
+			for ( const u of [ u0 + 0.22, ( u0 + u1 ) / 2, u1 - 0.22 ] ) {
+
+				const e = b0 - 0.15, d0 = deep * 0.92, d1 = deep * 0.45, p = u - 0.11, q = u + 0.11;
+				plain.slab( spot( p, 0, e - 0.62 ), spot( q, 0, e - 0.62 ), spot( q, d1, e - 0.3 ), spot( p, d1, e - 0.3 ), stone );
+				plain.slab( spot( p, d1, e - 0.3 ), spot( q, d1, e - 0.3 ), spot( q, d0, e - 0.17 ), spot( p, d0, e - 0.17 ), stone );
+				plain.slab( spot( p, d0, e - 0.17 ), spot( q, d0, e - 0.17 ), spot( q, d0, e ), spot( p, d0, e ), stone );
+				for ( const [ x, side ] of [ [ p, 0 ], [ q, 1 ] ] ) {
+
+					const A = spot( x, 0, e - 0.62 ), B = spot( x, d1, e - 0.3 ), D = spot( x, d0, e - 0.17 ), E = spot( x, d0, e ), F = spot( x, 0, e );
+					for ( const [ i, j, m ] of [ [ A, B, F ], [ B, D, F ], [ D, E, F ] ] ) plain.tri( ...( side ? [ j, i, m ] : [ i, j, m ] ), FLAT, PLAIN, stone );
+
+				}
+
+			}
 
 		}
 

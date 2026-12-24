@@ -170,6 +170,7 @@ export const CHARACTER = {
 	bath: { lamp: 'lamp_paris', laid: [ [ 'setts', 60, 51.3867, - 2.3685, 51.3873, - 2.3677, 51.3869, - 2.3693 ], [ 'flag', 110, 51.3814, - 2.3595, 51.3822, - 2.3603 ] ] },	// the cobbles before the Royal Crescent, the flagstones round the Abbey
 	bern: { lamp: 'lamp_paris', laid: [ [ 'setts', 330, 46.9482, 7.4530, 46.9479, 7.4480 ], [ 'setts', 230, 46.9478, 7.4440, 46.9474, 7.4425 ], [ 'flag', 70, 46.94725, 7.4442, 46.9472, 7.4441 ] ] },	// the old town from the Nydegg to the station; the parliament's square
 	bucharest: { lamp: 'lamp_paris', laid: [ [ 'sett', 200, 44.4320, 26.1010, 44.4300, 26.1040 ], [ 'flag', 90, 44.4275, 26.0912, 44.4270, 26.0925 ] ] },	// the lanes of the Lipscani quarter; the great square before the Parliament
+	valletta: { lamp: 'lamp_paris', laid: [ [ 'flag', 45, 35.8965, 14.5095, 35.8990, 14.5132, 35.9010, 14.5162 ], [ 'flag', 60, 35.8986, 14.5136, 35.8985, 14.5141 ] ] },	// Republic Street and the palace square
 	avignon: { lamp: 'lamp_paris', laid: [ [ 'setts', 330, 43.9520, 4.8070, 43.9490, 4.8055 ], [ 'flag', 90, 43.9507, 4.8064, 43.9515, 4.8064 ] ] },	// the Popes' square and the lanes round it
 	rothenburg: { lamp: 'lamp_paris', laid: [ [ 'setts', 420, 49.3795, 10.1790, 49.3770, 10.1790, 49.3735, 10.1800 ] ] },	// the whole old town
 	carcassonne: { lamp: 'lamp_paris', laid: [ [ 'setts', 235, 43.2080, 2.3632, 43.2060, 2.3645, 43.2050, 2.3634 ] ] },	// cobbled lanes inside the walls

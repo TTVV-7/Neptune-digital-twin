@@ -3446,6 +3446,137 @@ def portici( col, rng ):
 		C.paint( g[ 'oak' ], 0, W, 2.8, 3.2, 0.3 )
 
 
+def salted():
+
+	"""Soft limestone in low courses, its joints washed out, the wall stained in patches."""
+	tone, out = ashlar( 0.9, 0.32, 0.007, 0.13 )
+	old_, sunk = worn()
+	return ( tone if tone.ndim == 3 else tone[ ..., None ] ) * ( 0.35 + 0.65 * old_ ), out + sunk * 0.4
+
+
+PATTERNS[ 'salted' ] = salted
+
+
+def gallarija( col, rng ):
+
+	"""Valletta: big blocks of honey limestone worn by the salt, closed balconies of painted wood on stone brackets, louvred shutters in the
+	same paint, arched doors with a moulded frame and a little oval window over them, a flat top with a plain ledge. ( The closed balcony is on
+	`upper`, from 0.85 to 2.75 across and up to 2.62: fronts-europe.js builds it out from there, near a drive's start. )"""
+	rome_kinds()
+	k( 'franka', '#f8f4ec', pattern = 'salted', tint = 1 )
+	k( 'frankatrim', '#efe6d2', pattern = 'render', tint = 0.55 )
+	k( 'weather', '#8d8474', pattern = 'render', tint = 0.4 )
+	s, t = g[ 'franka' ], g[ 'frankatrim' ]
+
+	def oval( x, z, rx, rz ):
+		inside = lambda u, v, r = 1.0: ( ( u - x ) / rx ) ** 2 + ( ( v - z ) / rz ) ** 2 < r
+		C.paint( t, x - rx * 1.5, x + rx * 1.5, z - rz * 1.5, z + rz * 1.5, 0.05, lambda u, v: inside( u, v, 1.75 ) )
+		C.paint( t, x - rx * 1.5, x + rx * 1.5, z - rz * 1.5, z + rz * 1.5, 0.085, lambda u, v: inside( u, v, 1.75 ) & ~ inside( u, v, 1.35 ) )
+		C.h[ C.span( x - rx, x + rx, z - rz, z + rz ) ] = np.where( inside( X, Z )[ C.span( x - rx, x + rx, z - rz, z + rz ) ], - 3.0, C.h[ C.span( x - rx, x + rx, z - rz, z + rz ) ] )
+		C.paint( g[ 'panedark' ], x - rx, x + rx, z - rz, z + rz, - 0.16, inside )
+		for i in range( - 2, 3 ):
+			C.paint( g[ 'iron' ], x + i * 0.09 - 0.012, x + i * 0.09 + 0.012, z - rz, z + rz, 0.03, inside )
+		for i in range( - 2, 3 ):
+			C.paint( g[ 'iron' ], x - rx, x + rx, z + i * 0.13 - 0.012, z + i * 0.13 + 0.012, 0.035, inside )
+
+	def louvred( q ):
+		# A window or a balcony's door with both its leaves shut, or one of them open.
+		x0, x1, z0, z1 = q
+		persiane( x0, x1, z0, z1, 'shut' )
+		surround( x0, x1, z0, z1, t, 0.13, 0.05, 0.09, 0.1 )
+
+	if col == 'ground':
+		o = [ ( 0.55, 1.35, 1.1, 2.2 ), ( 2.2, 3.1, 0.0, 2.42 ) ]
+		hole_wall( s, o )
+		casements( o[ 0 ], 1 )
+		surround( *o[ 0 ], t, 0.12, 0.05, 0.08, 0.12 )
+		grated( o[ 0 ][ 0 ] - 0.02, o[ 0 ][ 1 ] + 0.02, 1.1, 2.2 )
+		arch( s, 2.2, 3.1, 1.98, 2.42 )
+		C.paint( g[ 'adoor' ], 2.2, 3.1, 0, 1.96, - 0.16 )
+		panelled( 2.24, 3.06, 0.02, 1.94, - 0.12, g[ 'adoor' ], 2, ( 0.38, 0.7 ) )
+		C.paint( g[ 'panedark' ], 2.2, 3.1, 1.96, 2.42, - 0.15 )
+		for x in ( 2.42, 2.65, 2.88 ):
+			C.paint( g[ 'iron' ], x - 0.014, x + 0.014, 1.96, 2.42, - 0.08 )
+		for a, b in ( ( 2.02, 2.2 ), ( 3.1, 3.28 ) ):
+			C.paint( t, a, b, 0, 2.0, 0.05 )
+		C.paint( t, 2.0, 3.3, 1.96, 2.64, 0.05, lambda u, v: ( ( ( u - 2.65 ) / 0.45 ) ** 2 + ( np.maximum( v - 1.98, 0 ) / 0.44 ) ** 2 > 1 ) & ( ( ( u - 2.65 ) / 0.64 ) ** 2 + ( np.maximum( v - 1.98, 0 ) / 0.64 ) ** 2 < 1 ) )
+		C.paint( g[ 'weather' ], 0, W, 0, 0.42, 0.05, lambda u, v: ( u < 2.02 ) | ( u > 3.28 ) )
+		C.paint( t, 0, W, 3.06, 3.2, 0.06 )
+		return
+	if col == 'entrance':
+		# The great door in its moulded frame, an oval window over the hood.
+		o = [ ( 1.25, 2.35, 0.0, 2.08 ) ]
+		hole_wall( s, o, depth = 0.4 )
+		arch( s, 1.25, 2.35, 1.6, 2.08 )
+		C.paint( g[ 'adoor' ], 1.25, 2.35, 0, 2.08, - 0.24 )
+		panelled( 1.29, 2.31, 0.02, 1.58, - 0.2, g[ 'adoor' ], 2, ( 0.34, 0.68 ) )
+		C.paint( g[ 'adoor' ], 1.25, 2.35, 1.56, 1.64, - 0.14 )
+		C.paint( g[ 'panedark' ], 1.3, 2.3, 1.64, 2.08, - 0.2 )
+		for i in range( 1, 6 ):
+			a = math.pi * i / 6
+			C.paint( g[ 'iron' ], 1.25, 2.35, 1.64, 2.08, - 0.12, lambda u, v, a = a: np.abs( ( u - 1.8 ) / 0.55 * math.sin( a ) - ( v - 1.62 ) / 0.46 * math.cos( a ) ) < 0.035 )
+		for a, b in ( ( 0.98, 1.25 ), ( 2.35, 2.62 ) ):
+			C.paint( t, a, b, 0, 2.3, 0.08 )
+			C.paint( t, a + 0.06, b - 0.06, 0.4, 2.1, 0.12 )
+			C.paint( t, a - 0.03, b + 0.03, 0, 0.32, 0.14 )
+		C.paint( t, 0.98, 2.62, 2.08, 2.34, 0.08 )
+		C.paint( t, 1.68, 1.92, 2.0, 2.36, 0.16 )
+		C.paint( t, 0.86, 2.74, 2.34, 2.42, 0.2 )
+		C.paint( t, 0.8, 2.8, 2.42, 2.5, 0.27 )
+		oval( 1.8, 2.82, 0.25, 0.2 )
+		C.paint( g[ 'white' ], 2.86, 3.06, 1.6, 1.74, 0.03 )
+		C.paint( g[ 'weather' ], 0, W, 0, 0.42, 0.05, lambda u, v: ( u < 0.95 ) | ( u > 2.65 ) )
+		C.paint( t, 0, W, 3.1, 3.2, 0.06 )
+		return
+	if col == 'upper':
+		# The closed balcony: three stone brackets, panels up to the sill, two rows of lights, a ledge and a little sloping roof.
+		wall( s )
+		a, b, out = 0.85, 2.75, 0.62
+		f, d = g[ 'aflat' ], g[ 'shutterframe' ]
+		for x in ( a + 0.24, ( a + b ) / 2, b - 0.24 ):
+			C.paint( t, x - 0.11, x + 0.11, 0.0, 0.3, lambda u, v: 0.06 + ( out - 0.12 ) * np.clip( v / 0.3, 0, 1 ) ** 0.55 )
+		C.paint( t, a - 0.08, b + 0.08, 0.28, 0.4, out + 0.05 )
+		C.paint( f, a, b, 0.4, 2.44, out )
+		n, w = 4, ( b - a ) / 4
+		for i in range( n ):
+			x0, x1 = a + i * w, a + ( i + 1 ) * w
+			# (A panel below, a tall light, a small one over it.)
+			C.paint( d, x0 + 0.055, x1 - 0.055, 0.52, 1.12, out + 0.02 )
+			C.paint( f, x0 + 0.1, x1 - 0.1, 0.57, 1.07, out - 0.002 + 0.03 )
+			C.paint( d, x0 + 0.14, x1 - 0.14, 0.62, 1.02, out + 0.05 )
+			for z0, z1 in ( ( 1.3, 1.92 ), ( 2.02, 2.34 ) ):
+				C.h[ C.span( x0 + 0.06, x1 - 0.06, z0, z1 ) ] = - 3.0
+				C.paint( g[ 'pane' ], x0 + 0.06, x1 - 0.06, z0, z1, out - 0.09 )
+				C.paint( g[ 'casement' ], x0 + 0.06, x1 - 0.06, z0, z1, out - 0.085, lambda u, v, x0 = x0, x1 = x1: ( np.abs( u - ( x0 + x1 ) / 2 ) > w * 0.5 - 0.13 ) & ( rng.random() < 0.6 ) )
+		for x in [ a + i * w for i in range( n + 1 ) ]:
+			C.paint( f, max( a, x - 0.045 ), min( b, x + 0.045 ), 0.4, 2.44, out + 0.05 )
+		C.paint( f, a - 0.03, b + 0.03, 1.16, 1.26, out + 0.08 )
+		C.paint( f, a, b, 1.94, 2.0, out + 0.045 )
+		C.paint( f, a - 0.05, b + 0.05, 2.38, 2.46, out + 0.08 )
+		C.paint( f, a - 0.09, b + 0.09, 2.46, 2.54, out + 0.15 )
+		C.paint( g[ 'weather' ], a - 0.06, b + 0.06, 2.54, 2.72, lambda u, v: ( out + 0.12 ) * ( 1 - ( v - 2.54 ) / 0.2 ) )
+		C.paint( t, 0, W, 0, 0.1, 0.05 )
+		return
+	if col == 'upper2':
+		o = [ ( 0.5, 1.3, 0.62, 2.2 ), ( 2.3, 3.1, 0.62, 2.2 ) ]
+		hole_wall( s, o )
+		for q in o:
+			louvred( q )
+		C.paint( t, 0, W, 0, 0.1, 0.05 )
+		C.paint( k( 'pipe', '#8f8a80' ), 1.76, 1.84, 0, H, lambda u, v: 0.05 + np.sqrt( np.maximum( 0.0016 - ( u - 1.8 ) ** 2, 0 ) ) )
+		return
+	# The top floor: smaller windows, a stone ledge on a row of blocks, a course of wall over it.
+	o = [ ( 0.52, 1.28, 0.6, 1.85 ), ( 2.32, 3.08, 0.6, 1.85 ) ]
+	hole_wall( s, o )
+	louvred( o[ 0 ] )
+	casements( o[ 1 ], 1 )
+	surround( *o[ 1 ], t, 0.12, 0.05, 0, 0.1 )
+	persiane( *o[ 1 ], 'open' )
+	brackets( 0, W, 2.5, 2.68, 0.2, t, 0.45, 0.16 )
+	C.paint( t, 0, W, 2.66, 2.78, 0.26 )
+	C.paint( t, 0, W, 2.78, 2.86, 0.34 )
+
+
 def gracht( col, rng ):
 
 	"""A canal house of Amsterdam (Delft, Bruges, Copenhagen's and Hamburg's old quays): dark brick laid fine, tall white windows filling most
@@ -5695,7 +5826,7 @@ NEW = {
 	'syd_terrace': syd_terrace,
 	'cape_row': cape_row,
 	'roma': roma, 'roma_grand': roma_grand, 'roma_trim': roma_trim,
-	'wien': wien, 'eixample': eixample, 'gracht': gracht, 'fachwerk': fachwerk, 'lauben': lauben, 'portici': portici,
+	'wien': wien, 'eixample': eixample, 'gracht': gracht, 'fachwerk': fachwerk, 'lauben': lauben, 'portici': portici, 'gallarija': gallarija,
 	'india_flats': india_flats, 'bombay_stone': bombay_stone, 'cp_white': cp_white, 'haveli': haveli, 'india_trim': india_trim,
 	'latin_flats': latin_flats, 'casona': casona, 'bay_gable': bay_gable, 'conventillo': conventillo, 'americas_trim': americas_trim,
 	'hk_flats': hk_flats, 'hk_estate': hk_estate, 'sg_shophouse': sg_shophouse, 'sg_hdb': sg_hdb, 'seoul_villa': seoul_villa, 'seoul_flats': seoul_flats, 'dxb_flats': dxb_flats, 'asia_trim': asia_trim,
@@ -5719,7 +5850,7 @@ for style in ( 'victorian', 'edwardian', 'marina' ):
 COLUMNS[ 'sf_flats' ] += [ 'top', 'bay' ]
 COLUMNS[ 'sf_trim' ].append( 'top' )
 COLUMNS[ 'paris_trim' ].append( 'top' )
-for style in ( 'tokyo_office', 'tokyo_trim', 'south_beach', 'miami_trim', 'fachwerk', 'lauben', 'portici' ):
+for style in ( 'tokyo_office', 'tokyo_trim', 'south_beach', 'miami_trim', 'fachwerk', 'lauben', 'portici', 'gallarija' ):
 	COLUMNS[ style ].append( 'top' )
 for style in ( 'ldn_stucco', 'portland', 'ldn_trim', 'syd_terrace', 'roma', 'roma_grand', 'roma_trim', 'wien', 'eixample', 'gracht' ):
 	COLUMNS[ style ] += [ 'top', 'noble' ]

@@ -80,6 +80,7 @@ const CITIES = {
 	Mostar: [ 43.3375, 17.8150, 'mostar', [ 'stari-most', 'koski-mosque' ] ],
 	Avignon: [ 43.9510, 4.8070, 'avignon', [ 'palais-des-papes', 'notre-dame-des-doms', 'pont-saint-benezet' ] ],
 	Rothenburg: [ 49.3760, 10.1795, 'rothenburg', [ 'ploenlein', 'siebersturm', 'kobolzeller-tor', 'markusturm', 'rothenburg-rathaus', 'st-jakob', 'rodertor', 'weisser-turm' ] ],
+	Valletta: [ 35.8985, 14.5125, 'valletta', [ 'carmelite-dome', 'st-pauls-valletta', 'st-johns-valletta' ] ],
 	York: [ 53.9600, - 1.0815, 'york', [ 'york-minster', 'cliffords-tower', 'bootham-bar', 'micklegate-bar' ] ],
 	Bern: [ 46.9475, 7.4480, 'bern', [ 'bundeshaus', 'zytglogge', 'bern-minster', 'bern-fountain', 'bern-fountain-5' ] ],
 	Bucharest: [ 44.4450, 26.0870, 'bucharest', [ 'parliament-bucharest', 'athenaeum', 'arcul-de-triumf' ] ],
