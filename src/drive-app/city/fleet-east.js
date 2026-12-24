@@ -10,7 +10,7 @@ import { indianKinds } from './fleet-indian.js';
 const PICTURE = [ 2048, 3072 ], YELLOW = [ 12 / PICTURE[ 0 ], 1728 / PICTURE[ 1 ] ];
 
 // A car with the painted triangles that `test`( x, y, z of its middle ) picks in yellow, and what `add` draws on it.
-function dressed( from, test, add ) {
+function dressed( from, test, add, spot = YELLOW ) {
 
 	if ( ! from ) return from;
 	const extra = new Shape();
@@ -21,7 +21,7 @@ function dressed( from, test, add ) {
 
 		if ( Math.round( a.part.getX( i ) ) !== 1 ) continue;
 		const mid = [ 0, 1, 2 ].map( k => ( a.position.array[ i * 3 + k ] + a.position.array[ i * 3 + 3 + k ] + a.position.array[ i * 3 + 6 + k ] ) / 3 );
-		if ( test( ...mid ) ) for ( let j = i; j < i + 3; j ++ ) { a.part.setX( j, 0 ); a.uv.setXY( j, ...YELLOW ); }
+		if ( test( ...mid ) ) for ( let j = i; j < i + 3; j ++ ) { a.part.setX( j, 0 ); a.uv.setXY( j, ...spot ); }
 
 	}
 
@@ -32,8 +32,8 @@ function dressed( from, test, add ) {
 
 }
 
-const kind = ( from, hex, test, add ) => from?.geometry ? { ...from, geometry: dressed( from.geometry, test, add ), close: dressed( from.close, test, add ), painted: true, hex } : from;
-const sign = ( { height }, z = - 0.1 ) => s => { s.box( - 0.3, 0.3, height - 0.02, height + 0.13, z - 0.09, z + 0.09, 'white' ); s.ahead( 0, height + 0.055, z + 0.093, 0.42, 0.1, 'taxi' ); s.ahead( 0, height + 0.055, z - 0.093, 0.42, 0.1, 'taxi', - 1 ); };
+export const kind = ( from, hex, test, add, spot ) => from?.geometry ? { ...from, geometry: dressed( from.geometry, test, add, spot ), close: dressed( from.close, test, add, spot ), painted: true, hex } : from;
+export const sign = ( { height }, z = - 0.1 ) => s => { s.box( - 0.3, 0.3, height - 0.02, height + 0.13, z - 0.09, z + 0.09, 'white' ); s.ahead( 0, height + 0.055, z + 0.093, 0.42, 0.1, 'taxi' ); s.ahead( 0, height + 0.055, z - 0.093, 0.42, 0.1, 'taxi', - 1 ); };
 // (Black and white squares along its doors, two rows of them.)
 const chequer = car => s => { sign( car )( s ); for ( const side of [ 1, - 1 ] ) for ( let i = 0; i < 16; i ++ ) s.beside( side * ( car.width / 2 - 0.035 ), 0.66 + ( i % 2 ) * 0.09, 0.98 - i * 0.13, 0.13, 0.09, 'black', side ); };
 
