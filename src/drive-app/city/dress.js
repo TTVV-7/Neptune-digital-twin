@@ -21,6 +21,8 @@ import { skyFolk, skyPlants } from './sky-parks.js';
 import { buildModels } from './models.js';
 import { KERBS, hasThings } from './new-york-plan.js';
 import { kerbParts } from './new-york-kerb.js';
+import { buildAirport } from './airport.js';
+import { airfieldTest } from './airfields.js';
 import { inYard } from './icon-places.js';
 import { propsParts } from './props.js';
 import { indian } from './regions.js';
@@ -72,11 +74,12 @@ function* groundwork( { city, footprints, onWalk, crossings, under, roadsNear } 
 	const nearestRoad = roadIndex( city );
 	yield;
 	const nearestStreet = roadIndex( { roads: streets.filter( road => ! road[ 7 ] ) } );
+	const field = airfieldTest( city.airport );
 	yield;
 	return {
 		built, onWalk: walkTest( onWalk ), roadsNear, nearestRoad, nearestStreet,
 		// (Nothing stands over a ramp down to a tunnel.)
-		cut, skip: under?.openings?.length || city.landmarks?.some( l => l.yard || l.bare ) ? ( e, n ) => !! under?.openings?.length && cut( e, n, 1 ) || inYard( city.landmarks, e, n ) : null,
+		cut, skip: field || under?.openings?.length || city.landmarks?.some( l => l.yard || l.bare ) ? ( e, n ) => !! field?.on( e, n, 6 ) || !! under?.openings?.length && cut( e, n, 1 ) || inYard( city.landmarks, e, n ) : null,
 		net: buildNet( city, crossings ?? [] ),
 	};
 
@@ -127,9 +130,13 @@ export async function plantSquare( square, { kinds, look, wild, trees = true, sh
 	const overpasses = overhead && await slow( 'rail bridges', overParts( overhead, at, { built: work.built, roadsNear: work.roadsNear, streetsNear: roadGrid( { roads: city.roads.filter( road => road[ 2 ] !== 'path' ) } ), own: trackTest( city.rails ) } ) );
 	if ( overhead && ! overpasses ) return null;
 	if ( overpasses ) settle( overpasses.group, parent, shadows );
+	// (An airport's planes, tower and lights: seen from far off.)
+	const airport = city.airport ? await buildAirport( city.airport, at, { half: city.size[ 0 ] / 2 } ) : null;
+	if ( airport ) settle( airport.group, parent, shadows );
+	if ( ! await pause() ) { airport?.dispose(); return null; }
 	return {
-		work, smash, yards, props, signals, elevated, overpasses, took, lamps: [ ...props.lamps, ...bridges.lamps ],
-		dispose() { smash.dispose(); props.dispose(); },
+		work, smash, yards, props, signals, elevated, overpasses, airport, took, lamps: [ ...props.lamps, ...bridges.lamps, ...airport?.lamps ?? [] ],
+		dispose() { smash.dispose(); props.dispose(); airport?.dispose(); },
 	};
 
 }

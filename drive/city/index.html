@@ -413,7 +413,7 @@
 			body.touch .for-ride { order: 1; }
 			body.touch .for-start { order: 2; }
 			body.touch .for-city { order: 3; }
-			body.touch #anywhere { order: 4; }
+			body.touch :is( #anywhere, .for-airport ) { order: 4; }
 			body.touch #menu .switch { order: 5; }
 			body.touch #settings { order: 6; }
 			body.touch #touch-help { order: 7; display: block; }
@@ -680,6 +680,10 @@
 				<div class="row"><input id="where" type="search" enterkeyhint="search" maxlength="120" autocomplete="off" placeholder="A city, a street, a landmark"><button type="submit">Find</button></div>
 				<div id="found" aria-live="polite"></div>
 			</form>
+			<div class="field for-airport">
+				<label for="airport">Or take off from an airport</label>
+				<select id="airport"><option value="">Pick a runway</option></select>
+			</div>
 			<div class="field for-start">
 				<label for="start">Start at</label>
 				<select id="start"></select>

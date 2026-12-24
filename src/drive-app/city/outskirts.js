@@ -200,7 +200,7 @@ export function createOutskirts( { data, scene, look = null, shared = {}, shadow
 			await arrivals?.ready( group, still( tile ) );
 			if ( gone || tile.dropped ) { scene.remove( group ); group.traverse( o => o.geometry?.dispose() ); return; }
 			// (Driven on from here: what's planted comes up along the streets a moment later.)
-			Object.assign( tile, { state: 'ready', group, roads: city.roads, roadsNear, footprints: built.footprints, bytes: weightOf( group ), colliders: built.colliders, heightAt: built.heightAt, under: built.under, ground: city.ground, counts: { buildings: city.buildings.length, roads: city.roads.length }, since: performance.now() } );
+			Object.assign( tile, { state: 'ready', group, airport: city.airport ?? null, roads: city.roads, roadsNear, footprints: built.footprints, bytes: weightOf( group ), colliders: built.colliders, heightAt: built.heightAt, under: built.under, ground: city.ground, counts: { buildings: city.buildings.length, roads: city.roads.length }, since: performance.now() } );
 			known.set( tile.key, tile.bytes );
 			list();
 			const kit = dress?.();
@@ -212,6 +212,7 @@ export function createOutskirts( { data, scene, look = null, shared = {}, shadow
 				if ( ! planted ) return;
 				Object.assign( tile, { square, planted, props: planted.props, bytes: weightOf( group ) } );
 				known.set( tile.key, tile.bytes );
+				if ( planted.airport?.solid ) { tile.colliders.add( planted.airport.solid ); planted.airport.solid.updateWorldMatrix( true, false ); useFastRaycast( planted.airport.solid ); }
 				tile.planting = false;
 				tile.lit = kit.lights?.join( { lamps: planted.lamps, at: built.heightAt, dx: tile.dx, dy: tile.dy } ) ?? null;
 				if ( tile.lit?.heads ) { group.add( tile.lit.heads ); tile.lit.heads.updateWorldMatrix( false, false ); }
@@ -303,6 +304,7 @@ export function createOutskirts( { data, scene, look = null, shared = {}, shadow
 		planted.props.update( eye, ride, dt, e, n );
 		planted.smash.update( ride, dt, e, n );
 		planted.signals?.update( local, dt, clock );
+		planted.airport?.update( local, driver.wind );
 		for ( const up of [ planted.elevated, planted.overpasses ] ) if ( up ) { up.update( local ); onColumn?.( away( tile, east, north ) < 20 && ! ride.aircraft?.on ? up.hold( ride ) : 0 ); }
 		// (The small things a part each frame, in turn, as main.js's showNear().)
 		const jumped = ! tile.eye || tile.eye.distanceToSquared( local ) > 20 * 20 || tile.knocked !== planted.smash.version;
