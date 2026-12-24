@@ -388,7 +388,16 @@ export function parkPlanes( airport, gates, buildings, half ) {
 			if ( ! room( x, y, way, type, true ) ) continue;
 			const spot = [ x, y, way, type, seed ];
 			// (A bridge to its door, on its left, for the ones that have them.)
-			if ( PLANES[ type ][ 2 ] && gap < 14 ) spot.push( [ best.x, best.y ] );
+			if ( PLANES[ type ][ 2 ] && gap < 14 ) {
+
+				// It leaves the wall straight ahead of where it bends, or, where that wall's set back, at the gate's own.
+				const nose = PLANES[ type ][ 0 ] / 2, from = [ x - best.ox * nose + best.oy * 13, y - best.oy * nose - best.ox * 13 ];
+				let door = [ best.x, best.y ];
+				for ( let t = 0; t < 20; t ++ ) if ( built( from[ 0 ] - best.ox * t, from[ 1 ] - best.oy * t ) ) { door = [ from[ 0 ] - best.ox * t, from[ 1 ] - best.oy * t ]; break; }
+				spot.push( door );
+
+			}
+
 			planes.push( spot );
 			break find;
 

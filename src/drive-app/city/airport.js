@@ -3,7 +3,7 @@
 // runways' signs, and their lights: edges, thresholds and the lights leading in, after dark, and by day and night the four
 // beside each end that show red and white by how steeply they're come down to. The planes are plane-art.js's, in colours
 // of no airline's.
-import { AdditiveBlending, BufferAttribute, BufferGeometry, CanvasTexture, Group, Mesh, MeshBasicMaterial, MeshLambertMaterial, Points, ShaderMaterial, SRGBColorSpace, Vector2 } from 'three';
+import { AdditiveBlending, BufferAttribute, BufferGeometry, CanvasTexture, CylinderGeometry, Group, Mesh, MeshBasicMaterial, MeshLambertMaterial, Points, ShaderMaterial, SRGBColorSpace, Vector2 } from 'three';
 import { mergeGeometries } from 'three/examples/jsm/utils/BufferGeometryUtils.js';
 import { loadPlaneArt, planeArt } from '../plane-art.js';
 import { runwayLights } from './airfield-shapes.js';
@@ -15,6 +15,12 @@ import { box, part } from './rooftops.js';
 const TOUCH = typeof navigator !== 'undefined' && navigator.maxTouchPoints > 0;
 // How far off each kind is still drawn (m).
 const RANGE = { heavy: 5000, jet: 4000, regional: 3000, small: 1800, light: 900, heli: 900 }, SHARE = TOUCH ? 0.5 : 1;
+// How each stands: its middle this far off the ground (m), its nose wheels and its main ones along it and out to each side
+// (shares of its length, m), their size (m), and the sill of its door. (The model's are up; the last two kinds have their own legs.)
+const STANDS = {
+	heavy: { up: 5.2, nose: 0.4, main: - 0.05, out: 5, wheel: 0.62, pairs: 2, door: 4.7 }, jet: { up: 3.2, nose: 0.37, main: - 0.05, out: 3.2, wheel: 0.52, pairs: 1, door: 2.9 },
+	regional: { up: 2.7, nose: 0.38, main: - 0.08, out: 2, wheel: 0.42, pairs: 1, door: 2.4 }, small: { up: 2.3, nose: 0.36, main: - 0.04, out: 2.4, wheel: 0.38, pairs: 1 }, light: { up: 1.14 }, heli: { up: 1.61 },
+};
 // Made-up colours.
 const LIVERIES = [
 	{ body: 0xf4f4f2, tail: 0x1b6f78, stripe: 0x1b6f78, belly: 0xc9ced2 }, { body: 0xf2efe6, tail: 0xd9822b, stripe: 0xd9822b }, { body: 0xf5f5f5, tail: 0x5a3d8a, stripe: 0xf5f5f5, engines: 0x5a3d8a },
@@ -32,7 +38,7 @@ function shapes() {
 	for ( const type of TYPES ) {
 
 		const [ length, span ] = PLANES[ type ], from = type === 'light' || type === 'heli' ? SMALL : TOUCH ? LIVERIES.slice( 0, 3 ) : LIVERIES;
-		made[ type ] = from.map( livery => planeArt( { kind: type, length, span }, livery )?.geometry ?? null );
+		made[ type ] = from.map( livery => { const g = planeArt( { kind: type, length, span }, livery )?.geometry; return g ? standing( g, STANDS[ type ], length ) : null; } );
 
 	}
 
@@ -42,6 +48,35 @@ function shapes() {
 	made.carts = mergeGeometries( [ box( 1.5, 0.7, 2.7, 0xe8b52a, 0, 0.35, 0 ), box( 1.3, 0.95, 0.9, 0x22282e, 0, 1.05, - 0.4 ), box( 1.4, 0.08, 1.1, 0xe8b52a, 0, 2, - 0.4 ), wheel( - 0.7, 0.9 ), wheel( 0.7, 0.9 ), wheel( - 0.7, - 0.9 ), wheel( 0.7, - 0.9 ), ...[ - 3.6, - 6.9, - 10.2 ].flatMap( cart ) ].map( bare ) );
 	made.lorry = mergeGeometries( [ box( 2.4, 0.4, 7.4, 0x3a3f45, 0, 0.7, 0 ), box( 2.4, 1.9, 1.7, 0xeceef0, 0, 0.9, 2.9 ), box( 2.42, 0.7, 1.2, 0x1d242b, 0, 1.75, 3.1 ), box( 2.4, 2.3, 5, 0xf2f3f4, 0, 2.6, - 1 ), box( 0.2, 1.7, 0.2, 0x8a8f95, - 0.9, 1, - 1 ), box( 0.2, 1.7, 0.2, 0x8a8f95, 0.9, 1, - 1 ), wheel( - 1.1, 2.6 ), wheel( 1.1, 2.6 ), wheel( - 1.1, - 2.4 ), wheel( 1.1, - 2.4 ) ].map( bare ) );
 	return made;
+
+}
+// A plane with its wheels down, on the ground.
+function standing( geometry, { up, nose, main, out, wheel, pairs = 0 }, length ) {
+
+	geometry.translate( 0, up, 0 );
+	if ( ! pairs ) return geometry;
+	const parts = [ geometry ], tyre = ( x, z ) => parts.push( part( new CylinderGeometry( wheel, wheel, wheel * 0.7, TOUCH ? 8 : 12 ).rotateZ( Math.PI / 2 ), 0x202124, x, wheel, z ) );
+	const leg = ( x, z, rows ) => {
+
+		parts.push( box( wheel * 0.4, up * 0.76 - wheel, wheel * 0.4, 0xa9aeb3, x, wheel, z ) );
+		for ( let k = 0; k < rows; k ++ ) for ( const s of [ - 1, 1 ] ) tyre( x + s * wheel * 0.75, z + ( k - ( rows - 1 ) / 2 ) * wheel * 2.3 );
+
+	};
+	leg( 0, nose * length, 1 );
+	for ( const s of [ - 1, 1 ] ) leg( s * out, main * length, pairs );
+	// (All of one kind of numbers, as the model's: colours at full width, and an index.)
+	return mergeGeometries( parts.map( g => {
+
+		if ( g === geometry ) return g;
+		const own = new BufferGeometry(), count = g.attributes.position.count, colour = new Float32Array( count * 3 );
+		for ( let i = 0; i < count; i ++ ) colour.set( [ g.attributes.color.getX( i ), g.attributes.color.getY( i ), g.attributes.color.getZ( i ) ], i * 3 );
+		own.setAttribute( 'position', g.attributes.position );
+		own.setAttribute( 'normal', g.attributes.normal );
+		own.setAttribute( 'color', new BufferAttribute( colour, 3 ) );
+		if ( geometry.index ) own.setIndex( [ ...Array( count ).keys() ] );
+		return own;
+
+	} ) );
 
 }
 const bare = g => { if ( g.attributes.uv ) g.deleteAttribute( 'uv' ); return g; };
@@ -69,19 +104,19 @@ export async function buildAirport( airport, at, { half } ) {
 			const ux = Math.sin( heading ), uy = Math.cos( heading ), y = at( e, n ), spot = ( ahead, right ) => [ e + ux * ahead + uy * right, n + uy * ahead - ux * right ];
 			// (Solid enough to run into: its body and, for a low one, its wings.)
 			const hull = type === 'heavy' ? 3.1 : type === 'jet' ? 2 : type === 'regional' ? 1.5 : type === 'small' ? 1.3 : 0.6;
-			hard.box( e, n, y, y + hull * 2.4, { x: ux, y: uy }, long * 0.46, hull * 0.9, 0 );
+			hard.box( e, n, y, y + STANDS[ type ].up + hull, { x: ux, y: uy }, long * 0.46, hull * 0.9, 0 );
 			if ( we === undefined ) continue;
 			lamps.push( { e: we + ( e - we ) * 0.1, n: wn + ( n - wn ) * 0.1, y: at( we, wn ), top: at( we, wn ) + 12, heading, flood: true } );
 			// Its bridge: from the wall, a way to its left, out alongside and across to the door.
-			const [ de, dn ] = spot( long / 2 - door, - hull - 0.2 ), high = type === 'heavy' ? 4.7 : type === 'jet' ? 3.3 : 2.6;
+			const [ de, dn ] = spot( long / 2 - door, - hull - 0.2 ), high = STANDS[ type ].door;
 			const [ ke, kn ] = spot( long / 2 - door + ( type === 'heavy' ? 5 : 3 ), - hull - 11 ), ground = at( de, dn );
-			// (Where it leaves the wall, straight in from its bend.)
-			const back = Math.max( 4, ( we - ke ) * ux + ( wn - kn ) * uy + 1.5 ), re = ke + ux * back, rn = kn + uy * back;
+			// (Where it leaves the wall, a little inside it.)
+			const re = we + ux * 1.5, rn = wn + uy * 1.5;
 			corridor( [ re, rn ], [ ke, kn ], ground + high, 1.5 );
 			corridor( [ ke, kn ], [ de, dn ], ground + high, 1.3 );
 			works.shell( ke, kn, ground + high - 0.15, ground + high + 3.1, 2.3, 2.3, 0xd5d8da, 12 );
 			works.shell( ke, kn, ground + high + 3.1, ground + high + 3.5, 2.4, 0.1, 0xb9bdc1, 12 );
-			for ( const [ px, py ] of [ [ ( ke * 2 + de ) / 3, ( kn * 2 + dn ) / 3 ], [ re - ux * 1.5, rn - uy * 1.5 ] ] ) { works.box( px, py, ground, ground + high, { x: ux, y: uy }, 0.35, 0.35, 0x8b9094 ); works.box( px, py, ground, ground + 0.9, { x: ux, y: uy }, 0.9, 0.7, 0x35393d ); }
+			for ( const [ px, py ] of [ [ ( ke * 2 + de ) / 3, ( kn * 2 + dn ) / 3 ], [ re * 0.7 + ke * 0.3, rn * 0.7 + kn * 0.3 ] ] ) { works.box( px, py, ground, ground + high, { x: ux, y: uy }, 0.35, 0.35, 0x8b9094 ); works.box( px, py, ground, ground + 0.9, { x: ux, y: uy }, 0.9, 0.7, 0x35393d ); }
 			count.bridges ++;
 			// Beside the hold, on its right.
 			if ( seed * 53 % 1 < 0.75 ) put( 'carts', kit.carts, 500 * SHARE, ...spot( long * 0.16, hull + 4.5 ), heading + 0.15 );
