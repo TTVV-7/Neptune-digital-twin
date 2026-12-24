@@ -1,3 +1,5 @@
+import { SOUTHEAST_PLACES } from './icon-places-southeast.js';
+
 // The world's best-known landmarks that the open map can't draw (it has the Eiffel Tower as a stack
 // of solid floors), where they stand. A place built round one (place.js) leaves out the mapped
 // buildings within `reach` m of it and lists it in city.landmarks with `code: true`, and icons.js
@@ -572,6 +574,8 @@ export const ICON_PLACES = [
 	{ id: 'bab-zuweila', lat: 30.04279, lon: 31.25778, reach: 14, heading: 203.5, size: [ 18, 27 ], clear: [ - 9, - 45, 45, 15 ], stand: [ 30, - 34 ], open: 14, flat: true },
 	{ id: 'mosque-of-al-nasir-muhammad', lat: 30.029332, lon: 31.26071, reach: 34, heading: 36, size: [ 68, 63 ], clear: [ - 35, - 32, 34, 31 ], stand: [ 49, 165 ], open: 14, flat: true },
 	{ id: 'mosque-of-al-muayyad', lat: 30.043349, lon: 31.257507, reach: 42, heading: 24.5, size: [ 77, 84 ], clear: [ - 38, - 43, 39, 43 ], stand: [ 114, 16 ], open: 14, flat: true },
+	// Kuala Lumpur, Jakarta and Manila (icon-places-southeast.js).
+	...SOUTHEAST_PLACES,
 ];
 
 // How high a bridge's road runs over the water, s m along from its middle (`deck`): from one end's height to the other's, humped to its own in the middle
