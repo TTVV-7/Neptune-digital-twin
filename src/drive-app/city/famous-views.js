@@ -15,7 +15,7 @@ export const FAMOUS_VIEWS = [
 	{ id: 'soho', names: [ 'soho' ], round: [ [ 40.7233, - 74.003 ] ], start: [ 40.72185, - 74.00202 ], toward: [ 40.722567, - 74.001417 ] },
 	{ id: 'dyker-heights', names: [ 'dyker heights', 'dyker heights christmas lights' ], round: [ [ 40.6215, - 74.0095 ], [ 40.6166, - 74.0155 ] ], start: [ 40.6169, - 74.015447 ], toward: [ 40.617898, - 74.017118 ] },
 	{ id: 'park-avenue', names: [ 'park avenue' ], round: [ [ 40.7607, - 73.9714 ], [ 40.7672, - 73.9665 ] ], start: [ 40.7615, - 73.97096 ], toward: [ 40.760362, - 73.971785 ] },
-	{ id: 'harlem', names: [ 'harlem' ], round: [ [ 40.8116, - 73.9465 ], [ 40.8079, - 73.9454 ] ], start: [ 40.80922, - 73.94893 ], toward: [ 40.810175, - 73.95118 ] },
+	{ id: 'harlem', names: [ 'harlem' ], round: [ [ 40.8116, - 73.9465 ], [ 40.8079, - 73.9454 ] ], start: [ 40.809895, - 73.950136 ] },
 	{ id: 'manhattan', names: [ 'manhattan', 'midtown manhattan', 'theater district' ], round: [ [ 40.7831, - 73.9712 ], [ 40.7896, - 73.9599 ], [ 40.7549, - 73.984 ], [ 40.759, - 73.9845 ] ], start: [ 40.75765, - 73.98577 ] },
 	{ id: 'central-park', names: [ 'central park' ], round: [ [ 40.7826, - 73.9656 ], [ 40.7812, - 73.9665 ] ], start: [ 40.774314, - 73.970835 ] },
 	{ id: 'queens', names: [ 'queens' ], round: [ [ 40.7282, - 73.7949 ], [ 40.7135, - 73.8283 ] ], start: [ 40.746395, - 73.845077 ] },
