@@ -50,9 +50,10 @@ export function createDrivers( net, kinds, reach, random = Math.random ) {
 			for ( const way of ways ) total += way.weight * ( car.big && way.to.edge.width < 7.4 ? 0.002 : 1 );
 			let pick = random() * total, choice = ways[ 0 ];
 			for ( const way of ways ) if ( ( pick -= way.weight * ( car.big && way.to.edge.width < 7.4 ? 0.002 : 1 ) ) <= 0 ) { choice = way; break; }
-			const turn = net.turnOf( last, choice.to );
-			car.route.push( turn, choice.to );
-			far += turn.length + choice.to.length;
+			// (A bus keeps to the buses' own lane, where there is one.)
+			const to = car.bus && net.busLane( choice.to ) || choice.to, turn = net.turnOf( last, to );
+			car.route.push( turn, to );
+			far += turn.length + to.length;
 			k += 2;
 
 		}
@@ -265,7 +266,7 @@ export function createDrivers( net, kinds, reach, random = Math.random ) {
 			if ( random() > ( edge.kind === 'major' ? 1 : edge.width >= 9 ? 0.6 : 0.3 ) || car.big && edge.width < 7.4 ) continue;
 			const ways = [ 0, 1 ].filter( way => edge.lanes[ way ].length );
 			const way = ways[ Math.floor( random() * ways.length ) ];
-			const piece = net.laneOf( edge, way, Math.floor( random() * edge.lanes[ way ].length ) );
+			const lane = net.laneOf( edge, way, Math.floor( random() * edge.lanes[ way ].length ) ), piece = car.bus && net.busLane( lane ) || lane;
 			const d = Math.max( 0.5, Math.min( piece.length - car.length / 2 - 3, ( way ? edge.length - spot.d : spot.d ) - edge.trim[ way ] ) );
 			if ( d < 1 ) continue;
 			onPiece( piece, d, p );

@@ -96,6 +96,15 @@ export async function makePiece( ask, { read, makeCanvas } ) {
 
 		}
 
+		// A tile's ground as it's kept (buried.js).
+		case 'heights': {
+
+			const data = await get( i, j );
+			groundOf( data );
+			return { heights: data.heights.slice() };
+
+		}
+
 		case 'level': return { level: groundOf( await get( i, j ) )( ask.x, ask.y ) };
 		case 'far': return farOf( await read( `${ base }far.gz` ) );
 		default: throw new Error( `No piece called ${ what }` );

@@ -9,10 +9,10 @@ Westminster and the North Shore as far as the map goes (`BOUNDS` in `scripts/van
 It's made from open data by `scripts/vancouver/` and drawn by `src/vancouver/`. (City Drive's
 Vancouver, in the game, is a different one.)
 
-**Which map:** the two buttons beside the site's name, **Our Vancouver** and **Google 3D**
-(`src/map-choice.js`). `?map=own` or `?map=google` says it too, and it's remembered. Ours needs no
-key, no sign-in and none of the month's 3D map views. Google's, when it can't be had (signed out, no
-views left), gives way to ours with a notice saying so. Outside the model there's only Google's, as before.
+**Which map:** the buttons beside the site's name (`src/map-choice.js`): **City** ([city-map.md](city-map.md)),
+which every site opens on, this one, and **Google 3D**. `?map=city`, `?map=own` or `?map=google` says it too; the first two are
+remembered, Google's never is, as it takes one of the month's 3D map views. When it can't be had
+(signed out, no views left), the city model is there instead with a notice saying so.
 **Surrey** has a map of its own made the same way: [surrey.md](surrey.md).
 
 **What it isn't:** a survey, or a locate. It's for planning. Everything assumed says so on screen.
