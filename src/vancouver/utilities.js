@@ -47,7 +47,7 @@ export const WARNING = 'For planning only, never to dig by. Anything marked assu
 const HINT = 'Click a painted line, a pipe in a pit, or a street, to see what it is.';
 const MATERIALS = { CI: 'cast iron', DI: 'ductile iron', ST: 'steel', AC: 'asbestos cement', PVC: 'PVC', HDPE: 'HDPE', PE: 'polyethylene', CONC: 'concrete', RC: 'reinforced concrete', VC: 'vitrified clay', CU: 'copper', BR: 'brick', CMP: 'corrugated metal', GI: 'galvanized iron', RPVC: 'rigid PVC', WOOD: 'wood stave', FRP: 'fibreglass', CIPP: 'lined (CIPP)', PP: 'polypropylene', CC: 'concrete cylinder', AL: 'aluminium', PVCO: 'oriented PVC' };
 
-// tiles: the OwnMap. getSeeBelow(): see-below.js's, for its button and for clicks through the ground.
+// tiles: the OwnMap, or buried.js's under another map. getSeeBelow(): see-below.js's, for its button and for clicks through the ground.
 export function setUpUtilities( { tiles, scene, camera, canvas, controls, onUpdate, getGround, getSeeBelow, terrain = null, isBusy = () => false } ) {
 
 	if ( ! tiles?.isOwnMap ) return null;
@@ -127,12 +127,14 @@ export function setUpUtilities( { tiles, scene, camera, canvas, controls, onUpda
 
 		if ( near.get( key ) !== null || ! near.has( key ) ) return;
 		const tile = { group: new Group(), meshes: [], marks: [] };
+		const fitted = [];
 		tile.group.position.set( - i * TILE, 0, j * TILE );
 		for ( const [ name, { mesh, items, starts } ] of Object.entries( made.groups ) ) {
 
 			const pipe = new Mesh( geometryOf( mesh ), pipes );
 			Object.assign( pipe.userData, { utility: name, items, starts, keepOrder: true } );
 			tile.meshes.push( pipe );
+			fitted.push( { geometry: pipe.geometry, on: false } );
 			tile.group.add( pipe );
 
 		}
@@ -143,10 +145,23 @@ export function setUpUtilities( { tiles, scene, camera, canvas, controls, onUpda
 			mark.userData.utility = name;
 			mark.raycast = () => {};
 			tile.marks.push( mark );
+			fitted.push( { geometry: mark.geometry, on: true } );
 			tile.group.add( mark );
 
 		}
 
+		// Under another map's ground than the one they were made for (buried.js).
+		if ( tiles.fit ) try {
+
+			await tiles.fit( fitted, i, j );
+
+		} catch ( error ) {
+
+			console.warn( 'Utilities:', key, 'left at the lidar\'s levels', error );
+
+		}
+
+		if ( near.get( key ) !== null || ! near.has( key ) ) return;
 		useFastRaycast( tile.group );
 		for ( const mark of tile.marks ) mark.raycast = () => {};
 		near.set( key, tile );
@@ -167,7 +182,10 @@ export function setUpUtilities( { tiles, scene, camera, canvas, controls, onUpda
 			const lines = index.inTile( i, j ).sort( ( a, b ) => rankOf( b.key ) - rankOf( a.key ) ).map( ( { key, line } ) => ( { line: line.map( ( v, k ) => v - ( k % 2 ? j : i ) * TILE ), colour: CLASS_COLOURS[ rankOf( key ) ] } ) );
 			const { mesh } = await tiles.ask( { what: 'classes', i, j, lines }, 700 );
 			if ( near.get( key ) !== tile || ! mesh ) return;
-			tile.classes = new Mesh( geometryOf( mesh ), paint );
+			const geometry = geometryOf( mesh );
+			await tiles.fit?.( [ { geometry, on: true } ], i, j );
+			if ( near.get( key ) !== tile ) return;
+			tile.classes = new Mesh( geometry, paint );
 			tile.classes.raycast = () => {};
 			tile.group.add( tile.classes );
 			tile.classes.updateMatrixWorld( true );
