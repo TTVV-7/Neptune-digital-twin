@@ -25,6 +25,7 @@ import { buildHarbour } from './harbour.js';
 import { buildFerries } from './ferry-boats.js';
 import { buildTraffic, switchTraffic, trafficOn } from './traffic.js';
 import { buildTrains } from './trains.js';
+import { buildYardCars } from './yard-cars.js';
 import { buildMetro } from './metro.js';
 import { buildElevated, elevatedRails, elevatedTrains, planElevated } from './elevated.js';
 import { overParts, overTrains, planOver, trackTest } from './rail-bridge-parts.js';
@@ -1255,7 +1256,8 @@ async function openCity( id, { hold = false } = {} ) {
 
 		// What else the map has (scripts/make-features.py): squares, fountains, pools, gas stations,
 		// golf greens, poles, fences, steps, public art, and courtyards among big buildings.
-		const features = await sides.features;
+		// (A place built on the spot has its pools only.)
+		const features = await sides.features ?? ( data.pools ? { pools: data.pools } : null );
 		// (A raised station's shell stands open: its platforms are elevated.js's.)
 		if ( data.el ) { const shell = shellOf( data.el.halls ); data.buildings = data.buildings.filter( ( [ ring ] ) => ! shell( ring ) ); }
 		// A gas station's canopy the map has as a building is drawn as a canopy (features.js), not as
@@ -1341,7 +1343,7 @@ async function openCity( id, { hold = false } = {} ) {
 		// (Kept for checking from outside that nothing's been put on a street. A car park's as good as one to drive on.)
 		const onLot = lotTest( data.lots );
 		built.roadsNear = onLot ? ( e, n, by ) => roadsNear( e, n, by ) || onLot( e, n ) : roadsNear;
-		let skip, block;
+		let skip, block, laid;
 		{
 
 			const box = hero ? new Box3().setFromObject( hero.scene ).expandByScalar( 2 ) : null;
@@ -1349,8 +1351,10 @@ async function openCity( id, { hold = false } = {} ) {
 			// (Nothing stands over a ramp down to a tunnel either.)
 			skip = built.under.openings.length ? ( e, n ) => !! block?.( e, n ) || onCut( e, n, 1 ) : block;
 			// (Nor on the ground that's a landmark's own.)
-			if ( data.landmarks?.some( l => l.yard || l.bare ) ) { const other = skip; skip = ( e, n ) => !! other?.( e, n ) || inYard( data.landmarks, e, n ); }
-			if ( onField ) { const other = skip; skip = ( e, n ) => !! other?.( e, n ) || onField.on( e, n, 6 ); }
+			// (The tracks run on through a port's.)
+			laid = skip;
+			if ( data.landmarks?.some( l => l.yard || l.bare || l.works ) ) { const other = skip; skip = ( e, n ) => !! other?.( e, n ) || inYard( data.landmarks, e, n ); laid = ( e, n ) => !! other?.( e, n ) || inYard( data.landmarks, e, n, false, true ); }
+			if ( onField ) { const other = skip, under = laid; skip = ( e, n ) => !! other?.( e, n ) || onField.on( e, n, 6 ); laid = ( e, n ) => !! under?.( e, n ) || onField.on( e, n, 6 ); }
 			// (The ways up to the roofs cars park on come first: no cars where there's none.)
 			console.info( 'City Drive: roof car parks', JSON.stringify( roofWays( built.footprints, built.heightAt, { built: buildingTest( built.footprints ), roadsNear, skip } ) ) );
 			built.extras = buildExtras( extras, built.heightAt, built.footprints, { skip, bays: data.bays, few: touch } );
@@ -1360,8 +1364,9 @@ async function openCity( id, { hold = false } = {} ) {
 			built.group.add( built.extras.group );
 			await breathe();
 			// The port's containers, cranes and silos, the railway, and the houses' front yards.
-			const onSquare = squareTest( data.hard );
-			built.district = buildDistrict( extras, built.heightAt, built.footprints, { crooked: data.crooked, skip: ( e, n ) => !! skip?.( e, n ) || onSquare( e, n ), roadsNear, nearestRoad: roadIndex( data ), nearestStreet: roadIndex( { roads: data.roads.filter( road => road[ 1 ] > 5.5 ) } ), shop: built.shops?.before } );
+			// (Tracks run on through works and ports, which are the last of the paved grounds.)
+			const onSquare = squareTest( data.hard ), offTracks = data.tracked ? squareTest( data.hard.slice( 0, - data.tracked ) ) : onSquare;
+			built.district = buildDistrict( extras, built.heightAt, built.footprints, { crooked: data.crooked, skip: ( e, n ) => !! skip?.( e, n ) || onSquare( e, n ), laid: ( e, n ) => !! laid?.( e, n ) || offTracks( e, n ), roadsNear, nearestRoad: roadIndex( data ), nearestStreet: roadIndex( { roads: data.roads.filter( road => road[ 1 ] > 5.5 ) } ), shop: built.shops?.before } );
 			built.colliders.add( built.district.colliders );
 			built.group.add( built.district.group );
 			await breathe();
@@ -1529,6 +1534,9 @@ async function openCity( id, { hold = false } = {} ) {
 			// Trains on the railways, streetcars where a built place has them.
 			built.trains = buildTrains( models, net, built.heightAt, { city: data, rails: extras.rails, trams: data.trams, freight: ! spec.place || spec.place.lon < - 30, built: buildingTest( built.footprints ), skip: block } );
 			built.group.add( built.trains.group );
+			// (And the cars that only stand there, in a port's yard.)
+			built.yardCars = buildYardCars( data, extras.rails, built.heightAt, { busy: built.trains.rails.lines.filter( line => line.kind === 'rail' && built.trains.rails.trains.some( t => t.line === line ) ), free: ( ( walled ) => ( e, n ) => ! roadsNear( e, n, 3.5 ) && ! walled( e, n ) )( buildingTest( built.footprints ) ) } );
+			if ( built.yardCars ) { built.colliders.add( built.yardCars.group ); useFastRaycast( built.yardCars.group ); }
 			built.metro = buildMetro( data.under );
 			if ( built.metro ) built.group.add( built.metro.group );
 			// The railways over the streets, and the trains on them.
@@ -1608,6 +1616,11 @@ async function openCity( id, { hold = false } = {} ) {
 
 					built.features = buildFeatures( features, built.heightAt, { built: buildingTest( built.footprints ), walled: buildingTest( built.footprints.filter( f => ! f.raised ) ), roadsNear, nearestRoad: roadIndex( { roads: data.roads.filter( road => road[ 2 ] !== 'path' ) } ), anyRoad: roadIndex( data ), kindAt, skip: ( e, n ) => skip?.( e, n ) || !! built.sports?.on( e, n ) || onPassage( e, n, 1 ), hard: ( e, n ) => skip?.( e, n ) || !! built.sports?.on( e, n ), poleTurn: wirePlan.turn, morePoles: wirePlan.unmapped } );
 					built.group.add( built.features.group );
+
+				}
+
+				if ( features && ! spec.place ) {
+
 					// (Where the gas stations are: a hurt car's mended there.)
 					built.pumps = ( features.fuel ?? [] ).map( ( [ e10, n10 ] ) => [ e10 / 10, n10 / 10 ] );
 					// Stunt spots: ramps to find and jump (stunts.js), solid, with the ones jumped before.

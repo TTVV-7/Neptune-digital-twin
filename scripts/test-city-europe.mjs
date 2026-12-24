@@ -150,7 +150,8 @@ test( 'a famous bridge\'s road goes from the height of one bank to the other\'s,
 
 		const at = deckLevel( deck );
 		for ( let s = - deck[ 0 ]; s < deck[ 0 ]; s ++ ) assert.ok( Math.abs( at( s + 1 ) - at( s ) ) < ( way ? 0.3 : 0.16 ), `${ id } is too steep at ${ s } m` );  // (`way`: a bridge of steps.)
-		assert.ok( deck[ 1 ] >= Math.max( deck[ 3 ], deck[ 4 ] ) - 0.01, id );
+		// (But a footbridge on ropes, Capilano's, sags.)
+		assert.ok( deck[ 1 ] >= Math.max( deck[ 3 ], deck[ 4 ] ) - 0.01 || way && deck[ 1 ] < Math.min( deck[ 3 ], deck[ 4 ] ), id );
 
 	}
 	// (Porto's has a second road over the first, clear of it and past both its ends.)
