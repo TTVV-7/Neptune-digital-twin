@@ -30,9 +30,10 @@ address, and the construction app is unchanged by it.
 2. **Pick a place**, any of these ways:
    - **Search** for a place or an address and press Enter (or **Go**). It only searches when you ask,
      never as you type. Typed coordinates (`46.57, 8.42`, or `46.57° N, 8.42° E`) need no search.
-   - **Start spots**: a dozen places worth a drive (Neptune Terminals, the Sea-to-Sky Highway, the Lions
-     Gate, Golden Gate and Sydney Harbour bridges, Times Square, Monaco, Shibuya, the Furka Pass, the
-     Grand Canyon, the Arc de Triomphe and the Las Vegas Strip).
+   - **Start spots**: sixteen places worth a drive (Neptune Terminals, the Sea-to-Sky Highway, the Lions
+     Gate, Golden Gate and Sydney Harbour bridges, Times Square, Monaco, Shibuya, the Furka and Stelvio
+     passes, Big Sur, the Nordschleife, Spa, the Grand Canyon, the Arc de Triomphe and the Las Vegas
+     Strip).
    - **Recent**: the last six places you drove (kept in this browser).
    - **Tap the globe** anywhere to drop a pin.
 
@@ -7729,6 +7730,20 @@ each is, where its drives start (a pick within 1.5 km of a start begins there), 
   and `node scripts/make-skylines.mjs <id>`.
 - Tests: `npm run test:city-wonders`.
 
+### Famous drives
+
+The Stelvio Pass, the coast road at Big Sur, the Nordschleife and Spa are wonders with a road of their own
+(`drive` in `wonders.js`: `pass`, `coast` or `race`), drawn whole however fast it's driven.
+
+- **The road** is `drive/public/cities/wonders/<id>-road.json`, made by `scripts/wonders/drives.py` from the open
+  map's line and the open heights: its width, slope, camber, level ground each side, bridges and bends' names.
+- `drive-roads.js` reads it and cuts and banks the land to it; `drive-build.js` draws and is what's driven on
+  (`road[ 6 ] === 4` marks its pieces in a square, which `build.js` and `pavement.js` leave alone). Steel rails
+  have a plain upright face, never drawn, that stops the car: their folds lean too far to.
+- Place names only: no event names, logos or sponsors' boards.
+- **Drive them by robot**: `ROAD=1 node scripts/soak-city.mjs spa 60` (`stelvio`, `bigsur`, `nordschleife`;
+  `PHONE=1` for a phone's page) says how far it got, and where it left the road or the surface was wrong.
+
 ## City Drive's airports (since 2026-12-24)
 
 Any airport the open map knows is a real one in City Drive: runways, taxiways, aprons and gates where they
@@ -8047,10 +8062,36 @@ the browser builds from a pick on the globe (`src/drive-app/city/place.js`). A f
   them off, to compare. Tests: `npm run test:city-street-fronts`, `test:city-york`, `test:city-new-york-kerb`.
 - **Railways over the street** (`elevated.js`): wherever the open map has a subway line on a bridge over a street, in the
   cities `regions.js`'s `elevatedAt` names (New York, Chicago). Test: `npm run test:city-elevated`.
-- **Its six big bridges** (`own-bridges.js` lays their roads, `new-york-bridges.js` draws them with `bridge-parts.js`): the
-  Brooklyn's stone towers, net of ropes and wooden walk, the Manhattan's blue steel and trains, the Williamsburg, the
-  Queensboro, and the George Washington and the Verrazzano with one road under another (`under`), each in every square that has
-  some of it. Tests: `npm run test:city-new-york-bridges`, `npm run bridges:check -- gwb verrazzano`.
+- **Railways on bridges and viaducts of their own** (`rail-bridges.js` lays them, `rail-bridge-parts.js` draws them, trains and
+  all), in the same cities: steel girders on piers, trusses over water. How high
+  one runs comes from what it has to clear; `KNOWN_RAILS` has the few whose real height is known. The Hell Gate Bridge's arch is a
+  model (`scripts/blender/new_york_bridges.py`) with the viaducts up to it drawn on either side. Test: `npm run test:city-rail-bridges`.
+- **The High Line** (`sky-parks.js` lays it, `sky-park-parts.js` draws it): its deck, girders and columns, stairs, benches, flyover
+  and the seats over 10th Avenue, stretch by stretch as the photos show (`zones`), with trees (`props.js`), grasses and flowers
+  (`gardens.js`) and people (`walkers.js`) up on it. The low blocks the map has along it make way, and a building it runs through is
+  let open round it. You can drive up it from 34th Street. Another city's: an entry in `SKY_PARKS`. Test: `npm run test:city-sky-parks`.
+- **Its nine big bridges** (`own-bridges.js` lays their roads, `new-york-bridges.js` and `east-river-bridges.js` draw them with
+  `bridge-parts.js` and `bridge-frame.js`): the Brooklyn's stone towers, net of ropes and wooden walk, the Manhattan's blue steel and trains, the Williamsburg, the
+  Queensboro, the George Washington and the Verrazzano with one road under another (`under`), and up the East River the
+  Triborough, the Whitestone and the Throgs Neck, each in every square that has some of it. Tests: `npm run test:city-new-york-bridges`, `npm run bridges:check -- gwb verrazzano`.
+- **Central Park's little bridges** (`park-bridges.js`): Bow Bridge, Gapstow Bridge and four iron ones over the bridle path, where
+  the open map has only a path across. The path is laid over each, so you can walk or drive over it. Another: an entry in
+  `PARK_BRIDGES`. Test: `npm run test:city-park-bridges`.
+- **Buildings known by their shape** (`scripts/blender/new_york_round.py`): the apartments with curling steel bands by the High Line,
+  Ellis Island's great hall, and the Cloisters. `cloister`, `rampart` and `pantile` (`icon-art.js`) are rough stone and roof tiles
+  worked out in the shader, for any model whose materials have those names.
+- **The skyline round Central Park**: the San Remo, the Eldorado, the Beresford, the Majestic, the Century, the Dakota, the
+  Ansonia, the hotels by the park's south-east corner, the Carlyle and Riverside Church, each a light shape measured off photos
+  (`scripts/new-york/shapes/<id>.mjs`, then `node scripts/make-looks.mjs`), with no download of its own. In `shape.mjs`, `fins` is a
+  tower's piers ending in points, and `gabled` a steep roof with its end walls.
+- **Parks and works** (`scripts/blender/new_york_parks.py`): the Botanical Garden's great glasshouse with its pools, the old sugar
+  refinery on the East River with the glass vault in its shell, and Green-Wood Cemetery's gothic gate, wide enough to drive through.
+  `BARE` in `york-fronts.js` lists the places that get no made-up shops at their foot (the Dakota, Riverside Church).
+- **By the water and up the avenues** (`scripts/blender/new_york_waterside.py`, `new_york_towns.py`): Castle Clinton, the Seaport's
+  square-rigger and lightship at their pier, Prospect Park's Boathouse, the Soldiers' and Sailors' Monument, the High Bridge's water
+  tower, Long Island City's two gantries, Grace Church and Brooklyn's Borough Hall.
+- **The shore** (`place.js`'s `settleShore`), anywhere: where the free height map has false hills out on the water, the land's edge
+  beside them is no higher than the land behind it (Ellis Island had a row of dunes round it).
 - **Fairgrounds** (`fair-plan.js`, `coasters.js`, `fair.js`): a theme park on the open map gets its roller coasters along their
   mapped tracks, and rides and stalls on its open ground; the big ones turn (`turning.js`) and stop cars. Coney Island also has
   its Wonder Wheel and Parachute Jump (`coney-island.js`), a boardwalk of real planks and a beach of sand. Test:
@@ -8062,6 +8103,11 @@ the browser builds from a pick on the globe (`src/drive-app/city/place.js`). A f
   (`hoods.mjs`, then `CITY_LOOKS=<city> node scripts/make-looks.mjs`), house fronts (`fronts-americas.js`), shop and street signs
   (`scripts/americas/signs.mjs`), sidewalk things (`americas-plan.js`, `americas-kit.js`), streetcars, and landmarks
   (`scripts/blender/rio.py` and so on, with `americas.py`). Test: `npm run test:city-americas`.
+- **São Paulo, Melbourne and Cape Town** (`scripts/sao-paulo`, `melbourne`, `cape-town`): neighbourhoods (`hoods.mjs`) and known
+  buildings (`looks/famous.json`), landmarks (`scripts/blender/sao-paulo.py`, `melbourne.py`, `cape-town.py`), trees and street
+  character. Melbourne's tram wires are `scripts/toronto/trolley.mjs melbourne`'s, and its terraces Sydney's. Bo-Kaap's painted
+  houses, their steps and shaped walls are `fronts-cape-town.js`, on make-walls.py's `cape_row`. Tests: `npm run test:city-south`
+  (Melbourne, Cape Town) and `npm run test:city-americas` (São Paulo).
 - **What a sidewalk is laid with** (`laid-streets.js`): along a line (`laid` in `street-character.js`: brick, stone, boards,
   Copacabana's waves, setts), or a whole city's (`paving`): Rio's black and white stones, Buenos Aires' grooved tiles, another
   colour at every house.
@@ -8074,7 +8120,8 @@ the browser builds from a pick on the globe (`src/drive-app/city/place.js`). A f
   cathedral, arena and squares in `new_york_more.py` and `new_york_sites.py` can also have `flat` (a box of ground made level),
   `pits` (boxes of ground let open, as over a tunnel's ramp: the 9/11 Memorial's two pools, whose water is the model's), `grove`
   (rows of trees) and `isle` (hilly ground out in the water, where the open map has only a pier: Little Island on its concrete
-  tulips), and `ride` (a fairground ride turning in the middle of it: Jane's Carousel in its glass house). A building's hand-made shape (`scripts/new-york/shapes/`) makes way where a model stands. Test:
+  tulips), `ride` (a fairground ride turning in the middle of it: Jane's Carousel in its glass house) and `bare` (a box of ground left
+  as it is, but with no trees or street things: the glasshouse's own). A building's hand-made shape (`scripts/new-york/shapes/`) makes way where a model stands. Test:
   `npm run test:city-new-york-sites`.
 - **Cable cars, gondolas and chairlifts** (`cableways.js`, `cable-cars.js`), anywhere in the world the open map has one whose middle
   is in the square: towers where it has them (or spaced along the line), tall enough to clear the ground, with cabins on the move

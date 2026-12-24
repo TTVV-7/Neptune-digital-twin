@@ -6,4 +6,4 @@ export { BLADES, blade, BOARDS, board, BOX, HOARDINGS as MURALS, hoarding as mur
 
 const made = new Map();
 const of = name => () => { if ( ! made.has( name ) ) made.set( name, sheetMaterial( name, '( 0.06 + signDark * 0.7 ) * step( 0.25, vMapUv.y )' ) ); return made.get( name ); };
-export const AMERICAS_SIGNS = Object.fromEntries( [ 'rio-signs', 'toronto-signs', 'mexico-signs', 'buenosaires-signs' ].map( name => [ name, of( name ) ] ) );
+export const AMERICAS_SIGNS = Object.fromEntries( [ 'rio-signs', 'toronto-signs', 'mexico-signs', 'buenosaires-signs', 'saopaulo-signs' ].map( name => [ name, of( name ) ] ) );

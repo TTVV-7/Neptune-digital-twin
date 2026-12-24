@@ -6,6 +6,7 @@
 //
 // A heading is the way a thing's front (its +z: new-york-kit.js) looks, clockwise from north, in radians.
 
+import { planKyoto } from './kyoto-plan.js';
 import { planTokyo } from './tokyo-plan.js';
 import { planLondon } from './london-plan.js';
 import { planParis } from './paris-plan.js';
@@ -34,6 +35,9 @@ export const KERBS = {
 	paris: { beside: 'paris', plan: planParis, subway: [ 'guimard', 'dervaux', 0.3, 'metro' ], bins: 0.85, columns: 0.3, papers: 0.24, posts: 0.62, out: 0.2, bikes: 0.22, benches: 0.42, plates: 0.7 },
 	// (tokyo-plan.js's.)
 	tokyo: { beside: 'jp', plan: planTokyo, subway: [ 'chika', 'chika', 0, null ], poles: 0.9, walls: 0.8, banners: 0.13, cycles: 0.17, stops: 0.3, mirrors: 0.24 },
+	osaka: { beside: 'jp', plan: planTokyo, subway: [ 'chika', 'chika', 0, null ], poles: 0.94, walls: 0.55, banners: 0.18, cycles: 0.28, stops: 0.3, mirrors: 0.26 },
+	// (Kyoto keeps its adverts off its poles, and its best streets' wires under the ground: kyoto-plan.js.)
+	kyoto: { beside: 'jp', plan: planKyoto, subway: [ 'chika', 'chika', 0, null ], poles: 0.85, walls: 0.75, banners: 0.05, cycles: 0.2, adverts: false, stops: 0.3, mirrors: 0.26 },
 	// (miami-plan.js's.)
 	miami: { beside: 'us', plan: planMiami, cafes: 0.3, racks: 0.3, scooters: 0.2, valets: 0.1 },
 	// (american-plan.js's. cloths: which of american-kit.js's umbrellas; dock: which of its bikes.)
@@ -67,6 +71,7 @@ export const KERBS = {
 	toronto: { beside: 'us', plan: planAmericas, corner: [ [ 'hotdogs', 0.05, 1.3, 1.3, 3.6 ], [ 'racks', 0.2, 1.1, 0.6, 2.2 ] ], turning: [], kerb: [ [ 'anilla0', 0.13, 0.95, 0.6, 1.6 ], [ 'anilla1', 0.08, 0.95, 0.6, 1.6 ] ], cafes: 0.05, cloths: [ 3 ] },
 	mexico: { beside: 'us', plan: planAmericas, corner: [ [ 'puesto0', 0.09, 1.6, 1.45, 3.2 ], [ 'puesto1', 0.07, 1.6, 1.45, 3.2 ], [ 'puesto2', 0.06, 1.6, 1.45, 3.2 ], [ 'bolero', 0.06, 0.9, 1.1, 2.6 ], [ 'banca', 0.05, 1.75, 1.5, 3.6 ] ], turning: [ [ 'bolardos', 0.3, 1.3, 0.35, 1 ] ], kerb: [ [ 'puesto0', 0.012, 1.6, 1.45, 3.2 ], [ 'puesto1', 0.012, 1.6, 1.45, 3.2 ], [ 'bolero', 0.01, 0.9, 1.1, 2.6 ] ], cafes: 0.08, cloths: [ 3, 2 ] },
 	buenosaires: { beside: 'us', plan: planAmericas, corner: [ [ 'diarios', 0.17, 1.75, 1.5, 3.4 ], [ 'flores', 0.08, 1.4, 1.35, 3 ] ], turning: [ [ 'bolardos', 0.08, 1.3, 0.35, 1 ] ], kerb: [ [ 'postbox', 0.02, 0.4, 0.6, 1.6 ] ], cafes: 0.1, cloths: [ 3, 1 ] },
+	saopaulo: { beside: 'us', plan: planAmericas, corner: [ [ 'banca', 0.18, 1.75, 1.5, 3.4 ], [ 'flores', 0.04, 1.4, 1.35, 3 ] ], turning: [ [ 'fradinhos', 0.22, 1.3, 0.35, 1 ] ], kerb: [ [ 'laranja', 0.05, 0.45, 0.6, 1.4 ], [ 'fradinhos', 0.05, 1.4, 0.35, 1.2 ] ], cafes: 0.06, cloths: [ 3, 0 ] },
 	// (asia-plan.js's.)
 	hongkong: { beside: 'asia', plan: planAsia, subway: [ 'chikaen', 'chikaen', 0, null ], rails: 0.8, corner: [ [ 'hkbin', 0.5, 4, 0.75, 0.4, 1.6 ] ], along: [ [ [ 'hkstall0', 'hkstall1', 'hkstall2' ], 0.22, 0.95, 1.4, 2.6, 5, 11 ] ] },
 	singapore: { beside: 'asia', plan: planAsia, subway: [ 'chikaen', 'chikaen', 0, null ], corner: [ [ 'sgbin', 0.4, 4, 0.75, 0.4, 1.8 ] ], along: [ [ [ 'sgtrough' ], 0.3, 0.75, 1.5, 2.4, 8 ], [ [ 'kopi0', 'kopi1', 'kopi2' ], 0.14, 1.1, 1.1, 2.4, 5, 12 ] ] },

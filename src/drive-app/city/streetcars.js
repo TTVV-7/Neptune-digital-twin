@@ -10,6 +10,8 @@ import { bogie, body, box, coloured } from './railcars.js';
 const LINES = {
 	// (Toronto's red ones.)
 	toronto: { livery: 0xc4202b, kinds: [] },
+	// (Melbourne's: dark green.)
+	melbourne: { livery: 0x2c7a45, kinds: [] },
 	// (Rio's little yellow open ones, up over the arches into Santa Teresa; the new silver ones downtown.)
 	rio: { livery: 0xb9c2c8, kinds: [ { name: 'bonde', in: [ [ - 22.9088, - 43.1806 ], [ - 22.9088, - 43.1786 ], [ - 22.9130, - 43.1785 ], [ - 22.9200, - 43.1790 ], [ - 22.9340, - 43.1850 ], [ - 22.9340, - 43.2010 ], [ - 22.9160, - 43.1960 ], [ - 22.9130, - 43.1822 ] ] } ] },
 	sanfrancisco: {

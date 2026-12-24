@@ -147,6 +147,8 @@ export const SMASH = {
 	'ny-chari': [ 'Parked bicycles', 40, 0.9, 0.03 ],
 	'ny-charib': [ 'Parked bicycles', 40, 0.8, 0.03 ],
 	'ny-chika': [ 'Subway entrance', 100, 0.9, 0.1 ], 'ny-chikaen': [ 'Subway entrance', 100, 0.9, 0.1 ],
+	// (Nothing's won for running into a shrine's gates.)
+	'ny-senbon': [ '', 0, 0.9, 0 ],
 	// Chicago's, Los Angeles's and Las Vegas's (usa-kit.js).
 	'ny-flowerbed': [ 'Flower bed', 40, 1.5, 0.05 ],
 	'ny-dockbikes': [ 'Bike share dock', 80, 1.6, 0.05 ],
