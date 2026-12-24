@@ -419,7 +419,7 @@ test( 'on a phone, the menu has its rides to tap and Drive in reach, with nothin
 			};
 
 		} );
-		assert.deepEqual( seen, { drive: true, menu: true, keys: 0, small: 0, rides: 3, short: 0 }, `the menu at ${ size }` );
+		assert.deepEqual( seen, { drive: true, menu: true, keys: 0, small: 0, rides: 4, short: 0 }, `the menu at ${ size }` );
 		await shot( phone, `phone-menu-${ size }` );
 
 	} );
