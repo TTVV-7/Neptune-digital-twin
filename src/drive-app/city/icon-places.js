@@ -127,6 +127,7 @@ export const ICON_PLACES = [
 	{ id: 'custom-house', lat: 40.70406, lon: - 74.013748, far: 190, reach: 80, heading: 82.9, size: [ 84, 106 ], clear: [ - 46, - 48, 37, 50 ], flat: true, stand: [ - 9, - 103, - 4, - 44 ], open: 14 },
 	{ id: 'flatiron', lat: 40.74093, lon: - 73.989688, far: 190, reach: 60, heading: 6.2, size: [ 68, 30 ], clear: [ - 16, - 13, 40, 10 ], flat: true, stand: [ 118, 14, 20, 0 ], open: 14 },
 	{ id: 'fifth-avenue-clock', lat: 40.742154, lon: - 73.98926, far: 40, reach: 3, heading: 119, size: [ 2, 2 ], clear: [ - 1, - 1, 1, 1 ], bare: [ - 1.5, - 3, 1.5, 3 ] },
+	{ id: 'cooper-union', lat: 40.7293658, lon: - 73.9904315, far: 150, reach: 34, heading: 29.1, size: [ 60, 44 ], clear: [ - 26, - 22, 26, 12 ], flat: true, stand: [ - 82, 31, - 28, 0 ], open: 14 },
 	{ id: 'jefferson-market', lat: 40.734578, lon: - 73.999193, far: 130, reach: 30, heading: 29.4, size: [ 46, 25 ], clear: [ - 19, - 13, 26, 10 ], flat: true, stand: [ 62, 24, 14, 4 ], open: 14 },
 	{ id: 'grace-church', lat: 40.731986, lon: - 73.99091, far: 160, reach: 40, heading: 282.1, size: [ 50, 32 ], clear: [ - 26, - 16, 26, 16 ], flat: true, stand: [ 58, - 104, 14, 0 ], open: 12 },
 	{ id: 'brooklyn-borough-hall', lat: 40.692778, lon: - 73.990305, far: 120, reach: 40, heading: 5, size: [ 54, 52 ], clear: [ - 19, - 26, 19, 26 ], yard: [ 17, - 18, 30, 18 ], flat: [ - 19, - 26, 30, 26 ], stand: [ 78, - 14, 0, 0 ], open: 20 },
