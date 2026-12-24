@@ -1711,8 +1711,9 @@ export class Driver {
 		this.pose();
 		pivot.updateMatrixWorld( true );
 		// (Its wheels spin as fans while it's a plane.)
-		const share = plane.deploy;
-		for ( const animate of this.animators ) animate( { steer: plane.on ? 0 : this.steer, speed: plane.on ? 20 + this.speed * 0.2 : this.speed, dt, airborne: plane.on, vy: this.vy, throttle: false, plane: share } );
+		// (But not at an airport on its wheels: they roll and steer.)
+		const share = plane.fans, fans = plane.on && ! plane.rolls;
+		for ( const animate of this.animators ) animate( { steer: fans ? 0 : this.steer, speed: fans ? 20 + this.speed * 0.2 : this.speed, dt, airborne: fans, vy: this.vy, throttle: false, plane: share } );
 		this.updateFx( dt );
 		this.hud.update( {
 			kmh: Math.abs( this.speed ) * KMH, reverse: false, top: this.topSpeed * KMH, bestAir: this.bestAir, air: 0, boost: false,

@@ -7743,6 +7743,28 @@ The Stelvio Pass, the coast road at Big Sur, the Nordschleife and Spa are wonder
 - **Drive them by robot**: `ROAD=1 node scripts/soak-city.mjs spa 60` (`stelvio`, `bigsur`, `nordschleife`;
   `PHONE=1` for a phone's page) says how far it got, and where it left the road or the surface was wrong.
 
+## City Drive's airports (since 2026-12-24)
+
+Any airport the open map knows is a real one in City Drive: runways, taxiways, aprons and gates where they
+are, on level ground, with parked planes, jet bridges, a control tower, a windsock, signs and lights, and you
+can take off and land there. The menu's "Or take off from an airport" list is `AIRPORTS` in `cities.js`; every
+other one is reached by picking it on the map or driving there. No airline's name, livery or logo is drawn.
+
+- **Reading the map**: `airfields.js` (plain, tested in node), called by `place.js`, makes `city.airport`. The map
+  has runways in pieces, so they're joined; a square past the first reads the same airport by itself and comes to
+  the same runway and ground. It also levels the ground, and says where trees, bushes and grass keep away.
+- **Drawing it**: `airfield-shapes.js` lays pavement, paint and lights; `airport.js` puts out planes, bridges,
+  tower and signs. `main.js` does so for the first square, `dress.js` and `outskirts.js` for the ones after: a change
+  to one goes in both. The gates' floodlights are lamps with `flood` (`lighting.js`).
+- **Taking off and landing**: `airfield-flight.js` holds every number and word (`FIELD_RULES`, `GRADES`), and
+  `src/plane.js` asks it through `driver.airfield`, which only City Drive sets. In the other worlds a plane lifts off
+  from a standstill as before. On pavement **T** unfolds the wings and stays on the wheels (the `rolling` phase); **W**
+  speeds up and **Space** lifts off once it's fast enough (130 km/h, less for slow rides). Coming down over a
+  runway the sink eases off; it's graded by how gently and how near the centreline, and a good one fills some of
+  the booster. No leaderboard points come from it.
+- **Left out of the list**: Lukla and Madeira, whose runways the free height map makes far too steep.
+- Tests: `npm run test:city-airports`, `test:drive-plane`, `test:city-coach`.
+
 ## Forgotten passwords
 
 A username's account whose owner forgets the password gets back in by email, by hand: World Drive
@@ -7901,7 +7923,9 @@ Supporter Pass (or a bonus drive earned or bought with coins, one a day).
   nickname and account as everywhere else show at the top (tap them for the sheet), and rides a level
   or the pass unlocks can be driven. City Drive has its own leaderboard (`world=city`, city-board.js):
   a run there is posted as "Vancouver (City Drive)", counts on that board and its place's, and never
-  on the one for all worlds or the Earth, as smashes score far more there. **Globe** goes back to the
+  on the one for all worlds or the Earth, as smashes score far more there. While driving, this week's top three, your own place and the points to
+  the next driver up are at the right (city/top-board.js; all time's while the week has fewer than
+  three), a chip with your place on a phone; a press opens the board. **Globe** goes back to the
   globe at the spot you're at. A goal at a time comes up while driving (city/goals.js: smash, jump,
   find a place under a blue beam, race there, lose the police), paid in points; a menu switch turns
   them off. The first ones (`FIRST`) are to drive through a building, knock things over and build the
