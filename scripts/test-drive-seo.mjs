@@ -909,7 +909,8 @@ describe( 'what search engines read', () => {
 	test( 'a plain load opens on the orrery to pick a world (orrery-first.js): its heading and intro shown, the panel\'s words still in the page under it, and nothing of any world fetched before one\'s picked', async () => {
 
 		// (While the start test runs, orrery-first.js's START_TEST, a browser's half is kept in its
-		// storage: the Earth's globe half first, then the galaxy half, which opens on the orrery.)
+		// storage: the Earth's globe half first, then the galaxy half, which opens on the orrery.
+		// With it off, a browser left in the galaxy half opens on the Earth's globe like any other.)
 		const open = async arm => {
 
 			const page = await browser.newPage( { viewport: { width: 1280, height: 800 } } );
@@ -923,7 +924,7 @@ describe( 'what search engines read', () => {
 			return { page, asked, errors };
 
 		};
-		let { page, asked, errors } = await open( START_TEST ? 'globe' : null );
+		let { page, asked, errors } = await open( START_TEST ? 'globe' : 'galaxy' );
 		if ( ! ORRERY_FIRST ) {
 
 			// (Switched off, orrery-first.js's ORRERY_FIRST: a plain load opens on the Earth's globe,
