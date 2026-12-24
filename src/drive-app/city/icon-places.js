@@ -499,7 +499,7 @@ export const ICON_PLACES = [
 	{ id: 'de-rotterdam', lat: 51.906663, lon: 4.488196, far: 5000, reach: 50, heading: 50, size: [ 106, 50 ], clear: [ - 53, - 25, 53, 25 ], stand: [ 280, - 240, 0, 0 ], open: 14 },
 	// The Amalfi coast. Positano's church under its tiled dome, the white-domed one up the hill, the round watchtower on the cliff; Amalfi's striped cathedral over its stairs with the tiled bell tower.
 	{ id: 'positano-church', lat: 40.628323, lon: 14.486999, far: 3000, reach: 16, heading: 273.2, size: [ 46, 42 ], clear: [ - 25, - 17, 20, 24 ], stand: [ - 150, - 90, 20, 30 ], open: 14 },
-	{ id: 'positano-chiesa-nuova', lat: 40.629828, lon: 14.481736, far: 3000, reach: 8, heading: 150, size: [ 20, 18 ], clear: [ - 9, - 9, 10, 11 ], stand: [ 87, - 156, 0, 0 ], open: 10 },
+	{ id: 'positano-chiesa-nuova', lat: 40.629828, lon: 14.481736, far: 3000, reach: 8, heading: 150, size: [ 20, 18 ], clear: [ - 9, - 9, 10, 11 ], stand: [ - 42, - 31, 0, 0 ], open: 10 },
 	{ id: 'torre-trasita', lat: 40.626725, lon: 14.484229, far: 2500, reach: 4, heading: 180, summit: 6, size: [ 12, 12 ], clear: [ - 6, - 6, 6, 6 ], stand: [ - 38, - 122, 0, 0 ], open: 10 },
 	{ id: 'amalfi-cathedral', lat: 40.634454, lon: 14.603410, far: 3000, reach: 57, heading: 257.2, size: [ 92, 68 ], clear: [ - 38, - 14, 43, 54 ], also: [ [ 42, - 4, 60, 13 ] ], stand: [ 86, - 14, 30, 8 ], open: 14 },
 	// Geneva. The jet of water at the end of its jetty, the cathedral on its hill, the Duke of Brunswick's tomb, the lighthouse, the Russian church, the opera.
