@@ -13,7 +13,7 @@ import { VectorTile } from '@mapbox/vector-tile';
 import Pbf from 'pbf';
 import { deckGrid } from './deck-joints.js';
 import { inStreet } from './rails.js';
-import { groundCredit, realGround } from './real-ground.js';
+import { groundCredit, lumpsNear, realGround } from './real-ground.js';
 import { finder, letUnder, planUnderground, underRecord } from './underground.js';
 import { LOOKS_CREDIT, matchLooks, realLooks, spotter } from './real-looks.js';
 import { RECORDS_CREDIT, cityRecords, readSite } from './records.js';
@@ -3436,7 +3436,7 @@ export async function buildPlace( { lat, lon, half: asked, name = 'Somewhere', f
 
 		const sample = withoutStrips( pixel ), flat = flatLand( region );
 		// (A country's own lidar in their place, where the tiles are badly out: real-ground.js.)
-		const real = realGround( region, site );
+		const real = realGround( region, site ), lump = lumpsNear( lat, lon );
 		await real.add( tilesOver( z ) );
 
 		return {
@@ -3450,7 +3450,8 @@ export async function buildPlace( { lat, lon, half: asked, name = 'Somewhere', f
 				const a = sample( x0, y0 ), b = sample( x0 + 1, y0 ), c = sample( x0, y0 + 1 ), d = sample( x0 + 1, y0 + 1 );
 				const fallback = a ?? b ?? c ?? d ?? 1;
 				const h = peaked( la, lo, ( ( a ?? fallback ) * ( 1 - ax ) + ( b ?? fallback ) * ax ) * ( 1 - ay ) + ( ( c ?? fallback ) * ( 1 - ax ) + ( d ?? fallback ) * ax ) * ay );
-				return real.at( la, lo, flat ? flat( la, lo, h ) : h );
+				const low = lump ? lump( la, lo, h ) : h;
+				return real.at( la, lo, flat ? flat( la, lo, low ) : low );
 
 			},
 		};
