@@ -207,8 +207,8 @@ export function startWildlife( { place, land, small = false, onSpot = null, read
 			loadCreature( id ).then( async creature => {
 
 				if ( gone ) return;
-				const spec = KINDS[ id ], most = { shoal: 5, pod: 2, soar: 2, flock: 4, skein: 1, herd: 5 }[ spec.does ] * spec.many;
-				const herd = buildCreatures( id, creature, id === 'goosefly' ? 40 : most, { small } );
+				const spec = KINDS[ id ], most = { shoal: 5, pod: 2, soar: 2, flock: 4, skein: 1, herd: 5 }[ spec.does ] * spec.many, flown = Object.values( KINDS ).find( one => one.flies === id );
+				const herd = buildCreatures( id, creature, flown ? flown.many * 4 + spec.many : most, { small } );
 				await ready?.( herd.mesh );
 				if ( gone ) return;
 				group.add( herd.mesh );
@@ -259,7 +259,7 @@ export function startWildlife( { place, land, small = false, onSpot = null, read
 	}
 
 	return {
-		group, wild, lives, herds,
+		group, wild, lives, herds, land,
 		get count() { return wild.groups.reduce( ( sum, { folk } ) => sum + folk.length, 0 ); },
 		// tide: the sea's height; night: 0 to 1; height: the picture's (px)
 		// under: { floor( east, north ) } while the camera's under the sea
@@ -289,7 +289,7 @@ export function startWildlife( { place, land, small = false, onSpot = null, read
 				const swims = does === 'shoal' || does === 'pod';
 				still = one.y;
 				if ( swims ) one.y += tide - sinkOf( one, does, folk[ 0 ].seed );
-				else if ( does === 'flock' && ! flying && ! kind.flies ) { const was = one.phase; one.phase = 0; herd.put( one ); one.phase = was; continue; }
+				else if ( does === 'flock' && ! flying && ! kind.flies && ! kind.both ) { const was = one.phase; one.phase = 0; herd.put( one ); one.phase = was; continue; }
 				herd.put( one );
 				one.y = still;
 
@@ -314,4 +314,4 @@ export function startWildlife( { place, land, small = false, onSpot = null, read
 }
 
 // Who made the animals, for the card that says who built this world.
-export const wildCredits = () => fetch( 'cities/kit/wild/wild.json' ).then( file => file.json() ).then( ( { models } ) => ` · Animals: ${ [ ...new Set( models.map( model => model.author ) ) ].join( ', ' ) } (Sketchfab, CC BY 4.0, thinned)` ).catch( () => '' );
+export const wildCredits = () => fetch( 'cities/kit/wild/wild.json' ).then( file => file.json() ).then( ( { models } ) => ` · Animals: ${ [ ...new Set( models.map( model => model.author ) ) ].join( ', ' ) } (Sketchfab, CC BY 4.0, thinned, some recoloured)` ).catch( () => '' );
