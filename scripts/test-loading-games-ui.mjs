@@ -145,6 +145,7 @@ test( 'going straight in waits for a run that\'s under way, and not for anyone w
 	await frame.evaluate( () => { for ( let i = 0; i < 9 && window.game.look().mode !== 'stack'; i ++ ) { const { next } = window.game.look(); window.game.tap( next.x + 5, next.y + 5 ); } } );
 	assert.ok( await build( frame, 4 ) >= 3 );
 	await desk.evaluate( () => { window.done = false; window.cityLoad.finish().then( () => { window.done = true; } ); } );
+	await desk.waitForSelector( '#warmup .enter' );
 	assert.deepEqual( await desk.evaluate( () => [ window.cityLoad.holding, window.cityLoad.active, window.done, !! window.cityLoad.box ] ), [ true, true, false, true ] );
 	// The run over (a floor dropped on nothing): how it went for a moment, then in.
 	await frame.evaluate( () => new Promise( done => { const next = () => { const { stack, over } = window.game.look(); if ( over ) return done(); const under = stack.floors[ stack.floors.length - 1 ]; if ( Math.abs( stack.block.x - under.x ) > under.w ) window.game.tap( 30, 300 ); setTimeout( next, 4 ); }; next(); } ) );

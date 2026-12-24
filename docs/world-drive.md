@@ -8005,9 +8005,11 @@ all-time bests").
   the run is kept in the browser (`world-drive.loading-runs`), a line by the Enter button asks for one,
   or a card does once the city's up (once a day at most), and it goes up then. The boards are drawn in
   the game, and are under **Loading games** in City Drive's Leaderboard.
-- **Going straight in** (`&go=1`) waits for a run of 3 or more that's under way (`cityLoad.finish`):
-  Enter goes in at once, and so does a run ending, or 12 s of nothing. Nothing of the drive runs
-  meanwhile (`cityLoad.holding`).
+- **Going straight in** (`&go=1`) lets anyone who's playing finish their game first (`cityLoad.finish`;
+  Tom, Dec 24): in all seven, from the first tap. The score's up for 1.6 s, then they're in; a tap that
+  starts another game has that one finished too. Enter goes in at once, and so does no one having played,
+  or 20 s with no tap. Nothing of the drive runs meanwhile (`cityLoad.holding`). The Enter button lets
+  taps through to the game for its first second. `npm run test:loading-games-finish` plays them all.
 - **The Worker**: `POST` and `GET /api/loading-best` (`worker/drive/loading-bests.js`, tables
   `loading_bests` and `loading_runs`, migration 0038). A score needs a visit's token, can't be more than
   its time allows, 5 s apart a game, `LOADING_PER_VISITOR_DAILY` (300) a day. To take a cheat's off:
