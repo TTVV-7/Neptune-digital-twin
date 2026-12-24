@@ -396,6 +396,8 @@ const driver = new Driver( {
 	onScore: run => you.scored( run ),
 	fly: false, booster: true, drift: true, crash: 'launch', walls: 'slide', plane: true, effects: { detail: 1, calm: false },
 } );
+// (A great flight of steps is driven up, however steep: its risers aren't walls. icon-art.js marks them.)
+driver.isWall = hit => ! hit.object.userData.stair && Driver.prototype.isWall.call( driver, hit );
 
 // A touch screen steers by a stick at the bottom left (steer-stick.js), not the HUD's two arrows.
 const steerStick = createSteerStick( { hud: $( 'hud' ), driver, driving: () => driver.active && $( 'bigmap' ).hidden } );

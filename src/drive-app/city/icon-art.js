@@ -39,6 +39,9 @@ const STONE = {
 	mesh: [ 0.11, 0.2, 0.34, 0.03, 0.07 ],
 };
 // The European ones' materials are named by building and part ("hs_stone"): what each part's made of.
+// The materials of flights of steps a car drives up (the Metropolitan Museum's front steps and grand staircase).
+export const STAIRS = /^(granite_tread|me_tread_indoor)$/;
+
 const PARTS = [
 	[ /^(stone\d?|pale|wall|base|front|old|quoin|inner)$/, 'ashlar' ],
 	[ /^(rubble\d?)$/, 'rubble' ],
@@ -46,7 +49,7 @@ const PARTS = [
 	[ /^(trim|shade|carved|white|cream|relief|frieze|rose|plaster|wash\d?|buff|sand|pink|lead|slate|roof|copper|louvre|mansard|rock)$/, 'weathered' ],
 	[ /^(tile\d?)$/, 'tiles' ],
 	[ /^marble$/, 'marble' ],
-	[ /^granite$/, 'granite' ],
+	[ /^granite(_tread)?$/, 'granite' ],
 	[ /^clad\w?$/, 'cladding' ],
 	[ /^lattice$/, 'mesh' ],
 ];
@@ -234,6 +237,8 @@ export function dress( node ) {
 		if ( isHall( node.name ) && isIndoor( mesh.material ) ) Object.assign( mesh, { castShadow: false, receiveShadow: false, material: hallPaint( mesh.material, node.name ) } );
 		// (The people in the arena's seats are drawn on strips: nothing to run into, or to keep the camera off.)
 		if ( /_(crowd|pool)_indoor$/.test( mesh.material.name ) ) mesh.userData.unfelt = true;
+		// (Steps to drive up: main.js doesn't take their risers for walls.)
+		if ( STAIRS.test( mesh.material.name ) ) mesh.userData.stair = true;
 		lay( mesh.material );
 
 	} );

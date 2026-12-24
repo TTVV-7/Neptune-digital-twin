@@ -570,10 +570,11 @@ def the_met():
 
     # The steps: a flight on three sides up to the doors, everyone's favourite seat in the city, with rails down them.
     n, rise, run = 23, (sill - g) / 23, 0.4
+    flight = mat("granite_tread", 0xB9B2A4, 0.88)               # (To drive up: icon-art.js.)
     for i in range(n):
         out, wide = 7.4 + run * (n - i), 15.5 + run * (n - i)
         y0 = low if i == 0 else g + rise * i - 0.02
-        k.box(step, (out, g + rise * (i + 1) - y0, wide * 2), (out / 2, y0, 0))
+        k.box(flight, (out, g + rise * (i + 1) - y0, wide * 2), (out / 2, y0, 0))
     for z in (-10.4, -3.6, 3.6, 10.4):
         k.pipe(mat("ny_brass", 0xB08D4F, 0.3, 0.7), [(7.6, sill + 0.95, z), (7.4 + run * n, g + 0.95, z)], 0.04, 5)
         for q in range(7):

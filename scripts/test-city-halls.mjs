@@ -9,6 +9,7 @@ import { COURT, courtThings } from '../src/drive-app/city/court-kit.js';
 import { EXHIBITS, exhibits } from '../src/drive-app/city/museum-kit.js';
 import { commuters, hasCommuters } from '../src/drive-app/city/commuters.js';
 import { inSeaHole, seaHole } from '../src/drive-app/city/sea-hole.js';
+import { STAIRS } from '../src/drive-app/city/icon-art.js';
 import { ICON_PLACES, inYard, onBare } from '../src/drive-app/city/icon-places.js';
 
 const HALL = 'grand-central-hall', WHITE = 'oculus-hall', TRAINS = 'moynihan-hall', BONES = 'dinosaur-hall', WHALE = 'whale-hall', ARENA = 'garden-hall', GREAT = 'met-hall', TEMPLE = 'dendur-hall';
@@ -446,6 +447,20 @@ describe( 'The people in the hall', () => {
 			assert.ok( ! hit, hit && `at ${ hit.x.toFixed( 1 ) },${ hit.z.toFixed( 1 ) }` );
 
 		}
+
+	} );
+
+} );
+
+describe( 'Steps a car drives up', () => {
+
+	const materials = id => { const glb = readFileSync( new URL( `../drive/public/cities/kit/icons/${ id }.glb`, import.meta.url ) ); return JSON.parse( glb.subarray( 20, 20 + glb.readUInt32LE( 12 ) ).toString() ).materials.map( m => m.name ); };
+
+	it( 'are the Metropolitan Museum\'s front steps and grand staircase, and no other model\'s', () => {
+
+		assert.deepEqual( materials( 'the-met' ).filter( n => STAIRS.test( n ) ), [ 'granite_tread' ] );
+		assert.deepEqual( materials( 'met-hall' ).filter( n => STAIRS.test( n ) ), [ 'me_tread_indoor' ] );
+		assert.ok( ! STAIRS.test( 'bl_tread' ), 'the Brooklyn library\'s are as they were' );
 
 	} );
 
