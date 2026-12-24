@@ -2592,6 +2592,53 @@ def syd_terrace( col, rng ):
 		C.paint( t, 0, W, 0, 0.08, 0.06 )
 
 
+def cape_row( col, rng ):
+
+	"""A house of Bo-Kaap: smooth plaster in one strong colour with everything round it white, a small-paned sash either side of a
+	panelled door under its fanlight. The steps, the ledge and the shaped wall over it are fronts-cape-town.js's. ( `top`: that wall. )"""
+	syd_kinds()
+	s, t, j = g[ 'render' ], k( 'cape_white', '#f6f4ee', pattern = 'render' ), g[ 'trim' ]
+	def window( q ):
+		sash( *q, j, 0.13, 0.05 )
+		for i in ( 1, 2 ):
+			x = q[ 0 ] + ( q[ 1 ] - q[ 0 ] ) * i / 3
+			C.paint( j, x - 0.012, x + 0.012, q[ 2 ], q[ 3 ], - 0.07 )
+		for i in ( 1, 3 ):
+			z = q[ 2 ] + ( q[ 3 ] - q[ 2 ] ) * i / 4
+			C.paint( j, q[ 0 ], q[ 1 ], z - 0.012, z + 0.012, - 0.07 )
+		surround( *q, t, 0.1, 0.035, 0, 0.1 )
+	if col == 'top':
+		C.paint( s, 0, W, 0, H, 0.0 )
+		C.paint( t, 0, W, 0, 0.12, 0.08 )
+		for a, b in ( ( 0.2, 1.0 ), ( 1.2, 2.4 ), ( 2.6, 3.4 ) ):
+			for c, d, e, f in ( ( a, b, 0.42, 0.47 ), ( a, b, 0.95, 1.0 ), ( a, a + 0.05, 0.42, 1.0 ), ( b - 0.05, b, 0.42, 1.0 ) ):
+				C.paint( t, c, d, e, f, 0.03 )
+		return
+	if col in ( 'ground', 'entrance' ):
+		door = col == 'entrance'
+		o = [ ( 0.34, 1.04, 0.75, 2.42 ), ( 1.42, 2.18, 0.06, 2.62 ), ( 2.56, 3.26, 0.75, 2.42 ) ] if door else [ ( 0.42, 1.2, 0.75, 2.42 ), ( 2.4, 3.18, 0.75, 2.42 ) ]
+		hole_wall( s, o )
+		for i, q in enumerate( o ):
+			if door and i == 1:
+				C.paint( j, q[ 0 ], q[ 1 ], q[ 2 ], q[ 3 ], - 0.18 )
+				panelled( q[ 0 ] + 0.05, q[ 1 ] - 0.05, 0.08, 2.08, - 0.15, g[ 'adoor' ], 2, ( 0.42, ), 0 )
+				C.paint( g[ 'brass' ], 2.03, 2.08, 1.0, 1.07, - 0.08 )
+				C.paint( g[ 'pane' ], q[ 0 ] + 0.06, q[ 1 ] - 0.06, 2.2, 2.56, - 0.16 )
+				C.paint( j, 1.79, 1.81, 2.2, 2.56, - 0.13 )
+				surround( *q, t, 0.13, 0.05, 0.1, 0 )
+			else:
+				window( q )
+		C.paint( t, 0, W, 0, 0.22, 0.03 )
+		if door:
+			C.paint( g[ 'adoor' ], 1.47, 2.13, 0.08, 0.24, - 0.12 )
+		C.paint( t, 0, W, 3.06, 3.2, 0.05 )
+		return
+	o = [ ( 0.36, 1.06, 0.62, 2.3 ), ( 1.45, 2.15, 0.62, 2.3 ), ( 2.54, 3.24, 0.62, 2.3 ) ] if col == 'upper' else [ ( 0.52, 1.28, 0.62, 2.3 ), ( 2.32, 3.08, 0.62, 2.3 ) ]
+	hole_wall( s, o )
+	for q in o:
+		window( q )
+
+
 def worn():
 
 	"""Old lime plaster: washed out in patches by the rain, darker where it stays damp."""
@@ -5414,6 +5461,7 @@ NEW = {
 	'ldn_stucco': ldn_stucco, 'portland': portland, 'ldn_mansion': ldn_mansion, 'ldn_trim': ldn_trim,
 	'ldn_brick': ldn_brick, 'ldn_villa': ldn_villa,
 	'syd_terrace': syd_terrace,
+	'cape_row': cape_row,
 	'roma': roma, 'roma_grand': roma_grand, 'roma_trim': roma_trim,
 	'wien': wien, 'eixample': eixample, 'gracht': gracht,
 	'india_flats': india_flats, 'bombay_stone': bombay_stone, 'cp_white': cp_white, 'haveli': haveli, 'india_trim': india_trim,
@@ -5463,6 +5511,7 @@ for style in ( 'latin_flats', 'casona', 'americas_trim' ):
 	COLUMNS[ style ].append( 'top' )
 COLUMNS[ 'casona' ].append( 'noble' )
 COLUMNS[ 'bay_gable' ].append( 'bay' )
+COLUMNS[ 'cape_row' ].append( 'top' )
 
 
 # (Shanghai's, Beijing's, Bangkok's and Cairo's.)
