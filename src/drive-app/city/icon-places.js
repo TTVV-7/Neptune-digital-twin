@@ -11,6 +11,7 @@ import { AMERICAN_PLACES } from './icon-places-america.js';
 // stand: [ x, z ] or [ x, z, to x, to z ], m along its heading and to the right of that: where a drive to see it
 // begins, and the spot it faces (its middle, if not said), for one with a view of it that everybody knows.
 // low: [ within so many metres of it, a building whose height isn't mapped is no higher than this ]: the close round a temple or a mosque.
+// below: [ x0, z0, x1, z1, no building in it is higher than this (m) ]: the roofs under a viewpoint, which must not stand in the view.
 // as: another's model, for one of several alike.
 // deck: [ how far either way from its middle (m) it carries the road, how high over the water, how far to either side is its own (12 m
 // if not said), how high at the end behind it and the end before it (as high as in the middle) ], for a bridge: the road there runs so,
@@ -430,9 +431,18 @@ export const ICON_PLACES = [
 	{ id: 'torre-del-mangia', lat: 43.31829, lon: 11.332197, far: 900, reach: 30, heading: 309.2, size: [ 94, 66 ], clear: [ - 82, - 58, 12, 7 ], flat: [ - 8, - 55, 13, 6 ], stand: [ 92, - 28, 6, - 14 ], open: 30 },
 	{ id: 'duomo-siena', lat: 43.317801, lon: 11.329006, far: 900, reach: 40, heading: 217, size: [ 104, 56 ], clear: [ - 46, - 29, 50, 17 ], also: [ [ 44, - 32, 64, 22 ] ], flat: [ - 46, - 46, 88, 18 ], stand: [ 71, - 41, 45, 0 ], open: 30 },
 	// Granada: the Alcazaba on its spur, Charles V's palace with the round court (its west door is open), the palaces of the Alhambra over the Darro, seen from the church square across the valley.
-	{ id: 'alcazaba', lat: 37.177076, lon: - 3.59176, far: 900, reach: 60, heading: 0, size: [ 108, 132 ], clear: [ - 30, - 70, 45, 52 ], also: [ [ 42, 46, 56, 63 ] ], summit: 6, stand: [ - 6, 118, 10, 44 ], open: 30 },
-	{ id: 'carlos-v', lat: 37.17676, lon: - 3.589938, far: 500, reach: 50, heading: 280.7, size: [ 70, 72 ], clear: [ - 33, - 33, 33, 42 ], also: [ [ - 87, - 40, - 49, - 13 ] ], flat: [ - 33, - 33, 44, 40, - 5.5 ], summit: 0.1, stand: [ 82, 20, 30, 0 ], open: 30 },
-	{ id: 'alhambra', lat: 37.177175, lon: - 3.589682, far: 900, reach: 60, heading: 0, size: [ 96, 260 ], clear: [ - 36, - 90, 55, 62 ], also: [ [ 5, 76, 38, 126 ] ], flat: [ - 9, - 12, 9, 40 ], hollow: [ - 23, - 18, 23, 62, 0 ], summit: 0.1, stand: [ 437, - 266, 52, 0 ], open: 40 },
+	{ id: 'alcazaba', lat: 37.177076, lon: - 3.59176, far: 900, reach: 60, heading: 0, size: [ 108, 132 ], clear: [ - 30, - 70, 45, 52 ], also: [ [ 42, 46, 56, 63 ] ], summit: 6, grit: [ [ - 60, 62, 40, 160 ] ], stand: [ - 6, 118, 10, 44 ], open: 30 },
+	{ id: 'carlos-v', lat: 37.17676, lon: - 3.589938, far: 500, reach: 50, heading: 280.7, size: [ 70, 72 ], clear: [ - 33, - 33, 33, 42 ], also: [ [ - 87, - 40, - 49, - 13 ] ], flat: [ - 33, - 33, 44, 40, - 5.5 ], summit: 0.1, grit: [ [ 34, - 45, 125, 60 ] ], stand: [ 88, 6, 30, 0 ], open: 30 },
+	{ id: 'alhambra', lat: 37.177175, lon: - 3.589682, far: 900, reach: 60, heading: 0, size: [ 96, 260 ], clear: [ - 36, - 90, 55, 62 ], also: [ [ 5, 76, 38, 126 ] ], flat: [ - 9, - 12, 9, 40 ], hollow: [ - 23, - 18, 23, 62, 0 ], summit: 0.1, below: [ 330, - 300, 433, - 160, 4.2 ], stand: [ 437, - 266, 52, 0 ], open: 40 },
+	// Nice: Place Massena's red arcades round the chessboard square and its fountain, the Hotel Negresco on the Promenade, the Russian cathedral.
+	{ id: 'place-massena', lat: 43.6972, lon: 7.2706, far: 500, reach: 60, heading: 335, size: [ 330, 180 ], clear: [ 42, - 94, 113, - 57 ], also: [ [ 42, - 6, 111, 26 ], [ 124, - 80, 157, - 36 ], [ 124, - 27, 203, 32 ], [ - 127, - 95, - 76, - 43 ], [ - 126, - 28, - 87, 27 ], [ - 101, 12, - 71, 76 ], [ - 86, - 47, - 54, - 15 ] ], flat: [ - 125, - 100, 160, 60 ], summit: 0.1, stand: [ 16, - 37, 90, - 31 ], open: 40 },
+	{ id: 'negresco', lat: 43.694711, lon: 7.258017, far: 500, reach: 50, heading: 180, size: [ 90, 72 ], clear: [ - 46, - 40, 46, 40 ], flat: [ - 50, - 45, 60, 45, - 5.5 ], summit: 0.1, stand: [ 34, - 118, 18, - 25 ], open: 40 },
+	{ id: 'st-nicholas-nice', lat: 43.703835, lon: 7.253896, far: 400, reach: 30, heading: 239, size: [ 40, 32 ], clear: [ - 20, - 17, 20, 17 ], flat: 12, summit: 0.6, stand: [ 66, - 72, 6, - 3 ], open: 40 },
+	// Turin: the Mole and its spire, the castle with the baroque front, the round church over the river from the bridge, the basilica on its hilltop.
+	{ id: 'mole', lat: 45.06901, lon: 7.693223, far: 2600, reach: 28, heading: 118, size: [ 48, 56 ], clear: [ - 25, - 28, 23, 28 ], flat: [ - 27, - 30, 27, 30 ], summit: 0.1, stand: [ - 31, - 330, - 8, 0 ], open: 10 },
+	{ id: 'palazzo-madama', lat: 45.070958, lon: 7.6858, far: 420, reach: 42, heading: 296, size: [ 64, 66 ], clear: [ - 37, - 34, 29, 36 ], flat: [ - 48, - 46, 46, 48 ], summit: 0.1, stand: [ 96, - 34, 20, - 2 ], open: 30 },
+	{ id: 'gran-madre', lat: 45.062342, lon: 7.699183, far: 600, reach: 30, heading: 310.3, size: [ 74, 42 ], clear: [ - 30, - 23, 46, 23 ], flat: [ - 30, - 24, 60, 24 ], summit: 0.1, stand: [ 150, 6, 0, 1 ], open: 20 },
+	{ id: 'superga', lat: 45.080703, lon: 7.767514, far: 2600, reach: 90, heading: 252.4, size: [ 140, 70 ], clear: [ - 110, - 38, 44, 40 ], flat: [ - 112, - 46, 62, 46 ], summit: 0.1, stand: [ 52, - 170, - 4, 0 ], open: 26 },
 	{ id: 'chain-bridge', lat: 47.498976, lon: 19.043668, far: 220, reach: 30, heading: 74.1, size: [ 372, 28 ], clear: [ - 186, - 13, 186, 13 ], stand: [ - 206, 2, 0, 2 ], deck: [ 180, 12.4, 14, 11.8, 9.9 ] },
 	{ id: 'liberty-bridge', lat: 47.485721, lon: 19.054901, far: 200, reach: 30, heading: 52.8, size: [ 306, 42 ], clear: [ - 154, - 20, 154, 20 ], stand: [ 186, - 4, 0, - 4 ], deck: [ 150, 14, 15, 11.6, 11.3 ] },
 	{ id: 'elisabeth-bridge', lat: 47.490889, lon: 19.049176, far: 200, reach: 30, heading: 62.8, size: [ 384, 36 ], clear: [ - 146, - 14, 146, 14 ], stand: [ 192, - 4, 0, - 4 ], deck: [ 144, 14.6, 15, 12, 13 ] },

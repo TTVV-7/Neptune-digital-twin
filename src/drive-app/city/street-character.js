@@ -160,6 +160,7 @@ export const CHARACTER = {
 	flanders: { lamp: 'lamp_paris', areas: [ { in: [ 51.2075, 3.2235, 51.2098, 3.2285 ], lamp: 'lamp_paris_grand' } ], laid: [ [ 'granite', 1500, 51.2160, 3.2180, 51.1980, 3.2280 ], [ 'granite', 900, 51.0590, 3.7180, 51.0500, 3.7300 ], [ 'granite', 260, 51.2215, 4.3990, 51.2200, 4.4015 ] ] },	// Bruges' old town, Ghent's, Antwerp's Grote Markt
 	dalmatia: { lamp: 'lamp_paris', laid: [ [ 'flag', 330, 42.6425, 18.1070, 42.6400, 18.1115 ], [ 'flag', 160, 43.5083, 16.4400, 43.5080, 16.4410 ], [ 'flag', 160, 42.4246, 18.7710, 42.4240, 18.7718 ] ] },	// Dubrovnik inside its walls, Diocletian's palace in Split, Kotor
 	cyclades: { lamp: 'lamp_paris', laid: [ [ 'flag', 260, 36.4618, 25.3715, 36.4616, 25.3790 ], [ 'flag', 260, 36.4205, 25.4305, 36.4165, 25.4315 ], [ 'flag', 260, 37.4465, 25.3270, 37.4445, 25.3290 ] ] },	// Oia, Fira, Mykonos town
+	turin: { lamp: 'lamp_paris', laid: [ [ 'flag', 260, 45.0675, 7.6825, 45.0730, 7.6860 ], [ 'flag', 60, 45.0700, 7.6870, 45.0655, 7.6940 ], [ 'sett', 150, 45.0650, 7.6945, 45.0615, 7.7000 ] ] },	// the big grey slabs of the royal squares and the Via Po, setts in the Piazza Vittorio and over the bridge
 	siena: { lamp: 'lamp_paris', laid: [ [ 'campo', 58, 43.318197, 11.331807, 43.318425, 11.331424 ], [ 'flag', 420, 43.3190, 11.3290, 43.3190, 11.3325 ] ] },	// the Campo's fan of brick, grey flags in every street round it
 	bologna: { lamp: 'lamp_paris', laid: [ [ 'flag', 420, 44.4925, 11.3395, 44.4960, 11.3480 ] ] },	// the pavement round the Piazza Maggiore and the towers
 	verona: { lamp: 'lamp_paris', laid: [ [ 'flag', 520, 45.4395, 10.9930, 45.4425, 10.9980 ], [ 'flag', 160, 45.4450, 10.9990, 45.4470, 10.9992 ] ] },	// the old town in the river's bend: the Bra, the Via Mazzini, the Piazza delle Erbe
@@ -198,7 +199,7 @@ export const CHARACTER = {
 	riviera: {
 		lamp: 'lamp_three',
 		areas: [ { in: [ 43.6930, 7.2720, 43.6990, 7.2790 ], lamp: 'lamp_paris' }, { in: [ 43.7290, 7.4180, 43.7325, 7.4260 ], lamp: 'lamp_paris' } ],	// Nice's old town, Monaco's rock
-		laid: [ [ 'flag', 260, 43.6975, 7.2755, 43.6955, 7.2760 ], [ 'flag', 170, 43.7306, 7.4240, 43.7312, 7.4200 ], [ 'flag', 60, 43.7392, 7.4280, 43.7396, 7.4270 ] ],
+		laid: [ [ 'damier', 56, 43.696430, 7.270671, 43.698020, 7.269647 ], [ 'flag', 260, 43.6975, 7.2755, 43.6955, 7.2760 ], [ 'flag', 170, 43.7306, 7.4240, 43.7312, 7.4200 ], [ 'flag', 60, 43.7392, 7.4280, 43.7396, 7.4270 ] ],
 	},
 	aegean: { areas: [ { in: [ 37.9680, 23.7180, 37.9780, 23.7380 ], lamp: 'lamp_paris' } ], laid: [ [ 'flag', 360, 37.9735, 23.7290, 37.9700, 23.7250 ] ] },	// Athens' Plaka
 	turkey: { areas: [ { in: [ 41.0030, 28.9700, 41.0130, 28.9830 ], lamp: 'lamp_paris_grand' }, { in: [ 41.0220, 28.9700, 41.0380, 28.9870 ], lamp: 'lamp_paris' } ], laid: [ [ 'granite', 330, 41.0065, 28.9770, 41.0100, 28.9800 ], [ 'granite', 260, 41.0255, 28.9740, 41.0340, 28.9780 ] ] },	// Sultanahmet; Galata and Istiklal

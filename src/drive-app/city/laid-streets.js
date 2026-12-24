@@ -16,12 +16,13 @@ import { Vector3, Vector4 } from 'three';
 //   waves    Copacabana's: black and white waves along the line; diamonds: white stones with black diamonds (Ipanema); the sidewalks only
 //   mosaic   a whole city's sidewalks (street-character.js's `paving`): Rio's Portuguese stone, each reach with its own figure in black
 //   tiles    the same: Buenos Aires' grooved tiles, each house front its own colour
+//   damier   Nice's Place Massena: squares of white and dark grey stone along its line, setts in the streets through it
 //   campo    Siena's shell: brick in nine leaves between lines of pale stone, run together where its line begins; flagstones in the streets round it
 //
 // ' walks' after its name: its sidewalks only, the roads between asphalt.
 
 const MOST = 28;
-export const KINDS = { brick: 1, stone: 2, sett: 3, granite: 4, calcada: 5, wave: 6, flag: 7, klinker: 8, masegni: 9, mozaika: 10, panot: 11, boards: 12, waves: 13, setts: 14, diamonds: 15, mosaic: 16, tiles: 17, campo: 18 };
+export const KINDS = { brick: 1, stone: 2, sett: 3, granite: 4, calcada: 5, wave: 6, flag: 7, klinker: 8, masegni: 9, mozaika: 10, panot: 11, boards: 12, waves: 13, setts: 14, diamonds: 15, mosaic: 16, tiles: 17, campo: 18, damier: 19 };
 export const kindOf = name => { const [ kind, walks ] = name.split( ' ' ); return walks ? - KINDS[ kind ] : KINDS[ kind ]; };
 export const laidUniforms = {
 	laidCount: { value: 0 },
@@ -142,7 +143,7 @@ vec3 laidAmericas( float kind, vec2 p, float px ) {
 	return c * ( 1.0 - 0.6 * laidJoint( ( fract( b ) - 0.5 ) * size, size, 0.009, px ) * ( 1.0 - 0.6 * far ) ) * ( 0.86 + 0.28 * laidHash( floor( p / 2.3 ) ) );
 }
 vec3 laidLook( float kind, vec2 p, float px ) {
-	if ( kind > 17.5 ) kind = 7.0;
+	if ( kind > 17.5 ) kind = kind > 18.5 ? 4.0 : 7.0;
 	if ( kind > 12.5 ) return laidAmericas( kind, p, px );
 	if ( kind > 3.5 ) {
 		float far = smoothstep( 0.03, 0.14, px );
@@ -237,6 +238,12 @@ vec3 laidRoad( float kind, vec2 p, float px ) {
 	return laidLook( ( kind > 9.5 && kind < 11.5 ) || ( kind > 4.5 && kind < 6.5 ) ? 4.0 : kind, p, px ) * 0.78 * ( 0.84 + 0.32 * worn );
 }
 vec3 laidSquare( float kind, vec2 p, float px ) {
+	if ( kind > 18.5 ) {
+		// The chessboard of Nice: squares 1.1 m wide, each slab a little its own.
+		vec2 s = laidFrame / 1.1, f = clamp( ( abs( fract( s * 0.5 ) - 0.5 ) * 4.0 - 1.0 ) * 0.55 / max( px, 0.004 ), - 1.0, 1.0 );
+		vec3 c = mix( vec3( 0.150, 0.150, 0.155 ), vec3( 0.560, 0.545, 0.510 ), 0.5 + 0.5 * f.x * f.y );
+		return c * ( 0.92 + 0.16 * laidHash( floor( s + 0.5 ) ) * ( 1.0 - smoothstep( 0.1, 0.6, px ) ) );
+	}
 	if ( kind > 17.5 ) {
 		// The Campo: leaves 19 degrees wide, their edges two courses of travertine.
 		vec2 s = laidFrame;

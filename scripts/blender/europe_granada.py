@@ -22,7 +22,7 @@ E, W, S, N = "E", "W", "S", "N"        # a block's walls: +x, -x, +z, -z
 
 def paints():
     return {
-        "clay": mat("gr_clay", 0xB67C58, 0.95), "red": mat("gr_red", 0xAF6E4D, 0.95), "tan": mat("gr_tan", 0xB4906A, 0.95), "grey": mat("gr_grey", 0xA5967B, 0.95),
+        "clay": mat("gr_clay", 0xB67C58, 0.95), "red": mat("gr_red", 0xAA7253, 0.95), "tan": mat("gr_tan", 0xB4906A, 0.95), "grey": mat("gr_grey", 0xA5967B, 0.95),
         "pale": mat("gr_pale", 0xC5A17B, 0.94), "cream": mat("gr_cream", 0xDCC6A4, 0.92), "lace": mat("gr_lace", 0xD2B48A, 0.92), "marble": mat("gr_marble", 0xE4DED0, 0.7),
         "tile": mat("gr_tile", 0x84705F, 0.94), "tile2": mat("gr_tile2", 0x8E6E58, 0.94), "dark": mat("gr_dark", 0x2A2523, 0.6, 0.1), "wood": mat("gr_wood", 0x5C4433, 0.85),
         "green": mat("gr_hedge", 0x4B6136, 0.95), "water": mat("gr_water", 0x3F5F52, 0.15, 0.2), "pave": mat("gr_pave", 0xCFC3AE, 0.9), "earth": mat("gr_earth", 0xB79F7E, 0.95),
@@ -498,7 +498,7 @@ def round_window(k, p, F, s, y, r, stone, glass, d=0.0):
 def carlos_v():
     # heading 280.7: x west to the cistern square, z north to the older palaces; the round court in the middle, its west door open to drive in by.
     k, p, rnd = Kit(), paints(), random.Random(1527)
-    stone, rough, trim = mat("cv_stone", 0xC79A62, 0.93), mat("cv_rough", 0xB9864F, 0.95), mat("cv_trim", 0xCFA670, 0.92)
+    stone, rough, trim = mat("cv_stone", 0xC2A27C, 0.93), mat("cv_rough", 0xAD8C69, 0.95), mat("cv_trim", 0xCBAF8C, 0.92)
     marble, glass, deep = mat("cv_marble", 0xB9B6AC, 0.8), mat("cv_glass", 0x6D7C7C, 0.25, 0.2), mat("cv_deep", 0x2B2826, 0.6, 0.1)
     tile, tile2, door, floor = mat("cv_tile", 0xB08A68, 0.94), mat("cv_tile2", 0x9C7656, 0.94), mat("cv_door", 0x5A3A26, 0.8), mat("cv_floor", 0xB3ADA2, 0.93)
     speck, inner = mat("cv_speck", 0xC2B7A4, 0.85), mat("cv_inner", 0xBE9D74, 0.94)
