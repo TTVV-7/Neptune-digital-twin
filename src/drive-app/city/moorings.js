@@ -28,7 +28,7 @@ export function createMoorings( group, cells, material, { near, most } ) {
 		boats,
 
 		// A boat of `spec` (kind, length, beam) in `paint` ({ hull, band, top }, one object a paint) with
-		// its middle at (east, north) and its bow at `heading`; false if there's no model of it.
+		// its middle at (east, north) and its bow at `heading`; false if there's no model of it; else the boat.
 		add( spec, paint, e, n, heading, { size = 300, range } ) {
 
 			const { kind, length, beam } = spec;
@@ -47,7 +47,7 @@ export function createMoorings( group, cells, material, { near, most } ) {
 			square.boats.push( boat );
 			boats.push( boat );
 			look.count ++;
-			return true;
+			return boat;
 
 		},
 
