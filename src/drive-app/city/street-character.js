@@ -147,6 +147,7 @@ export const CHARACTER = {
 	segovia: { lamp: 'lamp_paris', laid: [ [ 'flag', 60, 40.9500, - 4.1243, 40.9496, - 4.1236 ], [ 'granite', 260, 40.9500, - 4.1246, 40.9481, - 4.1190 ], [ 'granite', 200, 40.9512, - 4.1285, 40.9500, - 4.1262 ] ] },	// round the Plaza Mayor and down the Calle Real to the aqueduct
 	liguria: { lamp: 'lamp_paris' },	// The Cinque Terre.
 	bled: { lamp: 'lamp_paris' },
+	krumlov: { lamp: 'lamp_paris', laid: [ [ 'setts', 150, 48.8095, 14.3115, 48.8110, 14.3150, 48.8122, 14.3166 ] ] },	// the whole old town, and Latrán under the castle
 	heidelberg: { lamp: 'lamp_paris', laid: [ [ 'setts', 420, 49.4105, 8.7000, 49.4117, 8.7090, 49.4110, 8.7120, 49.4122, 8.7131, 49.4131, 8.7096 ] ] },	// the Hauptstrasse and its squares
 	toledo: { lamp: 'lamp_paris', laid: [ [ 'granite', 330, 39.8573, - 4.0245, 39.8590, - 4.0215 ], [ 'flag', 60, 39.8570, - 4.0250, 39.8568, - 4.0246 ], [ 'granite', 260, 39.8570, - 4.0300, 39.8572, - 4.0258 ], [ 'flag', 50, 39.8596, - 4.0217, 39.8594, - 4.0213 ] ] },	// the lanes round the cathedral, its square and the Zocodover
 	granada: { lamp: 'lamp_paris', laid: [ [ 'flag', 90, 37.1765, - 3.5985, 37.1745, - 3.5995 ], [ 'granite', 330, 37.1815, - 3.5945, 37.1790, - 3.5905 ], [ 'flag', 40, 37.1768, - 3.5908, 37.1764, - 3.5905 ] ] },	// round the cathedral; the Albaicin and the Darro's bank; the cistern square on the hill
