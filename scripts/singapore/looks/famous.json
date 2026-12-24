@@ -1,0 +1,62 @@
+[
+{
+"id": "singapore-0",
+"name": "CapitaSpring",
+"at": [
+1.284098,
+103.850098
+],
+"style": "glass_fins",
+"wall": "#dfe3e2"
+},
+{
+"id": "singapore-1",
+"name": "UOB Plaza",
+"at": [
+1.285476,
+103.850211
+],
+"style": "concrete_office",
+"wall": "#d9d5cb"
+},
+{
+"id": "singapore-2",
+"name": "Guoco Tower",
+"at": [
+1.27702,
+103.845472
+],
+"style": "glass_blue",
+"wall": "#a9bcc4"
+},
+{
+"id": "singapore-3",
+"name": "Oasia Downtown",
+"at": [
+1.275881,
+103.844342
+],
+"style": "glass_fins",
+"wall": "#b5493c"
+},
+{
+"id": "singapore-4",
+"name": "ION Orchard",
+"at": [
+1.303981,
+103.832013
+],
+"style": "glass_banded",
+"wall": "#c4cbce"
+},
+{
+"id": "singapore-5",
+"name": "Duo",
+"at": [
+1.299725,
+103.857947
+],
+"style": "glass_blue",
+"wall": "#6f787c"
+}
+]

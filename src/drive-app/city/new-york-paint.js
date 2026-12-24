@@ -23,7 +23,7 @@ export const PICTURES = {
 	soot: [ 0, 672, 256, 64 ],
 	// (Tokyo's, tokyo-kit.js: the tall ones lie on their side, their top to the left.)
 	...Object.fromEntries( [ 0, 1, 2, 3 ].map( i => [ `nobori${ i }`, [ 256 + i * 192, 672, 192, 64 ] ] ) ), nobori4: [ 640, 960, 192, 64 ],
-	tomare: [ 0, 960, 64, 64 ], denchu0: [ 64, 960, 160, 64 ], denchu1: [ 224, 960, 160, 64 ], chika: [ 384, 960, 256, 64 ],
+	tomare: [ 0, 960, 64, 64 ], denchu0: [ 64, 960, 160, 64 ], denchu1: [ 224, 960, 160, 64 ], chika: [ 384, 960, 256, 64 ], chikaen: [ 832, 960, 128, 64 ],
 	// (The posters again, in French, for Paris.)
 	...Object.fromEntries( [ 0, 1, 2, 3, 4, 5, 6, 7 ].map( i => [ `affiche${ i }`, [ i * 128, 736, 128, 224 ] ] ) ),
 };
@@ -151,6 +151,15 @@ function draw( c, name, w, h ) {
 		c.fillStyle = '#fff'; c.textAlign = 'left'; c.textBaseline = 'middle'; c.font = `900 34px ${ MINCHO }`; c.fillText( '地下鉄', 14, h * 0.46 );
 		c.font = '700 22px Arial, "Liberation Sans", sans-serif'; c.fillText( 'Subway', 122, h * 0.48 );
 		fill( '#f2c21a', 206, 12, 38, 38 ); c.fillStyle = '#1d1d1b'; c.textAlign = 'center'; c.fillText( 'A3', 225, h * 0.5 );
+
+	} else if ( name === 'chikaen' ) {
+
+		// (Half as wide as it's shown.)
+		fill( '#1b4fa0' ); fill( '#ffffff', 0, h - 7, w, 3 );
+		c.save(); c.scale( 0.5, 1 );
+		c.fillStyle = '#fff'; c.textAlign = 'left'; c.textBaseline = 'middle'; c.font = '700 40px Arial, "Liberation Sans", sans-serif'; c.fillText( 'Subway', 16, h * 0.46 );
+		c.fillStyle = '#f2c21a'; c.fillRect( 200, 10, 42, 40 ); c.fillStyle = '#1d1d1b'; c.textAlign = 'center'; c.font = '700 24px Arial, "Liberation Sans", sans-serif'; c.fillText( 'A3', 221, h * 0.48 );
+		c.restore();
 
 	} else if ( name === 'magazines' || name === 'snacks' ) {
 

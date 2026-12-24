@@ -208,7 +208,7 @@ export const roadMaterial = ( options = {} ) => dressed( 'road', options, {
 		bump *= 1.0 - 0.45 * wheel;
 		// (Brick in the road too, where the street's laid with it: laid-streets.js.)
 		float laid = laidCount > 0 ? laidAt( at ) : 0.0;
-		if ( laid > 0.5 && laid < 1.5 ) { c = laidRoad( laid, at, px ) * ( 1.0 - 0.1 * oil ); bump *= 0.5; street = 0.0; }
+		if ( laidUnder( laid ) ) { c = laidRoad( laid, at, px ) * ( 1.0 - 0.1 * oil ); bump *= 0.5; street = 0.0; }
 		// Dust and grit where no wheel goes: the kerbs' edge.
 		c = mix( c, vec3( 0.17, 0.155, 0.13 ) * ( 0.8 + 0.4 * tile.r ), 0.4 * street * smoothstep( lanes, lanes + 1.0, abs( across ) ) * gNoise( at * 0.6 ) );
 		if ( street > 0.02 ) {
@@ -287,7 +287,7 @@ export const laidMaterial = surface => dressed( `laid-${ surface }`, {}, {
 		c = gLit( c, tile, 0.9, 1.0 );
 		bump = tile.gb - 0.5;
 		shine = ${ surface === 2 ? '0.95 - 0.25 * smoothstep( 0.4, 0.6, tile.r )' : '1.0' };
-		${ surface === 2 ? 'float laid = laidCount > 0 ? laidAt( at ) : 0.0;\n\t\tif ( laid > 0.5 && laid < 1.5 ) { c = laidRoad( laid, at, px ); bump *= 0.5; }' : '' }
+		${ surface === 2 ? 'float laid = laidCount > 0 ? laidAt( at ) : 0.0;\n\t\tif ( laidUnder( laid ) ) { c = laidRoad( laid, at, px ); bump *= 0.5; }' : '' }
 		diffuseColor.rgb *= c;
 		${ WET }`,
 } );
@@ -404,10 +404,11 @@ export const walkMaterial = ( style = 0 ) => dressed( `walk-${ style }`, {}, {
 			vec3 yellow = vec3( 0.50, 0.33, 0.055 ) * ( 0.62 + 0.28 * stain + 0.35 * raised ) * ( 1.0 - 0.6 * gBand( cut - 0.5, 0.02, px ) );
 			c = mix( c, yellow, guide );
 		}` }
-		if ( laidCount > 0 ) {
-			// (A street laid with its own brick or stone: laid-streets.js.)
-			float laid = laidAt( at );
-			if ( laid > 0.5 ) { c = gLit( laidLook( laid, at, px ), tile, 1.0, 1.0 ); bump *= 0.6; }
+		if ( laidCount > 0 || laidCity > 0.5 ) {
+			// (A street laid with its own brick or stone, or a whole city: laid-streets.js.)
+			float laid = laidCount > 0 ? laidAt( at ) : 0.0;
+			if ( abs( laid ) < 0.5 ) { laid = laidCity; laidFrame = vec2( along, out_ ); }
+			if ( abs( laid ) > 0.5 ) { c = gLit( laidLook( abs( laid ), at, px ), tile, 1.0, 1.0 ); bump *= 0.6; }
 		}
 		c *= 0.80 + 0.32 * stain;
 		// Old gum and drips, and cracks from slab to slab.
@@ -531,7 +532,13 @@ varying vec3 vSlope;`,
 			float own = gHash( cell );
 			vec3 slab = vec3( 0.285, 0.278, 0.262 ) * ( 0.93 + 0.09 * own ) * 2.0 * tile.r;
 			slab *= 1.0 - 0.6 * max( gBand( in_.x, 0.006, px ), gBand( in_.y, 0.006, px ) );
+			if ( laidCount > 0 && abs( up.y ) >= 0.4 ) {
+				// (A square laid as the streets round it are: laid-streets.js.)
+				float laid = laidAt( at );
+				if ( laid > 2.5 ) slab = laidSquare( laid, at, px ) * mix( 1.0, tile.r * 2.0, 0.7 );
+			}
 			slab *= 0.84 + 0.13 * n2 + 0.12 * n3;
+			if ( laidCity > 0.5 ) { laidFrame = bay + vec2( 0.0, 2000.4 ); slab = laidLook( laidCity, at, px ) * 2.0 * tile.r * ( 0.84 + 0.13 * n2 + 0.12 * n3 ); }
 			// A quay's wall: courses of cut stone, green and dark near the water.
 			if ( abs( up.y ) < 0.4 ) {
 				float y = vGroundAt.y, wpx = max( length( rise ), px * 0.5 );
@@ -608,9 +615,10 @@ export const pathMaterial = () => dressed( 'path', {}, {
 		c = mix( c, vec3( 0.265, 0.26, 0.248 ) * ( 0.88 + 0.2 * gNoise( at * 0.6 ) ), smoothstep( 0.3, 0.75, vInTown ) );
 		c = gLit( c, tile, 0.9, 1.0 - vInTown );
 		bump = tile.gb - 0.5;
-		if ( laidCount > 0 ) {
-			// (One laid with boards or brick of its own: laid-streets.js.)
-			float laid = laidAt( at );
+		if ( laidCount > 0 || laidCity > 0.5 ) {
+			// (One laid with boards or brick of its own, or as the city's sidewalks are: laid-streets.js.)
+			float laid = laidCount > 0 ? laidAt( at ) : 0.0;
+			if ( laid < 0.5 && vInTown > 0.6 ) { laid = laidCity; laidFrame = at + vec2( 0.0, 2000.4 ); }
 			if ( laid > 0.5 ) { c = gLit( laidLook( laid, at, px ), tile, 0.5, 1.0 ); bump *= 0.4; }
 		}
 		diffuseColor.rgb *= c;`,

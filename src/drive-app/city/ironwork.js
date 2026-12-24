@@ -4,11 +4,11 @@ import { Color, DataTexture, DoubleSide, LinearFilter, LinearMipmapLinearFilter,
 // a fire escape's landings and ladders. Flat pieces cut out of one small picture drawn here, all in one mesh a
 // square (build.js's `iron`), each its own colour. balcony() and fireEscape() hang them on a wall for fronts.js.
 //
-// The picture: four bands one over another, each 2 m of its pattern along.
-export const RAIL = 0, BARS = 1, GRATE = 2, LADDER = 3;
-const WIDE = 512, TALL = 512, BAND = TALL / 4, LONG = 2;
+// The picture: bands one over another, each 2 m of its pattern along.
+export const RAIL = 0, BARS = 1, GRATE = 2, LADDER = 3, LACE = 4, FRIEZE = 5;
+const BANDS = 6, BAND = 128, WIDE = 512, TALL = BAND * BANDS, LONG = 2;
 // (A band's foot and head, just inside it so its neighbour doesn't show at the edge.)
-const v0 = band => ( band + 0.02 ) / 4, v1 = band => ( band + 0.98 ) / 4;
+const v0 = band => ( band + 0.02 ) / BANDS, v1 = band => ( band + 0.98 ) / BANDS;
 
 // How much of a spot is iron, 0 to 1. x: metres along (0 to 2), y: 0 at a band's foot to 1 at its head; `soft` half a texel (m).
 const near = ( d, half, soft ) => Math.min( 1, Math.max( 0, ( half + soft - d ) / ( 2 * soft ) ) );
@@ -36,6 +36,30 @@ const DRAWN = [
 	( x, y, s ) => Math.max( near( Math.abs( ( y * 9 ) % 1 - 0.5 ) / 9, 0.034, s ), near( Math.abs( ( ( x % 0.5 ) + 0.5 ) % 0.5 - 0.25 ), 0.02, s ), near( Math.min( y, 1 - y ), 0.05, s ) ),
 	// A ladder lying along: its two sides, and a rung every 25 cm.
 	( x, y, s ) => Math.max( near( Math.min( y, 1 - y ), 0.11, s ), near( Math.abs( ( ( x % 0.25 ) + 0.25 ) % 0.25 - 0.125 ), 0.024, s ) ),
+	// The lace round a Sydney balcony: panels half a metre wide of scrolls and leaves, a row of rings under the handrail.
+	( x, y, s ) => {
+
+		const u = ( ( x % 0.5 ) + 0.5 ) % 0.5, m = Math.abs( u - 0.25 ), up = Math.abs( y - 0.45 );
+		let c = Math.max( near( Math.abs( y - 0.97 ), 0.026, s ), near( Math.abs( y - 0.845 ), 0.013, s ), near( Math.abs( y - 0.055 ), 0.018, s ), near( 0.25 - m, 0.012, s ) );
+		if ( y > 0.845 ) return Math.max( c, near( ring( ( u + 0.03125 ) % 0.0625, y, 0.03125, 0.907, 0.026 ), 0.01, s ) );
+		if ( y < 0.055 ) return c;
+		// (A quarter of a panel drawn, the rest its mirror images.)
+		c = Math.max( c, near( ring( m, up, 0, 0, 0.085 ), 0.013, s ), near( Math.hypot( m, up ), 0.034, s ), near( ring( m, up, 0.162, 0.1, 0.056 ), 0.013, s ), near( ring( m, up, 0.085, 0.215, 0.062 ), 0.013, s ) );
+		c = Math.max( c, near( ring( m, up, 0.19, 0.29, 0.046 ), 0.012, s ), near( Math.hypot( m - 0.085, up - 0.215 ), 0.022, s ), near( Math.hypot( m - 0.162, up - 0.1 ), 0.02, s ) );
+		// (Leaves, up the middle and out to the corners.)
+		return Math.max( c, near( Math.hypot( m * 2.6, up - 0.33 ), 0.06, s ), near( Math.hypot( ( m - 0.19 + ( up - 0.2 ) * 0.4 ) * 2.4, up - 0.2 ), 0.045, s ), m > 0.085 ? near( Math.abs( up - 0.012 ), 0.011, s ) : 0 );
+
+	},
+	// And what hangs under the balcony and the edge of its roof, 38 cm of it: rings in a row, then scallops with drops between.
+	( x, y, s ) => {
+
+		const h = y * 0.38, u = ( ( x % 0.25 ) + 0.25 ) % 0.25, m = Math.abs( u - 0.125 );
+		let c = Math.max( near( 0.38 - h, 0.026, s ), near( Math.abs( h - 0.285 ), 0.01, s ) );
+		if ( h > 0.285 ) return Math.max( c, near( ring( ( u + 0.03125 ) % 0.0625, h, 0.03125, 0.318, 0.024 ), 0.009, s ) );
+		c = Math.max( c, near( ring( m, h, 0, 0.285, 0.108 ), 0.013, s ), near( ring( m, h, 0, 0.25, 0.042 ), 0.012, s ), near( ring( m, h, 0.073, 0.258, 0.023 ), 0.009, s ) );
+		return Math.max( c, near( Math.hypot( m, ( h - 0.145 ) * 0.7 ), 0.02, s ), h > 0.05 ? near( 0.125 - m, 0.011 + 0.012 * Math.max( 0, Math.sin( h * 46 ) ), s ) : near( Math.hypot( 0.125 - m, h - 0.05 ), 0.018, s ) );
+
+	},
 ];
 
 // The picture, and smaller ones of it made to keep as much iron as it has: shrunk plainly, thin bars fade
@@ -46,11 +70,11 @@ function drawn() {
 	for ( let j = 0; j < TALL; j ++ ) {
 
 		const band = Math.floor( j / BAND ), y = ( ( j + 0.5 ) / BAND - band );
-		for ( let i = 0; i < WIDE; i ++ ) full[ ( j * WIDE + i ) * 4 + 3 ] = Math.round( 255 * DRAWN[ band ]( ( i + 0.5 ) / WIDE * LONG, y, band === RAIL || band === BARS ? s : s * 1.2 ) );
+		for ( let i = 0; i < WIDE; i ++ ) full[ ( j * WIDE + i ) * 4 + 3 ] = Math.round( 255 * DRAWN[ band ]( ( i + 0.5 ) / WIDE * LONG, y, band === GRATE || band === LADDER ? s * 1.2 : s ) );
 
 	}
-	const share = ( data, w, h, band, cut ) => { let n = 0; const from = band * h / 4 * w, to = ( band + 1 ) * h / 4 * w; for ( let k = from; k < to; k ++ ) if ( data[ k * 4 + 3 ] >= cut ) n ++; return n / ( to - from ); };
-	const whole = [ 0, 1, 2, 3 ].map( band => share( full, WIDE, TALL, band, 128 ) ), mipmaps = [ { data: full, width: WIDE, height: TALL } ];
+	const share = ( data, w, h, band, cut ) => { let n = 0; const from = band * h / BANDS * w, to = ( band + 1 ) * h / BANDS * w; for ( let k = from; k < to; k ++ ) if ( data[ k * 4 + 3 ] >= cut ) n ++; return n / ( to - from ); };
+	const whole = DRAWN.map( ( _, band ) => share( full, WIDE, TALL, band, 128 ) ), mipmaps = [ { data: full, width: WIDE, height: TALL } ];
 	let last = full, w = WIDE, h = TALL;
 	while ( w > 1 || h > 1 ) {
 
@@ -63,13 +87,13 @@ function drawn() {
 
 		}
 		last = next.slice();
-		if ( H >= 8 ) for ( let band = 0; band < 4; band ++ ) {
+		if ( H >= BANDS && H % BANDS === 0 ) for ( let band = 0; band < BANDS; band ++ ) {
 
 			// (The cut that keeps the band's share, then every value moved so that the cut's at a half.)
 			let low = 1, high = 255;
 			while ( low < high ) { const mid = ( low + high ) >> 1; if ( share( next, W, H, band, mid ) > whole[ band ] ) low = mid + 1; else high = mid; }
 			const by = 128 / low;
-			for ( let k = band * H / 4 * W; k < ( band + 1 ) * H / 4 * W; k ++ ) next[ k * 4 + 3 ] = Math.min( 255, next[ k * 4 + 3 ] * by );
+			for ( let k = band * H / BANDS * W; k < ( band + 1 ) * H / BANDS * W; k ++ ) next[ k * 4 + 3 ] = Math.min( 255, next[ k * 4 + 3 ] * by );
 
 		}
 		mipmaps.push( { data: next, width: W, height: H } );
