@@ -55,18 +55,20 @@ export default defineConfig( ( { command, mode } ) => {
 
 // World Drive Build's own cities (docs/vancouver.md) are in drive/public/, which World Drive's
 // build publishes at the site's root: the dev server for the editor alone serves them from there.
+const TYPES = { json: 'application/json', webp: 'image/webp', jpg: 'image/jpeg', png: 'image/png' };
+
 function serveCities() {
 
 	return {
 		name: 'own-cities',
 		configureServer( server ) {
 
-			for ( const city of [ 'vancouver', 'surrey' ] ) server.middlewares.use( `/${ city }/`, ( req, res, next ) => {
+			for ( const city of [ 'vancouver', 'surrey', 'cities' ] ) server.middlewares.use( `/${ city }/`, ( req, res, next ) => {
 
 				const name = ( req.url ?? '' ).split( '?' )[ 0 ].replace( /^\//, '' );
 				const file = join( fileURLToPath( new URL( `./drive/public/${ city }/`, import.meta.url ) ), name );
-				if ( ! /^[\w.-]+$/.test( name ) || ! existsSync( file ) ) return next();
-				res.setHeader( 'Content-Type', name.endsWith( '.json' ) ? 'application/json' : 'application/octet-stream' );
+				if ( ! /^(?!.*\.\.)[\w./-]+$/.test( name ) || ! existsSync( file ) ) return next();
+				res.setHeader( 'Content-Type', TYPES[ name.split( '.' ).pop() ] ?? 'application/octet-stream' );
 				createReadStream( file ).pipe( res );
 
 			} );
