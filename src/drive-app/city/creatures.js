@@ -70,7 +70,7 @@ function bake( { scene, animations }, spec ) {
 	};
 
 	// How it stands, from the first moment: turned to face +z, sized, and put over 0, 0, 0.
-	pose( animations[ 0 ], 0 );
+	pose( animations.find( clip => clip.name === 'stand' ) ?? animations[ 0 ], 0 );
 	const points = cloud(), turn = new Matrix4();
 	if ( spec.lying ) {
 
@@ -78,6 +78,7 @@ function bake( { scene, animations }, spec ) {
 		turn.makeBasis( new Vector3().crossVectors( up, head ), up, head ).transpose();
 
 	} else turn.makeRotationY( - spec.faces );
+	if ( spec.over ) turn.premultiply( new Matrix4().makeRotationZ( Math.PI ) );
 	const low = new Vector3( Infinity, Infinity, Infinity ), high = low.clone().negate();
 	for ( const p of points ) p.applyMatrix4( turn ), low.min( p ), high.max( p );
 	const size = spec.length / ( high.z - low.z ), land = spec.does === 'herd' || spec.does === 'flock';
@@ -300,7 +301,7 @@ export function buildCreatures( id, creature, most, { small = false } = {} ) {
 	// (After the sea, which is drawn with the see-through things.)
 	if ( swims ) mesh.renderOrder = 1;
 	mesh.count = 0;
-	const first = clips[ Object.keys( clips )[ 0 ] ];
+	const first = clips[ Object.keys( clips )[ 0 ] ], still = name => name === 'graze' ? clips.stand : name === 'run' ? clips.walk : null;
 	return {
 		id, mesh, clips,
 		begin() { mesh.count = 0; },
@@ -308,7 +309,7 @@ export function buildCreatures( id, creature, most, { small = false } = {} ) {
 		put( animal ) {
 
 			if ( mesh.count >= most ) return;
-			const i = mesh.count ++, a = clips[ animal.clip ] ?? first, b = clips[ animal.clip2 ] ?? a;
+			const i = mesh.count ++, a = clips[ animal.clip ] ?? still( animal.clip ) ?? first, b = clips[ animal.clip2 ] ?? ( animal.clip2 ? still( animal.clip2 ) ?? first : a );
 			yaw.setFromAxisAngle( Y, - animal.heading );
 			nod.setFromAxisAngle( X, - ( animal.pitch ?? 0 ) );
 			lean.setFromAxisAngle( Z, animal.roll ?? 0 );
