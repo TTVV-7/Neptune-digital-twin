@@ -24,7 +24,7 @@ const PLACES = [
 	// (Its own flower is an orchid tree's, purple-pink; flame trees; camphors and figs.)
 	[ 'hong kong', 22.31, 114.17, 28, { swap: { oak: [ [ 'camphor', 0.6 ], [ 'ficus', 0.4 ] ], olive: [ [ 'lapacho', 0.6 ], [ 'ficus', 0.4 ] ], umbrella: 'flame', maple: 'ficus' }, bushes: [ [ 'shrub', 0.4 ], [ 'bougainvillea', 0.25 ], [ 'azalea', 0.2 ], [ 'hibiscus', 0.15 ] ] } ],
 	// (Rain trees over the big roads; angsanas, yellow in flower; bougainvillea on every overpass.)
-	[ 'singapore', 1.33, 103.83, 28, { swap: { umbrella: 'raintree', oak: [ [ 'fig', 0.45 ], [ 'ficus', 0.35 ], [ 'shower', 0.2 ] ], maple: 'ficus' }, bushes: [ [ 'shrub', 0.35 ], [ 'bougainvillea', 0.45 ], [ 'hibiscus', 0.2 ] ] } ],
+	[ 'singapore', 1.33, 103.83, 28, { swap: { umbrella: 'raintree', oak: [ [ 'fig', 0.5 ], [ 'ficus', 0.42 ], [ 'shower', 0.08 ] ], maple: 'ficus' }, bushes: [ [ 'shrub', 0.35 ], [ 'bougainvillea', 0.45 ], [ 'hibiscus', 0.2 ] ] } ],
 	[ 'seoul', 37.55, 126.99, 30, { bushes: [ [ 'shrub', 0.5 ], [ 'azalea', 0.3 ], [ 'rose', 0.2 ] ] } ],
 	// (Live oaks, clipped figs and flame trees between the palms.)
 	[ 'miami', 25.79, - 80.2, 40, { swap: { oak: 'liveoak', maple: [ [ 'ficus', 0.5 ], [ 'flame', 0.35 ], [ 'lapacho', 0.15 ] ], umbrella: 'flame' }, bushes: FLOWERY } ],
