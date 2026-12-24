@@ -2393,7 +2393,7 @@ renderer.setAnimationLoop( time => {
 
 	guard( 'workshop', () => workshop.update( camera, dt ) );
 	guard( 'models', () => models.update( dt ) );
-	guard( 'rides', () => turnThings( dt, scene ) );
+	guard( 'rides', () => turnThings( dt, scene, camera ) );
 	guard( 'below', () => below.update( dt, game.here(), camera, undergrounds(), city?.marks?.children ) );
 	guard( 'game', () => game.update( dt ) );
 	guard( 'uncover', () => { if ( uncover.on ) uncover.look( dt ); } );

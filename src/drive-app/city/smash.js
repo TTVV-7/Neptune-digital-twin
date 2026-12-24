@@ -110,6 +110,10 @@ export const SMASH = {
 	'ny-steel': [ 'Subway railing', 80, 0.9, 0.08 ],
 	'ny-station': [ '', 0, 0.9, 0 ],
 	'ny-kiosk': [ 'Street kiosk', 70, 0.5, 0.05 ],
+	// (The holiday markets', season-kit.js.)
+	'ny-winterhut': [ 'Market stall', 90, 1.45, 0.05 ],
+	'ny-winterbooth': [ 'Market stall', 90, 1.45, 0.04 ],
+	'ny-winterfir': [ 'Christmas tree', 50, 0.5, 0.03 ],
 	'ny-stand': [ 'Newsstand', 90, 1.1, 0.07 ],
 	'ny-stop': [ 'Bus shelter', 70, 1.4, 0.06 ],
 	'ny-hotdogs': [ 'Hot dog cart', 80, 1, 0.05 ],

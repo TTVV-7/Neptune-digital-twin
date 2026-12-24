@@ -16,7 +16,7 @@ const REACH = TOUCH ? 75 : 120;
 const THRONGS = { nyc: { count: TOUCH ? 40 : 260, apart: 3.4, least: 0.55 } };
 // (A phone draws half as many different ones, for half the draws.)
 const KINDS = TOUCH ? 9 : 18;
-const FRAMES = 24;
+export const FRAMES = 24;
 const TALL = 1.72;
 // How far a person walks in one round of the walk (m).
 const STRIDE = 1.45;
@@ -124,7 +124,7 @@ vec3 bottoms( float pick ) {
 }
 `;
 
-function crowdPaint( { bones, map } ) {
+export function crowdPaint( { bones, map } ) {
 
 	const material = new MeshLambertMaterial( { map } );
 	const dress = shader => {

@@ -142,7 +142,7 @@ def empire_state():
 
     # ---- Fifth Avenue's doorway: four tall lights between stone piers, a stone eagle with folded wings on each of the outer two.
     F = Frame((0, 0, 64.6), (-1, 0), (0, 1))
-    lit = mat("es_lamp", 0xF3E3B8, 0.5, 0, 0xFFD890, 0.35)
+    lit = mat("es_foyer", 0x6E5636, 0.35, 0.1, 0xFFC878, 0.22)
     for s in (-7.4, 7.4):
         k.box(trim, (2.2, 15.6, 1.7), (s, y(-1.0), 0.75), F)
         k.box(trim, (2.6, 0.7, 2.1), (s, y(14.6), 0.85), F)
@@ -171,6 +171,10 @@ def empire_state():
         k.box(steel, (2 * w, 0.5, 0.5), (m, y(2.9), 0.35), F)
         for a in (-w, 0, w):
             k.box(steel, (0.16, 2.9, 0.2), (m + a, y(0), 0.2), F)
+        for a in (-w / 2, w / 2):
+            k.box(steel, (0.07, 2.9, 0.12), (m + a, y(0), 0.16), F)
+            for b in (-0.14, 0.14):
+                k.box(plate, (0.05, 0.9, 0.1), (m + a + b, y(0.75), 0.2), F)
         k.box(steel, (2 * w, 0.25, 0.2), (m, y(0), 0.2), F)
         k.box(steel, (2 * w, 0.12, 0.24), (m, y(1.15), 0.22), F)
     k.box(trim, (13.2, 3.2, 0.9), (0, y(13.6), 0.45), F)

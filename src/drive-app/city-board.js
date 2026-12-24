@@ -34,7 +34,7 @@ export const CITY_HITS = new Set( [
 	'Flower tub', 'Seat', 'Gas pump', 'Price sign', 'Swing set', 'Slide', 'Sandbox', 'Bush', 'Hedge', 'Picket fence', 'Fence', 'Railings', 'Railing', 'Iron fence', 'Trash cans', 'Canopy', 'Fruit stall', 'Drinks machine', 'Street sign', 'Phone box', 'Poster column', 'Newsstand', 'Steam stack', 'Billboard', 'Power pole', 'Dumpster', 'Forklift',
 	'Bus shelter', 'Parked car', 'Parked truck', 'Motorbike', 'Street lamp', 'Traffic light', 'Bus stop', 'Hydrant', 'Car', 'Bus', 'Tree hit', 'Tree felled', 'Sapling', 'Window smashed',
 	'Wall smashed', 'Through a building', 'Police car wrecked', 'Lost the police', 'Stunt spot', 'Stunt spot found', 'Goal done', 'Streets uncovered', 'Café chair', 'Stone bench', 'Stone block',
-	'Fruit stand', 'Flower stand', 'Ice chest',
+	'Fruit stand', 'Flower stand', 'Ice chest', 'Christmas tree',
 	'Sidewalk shed', 'Subway railing', 'Street kiosk', 'Hot dog cart', 'Litter basket', 'Parked bike', 'Rubbish bags',
 	'Metro entrance', 'Drinking fountain', 'Litter bin', 'Cactus bed', 'Potted palm', 'Wheelie bins',
 	'Banner', 'Corner mirror', 'Garden wall', 'Flower pots', 'Parked bicycles', 'Subway entrance',

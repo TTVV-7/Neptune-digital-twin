@@ -14,6 +14,7 @@ import { GLTFLoader } from 'three/examples/jsm/loaders/GLTFLoader.js';
 import { MeshoptDecoder } from 'three/examples/jsm/libs/meshopt_decoder.module.js';
 import { buildCableways } from './cable-cars.js';
 import { buildFair, buildRide } from './fair.js';
+import { skatersOn } from './skaters.js';
 import { dress } from './icon-art.js';
 import { AMERICAN_ICONS } from './icon-places-america.js';
 import { NORTHERN_ICONS } from './icon-places-north.js';
@@ -41,7 +42,7 @@ export const ICONS = [
 	// Vancouver's (scripts/blender/vancouver.py; five more are in landmarks.glb).
 	'bloedel-conservatory', 'burrard-bridge', 'convention-centre', 'dominion-building', 'marine-building', 'planetarium', 'public-library', 'rogers-arena', 'sun-tower', 'vancouver-city-hall', 'vancouver-house',
 	// New York's (scripts/blender/new-york.py).
-	'atlas', 'bethesda-fountain', 'maine-monument', 'municipal-building', 'woolworth', 'charging-bull', 'chevron-house', 'chrysler', 'citi-field', 'cloisters', 'columbus-circle', 'ellis-island', 'empire-state', 'george-washington', 'grand-army-arch', 'grants-tomb', 'greenwood-gate', 'guggenheim', 'haupt-conservatory', 'hell-gate', 'intrepid', 'vessel', 'the-shed', 'oculus', 'world-trade-memorial', 'brooklyn-arena', 'brooklyn-museum', 'red-lighthouse', 'seaport-ships', 'tram-station', 'tram-station-uptown', 'carousel-house', 'brooklyn-borough-hall', 'castle-clinton', 'channel-gardens', 'music-hall', 'music-hall-tree', 'custom-house', 'flatiron', 'fifth-avenue-clock', 'jefferson-market', 'grace-church', 'federal-hall', 'grand-central', 'new-york-city-hall', 'ny-public-library', 'st-patricks', 'stock-exchange', 'trinity-church', 'washington-square-arch', 'high-bridge-tower', 'long-island-gantries', 'prospect-park-boathouse', 'soldiers-sailors-monument', 'flight-center', 'belvedere', 'state-pavilion', 'pavilion-towers', 'tennis-stadium', 'little-island', 'lincoln-center', 'low-library', 'natural-history', 'pulitzer-fountain', 'rockefeller-rink', 'rockefeller-tree', 'saint-john', 'sherman-monument', 'sugar-refinery', 'the-met', 'unisphere', 'washington-square-fountain', 'yankee-stadium',
+	'atlas', 'bethesda-fountain', 'bryant-fountain', 'bryant-rink', 'bryant-tree', 'wollman-rink', 'wollman-ice', 'maine-monument', 'municipal-building', 'woolworth', 'charging-bull', 'chevron-house', 'chrysler', 'citi-field', 'cloisters', 'columbus-circle', 'ellis-island', 'empire-state', 'george-washington', 'grand-army-arch', 'grants-tomb', 'greenwood-gate', 'guggenheim', 'haupt-conservatory', 'hell-gate', 'intrepid', 'vessel', 'the-shed', 'oculus', 'world-trade-memorial', 'brooklyn-arena', 'brooklyn-museum', 'red-lighthouse', 'seaport-ships', 'tram-station', 'tram-station-uptown', 'carousel-house', 'brooklyn-borough-hall', 'castle-clinton', 'channel-gardens', 'music-hall', 'music-hall-tree', 'custom-house', 'flatiron', 'fifth-avenue-clock', 'jefferson-market', 'grace-church', 'federal-hall', 'grand-central', 'new-york-city-hall', 'ny-public-library', 'st-patricks', 'stock-exchange', 'trinity-church', 'washington-square-arch', 'high-bridge-tower', 'long-island-gantries', 'prospect-park-boathouse', 'soldiers-sailors-monument', 'flight-center', 'belvedere', 'state-pavilion', 'pavilion-towers', 'tennis-stadium', 'little-island', 'lincoln-center', 'low-library', 'natural-history', 'pulitzer-fountain', 'rockefeller-rink', 'rockefeller-tree', 'saint-john', 'sherman-monument', 'sugar-refinery', 'the-met', 'unisphere', 'washington-square-fountain', 'yankee-stadium',
 	// San Francisco's (scripts/blender/san-francisco.py).
 	'coit-tower', 'dragon-gate', 'ferry-building', 'grace-cathedral', 'palace-of-fine-arts', 'saints-peter-and-paul', 'salesforce-tower', 'sentinel-building', 'sf-city-hall', 'sutro-tower', 'transamerica-pyramid',
 	// Paris's (scripts/blender/paris.py; the Eiffel Tower is drawn in icons.js).
@@ -149,7 +150,17 @@ export function buildLandmarks( city, models, { at } ) {
 		copy.name = landmark.id;
 		group.add( copy );
 		// (A carousel in its house: the fairs' own, turning, on the house's floor.)
-		if ( landmark.ride ) group.add( buildRide( { kind: landmark.ride[ 0 ], e: east, n: north, turn: Math.PI / 2 - heading, seed: landmark.ride[ 1 ] }, y + 0.15 ) );
+		if ( landmark.ride ) {
+
+			const [ kind, seed, x = 0, z = 0, size = 1 ] = landmark.ride, ride = buildRide( { kind, e: 0, n: 0, turn: Math.PI / 2 - heading, seed }, 0 ), stand = new Group();
+			stand.position.set( - ( east + x * Math.sin( heading ) + z * Math.cos( heading ) ), y + 0.15, north + x * Math.cos( heading ) - z * Math.sin( heading ) );
+			stand.scale.setScalar( size );
+			stand.add( ride );
+			group.add( stand );
+
+		}
+		// (The people on its ice.)
+		if ( landmark.skaters ) group.add( skatersOn( landmark.skaters, { east, north, heading, y } ) );
 
 	}
 

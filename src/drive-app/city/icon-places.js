@@ -24,7 +24,8 @@ import { NORTHERN_PLACES } from './icon-places-north.js';
 // pits: boxes [ x0, z0, x1, z1, how deep (m) ] of ground let open for what its model has below the street.
 // isle: { ring: [ x, z ... ], high, hills: [ [ x, z, how far round, how much higher (m) ] ] }: ground of its own standing `high` m out of the water,
 // for an island the open map has only as a pier (isleHeight below; scripts/blender/ has the same sum).
-// ride: [ kind, seed ] of a fairground ride (fair.js) turning in the middle of it.
+// ride: [ kind, seed, x, z, size ] of a fairground ride (fair.js) turning in the middle of it (or at x, z of its own; size 1: the fair's own).
+// skaters: [ x, z (the ice's middle), half its size each way, how high it lies (m), how many ]: people skating on it in winter (skaters.js).
 // grove: [ kind, how tall (m), x0, z0, x1, z1, how far apart (m) ] of trees in rows on its square (only where the city lists its street trees).
 // flat: the ground in its `yard`, or its `clear`, is made level (a number: and that many metres round it); or in a box of its own (as `clear` is), where a pond or a garden is to stay as it is.
 // hollow: [ x0, z0, x1, z1, how deep ], ground that falls away beside it, below its own level (a ravine full of trees is a slope on the height map).
@@ -46,9 +47,14 @@ export const ICON_PLACES = [
 	{ id: 'parachute-jump', lat: 40.572978, lon: - 73.984396, far: 170, reach: 12, heading: 7, size: [ 28, 28 ], clear: [ - 6, - 6, 6, 6 ] },
 	// New York (models: scripts/blender/new-york.py).
 	{ id: 'the-met', lat: 40.779104, lon: - 73.962662, far: 170, reach: 60, heading: 118.9, size: [ 30, 305 ], clear: [ 0, 0, 0, 0 ], yard: [ - 1, - 153, 23, 153 ], stand: [ 36, - 62, 0, 6 ], flat: true },
+	{ id: 'bryant-fountain', lat: 40.753597, lon: - 73.983233, far: 110, reach: 60, heading: 29, size: [ 60, 40 ], clear: [ 0, 0, 0, 0 ], yard: [ - 7, - 94, 13, - 76 ], flat: [ - 36, - 112, 40, 16 ], stand: [ 3, - 128, 3, - 84 ], open: 7, ride: [ 'carousel', 5, - 41.5, - 39, 0.46 ] },
+	{ id: 'bryant-rink', lat: 40.753597, lon: - 73.983233, far: 110, reach: 60, heading: 29, season: [ 1024, 301 ], size: [ 60, 40 ], clear: [ 0, 0, 0, 0 ], yard: [ - 17, - 74, 29, 11 ], skaters: [ 2.5, - 32, 14.2, 25, 0.35, 44 ] },
+	{ id: 'bryant-tree', lat: 40.753597, lon: - 73.983233, far: 200, reach: 60, heading: 29, season: [ 1124, 106 ], size: [ 60, 40 ], clear: [ 0, 0, 0, 0 ] },
+	{ id: 'wollman-rink', lat: 40.7679, lon: - 73.97445, far: 130, reach: 60, heading: 29, size: [ 60, 60 ], clear: [ 10, - 52, 46, 33 ], yard: [ - 26, - 45, 46, 33 ], flat: 6, stand: [ - 60, 60, 0, 0 ], open: 14 },
+	{ id: 'wollman-ice', lat: 40.7679, lon: - 73.97445, far: 130, reach: 60, heading: 29, season: [ 1018, 322 ], size: [ 60, 60 ], clear: [ 0, 0, 0, 0 ], skaters: [ 3, - 6, 23.4, 32.4, 0.17, 60 ] },
 	{ id: 'maine-monument', lat: 40.768243, lon: - 73.980991, far: 60, reach: 12, heading: 255, size: [ 26, 20 ], clear: [ - 4, - 9, 11, 9 ], yard: 13, flat: true, stand: [ 44.6, - 25.7 ], open: 12 },
 	{ id: 'columbus-circle', lat: 40.76807, lon: - 73.981901, far: 110, reach: 24, heading: 209, size: [ 46, 46 ], clear: [ - 8, - 8, 8, 8 ], yard: 30, flat: true },
-	{ id: 'rockefeller-rink', lat: 40.758653, lon: - 73.978451, far: 60, reach: 20, heading: 119, size: [ 30, 48 ], clear: [ 0, 0, 0, 0 ], yard: [ - 16, - 24, 14, 24 ], flat: true },
+	{ id: 'rockefeller-rink', lat: 40.758653, lon: - 73.978451, far: 60, reach: 20, heading: 119, size: [ 30, 48 ], clear: [ 0, 0, 0, 0 ], yard: [ - 16, - 24, 14, 24 ], flat: true, skaters: [ 0, 0, 8.6, 17.6, 0.09, 24 ] },
 	{ id: 'rockefeller-tree', lat: 40.758653, lon: - 73.978451, far: 160, reach: 56, heading: 119, size: [ 80, 14 ], clear: [ 0, 0, 0, 0 ], yard: [ - 25, - 7, - 12, 7 ], stand: [ 84, 0, - 18, 0 ], open: 9, season: [ 1125, 110 ] },
 	{ id: 'channel-gardens', lat: 40.758653, lon: - 73.978451, far: 90, reach: 76, heading: 119, size: [ 56, 6 ], clear: [ 0, 0, 0, 0 ], yard: [ 16, - 8, 82, 8 ] },
 	{ id: 'atlas', lat: 40.758944, lon: - 73.977181, far: 60, reach: 8, heading: 119, size: [ 7, 7 ], clear: [ 0, 0, 0, 0 ], yard: [ - 4, - 15, 15, 15 ] },

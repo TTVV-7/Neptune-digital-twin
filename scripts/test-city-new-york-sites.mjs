@@ -8,9 +8,10 @@ import looks from '../src/drive-app/city/looks/new-york.js';
 import { ICONS } from '../src/drive-app/city/landmarks.js';
 import { TREES } from '../src/drive-app/city/street-records.js';
 import { buildTunnels, openingTest } from '../src/drive-app/city/tunnels.js';
+import { skate, skatersOf } from '../src/drive-app/city/skaters.js';
 
 const IDS = [ 'yankee-stadium', 'citi-field', 'guggenheim', 'lincoln-center', 'grand-army-arch', 'saint-john', 'low-library', 'grants-tomb', 'natural-history', 'intrepid',
-	'vessel', 'the-shed', 'oculus', 'world-trade-memorial', 'brooklyn-arena', 'brooklyn-museum', 'red-lighthouse', 'chevron-house', 'chrysler', 'empire-state', 'maine-monument', 'municipal-building', 'woolworth', 'cloisters', 'haupt-conservatory', 'greenwood-gate', 'castle-clinton', 'channel-gardens', 'music-hall', 'music-hall-tree', 'custom-house', 'flatiron', 'fifth-avenue-clock', 'jefferson-market', 'grace-church', 'federal-hall', 'rockefeller-tree', 'grand-central', 'new-york-city-hall', 'ny-public-library', 'st-patricks', 'stock-exchange', 'trinity-church', 'washington-square-arch', 'brooklyn-borough-hall', 'long-island-gantries', 'high-bridge-tower', 'seaport-ships', 'prospect-park-boathouse', 'soldiers-sailors-monument', 'sugar-refinery', 'ellis-island', 'little-island', 'tram-station', 'tram-station-uptown', 'carousel-house', 'flight-center', 'belvedere', 'state-pavilion', 'pavilion-towers', 'tennis-stadium', 'hell-gate' ];
+	'vessel', 'the-shed', 'oculus', 'world-trade-memorial', 'brooklyn-arena', 'brooklyn-museum', 'red-lighthouse', 'chevron-house', 'chrysler', 'empire-state', 'bryant-fountain', 'bryant-rink', 'bryant-tree', 'wollman-rink', 'wollman-ice', 'maine-monument', 'municipal-building', 'woolworth', 'cloisters', 'haupt-conservatory', 'greenwood-gate', 'castle-clinton', 'channel-gardens', 'music-hall', 'music-hall-tree', 'custom-house', 'flatiron', 'fifth-avenue-clock', 'jefferson-market', 'grace-church', 'federal-hall', 'rockefeller-tree', 'grand-central', 'new-york-city-hall', 'ny-public-library', 'st-patricks', 'stock-exchange', 'trinity-church', 'washington-square-arch', 'brooklyn-borough-hall', 'long-island-gantries', 'high-bridge-tower', 'seaport-ships', 'prospect-park-boathouse', 'soldiers-sailors-monument', 'sugar-refinery', 'ellis-island', 'little-island', 'tram-station', 'tram-station-uptown', 'carousel-house', 'flight-center', 'belvedere', 'state-pavilion', 'pavilion-towers', 'tennis-stadium', 'hell-gate' ];
 const M = 6371008.8 * Math.PI / 180, from = ( icon, [ lat, lon ] ) => [ ( lon - icon.lon ) * M * Math.cos( icon.lat * Math.PI / 180 ), ( lat - icon.lat ) * M ];
 const placeOf = id => ICON_PLACES.find( icon => icon.id === id );
 
@@ -102,5 +103,38 @@ test( 'no tree grows through the glasshouse', () => {
 	const spot = ( x, z ) => [ 40 + x * Math.sin( a ) + z * Math.cos( a ), - 25 + x * Math.cos( a ) - z * Math.sin( a ) ];
 	for ( const [ x, z ] of [ [ - 20, 0 ], [ 0, 0 ], [ 0, 63 ], [ 0, - 63 ], [ 10, 40 ] ] ) assert.ok( inYard( city, ...spot( x, z ) ), `${ x }, ${ z }` );
 	assert.ok( ! inYard( city, ...spot( 25, 0 ) ) && ! inYard( city, ...spot( 0, 85 ) ), 'nor is the garden round it bare' );
+
+} );
+
+test( 'whoever skates stays on the ice, all one way round, and looks where they go', () => {
+
+	const rinks = ICON_PLACES.filter( icon => icon.skaters );
+	assert.ok( rinks.length >= 3 );
+	for ( const { id, skaters: [ , , a, b, , count ] } of rinks ) {
+
+		let k = 0;
+		const folk = skatersOf( count, () => ( k = ( k * 137 + 71 ) % 1009 ) / 1009 ), now = {};
+		assert.equal( folk.length, count );
+		for ( const who of folk ) {
+
+			let round = 0;
+			skate( who, 0, a, b, now );
+			for ( let i = 0; i < 600; i ++ ) {
+
+				const before = { ...now };
+				skate( who, 1 / 30, a, b, now );
+				const dx = now.x - before.x, dz = now.z - before.z;
+				assert.ok( ( now.x / a ) ** 2 + ( now.z / b ) ** 2 <= 1, `${ id }: off the ice` );
+				assert.ok( Math.hypot( dx, dz ) <= who.speed / 30 * 1.4 + 1e-9, `${ id }: ${ Math.hypot( dx, dz ) * 30 } m/s of ${ who.speed }` );
+				if ( who.speed ) assert.ok( dx * before.dx + dz * before.dz > 0, 'goes the way it looks' );
+				round += before.x * now.z - before.z * now.x;
+
+			}
+
+			assert.ok( who.speed ? round > 0 : round === 0, 'the same way round as everyone' );
+
+		}
+
+	}
 
 } );

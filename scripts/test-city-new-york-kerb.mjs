@@ -13,6 +13,7 @@ import { streetField } from '../src/drive-app/city/pavement.js';
 import { buildNet } from '../src/drive-app/city/roadnet.js';
 import { kerbside, signalSpots } from '../src/drive-app/city/signals.js';
 import { whole } from '../src/drive-app/city/slices.js';
+import { MARKETS, marketSpots, planMarkets } from '../src/drive-app/city/season-plan.js';
 import { SMASH, startSmash } from '../src/drive-app/city/smash.js';
 import { createStrollers } from '../src/drive-app/city/strollers.js';
 import { tileCity } from '../src/drive-app/city/tiles.js';
@@ -316,5 +317,33 @@ test( 'built, everything can be knocked over, shows only near, and the lights on
 	assert.equal( seen(), 0 );
 	assert.equal( kerb.group.children.length <= 3, true, 'three draws at the most' );
 	kerb.dispose(); smash.dispose();
+
+} );
+
+test( 'the holiday markets are up in their weeks alone, every stall apart from the next and of a shape there is', () => {
+
+	const eve = new Date( 2026, 11, 24 ), summer = new Date( 2026, 6, 4 );
+	for ( const market of MARKETS ) {
+
+		assert.equal( marketSpots( market, market.at, summer ).length, 0, `${ market.id } in July` );
+		const spots = marketSpots( market, market.at, eve );
+		assert.ok( spots.length >= 20 && spots.length <= 160, `${ market.id }: ${ spots.length }` );
+		for ( const [ i, s ] of spots.entries() ) {
+
+			assert.ok( KIT[ s.kind ] && KIT[ `${ s.kind }-far` ], s.kind );
+			assert.ok( SMASH[ `ny-${ s.kind.replace( /\d+$/, '' ) }` ], `${ s.kind } can be knocked over` );
+			for ( const t of spots.slice( i + 1 ) ) assert.ok( Math.hypot( s.e - t.e, s.n - t.n ) > s.r + t.r - 0.3, `${ market.id }: two on one spot` );
+
+		}
+
+		// (Laid out by the map wherever the place's own middle is, and only where there's room.)
+		const away = marketSpots( market, [ market.at[ 0 ] - 0.001, market.at[ 1 ] ], eve )[ 0 ];
+		assert.ok( Math.abs( away.n - spots[ 0 ].n - 111.2 ) < 0.1 && Math.abs( away.e - spots[ 0 ].e ) < 0.01 );
+		const put = [], lay = clear => { put.length = 0; planMarkets( { origin: market.at, half: 400, now: eve }, { put: ( ...a ) => put.push( a ), clear, taken: { free: () => true } } ); return put.length; };
+		assert.equal( lay( () => true ), spots.length );
+		assert.equal( lay( () => false ), 0 );
+		assert.equal( lay( e => e > 0 ), spots.filter( s => s.e > 0 ).length );
+
+	}
 
 } );
