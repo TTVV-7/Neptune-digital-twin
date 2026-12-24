@@ -20,7 +20,7 @@ FRONT = Frame((0, 0, 0), (0, 1), (1, 0))
 
 
 def flown(k, at, tall, long=3.0, high=1.7, kind="stars", way=(1.0, 0.0), pole=None, r=0.07):
-    """A flag on its pole, rippling: the Stars and Stripes, or plain blue."""
+    """A flag on its pole, rippling: the Stars and Stripes, plain blue, or yellow and white halves."""
     x, y, z = at
     if tall:
         k.pipe(pole or mat("wf_pole", 0xDAD9D2, 0.45, 0.1), [(x, y, z), (x, y + tall, z)], [r, r * 0.55], 6)
@@ -32,6 +32,10 @@ def flown(k, at, tall, long=3.0, high=1.7, kind="stars", way=(1.0, 0.0), pole=No
         s, wave = u * long, math.sin(u * 7.2) * long * 0.05 * u + d
         return (x + way[0] * s - way[1] * wave, top - v * high - s * 0.06, z + way[1] * s + way[0] * wave)
 
+    if kind == "gold":
+        for m, a in ((mat("wf_gold", 0xE8C33C, 0.85), 0), (white, 1)):
+            k.grid(m, [[P((a + i / 4) / 2, v) for i in range(5)] for v in (0, 1)], angle=70)
+        return
     if kind != "stars":
         k.grid(blue, [[P(i / n, v) for i in range(n + 1)] for v in (0, 1)], angle=70)
         return
