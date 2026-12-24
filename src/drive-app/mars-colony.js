@@ -843,7 +843,7 @@ export function createMarsColony( { bodyOf, colony = () => null, gone = () => fa
 	// Ore rocks: one InstancedMesh, the gone ones scaled to nothing; their colliders boxes.
 	function makeRocks( body ) {
 
-		const mesh = new InstancedMesh( chisel( { ore: true } ), new MeshStandardMaterial( { vertexColors: true, roughness: 0.92 } ), ROCKS.length );
+		const mesh = new InstancedMesh( chisel( { ore: true, detail: phone ? 1 : 2 } ), new MeshStandardMaterial( { vertexColors: true, roughness: 0.92 } ), ROCKS.length );
 		mesh.name = 'mars-colony-rocks';
 		// The ore: gold crystals standing out of it.
 		const veins = new InstancedMesh( new IcosahedronGeometry( 0.13, 0 ).scale( 0.75, 1.5, 0.75 ), new MeshStandardMaterial( { color: 0xffb347, emissive: 0xff7a14, emissiveIntensity: 0.55, roughness: 0.3, metalness: 0.4, flatShading: true } ), ROCKS.length * 3 );

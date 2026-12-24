@@ -231,7 +231,7 @@ export function scatterStones( material, clear, groundAt, phone ) {
 		spots.push( { east: QUARRY.east + Math.sin( a ) * r, north: QUARRY.north + Math.cos( a ) * r, size: 0.18 + 0.8 * next() ** 3, turn: a * 9 } );
 
 	}
-	const mesh = new InstancedMesh( chisel( { seed: 9, detail: 1, cuts: 8 } ), material, Math.max( 1, spots.length ) );
+	const mesh = new InstancedMesh( chisel( { seed: 9, detail: phone ? 0 : 1, cuts: 8 } ), material, Math.max( 1, spots.length ) );
 	mesh.count = spots.length;
 	mesh.name = 'mars-colony-stones';
 	const Y = new Vector3( 0, 1, 0 );
