@@ -36,6 +36,15 @@ def sides(x0, x1, z0, z1):
     return {"+x": (facing(x1, cz, 1, 0), (z1 - z0) / 2), "-x": (facing(x0, cz, -1, 0), (z1 - z0) / 2), "+z": (facing(cx, z1, 0, 1), (x1 - x0) / 2), "-z": (facing(cx, z0, 0, -1), (x1 - x0) / 2)}
 
 
+def pierced(k, m, F, s0, s1, y0, y1, holes, step=3.4):
+    """A wall with holes left in it: [ s0, s1, y0, y1 ] each, for an arch or a door to stand in."""
+    ss, ys = sorted({s0, s1, *(v for a in holes for v in a[:2])}), sorted({y0, y1, *(v for a in holes for v in a[2:])})
+    for a, b in zip(ss, ss[1:]):
+        for c, d in zip(ys, ys[1:]):
+            if not any(h[0] < (a + b) / 2 < h[1] and h[2] < (c + d) / 2 < h[3] for h in holes):
+                wall(k, m, F, a, b, c, d, 0, step)
+
+
 def pilaster(k, m, F, s, y0, y1, w=0.9, d=0.22):
     k.box(m, (w, y1 - y0, d), (s, y0, d / 2), F)
     k.box(m, (w + 0.24, 0.45, d + 0.12), (s, y0, (d + 0.12) / 2), F)
@@ -100,7 +109,7 @@ def carmelite():
     X, Z, T = 23.1, 11.75, 15.4
     # The church's walls: two orders of pilasters, small windows, a cornice; its front looks back up the street ( -x ).
     for name, (F, h) in sides(-X, X, -Z, Z).items():
-        wall(k, m["stone"], F, -h, h, 0, T, 0, 3.6)
+        pierced(k, m["stone"], F, -h, h, 0, T, [(-2.6, 2.6, 0, 7.2)] if name == "-x" else [], 3.6)
         k.box(m["old"], (2 * h + 0.3, 5.5, 0.3), (0, -4.5, 0.05), F)
         if name in ("+z", "-z"):
             n = 9
@@ -227,7 +236,7 @@ def st_pauls():
     # The church is a plain temple in the Greek manner: a long hall under a low dark roof, six Ionic columns on the square ( +x ).
     x0, x1, z0, z1, T = -15.0, 20.4, -15.8, 15.8, 11.6
     for name, (F, h) in sides(x0, x1, z0, z1).items():
-        wall(k, m["stone"], F, -h, h, 0, T, 0, 3.6)
+        pierced(k, m["stone"], F, -h, h, 0, T, [(-2.2, 2.2, 1.2, 9.4)] if name == "+x" else [], 3.6)
         k.box(m["old"], (2 * h + 0.3, 2.9, 0.3), (0, -1.8, 0.05), F)
         n = 6 if name in ("+z", "-z") else 5
         for i in range(n + 1):
@@ -356,7 +365,7 @@ def st_johns():
     # The middle: tall pilasters, two niches, the porch, the great round moulding over its window, a gable.
     half, back = 8.0, -0.9
     M = lambda s, y, d: F(s, y, d + back)  # noqa: E731
-    wall(k, m["stone"], M, -half, half, 1.4, 16.4, 0, 3.4)
+    pierced(k, m["stone"], M, -half, half, 1.4, 16.4, [(-2.2, 2.2, 1.4, 8.0), (-6.6, -4.7, 3.6, 8.2), (4.7, 6.6, 3.6, 8.2)])
     for s in (-7.4, -3.9, 3.9, 7.4):
         pilaster(k, m["trim"], M, s, 1.4, 10.4, 1.0, 0.25)
         pilaster(k, m["trim"], M, s, 11.6, 15.4, 1.0, 0.2)
