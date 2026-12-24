@@ -583,10 +583,6 @@ export function elevatedAt( lat, lon ) {
 
 }
 
-// What its railways' own viaducts are like (rail-bridge-parts.js): brick arches, or girders on concrete piers.
-const ARCHED = new Set( [ 'london', 'britain', 'central' ] );
-export const overlineAt = ( lat, lon ) => ARCHED.has( regionAt( lat, lon ) ) ? 'arches' : 'girders';
-
 // The part of the world a spot's in (a name in REGIONS).
 export function regionAt( lat, lon ) {
 

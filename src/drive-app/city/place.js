@@ -21,7 +21,7 @@ import { TREES_CREDIT, realTrees } from './real-trees.js';
 import { STREETS_CREDIT, THINGS, TREES, cityStreets } from './street-records.js';
 import { sectionFor, surfaceOf } from './street-section.js';
 import { cutLedges, offsetOf, viewsOf, wonderAt, wonderHeights, wonderStart } from './wonders.js';
-import { eastern, european, indian, lookOf, overlineAt, pullIn, REGIONS, regionAt, setbacks, elevatedAt } from './regions.js';
+import { eastern, european, indian, lookOf, pullIn, REGIONS, regionAt, setbacks, elevatedAt } from './regions.js';
 import { KNOWN_RAILS, pinRails, railHeights } from './rail-bridges.js';
 import { frontStyles } from './front-walls.js';
 import { GLASSES } from './walls-names.js';
@@ -1393,7 +1393,7 @@ export async function buildPlace( { lat, lon, half: asked, name = 'Somewhere', d
 			const raised = pinned || ( flags ? flags.bridge && ! flags.tunnel : share( own, 'is_bridge' ) > 0.3 );
 			if ( ! raised ) endings.push( line[ 0 ], line[ line.length - 1 ] );
 			if ( ! pinned && ( flags ? flags.tunnel : share( own, 'is_tunnel' ) > 0.3 ) ) { tunnels.push( { line, kind: 'rail', level: - ( levelOf( p, flags?.mid ?? 0.5 ) ?? - 1 ), name: nameOf( p ), metro: kind === 'subway' || kind === 'light_rail' } ); continue; }
-			if ( raised ) { if ( aloft && ( kind === 'subway' || kind === 'light_rail' ) ) above.push( { line, level: levelOf( p, flags?.mid ?? 0.5 ) ?? 2 } ); else overs.push( { line, level: levelOf( p, flags?.mid ?? 0.5 ) ?? 1, name: nameOf( p ) ?? '', kind } ); continue; }
+			if ( raised ) { if ( aloft && ( kind === 'subway' || kind === 'light_rail' ) ) above.push( { line, level: levelOf( p, flags?.mid ?? 0.5 ) ?? 2 } ); else if ( aloft ) overs.push( { line, level: levelOf( p, flags?.mid ?? 0.5 ) ?? 1, name: nameOf( p ) ?? '', kind } ); continue; }
 			net.push( { line, deck: false, level: 0, path: false, rail: true, tram: kind === 'tram', width: 3 } );
 			for ( const piece of clipLine( line, - half, - half, half, half ) ) if ( piece.length > 1 ) ( kind === 'tram' ? trams : rails ).push( dm( piece ) );
 			continue;
@@ -1675,6 +1675,7 @@ export async function buildPlace( { lat, lon, half: asked, name = 'Somewhere', d
 		}
 
 	}
+	settleShore();
 	const before = heights.slice();
 	if ( shift ) {
 
@@ -1844,6 +1845,31 @@ export async function buildPlace( { lat, lon, half: asked, name = 'Somewhere', d
 			heights[ i ] = Math.max( heights[ i ], bank );
 
 		}
+
+	}
+
+	// The height map has false hills out on the water here and there (New York's harbour stands 10 to 20 m up round Ellis
+	// Island), and the land's edge beside one takes after it, in a row of dunes: there, it's no higher than the land behind it.
+	function settleShore() {
+
+		const near = new Uint8Array( heights.length ), at = ( i, dr, dc ) => { const c = i % columns + dc, r = Math.floor( i / columns ) + dr; return c < 0 || r < 0 || c >= columns || r >= rows ? - 1 : r * columns + c; };
+		const round = ( i, reach, see ) => { for ( let dr = - reach; dr <= reach; dr ++ ) for ( let dc = - reach; dc <= reach; dc ++ ) { const j = at( i, dr, dc ); if ( j >= 0 && ( Math.abs( dr ) === reach || Math.abs( dc ) === reach ) ) see( j ); } };
+		const edge = [];
+		for ( let i = 0; i < heights.length; i ++ ) if ( kinds[ i ] === SEA && heights[ i ] > 3 ) for ( const reach of [ 1, 2 ] ) round( i, reach, j => { if ( kinds[ j ] !== SEA && kinds[ j ] !== LAKE && ! near[ j ] ) { near[ j ] = 1; edge.push( j ); } } );
+		const kept = edge.map( i => {
+
+			for ( let reach = 1; reach < 7; reach ++ ) {
+
+				let high = - Infinity;
+				round( i, reach, j => { if ( kinds[ j ] !== SEA && kinds[ j ] !== LAKE && ! near[ j ] ) high = Math.max( high, heights[ j ] ); } );
+				if ( high > - Infinity ) return Math.min( heights[ i ], high );
+
+			}
+
+			return heights[ i ];
+
+		} );
+		edge.forEach( ( i, k ) => { heights[ i ] = kept[ k ]; } );
 
 	}
 
@@ -3025,7 +3051,7 @@ export async function buildPlace( { lat, lon, half: asked, name = 'Somewhere', d
 
 		// (What a landmark's own model carries: icon-places.js.)
 		const carried = knownRails.filter( k => landmarks.some( icon => icon.id === k.own ) ).map( k => k.across.map( v => Math.round( v * 10 ) ) );
-		return tracks.length ? { style: overlineAt( lat, lon ), tracks, halls: [], ...carried.length && { carried } } : null;
+		return tracks.length ? { tracks, halls: [], ...carried.length && { carried } } : null;
 
 	}
 

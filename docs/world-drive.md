@@ -8000,7 +8000,7 @@ the browser builds from a pick on the globe (`src/drive-app/city/place.js`). A f
 - **Railways over the street** (`elevated.js`): wherever the open map has a subway line on a bridge over a street, in the
   cities `regions.js`'s `elevatedAt` names (New York, Chicago). Test: `npm run test:city-elevated`.
 - **Railways on bridges and viaducts of their own** (`rail-bridges.js` lays them, `rail-bridge-parts.js` draws them, trains and
-  all), anywhere the open map has one: steel girders on piers, trusses over water, brick arches in London and Britain. How high
+  all), in the same cities: steel girders on piers, trusses over water. How high
   one runs comes from what it has to clear; `KNOWN_RAILS` has the few whose real height is known. The Hell Gate Bridge's arch is a
   model (`scripts/blender/new_york_bridges.py`) with the viaducts up to it drawn on either side. Test: `npm run test:city-rail-bridges`.
 - **The High Line** (`sky-parks.js` lays it, `sky-park-parts.js` draws it): its deck, girders and columns, stairs, benches, flyover
@@ -8017,6 +8017,15 @@ the browser builds from a pick on the globe (`src/drive-app/city/place.js`). A f
 - **Buildings known by their shape** (`scripts/blender/new_york_round.py`): the apartments with curling steel bands by the High Line,
   Ellis Island's great hall, and the Cloisters. `cloister`, `rampart` and `pantile` (`icon-art.js`) are rough stone and roof tiles
   worked out in the shader, for any model whose materials have those names.
+- **The skyline round Central Park**: the San Remo, the Eldorado, the Beresford, the Majestic, the Century, the Dakota, the
+  Ansonia, the hotels by the park's south-east corner, the Carlyle and Riverside Church, each a light shape measured off photos
+  (`scripts/new-york/shapes/<id>.mjs`, then `node scripts/make-looks.mjs`), with no download of its own. In `shape.mjs`, `fins` is a
+  tower's piers ending in points, and `gabled` a steep roof with its end walls.
+- **Parks and works** (`scripts/blender/new_york_parks.py`): the Botanical Garden's great glasshouse with its pools, the old sugar
+  refinery on the East River with the glass vault in its shell, and Green-Wood Cemetery's gothic gate, wide enough to drive through.
+  `BARE` in `york-fronts.js` lists the places that get no made-up shops at their foot (the Dakota, Riverside Church).
+- **The shore** (`place.js`'s `settleShore`), anywhere: where the free height map has false hills out on the water, the land's edge
+  beside them is no higher than the land behind it (Ellis Island had a row of dunes round it).
 - **Fairgrounds** (`fair-plan.js`, `coasters.js`, `fair.js`): a theme park on the open map gets its roller coasters along their
   mapped tracks, and rides and stalls on its open ground; the big ones turn (`turning.js`) and stop cars. Coney Island also has
   its Wonder Wheel and Parachute Jump (`coney-island.js`), a boardwalk of real planks and a beach of sand. Test:

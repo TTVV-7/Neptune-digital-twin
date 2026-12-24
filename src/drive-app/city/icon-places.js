@@ -57,8 +57,11 @@ export const ICON_PLACES = [
 	{ id: 'hell-gate', lat: 40.78255, lon: - 73.92199, far: 420, reach: 60, heading: 135.1, size: [ 356, 40 ], clear: [ - 178, - 19, 178, 19 ], stand: [ 135, - 299, - 20, 0 ], open: 30 },
 	// (The apartments with the curling steel bands beside the High Line: x is uptown, z toward 10th Avenue.)
 	{ id: 'chevron-house', lat: 40.750958, lon: - 74.00301, far: 90, reach: 40, heading: 28.75, size: [ 62, 56 ], clear: [ [ - 8, - 22, 23, 28 ], [ - 34, - 22, - 4, - 10 ] ], stand: [ 34, 78, 18, 6 ], open: 9 },
-	{ id: 'cloisters', lat: 40.8649, lon: - 73.9319, far: 120, reach: 50, heading: 109.3, size: [ 74, 96 ], clear: [ - 28, - 46, 46, 49 ], summit: true, stand: [ 50, - 65, 18, - 16 ], open: 13 },
-	{ id: 'ellis-island', lat: 40.699112, lon: - 74.039523, far: 200, reach: 66, heading: 223.9, size: [ 84, 122 ], clear: [ - 24, - 58, 24, 58 ], stand: [ 150, - 14, 0, 2 ], open: 34 },
+	{ id: 'sugar-refinery', lat: 40.714417, lon: - 73.967302, far: 220, reach: 60, heading: 289.6, size: [ 90, 100 ], clear: [ [ - 23, - 40, 29, 40 ], [ 57, - 67, 67, - 48 ] ], flat: [ - 23, - 40, 29, 40 ], stand: [ 86, - 14, 8, 0 ], open: 24 },
+	{ id: 'greenwood-gate', lat: 40.658117, lon: - 73.994704, far: 70, reach: 32, heading: 350, size: [ 14, 56 ], clear: [ - 11, - 26, 5, 32 ], flat: true, stand: [ 40, 4, 0, 0 ], open: 14 },
+	{ id: 'haupt-conservatory', lat: 40.863934, lon: - 73.881937, far: 150, reach: 80, heading: 57.9, size: [ 72, 154 ], clear: [ - 53, - 77, 17, 77 ], yard: [ - 40, - 61, - 3, 61 ], flat: [ - 53, - 77, 17, 77 ], stand: [ 62, - 36, 4, 2 ], open: 20 },
+	{ id: 'cloisters', lat: 40.8649, lon: - 73.9319, far: 120, reach: 50, heading: 109.3, size: [ 74, 96 ], clear: [ - 28, - 46, 46, 49 ], yard: [ - 31, - 45, 38, 47 ], summit: true, stand: [ 50, - 65, 18, - 16 ], open: 13 },
+	{ id: 'ellis-island', lat: 40.699112, lon: - 74.039523, far: 200, reach: 66, heading: 223.9, size: [ 84, 122 ], clear: [ [ - 24, - 58, 24, 58 ], [ - 46, 102, - 36, 112 ] ], stand: [ 150, - 14, 0, 2 ], open: 34, flat: [ - 24, - 58, 24, 58 ] },
 	{ id: 'yankee-stadium', lat: 40.8296, lon: - 73.9262, far: 200, reach: 150, heading: 0, size: [ 262, 270 ], clear: [ - 60, - 80, 60, 40 ], yard: [ - 118, - 128, 112, 66 ], stand: [ - 165, - 90, - 30, - 60 ], flat: true },
 	{ id: 'citi-field', lat: 40.7571, lon: - 73.8458, far: 200, reach: 160, heading: 0, size: [ 290, 270 ], clear: [ - 150, - 130, 90, 125 ], yard: [ - 150, - 120, 100, 110 ], stand: [ - 208, - 72, - 140, - 34 ], open: 24, flat: true },
 	{ id: 'guggenheim', lat: 40.782991, lon: - 73.958888, far: 120, reach: 40, heading: 299, size: [ 42, 66 ], clear: [ - 20, - 20, 10, 20 ], yard: [ - 29, - 34, 24, 36 ], stand: [ 36, 62, - 2, 0 ], open: 14, flat: true },

@@ -5,7 +5,6 @@ import test from 'node:test';
 import { KNOWN_RAILS, pinRails, railHeights } from '../src/drive-app/city/rail-bridges.js';
 import { baysOf, buildOver, overTrains, planOver, trackTest } from '../src/drive-app/city/rail-bridge-parts.js';
 import { roadGrid } from '../src/drive-app/city/build.js';
-import { overlineAt } from '../src/drive-app/city/regions.js';
 
 const ground = () => 5, street = { line: [ [ 0, - 100 ], [ 0, 100 ] ], y: null, half: 6, level: 0 };
 const heightAt = ( { line, y }, x ) => { const i = line.findIndex( ( p, k ) => k && ( line[ k - 1 ][ 0 ] - x ) * ( p[ 0 ] - x ) <= 0 ), a = line[ i - 1 ], b = line[ i ]; return y[ i - 1 ] + ( y[ i ] - y[ i - 1 ] ) * ( x - a[ 0 ] ) / ( b[ 0 ] - a[ 0 ] || 1 ); };
@@ -57,23 +56,22 @@ test( 'the Hell Gate Bridge\'s tracks are as high as they are, falling away to e
 
 // Two tracks along y = 0, 9 m up, over a street at x = 0 and a river from x = 200 to 300.
 const at = e => ( e > 200 && e < 300 ? - 2 : 2 );
-const over = style => ( { style, halls: [], tracks: [ 0, 4 ].map( y => [ [ - 3000, y * 10, 5000, y * 10 ], 1, 0, [ 110, 110 ] ] ) } );
+const over = () => ( { halls: [], tracks: [ 0, 4 ].map( y => [ [ - 3000, y * 10, 5000, y * 10 ], 1, 0, [ 110, 110 ] ] ) } );
 const roads = [ [ [ 0, - 1000, 0, 1000 ], 12, 'major' ], [ [ - 3000, - 200, 5000, - 200 ], 8, 'residential' ] ], roadsNear = roadGrid( { roads } );
 const wet = e => at( e ) < 0;
 
-for ( const style of [ 'girders', 'arches' ] ) test( `${ style }: what stands under them keeps out of the street`, () => {
+test( 'what stands under them keeps out of the street', () => {
 
-	const plan = planOver( over( style ), at );
+	const plan = planOver( over(), at );
 	assert.equal( plan.runs.length, 1, 'the two of them share it' );
-	const kinds = baysOf( plan.runs[ 0 ], style, { crosses: ( e, n ) => roadsNear( e, n, 0.5 ), wet } ), kindAt = x => kinds[ plan.runs[ 0 ].findIndex( s => s.e > x && s.e < x + 10.1 ) - 1 ];
+	const kinds = baysOf( plan.runs[ 0 ], { crosses: ( e, n ) => roadsNear( e, n, 0.5 ), wet } ), kindAt = x => kinds[ plan.runs[ 0 ].findIndex( s => s.e > x && s.e < x + 10.1 ) - 1 ];
 	assert.equal( kindAt( 0 ), 'span' );
 	assert.equal( kindAt( 250 ), 'truss' );
-	assert.equal( kindAt( - 150 ), style === 'arches' ? 'arch' : 'span' );
+	assert.equal( kindAt( - 150 ), 'span' );
 	const made = buildOver( plan, at, { roadsNear } );
 	assert.ok( made.posts.length > 10 );
 	for ( const { e, n } of made.posts ) assert.ok( ! roadsNear( e, n, 0 ), `a pier in the street at ${ e.toFixed( 1 ) }, ${ n.toFixed( 1 ) }` );
 	assert.ok( made.count.piers >= 1 );
-	if ( style === 'arches' ) assert.ok( made.count.arches > 40 );
 	// (Every number of it is one.)
 	made.group.traverse( m => { if ( m.geometry && ! m.isInstancedMesh ) for ( const v of m.geometry.attributes.position.array ) if ( ! Number.isFinite( v ) ) throw new Error( `${ m.name } isn't all numbers` ); } );
 
@@ -81,7 +79,7 @@ for ( const style of [ 'girders', 'arches' ] ) test( `${ style }: what stands un
 
 test( 'where a landmark carries it, only its tracks are drawn', () => {
 
-	const plan = planOver( { ...over( 'girders' ), carried: [ [ 1900, 0, 3100, 0 ] ] }, at ), made = buildOver( plan, at, { roadsNear } );
+	const plan = planOver( { ...over(), carried: [ [ 1900, 0, 3100, 0 ] ] }, at ), made = buildOver( plan, at, { roadsNear } );
 	assert.equal( made.count.trusses, 0 );
 	assert.ok( made.posts.every( p => p.e < 185 || p.e > 315 ) );
 
@@ -89,17 +87,10 @@ test( 'where a landmark carries it, only its tracks are drawn', () => {
 
 test( 'trains run along the long ones, and no pier stands on a track below', () => {
 
-	const plan = planOver( over( 'girders' ), at ), [ lines ] = overTrains( plan );
+	const plan = planOver( over(), at ), [ lines ] = overTrains( plan );
 	assert.equal( lines.tracks.length, 2 );
-	assert.equal( overTrains( planOver( { style: 'girders', halls: [], tracks: [ [ [ 0, 0, 1000, 0 ], 1, 0, [ 90, 90 ] ] ] }, at ) ), null );
+	assert.equal( overTrains( planOver( { halls: [], tracks: [ [ [ 0, 0, 1000, 0 ], 1, 0, [ 90, 90 ] ] ] }, at ) ), null );
 	const own = trackTest( [ [ 1000, - 500, 1000, 500 ] ] );
 	assert.ok( own( 101, 0 ) && ! own( 110, 0 ) );
-
-} );
-
-test( 'brick arches in London, girders in New York', () => {
-
-	assert.equal( overlineAt( 51.5055, - 0.0865 ), 'arches' );
-	assert.equal( overlineAt( 40.7826, - 73.9218 ), 'girders' );
 
 } );

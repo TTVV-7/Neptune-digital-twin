@@ -110,8 +110,8 @@ export function parkWorks( b, solid, ground = () => 0 ) {
 	// What the walk's laid with: planks across, or paving.
 	for ( let s = - half, i = 0; s < half; s += iron ? 0.36 : 2.2, i ++ ) {
 
-		const e = Math.min( half, s + ( iron ? 0.34 : 2.2 ) ), up = iron && Math.abs( s + 0.17 ) < reach ? 0.11 : 0.05;
-		// (An iron one's planks lie over what the map's path is drawn with, as far as its parapets go.)
+		const e = Math.min( half, s + ( iron ? 0.34 : 2.2 ) ), up = iron && Math.abs( s + 0.17 ) < reach ? 0.2 : 0.05;
+		// (An iron one's planks lie over what the map's path is drawn with (build.js LIFT, on a deck rounded to 10 cm), as far as its parapets go.)
 		solid.quad( P( s, walk( s ) + up, - W ), P( e, walk( e ) + up, - W ), P( e, walk( e ) + up, W ), P( s, walk( s ) + up, W ), [ 0, 1, 0 ], iron ? 0x9a8266 : 0x8f8b84, 0.86 + ( i * 7 % 5 ) * 0.05 );
 
 	}
