@@ -3,8 +3,8 @@
 export const SOUTHEAST_PLACES = [
 	// Kuala Lumpur. (The Petronas Towers with the mall at their foot.)
 	{ id: 'petronas-towers', lat: 3.157925, lon: 101.711796, far: 300, reach: 80, heading: 50, size: [ 160, 90 ], clear: [ - 150, - 60, 150, 260 ], flat: true, stand: [ 202, 723 ], open: 16 },
-	{ id: 'merdeka-118', lat: 3.141606, lon: 101.700635, far: 420, reach: 80, heading: 109.75, size: [ 88, 169 ], clear: [ - 45, - 86, 45, 86 ], flat: true, stand: [ - 597, 767 ], open: 16 },
-	{ id: 'exchange-106', lat: 3.14181, lon: 101.718691, far: 380, reach: 40, heading: 62, size: [ 63, 71 ], clear: [ - 34, - 38, 34, 38 ], flat: true, stand: [ 554, 747 ], open: 16 },
+	{ id: 'merdeka-118', lat: 3.141606, lon: 101.700635, far: 420, reach: 80, heading: 109.75, size: [ 88, 169 ], clear: [ - 45, - 86, 45, 86 ], flat: true, stand: [ - 259, 834 ], open: 16 },
+	{ id: 'exchange-106', lat: 3.14181, lon: 101.718691, far: 380, reach: 40, heading: 62, size: [ 63, 71 ], clear: [ - 34, - 38, 34, 38 ], flat: true, stand: [ - 167, - 598 ], open: 16 },
 	{ id: 'kl-tower', lat: 3.152856, lon: 101.703756, far: 330, reach: 34, heading: 131, size: [ 60, 60 ], clear: [ - 32, - 32, 32, 32 ], summit: true, stand: [ 143, 911 ], open: 16 },
 	{ id: 'menara-maybank', lat: 3.147452, lon: 101.699407, far: 260, reach: 55, heading: 134, size: [ 99, 98 ], clear: [ - 50, - 50, 50, 50 ], flat: true, stand: [ 401, - 321 ], open: 16 },
 	{ id: 'menara-tabung-haji', lat: 3.158307, lon: 101.719851, far: 180, reach: 32, heading: 60.5, size: [ 56, 56 ], clear: [ - 30, - 30, 30, 30 ], flat: true, stand: [ 206, 196 ], open: 16 },
@@ -36,7 +36,7 @@ export const SOUTHEAST_PLACES = [
 	{ id: 'jakarta-kota-station', lat: - 6.137399, lon: 106.815193, far: 110, reach: 85, heading: 163.25, size: [ 113, 210 ], clear: [ - 58, - 116, 58, 106 ], flat: true, stand: [ 76, 189 ], open: 16 },
 	{ id: 'gelora-bung-karno', lat: - 6.218582, lon: 106.802612, far: 260, reach: 165, heading: 353.5, size: [ 321, 267 ], clear: [ - 162, - 135, 162, 135 ], flat: true, stand: [ 255, - 136 ], open: 16 },
 	{ id: 'jakarta-international-stadium', lat: - 6.125101, lon: 106.860199, far: 260, reach: 150, heading: 90.5, size: [ 273, 296 ], clear: [ - 138, - 149, 138, 149 ], flat: true, stand: [ 242, 100 ], open: 16 },
-	{ id: 'wisma-46', lat: - 6.203736, lon: 106.82004, far: 300, reach: 36, heading: 94, size: [ 60, 48 ], clear: [ - 34, - 28, 34, 28 ], flat: true, stand: [ 547, 43 ], open: 16 },
+	{ id: 'wisma-46', lat: - 6.203736, lon: 106.82004, far: 300, reach: 36, heading: 94, size: [ 60, 48 ], clear: [ - 34, - 28, 34, 28 ], flat: true, stand: [ 383, 78 ], open: 16 },
 	{ id: 'autograph-tower', lat: - 6.199043, lon: 106.821254, far: 360, reach: 32, heading: 94.25, size: [ 52, 54 ], clear: [ - 28, - 29, 28, 29 ], flat: true, stand: [ 256, 639 ], open: 16 },
 	{ id: 'museum-nasional', lat: - 6.176132, lon: 106.821595, far: 110, reach: 80, heading: 91.5, size: [ 159, 125 ], clear: [ - 80, - 64, 80, 64 ], flat: true, stand: [ 125, - 43, 29, 0 ], open: 16 },
 	{ id: 'dpr-building', lat: - 6.210453, lon: 106.800107, far: 160, reach: 56, heading: 49.25, size: [ 107, 109 ], clear: [ - 55, - 56, 55, 56 ], flat: true, stand: [ 92, - 34 ], open: 16 },

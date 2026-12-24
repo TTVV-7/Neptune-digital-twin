@@ -147,6 +147,17 @@ export const SMASH = {
 	'ny-chari': [ 'Parked bicycles', 40, 0.9, 0.03 ],
 	'ny-charib': [ 'Parked bicycles', 40, 0.8, 0.03 ],
 	'ny-chika': [ 'Subway entrance', 100, 0.9, 0.1 ], 'ny-chikaen': [ 'Subway entrance', 100, 0.9, 0.1 ],
+	// Chicago's, Los Angeles's and Las Vegas's (usa-kit.js).
+	'ny-flowerbed': [ 'Flower bed', 40, 1.5, 0.05 ],
+	'ny-dockbikes': [ 'Bike share dock', 80, 1.6, 0.05 ],
+	'ny-sunbins': [ 'Litter bin', 40, 0.7, 0.04 ],
+	'ny-adbench': [ 'Bench', 40, 1, 0.05 ],
+	'ny-fruitcart': [ 'Food cart', 60, 0.9, 0.05 ],
+	'ny-parkpole': [ 'Street sign', 30, 0.2, 0.02 ],
+	'ny-kickscoots': [ 'Scooters', 50, 0.9, 0.02 ],
+	'ny-steelposts': [ 'Bollards', 50, 2.8, 0.06 ],
+	'ny-cactusbed': [ 'Cactus bed', 50, 1.5, 0.06 ],
+	'ny-palmpot': [ 'Potted palm', 40, 0.65, 0.04 ],
 	// Miami's (miami-kit.js).
 	'ny-parasol': [ 'Café table', 40, 1, 0.02 ],
 	'ny-racks': [ 'Newspaper boxes', 40, 0.9, 0.03 ],

@@ -1,10 +1,11 @@
 import { Color, CylinderGeometry, DoubleSide, Group, Mesh, MeshBasicMaterial, RingGeometry, Vector3 } from 'three';
 import './you.css';
 import { ACHIEVEMENTS } from '../achievement-rules.js';
-import { getConfig, postVisit, robotCheck } from '../api.js';
+import { getBoard, getConfig, postVisit, robotCheck } from '../api.js';
 import { boardPlace, boardTricks } from '../city-board.js';
 import { balance, onCoinsChange, refreshCoins } from '../coins.js';
 import { coinText } from '../coins-rules.js';
+import { goldName } from '../gold-name.js';
 import { setUpLeaderboard } from '../leaderboard.js';
 import { levelLine } from '../levels.js';
 import { CITY_VISIT, earthUrl, readStored, writeStored } from '../orrery-first.js';
@@ -13,6 +14,7 @@ import { onProChange } from '../pro.js';
 import { createProgress, onLevelChange } from '../progress.js';
 import { createLoadingBests } from './loading-bests.js';
 import { createGoals, KINDS, progressText } from './goals.js';
+import { createTopBoard } from './top-board.js';
 import { createTargets, nearest, wantedBy } from './targets.js';
 
 // Who you are in World Drive, while in City Drive: the same level, XP, coins, nickname and account as
@@ -50,7 +52,7 @@ export function createYou( { scene, camera, driver, hud, chase, game, ride, city
 	const $ = id => document.getElementById( id );
 	const pill = $( 'you' ), line = $( 'goal' ), gained = $( 'gained' ), sheet = $( 'you-sheet' );
 	let visit = null;
-	let board = null, loading = null, progress = null, accounts = null, config = null;
+	let board = null, ranks = null, loading = null, progress = null, accounts = null, config = null;
 	let gainedTimer = 0;
 
 	// --- the level, coins and name -----------------------------------------------------------------
@@ -118,11 +120,11 @@ export function createYou( { scene, camera, driver, hud, chase, game, ride, city
 
 	}
 
-	function openBoard() {
+	function openBoard( first ) {
 
 		if ( ! board ) return;
 		pauseFor();
-		board.open();
+		board.open( first );
 
 	}
 
@@ -141,7 +143,7 @@ export function createYou( { scene, camera, driver, hud, chase, game, ride, city
 
 	pill.addEventListener( 'click', openSheet );
 	sheet.querySelector( '.close' ).addEventListener( 'click', () => sheet.close() );
-	sheet.querySelector( '.board' ).addEventListener( 'click', openBoard );
+	sheet.querySelector( '.board' ).addEventListener( 'click', () => openBoard() );
 	sheet.querySelector( '.globe' ).addEventListener( 'click', toGlobe );
 	sheet.querySelector( '.rename' ).addEventListener( 'click', () => {
 
@@ -244,11 +246,18 @@ export function createYou( { scene, camera, driver, hud, chase, game, ride, city
 				progress.report();
 
 			},
-			onName: () => { render(); loading?.changed(); },
+			onName: () => { render(); loading?.changed(); ranks?.refresh(); },
+			onPosted: () => ranks?.refresh(),
 			onOpen: () => stats.add( 'city', 'board' ),
 		} );
 		// (With no Worker there's no board to be on.)
-		if ( worker ) loading = createLoadingBests( { board, visit: () => visit } );
+		if ( worker ) {
+
+			loading = createLoadingBests( { board, visit: () => visit } );
+			ranks = createTopBoard( { button: $( 'ranks' ), getBoard, playerId: () => board.player?.id ?? null, nameTag: goldName, onOpen: period => openBoard( { period, world: 'city' } ) } );
+
+		}
+
 		progress = createProgress( {
 			worker, visit: () => visit, player: () => board.player,
 			onChange: render,
@@ -502,6 +511,7 @@ export function createYou( { scene, camera, driver, hud, chase, game, ride, city
 
 			}
 
+			ranks?.update( driver.active, driver.score );
 			goalFrame( dt );
 
 		},

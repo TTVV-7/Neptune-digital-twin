@@ -16,7 +16,7 @@ import { asian, eastern, indian, southeastern } from './regions.js';
 // colour, wheels that roll and steer, brake lamps, indicators, headlamps, and the sky in the glass
 // and the paint.
 
-const KIT = 'cities/kit/';
+const KIT = '/cities/kit/';
 const TOUCH = typeof navigator !== 'undefined' && navigator.maxTouchPoints > 0;
 
 let loading = null;

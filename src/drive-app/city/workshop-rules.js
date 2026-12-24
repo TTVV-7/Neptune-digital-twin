@@ -25,7 +25,7 @@ give( 'metal', 1, [ 'Bin', 'News box', 'Post box', 'Mail box', 'Hydrant', 'Stop 
 give( 'stone', 6, [ 'Through a building' ] );
 give( 'stone', 4, [ 'Wall smashed' ] );
 give( 'stone', 2, [ 'Stone bench' ] );
-give( 'stone', 1, [ 'Planter', 'Bollard', 'Flower tub', 'Stone block', 'Garden wall', 'Flower pots', 'Kerb blocks', 'Water pots' ] );
+give( 'stone', 1, [ 'Planter', 'Bollard', 'Flower tub', 'Stone block', 'Garden wall', 'Flower pots', 'Kerb blocks', 'Water pots', 'Flower bed', 'Cactus bed', 'Potted palm' ] );
 
 export const givenBy = name => GIVES[ name ] ?? null;
 

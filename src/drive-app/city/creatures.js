@@ -43,7 +43,7 @@ function longAxis( points, hint ) {
  */
 export function loadCreature( id ) {
 
-	if ( ! loading.has( id ) ) loading.set( id, new GLTFLoader().setMeshoptDecoder( MeshoptDecoder ).loadAsync( `cities/kit/wild/${ id }.glb` ).then( gltf => bake( gltf, KINDS[ id ] ) ) );
+	if ( ! loading.has( id ) ) loading.set( id, new GLTFLoader().setMeshoptDecoder( MeshoptDecoder ).loadAsync( `/cities/kit/wild/${ id }.glb` ).then( gltf => bake( gltf, KINDS[ id ] ) ) );
 	return loading.get( id );
 
 }

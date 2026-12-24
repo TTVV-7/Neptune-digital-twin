@@ -440,6 +440,42 @@ export const REGIONS = {
 		paint: { seoul_villa: [ '#9a5540', '#a8634c', '#8a4c3c', '#b27a5e', '#c9b7a0', '#d8cdbb', '#7e4a3c', '#a35f4a', '#b9a48c', '#e0d9cc' ], seoul_flats: [ '#f0eee8', '#e9e4da', '#e4e8ea', '#eee6d8', '#dfe0dc' ], tokyo_office: [ '#dedbd5', '#c9cbca', '#a9745c', '#ebe8e2', '#93979a', '#ab9f90', '#e2ddd0', '#7d6a5e' ], house_japan: [ '#ece4d4', '#e2d8c4', '#d6c8ae', '#f0eae0' ], '*': [ '#d8d5ce', '#c9c6bf', '#e2ded6' ] },
 		accents: SIGNS, roof: { house: [ 2, 'hipped', 0.45, [ ...SLATE, '#3f6f5a', '#7a4438' ] ] }, storey: 6.6, typical: 11, broad: 1.5, even: 90, lows: 0.3, signs: true, inTown: true, sheet: 'seoul-signs', without: [ 'metal_panel' ], also: [ 'asia_trim', 'tokyo_trim', 'house_japan' ], fronts: [ 'seoul_villa', 'tokyo_office' ],
 	},
+	// Chicago: greystones and brick two-flats out in the neighbourhoods, bungalows beyond them, brick lofts round the middle, the first
+	// skyscrapers in the Loop and black steel and glass between them. What stands where: scripts/chicago/hoods.mjs.
+	chicago: {
+		bank: 4.2, even: 50, clearance: 5.2,
+		offices: [ 'mies', 'piers_glass', 'chi_school', 'glass_fins', 'deco', 'glass_blue', 'mies', 'granite', 'glass_dark', 'ribbon', 'gothic' ], towers: [ 'glass_fins', 'mies', 'prewar', 'white_brick', 'glass_banded', 'eggcrate', 'glass_blue', 'prewar', 'tower_white' ],
+		mid: [ 'loft', 'chi_school', 'prewar', 'loft', 'brick_brown', 'glass_banded', 'white_brick' ], low: [ 'chi_brick', 'chi_brick', 'chi_greystone', 'tenement', 'chi_brick', 'loft' ], shop: [ 'chi_brick', 'tenement', 'chi_greystone', 'chi_brick' ],
+		house: [ 'chi_brick', 'chi_greystone', 'house_brick', 'chi_brick', 'house_siding', 'chi_greystone' ], brick: [ 'chi_brick', 'tenement', 'chi_brick' ], stone: [ 'chi_greystone', 'chi_school' ], glass: [ 'glass_fins', 'mies', 'glass_blue', 'glass_banded' ],
+		also: [ 'chi_trim', 'glass_dark', 'house_brick', 'heritage_stone', 'theatre', 'balcony_tower' ], without: [ 'metal_panel' ], fronts: [ 'chi_greystone', 'chi_brick', 'chi_school', 'loft', 'tenement' ],
+		paint: { chi_greystone: [ '#c9c2b2', '#bdb6a8', '#d2cbbb', '#b0aa9e', '#c4bba6', '#a9a49a' ], chi_brick: [ '#9a4f3c', '#8a4635', '#a85a44', '#7a4032', '#b9785a', '#c2a074', '#6e3f34', '#a4664c' ], chi_school: [ '#ddd4c0', '#cfc4ae', '#b98f70', '#a86a4e', '#e6dfd0', '#8f5a44' ], loft: [ '#96503c', '#8a4a3a', '#a4573f', '#c2a78a', '#ddd2bd', '#7c4335' ],
+			tenement: [ ...RED_BRICK, ...BROWN_BRICK, '#c9ab84' ], prewar: [ ...RED_BRICK, ...TAN_BRICK, '#d9cdb9' ], deco: [ ...LIMESTONE, '#c4b7a2' ], gothic: [ '#e6dcc6', '#ddd2bd' ], piers_glass: [ '#d8d0c0', '#8a857c', '#55514b', '#cfc6b6', '#b98a6c' ], mies: [ '#1f2224', '#26241f', '#2a2724', '#1b1e20', '#33302c' ], ribbon: [ '#e4e1da', '#c9b79c', '#a4a7a8', '#8d8f8f' ],
+			granite: [ '#b98f7f', '#a8938a', '#8f8a86', '#c2a795' ], white_brick: [ '#e3dfd5', '#cdb99b', '#b9a184', '#d6d0c3' ], eggcrate: [ '#cfc8bb', '#d9d4c9', '#c2b9aa' ], house_brick: [ '#9a5a44', '#a4664c', '#8a4a3a', '#b98a66', '#c2a074' ], house_siding: [ '#e6e2d8', '#c9cfcf', '#b9b09a', '#8f9a9a', '#d8cdb4', '#a4564a' ] },
+		accents: [ '#1f3a34', '#1d1e20', '#6e2a26', '#2a3a52', '#4a3a2e', '#2b2c2e', '#7a4a2a', '#54606a' ], roof: { house: [ 3, 'hipped', 0.55, ASPHALT ] }, gables: { house_brick: [ 6, 0.6 ], house_siding: [ 9, 0.9 ] }, typical: 9.5, setback: true, tanks: 0.3, inTown: true, rows: true, ownPaint: true,
+		signs: true, sheet: 'chicago-signs', works: [ 'loft', 'industrial', 'loft' ], sheen: { mies: [ 'bronze', 'black', 'smoke' ] },
+	},
+	// Los Angeles: stucco boxes over their own parking, Spanish courts and tiled roofs, strip malls and studios, an old downtown of terracotta
+	// theatres under a hill of glass. What stands where: scripts/los-angeles/hoods.mjs.
+	losangeles: {
+		offices: [ 'glass_blue', 'glass_fins', 'ribbon', 'glass_banded', 'granite', 'concrete_office', 'glass_dark' ], towers: [ 'glass_fins', 'balcony_tower', 'tower_white', 'glass_banded', 'glass_blue' ], mid: [ 'la_dingbat', 'glass_banded', 'concrete_office', 'stucco_apartments', 'ribbon', 'la_spanish' ],
+		low: [ 'la_dingbat', 'la_strip', 'la_dingbat', 'la_spanish', 'stucco_apartments' ], shop: [ 'la_strip', 'la_strip', 'la_spanish' ], house: [ 'house_stucco', 'house_stucco', 'la_spanish', 'house_siding', 'house_stucco' ], brick: [ 'loft', 'brick_red' ], stone: [ 'chi_school', 'heritage_stone' ], glass: [ 'glass_blue', 'glass_fins', 'glass_banded' ],
+		also: [ 'la_trim', 'sf_trim', 'mies', 'piers_glass', 'loft', 'chi_school', 'deco', 'theatre', 'industrial' ], without: [ 'metal_panel' ], fronts: [ 'la_spanish', 'la_dingbat', 'la_strip', 'loft', 'chi_school', 'deco' ],
+		paint: { la_spanish: [ '#f3ead8', '#efe2c8', '#f6f1e6', '#e9d3b4', '#f0dcc4', '#e6c9ac' ], la_dingbat: [ '#ece4d2', '#dfe6e2', '#f1e6c8', '#d8d2c4', '#e8cdb6', '#cfdcdc', '#f3efe6', '#c9d2b8', '#e4c9a4' ], la_strip: [ '#efe9dc', '#e2d3ba', '#d9b48e', '#f4f1ea', '#c9d3d2', '#e6c4a6', '#b9c4bd' ], loft: [ '#c9b79c', '#a9684e', '#ddd2bd', '#b8876a', '#e2dac8' ],
+			chi_school: [ '#e2dac8', '#d6cab2', '#ece5d6', '#c9b392' ], deco: [ '#7fb0a4', '#e6dfd0', '#d3c7b0', '#c9b392', '#dfe0d6' ], house_stucco: [ '#f3ead6', '#ecdfc6', '#f6f2ea', '#e6d3b4', '#dcc9b3', '#e9e4da', '#d9c1a0', '#c9d3cf' ], house_siding: [ '#eeeae0', '#b9c4c0', '#8fa09a', '#d8caa9', '#a4b0ae', '#6f7f7a', '#c9b08c' ],
+			stucco_apartments: [ '#efe4cc', '#e5cfae', '#f3efe6', '#d9c9b4', '#dbe0da' ], '*': [ '#f0e9da', '#e6d8c0', '#dcd6ca' ] },
+		accents: [ '#2f5a5c', '#7a3a28', '#1f2a38', '#e9e4d8', '#3c5a44', '#c98a3a', '#2b2b2d', '#5a3a28' ], roof: { house: [ 8, 'hipped', 0.38, [ '#b06a4c', '#a86048', '#c07a58', '#7a6f64', '#6a635b', '#8a7a68', '#756d66' ] ], low: [ 2, 'skirt', 0.4, [ '#b06a4c', '#c07a58', '#a86048' ] ] }, garages: 0.7, typical: 6,
+		signs: true, sheet: 'losangeles-signs', works: [ 'industrial', 'la_strip' ], hills: 0.16,
+	},
+	// Las Vegas: the Strip's great gold and white hotels, casinos under a hundred thousand bulbs, motels, and beige stucco and tiles to the
+	// foot of the hills. What stands where: scripts/las-vegas/hoods.mjs.
+	vegas: {
+		offices: [ 'lv_tower', 'glass_banded', 'concrete_office', 'glass_fins' ], towers: [ 'lv_tower', 'lv_tower', 'glass_fins', 'glass_banded' ], mid: [ 'lv_tower', 'concrete_office', 'stucco_apartments', 'glass_banded' ],
+		low: [ 'stucco_apartments', 'la_strip', 'concrete_office', 'la_strip', 'stucco_apartments' ], shop: [ 'la_strip' ], house: [ 'house_stucco' ], brick: [ 'la_strip' ], stone: [ 'la_strip' ], glass: [ 'lv_tower', 'glass_fins', 'glass_blue' ],
+		also: [ 'lv_casino', 'lv_trim', 'industrial' ], without: [ 'metal_panel' ], fronts: [ 'lv_tower', 'lv_casino', 'la_strip' ],
+		paint: { lv_tower: [ '#efe6d4', '#e2c892', '#f4f0e6', '#d6b888', '#e9d9bc', '#c9a878' ], lv_casino: [ '#e9dcc0', '#d8b27a', '#f1e8d6', '#b98a5a', '#c9b7a0' ], la_strip: [ '#e6d8bf', '#d9c3a0', '#cfb28c', '#efe6d6', '#c4a07c', '#d8cdbb' ], house_stucco: [ '#e0cdae', '#d4bc98', '#e6d8c0', '#c9ae8a', '#dcc6a6', '#cbb79a' ], stucco_apartments: [ '#dcc8a8', '#cfb48e', '#e4d6bf', '#c4a582', '#d6c4ac' ], concrete_office: [ '#d9ccb6', '#c9b89e' ], '*': [ '#e0d2b8', '#d2bf9f' ] },
+		accents: [ '#5a3a28', '#7a4a32', '#2d4a4a', '#6b6258', '#3a3a40', '#8a5a3a', '#e9e4d8', '#4a5a4a' ], roof: { house: [ 10, 'hipped', 0.38, [ '#b58a6c', '#a87a60', '#c09a7c', '#9a7a66', '#b08870', '#8f7564' ] ], low: [ 4, 'skirt', 0.38, [ '#b58a6c', '#a87a60' ] ] }, garages: 0.95, typical: 6,
+		signs: true, sheet: 'vegas-signs', works: [ 'industrial', 'la_strip' ], sheen: { lv_tower: [ 'gold', 'copper', 'bronze', 'gold', 'blue' ] },
+	},
 	// Mexico to Brazil and Peru, the Caribbean: painted plaster, clay tiles and flat roofs, bare brick.
 	latin: {
 		offices: [ 'glass_fins', 'glass_blue', 'concrete_office', 'glass_banded' ], towers: [ 'tower_white', 'slabs', 'tower_white', 'balcony_tower' ], mid: [ 'stucco_apartments', 'tower_white', 'slabs', 'concrete_office' ], low: [ 'shuttered', 'pale', 'stucco_apartments', 'shuttered', 'pale' ], shop: [ 'shuttered', 'pale', 'shopfront' ],
@@ -511,7 +547,11 @@ const CITIES = [
 	[ 'rio', [ [ - 22.945, - 43.215, 16 ], [ - 23.0, - 43.36, 9 ] ] ],
 	[ 'mexico', [ [ 19.4, - 99.17, 17 ] ] ],
 	[ 'buenosaires', [ [ - 34.603, - 58.43, 12 ] ] ],
-	[ 'brickcity', [ [ 41.885, - 87.64, 9 ], [ 39.95, - 75.165, 9 ], [ 39.29, - 76.612, 7 ], [ 40.44, - 79.99, 5 ], [ 38.63, - 90.2, 6 ], [ 39.105, - 84.51, 5 ], [ 43.655, - 79.385, 7 ], [ 45.51, - 73.57, 9 ], [ 46.813, - 71.21, 5 ],
+	// (Chicago to its edge, along the lake from Evanston to the South Side. Los Angeles from the river to the sea. Las Vegas and its suburbs.)
+	[ 'chicago', [ [ 41.88, - 87.69, 18 ] ] ],
+	[ 'losangeles', [ [ 34.05, - 118.355, 18 ] ] ],
+	[ 'vegas', [ [ 36.13, - 115.17, 22 ] ] ],
+	[ 'brickcity', [ [ 39.95, - 75.165, 9 ], [ 39.29, - 76.612, 7 ], [ 40.44, - 79.99, 5 ], [ 38.63, - 90.2, 6 ], [ 39.105, - 84.51, 5 ], [ 43.655, - 79.385, 7 ], [ 45.51, - 73.57, 9 ], [ 46.813, - 71.21, 5 ],
 		[ 42.332, - 83.047, 4 ], [ 43.04, - 87.91, 4 ], [ 42.886, - 78.875, 5 ], [ 41.823, - 71.413, 4 ], [ 40.73, - 74.05, 6 ], [ 41.5, - 81.69, 4 ], [ 37.54, - 77.44, 4 ], [ 44.98, - 93.27, 3 ] ] ],
 	[ 'paris', [ [ 48.8605, 2.336, 7.2 ] ] ],
 	[ 'sanfrancisco', [ [ 37.76, - 122.44, 8.2 ] ] ],
@@ -614,6 +654,10 @@ export function elevatedAt( lat, lon ) {
 	return region === 'nyc' || region === 'boroughs' ? 'newyork' : Math.abs( lat - 41.88 ) < 0.24 && Math.abs( lon + 87.72 ) < 0.24 ? 'chicago' : null;
 
 }
+
+// Whether that's a city of its own, not a country's or the world's part.
+// (France's streets do for Brussels too.)
+export const ownCity = region => region === 'boroughs' || CITIES.some( ( [ name ] ) => name === region ) && ! BOXES.some( ( [ name ] ) => name === region );
 
 // The part of the world a spot's in (a name in REGIONS).
 export function regionAt( lat, lon ) {
