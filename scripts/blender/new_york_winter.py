@@ -99,7 +99,7 @@ def bryant_rink():
     # The rink on the lawn, 52 m by 30, its deck of planks, its lights on white posts with strings of bulbs between them, the glass lodge
     # across its end and round clear huts along its side.
     k, dice = Kit(), random.Random(11)
-    ice, white, kick, rail = mat("br_beam_w", 0xE4EEF3, 0.14), mat("br_board", 0xF1F3F3, 0.45), mat("br_kick", 0xE6B72E, 0.5), mat("br_rail", 0x3A6EA5, 0.4)
+    ice, white, kick, rail = mat("br_ice_beam_w", 0xE4EEF3, 0.14), mat("br_board", 0xF1F3F3, 0.45), mat("br_kick", 0xE6B72E, 0.5), mat("br_rail", 0x3A6EA5, 0.4)
     plank, steel, pane, dark = mat("br_plank", 0x8D7B66, 0.85), mat("br_steel", 0xEDEFEF, 0.4, 0.1), mat("br_pane", 0x64808C, 0.14, 0.4), mat("br_floor", 0x55585A, 0.8)
     bulb, neon, red = mat("br_bulb", 0xFFF1D0, 0.4, 0, 0xFFE2A8, 1.5), mat("br_neon", 0xFF5FC4, 0.4, 0, 0xFF3DB4, 1.4), mat("br_cloth", 0xC9282D, 0.85)
     (X, Z), (a, b), r = RINK, HALF, ROUND
@@ -292,7 +292,7 @@ def wollman_rink():
 def wollman_ice():
     # Its ice, a few cones on it and the skating aids children push along.
     k = Kit()
-    ice, cone, line = mat("wr_beam_w", 0xE4EEF3, 0.14), mat("wr_cone", 0xF06A1E, 0.7), mat("wr_blue", 0x7FA9CF, 0.5)
+    ice, cone, line = mat("wr_ice_beam_w", 0xE4EEF3, 0.14), mat("wr_cone", 0xF06A1E, 0.7), mat("wr_blue", 0x7FA9CF, 0.5)
     (X, Z), (a, b) = ICE, OVAL
     y = g + 0.17
     k.poly(ice, *[(x, y, z) for x, z in reversed(oval(X, Z, a - 0.02, b - 0.02))])

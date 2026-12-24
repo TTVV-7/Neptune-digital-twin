@@ -151,8 +151,8 @@ const SPRAY = `
 `;
 
 // A lamp's light: a warm white, tinted by what it's painted (a red one on a bridge is red); what's lit from behind (doors, a
-// window's half moon) is a room with its lights on, not a lamp.
-const INSIDE = /_(door|moon)_beam_w$/;
+// window's half moon) is a room with its lights on, not a lamp; and a rink's ice shines back the lights over it, softly.
+const INSIDE = /_(door|moon)_beam_w$/, ICE = /(^|_)ice_beam_w$/;
 export const lampColour = ( { color } ) => { const c = new Color( color ?? 0xffffff ), top = Math.max( c.r, c.g, c.b, 1e-3 ); return c.setRGB( Math.sqrt( c.r / top ), Math.sqrt( c.g / top ), Math.sqrt( c.b / top ) ).multiply( new Color( 0xffefcf ) ); };
 
 // What it's drawn with put into three.js's own shader: `day` once its colour's known, `night` with what glows.
@@ -163,7 +163,7 @@ function wear( material, key, { look = [ 1, 1, 0, 0, 0 ], day = '', night = '', 
 
 		Object.assign( shader.uniforms, { stoneBlock: { value: [ look[ 0 ], look[ 1 ] ] }, stoneLook: { value: [ look[ 2 ], look[ 3 ], look[ 4 ] ] }, cityDark: NIGHT, floodTop: { value: material.userData.top ?? 0 } } );
 		if ( water ) shader.uniforms.waterTime = waterTime;
-		if ( beam ) Object.assign( shader.uniforms, { beamColour: { value: beam === 'w' ? lampColour( material ) : new Color( towerLights()[ beam ] ) }, beamLamp: { value: beam === 'w' || beam === 'd' ? ( INSIDE.test( material.name ) ? 0.55 : 1.5 ) : 0 }, floodTop: { value: material.userData.foot ?? 0 } } );
+		if ( beam ) Object.assign( shader.uniforms, { beamColour: { value: beam === 'w' ? lampColour( material ) : new Color( towerLights()[ beam ] ) }, beamLamp: { value: beam === 'w' || beam === 'd' ? ( ICE.test( material.name ) ? 0.2 : INSIDE.test( material.name ) ? 0.55 : 1.5 ) : 0 }, floodTop: { value: material.userData.foot ?? 0 } } );
 		shader.vertexShader = VERTEX + shader.vertexShader.replace( '#include <begin_vertex>', '#include <begin_vertex>\nvStonePlace = position; vStoneFace = normal;' );
 		shader.fragmentShader = `${ water ? 'uniform float waterTime;\n' : '' }uniform float cityDark, floodTop;\n${ beam ? 'uniform vec3 beamColour; uniform float beamLamp;\n' : '' }${ FRAGMENT }` + shader.fragmentShader
 			.replace( '#include <color_fragment>', `#include <color_fragment>\n${ day }` ).replace( '#include <emissivemap_fragment>', `#include <emissivemap_fragment>\n${ night }` );

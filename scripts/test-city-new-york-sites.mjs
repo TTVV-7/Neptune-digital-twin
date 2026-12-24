@@ -4,7 +4,7 @@ import assert from 'node:assert/strict';
 import { existsSync, readFileSync, statSync } from 'node:fs';
 import test from 'node:test';
 import { Matrix4, PerspectiveCamera, Scene } from 'three';
-import { ICON_PLACES, inPit, inYard, isleHeight, ownAxes, partOf, standOf, upNow } from '../src/drive-app/city/icon-places.js';
+import { ICON_PLACES, inPit, inYard, isleHeight, ownAxes, partOf, squareLights, standOf, upNow } from '../src/drive-app/city/icon-places.js';
 import looks from '../src/drive-app/city/looks/new-york.js';
 import { ICONS } from '../src/drive-app/city/landmarks.js';
 import { TREES } from '../src/drive-app/city/street-records.js';
@@ -106,6 +106,22 @@ test( 'no tree grows through the glasshouse', () => {
 	const spot = ( x, z ) => [ 40 + x * Math.sin( a ) + z * Math.cos( a ), - 25 + x * Math.cos( a ) - z * Math.sin( a ) ];
 	for ( const [ x, z ] of [ [ - 20, 0 ], [ 0, 0 ], [ 0, 63 ], [ 0, - 63 ], [ 10, 40 ] ] ) assert.ok( inYard( city, ...spot( x, z ) ), `${ x }, ${ z }` );
 	assert.ok( ! inYard( city, ...spot( 25, 0 ) ) && ! inYard( city, ...spot( 0, 85 ) ), 'nor is the garden round it bare' );
+
+} );
+
+test( 'each rink has floodlights over it, on the ice, that only show by their light', () => {
+
+	for ( const { id, heading, skaters, floods } of ICON_PLACES.filter( icon => icon.skaters ) ) {
+
+		assert.ok( floods?.length, id );
+		const [ lamp ] = squareLights( [ { id, at: [ 100, 200 ], heading } ], () => 7 ), a = heading * Math.PI / 180, e = lamp.e - 100, n = lamp.n - 200;
+		const x = e * Math.sin( a ) + n * Math.cos( a ), z = e * Math.cos( a ) - n * Math.sin( a );
+		assert.ok( Math.abs( x - skaters[ 0 ] ) < skaters[ 2 ] && Math.abs( z - skaters[ 1 ] ) < skaters[ 3 ], `${ id }: ${ x }, ${ z }` );
+		assert.ok( lamp.unseen && lamp.flood && lamp.y === 7 && lamp.top > 15 && lamp.strength > 0 && lamp.strength < 1 );
+
+	}
+	assert.deepEqual( squareLights( [ { id: 'plaza-hotel', at: [ 0, 0 ], heading: 0 } ], () => 0 ), [] );
+	assert.deepEqual( squareLights( undefined, () => 0 ), [] );
 
 } );
 
