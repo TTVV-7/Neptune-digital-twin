@@ -35,7 +35,7 @@ const GRID = 24, SQUARE = 400;
 const REACH = { value: FAR };
 
 // What a kind of tree that's planted (props.js's, looks.js's) can be, with their shares.
-const SORTS = {
+export const SORTS = {
 	maple: [ [ 'maple', 0.42 ], [ 'linden', 0.36 ], [ 'plane', 0.22 ] ],
 	// (And how much of its own height, where it stands in for a kind of another.)
 	zelkova: [ [ 'linden', 0.6, 1.12 ], [ 'maple', 0.4, 1.12 ] ],
