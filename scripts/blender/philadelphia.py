@@ -744,19 +744,19 @@ def headhouse():
     # The Reading Terminal's head house, 1893: pink brick and white terracotta, a two-storey arcade over Market Street.
     k = Kit()
     brick, trim, pane, roof = tone("rh_brick", 0xC08F7A), tone("rh_trim", 0xE9E1D2), glass(0x424C55), tone("rh_roof", 0x8D8980)
-    rows = [(0, 7, "door"), (7, 13, "arch"), (13, 18, "sq"), (18, 22.6, "sq"), (22.6, 27.2, "sq"), (27.2, 32.4, "arch")]
-    mass(k, brick, trim, pane, (-7, 7, -41, 41), rows, 5.4, 0.54, 0.7, roof, 2.2, (13, 32, 0.4))
-    F = facing(7, 0, 1, 0)
+    rows = [(0, 7, "door"), (7, 13.4, "arch"), (13.4, 18.6, "sq"), (18.6, 23.6, "sq"), (23.6, 28.6, "sq"), (28.6, 33.6, "sq"), (33.6, 40, "arch")]
+    mass(k, brick, trim, pane, (-17, 17, -41, 41), rows, 5.4, 0.54, 0.7, roof, 2.2, (13.4, 39.6, 0.4), lintels=False)
+    F = facing(17, 0, 1, 0)
     for s, w in ((0, 9), (-36, 5), (36, 5)):
         for e in (-1, 1):
-            k.box(brick, (0.4, 34.6, 0.9), (s + e * (w - 0.2), 0, 0.45), F)
-        k.box(brick, (2 * w, 3.4, 1.0), (s, 32.4 if s == 0 else 31.2, 0.4), F)
+            k.box(brick, (0.4, 42.2, 0.9), (s + e * (w - 0.2), 0, 0.45), F)
+        k.box(brick, (2 * w, 3.4, 1.0), (s, 40 if s == 0 else 38.8, 0.4), F)
         G = lambda a, b, d=0.0, s=s: F(s + a, b, d + 0.9)  # noqa: E731
-        front(k, brick, trim, pane, G, -w, w, rows, 4.6, 0.54, 0.5, (7, 32, 0.45))
-        ledge(k, trim, G, -w - 0.6, w + 0.6, 33, 1.0, 1.0)
-    rail(k, trim, F, -41, 41, 34.6, 1.3, d=0.4, step=2.2)
+        front(k, brick, trim, pane, G, -w, w, rows, 4.6, 0.54, 0.5, (7, 39.6, 0.45))
+        ledge(k, trim, G, -w - 0.6, w + 0.6, 40.6, 1.0, 1.0)
+    rail(k, trim, F, -41, 41, 42.2, 1.3, d=0.4, step=2.2)
     for i in range(9):
-        k.turned(trim, [(0.5, 35.8), (0.8, 36.8), (0.3, 37.6), (0.05, 39)], 6, F((i - 4) * 10, 0, 0.4))
+        k.turned(trim, [(0.5, 43.4), (0.8, 44.4), (0.3, 45.2), (0.05, 46.6)], 6, F((i - 4) * 10, 0, 0.4))
     return k.node("reading-terminal-headhouse", 6.0, 0.45, 12)
 
 

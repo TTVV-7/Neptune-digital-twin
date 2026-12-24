@@ -8108,6 +8108,11 @@ the browser builds from a pick on the globe (`src/drive-app/city/place.js`). A f
   character. Melbourne's tram wires are `scripts/toronto/trolley.mjs melbourne`'s, and its terraces Sydney's. Bo-Kaap's painted
   houses, their steps and shaped walls are `fronts-cape-town.js`, on make-walls.py's `cape_row`. Tests: `npm run test:city-south`
   (Melbourne, Cape Town) and `npm run test:city-americas` (São Paulo).
+- **Montreal, Philadelphia, Honolulu and San Diego** (`scripts/montreal`, `philadelphia`, `honolulu`, `san-diego`): neighbourhoods
+  (`hoods.mjs`), regions (`regions-north.js`), trees (`looks-north.js`), lamp posts and laid streets (`character-north.js`), landmarks
+  (`icon-places-north.js`, `scripts/blender/<city>.py` with `north.py`). Montreal's flats with their iron staircases are
+  `fronts-north.js` on `walls_north.py`'s `mtl_plex`; Philadelphia's brick rows are `fronts-america.js`'s `phl_row`. Quebec's
+  made-up shops speak French (`shop-fronts.js`'s `qc`). Test: `npm run test:city-north`.
 - **What a sidewalk is laid with** (`laid-streets.js`): along a line (`laid` in `street-character.js`: brick, stone, boards,
   Copacabana's waves, setts), or a whole city's (`paving`): Rio's black and white stones, Buenos Aires' grooved tiles, another
   colour at every house.

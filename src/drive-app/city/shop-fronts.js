@@ -21,6 +21,8 @@ const REGIONS = [
 	[ 'uk', 49.8, 61, - 11, 1.8 ], [ 'it', 36.5, 45.6, 6.9, 18.6 ], [ 'de', 47.2, 55, 7.6, 17 ], [ 'fr', 42.3, 51.2, - 5, 8.2 ], [ 'es', 35.9, 43.8, - 9.6, 3.4 ],
 	// (Mexico and Central America, Brazil, and the rest of South America.)
 	[ 'es', 7, 25.8, - 112, - 83 ], [ 'es', 25.8, 31, - 116, - 107 ], [ 'br', - 30, 5, - 57.5, - 34 ], [ 'es', - 56, 12.6, - 82, - 53 ],
+	// (Quebec.)
+	[ 'qc', 45.2, 53, - 74.5, - 69.5 ],
 	[ 'us', 15, 72, - 170, - 52 ], [ 'uk', - 48, - 9, 112, 179 ], [ 'uk', - 35.5, - 17, 11, 41 ], [ 'eu', 35, 71, - 11, 32 ],
 ];
 export function regionOf( [ lat, lon ] = [ 0, 0 ] ) {
@@ -44,7 +46,7 @@ const MADE_UP = {
 	// (Words read most places.)
 	any: [ [ 'Café', 'cafe', 'cafe' ], [ 'Bar', 'bar', 'bar' ], [ 'Pizza', 'food', 'food' ], [ 'Restaurant', 'food', 'food' ], [ 'Market', 'shop', 'grocery' ], [ 'Fashion', 'shop', 'fashion' ], [ 'Moda', 'shop', 'fashion' ], [ 'Studio', 'shop', 'health' ], [ 'Galerie', 'shop', 'office' ], [ 'Foto', 'shop', 'office' ] ],
 };
-const TONGUE = { us: 'en', uk: 'en', eu: 'any' };
+const TONGUE = { us: 'en', qc: 'fr', uk: 'en', eu: 'any' };
 
 const inRing = ( p, x, y ) => {
 

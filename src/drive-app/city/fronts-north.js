@@ -120,7 +120,7 @@ export function raiseNorth( ctx, a, b, street ) {
 
 		}
 		const end = at_( count * go );
-		block( end[ 0 ] - 0.6, end[ 0 ] + 0.6, end[ 1 ] - 0.3, Math.min( room, end[ 1 ] + 0.6 ), foot - 0.4, foot + 0.05, STONE, 'fblrt' );
+		block( Math.max( 0, end[ 0 ] - 0.6 ), Math.min( L, end[ 0 ] + 0.6 ), end[ 1 ] - 0.3, Math.min( room, end[ 1 ] + 0.6 ), foot - 0.4, foot + 0.05, STONE, 'fblrt' );
 		return { from: line - half };
 
 	}
