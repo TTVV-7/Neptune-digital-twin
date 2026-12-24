@@ -6,7 +6,8 @@ import { britishKinds } from './fleet-british.js';
 import { indianKinds } from './fleet-indian.js';
 import { asianKinds } from './fleet-asia.js';
 import { easternKinds } from './fleet-east.js';
-import { asian, eastern, indian } from './regions.js';
+import { southeasternKinds } from './fleet-southeast.js';
+import { asian, eastern, indian, southeastern } from './regions.js';
 
 // The city's cars, driving (traffic.js) and parked (models.js): ten kinds of car, a taxi, a police
 // car, vans, buses and trucks (scripts/make-city-traffic.mjs packs them), sharing one picture and
@@ -84,6 +85,7 @@ export function fleetFor( kinds, region ) {
 	const own = HIRED[ region ];
 	if ( own ) return { ...kinds, hired: own.black ? { ...indianKinds( region ).kaalipeeli } : { ...kinds.sedan, hex: own.hex } };
 	if ( indian( region ) ) return { ...kinds, ...indianKinds( region ), ...( region === 'mumbai' ? { doubledecker: ( british ??= britishKinds() ).doubledecker } : {} ) };
+	if ( southeastern( region ) ) return { ...kinds, ...southeasternKinds( kinds, region ) };
 	if ( eastern( region ) ) return { ...kinds, ...easternKinds( kinds, region ) };
 	return asian( region ) ? { ...kinds, ...asianKinds( kinds, region ) } : kinds;
 

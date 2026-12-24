@@ -1482,7 +1482,7 @@ export async function buildPlace( { lat, lon, half: asked, name = 'Somewhere', d
 		if ( p.subclass === 'sidewalk' || p.subclass === 'crosswalk' || p.subclass === 'cycle_crossing' ) continue;
 		const mapped = width;
 		// (Not a footway's under a great building's own square, whose ramps would cut it up: Notre-Dame's crypt.)
-		if ( tunnel && path && icons.some( icon => icon.flat && line.some( q => Math.hypot( q[ 0 ] - icon.e, q[ 1 ] - icon.n ) < icon.reach + 110 ) ) ) continue;
+		if ( tunnel && path && icons.some( icon => ( icon.flat || icon.street ) && line.some( q => Math.hypot( q[ 0 ] - icon.e, q[ 1 ] - icon.n ) < icon.reach + 110 ) ) ) continue;
 		if ( tunnel ) { tunnels.push( { line, kind: path ? 'path' : 'road', half: path ? 2 : width / 2 + 1.2, width, cls: path ? 'path' : /^(motorway|trunk|primary|secondary)$/.test( kind ) ? 'major' : 'minor', oneway: path || kind === 'service' ? 0 : onlyOneWay( p ), as: flags?.dug, level: flags?.dug ? 1 : - ( levelOf( p, flags?.mid ?? 0.5 ) ?? - 1 ), name: tunnelName( p ) } ); continue; }
 		if ( own ) width = own.wide;
 		net.push( { line, deck: bridge, level: levelOf( p, flags?.mid ?? 0.5 ) ?? ( bridge ? 1 : 0 ), path: !! path, rail: false, width, rise: bridge ? riseOf( nameOf( p ) ) : 0, most: part_?.clearance, quay: !! part_?.bank && !! path !== !! bridge, ...own && { pin: own.rise } } );
@@ -2301,7 +2301,7 @@ export async function buildPlace( { lat, lon, half: asked, name = 'Somewhere', d
 		}
 
 		const plan = planUnderground( {
-			tunnels, stations, buildings, ground: lie, wet, inside: read14, square: ( x, y ) => icons.some( icon => icon.flat && Math.hypot( x - icon.e, y - icon.n ) < icon.reach + 60 ),
+			tunnels, stations, buildings, ground: lie, wet, inside: read14, square: ( x, y ) => icons.some( icon => ( icon.flat || icon.street ) && Math.hypot( x - icon.e, y - icon.n ) < icon.reach + 60 ),
 			streets: net.map( way => ( { ...way, raised: way.raised ? ( x, y ) => { let d = Infinity, h = 0; way.raised.line.forEach( ( [ px, py ], i ) => { const v = Math.hypot( px - x, py - y ); if ( v < d ) { d = v; h = way.raised.y[ i ]; } } ); return h - lie( x, y ); } : null } ) ),
 		} );
 		counts.under = plan.count;

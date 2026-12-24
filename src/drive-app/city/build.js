@@ -10,9 +10,10 @@ import { signsMaterial as indiaSigns } from './india-signs.js';
 import { AMERICAS_SIGNS } from './americas-signs.js';
 import { ASIA_SIGNS } from './asia-signs.js';
 import { cairoSigns, chinaSigns, thaiSigns } from './east-signs.js';
+import { SOUTHEAST_SIGNS } from './southeast-signs.js';
 import { fetchAgain } from '../fetch-again.js';
 import { NIGHT } from './lighting.js';
-import { asian, pullIn, REGIONS, TIN } from './regions.js';
+import { asian, pullIn, REGIONS, southeastern, TIN } from './regions.js';
 import { BAYS, CORNICES, currentKit, facadeMaterial, FLOORS, HOMES, layoutOf, openKit, PLAIN, ROOFING, roofMaterial, SHEER } from './walls.js';
 import { FRONTS, frontPlan } from './front-walls.js';
 import { SMALL_THINGS } from './front-tools.js';
@@ -402,7 +403,7 @@ export function groundHeight( ground, east, north ) {
 const plainOf = color => new MeshLambertMaterial( { color, side: DoubleSide } );
 const MATERIALS = {
 	land: look => look?.wonder ? wonderMaterial() : landMaterial( look?.ground?.dry ), road: () => roadMaterial(), path: pathMaterial, deck: () => plainOf( 0x9a9c9e ), 'deck-stone': () => plainOf( 0xc4b9a2 ), 'deck-walk': () => plainOf( 0xa9a59a ),
-	'paint-yellow': () => paintMaterial( 'yellow' ), 'paint-white': () => paintMaterial( 'white' ), 'paint-red': () => paintMaterial( 'red' ), 'paint-green': () => paintMaterial( 'green' ), 'paint-blue': () => paintMaterial( 'blue' ), 'paint-brick': () => paintMaterial( 'brick' ), 'paint-tar': () => paintMaterial( 'tar' ), facade: () => facadeMaterial( currentKit() ), roof: roofMaterial, iron: ironMaterial, 'tokyo-signs': signsMaterial, 'miami-signs': miamiSigns, 'india-signs': indiaSigns, ...AMERICAS_SIGNS, ...ASIA_SIGNS, 'china-signs': chinaSigns, 'thai-signs': thaiSigns, 'cairo-signs': cairoSigns,
+	'paint-yellow': () => paintMaterial( 'yellow' ), 'paint-white': () => paintMaterial( 'white' ), 'paint-red': () => paintMaterial( 'red' ), 'paint-green': () => paintMaterial( 'green' ), 'paint-blue': () => paintMaterial( 'blue' ), 'paint-brick': () => paintMaterial( 'brick' ), 'paint-tar': () => paintMaterial( 'tar' ), facade: () => facadeMaterial( currentKit() ), roof: roofMaterial, iron: ironMaterial, 'tokyo-signs': signsMaterial, 'miami-signs': miamiSigns, 'india-signs': indiaSigns, ...AMERICAS_SIGNS, ...ASIA_SIGNS, 'china-signs': chinaSigns, 'thai-signs': thaiSigns, 'cairo-signs': cairoSigns, ...SOUTHEAST_SIGNS,
 };
 MATERIALS.plaza = plazaMaterial;
 // (An airport's, each drawn over the one before: airfield-shapes.js.)
@@ -2313,7 +2314,7 @@ function buildBuildings( city, colliders, at, exclude, { parkades = [], wet = nu
 		const parkade = ! real && ! raised && top - foot > 5 && parkades.some( here );
 		const onWorks = ! real && ! raised && top - foot < 30 && !! works?.( mx, my );
 		// (India's stores are in buildings like the rest, and Asian cities' malls are glass and stone.)
-		const store = ! real && ! part?.dusty && ! asian( city.region ) && ! parkade && ! raised && ! onWorks && top - foot < 26 && ( stores.some( here ) || ( area > 6000 && top - foot < 16 && styles[ made ] !== 'civic' ) );
+		const store = ! real && ! part?.dusty && ! asian( city.region ) && ! southeastern( city.region ) && ! parkade && ! raised && ! onWorks && top - foot < 26 && ( stores.some( here ) || ( area > 6000 && top - foot < 16 && styles[ made ] !== 'civic' ) );
 		const onWater = ! real && ! raised && base10 === 0 && !! wet?.( mx, my );
 		// Cars park on some big stores' roofs.
 		const carRoof = store && area > 2200 && rand( index, 5 ) < 0.45;

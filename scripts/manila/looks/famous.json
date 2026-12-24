@@ -1,0 +1,8 @@
+[
+{"id":"170bb661-72eb-4b0b-b5a9-d255a6804c34","name":"PBCom Tower","at":[14.558518,121.019365],"style":"glass_banded","wall":"#b7c3c8","glass":"blue"},
+{"id":"6a826b4e-7f47-496c-b4bb-4a64dbf074e0","name":"a known building","at":[14.559706,121.015502],"style":"glass_blue","wall":"#8fa6b4","glass":"deep"},
+{"id":"8898db31-6082-4518-a471-6ec3ad010055","name":"Malacañang Palace","at":[14.59399,120.994377],"style":"shuttered","wall":"#f6f3ea"},
+{"id":"7352d13d-8939-4c4e-b53d-95fd6d13efe3","name":"Malate Church","at":[14.569285,120.984652],"style":"pale","wall":"#b9aa90"},
+{"id":"5db19720-d02f-4cef-ae6b-b464686e5a11","name":"Manila Film Center","at":[14.550604,120.98202],"style":"concrete_office","wall":"#d6d0c2"},
+{"id":"6f6efdaf-d964-461c-be34-6865b7c45ccb","name":"Delegation Building","at":[14.5544,120.982288],"style":"concrete_office","wall":"#cdc8bc"}
+]

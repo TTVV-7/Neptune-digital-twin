@@ -1,4 +1,5 @@
 import { AMERICAN_PLACES } from './icon-places-america.js';
+import { SOUTHEAST_PLACES } from './icon-places-southeast.js';
 import { NORTHERN_PLACES } from './icon-places-north.js';
 
 // The world's best-known landmarks that the open map can't draw (it has the Eiffel Tower as a stack
@@ -787,6 +788,8 @@ export const ICON_PLACES = [
 	{ id: 'bab-zuweila', lat: 30.04279, lon: 31.25778, reach: 14, heading: 203.5, size: [ 18, 27 ], clear: [ - 9, - 45, 45, 15 ], stand: [ 30, - 34 ], open: 14, flat: true },
 	{ id: 'mosque-of-al-nasir-muhammad', lat: 30.029332, lon: 31.26071, reach: 34, heading: 36, size: [ 68, 63 ], clear: [ - 35, - 32, 34, 31 ], stand: [ 49, 165 ], open: 14, flat: true },
 	{ id: 'mosque-of-al-muayyad', lat: 30.043349, lon: 31.257507, reach: 42, heading: 24.5, size: [ 77, 84 ], clear: [ - 38, - 43, 39, 43 ], stand: [ 114, 16 ], open: 14, flat: true },
+	// Kuala Lumpur, Jakarta and Manila (icon-places-southeast.js).
+	...SOUTHEAST_PLACES,
 	// Chicago (models: scripts/blender/chicago.py).
 	{ id: 'willis-tower', lat: 41.878734, lon: - 87.635961, far: 420, reach: 74, heading: 89, size: [ 92, 119 ], clear: [ - 40, - 54, 40, 54 ], stand: [ - 663, 465 ] },
 	{ id: 'hancock-tower', lat: 41.898817, lon: - 87.623094, far: 380, reach: 51, heading: 89, size: [ 82, 52 ], clear: [ - 34, - 22, 34, 22 ], stand: [ 566, 311 ] },
