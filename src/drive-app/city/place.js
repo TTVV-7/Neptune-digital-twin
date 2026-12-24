@@ -2741,21 +2741,25 @@ export async function buildPlace( { lat, lon, half: asked, name = 'Somewhere', d
 	// (Or where a city lists only its trees, listed-trees.js: those, and the map's own where there's none listed near.)
 	if ( listed && ! kept ) {
 
-		const here = [], near = new Set(), cell = ( x, y ) => Math.round( x / 20 ) * 4096 + Math.round( y / 20 );
+		const here = [], cells = new Map(), cell = ( x, y ) => Math.floor( x / 7 ) * 4096 + Math.floor( y / 7 );
 		for ( const tree of listed.trees ) {
 
 			const [ x, y ] = project( latOf( tree.y, 14 ), lonOf( tree.x, 14 ) );
 			if ( ! inFrame( x, y ) ) continue;
 			here.push( Math.round( x * 4 ), Math.round( y * 4 ), TREES.indexOf( tree.kind ), Math.round( tree.height * 10 ) );
-			for ( const i of [ - 1, 0, 1 ] ) for ( const j of [ - 1, 0, 1 ] ) near.add( cell( x + i * 20, y + j * 20 ) );
+			const key = cell( x, y );
+			if ( ! cells.has( key ) ) cells.set( key, [] );
+			cells.get( key ).push( x, y );
 
 		}
 
 		if ( here.length > 80 ) {
 
+			// (The same tree twice when it's within 7 m: the two lists put it a little apart.)
+			const same = ( x, y ) => [ - 7, 0, 7 ].some( i => [ - 7, 0, 7 ].some( j => { const about = cells.get( cell( x + i, y + j ) ) ?? []; for ( let k = 0; k < about.length; k += 2 ) if ( Math.hypot( about[ k ] - x, about[ k + 1 ] - y ) < 7 ) return true; return false; } ) );
 			trees = here;
 			const others = [];
-			for ( let i = 0; i < props.tree.length; i += 2 ) if ( ! near.has( cell( props.tree[ i ] / 10, props.tree[ i + 1 ] / 10 ) ) ) others.push( props.tree[ i ], props.tree[ i + 1 ] );
+			for ( let i = 0; i < props.tree.length; i += 2 ) if ( ! same( props.tree[ i ] / 10, props.tree[ i + 1 ] / 10 ) ) others.push( props.tree[ i ], props.tree[ i + 1 ] );
 			props.tree = others;
 
 		}

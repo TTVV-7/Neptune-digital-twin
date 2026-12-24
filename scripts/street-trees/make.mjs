@@ -18,8 +18,8 @@ const num = v => parseFloat( v ) || 0;
 // As tall as a street tree that thick usually is (cm through), as New York's (scripts/new-york/streets.mjs).
 const byGirth = cm => cm ? Math.min( 22, 2.6 + 3.05 * Math.sqrt( cm / 2.54 ) * 0.78 ) : 0;
 const CITIES = {
-	// (A height is "8 m", "05 to 10 m", "<5 m" or not recorded; the girth's how thick it is through.)
-	london: r => /^Highways$/.test( r.location ) && { lat: num( r.lat ), lon: num( r.lon ), kind: r.taxon_species || r.taxon_genus, tall: / to /.test( r.height_m ) ? ( num( r.height_m ) + num( r.height_m.split( ' to ' )[ 1 ] ) ) / 2 : /^</.test( r.height_m ) ? 4 : num( r.height_m ) || byGirth( num( r.girth_dbh ) ) },
+	// (The parks' and the estates' own aren't in it: the game plants those. A height is "8 m", "05 to 10 m", "<5 m" or not recorded; the girth's how thick it is through.)
+	london: r => /^(Highways|Other)$/.test( r.location ) && { lat: num( r.lat ), lon: num( r.lon ), kind: r.taxon_species || r.taxon_genus, tall: / to /.test( r.height_m ) ? ( num( r.height_m ) + num( r.height_m.split( ' to ' )[ 1 ] ) ) / 2 : /^</.test( r.height_m ) ? 4 : num( r.height_m ) || byGirth( num( r.girth_dbh ) ) },
 	// (Streets' and main roads'; its heights are steps of 5 m, its trunks measured round.)
 	vienna: r => /Straße|Hauptstraße/.test( r.GEBIETSGRUPPE ) && { lat: num( r.SHAPE.split( ' ' )[ 2 ] ), lon: num( r.SHAPE.split( '(' )[ 1 ] ), kind: r.GATTUNG_ART, tall: num( r.BAUMHOEHE ) ? num( r.BAUMHOEHE ) * 5 - 2 : byGirth( num( r.STAMMUMFANG ) / Math.PI ) },
 	montreal: r => r.INV_TYPE === 'R' && { lat: num( r.Latitude ), lon: num( r.Longitude ), kind: r.Essence_latin, tall: byGirth( num( r.DHP ) ) },
