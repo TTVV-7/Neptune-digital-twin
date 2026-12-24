@@ -1387,7 +1387,7 @@ async function openCity( id, { hold = false } = {} ) {
 			drawnBeyond( true );
 
 		}
-		if ( ! land && spec.place && params.get( 'far' ) !== '0' ) placeFar( data, { decode: elevationPicture, spacing: touch ? 300 : 200 } ).then( far => {
+		if ( ! land && spec.place && params.get( 'far' ) !== '0' ) placeFar( data, { decode: elevationPicture, space: params.get( 'land' ) !== '0', spacing: touch ? 300 : 200 } ).then( far => {
 
 			if ( ! far || hillsFor !== built ) return;
 			built.group.add( buildFar( far, { haze: AIR, // (Wet winters bring it lower on the rain coast.)
