@@ -38,6 +38,7 @@ import { NORTHERN_PLACES } from './icon-places-north.js';
 // flat: the ground in its `yard`, or its `clear`, is made level (a number: and that many metres round it); or in a box of its own (as `clear` is), where a pond or a garden is to stay as it is. (A fifth number: so much higher or lower than the middle of it, for a terrace cut into a hill.)
 // walls: it has the city walls of its own, so none of the map's (city-walls.js) are drawn within this many metres.
 // hollow: [ x0, z0, x1, z1, how deep ], ground that falls away beside it, below its own level (a ravine full of trees is a slope on the height map).
+// shut: the map takes streets through it, as tunnels: an avenue goes on through its model, on the ground, but a lane isn't there (no way in).
 // foot: [ x, z ], the spot whose ground it stands on, not the lowest round its middle: where the height map has a building there as a hill.
 // open: no trees within this many metres of the line between that spot and it.
 // Add one here and its builder in icons.js, or its model's file to landmarks.js's ICONS.
@@ -111,7 +112,7 @@ export const ICON_PLACES = [
 	{ id: 'ny-public-library', lat: 40.753142, lon: - 73.982288, far: 130, reach: 70, heading: 28.9, size: [ 138, 106 ], clear: [ - 62, - 42, 67, 46 ], yard: [ - 60, 36, 78, 63 ], flat: [ - 62, - 42, 78, 63 ], stand: [ 8, 114, 6, 40 ], open: 24 },
 	{ id: 'grand-central', lat: 40.752648, lon: - 73.977274, far: 130, reach: 60, heading: 28.8, size: [ 102, 116 ], clear: [ 0, 0, 0, 0 ], yard: [ - 62, - 18, - 26, 18 ], stand: [ - 205, - 9, - 40, 0 ] },
 	{ id: 'st-patricks', lat: 40.758591, lon: - 73.976364, far: 170, reach: 70, heading: 28.8, size: [ 52, 128 ], clear: [ - 20, - 40, 20, 62 ], yard: [ - 26, - 44, 26, 82 ], flat: true, stand: [ 67, - 63, 0, - 34 ], open: 20 },
-	{ id: 'bridge-bus-station', lat: 40.8489, lon: - 73.9383, far: 260, reach: 74, heading: 104.2, size: [ 146, 58 ], clear: [ - 84, - 26, 66, 37 ], most: 12000, foot: [ 66, 6 ], stand: [ 64, 92, 18, 8 ], open: 14 },
+	{ id: 'bridge-bus-station', lat: 40.8489, lon: - 73.9383, far: 260, reach: 74, heading: 104.2, size: [ 146, 58 ], clear: [ - 84, - 26, 66, 37 ], shut: true, most: 12000, foot: [ 66, 6 ], stand: [ 64, 92, 18, 8 ], open: 14 },
 	{ id: 'st-nicholas-shrine', lat: 40.710134, lon: - 74.013199, far: 200, reach: 30, heading: 28.9, size: [ 34, 68 ], clear: [ - 34, - 47, 16, 19 ], yard: [ - 15, - 46, 15, 17 ], flat: [ 15.5, - 46, 20, 18 ], foot: [ 18, 0 ], stand: [ 26, - 74, 0, - 8 ], open: 14 },
 	{ id: 'st-pauls-chapel', lat: 40.711315, lon: - 74.009196, far: 180, reach: 34, heading: 32.9, size: [ 50, 90 ], clear: [ - 13, - 26, 13, 21 ], yard: [ - 14, 14, 15, 24 ], flat: [ - 14, - 27, 15, 23 ], stand: [ 36, 33, 2, 10 ], open: 16, grove: [ [ 'oak', 5, 15, - 22, 22, 8, 14 ], [ 'oak', 6, - 24, - 22, - 14.5, 9, 14 ], [ 'oak', 9, - 23, - 64, 21, - 29, 17 ] ] },
 	{ id: 'trinity-church', lat: 40.708056, lon: - 74.01232, far: 140, reach: 40, heading: 31.5, size: [ 54, 68 ], clear: [ - 24, - 18, 24, 46 ], yard: [ - 14, 31, 20, 48 ], flat: [ - 47, - 29, 84, 50 ], stand: [ - 3, 98, 3, 38 ], open: 20, grove: [ [ 'oak', 12, 33, - 15, 66, 36, 16 ], [ 'oak', 11, - 41, - 6, - 30, 36, 14 ] ] },
