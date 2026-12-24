@@ -48,12 +48,14 @@ const LAND = 0, SEA = 1, GREEN = 2, SAND = 3, LAKE = 4, FOREST = 5, SCRUB = 6, M
 // The open map's land cover (its `land_cover` layer, read from satellite pictures: what grows on
 // the ground where nobody has drawn a park or a wood), as the ground's kinds.
 const COVER = { forest: FOREST, mangrove: FOREST, shrub: SCRUB, grass: MEADOW, crop: CROP, barren: BARE, snow: SNOW, moss: TUNDRA, wetland: MARSH };
+// (What the middle of a city on the list, with `even` streets, hasn't got, whatever its squares look like from space.)
+const NO_FIELD = new Set( [ SNOW, BARE, CROP, TUNDRA ] );
 const SEA_BED = - 3;
 // Hung bridges' paint by name, where it's known (most are grey); place.js's hang().
 const PAINT = [ [ /golden gate/i, 0xc0362c ], [ /lions gate/i, 0x4f7f62 ], [ /tsing ma|akashi|storeb|humber|great belt/i, 0xc8c9c4 ], [ /25 de abril|ponte 25/i, 0xb2362a ], [ /bay bridge|verrazz|george washington|brooklyn|manhattan/i, 0x8f9a9e ] ];
 // How high (m) the best-known bridges' roadways are over the water at their highest (from the clearance they
 // keep for ships); any other's is worked out from its length (decks.js).
-const RISES = [ [ /golden gate/i, 67 ], [ /lions gate/i, 61 ], [ /ironworkers/i, 48 ], [ /granville (street )?bridge/i, 29 ], [ /burrard (street )?bridge/i, 29 ], [ /verrazz/i, 69 ], [ /george washington bridge/i, 65 ], [ /sydney harbour bridge/i, 52 ], [ /brooklyn bridge/i, 41 ], [ /manhattan bridge/i, 41 ], [ /tower bridge/i, 9 ] ];
+const RISES = [ [ /golden gate/i, 67 ], [ /lions gate/i, 61 ], [ /ironworkers/i, 48 ], [ /granville (street )?bridge/i, 29 ], [ /burrard (street )?bridge/i, 29 ], [ /verrazz/i, 69 ], [ /george washington bridge/i, 65 ], [ /sydney harbour bridge/i, 52 ], [ /brooklyn bridge/i, 41 ], [ /manhattan bridge/i, 41 ], [ /tower bridge/i, 9 ], [ /galata k[oö]pr/i, 7 ], [ /(atat[uü]rk|unkapan[ıi]) k[oö]pr/i, 8 ], [ /hali[cç] (metro )?k[oö]pr/i, 13 ], [ /temmuz|bo[gğ]azi[cç]i k[oö]pr/i, 64 ], [ /fatih sultan mehmet k/i, 64 ], [ /k[oö]hlbrand/i, 53 ], [ /vasco da gama/i, 30 ], [ /forth road bridge/i, 44 ], [ /queensferry crossing/i, 48 ], [ /humber bridge/i, 30 ] ];
 // Whether a piece of the map's ground is paved, however few buildings stand on it: a square, a fairground, New York's round its shops and works.
 export const isPaved = ( p, region ) => p.class === 'theme_park' || p.class === 'plaza' || p.subtype === 'pedestrian' || /^(nyc|boroughs)$/.test( region ) && /^(commercial|retail|industrial)$/.test( p.class );
 export const riseOf = name => RISES.find( ( [ test ] ) => test.test( name ) )?.[ 1 ] ?? 0;
@@ -753,6 +755,8 @@ export async function buildPlace( { lat, lon, half: asked, name = 'Somewhere', d
 			if ( ! own || ! european( region ) ) return own;
 			const [ r, g, b ] = [ 1, 3, 5 ].map( i => parseInt( own.slice( i, i + 2 ), 16 ) );
 			if ( g > r + 24 && g > b + 14 ) return '#86a898';
+			// (And one mapped as plain red is clay tiles.)
+			if ( r > 120 && g < r * 0.45 && b < r * 0.45 ) return [ '#a65f45', '#b06a4c', '#9c5a45' ][ ( r + g + b ) % 3 ];
 			return /^(paris|france)$/.test( region ) && b > g + 20 && b > r + 20 ? '#59626c' : own;
 
 		};
@@ -1580,6 +1584,10 @@ export async function buildPlace( { lat, lon, half: asked, name = 'Somewhere', d
 	// (A landmark's own paved ground, whatever park it's in.)
 	const yards = icons.filter( icon => icon.yard ).map( icon => ( { ...icon, at: [ icon.e, icon.n ] } ) );
 	for ( const icon of yards ) paint( yardOf( icon, icon.e, icon.n ), LAND );
+	// (Gravel and dust round a landmark, and the lawns laid in it: icon-places.js's `grit`.)
+	const gravel = icons.filter( icon => icon.grit && Math.hypot( icon.e, icon.n ) < half + 1200 );
+	for ( const icon of gravel ) for ( const yard of icon.grit ) paint( yardOf( { heading: icon.heading, yard }, icon.e, icon.n ), BARE );
+	if ( gravel.length ) for ( const [ , ring ] of polygons( 'land_use', p => p.class === 'grass' ) ) paint( ring, GREEN );
 	// (An island is a hole in its river: Notre-Dame's stands in the Seine's, not under it.)
 	// (But a city river's smallest are its bridges' piers, which river-bridges.js builds.)
 	const islands = part_?.bank ? holes => holes.filter( hole => Math.abs( area2( hole ) ) > 700 ) : holes => holes;
@@ -2686,8 +2694,8 @@ export async function buildPlace( { lat, lon, half: asked, name = 'Somewhere', d
 			const x = - half + c * spacing, y = half - r * spacing;
 			if ( wood[ i ] ) kinds[ i ] = FOREST;
 			// (Nor is the square a landmark stands in bare earth, whatever it looks like from space.)
-			// (Satellites take Sydney's harbour lawns, dry in a summer, for bare earth.)
-			else if ( was === LAND && cover[ i ] && ! ( cover[ i ] === BARE && region === 'sydney' ) && clear( x, y ) >= CELL && ! icons.some( icon => icon.flat && Math.hypot( x - icon.e, y - icon.n ) < icon.reach + 70 ) ) kinds[ i ] = cover[ i ];
+			// (Satellites take Sydney's harbour lawns, dry in a summer, for bare earth; and St Petersburg's pale squares for snow.)
+			else if ( was === LAND && cover[ i ] && ! ( cover[ i ] === BARE && region === 'sydney' ) && ! ( part_?.even && NO_FIELD.has( cover[ i ] ) ) && clear( x, y ) >= CELL && ! icons.some( icon => icon.flat && Math.hypot( x - icon.e, y - icon.n ) < icon.reach + 70 ) ) kinds[ i ] = cover[ i ];
 			if ( r > 0 && c > 0 && r < rows - 1 && c < columns - 1 && ( kinds[ i ] !== LAND || clear( x, y ) >= CELL ) ) {
 
 				const slope = Math.hypot( heights[ i + 1 ] - heights[ i - 1 ], heights[ i + columns ] - heights[ i - columns ] ) / ( 2 * spacing );

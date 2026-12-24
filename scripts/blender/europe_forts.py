@@ -32,8 +32,8 @@ def gabled(k, m, wall_, x0, x1, z0, z1, eave, ridge, along="z", over=0.7, hip=0.
 def castello_sforzesco():
     # x towards the city ( the great gate's side ), z to the right of one looking out of it; 0 the square's ground.
     k = Kit()
-    brick, trim, stone = mat("sf_brick", 0x9E6350, 0.93), mat("sf_trim", 0xB98267, 0.9), mat("sf_stone", 0x8B877E, 0.92)
-    tile, dark, pale = mat("sf_tile", 0x9A5A40, 0.88), mat("sf_dark", 0x2D2A29, 0.6), mat("sf_pale", 0xCDBE9F, 0.93)
+    brick, trim, stone = mat("sf_brick", 0xB47D63, 0.93), mat("sf_trim", 0xCB9C80, 0.9), mat("sf_stone", 0x8B877E, 0.92)
+    tile, dark, pale = mat("sf_tile", 0xAE6E50, 0.88), mat("sf_dark", 0x2D2A29, 0.6), mat("sf_pale", 0xCDBE9F, 0.93)
     marble, lawn, gold = mat("sf_marble", 0xD9D4C8, 0.85), mat("sf_lawn", 0x6D8A46, 0.98), mat("sf_gold", 0xC79B3B, 0.4, 0.7)
 
     def swallow(F, s, y, w=0.72, h=2.0, d=0.7, deep=0.6):

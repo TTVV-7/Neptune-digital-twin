@@ -1,4 +1,4 @@
-import { inView, inYard } from './icon-places.js';
+import { atStart, inView, inYard } from './icon-places.js';
 import { streetImpacts } from './impacts.js';
 import { smashing } from './smash.js';
 import { besideRoads } from './build.js';
@@ -233,6 +233,8 @@ export function* propsParts( city, kinds, { at, roadsNear, nearestRoad, nearestS
 		// (Nor anything on a landmark's own ground.)
 		if ( inYard( city.landmarks, east, north ) ) return;
 		if ( WOOD.has( kind ) && ( clear?.( east, north ) || inView( views, east, north ) || verge( east, north ) ) ) return;
+		// (Nor a lamp in the middle of the picture a drive to a landmark begins with.)
+		if ( kind.startsWith( 'lamp' ) && atStart( views, east, north ) ) return;
 		// (Nothing on a road: a trunk or a post still in one goes to its side, or is left out.)
 		const spot = beside( east, north, STANDS[ kind ] ?? 0.3, 4 );
 		if ( ! spot ) return;
