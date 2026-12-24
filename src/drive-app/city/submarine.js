@@ -413,6 +413,8 @@ export function createSubmarine( { scene, camera, driver, hud, sky, float, city,
 
 			if ( ! sea ) return;
 			const paused = sub && ! driver.active;
+			// (Parking the boat for the pause shows it again, afloat overhead: models.js park.)
+			if ( paused && driver.entry ) driver.entry.pivot.visible = false;
 			sea.water.show( !! sub && under && ! busy );
 			// (The sub's still to be seen as it goes down from above.)
 			if ( sub && ! under && ! busy ) { sea.water.group.visible = true; sea.water.above(); wet.uwTop.value = tide; }
