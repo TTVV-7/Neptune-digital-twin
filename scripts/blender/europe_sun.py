@@ -691,7 +691,7 @@ def pisa_cathedral():
     # The west front: seven arches, three bronze doors, four galleries one over another, the upper ones narrower.
     F = facing(-47.0, 0, -1, 0)
     W = 17.4
-    k.poly(white, F(-W, 0, 0.4), F(W, 0, 0.4), F(W, 13.4, 0.4), F(-W, 13.4, 0.4))
+    k.grid(white, [[F(mix(-W, W, i / 14), y, 0.4) for i in range(15)] for y in (0, 0.9, 4, 8, 11.6, 12.4, 13.4)])
     for c in (-1, 1):
         k.poly(white, F(c * W, 0, 0.4), F(c * W, 0, -1.4), F(c * W, 18.4, -1.4), F(c * W, 18.4, 0.4))
     G = off(F, 0.4)

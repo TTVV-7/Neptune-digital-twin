@@ -298,8 +298,8 @@ export const ICON_PLACES = [
 	{ id: 'parthenon', lat: 37.971503, lon: 23.726616, reach: 36, heading: 77, size: [ 73, 35 ], clear: [ - 38, - 19, 40, 19 ], also: [ [ - 32, - 60, 6, - 41 ], [ - 40, 20, 42, 41 ], [ - 42, - 105, - 10, - 88 ], [ - 62, - 104, - 38, - 86 ] ], low: [ 260, 5 ], stand: [ - 70, - 37, - 6, 0 ], open: 12, grit: [ [ - 140, - 95, 130, 34 ] ] },
 	{ id: 'erechtheion', lat: 37.97209, lon: 23.726478, far: 60, reach: 14, heading: 85.5, size: [ 28, 26 ], clear: [ - 17, - 18, 15, 11 ], summit: true, stand: [ - 34, 40, - 3, 4 ], open: 12 },
 	{ id: 'propylaea', lat: 37.971729, lon: 23.72517, far: 80, reach: 20, heading: 77, size: [ 32, 48 ], clear: [ - 40, - 38, 25, 24 ], summit: true, stand: [ 52, 12, 10, 0 ], open: 10 },
-	{ id: 'odeon', lat: 37.97072, lon: 23.724552, far: 100, reach: 42, heading: 186.6, size: [ 64, 80 ], clear: [ - 45, - 44, 27, 44 ], summit: true, stand: [ 79, 2, 12, 0 ], open: 16 },
-	{ id: 'dionysus', lat: 37.970313, lon: 23.727794, far: 80, reach: 30, heading: 167, size: [ 52, 78 ], clear: [ - 42, - 34, 12, 30 ], summit: true, stand: [ 46, 0, 0, 0 ], open: 10 },
+	{ id: 'odeon', lat: 37.97072, lon: 23.724552, far: 100, reach: 42, heading: 186.6, size: [ 64, 80 ], clear: [ - 45, - 47, 36, 47 ], summit: true, stand: [ 79, 2, 12, 0 ], open: 16 },
+	{ id: 'dionysus', lat: 37.970313, lon: 23.727794, far: 80, reach: 30, heading: 167, size: [ 52, 78 ], clear: [ - 42, - 34, 12, 30 ], summit: true, flat: [ - 20, - 18, 13, 18 ], stand: [ 46, 0, 0, 0 ], open: 10 },
 	// Italy, Spain and Portugal (europe_south.py).
 	{ id: 'florence-duomo', lat: 43.773123, lon: 11.256576, reach: 78, heading: 1.5, size: [ 97, 156 ], clear: [ - 46, - 74, 46, 76 ], stand: [ - 46, - 203 ] },
 	{ id: 'giottos-campanile', lat: 43.772851, lon: 11.255697, reach: 8, heading: 2, size: [ 16, 16 ], clear: [ - 8, - 8, 8, 8 ], stand: [ - 19, - 199 ] },
@@ -344,7 +344,7 @@ export const ICON_PLACES = [
 	{ id: 'munich-rathaus', lat: 48.137767, lon: 11.575946, far: 150, reach: 55, heading: 18, size: [ 96, 106 ], clear: [ - 49, - 56, 49, 52 ], stand: [ - 163, - 103 ], open: 18 },
 	{ id: 'elbphilharmonie', lat: 53.541213, lon: 9.984104, far: 300, reach: 58, heading: 85.5, size: [ 114, 98 ], clear: [ - 57, - 57, 60, 44 ], stand: [ - 177, 332 ] },
 	{ id: 'hamburg-rathaus', lat: 53.550411, lon: 9.992406, far: 170, reach: 56, heading: 48.5, size: [ 54, 114 ], clear: [ - 30, - 58, 30, 58 ], stand: [ 180, 127 ], open: 18 },
-	{ id: 'st-michaelis', lat: 53.5484, lon: 9.9788, far: 260, reach: 45, heading: 87, size: [ 74, 54 ], clear: [ - 31, - 29, 46, 29 ], stand: [ - 38, 232 ], open: 20 },
+	{ id: 'st-michaelis', lat: 53.5484, lon: 9.9788, far: 260, reach: 45, heading: 87, size: [ 74, 54 ], clear: [ - 31, - 29, 46, 29 ], stand: [ - 63, 367 ], open: 20 },
 	{ id: 'brussels-town-hall', lat: 50.8465, lon: 4.3518, far: 110, reach: 38, heading: 50.5, size: [ 56, 72 ], clear: [ - 31, - 38, 26, 34 ], stand: [ 71, 44, 0, 0 ], open: 16 },
 	// (All the houses round the Grand-Place.)
 	{ id: 'guild-houses', lat: 50.84675, lon: 4.35245, far: 150, reach: 34, heading: 41, size: [ 106, 160 ], clear: [ - 24, - 73, 26, - 46 ], also: [ [ 27, - 53, 47, - 18 ], [ 26, - 17, 50, 18 ], [ 24, 20, 45, 63 ], [ - 8, 60, 12, 86 ], [ 22.5, 66, 28.5, 95 ], [ - 38, 60, - 26.5, 84 ], [ - 47, 19, - 32, 60 ] ], stand: [ - 2, 41, - 2, - 60 ], open: 14 },
@@ -367,7 +367,7 @@ export const ICON_PLACES = [
 	{ id: 'palace-of-culture', lat: 52.231768, lon: 21.00619, far: 420, reach: 126, heading: 70, size: [ 207, 252 ], clear: [ - 106, - 137, 106, 137 ], stand: [ 252, 350 ], open: 18, most: 40000 },
 	{ id: 'warsaw-castle', lat: 52.247913, lon: 21.014820, reach: 82, heading: 5.5, size: [ 154, 98 ], clear: [ - 62, - 42, 58, 46 ], far: 200, stand: [ - 62, - 118, - 23, - 43 ], open: 16 },
 	{ id: 'sigismund-column', lat: 52.247276, lon: 21.013323, reach: 7, heading: 3, size: [ 11.4, 11.4 ], clear: [ - 6, - 6, 6, 6 ], yard: 8, far: 70, stand: [ - 38, 6 ], open: 10 },
-	{ id: 'dom-luis-bridge', lat: 41.139875, lon: - 8.609418, far: 200, reach: 30, heading: 166.7, size: [ 424, 24 ], clear: [ - 100, - 14, 100, 14 ], stand: [ - 117, 205, 20, 0 ], deck: [ 89.4, 10, 12, 9.9, 6 ], upper: [ - 234, 178, 48.2 ], lift: [ [ 214, 6, 34, 86, 47.8 ], [ 112, 0, 20, 56, 4.4 ] ] },
+	{ id: 'dom-luis-bridge', lat: 41.139875, lon: - 8.609418, far: 200, reach: 30, heading: 166.7, size: [ 424, 24 ], clear: [ - 100, - 14, 100, 14 ], stand: [ - 120.5, 203, 20, 0 ], deck: [ 89.4, 10, 12, 9.9, 6 ], upper: [ - 234, 178, 48.2 ], lift: [ [ 214, 6, 34, 86, 47.8 ], [ 112, 0, 20, 56, 4.4 ] ] },
 	{ id: 'clerigos', lat: 41.145761, lon: - 8.614261, far: 170, reach: 41, heading: 71.5, size: [ 81, 22 ], clear: [ - 40, - 12, 43, 12 ], stand: [ 157, 27, - 33, 0 ], open: 12 },
 	{ id: 'plaza-de-espana', lat: 37.377286, lon: - 5.98636, far: 260, reach: 172, heading: 64.5, size: [ 210, 344 ], clear: [ - 122, - 175, 94, 175 ], stand: [ - 183, 0 ], flat: true, yard: [ - 175, - 140, 40, 140 ], most: 30000, open: 18 },
 	{ id: 'seville-cathedral', lat: 37.385917, lon: - 5.993149, far: 170, reach: 82, heading: 85, size: [ 138, 163 ], clear: [ - 70, - 84, 73, 83 ], stand: [ 60, 173, - 30, 0 ], most: 30000 },

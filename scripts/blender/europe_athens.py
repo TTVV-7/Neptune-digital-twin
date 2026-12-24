@@ -10,7 +10,7 @@ sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
 import bpy  # noqa: E402,F401
 import sculpt  # noqa: E402
 from lib import export, mat, reset  # noqa: E402
-from mason import TAU, Kit, mix  # noqa: E402
+from mason import TAU, Kit, clamp, mix  # noqa: E402
 from paris import facing, statue  # noqa: E402
 
 
@@ -508,18 +508,37 @@ def odeon():
 
 # ------------------------------------------------------------------------ Dionysus' theatre
 def dionysus():
-    # x the way its seats look, south; 0 its paved floor. The first rows are still good, those above lie in bits.
+    # x the way its seats look, south; 0 its paved floor. The first rows are still good, those above lie in bits. The hill falls away before it: a terrace wall holds its floor up.
     k = Kit()
     seat, worn, pale, floor = mat("di_seat", 0xD5CBB4, 0.92), mat("di_worn", 0xBFB197, 0.95), mat("di_pale", 0xE2DAC8, 0.9), mat("di_floor", 0xA9A192, 0.92)
+    earth = mat("di_earth", 0x9A8A68, 1.0)
     rnd = random.Random(12)
-    a0, n = math.pi * 0.5, 39
+    a0, n, RISE = math.pi * 0.5, 39, 0.46
     k.poly(floor, *[(math.cos(math.pi / 2 + math.pi * j / 24) * 9.8, 0.16, math.sin(math.pi / 2 + math.pi * j / 24) * 9.8) for j in range(25)], (4.0, 0.16, -9.8), (4.0, 0.16, 9.8))
     at = lambda a, r, y: (math.cos(a) * r, y, math.sin(a) * r)  # noqa: E731
+    high = lambda t: 11 + 23 * math.sin(math.pi * clamp(t * 1.16 - 0.08)) ** 0.8  # noqa: E731  (how many rows are left, t along the curve: few at its two ends)
+    # The bank they lie on, and the walls that hold its ends.
+    rows = []
+    for i in range(12):
+        rows.append([at(a0 + math.pi * j / 26, 11.0 + high(j / 26) * 0.82 * i / 11, 0.25 + high(j / 26) * RISE * i / 11) for j in range(27)])
+    rows.append([at(a0 + math.pi * j / 26, 11.4 + high(j / 26) * 0.82, -5) for j in range(27)])
+    k.grid(earth, rows, angle=40)
+    for e, t in ((1, 0), (-1, 1)):
+        reach = 11.2 + high(t) * 0.82
+        for q in range(16):
+            y, r = -5.6 + q * 0.94, 10.8 - (q % 2) * 0.6
+            while r < reach:
+                w = rnd.uniform(1.3, 2.2)
+                r0, r1, r = max(10.8, r), min(reach, r + w), r + w
+                if r1 - r0 > 0.2 and y < 0.5 + (r0 - 10.8) / 0.82 * RISE:
+                    k.box((worn, seat, pale)[rnd.choice((0, 0, 1, 1, 2))], (1.5, 0.92, r1 - r0 - 0.03), (0.7, y, e * (r0 + r1) / 2))
     for i in range(34):
-        r, y = 11.2 + i * 0.82, 0.7 + i * 0.42
+        r, y = 11.2 + i * 0.82, 0.7 + i * RISE
         for j in range(n):
+            if i > high((j + 0.5) / n):
+                continue
             if j % 3 == 2 and i < 24:
-                k.poly(floor, at(a0 + math.pi * (j + 0.62) / n, r, y), at(a0 + math.pi * (j + 1) / n, r, y), at(a0 + math.pi * (j + 1) / n, r + 0.82, y + 0.42), at(a0 + math.pi * (j + 0.62) / n, r + 0.82, y + 0.42))
+                k.poly(floor, at(a0 + math.pi * (j + 0.62) / n, r, y), at(a0 + math.pi * (j + 1) / n, r, y), at(a0 + math.pi * (j + 1) / n, r + 0.82, y + RISE), at(a0 + math.pi * (j + 0.62) / n, r + 0.82, y + RISE))
             away = abs(j - n / 2) / n * 2
             if rnd.random() < max(0, (i - 12) / 24 + away * 0.35 - 0.1):
                 continue
@@ -535,8 +554,23 @@ def dionysus():
                     k.box(pale, (0.62, 0.42, 0.5), (0, 0.7, -0.1), F)
     for i in range(20):
         k.box((seat, worn)[i % 2], (rnd.uniform(1.0, 2.2), 0.95, 0.5), (mix(-9.6, 9.6, (i + 0.5) / 20), 0, 0), facing(5.2, 0, 1, 0))
-    for i in range(30):
-        k.box((seat, worn, pale)[i % 3], (rnd.uniform(0.7, 2.0), rnd.uniform(1.4, 2.2), rnd.uniform(0.7, 1.3)), (rnd.uniform(8, 16), -1.2, rnd.uniform(-22, 22)))
+    # The stage's ground, its terrace wall, and what stood on it.
+    k.poly(earth, (0, 0.06, -21), (15.4, 0.06, -21), (15.4, 0.06, 21), (0, 0.06, 21))
+    for z in (-21, 21):
+        k.poly(worn, (0, -6, z), (15.4, -6, z), (15.4, 0.06, z), (0, 0.06, z))
+    F = facing(15.4, 0, 1, 0)
+    s = -21.0
+    for q in range(7):
+        s, i = -21.0 - (q % 2) * 0.7, 0
+        while s < 21:
+            w = rnd.uniform(1.4, 2.4)
+            if q < 6 or rnd.random() < 0.6:
+                a, b = max(-21, s), min(21, s + w)
+                if b - a > 0.2:
+                    k.box((worn, seat, pale)[rnd.choice((0, 0, 1, 1, 2))], (b - a - 0.04, 0.92, 0.9), ((a + b) / 2, -6.1 + q * 0.94, -0.45 + rnd.uniform(-0.05, 0.05)), F)
+            s += w
+    for i in range(26):
+        k.box((seat, worn, pale)[i % 3], (rnd.uniform(0.7, 2.0), rnd.uniform(0.6, 1.5), rnd.uniform(0.7, 1.3)), (rnd.uniform(7.4, 13.8), 0.0, rnd.uniform(-20, 20)))
     return k.node("dionysus", 4.0, 0.55, 12)
 
 
