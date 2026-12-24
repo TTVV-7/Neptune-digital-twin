@@ -7729,6 +7729,20 @@ each is, where its drives start (a pick within 1.5 km of a start begins there), 
   and `node scripts/make-skylines.mjs <id>`.
 - Tests: `npm run test:city-wonders`.
 
+### Famous drives
+
+The Stelvio Pass, the coast road at Big Sur, the Nordschleife and Spa are wonders with a road of their own
+(`drive` in `wonders.js`: `pass`, `coast` or `race`), drawn whole however fast it's driven.
+
+- **The road** is `drive/public/cities/wonders/<id>-road.json`, made by `scripts/wonders/drives.py` from the open
+  map's line and the open heights: its width, slope, camber, level ground each side, bridges and bends' names.
+- `drive-roads.js` reads it and cuts and banks the land to it; `drive-build.js` draws and is what's driven on
+  (`road[ 6 ] === 4` marks its pieces in a square, which `build.js` and `pavement.js` leave alone). Steel rails
+  have a plain upright face, never drawn, that stops the car: their folds lean too far to.
+- Place names only: no event names, logos or sponsors' boards.
+- **Drive them by robot**: `ROAD=1 node scripts/soak-city.mjs spa 60` (`stelvio`, `bigsur`, `nordschleife`;
+  `PHONE=1` for a phone's page) says how far it got, and where it left the road or the surface was wrong.
+
 ## City Drive's airports (since 2026-12-24)
 
 Any airport the open map knows is a real one in City Drive: runways, taxiways, aprons and gates where they

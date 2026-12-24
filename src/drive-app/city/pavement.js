@@ -83,9 +83,10 @@ export function streetField( roads, at ) {
 		}
 
 	};
-	roads.forEach( ( [ line, width, kind, heights, , , , highway ], road ) => {
+	roads.forEach( ( [ line, width, kind, heights, , , bored, highway ], road ) => {
 
-		if ( kind === 'path' ) return;
+		// (4: a famous road, drive-build.js: it has its own edges.)
+		if ( kind === 'path' || bored === 4 ) return;
 		if ( heights ) { deck( line, width, heights, road ); return; }
 		let run = ( ( road + 1 ) * 37.7 ) % 600;
 		for ( let k = 0; k + 3 < line.length; k += 2 ) {
@@ -536,8 +537,9 @@ export function planCrossings( city, field, built ) {
 
 	// The junctions.
 	const nodes = new Map();
-	roads.forEach( ( [ line, width, kind, heights ], road ) => {
+	roads.forEach( ( [ line, width, kind, heights, , , bored ], road ) => {
 
+		if ( bored === 4 ) return;
 		if ( kind === 'path' || width < 6 || heights ) return;
 		for ( let k = 0; k < line.length; k += 2 ) {
 
