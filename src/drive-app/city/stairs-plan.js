@@ -14,14 +14,62 @@ const WIDE = [ 2.2, 3, 5.6 ];
 
 export const stairWidth = ( room, named ) => Math.round( Math.max( WIDE[ 0 ], Math.min( room * 2 - 0.7, named ? WIDE[ 2 ] : WIDE[ 1 ] ) ) * 10 ) / 10;
 
+// The map runs a stair on to the middle of the street at either end; a real one stops at the sidewalk's back, this far (m) past
+// the curb. No more than so much comes off an end.
+const WALK = 2.6, OFF = 16;
+
+/** What says whether a spot's in a street or on its sidewalk. roads: a place's own, [ [ e10, n10, ... ], how wide (m) ]. */
+export function streetUnder( roads ) {
+
+	const cells = new Map(), CELL = 40;
+	for ( const [ flat, wide ] of roads ) for ( let i = 0; i + 3 < flat.length; i += 2 ) {
+
+		const [ ax, ay, bx, by ] = [ flat[ i ] / 10, flat[ i + 1 ] / 10, flat[ i + 2 ] / 10, flat[ i + 3 ] / 10 ], r = wide / 2 + WALK, piece = [ ax, ay, bx - ax, by - ay, r ];
+		for ( let x = Math.floor( ( Math.min( ax, bx ) - r ) / CELL ); x <= Math.floor( ( Math.max( ax, bx ) + r ) / CELL ); x ++ ) for ( let y = Math.floor( ( Math.min( ay, by ) - r ) / CELL ); y <= Math.floor( ( Math.max( ay, by ) + r ) / CELL ); y ++ ) { const key = `${ x },${ y }`; if ( ! cells.has( key ) ) cells.set( key, [] ); cells.get( key ).push( piece ); }
+
+	}
+
+	return ( e, n ) => ( cells.get( `${ Math.floor( e / CELL ) },${ Math.floor( n / CELL ) }` ) ?? [] ).some( ( [ ax, ay, u, v, r ] ) => {
+
+		const t = Math.max( 0, Math.min( 1, ( ( e - ax ) * u + ( n - ay ) * v ) / ( u * u + v * v || 1 ) ) );
+		return Math.hypot( ax + u * t - e, ay + v * t - n ) < r;
+
+	} );
+
+}
+
+/** A stair's line without the part of its start that's in a street; the line as it was if that would take too much. */
+function offStreet( line, street ) {
+
+	if ( ! street( ...line[ 0 ] ) ) return line;
+	let off = 0;
+	for ( let i = 1; i < line.length; i ++ ) {
+
+		const [ [ ax, ay ], [ bx, by ] ] = [ line[ i - 1 ], line[ i ] ], d = Math.hypot( bx - ax, by - ay );
+		for ( let s = 0; s < d; s += 0.5, off += 0.5 ) {
+
+			if ( off > OFF ) return line;
+			const spot = [ ax + ( bx - ax ) * s / d, ay + ( by - ay ) * s / d ];
+			if ( ! street( ...spot ) ) return [ spot, ...line.slice( i ) ];
+
+		}
+
+	}
+
+	return line;
+
+}
+
 /**
  * The flights among a place's mapped stairs, for the place's own record: [ [ e10, n10, ... ] (its foot first), how wide (dm), 1 if it has a name ].
- * found: [ { line: [ [ e, n ] ... ], wide, named } ]; lie( e, n ): the ground.
+ * found: [ { line: [ [ e, n ] ... ], wide, named } ]; lie( e, n ): the ground; street( e, n ): streetUnder's.
  */
-export function stairsOf( found, lie ) {
+export function stairsOf( found, lie, street = () => false ) {
 
 	const out = [], had = new Set();
-	for ( const { line, wide, named } of found ) {
+	for ( const { line: mapped, wide, named } of found ) {
+
+		const line = [ ...offStreet( [ ...offStreet( mapped, street ) ].reverse(), street ) ].reverse();
 
 		let long = 0;
 		for ( let i = 1; i < line.length; i ++ ) long += Math.hypot( line[ i ][ 0 ] - line[ i - 1 ][ 0 ], line[ i ][ 1 ] - line[ i - 1 ][ 1 ] );

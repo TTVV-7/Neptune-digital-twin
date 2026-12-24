@@ -1,7 +1,7 @@
 import assert from 'node:assert/strict';
 import test from 'node:test';
 import { Group, MeshBasicMaterial, Raycaster, Vector3 } from 'three';
-import { RISER, flightOf, rockOn, stairWatch, stairWidth, stairsOf, stairsUnder } from '../src/drive-app/city/stairs-plan.js';
+import { RISER, flightOf, rockOn, stairWatch, stairWidth, stairsOf, stairsUnder, streetUnder } from '../src/drive-app/city/stairs-plan.js';
 import { buildStairs } from '../src/drive-app/city/stairs.js';
 
 // Run with `npm run test:city-stairs`: the world's outdoor stairs (stairs-plan.js, stairs.js).
@@ -21,6 +21,9 @@ test( 'what is a flight of stairs: high enough, steep enough, its foot first and
 	assert.deepEqual( stairsOf( found, hill( 0.3 ) ), [ [ [ 0, 0, 0, 400 ], 56, 1 ] ] );
 	assert.deepEqual( stairsOf( found, () => 12 ), [] );
 	assert.deepEqual( stairsOf( [], hill( 0.3 ) ), [] );
+	// (Mapped to the middle of the street at its foot, it begins behind the sidewalk.)
+	const [ [ short ] ] = stairsOf( found, hill( 0.3 ), streetUnder( [ [ [ - 300, 0, 300, 0 ], 8 ] ] ) );
+	assert.ok( short[ 1 ] >= 66 && short[ 1 ] <= 72 && short.at( - 1 ) === 400, JSON.stringify( short ) );
 	// (A street of stairs is as wide as there's room for, up to a point; a plain one is a path.)
 	assert.equal( stairWidth( 9, true ), 5.6 );
 	assert.equal( stairWidth( 9, false ), 3 );

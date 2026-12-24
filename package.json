@@ -198,6 +198,7 @@
     "test:city-skyline": "node --test scripts/test-city-skyline.mjs",
     "test:city-far-towers": "node --test scripts/test-city-far-towers.mjs",
     "test:city-famous-views": "node --test scripts/test-city-famous-views.mjs",
+    "test:city-painted-walls": "node --test scripts/test-city-painted-walls.mjs",
     "test:city-submarine": "node --test scripts/test-city-submarine.mjs",
     "test:city-submarine-ui": "node --test scripts/test-city-submarine-ui.mjs",
     "test:city-afloat": "node --test scripts/test-city-afloat.mjs",

@@ -18,6 +18,7 @@ import { furnish, streetKit } from './street-things.js';
 import { buildStairs } from './stairs.js';
 import { buildStrung } from './strung.js';
 import { buildHungSigns } from './hung-signs.js';
+import { buildPaintedWalls } from './painted-walls.js';
 import { buildTrolleyWires } from './trolley-wires.js';
 import { buildYuletide } from './yuletide.js';
 import { goodsKit } from './york-goods.js';
@@ -383,7 +384,7 @@ export function buildStreetLife( city, models, at, { nearestStreet, nearestRoad,
 	// (New York's lights have names of their own on them: new-york-kerb.js.)
 	const names = named ? buildCornerNames( city, { posts: corners, signals: [ 'us', 'qc' ].includes( regionOf( city.origin ) ) && ! hasKerb( city ) ? signals : [], isDown: ( e, n ) => !! smash?.isDown( e, n ) } ) : null;
 	if ( names ) group.add( names.mesh ), count.names = names.count;
-	Object.assign( count, buildStrung( city, at, group, squares, built ), buildYuletide( city, at, group, squares ), buildHungSigns( city, at, group, squares, { built } ) );
+	Object.assign( count, buildStrung( city, at, group, squares, built ), buildYuletide( city, at, group, squares ), buildHungSigns( city, at, group, squares, { built } ), buildPaintedWalls( city, at, group, squares ) );
 	const stairs = buildStairs( city, at, group, squares, { material, built } );
 	Object.assign( count, stairs.count );
 	const own = characterOf( city );
