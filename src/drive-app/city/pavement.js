@@ -230,7 +230,7 @@ const PAVED_ROUND = {
 	'egyptian-museum': 90, 'mogamma': 110, 'abdeen-palace': 170, 'ramses-station': 130, 'mosque-of-muhammad-ali': 110, 'mosque-of-al-nasir-muhammad': 70, 'mosque-of-sultan-hassan': 100, 'al-rifai-mosque': 80, 'al-hussein-mosque': 110, 'al-azhar-mosque': 90, 'al-hakim-mosque': 80, 'mosque-of-ibn-tulun': 90 };
 
 // What stands among gardens where a region has them (regions.js's `gardens`): houses, and blocks of flats set well apart.
-const HOUSE = /^(house_|terrace|brownstone|dc_row|bos_row|decker|shotgun|bungalow|bay_gable)/, FLATS = /^(tenement|prewar|white_brick|eggcrate)$/;
+const HOUSE = /^(house_|terrace|brownstone|dc_row|bos_row|decker|shotgun|bungalow|bay_gable|mtl_plex)/, FLATS = /^(tenement|prewar|white_brick|eggcrate)$/;
 
 /**
  * How built up each of the ground's points is, by the buildings round it: { town, lived } from 0 to 1 each,

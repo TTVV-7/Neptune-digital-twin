@@ -27,6 +27,7 @@
 // Weights are lists with repeats: picked by the building's own number.
 
 import { AMERICAN, AMERICAN_CITIES } from './regions-america.js';
+import { NORTHERN, NORTHERN_CITIES } from './regions-north.js';
 
 const RED_BRICK = [ '#a4573f', '#96503c', '#8a4a3a', '#b0644a', '#7c4335', '#a35f4a' ];
 const BROWN_BRICK = [ '#8b6552', '#7a5a4a', '#9a7560', '#6e5145' ];
@@ -538,6 +539,7 @@ export const REGIONS = {
 	},
 	// (Washington, Boston, Seattle and New Orleans.)
 	...AMERICAN,
+	...NORTHERN,
 };
 
 // Cities with a look of their own part of the world, and a river or canals between stone walls through the middle (`bank`, `even`, `clearance`: see London's).
@@ -571,6 +573,7 @@ export function regionStyles( name ) {
 // Cities that aren't like the country round them: [ latitude, longitude, km ].
 const CITIES = [
 	...AMERICAN_CITIES,
+	...NORTHERN_CITIES,
 	// (Manhattan, and what faces it across the East River.)
 	[ 'nyc', [ [ 40.755, - 73.975, 5.4 ], [ 40.71, - 74.005, 3.4 ], [ 40.8, - 73.955, 3 ], [ 40.832, - 73.945, 2.4 ], [ 40.858, - 73.932, 2 ] ] ],
 	// (Toronto's old city, from High Park to the Beaches and up past Casa Loma. Rio, with Barra. Mexico City inside its outer ring. Buenos Aires inside General Paz.)
