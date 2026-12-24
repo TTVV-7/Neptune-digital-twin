@@ -29,4 +29,6 @@ export default [
 	{ name: 'Pinelands and Langa', ring: box( - 33.9550, - 33.9180, 18.4850, 18.5450 ), look: { ...flats, roof: { house: [ 12, 'hipped', 0.7, [ '#6a5a48', '#5a4c3e', '#8a4a3a' ] ] } } },
 	{ name: 'Muizenberg and Kalk Bay', ring: box( - 34.1450, - 34.0850, 18.4350, 18.5000 ), look: { ...row, mid: [ 'deco', 'pale', 'tower_rails' ], low: [ 'pale', 'syd_terrace', 'deco' ], house: [ 'house_stucco', 'syd_terrace', 'pale' ], paint: { syd_terrace: [ ...WHITE, ...OLD ] } } },
 	{ name: 'The Cape Flats', ring: box( - 34.12, - 33.87, 18.48, 18.75 ), look: { ...flats, roof: { house: [ 14, 'gabled', 0.4, [ '#a3a9a8', '#8d9698', '#8a4a3a', '#7b8587' ] ] } } },
+	// (The café, the shop and the station's outbuildings, all of the mountain's own grey stone.)
+	{ name: 'Table Mountain\'s top', ring: box( - 33.9800, - 33.9560, 18.3950, 18.4300 ), look: { mid: [ 'portland' ], low: [ 'portland' ], shop: [ 'portland' ], house: [ 'portland' ], brick: [ 'portland' ], works: [ 'portland' ], shops: false, typical: 3.4, paint: { portland: [ '#8f8a80', '#9a9488', '#a39c8e' ] }, roof: { house: [ 0, 'hipped', 0.5, [ '#8d9698' ] ], low: [ 0, 'hipped', 0.5, [ '#8d9698' ] ] } } },
 ];
