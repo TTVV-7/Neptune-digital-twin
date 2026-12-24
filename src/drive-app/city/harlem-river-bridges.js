@@ -200,8 +200,8 @@ function pier( b, stone, p, q ) {
 // ---- The High Bridge.
 const BLUE = 0xb3c6c6, SHADE = 0x8ea3a5, STONE = 0xa99a83, BAND = 0xbdb09a, INNER = 0x8f8270, BRICK = 0x9d5a49, IRON = 0x25292b;
 const H = 3.7, GREAT = 24.4, SMALL = 15.24, LAST = 14.2;
-// The posts of its fence, a wire hung from each to the next.
-const posts = ( x, y ) => x % 64 < 4 || Math.abs( y - ( 25 + 5 * ( ( x % 64 - 34 ) / 30 ) ** 2 ) ) < 1.2 || x % 64 > 61 && y > 26;
+// The posts of its fence, and the wires strung along between them.
+const posts = ( x, y ) => x % 64 < 3 || y > 30 || y % 6 === 0;
 
 function highBridge( b ) {
 
