@@ -166,6 +166,7 @@
     "test:city-americas": "node --test scripts/test-city-americas.mjs",
     "test:city-asia": "node --test scripts/test-city-asia.mjs",
     "test:city-india": "node --test scripts/test-city-india.mjs",
+    "test:city-east": "node --test scripts/test-city-east.mjs",
     "test:city-london": "node --test scripts/test-city-london.mjs",
     "test:city-sydney": "node --test scripts/test-city-sydney.mjs",
     "test:city-rome": "node --test scripts/test-city-rome.mjs",
