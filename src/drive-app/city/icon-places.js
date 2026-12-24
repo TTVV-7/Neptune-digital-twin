@@ -627,7 +627,7 @@ export const ICON_PLACES = [
 	{ id: 'black-stadium', lat: 36.090735, lon: - 115.183332, far: 360, reach: 182, heading: 17, size: [ 293, 248 ], clear: [ - 138, - 116, 138, 116 ], stand: [ 199, - 74 ] },
 	{ id: 'strip-wheel', lat: 36.117421, lon: - 115.168366, far: 300, reach: 99, heading: 0, size: [ 160, 70 ], clear: [ - 26, - 16, 26, 16 ], stand: [ 82, - 500 ] },
 	{ id: 'welcome-sign', lat: 36.08218, lon: - 115.17277, far: 45, reach: 5, heading: 180, size: [ 4, 8 ], clear: [ - 3, - 5, 3, 5 ], stand: [ 42, - 13 ] },
-	{ id: 'light-canopy', lat: 36.170709, lon: - 115.14406, far: 280, reach: 283, heading: 118, size: [ 457, 30 ], clear: [ - 1, - 1, 1, 1 ], stand: [ - 144, 0 ] },
+	{ id: 'light-canopy', lat: 36.170709, lon: - 115.14406, far: 280, reach: 283, heading: 118, size: [ 457, 30 ], clear: [ - 1, - 1, 1, 1 ], stand: [ - 144, 0 ], through: 15 },
 	{ id: 'neon-cowboy', lat: 36.171094, lon: - 115.145169, far: 60, reach: 5, heading: 298, size: [ 2, 8 ], clear: [ - 1, - 1, 1, 1 ], stand: [ 34, 10 ] },
 	{ id: 'pink-dome', lat: 36.138184, lon: - 115.166392, far: 240, reach: 99, heading: 0, size: [ 131, 159 ], clear: [ - 60, - 74, 60, 74 ], stand: [ 104, 38 ] },
 	// Los Angeles (models: scripts/blender/los_angeles.py).
@@ -743,7 +743,15 @@ export function standOf( icon, e, n ) {
 }
 
 // The line a landmark's own view is kept open along ( `open`): [ from east, north, to east, north, m each side ] or null.
+// ( `through`: a roof over a street, open from end to end: no trees grow under it.)
 export function viewOf( icon, e, n ) {
+
+	if ( icon.through ) {
+
+		const [ x, y ] = standOf( icon, e, n ).at, half = icon.size[ 0 ] / 2 / ( Math.hypot( e - x, n - y ) || 1 ), dx = ( e - x ) * half, dy = ( n - y ) * half;
+		return [ e - dx, n - dy, e + dx, n + dy, icon.through ].map( v => + v.toFixed( 1 ) );
+
+	}
 
 	const from = icon.open && standOf( icon, e, n );
 	return from ? [ ...from.at, + e.toFixed( 1 ), + n.toFixed( 1 ), icon.open ] : null;
