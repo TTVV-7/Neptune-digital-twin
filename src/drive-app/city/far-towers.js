@@ -2,7 +2,7 @@
 // its real ones are drawn and past the plain blocks that stand near the busiest places (skyline.js). The best known have their own
 // shapes (famous-towers.js), the rest are the open map's as plain blocks, and all have their lights on at night. One small file a city
 // (scripts/make-far-towers.mjs), two things drawn. The haze thins up where they stand (haze.js's `aloft`), or none would show.
-import { BufferAttribute, BufferGeometry, Color, InstancedMesh, Matrix4, Mesh, MeshLambertMaterial, BoxGeometry, Quaternion, Vector3 } from 'three';
+import { BufferAttribute, BufferGeometry, Color, InstancedBufferAttribute, InstancedMesh, Matrix4, Mesh, MeshLambertMaterial, BoxGeometry, Quaternion, Vector3 } from 'three';
 import { NEW_YORK_TOWERS } from './famous-towers.js';
 import { NIGHT } from './lighting.js';
 import { towerLights } from './tower-lights.js';
@@ -16,6 +16,16 @@ export const towersFile = id => `cities/skyline/${ id }-towers.gz`;
 
 // The city whose towers a drive that starts at ( lat, lon ) sees, or null.
 export const farCityAt = ( lat, lon ) => FAR_CITIES.find( c => Math.hypot( ( lat - c.lat ) * RAD * R, ( lon - c.lon ) * RAD * R * Math.cos( lat * RAD ) ) < c.reach ) ?? null;
+
+// ( east, north ) => whether a famous tower's own shape stands there, of a drive with its middle at ( lat0, lon0 ): null past them all.
+export function famousAt( { lat0, lon0 } ) {
+
+	const city = farCityAt( lat0, lon0 );
+	if ( ! city ) return null;
+	const cos = Math.cos( lat0 * RAD ), own = city.famous.map( ( { at: [ lat, lon ], own: r } ) => [ ( lon - lon0 ) * RAD * R * cos, ( lat - lat0 ) * RAD * R, r ] );
+	return ( east, north ) => own.some( ( [ e, n, r ] ) => Math.hypot( e - east, n - north ) < r );
+
+}
 
 // A ring's eight corners, metres ( across, deep ): a square's, each cut off by so much of it.
 function corners( [ , w, d, cut = 0, x = 0, z = 0 ] ) {
@@ -97,15 +107,15 @@ float farRooms( vec2 at, float level ) {
 }
 `;
 
-// from: { value } how near (m) the real ones, or the plain blocks, take over.
-function material( from, key ) {
+// A tower's `until`: how near (m) it's left out, as its real one, or the plain block for it, is drawn there.
+function material( key ) {
 
 	const made = new MeshLambertMaterial( key === 'famous' ? { vertexColors: true } : {} );
 	made.onBeforeCompile = shader => {
 
-		Object.assign( shader.uniforms, { pastFrom: from, cityDark: NIGHT } );
+		shader.uniforms.cityDark = NIGHT;
 		shader.vertexShader = shader.vertexShader.replace( '#include <common>', `#include <common>
-uniform float pastFrom;
+attribute float until;
 #ifndef USE_INSTANCING
 attribute vec3 glow;
 attribute vec2 middle;
@@ -129,7 +139,7 @@ varying float vOwn;` ).replace( '#include <project_vertex>', `#include <project_
 	vOwn = fract( dot( mid, vec2( 0.0137, 0.0291 ) ) );
 	vec2 along = length( out_.xz ) > 0.01 ? normalize( vec2( - out_.z, out_.x ) ) : vec2( 1.0, 0.0 );
 	vFace = vec2( dot( stands.xz - mid, along ), stands.y );
-	if ( distance( mid, cameraPosition.xz ) < pastFrom ) gl_Position = vec4( 2.0, 2.0, 2.0, 1.0 );
+	if ( distance( mid, cameraPosition.xz ) < until ) gl_Position = vec4( 2.0, 2.0, 2.0, 1.0 );
 }` );
 		shader.fragmentShader = shader.fragmentShader.replace( '#include <common>', `#include <common>${ CHANCE }` )
 			.replace( '#include <color_fragment>', `#include <color_fragment>
@@ -154,13 +164,15 @@ varying float vOwn;` ).replace( '#include <project_vertex>', `#include <project_
 export function createFarTowers( { city, blocks, lat0, lon0, small = false, ground = () => 0, date = new Date() } ) {
 
 	const PER = 7, cos = Math.cos( lat0 * RAD ), spot = ( lat, lon ) => [ ( lon - lon0 ) * RAD * R * cos, ( lat - lat0 ) * RAD * R ];
-	const [ me, mn ] = spot( city.lat, city.lon ), from = { value: 0 }, past = { value: 0 }, lights = towerLights( date );
+	const [ me, mn ] = spot( city.lat, city.lon ), lights = towerLights( date );
 	const own = city.famous.map( tower => ( { tower, at: spot( ...tower.at ) } ) );
 
 	// The famous ones, all in one piece.
 	const parts = own.map( ( { tower, at } ) => ( { at, high: ground( ...at ) ?? 0, ...shapeOf( tower, lights ) } ) ), corners = parts.reduce( ( sum, p ) => sum + p.position.length / 3, 0 );
-	const position = new Float32Array( corners * 3 ), normal = new Float32Array( corners * 3 ), colour = new Float32Array( corners * 3 ), glow = new Float32Array( corners * 3 ), middle = new Float32Array( corners * 2 ), index = new Uint32Array( corners / 4 * 6 );
+	const position = new Float32Array( corners * 3 ), normal = new Float32Array( corners * 3 ), colour = new Float32Array( corners * 3 ), glow = new Float32Array( corners * 3 ), middle = new Float32Array( corners * 2 ), famousUntil = new Float32Array( corners ), index = new Uint32Array( corners / 4 * 6 );
 	let i = 0;
+	for ( const p of parts ) p.from = i, i += p.position.length / 3;
+	i = 0;
 	for ( const p of parts ) for ( let k = 0; k < p.position.length; k += 3, i ++ ) {
 
 		// (East is -x. A foot goes well down, as the ground's only roughly known.)
@@ -176,9 +188,10 @@ export function createFarTowers( { city, blocks, lat0, lon0, small = false, grou
 	for ( let f = 0; f < corners / 4; f ++ ) index.set( [ 0, 1, 2, 0, 2, 3 ].map( k => f * 4 + k ), f * 6 );
 	const shape = new BufferGeometry();
 	for ( const [ name, list, size ] of [ [ 'position', position, 3 ], [ 'normal', normal, 3 ], [ 'color', colour, 3 ], [ 'glow', glow, 3 ], [ 'middle', middle, 2 ] ] ) shape.setAttribute( name, new BufferAttribute( list, size ) );
+	shape.setAttribute( 'until', new BufferAttribute( famousUntil, 1 ) );
 	shape.setIndex( new BufferAttribute( index, 1 ) );
 	shape.computeBoundingSphere();
-	const famous = new Mesh( shape, material( from, 'famous' ) );
+	const famous = new Mesh( shape, material( 'famous' ) );
 
 	// The rest, a box each: not where a famous one stands.
 	const kept = [];
@@ -193,7 +206,9 @@ export function createFarTowers( { city, blocks, lat0, lon0, small = false, grou
 	// (Without its underside.)
 	box.setIndex( [ ...box.index.array ].filter( ( _, j ) => j < 18 || j >= 24 ) );
 	box.clearGroups();
-	const rest = new InstancedMesh( box, material( past, 'rest' ), kept.length );
+	const rest = new InstancedMesh( box, material( 'rest' ), kept.length );
+	const restUntil = new Float32Array( kept.length );
+	box.setAttribute( 'until', new InstancedBufferAttribute( restUntil, 1 ) );
 	const m = new Matrix4(), q = new Quaternion(), up = new Vector3( 0, 1, 0 ), at = new Vector3(), size = new Vector3(), hue = new Color();
 	kept.forEach( ( [ e, n, along, across, turn, high, hex ], j ) => {
 
@@ -206,14 +221,48 @@ export function createFarTowers( { city, blocks, lat0, lon0, small = false, grou
 	const meshes = [ famous, rest ];
 	for ( const mesh of meshes ) { mesh.name = 'skyline'; mesh.raycast = () => {}; mesh.matrixAutoUpdate = false; }
 
-	return {
-		meshes, count: { famous: own.length, rest: kept.length, triangles: corners / 2 + kept.length * 10 },
-		// Each frame. range: how far the real buildings are drawn; blocks: how far the plain blocks go (skyline.js), or 0.
-		update( { range, blocks: reach = 0, shown = true } ) {
+	// Which square each stands in: what it's left out for goes by whether that one has come yet.
+	const squares = new Map();
+	const squareOf = ( e, n, half, side ) => {
 
-			from.value = range;
-			past.value = Math.max( range, reach );
+		const i = Math.floor( ( e + half ) / side ), j = Math.floor( ( n + half ) / side ), key = `${ i },${ j }`;
+		if ( ! squares.has( key ) ) squares.set( key, { key, core: Math.abs( - half + ( i + 0.5 ) * side ) < half && Math.abs( - half + ( j + 0.5 ) * side ) < half, famous: [], rest: [], was: '' } );
+		return squares.get( key );
+
+	};
+	let last = - Infinity, sorted = 0;
+
+	return {
+		until: { famous: famousUntil, rest: restUntil }, meshes, count: { famous: own.length, rest: kept.length, triangles: corners / 2 + kept.length * 10 },
+		// Each frame. range: how far the real buildings are drawn; real() => the squares ( "i,j" ) that have come, round the first;
+		// half, side: the first square's half side and the side of those round it (m; outskirts.js).
+		// blocks( "i,j" ) => whether the plain blocks (skyline.js) of one stand. The famous stand in for theirs, near or far.
+		update( { range, real = () => new Set(), blocks = () => false, shown = true, half = 600, side = 1200, now = performance.now() } ) {
+
 			for ( const mesh of meshes ) mesh.visible = shown;
+			if ( ! shown || now - last < 250 ) return;
+			last = now;
+			if ( sorted !== side ) {
+
+				sorted = side;
+				squares.clear();
+				for ( const p of parts ) squareOf( ...p.at, half, side ).famous.push( p );
+				kept.forEach( ( [ e, n ], j ) => squareOf( e, n, half, side ).rest.push( j ) );
+
+			}
+
+			const come = real();
+			for ( const square of squares.values() ) {
+
+				const there = square.core || come.has( square.key ) ? range : 0, block = blocks( square.key ), is = `${ there },${ block }`;
+				if ( is === square.was ) continue;
+				square.was = is;
+				for ( const p of square.famous ) famousUntil.fill( there, p.from, p.from + p.position.length / 3 );
+				for ( const j of square.rest ) restUntil[ j ] = block ? 1e9 : there;
+				if ( square.famous.length ) shape.attributes.until.needsUpdate = true;
+				if ( square.rest.length ) box.attributes.until.needsUpdate = true;
+
+			}
 
 		},
 		dispose() { for ( const mesh of meshes ) { mesh.removeFromParent(); mesh.geometry.dispose(); mesh.material.dispose(); mesh.dispose?.(); } },

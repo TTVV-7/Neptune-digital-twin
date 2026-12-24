@@ -104,14 +104,24 @@ export async function blocksIn( { dx, dy, side, ...of }, tileOf, kept ) {
 // Greys and browns for those the map has no colour for.
 const PLAIN = [ 0x8d8a85, 0xa39d94, 0x7c7f84, 0x8f7a6b, 0xb0aaa0, 0x6f7780 ];
 
+// The blocks but those where `skip( east, north )`.
+export function leaveOut( blocks, skip ) {
+
+	const left = [];
+	for ( let i = 0; i < blocks.length; i += PER ) if ( ! skip( blocks[ i ], blocks[ i + 1 ] ) ) left.push( ...blocks.subarray( i, i + PER ) );
+	return left.length === blocks.length ? blocks : Float32Array.from( left );
+
+}
+
 /**
  * @param half, side the first square's half side and the outskirts' squares' side (m)
  * @param ask( { dx, dy, side } ) => { blocks, bytes } (square-maker.js)
  * @param ground( east, north ) => the far country's height there (m), or null while there's none
  * @param ready( { traverse } ) => their shaders made, before they're drawn: a promise
  * @param shown() => outskirts.js's squares in view
+ * @param skip( east, north ) => true where a famous tower's own shape stands instead (far-towers.js)
  */
-export function createSkyline( { scene, half, side, small = false, ask, ground, shown, ready = async () => {} } ) {
+export function createSkyline( { scene, half, side, small = false, ask, ground, shown, ready = async () => {}, skip = null } ) {
 
 	const reach = small ? REACH.small : REACH.large;
 	const box = new BoxGeometry( 1, 1, 1 ).translate( 0, 0.5, 0 );
@@ -145,8 +155,9 @@ export function createSkyline( { scene, half, side, small = false, ask, ground, 
 		busy = true;
 		try {
 
-			const { blocks, bytes } = await ask( { dx: cell.dx, dy: cell.dy, side } );
+			const { blocks: all_, bytes } = await ask( { dx: cell.dx, dy: cell.dy, side } );
 			count.bytes += bytes;
+			const blocks = skip ? leaveOut( all_, skip ) : all_;
 			if ( gone || cell.dropped ) return;
 			cell.made = true;
 			const n = blocks.length / PER;
@@ -201,6 +212,8 @@ export function createSkyline( { scene, half, side, small = false, ask, ground, 
 		// Set while they're left out ( a slow phone or computer: main.js's steps ).
 		off: false,
 		reach, count, materials: [ all, past ],
+		// Whether a square's ( "i,j" ) blocks stand.
+		has( key ) { return ! this.off && !! cells.get( key )?.mesh; },
 		// Each frame: range, how far the real buildings are drawn (m).
 		update( { east, north, heading = 0, camera, range } ) {
 

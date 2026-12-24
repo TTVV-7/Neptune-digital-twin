@@ -81,7 +81,7 @@ import { buildSigns } from './signs.js';
 import { createOutskirts } from './outskirts.js';
 import { createSkyline } from './skyline.js';
 import { readBlocks, readySkyline } from './skyline-files.js';
-import { createFarTowers, farCityAt, towersFile } from './far-towers.js';
+import { createFarTowers, famousAt, farCityAt, towersFile } from './far-towers.js';
 import { askBlocks } from './square-maker.js';
 import { compile, createArrivals } from './arrivals.js';
 import { sendPartsWith } from './part-send.js';
@@ -1692,7 +1692,7 @@ async function openCity( id, { hold = false } = {} ) {
 					const cos = data.cos ?? Math.cos( lat0 * Math.PI / 180 );
 					skyline = createSkyline( { scene, half: data.size[ 0 ] / 2, side: outskirts.side, small: touch, shown: () => outskirts?.shown ?? [],
 						ready: them => arrivals.ready( them, async () => true, { shadersOnly: true } ),
-						ask: farBlocks ?? ( square => askBlocks( { ...square, lat0, lon0, cos } ) ),
+						ask: farBlocks ?? ( square => askBlocks( { ...square, lat0, lon0, cos } ) ), skip: famousAt( { lat0, lon0 } ),
 						ground( east, north ) {
 
 							if ( ! farLand ) return null;
@@ -2149,10 +2149,10 @@ const drawTo = ( near, far ) => {
 
 };
 // A big city's towers as they show from all round it (far-towers.js), once the land they stand on is known. ?skyline=0: none.
-function standTowers( built, { origin: [ lat0, lon0 ], wonder: far } ) {
+function standTowers( built, data ) {
 
-	const of = farCityAt( lat0, lon0 );
-	if ( ! of || far || lastPage.kills || typeof DecompressionStream === 'undefined' || new URLSearchParams( location.search ).get( 'skyline' ) === '0' ) return;
+	const [ lat0, lon0 ] = data.origin, of = farCityAt( lat0, lon0 );
+	if ( ! of || data.wonder || lastPage.kills || typeof DecompressionStream === 'undefined' || new URLSearchParams( location.search ).get( 'skyline' ) === '0' ) return;
 	readBlocks( towersFile( of.id ) ).then( async ( { blocks } ) => {
 
 		if ( hillsFor !== built || ! farLand ) return;
@@ -2518,7 +2518,7 @@ renderer.setAnimationLoop( time => {
 
 		if ( ! farTowers ) return;
 		const shown = ! skylineOff && ! uncover.range;
-		farTowers.update( { range: DRAW_RANGE, blocks: skyline && ! skyline.off ? skyline.reach : 0, shown } );
+		farTowers.update( { range: DRAW_RANGE, half: city.data.size[ 0 ] / 2, side: outskirts?.side, real: () => new Set( ( outskirts?.shown ?? [] ).filter( tile => tile.shown === 1 ).map( tile => `${ tile.i },${ tile.j }` ) ), blocks: key => !! skyline?.has( key ), shown } );
 		// (Not in the weather's fog, which brings the far distance in.)
 		aloft.x = shown ? 0.8 * Math.min( 1, Math.max( 0, ( scene.fog.far / DRAW_RANGE - 0.4 ) / 0.5 ) ) : 0;
 

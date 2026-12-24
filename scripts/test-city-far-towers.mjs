@@ -4,7 +4,8 @@ import assert from 'node:assert/strict';
 import { readFileSync, statSync } from 'node:fs';
 import { gunzipSync } from 'node:zlib';
 import { PerspectiveCamera } from 'three';
-import { FAR_CITIES, TALL, createFarTowers, farCityAt, shapeOf, towersFile } from '../src/drive-app/city/far-towers.js';
+import { FAR_CITIES, TALL, createFarTowers, famousAt, farCityAt, shapeOf, towersFile } from '../src/drive-app/city/far-towers.js';
+import { leaveOut } from '../src/drive-app/city/skyline.js';
 import { unpackSkyline } from '../src/drive-app/city/skyline-files.js';
 import { towerLights } from '../src/drive-app/city/tower-lights.js';
 
@@ -90,11 +91,28 @@ test( 'they stand where they are, the famous ones in place of the map\'s own blo
 	assert.equal( Math.round( top ), 448 );
 	const m = rest.instanceMatrix.array;
 	for ( let i = 0; i < rest.count; i ++ ) assert.ok( Math.hypot( m[ i * 16 + 12 ] + 332, m[ i * 16 + 14 ] - 5018 ) > 70 );
-	all.update( { range: 2200, blocks: 4500, shown: true } );
+	// (The Empire State's square, "0,4": left out within the real ones' range once that has come, and the rest there where the plain blocks stand.)
+	const square = ( e, n ) => `${ Math.floor( ( e + 600 ) / 1200 ) },${ Math.floor( ( n + 600 ) / 1200 ) }`, key = square( 332, 5018 );
+	const untils = () => { let own = null; for ( let i = 0; i < middle.count; i ++ ) if ( Math.hypot( middle.getX( i ) + 332, middle.getY( i ) - 5018 ) < 25 ) own = all.until.famous[ i ]; const those = []; for ( let i = 0; i < rest.count; i ++ ) if ( square( - m[ i * 16 + 12 ], m[ i * 16 + 14 ] ) === key ) those.push( all.until.rest[ i ] ); return [ own, new Set( those ) ]; };
+	const at = ( now, more = {} ) => { all.update( { range: 2200, now, ...more } ); return untils(); };
+	assert.deepEqual( at( 1000 ), [ 0, new Set( [ 0 ] ) ] );
+	assert.deepEqual( at( 2000, { blocks: k => k === key } ), [ 0, new Set( [ Math.fround( 1e9 ) ] ) ] );
+	assert.deepEqual( at( 3000, { real: () => new Set( [ key ] ) } ), [ 2200, new Set( [ 2200 ] ) ] );
+	assert.deepEqual( at( 4000, { real: () => new Set( [ key ] ), range: 1200 } ), [ 1200, new Set( [ 1200 ] ) ] );
+	assert.deepEqual( at( 5000 ), [ 0, new Set( [ 0 ] ) ] );
 	assert.ok( famous.visible && rest.visible );
 	all.update( { range: 2200, shown: false } );
 	assert.ok( ! famous.visible && ! rest.visible );
 	assert.ok( new PerspectiveCamera().isCamera );
 	all.dispose(); few.dispose();
+
+} );
+
+test( 'the plain blocks leave room for the famous ones\' own shapes', () => {
+
+	const stands = famousAt( { lat0: 40.7033, lon0: - 73.9896 } );
+	assert.ok( stands( 332, 5018 ) && ! stands( 0, 0 ) );
+	assert.equal( famousAt( { lat0: 49.28, lon0: - 123.12 } ), null );
+	assert.deepEqual( [ ...leaveOut( Float32Array.from( [ 332, 5018, 1, 1, 0, 400, 0, 10, 10, 1, 1, 0, 90, 0 ] ), stands ) ], [ 10, 10, 1, 1, 0, 90, 0 ] );
 
 } );
