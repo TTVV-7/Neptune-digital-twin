@@ -338,7 +338,7 @@ def abdul_samad():
     for z0, z1 in ((-88, -80), (34, 45)):
         F = facing(-37, (z0 + z1) / 2, -1, 0)
         arches(k, brick, F, -(z1 - z0) / 2, (z1 - z0) / 2, 0, 8, 1, 0.7, 0.5, 16, (0.5, 0.2), None, trim)
-        k.box(trim, (z1 - z0, 0.6, 16), (0, 8, -8), F)
+        k.box(trim, (z1 - z0, 0.6, 2.4), (0, 8, -1.2), F)
     # The clock tower.
     c = (-36, -6)
     a = 3.7
@@ -1071,9 +1071,52 @@ def murugan():
     return k.node("batu-caves-murugan", 6.0, 0.42, 8)
 
 
-NAMES = {"petronas": "petronas-towers", "merdeka": "merdeka-118", "exchange": "exchange-106", "maybank": "menara-maybank", "tabung": "menara-tabung-haji", "dayabumi": "menara-dayabumi", "abdul_samad": "sultan-abdul-samad-building",
+def petaling():
+    # The market street of Chinatown: red posts down both sides, trusses over the way, lanterns in strings and a cloth of many colours
+    # along each side, a green-tiled arch at both ends. +x along the street. (Nothing flat over the middle: a car is let down from above.)
+    k = Kit()
+    red, dark, gold, green = mat("pt_red", 0xB3202A, 0.55), mat("pt_dark", 0x7A1A20, 0.6), mat("pt_gold", 0xE0AE3C, 0.4, 0.5), mat("pt_tile", 0x2F7A5A, 0.45, 0.1)
+    glow = mat("pt_lamp", 0xD8281E, 0.6)
+    hues = [mat("pt_c%d" % i, c, 0.85) for i, c in enumerate((0xE8E4D8, 0xD8392E, 0xF0B429, 0x2E8FC0, 0x3FA060))]
+    W, Y, xs = 4.7, 7.6, [-45.5 + 13 * i for i in range(8)]
+    for x in xs:
+        for s in (-1, 1):
+            k.box(dark, (0.7, 0.5, 0.7), (x, 0, s * W))
+            k.box(red, (0.3, Y, 0.3), (x, 0.4, s * W))
+            k.pipe(red, [(x, Y - 2.2, s * W), (x, Y, s * (W - 2))], 0.08, 5)
+        k.pipe(red, [(x, Y, -W), (x, Y, W)], 0.13, 6)
+        k.pipe(red, [(x, Y, -W), (x, Y + 1.5, 0), (x, Y, W)], 0.11, 6)
+        for z in (-2.3, 0, 2.3):
+            k.pipe(red, [(x, Y, z), (x, Y + 1.5 * (1 - abs(z) / W), z)], 0.07, 4)
+    for s in (-1, 1):
+        k.pipe(red, [(xs[0], Y, s * W), (xs[-1], Y, s * W)], 0.12, 6)
+    for i, x in enumerate(xs):
+        for z in (-3.1, 0, 3.1):
+            k.pipe(gold, [(x, Y, z), (x, Y - 0.6, z)], 0.02, 3)
+            k.turned(glow, [(0.02, Y - 1.36), (0.24, Y - 1.3), (0.4, Y - 1.0), (0.24, Y - 0.7), (0.02, Y - 0.62)], 10, (x, 0, z))
+            k.pipe(gold, [(x, Y - 1.36, z), (x, Y - 1.8, z)], 0.05, 4)
+        if i < len(xs) - 1:
+            for s in (-1, 1):
+                for j in range(6):
+                    a, b = x + 0.6 + j * 2, x + 2.3 + j * 2
+                    k.box(hues[(i * 5 + j * 3 + (s > 0) * 2) % 5], (1.7, 0.05, 1.6), ((a + b) / 2, Y + 0.45, s * 3.7))
+    for s in (-1, 1):
+        x = s * 50
+        for z in (-W, W):
+            k.turned(red, [(0.45, 0), (0.45, 0.6), (0.32, 0.8), (0.32, Y + 1.4)], 12, (x, 0, z))
+        k.box(dark, (0.7, 1.5, 2 * W + 1.4), (x, Y - 0.6, 0))
+        for q in (-1, 1):
+            k.box(gold, (0.06, 0.9, 5.4), (x + q * 0.38, Y - 0.3, 0))
+            for i in range(4):
+                k.box(red, (0.05, 0.6, 0.6), (x + q * 0.43, Y - 0.15, -1.95 + i * 1.3))
+        skirt(k, green, dark, 1.5, W + 1.3, 0.15, W - 0.2, Y + 1.0, Y + 2.3, (x, 0), 0.5, 0.5, 5, 1.0, 0.2)
+        k.box(green, (0.35, 0.4, 2 * W), (x, Y + 2.2, 0))
+    return k.node("petaling-street-canopy", 2.0, 0.5, 8)
+
+
+NAMES = {"petaling": "petaling-street-canopy", "petronas": "petronas-towers", "merdeka": "merdeka-118", "exchange": "exchange-106", "maybank": "menara-maybank", "tabung": "menara-tabung-haji", "dayabumi": "menara-dayabumi", "abdul_samad": "sultan-abdul-samad-building",
          "flagpole": "merdeka-square-flagpole", "jamek": "masjid-jamek", "station": "kl-railway-station", "ktm": "ktm-headquarters", "central_market": "central-market-kl", "wilayah": "masjid-wilayah", "muzium": "muzium-negara",
          "thean_hou": "thean-hou-temple", "istana": "istana-negara-kl", "parliament": "parliament-house-kl", "murugan": "batu-caves-murugan"}
 
 if __name__ == "__main__":
-    build(NAMES, (petronas, merdeka, kl_tower, exchange, maybank, tabung, dayabumi, abdul_samad, flagpole, jamek, station, ktm, central_market, masjid_negara, wilayah, muzium, thean_hou, istana, parliament, murugan), sys.argv[1:])
+    build(NAMES, (petronas, merdeka, kl_tower, exchange, maybank, tabung, dayabumi, abdul_samad, flagpole, jamek, station, ktm, central_market, masjid_negara, wilayah, muzium, thean_hou, istana, parliament, murugan, petaling), sys.argv[1:])

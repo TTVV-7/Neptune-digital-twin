@@ -130,14 +130,14 @@ const gerobak = ( paint, lid, far ) => made( m => {
 // Old upright bicycles in a row, sweet colours, a straw hat on some of the bars.
 const onthel = ( hexes, far ) => made( m => hexes.forEach( ( hex, i ) => {
 
-	const x = ( i - ( hexes.length - 1 ) / 2 ) * 0.56, on = ( dx, y, z ) => [ x + dx + y * 0.05, y, z ], n = far ? 3 : 4;
+	const x = ( i - ( hexes.length - 1 ) / 2 ) * 0.56, on = ( dx, y, z ) => [ x + dx + y * 0.05, y, z ], n = 3;
 	for ( const z of [ 0.55, - 0.53 ] ) hoop( m, x + 0.02, 0.34, z, 0.33, far, 0.02 );
 	for ( const [ a, b, r ] of [ [ on( 0, 0.34, - 0.53 ), on( 0, 0.36, - 0.05 ), 0.018 ], [ on( 0, 0.36, - 0.05 ), on( 0, 0.9, - 0.22 ), 0.022 ], [ on( 0, 0.78, - 0.18 ), on( 0, 0.84, 0.34 ), 0.022 ], [ on( 0, 0.36, - 0.05 ), on( 0, 0.74, 0.37 ), 0.022 ], [ on( 0, 0.34, 0.55 ), on( 0, 1.06, 0.3 ), 0.024 ], [ on( 0, 0.34, - 0.53 ), on( 0, 0.78, - 0.18 ), 0.016 ] ] ) m.pipe( a, b, r, hex, n );
 	m.box( x + 0.05, 0.95, - 0.24, 0.17, 0.07, 0.25, WOOD, 'xXYyzZ' );
 	m.pipe( on( - 0.28, 1.08, 0.2 ), on( 0.28, 1.08, 0.2 ), 0.015, STEEL, 3 );
 	if ( far ) return;
 	m.box( x + 0.02, 0.7, - 0.55, 0.13, 0.02, 0.4, DARK, 'xXYyzZ' );
-	if ( i % 2 === 0 ) { m.turned( x + 0.06, 0.32, [ [ 1.1, 0.2 ], [ 1.12, 0.2 ], [ 1.13, 0.1 ], [ 1.22, 0.085 ], [ 1.24, 0.01 ] ], 0xe6d2a0, 9 ); m.turned( x + 0.06, 0.32, [ [ 1.13, 0.104 ], [ 1.16, 0.1 ] ], hex, 9 ); }
+	if ( i % 2 === 0 ) { m.turned( x + 0.06, 0.32, [ [ 1.1, 0.2 ], [ 1.12, 0.2 ], [ 1.13, 0.1 ], [ 1.22, 0.085 ], [ 1.24, 0.01 ] ], 0xe6d2a0, 7 ); m.turned( x + 0.06, 0.32, [ [ 1.13, 0.104 ], [ 1.16, 0.1 ] ], hex, 7 ); }
 
 } ) );
 

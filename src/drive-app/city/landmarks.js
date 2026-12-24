@@ -81,7 +81,7 @@ export const ICONS = [
 	// Cairo's (scripts/blender/cairo.py).
 	'cairo-tower', 'egyptian-museum', 'mogamma', 'abdeen-palace', 'ramses-station', 'maspero', 'cairo-foreign-ministry', 'baron-palace', 'mosque-of-muhammad-ali', 'mosque-of-sultan-hassan', 'al-rifai-mosque', 'al-azhar-mosque', 'al-hussein-mosque', 'mosque-of-ibn-tulun', 'al-hakim-mosque', 'bab-zuweila', 'mosque-of-al-nasir-muhammad', 'mosque-of-al-muayyad',
 	// Kuala Lumpur's (scripts/blender/kuala-lumpur.py).
-	'petronas-towers', 'merdeka-118', 'exchange-106', 'kl-tower', 'menara-maybank', 'menara-tabung-haji', 'menara-dayabumi', 'sultan-abdul-samad-building', 'merdeka-square-flagpole', 'masjid-jamek', 'kl-railway-station', 'ktm-headquarters', 'central-market-kl', 'masjid-negara', 'masjid-wilayah', 'muzium-negara', 'thean-hou-temple', 'istana-negara-kl', 'parliament-house-kl', 'batu-caves-murugan',
+	'petronas-towers', 'merdeka-118', 'exchange-106', 'kl-tower', 'menara-maybank', 'menara-tabung-haji', 'menara-dayabumi', 'sultan-abdul-samad-building', 'merdeka-square-flagpole', 'masjid-jamek', 'kl-railway-station', 'ktm-headquarters', 'central-market-kl', 'masjid-negara', 'masjid-wilayah', 'muzium-negara', 'thean-hou-temple', 'istana-negara-kl', 'parliament-house-kl', 'batu-caves-murugan', 'petaling-street-canopy',
 	// Jakarta's (scripts/blender/jakarta.py).
 	'monas', 'istiqlal-mosque', 'jakarta-cathedral', 'selamat-datang-monument', 'istana-merdeka', 'fatahillah-museum', 'museum-seni-rupa', 'museum-bank-indonesia', 'jakarta-kota-station', 'gelora-bung-karno', 'jakarta-international-stadium', 'wisma-46', 'autograph-tower', 'museum-nasional', 'dpr-building', 'pancoran-statue', 'pemuda-statue', 'arjuna-wijaya-chariot', 'immanuel-church',
 	// Manila's (scripts/blender/manila.py).
