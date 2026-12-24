@@ -2,7 +2,7 @@
 import assert from 'node:assert/strict';
 import test from 'node:test';
 import { ICON_PLACES, inYard } from '../src/drive-app/city/icon-places.js';
-import { planYardCars } from '../src/drive-app/city/yard-cars.js';
+import { inTheWay, planYardCars } from '../src/drive-app/city/yard-cars.js';
 import { track } from '../src/drive-app/city/roadnet.js';
 
 const line = ( y, x0 = - 400, x1 = 400 ) => Array.from( { length: 41 }, ( _, i ) => [ ( x0 + ( x1 - x0 ) * i / 40 ) * 10, y * 10 ] ).flat();
@@ -44,5 +44,14 @@ test( 'none where a road crosses, none outside, and never more than asked for', 
 	assert.ok( cars.length > 0 && cars.length <= 9 );
 	for ( const c of cars ) assert.ok( Math.abs( c.e ) > 30 && c.n < 100 );
 	assert.equal( planYardCars( rails, { within: () => false } ).length, 0 );
+
+} );
+
+test( 'none stands across the view from where a drive starts', () => {
+
+	const blocks = inTheWay( [ { at: [ 0, 0 ], heading: 90 } ] );
+	const cars = planYardCars( [ line( 0 ), line( 40 ), line( - 90 ) ], { within, free: ( e, n ) => ! blocks( e, n ) } );
+	assert.ok( cars.some( c => c.e < - 20 ), 'they stand behind it' );
+	for ( const c of cars ) assert.ok( c.e < - 13 || c.e > 129 || Math.abs( c.n ) > 16 + c.e * 0.6, `one at ${ c.e }, ${ c.n }` );
 
 } );

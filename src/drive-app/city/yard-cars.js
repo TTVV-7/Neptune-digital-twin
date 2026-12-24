@@ -65,6 +65,14 @@ export function planYardCars( rails, { within, free = () => true, busy = [], mos
 
 }
 
+// Whether a car standing at a spot would block the view from where a drive starts, the terminal behind it out of sight.
+export const inTheWay = starts => ( e, n ) => starts.some( ( { at, heading } ) => {
+
+	const a = heading * Math.PI / 180, dx = e - at[ 0 ], dy = n - at[ 1 ], ahead = dx * Math.sin( a ) + dy * Math.cos( a );
+	return ahead > - 14 && ahead < 130 && Math.abs( dx * Math.cos( a ) - dy * Math.sin( a ) ) < 16 + Math.max( 0, ahead ) * 0.6;
+
+} );
+
 /**
  * @param city its record, rails its tracks, at the ground's height, free and busy as planYardCars()'s
  * @return { group, cars } or null where no yard has any
@@ -73,7 +81,8 @@ export function buildYardCars( city, rails, at, { free, busy } ) {
 
 	const yards = ( city.landmarks ?? [] ).filter( l => l.works );
 	if ( ! yards.length || ! rails?.length ) return null;
-	const cars = planYardCars( rails, { within: ( e, n ) => inYard( yards, e, n ), free, busy } );
+	const blocks = inTheWay( city.starts ?? [] );
+	const cars = planYardCars( rails, { within: ( e, n ) => inYard( yards, e, n ), free: ( e, n ) => ! blocks( e, n ) && ( free?.( e, n ) ?? true ), busy } );
 	if ( ! cars.length ) return null;
 	const solid = new Solid();
 	for ( const { e, n, ue, un, full, tint, end } of cars ) {
