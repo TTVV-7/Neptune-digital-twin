@@ -4,6 +4,7 @@ import { search } from './search.js';
 import { createPlayer, renamePlayer } from './players.js';
 import { leaderboard, postScore } from './scores.js';
 import { arenaBoard, postArena } from './arenas.js';
+import { deedsBoard, postDeeds } from './deeds.js';
 import { loadingBoard, postLoadingBest } from './loading-bests.js';
 import { postProgress, progressPlaces, setTitle } from './progress.js';
 import { addressOf, adsense, clock, googleClientId, setting } from './settings.js';
@@ -80,6 +81,7 @@ export { DriveRoom } from './live.js';
 //   NAMES_PER_VISITOR_DAILY, SCORES_PER_VISITOR_DAILY   the leaderboard's new names and renames
 //                         (20 if unset) and scores (1500) a day per visitor
 //   ARENAS_PER_VISITOR_DAILY   planet courses' scores a day per visitor (300 if unset; arenas.js)
+//   DEEDS_PER_VISITOR_DAILY   City Drive's tasks and landmarks: posts a day per visitor (1000 if unset; deeds.js)
 //   LOADING_PER_VISITOR_DAILY   the loading games' scores a day per visitor (300 if unset; loading-bests.js)
 //   PER_VISITOR_DAILY_SUPPORTER   a supporter's visits a day (30 if unset), counted by account,
 //                                 and never turned away by DAILY_VISITS
@@ -217,6 +219,8 @@ const ROUTES = [
 	{ method: 'GET', path: '/api/leaderboard', handler: leaderboard },
 	{ method: 'POST', path: '/api/arena', handler: postArena },
 	{ method: 'GET', path: '/api/arena', handler: arenaBoard },
+	{ method: 'POST', path: '/api/deeds', handler: postDeeds },
+	{ method: 'GET', path: '/api/deeds', handler: deedsBoard },
 	{ method: 'POST', path: '/api/loading-best', handler: postLoadingBest },
 	{ method: 'GET', path: '/api/loading-best', handler: loadingBoard },
 	{ method: 'POST', path: '/api/session', handler: signIn },

@@ -308,7 +308,7 @@ export async function accountPlayer( context ) {
 // Player `from` folded into player `to` (the account's), then deleted, its nickname free again.
 // `to` keeps its name, title, Garage and anything both have one of (an achievement keeps the
 // earlier day it was earned; a best score on a board, the higher), and takes the rest of `from`'s:
-// discoveries, achievements, best scores (the loading games' too), scores, challenge times and their ghosts, and visits. Its
+// discoveries, achievements, best scores (the loading games' too), City Drive's tasks and landmarks (the landmarks, all of both), scores, challenge times and their ghosts, and visits. Its
 // XP is the higher of the two, never the sum (each player's caps are its own: added up, players
 // made to be merged would pass them, as an account's players never add up, progress.js's xpOf);
 // the same for the achievements' counts (the rides tried: all of both), and its streak whichever's
@@ -330,8 +330,8 @@ export async function mergePlayers( db, from, to ) {
 		// change hands in this batch, checked as it ends.
 		db.prepare( 'PRAGMA defer_foreign_keys = ON' ),
 		db.prepare( `UPDATE players SET xp = MAX( xp, ?3 ), streak_day = ?4, streak = ?5, tallies = ?6, parties = MAX( parties, ?7 ),
-			progress_at = MAX( progress_at, ?8 ), last_score_at = MAX( last_score_at, ?9 ), last_time_at = MAX( last_time_at, ?10 ) WHERE id = ?2` )
-			.bind( from, to, b.xp, streakDay, streak, JSON.stringify( tallies ), b.parties, b.progress_at, b.last_score_at, b.last_time_at ),
+			progress_at = MAX( progress_at, ?8 ), last_score_at = MAX( last_score_at, ?9 ), last_time_at = MAX( last_time_at, ?10 ), deeds_at = MAX( deeds_at, ?11 ) WHERE id = ?2` )
+			.bind( from, to, b.xp, streakDay, streak, JSON.stringify( tallies ), b.parties, b.progress_at, b.last_score_at, b.last_time_at, b.deeds_at ),
 		// (A record keeps its legacy mark, migration 0026's, whichever player it came from.)
 		db.prepare( `INSERT INTO best_scores ( player_id, period, place_key, score, tricks, place, vehicle, air_time, created_at, legacy )
 			SELECT ?2, period, place_key, score, tricks, place, vehicle, air_time, created_at, legacy FROM best_scores WHERE player_id = ?1 AND true
@@ -343,6 +343,13 @@ export async function mergePlayers( db, from, to ) {
 			SELECT game, ?2, score, seconds, created_at, posted_at FROM loading_bests WHERE player_id = ?1 AND true
 			ON CONFLICT ( game, player_id ) DO UPDATE SET score = excluded.score, seconds = excluded.seconds, created_at = excluded.created_at WHERE excluded.score > loading_bests.score` ).bind( from, to ),
 		db.prepare( 'UPDATE loading_runs SET player_id = ?2 WHERE player_id = ?1' ).bind( from, to ),
+		// (City Drive's boards, deeds.js: the more of each, and all time's landmarks counted again.)
+		db.prepare( `INSERT INTO city_deeds ( kind, period, place_key, player_id, n, place, latest, updated_at )
+			SELECT kind, period, place_key, ?2, n, place, latest, updated_at FROM city_deeds WHERE player_id = ?1 AND true
+			ON CONFLICT ( kind, period, place_key, player_id ) DO UPDATE SET n = excluded.n, place = excluded.place, latest = excluded.latest, updated_at = excluded.updated_at WHERE excluded.n > city_deeds.n` ).bind( from, to ),
+		db.prepare( `INSERT INTO city_landmarks ( player_id, landmark, name, place, created_at ) SELECT ?2, landmark, name, place, created_at FROM city_landmarks WHERE player_id = ?1 AND true
+			ON CONFLICT DO NOTHING` ).bind( from, to ),
+		db.prepare( `UPDATE city_deeds SET n = ( SELECT COUNT(*) FROM city_landmarks WHERE player_id = ?1 ) WHERE player_id = ?1 AND kind = 'landmarks' AND period = 'all' AND place_key = ''` ).bind( to ),
 		db.prepare( 'INSERT INTO discoveries ( player_id, place, created_at ) SELECT ?2, place, created_at FROM discoveries WHERE player_id = ?1 AND true ON CONFLICT DO NOTHING' ).bind( from, to ),
 		db.prepare( `INSERT INTO achievements ( player_id, achievement, earned_at ) SELECT ?2, achievement, earned_at FROM achievements WHERE player_id = ?1 AND true
 			ON CONFLICT ( player_id, achievement ) DO UPDATE SET earned_at = MIN( achievements.earned_at, excluded.earned_at )` ).bind( from, to ),

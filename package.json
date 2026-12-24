@@ -201,6 +201,7 @@
     "bridges:check": "node scripts/bridge-holes.mjs",
     "test:city-land": "node --test scripts/test-city-land.mjs",
     "test:city-far": "node --test scripts/test-city-far.mjs",
+    "test:city-deeds": "node --test scripts/test-city-deeds.mjs",
     "test:loading-games": "node --test scripts/test-loading-games.mjs",
     "test:loading-games-ui": "node --test scripts/test-loading-games-ui.mjs",
     "test:loading-games-finish": "node --test scripts/test-loading-games-finish.mjs",

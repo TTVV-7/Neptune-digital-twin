@@ -42,9 +42,10 @@ const storageOf = ( where, key ) => ( {
  * @param resume () => void, on with the drive
  * @param stats the play stats
  * @param onGuide () => void: the player's asked to be taken to one
+ * @param deeds deeds.js's: the landmarks' board
  * @param later () => whether the offer of them waits: a new player's first minute is the ram's (workshop.js)
  */
-export function createSights( { scene, camera, driver, hud, game, city, outskirts, whereIs, spotOf, streetsAt, afloat, goTo, named, resume, stats, later = () => false, onGuide = () => {} } ) {
+export function createSights( { scene, camera, driver, hud, game, city, outskirts, whereIs, spotOf, streetsAt, afloat, goTo, named, resume, stats, later = () => false, onGuide = () => {}, deeds = { landmark() {}, counted: () => true } } ) {
 
 	const $ = id => document.getElementById( id );
 	const view = $( 'sights' ), line = $( 'sight-way' ), card = $( 'sight-card' );
@@ -156,8 +157,12 @@ export function createSights( { scene, camera, driver, hud, game, city, outskirt
 
 	}
 
+	// Not on the landmarks' board yet (a stamp may be from before there was one). Jumped to, it isn't found.
+	const uncounted = sight => ! jumped.has( sight.id ) && ! deeds.counted( sight.id );
+
 	function arrive( sight, here ) {
 
+		if ( uncounted( sight ) ) deeds.landmark( sight );
 		const guided = guide?.sight.id === sight.id;
 		if ( guided ) stop();
 		if ( ! stamps.add( sight.id, sight.name ) ) return void ( guided && hud.flash?.( `${ sight.name }: you're there` ) );
@@ -560,7 +565,7 @@ export function createSights( { scene, camera, driver, hud, game, city, outskirt
 				if ( ! flying() && Math.abs( here.speed ) > 1 ) {
 
 					const all = guide && ! list.some( sight => sight.id === guide.sight.id ) ? [ guide.sight, ...list ] : list;
-					const there = all.find( sight => ( ! stamps.has( sight.id ) || guide?.sight.id === sight.id ) && reached( sight, here ) );
+					const there = all.find( sight => ( ! stamps.has( sight.id ) || uncounted( sight ) || guide?.sight.id === sight.id ) && reached( sight, here ) );
 					if ( there ) arrive( there, here );
 
 				}
