@@ -2,7 +2,13 @@
 import assert from 'node:assert/strict';
 import { gzipSync } from 'node:zlib';
 import { test } from 'node:test';
+import { loadCity } from '../src/drive-app/city/build.js';
+import { loadExtras } from '../src/drive-app/city/extras.js';
+import { loadFar } from '../src/drive-app/city/far.js';
+import { loadTrees } from '../src/drive-app/city/props.js';
 import { READY_SPOTS, loadReady, packPlace, readySpotAt, startNear, unpackPlace } from '../src/drive-app/city/ready-spots.js';
+import { loadShops } from '../src/drive-app/city/shops.js';
+import { loadCrossings, loadWalks } from '../src/drive-app/city/streets.js';
 
 const place = () => ( {
 	counts: { buildings: 1 },
@@ -72,5 +78,23 @@ test( 'loadReady answers the place, and null for none, an old one, a page in its
 	assert.equal( await loadReady( at, { fetcher: answer( file.subarray( 0, 40 ) ), now } ), null );
 	assert.equal( await loadReady( at, { fetcher: async () => new Response( '', { status: 404 } ), now } ), null );
 	assert.equal( await loadReady( { ...at, lat: 0 }, { fetcher: () => assert.fail( 'asked' ), now } ), null );
+
+} );
+
+// A city's files are made again under the same names. The site lets them be kept, so what's asked is
+// whether the kept one is still the one, or someone who's been there sees it as it was.
+test( 'a place\'s files are never shown from an old copy without asking', async () => {
+
+	const asked = [], fetcher = globalThis.fetch, answers = async ( url, { cache } = {} ) => { asked.push( [ String( url ), cache ] ); return new Response( '', { status: 404 } ); };
+	globalThis.fetch = answers;
+	try {
+
+		await loadReady( { lat: spot.lat, lon: spot.lon, name: 'Here' } );
+		for ( const load of [ loadExtras, loadShops, loadWalks, loadCrossings, loadFar, loadTrees ] ) await load( '/cities/vancouver.json' );
+		await loadCity( '/cities/vancouver.json' ).catch( () => {} );
+
+	} finally { globalThis.fetch = fetcher; }
+	assert.equal( asked.length, 9 );
+	for ( const [ url, cache ] of asked ) assert.equal( cache, 'no-cache', url );
 
 } );

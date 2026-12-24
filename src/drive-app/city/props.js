@@ -22,6 +22,7 @@ import { kerbKinds, lampsOf } from './new-york-kerb.js';
 import { ownStops } from './new-york-plan.js';
 import { european } from './regions.js';
 import { lotTest, postsIn } from './car-parks.js';
+import { NEWEST } from '../fetch-again.js';
 
 // The city's trees and street things (scripts/blender/city-props.py's models): street trees,
 // lamps, traffic signals, benches, hydrants and bus stops where OpenStreetMap has them, and trees
@@ -212,7 +213,7 @@ export async function loadTrees( cityFile ) {
 
 	try {
 
-		const res = await fetch( cityFile.replace( /\.json$/, '.trees.bin' ) );
+		const res = await fetch( cityFile.replace( /\.json$/, '.trees.bin' ), NEWEST );
 		if ( ! res.ok || ! /octet|binary/.test( res.headers.get( 'content-type' ) ?? 'octet' ) ) return null;
 		const list = new Int16Array( await res.arrayBuffer() );
 		return list.length >= 4 ? list : null;

@@ -11,6 +11,7 @@ import { SIGN_PLACES } from './signs.js';
 import { characterOf } from './street-character.js';
 import { FRONT_RULES } from './york-fronts.js';
 import { buildYorkShops, yorkShops } from './york-shops.js';
+import { NEWEST } from '../fetch-again.js';
 
 // Shopfronts at street level: each named shop, cafe, restaurant or bar (a listed city's from
 // OpenStreetMap: scripts/make-shops.py, <city>.shops.json, on the wall nearest to it; a built place's
@@ -104,7 +105,7 @@ export async function loadShops( cityFile ) {
 
 	try {
 
-		const res = await fetch( cityFile.replace( /\.json$/, '.shops.json' ) );
+		const res = await fetch( cityFile.replace( /\.json$/, '.shops.json' ), NEWEST );
 		return res.ok ? await res.json() : [];
 
 	} catch {

@@ -12,3 +12,9 @@ export async function fetchAgain( url, { patience = 10000, tries = 3, fetcher = 
 	}
 
 }
+
+// For a file that's made again under the same name, as a city's are whenever it's worked on: the site lets a
+// browser keep its copy for an hour, and show that once more for a week after, so someone who'd been to a
+// place saw it as it was, not as it is now. With this it asks first whether its copy is still the one
+// (no bytes, when it is).
+export const NEWEST = { cache: 'no-cache' };
