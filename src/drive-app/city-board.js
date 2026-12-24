@@ -41,6 +41,7 @@ export const CITY_HITS = new Set( [
 	'Newspaper boxes', 'Parked scooters', 'Valet stand', 'Chalkboard', 'Parasol',
 	'Market stall', 'Snowman', 'Toy soldier', 'Reindeer', "Santa's sleigh", 'Santa', 'Candy cane', 'Presents', 'Coffee table', 'Flower trough', 'Street-food tent', 'Snack cart',
 	'Shared bicycles', 'Breakfast cart', 'Railing', 'Lantern post', 'Stone drums', 'Noodle cart', 'Fruit cart', 'Spirit house', 'Bread stall', 'Juice cart', 'Water jars',
+	'Food stall', 'Garland stall', 'Durian cart', 'Ice-cream cart', 'Street grill',
 	'Fruit barrow', 'Tea stall', 'Paan shop', 'Parked motorcycles', 'Kerb blocks', 'Barrier', 'Water pots',
 	'Coconut cart', 'Taco stand', 'Shoeshine chair', 'Flower stall', 'Bike stand',
 	'Telephone box', 'Telephone boxes', 'Underground entrance', 'Crossing post', 'Bollards', 'Signpost', 'Street map', 'Hire bikes',

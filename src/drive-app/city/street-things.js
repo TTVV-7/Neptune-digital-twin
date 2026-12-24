@@ -85,6 +85,7 @@ const KERB = {
 	china: { bin: 0.07, bench: 0.04, planterbox: 0.05, letterbox: 0.006, cabinet: 0.05, mapboard: 0.02 },
 	bangkok: { bin: 0.03, planterbox: 0.1, letterbox: 0.01, bench: 0.02, cabinet: 0.06 },
 	cairo: { bin: 0.03, letterbox: 0.006, bench: 0.02, cabinet: 0.05, planterbox: 0.02 },
+	southeast: { bin: 0.04, planterbox: 0.08, letterbox: 0.006, bench: 0.03, cabinet: 0.06 },
 	any: { bin: 0.07, kerbpost: 0.1, letterbox: 0.015, planterbox: 0.08, bench: 0.07, bikehoops: 0.05, newsstand: 0.012, cabinet: 0.03, paypost: 0.03, mapboard: 0.015 },
 };
 // How deep a sidewalk the big ones need (m from the kerb to a wall), and how far in from it they stand.

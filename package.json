@@ -178,6 +178,7 @@
     "test:city-asia": "node --test scripts/test-city-asia.mjs",
     "test:city-india": "node --test scripts/test-city-india.mjs",
     "test:city-east": "node --test scripts/test-city-east.mjs",
+    "test:city-southeast": "node --test scripts/test-city-southeast.mjs",
     "test:city-chicago": "node --test scripts/test-city-chicago.mjs",
     "test:city-los-angeles": "node --test scripts/test-city-los-angeles.mjs",
     "test:city-las-vegas": "node --test scripts/test-city-las-vegas.mjs",

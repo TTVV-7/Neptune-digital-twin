@@ -430,6 +430,42 @@ function regionLook( lat, lon, raised, dry ) {
 		],
 		ground: { yard: 0xb8a67e, green: 0x86975a, scrub: 0xb39d72, meadow: 0x9a9a60, dry: 0.7 },
 	};
+	// Kuala Lumpur: rain trees and figs over everything, palms down the boulevards; the forest on its hills is dark and tall.
+	if ( regionAt( lat, lon ) === 'kualalumpur' ) return {
+		name: 'Kuala Lumpur',
+		street: [ [ 'umbrella', 0.34 ], [ 'oak', 0.24 ], [ 'royal', 0.16 ], [ 'banyan', 0.12 ], [ 'coconut', 0.14 ] ],
+		park: [ [ 'umbrella', 0.3 ], [ 'oak', 0.24 ], [ 'banyan', 0.16 ], [ 'coconut', 0.16 ], [ 'royal', 0.14 ] ],
+		forest: [ [ 'oak', 0.55 ], [ 'banyan', 0.2 ], [ 'umbrella', 0.15 ], [ 'coconut', 0.1 ] ],
+		each: { park: 180, forest: 85, shrub: 40 }, forests: [], gap: 12, bare: 0.32, under: 0.45,
+		avenues: [ { line: [ 3.1500, 101.6940, 3.1460, 101.6938 ], reach: 60, street: [ [ 'royal', 0.7 ], [ 'umbrella', 0.3 ] ] } ],
+		ground: { yard: 0x7f9a55, green: 0x62a046, forest: 0x375728, dry: 0 },
+	};
+	// Jakarta: rain trees and mahoganies down Sudirman and all through Menteng, palms by the towers, bananas and mangoes over the kampungs' walls.
+	if ( regionAt( lat, lon ) === 'jakarta' ) return {
+		name: 'Jakarta',
+		street: [ [ 'oak', 0.34 ], [ 'umbrella', 0.24 ], [ 'banyan', 0.12 ], [ 'royal', 0.14 ], [ 'coconut', 0.16 ] ],
+		park: [ [ 'umbrella', 0.3 ], [ 'oak', 0.28 ], [ 'banyan', 0.16 ], [ 'coconut', 0.12 ], [ 'royal', 0.14 ] ],
+		forest: [ [ 'oak', 0.4 ], [ 'banyan', 0.2 ], [ 'coconut', 0.4 ] ],
+		each: { park: 200, forest: 90, shrub: 45 }, forests: [], gap: 13, bare: 0.42, small: 0.7, under: 0.45,
+		avenues: [
+			{ line: [ - 6.1830, 106.8230, - 6.2050, 106.8225, - 6.2260, 106.8030 ], reach: 45, street: [ [ 'umbrella', 0.55 ], [ 'royal', 0.45 ] ] },
+			{ line: [ - 6.1900, 106.8350, - 6.2030, 106.8350 ], reach: 700, street: [ [ 'umbrella', 0.5 ], [ 'oak', 0.35 ], [ 'banyan', 0.15 ] ] },
+		],
+		ground: { yard: 0x8a9c62, green: 0x67a04a, dry: 0.08 },
+	};
+	// Manila: coconuts along the bay, rain trees and narras in the villages and the business districts, next to none in the old streets.
+	if ( regionAt( lat, lon ) === 'manila' ) return {
+		name: 'Manila',
+		street: [ [ 'oak', 0.38 ], [ 'umbrella', 0.2 ], [ 'coconut', 0.18 ], [ 'royal', 0.12 ], [ 'banyan', 0.12 ] ],
+		park: [ [ 'umbrella', 0.28 ], [ 'oak', 0.28 ], [ 'coconut', 0.2 ], [ 'banyan', 0.14 ], [ 'royal', 0.1 ] ],
+		forest: [ [ 'oak', 0.45 ], [ 'banyan', 0.2 ], [ 'coconut', 0.35 ] ],
+		each: { park: 220, forest: 95, shrub: 50 }, forests: [], gap: 14, bare: 0.58, small: 0.68, under: 0.35,
+		avenues: [
+			{ line: [ 14.5830, 120.9740, 14.5600, 120.9840, 14.5380, 120.9880 ], reach: 60, street: [ [ 'coconut', 0.7 ], [ 'royal', 0.3 ] ] },
+			{ line: [ 14.5520, 121.0360, 14.5400, 121.0350 ], reach: 900, street: [ [ 'umbrella', 0.5 ], [ 'oak', 0.4 ], [ 'banyan', 0.1 ] ] },
+		],
+		ground: { yard: 0x8f9a66, green: 0x6a9c4a, dry: 0.12 },
+	};
 	// The rest of India's towns, from the Himalaya's foot to the south: figs, ashokas and neems, coconuts where it's wet.
 	if ( regionAt( lat, lon ) === 'india' && ! high ) return {
 		name: 'India',
