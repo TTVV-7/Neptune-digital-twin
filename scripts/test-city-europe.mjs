@@ -75,6 +75,7 @@ const CITIES = {
 	Zagreb: [ 45.8125, 15.9750, 'zagreb', [ 'marko-zagreb', 'hnk-zagreb', 'zagreb-cathedral', 'marian-column-zagreb', 'art-pavilion-zagreb' ] ],
 	'Zürich': [ 47.3705, 8.5425, 'zurich', [ 'grossmunster', 'fraumunster', 'st-peter-zurich', 'opernhaus-zurich' ] ],
 	'Gdańsk': [ 54.3490, 18.6540, 'gdansk', [ 'zuraw-gdansk', 'gdansk-town-hall', 'artus-court', 'st-marys-gdansk', 'great-armoury' ] ],
+	Bath: [ 51.3830, - 2.3610, 'bath', [ 'royal-crescent', 'bath-circus', 'bath-abbey', 'pulteney-bridge', 'roman-baths' ] ],
 	York: [ 53.9600, - 1.0815, 'york', [ 'york-minster', 'cliffords-tower', 'bootham-bar', 'micklegate-bar' ] ],
 	Bern: [ 46.9475, 7.4480, 'bern', [ 'bundeshaus', 'zytglogge', 'bern-minster', 'bern-fountain', 'bern-fountain-5' ] ],
 	Bucharest: [ 44.4450, 26.0870, 'bucharest', [ 'parliament-bucharest', 'athenaeum', 'arcul-de-triumf' ] ],
