@@ -199,9 +199,43 @@ def stockholm_palace():
             k.cornice(stone, F, -half - 0.5, half + 0.5, [(0, 14.2), (0.9, 14.8), (0.9, 15.4), (0, 15.6)])
             fence(k, stone, F, -half, half, 15.5, 1.2, 0.2, 2.8)
         k.poly(roof, (a, 15.5, c), (b, 15.5, c), (b, 15.5, d), (a, 15.5, d))
-    for z, a, b in ((-64, -106, -67), (-69.5, -67, 67), (-63.5, 67, 105)):
+    for z, a, b in ((-64, -106, -67), (-63.5, 67, 105)):
         k.box(foot, (b - a, 5.6, 1.0), ((a + b) / 2, 0, z))
         fence(k, stone, facing((a + b) / 2, z - 0.4, 0, -1), -(b - a) / 2, (b - a) / 2, 5.6, 1.1, 0.1, 2.8)
+    # Lejonbacken before the north door: two ramps up from the ends to a landing in the middle, behind a wall of long granite blocks, a bronze lion each side of the landing.
+    granite, joint, bronze, paving = mat("sp_granite", 0xB9B3A4, 0.92), mat("sp_joint", 0x8A8577, 0.95), mat("sp_bronze", 0x5F8272, 0.6, 0.25), mat("sp_paving", 0x9A958A, 0.95)
+    F, top = facing(0, -69.5, 0, -1), lambda q: 5.6 - 4.9 * max(0, min(1, (abs(q) - 17) / 47))
+    marks = [-66, -64, -17, 17, 64, 66]
+    for a, b in zip(marks, marks[1:]):
+        k.poly(joint, F(a, 0), F(b, 0), F(b, top(b)), F(a, top(a)))
+        k.poly(paving, (a, top(a), -69.5), (b, top(b), -69.5), (b, top(b), -61), (a, top(a), -61))
+        for y0, y1, o0, o1 in ((0, 0.45, 0.35, 0.35), (0.45, 1.0, 0.35, 0.35), (1.0, 1.0, 0.35, -0.35), (0, 1.0, -0.35, -0.35)):
+            k.poly(granite, F(a, top(a) + y0, o0), F(b, top(b) + y0, o0), F(b, top(b) + y1, o1), F(a, top(a) + y1, o1))
+    for r in range(6):
+        y, h = r * 0.94, 0.86
+        end = 66 if y + h <= 0.7 else 17 + (5.6 - y - h) / 4.9 * 47
+        for i in range(-24, 24):
+            a, b = i * 3.0 + (r % 2) * 1.5 + 0.04, (i + 1) * 3.0 + (r % 2) * 1.5 - 0.04
+            a, b = max(a, -end), min(b, end)
+            if y < 3.6 and a < 2.7 and b > -2.7:
+                a, b = (max(a, 2.74), b) if a + b > 0 else (a, min(b, -2.74))
+            if b - a > 0.3:
+                k.poly(granite, F(a, y + 0.04, 0.12), F(b, y + 0.04, 0.12), F(b, y + h, 0.12), F(a, y + h, 0.12))
+    # The grotto's arch under the landing.
+    k.poly(dark, F(-1.7, 0, 0.08), F(1.7, 0, 0.08), F(1.7, 2.4, 0.08), *[F(1.7 * math.cos(math.pi * i / 8), 2.4 + 1.3 * math.sin(math.pi * i / 8), 0.08) for i in range(1, 8)], F(-1.7, 2.4, 0.08))
+    for i in range(9):
+        t0, t1 = math.pi * (i + 0.05) / 9, math.pi * (i + 0.95) / 9
+        k.poly(granite, *[F(R * math.cos(t), 2.4 + (R - 0.4) * math.sin(t), 0.2) for R, t in ((1.7, t0), (2.7, t0), (2.7, t1), (1.7, t1))])
+    for c in (-1, 1):
+        k.box(granite, (1.0, 2.4, 0.2), (c * 2.2, 0, 0.1), F)
+        x = c * 17
+        k.box(granite, (3.4, 2.2, 4.6), (x, 5.6, -67.6))
+        k.box(stone, (3.8, 0.35, 5.0), (x, 7.8, -67.6))
+        ball = lambda at, r, n=8: k.grid(bronze, [[(x + at[0] + r[0] * math.sin(math.pi * i / 5) * math.cos(math.tau * q / n), at[1] - r[1] * math.cos(math.pi * i / 5), at[2] + r[2] * math.sin(math.pi * i / 5) * math.sin(math.tau * q / n)) for q in range(n)] for i in range(6)], closed=True)
+        for at, r in (((0, 8.9, -66.3), (0.75, 0.8, 1.0)), ((0, 9.2, -67.4), (0.68, 0.85, 1.2)), ((0, 9.9, -68.5), (0.95, 1.15, 0.9)), ((0, 10.4, -69.1), (0.62, 0.68, 0.7)), ((0, 10.2, -69.7), (0.34, 0.32, 0.4)), ((-0.62, 8.45, -66.6), (0.35, 0.3, 0.9)), ((0.62, 8.45, -66.6), (0.35, 0.3, 0.9))):
+            ball(at, r)
+        for q in (-0.45, 0.45):
+            k.pipe(bronze, [(x + q, 9.4, -68.7), (x + q, 8.4, -69.1), (x + q, 8.25, -69.5)], 0.26, 6)
     return k.node("stockholm-palace", 5.0, 0.55, 12)
 
 

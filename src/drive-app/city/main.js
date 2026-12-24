@@ -16,7 +16,7 @@ import { phoneModels } from '../phone-models.js';
 import { loadVehicle, loadVehicles, plainGlass, rideLocked, specOf } from '../vehicles.js';
 import { loadHero, replacedBy } from './hero.js';
 import { weatherHero } from './surface.js';
-import { buildDistrict, buildingTest } from './district.js';
+import { buildDistrict, buildingTest, squareTest } from './district.js';
 import { roomFor } from './under-roof.js';
 import { buildHarbour } from './harbour.js';
 import { buildTraffic, switchTraffic, trafficOn } from './traffic.js';
@@ -1225,7 +1225,8 @@ async function openCity( id, { hold = false } = {} ) {
 			built.group.add( built.extras.group );
 			await breathe();
 			// The port's containers, cranes and silos, the railway, and the houses' front yards.
-			built.district = buildDistrict( extras, built.heightAt, built.footprints, { crooked: data.crooked, skip, roadsNear, nearestRoad: roadIndex( data ), nearestStreet: roadIndex( { roads: data.roads.filter( road => road[ 1 ] > 5.5 ) } ), shop: built.shops?.before } );
+			const onSquare = squareTest( data.hard );
+			built.district = buildDistrict( extras, built.heightAt, built.footprints, { crooked: data.crooked, skip: ( e, n ) => !! skip?.( e, n ) || onSquare( e, n ), roadsNear, nearestRoad: roadIndex( data ), nearestStreet: roadIndex( { roads: data.roads.filter( road => road[ 1 ] > 5.5 ) } ), shop: built.shops?.before } );
 			built.colliders.add( built.district.colliders );
 			built.group.add( built.district.group );
 			await breathe();
