@@ -227,7 +227,8 @@ const PAVED_ROUND = {
 	'tiananmen': 190, 'peoples-heroes-monument': 230, 'mausoleum-of-mao-zedong': 130, 'great-hall-of-the-people': 150, 'national-museum-of-china': 150, 'zhengyangmen': 110, 'zhengyangmen-arrow-tower': 80,
 	'meridian-gate': 170, 'hall-of-supreme-harmony': 190, 'gate-of-divine-might': 110, 'hall-of-prayer': 110, 'beijing-drum-tower': 60, 'beijing-bell-tower': 60, 'birds-nest': 240, 'water-cube': 150, 'beijing-railway-station': 170, 'cctv-headquarters': 120, 'beijing-egg': 60,
 	'giant-swing': 70, 'wat-phra-kaew': 110, 'chakri-maha-prasat': 90, 'wat-arun': 70, 'loha-prasat': 70, 'marble-temple': 60, 'wat-suthat': 80, 'ananta-samakhom': 150, 'democracy-monument': 50, 'victory-monument': 60, 'golden-buddha-temple': 50,
-	'egyptian-museum': 90, 'mogamma': 110, 'abdeen-palace': 170, 'ramses-station': 130, 'mosque-of-muhammad-ali': 110, 'mosque-of-al-nasir-muhammad': 70, 'mosque-of-sultan-hassan': 100, 'al-rifai-mosque': 80, 'al-hussein-mosque': 110, 'al-azhar-mosque': 90, 'al-hakim-mosque': 80, 'mosque-of-ibn-tulun': 90 };
+	'egyptian-museum': 90, 'mogamma': 110, 'abdeen-palace': 170, 'ramses-station': 130, 'mosque-of-muhammad-ali': 110, 'mosque-of-al-nasir-muhammad': 70, 'mosque-of-sultan-hassan': 100, 'al-rifai-mosque': 80, 'al-hussein-mosque': 110, 'al-azhar-mosque': 90, 'al-hakim-mosque': 80, 'mosque-of-ibn-tulun': 90,
+	'custom-house': 95, 'elbphilharmonie': 80, 'st-basils': 95, 'setas': 85, 'belem-tower': 40, 'wien-rathaus': [ 95, 40, 0 ], 'stockholm-city-hall': 80, 'stockholm-palace': 120, 'winter-palace': [ 150, 60, 0 ] };
 
 // What stands among gardens where a region has them (regions.js's `gardens`): houses, and blocks of flats set well apart.
 const HOUSE = /^(house_|terrace|brownstone|dc_row|bos_row|decker|shotgun|bungalow|bay_gable|mtl_plex)/, FLATS = /^(tenement|prewar|white_brick|eggcrate)$/;
@@ -501,7 +502,7 @@ export function planCrossings( city, field, built ) {
 	const signals = city.props?.signal ?? [], lit = new Set();
 	for ( let i = 0; i + 1 < signals.length; i += 2 ) for ( const dx of [ - 1, 0, 1 ] ) for ( const dy of [ - 1, 0, 1 ] ) lit.add( `${ Math.floor( signals[ i ] / 220 ) + dx },${ Math.floor( signals[ i + 1 ] / 220 ) + dy }` );
 	const lines = roads.map( ( [ line ] ) => { const run = [ 0 ]; for ( let k = 2; k < line.length; k += 2 ) run.push( run[ run.length - 1 ] + Math.hypot( line[ k ] - line[ k - 2 ], line[ k + 1 ] - line[ k - 1 ] ) / 10 ); return run; } );
-	const taken = new Map();
+	const taken = new Map(), near = new Map();
 	const add = ( road, d, busy, style = null ) => {
 
 		const [ line, width ] = roads[ road ], run = lines[ road ], list = taken.get( road ) ?? [];
@@ -512,7 +513,18 @@ export function planCrossings( city, field, built ) {
 		const h = Math.atan2( line[ k * 2 + 2 ] - line[ k * 2 ], line[ k * 2 + 3 ] - line[ k * 2 + 1 ] );
 		list.push( d );
 		taken.set( road, list );
-		crossings.push( [ Math.round( x ), Math.round( y ), Math.round( h * 1800 / Math.PI ), Math.round( width * 10 ), 0, style ?? ( busy ? 1 : 0 ), road, d ] );
+		// (Two streets run together there, and the other's is painted already: one set of bars, not two through each other.)
+		const cell = `${ Math.floor( x / 160 ) },${ Math.floor( y / 160 ) }`, ux = Math.sin( h ), uy = Math.cos( h );
+		let twice = false;
+		for ( const dx of [ - 1, 0, 1 ] ) for ( const dy of [ - 1, 0, 1 ] ) for ( const o of near.get( `${ Math.floor( x / 160 ) + dx },${ Math.floor( y / 160 ) + dy }` ) ?? [] ) {
+
+			const ex = ( o.x - x ) / 10, ey = ( o.y - y ) / 10;
+			if ( Math.abs( ux * o.ux + uy * o.uy ) > 0.8 && Math.abs( ex * ux + ey * uy ) < 4.5 && Math.abs( ex * uy - ey * ux ) < ( width + o.width ) * 0.3 ) twice = true;
+
+		}
+
+		if ( ! twice && style !== 3 ) { if ( ! near.has( cell ) ) near.set( cell, [] ); near.get( cell ).push( { x, y, ux, uy, width } ); }
+		crossings.push( [ Math.round( x ), Math.round( y ), Math.round( h * 1800 / Math.PI ), Math.round( width * 10 ), 0, twice ? 3 : style ?? ( busy ? 1 : 0 ), road, d ] );
 		return true;
 
 	};
