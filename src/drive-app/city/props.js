@@ -786,7 +786,7 @@ function parkTrees( city, at, roadsNear, random, put, look, given = null, known 
 	const WILD = {
 		forest: { tree: look.each.forest, mix: look.forest, forest: true, shrub: look.each.shrub ?? 260 },
 		frost: { tree: look.each.forest * 1.4, mix: [ [ 'fir', 0.6 ], [ 'spruce', 0.4 ] ], forest: true },
-		scrub: { tree: 1600, mix: look.park, shrub: 75, grass: 300, rock: 5000 },
+		scrub: { tree: 1600, mix: look.brush ?? look.park, shrub: 75, grass: 300, rock: 5000 },
 		meadow: { tree: 4500, mix: look.park, grass: 90, shrub: 1500 },
 		marsh: { tree: 5000, mix: look.park, grass: 50 },
 		tundra: { shrub: 260, grass: 220, rock: 700 },

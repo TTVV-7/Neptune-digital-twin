@@ -44,7 +44,7 @@ import { indian, regionAt } from './regions.js';
 import { buildParking, roofWays } from './parking.js';
 import { holed, openNear } from './parkade.js';
 import { GROUND, loadGround } from './ground-materials.js';
-import { blocks } from '../../walk.js';
+import { addHitFilter, blocks } from '../../walk.js';
 import { buildBridges } from './bridges.js';
 import { lookUnder, startBelow } from './below.js';
 import { openingTest } from './tunnels.js';
@@ -1685,6 +1685,20 @@ async function openCity( id, { hold = false } = {} ) {
 }
 
 // Put the picked ride down at the picked start (or swap rides where the car is), and drive.
+// A ride's put down by a ray from high over its spot, on the topmost thing there. On a street that's
+// the street itself, not what goes over it (a footbridge, a station's stairs, Fremont Street's roof).
+const dropped = { x: 0, z: 0, y: Infinity };
+const HIGH = 200; // m: a ray this long is one from the sky, not a wheel's or the camera's
+addHitFilter( hit => ! ( hit.distance > HIGH && hit.point.y > dropped.y + 2.5 && Math.hypot( hit.point.x - dropped.x, hit.point.z - dropped.z ) < 6 ) );
+function dropOn( east, north ) {
+
+	dropped.y = Infinity;
+	const raycaster = new Raycaster( new Vector3( - east, 1000, north ), new Vector3( 0, - 1, 0 ) );
+	const street = raycaster.intersectObjects( grounds(), true ).find( hit => hit.object.name === 'roads' && blocks( hit ) );
+	if ( street ) Object.assign( dropped, { x: - east, z: north, y: street.point.y } );
+
+}
+
 async function drive( put = null ) {
 
 	if ( ! city ) return;
@@ -1707,6 +1721,7 @@ async function drive( put = null ) {
 		if ( state.entry ) models.remove( state.entry );
 		// (Its height is a ray down on all of this, which may not have been drawn yet.)
 		for ( const ground of grounds() ) ground.updateMatrixWorld();
+		dropOn( east, north );
 		// (Its model not arriving gets another go, then the first ride in its place: never none.)
 		state.entry = null;
 		const bring = ride => loadVehicle( models, ride, { east, north, heading: start.heading } );

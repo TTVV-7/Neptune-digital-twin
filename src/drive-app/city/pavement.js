@@ -403,15 +403,18 @@ const MADE = {
 	crop: [ 0.6, 0.4, 0, 0, 0.7 ], forest: [ 0.18, 0.82, 0, 0, 1 ], rock: [ 0, 0, 1, 0, 1 ], sand: [ 0, 0, 0, 1, 0 ], bare: [ 0.05, 0.1, 0.1, 0.75, 1 ], snow: [ 0, 0, 0, 1, 1 ], frost: [ 0, 0, 0, 1, 1 ], sea: [ 0, 0, 0.2, 0.8, 0 ], lake: [ 0, 0, 0.2, 0.8, 0 ],
 };
 
+// The same where a region's open ground is bare gravel and not grass (`gravel` in its looks.js ground): yards, scrub and dry meadows.
+const GRAVEL = { land: [ 0, 0, 0, 1, 0 ], meadow: [ 0.1, 0, 0, 0.9, 1 ], scrub: [ 0.12, 0.08, 0, 0.8, 1 ], forest: [ 0.1, 0.3, 0, 0.6, 1 ] };
+
 /** Each of the ground's points' look, for ground-materials.js: { splat (4 a point), lay (3) }. */
-export function groundLook( ground, names, roads, built ) {
+export function groundLook( ground, names, roads, built, gravel = false ) {
 
 	const { columns, rows, spacing, west, north, kinds } = ground, n = columns * rows;
 	const splat = new Float32Array( n * 4 ), lay = new Float32Array( n * 3 ), least = new Float32Array( n ).fill( Infinity );
-	const made = names.map( name => MADE[ name ] ?? MADE.land );
+	const kindsMade = gravel ? { ...MADE, ...GRAVEL } : MADE, made = names.map( name => kindsMade[ name ] ?? kindsMade.land );
 	for ( let i = 0; i < n; i ++ ) {
 
-		const m = made[ kinds[ i ] ] ?? MADE.land, name = names[ kinds[ i ] ];
+		const m = made[ kinds[ i ] ] ?? kindsMade.land, name = names[ kinds[ i ] ];
 		// (Paved: plain land in a town, the bits nobody's drawn a park or a garden on.)
 		const open = name === 'land' ? 1 - built.paving[ i ] : 1;
 		for ( let k = 0; k < 4; k ++ ) splat[ i * 4 + k ] = m[ k ] * open;
