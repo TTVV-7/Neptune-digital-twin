@@ -152,6 +152,10 @@ export const SMASH = {
 	'ny-racks': [ 'Newspaper boxes', 40, 0.9, 0.03 ],
 	'ny-vespas': [ 'Parked scooters', 60, 1.2, 0.05 ],
 	'ny-valet': [ 'Valet stand', 60, 0.6, 0.03 ],
+	// Washington's, Boston's, Seattle's and New Orleans' (american-kit.js).
+	'ny-bistro': [ 'Café table', 40, 1, 0.02 ],
+	'ny-dockbikes': [ 'Hire bikes', 80, 1.5, 0.04 ],
+	'ny-chalkboard': [ 'Chalkboard', 20, 0.35, 0.01 ],
 	// India's (india-kit.js).
 	'ny-thela': [ 'Fruit barrow', 50, 1.05, 0.02 ],
 	'ny-chai': [ 'Tea stall', 60, 1, 0.04 ],

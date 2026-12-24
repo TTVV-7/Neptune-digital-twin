@@ -1,4 +1,4 @@
-// What goes round for ever in the city (a Ferris wheel, a carousel): each thing told here turns about its own line until the square
+// What goes round for ever in the city (a Ferris wheel, a carousel, a cable car's cabins): each thing told here turns about its own line until the square
 // it stands in is let go. A ride can still drive into it: rays ask where it is now.
 const things = new Map();
 
@@ -10,6 +10,9 @@ const things = new Map();
  */
 export function turns( object, speed, axis = 'y', { after = null } = {} ) { things.set( object, { speed, axis, after, seen: false, age: 0 } ); }
 
+/** What's moved otherwise (a cable car's cabins, along their cable): `step( dt )`, every frame while its square's there. */
+export function runs( object, step ) { things.set( object, { step, seen: false, age: 0 } ); }
+
 export function turnThings( dt, scene ) {
 
 	for ( const [ object, thing ] of things ) {
@@ -18,6 +21,7 @@ export function turnThings( dt, scene ) {
 		while ( root.parent ) root = root.parent;
 		if ( root === scene ) thing.seen = true;
 		else { thing.age += dt; if ( thing.seen || thing.age > 120 ) things.delete( object ); continue; }
+		if ( thing.step ) { thing.step( dt ); continue; }
 		object.rotation[ thing.axis ] = ( object.rotation[ thing.axis ] + thing.speed * dt ) % ( Math.PI * 2 );
 		object.updateMatrixWorld( true );
 		thing.after?.( object.rotation[ thing.axis ] );
