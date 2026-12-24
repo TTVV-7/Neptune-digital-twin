@@ -20,12 +20,12 @@ const run = steps => { let step = steps.next(); while ( ! step.done ) step = ste
 
 test( 'each landmark has its model, light enough to load, in its own city', () => {
 
-	assert.deepEqual( [ CITIES.osaka.length, CITIES.kyoto.length ], [ 13, 20 ] );
-	for ( const [ region, icons ] of Object.entries( CITIES ) ) for ( const { id, lat, lon } of icons ) {
+	assert.deepEqual( [ CITIES.osaka.length, CITIES.kyoto.length ], [ 13, 21 ] );
+	for ( const [ region, icons ] of Object.entries( CITIES ) ) for ( const { id, as = id, lat, lon } of icons ) {
 
 		assert.equal( regionAt( lat, lon ), region, id );
-		assert.ok( existsSync( file( `icons/${ id }.glb` ) ), id );
-		assert.ok( statSync( file( `icons/${ id }.glb` ) ).size < 700_000, `${ id }: ${ statSync( file( `icons/${ id }.glb` ) ).size }` );
+		assert.ok( existsSync( file( `icons/${ as }.glb` ) ), id );
+		assert.ok( statSync( file( `icons/${ as }.glb` ) ).size < 700_000, `${ id }: ${ statSync( file( `icons/${ as }.glb` ) ).size }` );
 
 	}
 
@@ -33,7 +33,7 @@ test( 'each landmark has its model, light enough to load, in its own city', () =
 
 test( 'a drive to see one begins facing it, and clear of it', () => {
 
-	for ( const { id, heading, stand, size } of [ ...CITIES.osaka, ...CITIES.kyoto ] ) {
+	for ( const { id, heading, stand, size } of [ ...CITIES.osaka, ...CITIES.kyoto ].filter( icon => ! icon.as ) ) {
 
 		const { at: [ e, n ], heading: way } = standOf( { heading, stand }, 0, 0 ), [ x, z, tx = 0, tz = 0 ] = stand, a = heading * Math.PI / 180;
 		const toward = Math.atan2( tx * Math.sin( a ) + tz * Math.cos( a ) - e, tx * Math.cos( a ) - tz * Math.sin( a ) - n ) * 180 / Math.PI;
