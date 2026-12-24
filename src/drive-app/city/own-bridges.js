@@ -84,6 +84,13 @@ export const OWN_BRIDGES = [
 	{ own: 'bayonne', test: /^bayonne bridge$/i, at: [ [ 40.6396, - 74.143151 ], [ 40.64393, - 74.141376 ] ], top: 98.2, side: 320, high: 67, ends: [ 48, 48 ], half: 16, foot: [ 4, 4 ], start: [ 200, 5.4 ],
 		lanes: ( { path, side } ) => path ? [ - 14.1, 0 ] : [ sign( side ) * 5.3, 0 ],
 		wide: ( { path } ) => path ? 2.8 : 9.6 },
+	// The two over the Harlem River (harlem-river-bridges.js), each `at` the far ends of its steel: the Washington Bridge, three lanes each way and a walk
+	// either side; and the High Bridge, a walk (as wide as a road here: nobody minds), whose ends are in the hills.
+	{ own: 'washington', test: /^washington bridge$/i, at: [ [ 40.8472613, - 73.9289756 ], [ 40.8457968, - 73.9257322 ] ], top: 48, side: [ 81, 114 ], high: 46.5, ends: [ 46, 40.5 ], half: 12.6, foot: [ 4, 4 ], start: [ 60, 5.5 ],
+		lanes: ( { path, side } ) => path ? [ sign( side ) * 11.35, 0.16 ] : [ sign( side ) * 5.5, 0 ],
+		wide: ( { path } ) => path ? 1.8 : 10.3 },
+	{ own: 'high-bridge', called: 'High Bridge', test: /^high bridge$/i, at: [ [ 40.842423, - 73.9313 ], [ 40.842281, - 73.929764 ] ], top: 42, side: [ 67, 263 ], high: 37.5, ends: [ 37.5, 37.5 ], half: 4, foot: [ 4, 4 ], start: [ 180, 0 ],
+		lanes: () => [ 0, 0 ], wide: () => 5.6 },
 ];
 
 /** Whether a nameless walk is on a bridge that has such ones: all along it where it has them, `walks` m out. */

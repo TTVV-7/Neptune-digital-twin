@@ -11,7 +11,7 @@ import { buildPlace } from '../src/drive-app/city/place.js';
 import { site } from './site-files.mjs';
 
 const SPOTS = {
-	brooklyn: '40.7061:-73.9969', manhattan: '40.7075:-73.9908', williamsburg: '40.7135:-73.9725', queensboro: '40.7570:-73.9545', bayonne: '40.6418:-74.1423', gwb: '40.8517:-73.9527', verrazzano: '40.6066:-74.0447',
+	brooklyn: '40.7061:-73.9969', manhattan: '40.7075:-73.9908', williamsburg: '40.7135:-73.9725', queensboro: '40.7570:-73.9545', bayonne: '40.6418:-74.1423', washington: '40.8465:-73.9273', highbridge: '40.8423:-73.9295', gwb: '40.8517:-73.9527', verrazzano: '40.6066:-74.0447',
 	lionsgate: '49.3150:-123.1390', granville: '49.2716:-123.1340', burrard: '49.2755:-123.1367', ironworkers: '49.2960:-123.0270',
 	goldengate: '37.8199:-122.4783', baybridge: '37.7983:-122.3778', sydney: '-33.8523:151.2108', tower: '51.5055:-0.0754', westminster: '51.5009:-0.1219',
 	alma: '48.8635:2.3015', neuf: '48.8570:2.3415', charles: '50.0865:14.4114', rainbow: '35.6365:139.7630', chicago: '41.8890:-87.6245', seattle: '47.6475:-122.3047',

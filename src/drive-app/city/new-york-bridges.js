@@ -8,6 +8,7 @@ import { GLOW, GRIT, anchorage, arched, cables, finish, floor, hung, measured, s
 import { Parts, bars, barred, flat, railing, rails } from './bridge-parts.js';
 import { bayonne } from './bayonne-bridge.js';
 import { EAST_RIVER } from './east-river-bridges.js';
+import { HARLEM_RIVER } from './harlem-river-bridges.js';
 import { PROMENADE, climbing, roundPier } from './own-bridges.js';
 
 const SLAB = 0x86847e, UNDER = 0x5c5a55, TRACK = 0x4a4540, RAIL = 0x8d8278;
@@ -729,4 +730,4 @@ function verrazzanoTower( b, d ) {
 
 }
 
-const KINDS = { brooklyn, manhattan, williamsburg, queensboro, 'george-washington': georgeWashington, verrazzano, bayonne, ...EAST_RIVER };
+const KINDS = { brooklyn, manhattan, williamsburg, queensboro, 'george-washington': georgeWashington, verrazzano, bayonne, ...EAST_RIVER, ...HARLEM_RIVER };
