@@ -85,6 +85,8 @@ export const ICON_PLACES = [
 	{ id: 'new-york-city-hall', lat: 40.71277, lon: - 74.006006, far: 120, reach: 40, heading: 33.5, size: [ 56, 70 ], clear: [ - 20, - 32, 16, 36 ], yard: [ - 62, - 34, - 14, 38 ], flat: [ - 28, - 33, 16, 37 ], stand: [ - 108, 15, - 14, 0 ], open: 16 },
 	{ id: 'music-hall', lat: 40.760054, lon: - 73.979836, far: 150, reach: 40, heading: 28.9, size: [ 66, 96 ], clear: [ 0, 0, 0, 0 ], bare: [ - 36, - 24.4, 32, 28 ], stand: [ - 62, - 36, - 26, - 18 ], open: 16 },
 	{ id: 'music-hall-tree', lat: 40.760054, lon: - 73.979836, far: 150, reach: 30, heading: 28.9, size: [ 6, 6 ], clear: [ 0, 0, 0, 0 ], season: [ 1115, 105 ] },
+	// Bowling Green's great customs house, the four continents sitting before it.
+	{ id: 'custom-house', lat: 40.70406, lon: - 74.013748, far: 190, reach: 80, heading: 82.9, size: [ 84, 106 ], clear: [ - 46, - 48, 37, 50 ], flat: true, stand: [ - 9, - 103, - 4, - 44 ], open: 14 },
 	{ id: 'flatiron', lat: 40.74093, lon: - 73.989688, far: 190, reach: 60, heading: 6.2, size: [ 68, 30 ], clear: [ - 16, - 13, 40, 10 ], flat: true, stand: [ 118, 14, 20, 0 ], open: 14 },
 	{ id: 'fifth-avenue-clock', lat: 40.742154, lon: - 73.98926, far: 40, reach: 3, heading: 119, size: [ 2, 2 ], clear: [ - 1, - 1, 1, 1 ], bare: [ - 1.5, - 3, 1.5, 3 ] },
 	{ id: 'jefferson-market', lat: 40.734578, lon: - 73.999193, far: 130, reach: 30, heading: 29.4, size: [ 46, 25 ], clear: [ - 19, - 13, 26, 10 ], flat: true, stand: [ 62, 24, 14, 4 ], open: 14 },
