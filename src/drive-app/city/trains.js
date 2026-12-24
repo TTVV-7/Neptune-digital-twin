@@ -210,7 +210,7 @@ export function buildTrains( models, net, at, { rails = [], trams = [], freight 
 					const y = ( yf + yb ) / 2 + TOP[ train.kind ], i = mesh.count ++;
 					q.setFromEuler( euler.set( car.turned ? pitch : - pitch, - car.heading + ( car.turned ? Math.PI : 0 ), 0 ) );
 					mesh.setMatrixAt( i, m.compose( v.set( - car.e, y, car.n ), q, one ) );
-					mesh.setColorAt( i, colour.setHex( train.make === 'pcc' ? HERITAGE[ train.id % HERITAGE.length ] : RUN[ train.make ] ? 0xffffff : train.kind === 'tram' ? livery : LIVERIES[ ( train.id * 5 + 1 ) % LIVERIES.length ] ) );
+					mesh.setColorAt( i, colour.setHex( train.make === 'pcc' ? HERITAGE[ train.id % HERITAGE.length ] : RUN[ train.make ] ? RUN[ train.make ].hex ?? 0xffffff : train.kind === 'tram' ? livery : LIVERIES[ ( train.id * 5 + 1 ) % LIVERIES.length ] ) );
 					if ( player && Math.abs( player.y - y ) < 5 ) bump( player, car );
 
 				}
