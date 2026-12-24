@@ -1,5 +1,6 @@
 import { MathUtils } from 'three';
 import { createLook } from '../look.js';
+import { crowdSound } from '../crowd-sound.js';
 import { createEngineSound, engineSoundOn, engineVolume, setEngineSoundOn, setEngineVolume } from '../engine-sound.js';
 import { hornAudio, hornsOn, playHorn, setHornsOn } from '../horns.js';
 import { createMusic } from '../music.js';
@@ -52,7 +53,7 @@ const keep = ( key, on ) => storage( () => localStorage.setItem( `world-drive.${
 // a street, not water; free(): nothing's open over the view; showMenu( paused ), hideMenu(),
 // closeMap(): true if it was open; chased(): the police are after you; walker: the Driver's stand-in walk controller, told where you
 // step out.
-export function createMainGame( { renderer, scene, camera, canvas, driver, hud, walker, ride, grounds, dry, free, chased, showMenu, hideMenu, closeMap, resumeDrive, onPad = () => {}, echo = () => 0 } ) {
+export function createMainGame( { renderer, scene, camera, canvas, driver, hud, walker, ride, grounds, dry, free, chased, showMenu, hideMenu, closeMap, resumeDrive, onPad = () => {}, echo = () => 0, crowd = () => null } ) {
 
 	const root = document.getElementById( 'foot' );
 	const settings = document.getElementById( 'settings' );
@@ -306,6 +307,7 @@ export function createMainGame( { renderer, scene, camera, canvas, driver, hud, 
 		driver.setTuning( rideTuning( getLevel(), dt ) );
 		screenFx.update( dt, driver.active );
 		engine.update( dt, driver, { heard: driver.active, air: 1, echo: echo() } );
+		hearCrowd();
 		pads.update( dt );
 		if ( entry ) {
 
@@ -316,6 +318,19 @@ export function createMainGame( { renderer, scene, camera, canvas, driver, hud, 
 		}
 
 		widen( dt );
+
+	}
+
+	// The crowd in the arena (halls.js), as loud as the ride's sounds are set, and off with them.
+	let people = null;
+	function hearCrowd() {
+
+		const { near = 0, loud = 0 } = crowd() ?? {}, on = SOUND && near > 0 && engineSoundOn() && ( driver.active || onFoot.active && ! walkPaused ) && ! document.hidden;
+		if ( ! on ) { people?.stop(); people = null; return; }
+		const audio = hornAudio();
+		if ( audio?.state !== 'running' ) return;
+		people ??= crowdSound( audio );
+		people.heard( loud, engineVolume() * near );
 
 	}
 

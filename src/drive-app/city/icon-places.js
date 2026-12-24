@@ -24,7 +24,7 @@ import { NORTHERN_PLACES } from './icon-places-north.js';
 // asl: true: those heights are over the sea, not over the water there (for a town with none: rothenburg-rathaus).
 // grit: [ [ x0, z0, x1, z1 ], ... ], gravel or dust there, whatever park the map has: a palace garden's walks, a bare hilltop (its lawns stay).
 // way: the footpath over such a bridge is a road this wide (m), since you'd want to drive it.
-// yard: the box (as `clear` is), or how far round it, of paved ground that's its own: no lawn, trees or street things there.
+// yard: the box (as `clear` is; or a list of them), or how far round it, of paved ground that's its own: no lawn, trees or street things there.
 // works: boxes (as `clear` is) of a port's or a works' own ground: paved, with no trees, street things, parked cars, containers or moored
 // boats, but with the railway's tracks as the map has them; `reach` says how far they go, for a place whose edge runs through it.
 // level: how high (m over the water) the ground in its `flat` box lies, where models side by side stand on it.
@@ -137,6 +137,8 @@ export const ICON_PLACES = [
 	// (The train hall in its court, to drive through, halls.js: in from 33rd Street, out to 31st.)
 	{ id: 'moynihan-hall', lat: 40.751292, lon: - 73.99532, far: 200, reach: 76, heading: 28.9, size: [ 118, 150 ], clear: [ 0, 0, 0, 0 ], flat: [ - 60, - 22, 60, 35 ], bare: [ - 74, - 2, 74, 14.4 ], stand: [ 79, - 40, 40, 6 ],
 		pits: [ [ - 30.2, - 7.95, - 20.6, - 5.25, 5 ], [ - 30.2, 17.85, - 20.6, 20.55, 5 ], [ - 12.9, - 7.95, - 3.3, - 5.25, 5 ], [ - 12.9, 17.85, - 3.3, 20.55, 5 ], [ 4.3, - 7.95, 13.9, - 5.25, 5 ], [ 4.3, 17.85, 13.9, 20.55, 5 ], [ 21.6, - 7.95, 31.2, - 5.25, 5 ], [ 21.6, 17.85, 31.2, 20.55, 5 ] ] },
+	// (The round arena over the station: in from Eighth Avenue, 33rd or 31st Street, under the stands and out on its court.)
+	{ id: 'garden-hall', lat: 40.750516, lon: - 73.993465, far: 200, reach: 80, heading: 24.5, size: [ 130, 150 ], clear: [ 0, 0, 0, 0 ], flat: [ - 68, - 78, 72, 66 ], bare: [ [ - 64, - 76, 66, 64 ], [ 60, - 8, 76, 8 ], [ - 75, - 8, - 60, 8 ], [ - 17, - 86, 17, - 70 ] ], stand: [ - 62, - 92, - 4, - 78 ] },
 	{ id: 'carnegie-hall', lat: 40.765041, lon: - 73.979914, far: 220, reach: 42, heading: 29.2, size: [ 72, 52 ], clear: [ 0, 0, 0, 0 ], bare: [ - 38, - 27, 36, 27 ], stand: [ 42, - 80, 18, - 12 ], open: 12 },
 	// The terminal of the orange ferries, its name in blue neon (its front is where the map has it, the canopy out over the plaza).
 	{ id: 'pier-17', lat: 40.705522, lon: - 74.001573, far: 170, reach: 62, heading: 320, size: [ 112, 72 ], floods: [ [ 62, - 48, 0.35 ] ], clear: [ - 54, - 33, 54, 33 ], bare: [ - 53, - 42, 72, 33 ], stand: [ 92, - 62, 24, - 12 ], open: 14 },
@@ -181,7 +183,10 @@ export const ICON_PLACES = [
 	{ id: 'low-library', lat: 40.808223, lon: - 73.961836, far: 140, reach: 40, heading: 209, size: [ 62, 62 ], floods: [ [ 40, 0, 0.4 ] ], clear: [ [ - 12, - 12, 12, 12 ], [ 45, - 10, 70, 34 ] ], yard: [ - 31, - 31, 78, 34 ], stand: [ 118, 0, 20, 0 ], open: 26, flat: true },
 	{ id: 'riverside-church', lat: 40.811829, lon: - 73.963177, far: 260, reach: 74, heading: 29.5, size: [ 98, 34 ], clear: [ 0, 0, 0, 0 ], stand: [ - 46, - 40, - 6, 0 ], open: 20 },
 	{ id: 'grants-tomb', lat: 40.813453, lon: - 73.963051, far: 90, reach: 24, heading: 200.8, size: [ 46, 30 ], clear: [ - 6, - 6, 6, 6 ], yard: [ - 16, - 18, 26, 18 ], stand: [ 80, 0 ], open: 18, flat: true },
-	{ id: 'natural-history', lat: 40.781212, lon: - 73.97408, far: 210, reach: 110, heading: 119, size: [ 215, 205 ], clear: [ - 85, - 90, 95, 95 ], stand: [ 150, - 14, 103, - 14 ], open: 24, flat: true },
+	{ id: 'natural-history', lat: 40.781212, lon: - 73.97408, far: 210, reach: 110, heading: 119, size: [ 215, 205 ], clear: [ - 85, - 90, 95, 95 ], stand: [ 150, - 14, 103, - 14 ], open: 24, flat: [ - 85, - 98, 104, 101 ], shut: true, yard: [ [ - 58, - 97, 103, 100 ], [ 102, - 33, 121, 4 ], [ 24, - 126, 56, - 96 ], [ - 13, 99, 0, 141 ] ] },
+	// (Its halls, to drive through, halls.js: up the front steps past the bones and the elephants, out by the planets or under the whale.)
+	{ id: 'dinosaur-hall', lat: 40.781212, lon: - 73.97408, far: 210, reach: 110, heading: 119, size: [ 215, 205 ], clear: [ 0, 0, 0, 0 ], bare: [ [ - 60, - 98, 104, 101 ], [ 98, - 33, 126, 4 ], [ 24, - 126, 56, - 88 ], [ - 17, 88, 4, 142 ] ], stand: [ 150, - 14, 103, - 14 ] },
+	{ id: 'whale-hall', lat: 40.781212, lon: - 73.97408, far: 210, reach: 110, heading: 119, size: [ 215, 205 ], clear: [ 0, 0, 0, 0 ], stand: [ 150, - 14, 103, - 14 ] },
 	{ id: 'intrepid', lat: 40.764774, lon: - 74.00088, far: 240, reach: 150, heading: 119, size: [ 278, 130 ], clear: [ [ - 135, - 28, 135, 28 ], [ 20, - 82, 110, - 62 ] ], stand: [ 190, 40, 110, 0 ], open: 26 },
 	{ id: 'vessel', lat: 40.753806, lon: - 74.002172, far: 90, reach: 24, heading: 29, size: [ 84, 84 ], floods: [ [ 0, 0, 0.4 ] ], clear: [ - 12, - 12, 12, 12 ], yard: 41, stand: [ 98, - 13 ], open: 9, flat: true },
 	{ id: 'the-shed', lat: 40.753283, lon: - 74.002666, far: 120, reach: 45, heading: 29, size: [ 48, 86 ], clear: [ - 15, - 20, 15, 20 ] },
@@ -1388,7 +1393,7 @@ export function inYard( landmarks, east, north, bareOnly = false, tracks = false
 
 	for ( const { yard: paved, bare, works, at, heading } of landmarks ?? [] ) if ( bare || ! bareOnly && ( paved || works ) ) {
 
-		const yard = bareOnly ? null : paved, dx = east - at[ 0 ], dy = north - at[ 1 ], a = heading * Math.PI / 180;
+		const boxes = v => Array.isArray( v?.[ 0 ] ) ? v : [ v ], yard = bareOnly ? null : paved, dx = east - at[ 0 ], dy = north - at[ 1 ], a = heading * Math.PI / 180;
 		if ( works && ! bareOnly && ! tracks ) {
 
 			const x = dx * Math.sin( a ) + dy * Math.cos( a ), z = dx * Math.cos( a ) - dy * Math.sin( a );
@@ -1398,7 +1403,7 @@ export function inYard( landmarks, east, north, bareOnly = false, tracks = false
 		if ( Math.abs( dx ) > 200 || Math.abs( dy ) > 200 ) continue;
 		if ( yard && ! Array.isArray( yard ) && Math.hypot( dx, dy ) < yard ) return true;
 		const x = dx * Math.sin( a ) + dy * Math.cos( a ), z = dx * Math.cos( a ) - dy * Math.sin( a );
-		for ( const box of [ Array.isArray( yard ) ? yard : null, ...Array.isArray( bare?.[ 0 ] ) ? bare : [ bare ] ] ) if ( box && x > box[ 0 ] && x < box[ 2 ] && z > box[ 1 ] && z < box[ 3 ] ) return true;
+		for ( const box of [ ...Array.isArray( yard ) ? boxes( yard ) : [], ...boxes( bare ) ] ) if ( box && x > box[ 0 ] && x < box[ 2 ] && z > box[ 1 ] && z < box[ 3 ] ) return true;
 
 	}
 	return false;

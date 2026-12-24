@@ -4,11 +4,13 @@ import { describe, it } from 'node:test';
 import { existsSync, readFileSync } from 'node:fs';
 import { Group, PerspectiveCamera, Scene, Color, Vector3 } from 'three';
 import { hallLevel, halls, hallsLight, insideOf, isHall, openHall, updateHalls } from '../src/drive-app/city/halls.js';
+import { arenaGame } from '../src/drive-app/city/hall-arena.js';
+import { COURT, courtThings } from '../src/drive-app/city/court-kit.js';
 import { commuters, hasCommuters } from '../src/drive-app/city/commuters.js';
 import { inSeaHole, seaHole } from '../src/drive-app/city/sea-hole.js';
-import { ICON_PLACES } from '../src/drive-app/city/icon-places.js';
+import { ICON_PLACES, inYard, onBare } from '../src/drive-app/city/icon-places.js';
 
-const HALL = 'grand-central-hall', WHITE = 'oculus-hall', TRAINS = 'moynihan-hall';
+const HALL = 'grand-central-hall', WHITE = 'oculus-hall', TRAINS = 'moynihan-hall', BONES = 'dinosaur-hall', WHALE = 'whale-hall', ARENA = 'garden-hall';
 // The same numbers every time.
 const dice = ( seed = 7 ) => () => { seed = ( seed * 16807 ) % 2147483647; return seed / 2147483647; };
 
@@ -16,7 +18,7 @@ describe( 'Halls to drive into', () => {
 
 	it( 'has its model and its spot on the map', () => {
 
-		for ( const id of [ HALL, WHITE, TRAINS ] ) {
+		for ( const id of [ HALL, WHITE, TRAINS, BONES, WHALE, ARENA ] ) {
 
 			assert.ok( isHall( id ) && hasCommuters( id ) );
 			assert.ok( ICON_PLACES.some( place => place.id === id ) );
@@ -43,11 +45,15 @@ describe( 'Halls to drive into', () => {
 
 	it( 'a way through it all joins up, door to door', () => {
 
-		const way = [ [ - 51, 0 ], [ 0, 0 ], [ 3, - 14 ], [ 13.5, - 20 ], [ 13.5, - 60 ] ];
-		for ( let i = 0; i + 1 < way.length; i ++ ) for ( let t = 0; t <= 1; t += 0.02 ) {
+		// (The museum's two halls are one building: either will do.)
+		for ( const [ ids, ...ways ] of [
+			[ [ HALL ], [ [ - 51, 0 ], [ 0, 0 ], [ 3, - 14 ], [ 13.5, - 20 ], [ 13.5, - 60 ] ] ],
+			[ [ BONES, WHALE ], [ [ 102, - 14.5 ], [ 95, - 14.5 ], [ 91, - 7.5 ], [ 68, - 7.5 ], [ 62, - 14.5 ], [ 53, - 14.5 ], [ 48, - 7 ], [ 40, - 26 ], [ 40, - 54 ] ], [ [ 48, - 7 ], [ 20, - 4 ], [ 20, 15 ], [ 12, 32 ], [ - 6.5, 58 ], [ - 6.5, 100 ] ] ],
+			[ [ ARENA ], [ [ 0, - 75 ], [ 0, 0 ], [ 63, 0 ] ], [ [ - 63, 0 ], [ 0, 0 ], [ 8, 14 ] ] ],
+		] ) for ( const way of ways ) for ( let i = 0; i + 1 < way.length; i ++ ) for ( let t = 0; t <= 1; t += 0.02 ) {
 
 			const [ x, z ] = [ 0, 1 ].map( k => way[ i ][ k ] + ( way[ i + 1 ][ k ] - way[ i ][ k ] ) * t );
-			assert.ok( insideOf( HALL, x, 0.5, z ) >= 0, `${ x.toFixed( 1 ) },${ z.toFixed( 1 ) }` );
+			assert.ok( ids.some( id => insideOf( id, x, 0.5, z ) >= 0 ), `${ ids[ 0 ] } ${ x.toFixed( 1 ) },${ z.toFixed( 1 ) }` );
 
 		}
 
@@ -56,7 +62,7 @@ describe( 'Halls to drive into', () => {
 	// (Before any of them has been driven into: nobody's told again after that.)
 	it( 'says once that its doors are open, to who drives past one down in the street', () => {
 
-		for ( const [ id, x, z, up ] of [ [ HALL, - 80, 3, 0 ], [ WHITE, 75, 0, 8 ], [ TRAINS, 80, - 10, 0 ] ] ) {
+		for ( const [ id, x, z, up ] of [ [ HALL, - 80, 3, 0 ], [ WHITE, 75, 0, 8 ], [ TRAINS, 80, - 10, 0 ], [ BONES, 125, - 30, - 2.4 ], [ WHALE, 5, 125, 0 ] ] ) {
 
 			const scene = new Scene(), camera = new PerspectiveCamera(), model = new Group();
 			scene.add( model );
@@ -99,6 +105,35 @@ describe( 'Halls to drive into', () => {
 		assert.equal( model.visible, false );
 		scene.remove( model );
 		updateHalls( 0.016, { scene, camera } );
+
+	} );
+
+	it( 'is dry, but in the street\'s own light, under the glass round the planets', () => {
+
+		const scene = new Scene(), camera = new PerspectiveCamera(), model = new Group(), y = hallLevel( BONES );
+		scene.add( model );
+		openHall( model, BONES );
+		for ( const [ x, z, dry, dark ] of [ [ 40, - 70, true, false ], [ 40, - 14, false, true ], [ 40, - 110, false, false ] ] ) {
+
+			camera.position.set( x, y + 3, z );
+			updateHalls( 0.016, { scene, camera, ride: { east: - x, north: z, y, heading: 0, speed: 5 } } );
+			assert.deepEqual( [ halls.glazed, halls.eye > 0.5 ], [ dry, dark ], `${ x },${ z }` );
+
+		}
+
+		scene.remove( model );
+		updateHalls( 0.016, { scene, camera } );
+
+	} );
+
+	it( 'has paved ground at each of the museum\'s doors, and no trees in its halls', () => {
+
+		const place = id => ( { ...ICON_PLACES.find( p => p.id === id ), at: [ 0, 0 ] } ), outside = place( 'natural-history' ), inside = place( BONES );
+		assert.ok( Array.isArray( outside.yard[ 0 ] ), 'a yard may be a list of boxes' );
+		const at = ( { heading }, x, z ) => { const h = heading * Math.PI / 180; return [ x * Math.sin( h ) + z * Math.cos( h ), x * Math.cos( h ) - z * Math.sin( h ) ]; };
+		for ( const [ x, z ] of [ [ 112, - 14 ], [ 40, - 110 ], [ - 6, 120 ] ] ) assert.ok( inYard( [ outside ], ...at( outside, x, z ) ), `${ x },${ z }` );
+		assert.ok( ! inYard( [ outside ], ...at( outside, 116, 60 ) ), 'the lawn beside the steps' );
+		for ( const [ x, z ] of [ [ 80, - 14 ], [ 40, - 70 ], [ 0, 40 ] ] ) assert.ok( onBare( [ inside ], ...at( inside, x, z ) ), `${ x },${ z }` );
 
 	} );
 
@@ -223,6 +258,100 @@ describe( 'The people in the hall', () => {
 		const bad = [ ...off.values() ].reduce( ( a, b ) => a + b, 0 );
 		assert.ok( bad / looks < 0.004, JSON.stringify( [ ...off, looks ] ) );
 		assert.ok( down / looks > 0.01 && down / looks < 0.2, `${ ( down / looks ).toFixed( 3 ) } on the stairs` );
+
+	} );
+
+	it( 'in the museum, round the bones, the elephants and under the whale', () => {
+
+		const oval = ( x, z, a, b ) => ( px, pz ) => Math.hypot( ( px - x ) / a, ( pz - z ) / b ) < 1, bones = oval( 79.6, - 14.5, 11, 3.6 ), herd = ( x, z ) => x > 24 && x < 46.6 && Math.abs( z + 14.5 ) < 3.2;
+		for ( const [ id, count, seed ] of [ [ BONES, 90, 13 ], [ WHALE, 60, 17 ] ] ) {
+
+			const { folk, step } = commuters( id, count, dice( seed ) ), off = new Map();
+			let looks = 0, up = 0;
+			for ( let t = 0; t < 240; t += 0.1 ) {
+
+				step( 0.1 );
+				for ( const who of folk ) {
+
+					const { x, z, fixed } = who;
+					looks ++;
+					if ( fixed ) { up ++; assert.ok( who.up > 5, 'those who only look are up on the gallery' ); continue; }
+					const indoors = [ BONES, WHALE ].some( hall => insideOf( hall, x, 0.5, z ) >= 0 ) || x > 102.5 || z < - 53.8 || z > 100;
+					const what = bones( x, z ) ? 'the bones' : herd( x, z ) ? 'the elephants' : ! indoors ? `a wall at ${ Math.round( x ) },${ Math.round( z ) }` : null;
+					if ( what ) off.set( what, ( off.get( what ) ?? 0 ) + 1 );
+
+				}
+
+			}
+
+			const bad = [ ...off.values() ].reduce( ( a, b ) => a + b, 0 );
+			assert.ok( bad / looks < 0.004, id + JSON.stringify( [ ...off, looks ] ) );
+			assert.ok( up / looks > 0.05 && up / looks < 0.5, `${ id }: ${ ( up / looks ).toFixed( 2 ) } on the gallery` );
+
+		}
+
+	} );
+
+	it( 'at the arena, round the court and out of the way in', () => {
+
+		const { folk, step } = commuters( ARENA, 110, dice( 19 ) ), off = new Map();
+		let looks = 0, fixed = 0;
+		for ( let t = 0; t < 240; t += 0.1 ) {
+
+			step( 0.1 );
+			for ( const who of folk ) {
+
+				const { x, z } = who, ramp = Math.sign( x ) * - z;
+				looks ++;
+				if ( who.fixed ) fixed ++;
+				const indoors = insideOf( ARENA, x, 0.5, z ) >= 0 || z < - 75 || Math.abs( x ) > 63;
+				const what = Math.abs( x ) < 7 && Math.abs( z ) < 14 ? 'the court' : Math.abs( x ) > 11.6 && Math.abs( x ) < 17.2 && ramp > 0.95 && ramp < 4.1 ? 'a ramp' : ! indoors ? `a wall at ${ Math.round( x ) },${ Math.round( z ) }` : null;
+				if ( what ) off.set( what, ( off.get( what ) ?? 0 ) + 1 );
+
+			}
+
+		}
+
+		const bad = [ ...off.values() ].reduce( ( a, b ) => a + b, 0 );
+		assert.ok( bad / looks < 0.004, JSON.stringify( [ ...off, looks ] ) );
+		assert.ok( fixed / looks > 0.15 && fixed / looks < 0.45, `${ ( fixed / looks ).toFixed( 2 ) } only watch` );
+
+	} );
+
+	it( 'the arena\'s crowd gets up for a car on the court, and for one in the air', () => {
+
+		const play = { x: 0.15, y: 58, z: 55, w: 431 }, game = arenaGame( play, dice( 3 ) ), on = ( up = 0, speed = 0 ) => ( { x: 0, z: 0, up, speed } );
+		const after = ( seconds, ride ) => { for ( let t = 0; t < seconds; t += 0.05 ) game.step( 0.05, ride ); return play.x; };
+		const quiet = after( 3, null );
+		assert.ok( quiet < 0.2, `${ quiet } before anybody comes` );
+		assert.ok( after( 1.5, on() ) > 0.8, 'up on its feet for whoever drives in' );
+		const settled = after( 8, on() );
+		assert.ok( settled < 0.6, `${ settled }: sat down again` );
+		assert.ok( after( 1.2, on( 1.6, 14 ) ) > 0.8, 'and up for a jump' );
+		// (Nothing in here may go off its range: it's what the lights are drawn by. The clock runs down and round, the scores up.)
+		const before = play.y + play.z;
+		for ( let i = 0; i < 400; i ++ ) { after( 2, i % 3 ? on( i % 2, i % 40 ) : null ); assert.ok( play.x >= 0 && play.x <= 1 && play.y < 100 && play.z < 100 && play.w > 0 && play.w <= 720 ); }
+		assert.notEqual( play.y + play.z, before );
+
+	} );
+
+	it( 'what stands on the court is where it is in the model, however that is turned', () => {
+
+		assert.deepEqual( courtThings( { landmarks: [] } ), [] );
+		const things = courtThings( { landmarks: [ { id: ARENA, at: [ 100, 200 ], heading: 24.5 } ] } ), h = 24.5 * Math.PI / 180;
+		assert.equal( things.length, COURT.length );
+		COURT.forEach( ( [ kind, x, z, fx, fz ], i ) => {
+
+			const { e, n, heading } = things[ i ], de = e - 100, dn = n - 200;
+			assert.equal( things[ i ].kind, kind );
+			assert.ok( Math.abs( de * Math.sin( h ) + dn * Math.cos( h ) - x ) < 1e-6 && Math.abs( de * Math.cos( h ) - dn * Math.sin( h ) - z ) < 1e-6, kind );
+			// (It looks the way it's said to: the baskets at each other, the seats at the court.)
+			const lx = Math.sin( heading ) * Math.sin( h ) + Math.cos( heading ) * Math.cos( h ), lz = Math.sin( heading ) * Math.cos( h ) - Math.cos( heading ) * Math.sin( h ), l = Math.hypot( fx, fz );
+			assert.ok( Math.abs( lx - fx / l ) < 1e-6 && Math.abs( lz - fz / l ) < 1e-6, `${ kind } looks ${ lx.toFixed( 2 ) },${ lz.toFixed( 2 ) }` );
+			// (Off the ramps and out of the ways in.)
+			assert.ok( insideOf( ARENA, x, 0.5, z ) >= 0 && ! ( Math.abs( x ) > 11 && Math.abs( z ) < 5 ), `${ kind } at ${ x },${ z }` );
+
+		} );
 
 	} );
 

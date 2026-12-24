@@ -265,7 +265,9 @@ def shade(o, reach, floor, rays, ground, broad=False):
     face is the more open). broad: a big plain face, its corners all tucked in behind mouldings, is lit
     mostly as its middle is."""
     me = o.data
-    tree = BVHTree.FromPolygons([v.co for v in me.vertices], [tuple(p.vertices) for p in me.polygons], epsilon=0.0)
+    # (Rows of people drawn on strips throw no shade: a hall's crowd.)
+    strips = {i for i, m in enumerate(me.materials) if m and "_crowd_" in m.name}
+    tree = BVHTree.FromPolygons([v.co for v in me.vertices], [tuple(p.vertices) for p in me.polygons if p.material_index not in strips], epsilon=0.0)
     rnd = random.Random(7)
     dirs = []
     for k in range(rays):

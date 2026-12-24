@@ -1695,7 +1695,7 @@ export async function buildPlace( { lat, lon, half: asked, name = 'Somewhere', f
 	for ( const [ , ring ] of polygons( 'land', p => p.subtype === 'sand' ) ) paint( ring, SAND );
 	for ( const [ , ring ] of polygons( 'land_use', p => p.class === 'beach' || p.class === 'beach_resort' ) ) paint( ring, SAND );
 	// (A landmark's own paved ground, whatever park it's in.)
-	const yards = icons.filter( icon => icon.yard ).map( icon => ( { ...icon, bare: undefined, at: [ icon.e, icon.n ] } ) );
+	const yards = icons.filter( icon => icon.yard ).flatMap( icon => ( Array.isArray( icon.yard[ 0 ] ) ? icon.yard : [ icon.yard ] ).map( yard => ( { ...icon, yard, bare: undefined, at: [ icon.e, icon.n ] } ) ) );
 	for ( const icon of yards ) paint( yardOf( icon, icon.e, icon.n ), LAND );
 	// (A port's, whichever square its middle's in.)
 	const ports = landmarks.filter( icon => icon.works );

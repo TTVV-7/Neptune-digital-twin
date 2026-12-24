@@ -108,7 +108,7 @@ import { countedHere } from '../visit-counted.js';
 import { buildWires, planWires } from './wires.js';
 import { buildLandmarks, loadLandmarks } from './landmarks.js';
 import { turnThings } from './turning.js';
-import { halls, hallsLight, updateHalls } from './halls.js';
+import { cheer, halls, hallsLight, updateHalls } from './halls.js';
 import { AIRPORTS, CITIES } from './cities.js';
 import { lookOf, placeLook } from './looks.js';
 import { aloft, closing, hazeSun, heightHaze } from './haze.js';
@@ -489,6 +489,7 @@ const game = createMainGame( {
 	ride: () => state,
 	onPad: () => you.pad(),
 	echo: () => Math.max( below.state.share, halls.ride * 0.8 ),
+	crowd: () => halls.crowd,
 	hideMenu: () => { $( 'menu' ).hidden = true; },
 	free: () => $( 'bigmap' ).hidden && ! keysCard.open && ! document.querySelector( 'dialog[open]' ),
 	chased: () => ! $( 'wanted' ).hidden,
@@ -956,7 +957,7 @@ const chase = startChase( {
 const coach = createCoach( {
 	driver, card: keysCard, walking: () => game.walking, police: () => chase.state.on,
 	diving: () => submarine.on,
-	onRoad: ( e, n ) => ! city || float.on || !! ( driver.airfield.at( e, n )?.paved || ( outskirts?.under( e, n ) ? outskirts.roadsNear( e, n, 4 ) : city.roadsNear?.( e, n, 4 ) ?? true ) ),
+	onRoad: ( e, n ) => ! city || float.on || halls.ride > 0 || halls.glazed || !! ( driver.airfield.at( e, n )?.paved || ( outskirts?.under( e, n ) ? outskirts.roadsNear( e, n, 4 ) : city.roadsNear?.( e, n, 4 ) ?? true ) ),
 } );
 $( 'police' ).checked = chase.on;
 $( 'police' ).addEventListener( 'change', e => { chase.on = e.currentTarget.checked; } );
@@ -974,6 +975,7 @@ function scoreHit( name, points ) {
 	stats.once( 'city', 'first_hit' );
 	you.hit( name );
 	workshop.hit( name );
+	cheer( Math.min( 1.2, 0.4 + points / 200 ) );
 	// (Cars and the heavier things hurt the car a little too.)
 	if ( points >= 100 && name !== 'Wall smashed' ) hurtCar( ( points >= 200 ? 0.07 : 0.035 ) * ( driver.power?.hurt ?? 1 ) );
 	const kind = hits.kinds.get( name ) ?? { count: 0, points: 0 };
@@ -2636,7 +2638,7 @@ renderer.setAnimationLoop( time => {
 	guard( 'late tiles', () => city?.lateTiles?.update( camera.position, uncover.range || range ) );
 	guard( 'weather', () => {
 
-		weather.shelter( !! ( below.state.eye?.roofed || below.state.zone?.roofed || submarine.under || halls.eye > 0.3 ) );
+		weather.shelter( !! ( below.state.eye?.roofed || below.state.zone?.roofed || submarine.under || halls.eye > 0.3 || halls.glazed ) );
 		weather.update( dt );
 
 	} );
