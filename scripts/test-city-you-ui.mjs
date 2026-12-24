@@ -174,6 +174,26 @@ test( 'the score goes up on City Drive\'s board under a nickname', async () => {
 
 } );
 
+test( 'the board shows while you drive, with who to pass, and a press opens the whole of it', async () => {
+
+	await desk.waitForSelector( '#ranks:visible .row.me:has-text( "City Tester" )', { timeout: 20000 } );
+	assert.equal( await desk.textContent( '#ranks .chase' ), 'You\'re in front' );
+	assert.deepEqual( await desk.evaluate( () => {
+
+		const box = id => document.querySelector( id ).getBoundingClientRect();
+		const ranks = box( '#ranks' );
+		return [ '#damage', '.dhud-cluster', '#top' ].filter( id => { const q = box( id ); return q.width && ranks.left < q.right && q.left < ranks.right && ranks.top < q.bottom && q.top < ranks.bottom; } );
+
+	} ), [] );
+	await shot( desk, 'ranks' );
+	await desk.click( '#ranks' );
+	await desk.waitForSelector( '#leaderboard[open] .rows li:has-text( "City Tester" )' );
+	assert.equal( await desk.getAttribute( '#leaderboard [data-world="city"]', 'aria-pressed' ), 'true' );
+	await desk.click( '#leaderboard .close' );
+	await desk.waitForFunction( () => window.cityDrive.driver.active );
+
+} );
+
 test( 'the globe button goes to the globe at the spot you\'re at', async () => {
 
 	const at = await desk.evaluate( () => { const { driver, city } = window.cityDrive; return { east: driver.east, north: driver.north, origin: city.data.origin }; } );
@@ -195,6 +215,7 @@ test( 'on a phone nothing lies over anything else, upright or on its side', asyn
 	// (A beginner's hint takes the goal's place on a phone until it's done or closed, coach.js.)
 	await phone.evaluate( () => window.cityDrive.coach.lessons.dismiss() );
 	await phone.waitForSelector( '#goal:visible' );
+	await phone.waitForSelector( '#ranks:visible' );
 	await goalOf( phone, 'street' );
 	for ( const size of [ { width: 390, height: 664 }, { width: 375, height: 553 }, { width: 750, height: 342 } ] ) {
 
@@ -202,7 +223,7 @@ test( 'on a phone nothing lies over anything else, upright or on its side', asyn
 		await phone.waitForTimeout( 300 );
 		const { over, height } = await phone.evaluate( () => {
 
-			const all = [ ...document.querySelectorAll( '#you, #goal, #side button, .dhud-touch button, #steer-stick, #map, #weather, #time, #credit, #damage:not( [hidden] ), .dhud-cluster' ) ].filter( b => b.offsetWidth );
+			const all = [ ...document.querySelectorAll( '#you, #goal, #ranks, #side button, .dhud-touch button, #steer-stick, #map, #weather, #time, #credit, #damage:not( [hidden] ), .dhud-cluster' ) ].filter( b => b.offsetWidth );
 			const boxes = all.map( b => [ b.id || b.className || b.textContent.trim(), b.getBoundingClientRect() ] );
 			const hits = [];
 			for ( const [ i, [ a, p ] ] of boxes.entries() ) for ( const [ b, q ] of boxes.slice( i + 1 ) ) if ( p.left < q.right - 1 && q.left < p.right - 1 && p.top < q.bottom - 1 && q.top < p.bottom - 1 ) hits.push( `${ a } / ${ b }` );
@@ -233,6 +254,7 @@ test( 'with no Worker there\'s still a level and goals, and the switch turns goa
 	await go( none );
 	await none.waitForSelector( '#you:visible' );
 	await none.waitForSelector( '#goal:visible' );
+	assert.equal( await none.isVisible( '#ranks' ), false );
 	await none.evaluate( () => document.getElementById( 'goals' ).click() );
 	await none.waitForFunction( () => document.getElementById( 'goal' ).hidden );
 
