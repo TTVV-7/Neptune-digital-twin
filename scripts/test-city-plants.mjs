@@ -5,7 +5,9 @@ import test from 'node:test';
 import { SORTS } from '../src/drive-app/city/foliage.js';
 import { plantsNamed } from '../src/drive-app/city/city-plants.js';
 import { placeLook } from '../src/drive-app/city/looks.js';
-import { readFileSync } from 'node:fs';
+import { LISTS, listedTrees } from '../src/drive-app/city/listed-trees.js';
+import { readFileSync, readdirSync } from 'node:fs';
+import { site } from './site-files.mjs';
 
 const kit = JSON.parse( ( b => b.subarray( 20, 20 + b.readUInt32LE( 12 ) ) )( readFileSync( 'drive/public/cities/kit/foliage.glb' ) ).toString() ).nodes.map( node => node.name?.split( /[-_.]/ )[ 0 ] );
 const made = new Set( [ ...kit, ...Object.keys( SORTS ) ] );
@@ -32,5 +34,23 @@ test( 'cities have their own trees', () => {
 	has( 'neworleans', 'liveoak' ); has( 'seville', 'orange' ); has( 'dubai', 'date' ); has( 'pretoria', 'jacaranda' ); has( 'melbourne', 'gum' );
 	has( 'sydney', 'fig', 'park' ); has( 'beijing', 'willow', 'park' ); has( 'neworleans', 'azalea', 'bushes' ); has( 'sydney', 'gum', 'yard' );
 	assert.ok( plantsNamed( ...CITIES.singapore ) );
+
+} );
+
+test( 'London, Vienna and Montreal have their own listed street trees, whole files that say whose they are', async () => {
+
+	const spots = { london: [ 51.5362, - 0.1033 ], vienna: [ 48.2085, 16.3560 ], montreal: [ 45.5270, - 73.5790 ] };
+	for ( const city in spots ) {
+
+		const [ lat, lon ] = spots[ city ], x = Math.floor( ( lon + 180 ) / 360 * 2 ** 14 ), y = Math.floor( ( 1 - Math.asinh( Math.tan( lat * Math.PI / 180 ) ) / Math.PI ) / 2 * 2 ** 14 );
+		const got = await listedTrees( lat, lon, [ [ 14, x, y ] ], site );
+		assert.ok( got.trees.length > 300, `${ city }: ${ got?.trees.length }` );
+		assert.match( got.credit, /Licence|CC BY/ );
+		for ( const tree of got.trees ) assert.ok( made.has( tree.kind ) && tree.height >= 3 && tree.height <= 33 && Math.floor( tree.x ) === x && Math.floor( tree.y ) === y, JSON.stringify( tree ) );
+		const there = Object.entries( ( await LISTS[ city ].tiles() ).default ).flatMap( ( [ tx, ys ] ) => ys.map( ty => `${ tx }-${ ty }.bin` ) ).sort();
+		assert.deepEqual( readdirSync( `drive/public/cities/trees/${ city }` ).sort(), there );
+
+	}
+	assert.equal( await listedTrees( 48.8566, 2.3522, [ [ 14, 8298, 5636 ] ], site ), null, 'Paris\'s list isn\'t ours to use' );
 
 } );

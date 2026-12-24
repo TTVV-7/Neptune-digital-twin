@@ -28,6 +28,8 @@ import { Matrix3, Matrix4, Quaternion, Vector3 } from 'three';
 const lightOf = ( r, g, b ) => ( r * 0.3 + g * 0.59 + b * 0.11 ), strong = ( r, g, b ) => Math.max( r, g, b ) - Math.min( r, g, b ) > 45;
 const dark = ( r, g, b ) => { const l = Math.min( 90, lightOf( r, g, b ) ) * 0.62; return [ l, l, l * 1.06 ]; };
 const tan = ( r, g, b ) => { const l = Math.min( 1.15, 0.62 + lightOf( r, g, b ) / 130 ); return [ 184 * l, 143 * l, 98 * l ]; };
+// (A deer's own is nearly black in the game's light.)
+const fawn = ( r, g, b ) => [ 14 + r * 1.55, 10 + g * 1.45, 8 + b * 1.35 ].map( v => Math.min( 245, v ) );
 const green = ( r, g, b ) => { if ( ! strong( r, g, b ) ) return [ r, g, b ]; const l = 0.6 + Math.max( r, g, b ) / 400; return b > r ? [ 62 * l, 138 * l, 62 * l ] : g > 120 ? [ 158 * l, 205 * l, 84 * l ] : [ 112 * l, 186 * l, 62 * l ]; };
 const white = ( r, g, b ) => { if ( ! strong( r, g, b ) ) return [ r, g, b ]; const l = 0.84 + Math.max( r, g, b ) / 1700; return r > 200 && g > 120 ? [ 250 * l, 236 * l, 160 * l ] : [ 246 * l, 245 * l, 238 * l ]; };
 
@@ -73,7 +75,7 @@ const KINDS = {
 	squirrel: { clips: {}, triangles: 1500, texture: 256, uid: '111eaa6a9868485bb2ae71a9b409fbb8', by: 'Fayer Wildlife 3D', name: 'Eastern gray squirrel' },
 	macaque: { clips: { graze: 'Sitting', stand: 'Idling', walk: 'Walking' }, triangles: 1500, texture: 256, holes: true, uid: 'ab43f905bcc545808ff8b797ff92eda8', by: 'uosew', name: 'PS1 Japanese Macaque (Snow Monkey)' },
 	zebu: { clips: { stand: 'Bull_game_rig|Bull_game_Idle', walk: 'Bull_game_rig|Bull_game_walk', run: 'Bull_game_rig|Bull_game_Trot' }, triangles: 2600, plain: { eyes: 0x0b0908, nose: 0x161314, hoofs: 0x1d1917, tail_hair: 0x141215 }, uid: 'd0f2ff31252a4c9cb084b1ac3a2e4d8b', by: 'stealth86', name: 'Bull' },
-	deer: { clips: { graze: 'Stand_Eating_01', stand: 'Stand_Breathing_01', walk: 'Walk', run: 'Sprint' }, joints: true, triangles: 2600, uid: 'b6172618aa304473a4cf7b9246c0a218', by: 'WildMesh 3D', name: 'Realistic Animated Doe 3D Model' },
+	deer: { clips: { graze: 'Stand_Eating_01', stand: 'Stand_Breathing_01', walk: 'Walk', run: 'Sprint' }, joints: true, triangles: 2600, paint: fawn, uid: 'b6172618aa304473a4cf7b9246c0a218', by: 'WildMesh 3D', name: 'Realistic Animated Doe 3D Model' },
 	capybara: { clips: {}, legs: true, triangles: 700, texture: 256, uid: 'c5b78771af6a4099a7beb6dcbc120b07', by: 'Kabuum', name: 'Capybara PS1 style' },
 	penguin: { clips: { stand: 'Idle', walk: 'Walk' }, triangles: 1300, texture: 256, uid: '9e59070815fe451d93398e2ebdb9bb92', by: 'Major', name: 'African penguin (Spheniscus demersus) Low poly' },
 	kangaroo: { clips: {}, triangles: 1258, texture: 256, leave: [ 'Material_25' ], uid: '47df3b3f885a4c6c97b6044f7507d5b1', by: 'jetsu', name: 'Kangaroo' },

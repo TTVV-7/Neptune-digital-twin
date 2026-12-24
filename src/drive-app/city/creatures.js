@@ -1,4 +1,4 @@
-import { AnimationMixer, BufferAttribute, BufferGeometry, DataTexture, DynamicDrawUsage, FloatType, InstancedBufferAttribute, InstancedMesh, Matrix4, MeshDepthMaterial, MeshLambertMaterial, NearestFilter, Quaternion, RGBADepthPacking, RGBAFormat, SRGBColorSpace, Vector3 } from 'three';
+import { AnimationMixer, BufferAttribute, BufferGeometry, DataTexture, DoubleSide, DynamicDrawUsage, FloatType, FrontSide, InstancedBufferAttribute, InstancedMesh, Matrix4, MeshDepthMaterial, MeshLambertMaterial, NearestFilter, Quaternion, RGBADepthPacking, RGBAFormat, SRGBColorSpace, Vector3 } from 'three';
 import { GLTFLoader } from 'three/examples/jsm/loaders/GLTFLoader.js';
 import { MeshoptDecoder } from 'three/addons/libs/meshopt_decoder.module.js';
 import { mergeGeometries } from 'three/addons/utils/BufferGeometryUtils.js';
@@ -207,7 +207,7 @@ const WAVES = { up: 'y', side: 'x' };
 
 function paintOf( { picture, maps, holes }, spec, swims, onPhone ) {
 
-	const paint = map => new MeshLambertMaterial( { map, vertexColors: true, color: spec.tint ?? 0xffffff, transparent: swims, alphaTest: holes ? 0.4 : 0 } );
+	const paint = map => new MeshLambertMaterial( { map, vertexColors: true, color: spec.tint ?? 0xffffff, transparent: swims, alphaTest: holes ? 0.4 : 0, side: holes ? DoubleSide : FrontSide } );
 	const wave = WAVES[ spec.wave ];
 	const move = ( shader, inDepth ) => {
 

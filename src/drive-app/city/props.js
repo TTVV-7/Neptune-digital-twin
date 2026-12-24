@@ -386,7 +386,9 @@ export function* propsParts( city, kinds, { at, roadsNear, nearestRoad, nearestS
 
 			}
 
-		} else each( props.tree, kerb( ( e, n ) => { if ( known( e, n ) ) return; const kind = pickKind( avenue( e, n ) ?? look.street, random() ); put( kind, ...boulevard( e, n ), random() * 6.28, onStreet( kind ) ); } ) );
+		}
+
+		if ( city.listed || ! city.trees && ! streetTrees ) each( props.tree, kerb( ( e, n ) => { if ( known( e, n ) ) return; const kind = pickKind( avenue( e, n ) ?? look.street, random() ); put( kind, ...boulevard( e, n ), random() * 6.28, onStreet( kind ) ); } ) );
 		// Where the map has few street trees (fewer than one to 60 m of street) and the city
 		// no list of its own, they're made up: along each side of most streets, every `look.gap` m, one
 		// kind to a street as a city plants them, on the sidewalk by the kerb.
