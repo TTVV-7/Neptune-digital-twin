@@ -233,7 +233,7 @@ export function dress( node ) {
 		// (A hall's inside has a light of its own, halls.js, and is in the shade of the building round it.)
 		if ( isHall( node.name ) && isIndoor( mesh.material ) ) Object.assign( mesh, { castShadow: false, receiveShadow: false, material: hallPaint( mesh.material, node.name ) } );
 		// (The people in the arena's seats are drawn on strips: nothing to run into, or to keep the camera off.)
-		if ( /_crowd_indoor$/.test( mesh.material.name ) ) mesh.userData.unfelt = true;
+		if ( /_(crowd|pool)_indoor$/.test( mesh.material.name ) ) mesh.userData.unfelt = true;
 		lay( mesh.material );
 
 	} );
