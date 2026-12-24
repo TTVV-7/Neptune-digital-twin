@@ -93,6 +93,11 @@ export const HINTS = [
 		ready: s => s.still > STILL_FOR && ! s.police, keep: s => s.still > 0, done: s => s.walking,
 	},
 	{
+		id: 'runway', once: true, urgent: true, need: 0, stay: 12,
+		text: { keys: 'A runway! {T} for wings, then hold {W}', touch: 'A runway! {✈} for wings, then hold {GAS}', pad: 'A runway! Right on the {D-pad} for wings, then hold {RT}' },
+		ready: s => s.runway && s.air === 0 && ! s.police && ! s.plane, keep: s => s.runway && ! s.police, done: s => s.plane && s.runway,
+	},
+	{
 		id: 'plane', once: true, need: 0, stay: 10,
 		text: { keys: 'Press {T} to turn into a plane', touch: 'Tap {✈} to turn into a plane', pad: 'Press right on the {D-pad} to turn into a plane' },
 		ready: s => s.driven > PLANE_AFTER && s.air === 0 && ! s.police && ! s.plane, keep: s => ! s.police, done: s => s.plane,
@@ -328,6 +333,7 @@ export function createSenses( driver ) {
 		return {
 			...time, driving, walking, free, plane, police, speed, gas, steer, reset,
 			trick: tricked && time.air > 0,
+			runway: driving && ( driver.grounded || plane ) && !! driver.airfield?.at( driver.east, driver.north, driver.heading )?.runway?.over,
 			looked: Math.abs( driver.look?.yaw ?? 0 ) > 12 || Math.abs( driver.look?.pitch ?? 0 ) > 8,
 			boosting: !! driver.firing, drifting: !! driver.drifting, handbrake: !! driver.handbrake, gauge: driver.gauge ?? 1,
 		};
@@ -372,6 +378,14 @@ export const KEYS = [
 		[ '{B}', '{BOOST}', '{B}', 'boost' ],
 		[ '{Q} {E}', '{ROLL}', '{LB} {RB}', 'roll' ],
 		[ '{Z} {X}', null, null, 'loop' ],
+		[ '{Shift}', null, null, 'over a runway: down to land, let go for the last bit' ],
+	] ],
+	[ 'Submarine', [
+		[ '{P}', '{Dive}', '{D-pad up}', 'dive, from the boat (in Vancouver\'s harbour), and back up' ],
+		[ '{Space}', '{UP}', '{A}', 'rise' ],
+		[ '{Shift}', '{DOWN}', '{B}', 'go down' ],
+		[ '{W} {S}', '{GAS} {BRAKE}', '{RT} {LT}', 'ahead, astern' ],
+		[ '{A} {D}', '{Round stick}', '{Left stick}', 'steer' ],
 	] ],
 	[ 'On foot', [
 		[ '{G}', '{Walk}', '{Y}', 'get out, and back in' ],
@@ -560,7 +574,7 @@ export function createKeysCard( { keyOpens = () => true, handbrake = () => false
 
 // driver; card: createKeysCard's; walking(), police(): whether they're on; onRoad( east, north ).
 // update() each frame.
-export function createCoach( { driver, card, walking, police, onRoad } ) {
+export function createCoach( { driver, card, walking, police, onRoad, diving = () => false } ) {
 
 	const $ = id => document.getElementById( id );
 	const kept = storage( () => JSON.parse( localStorage.getItem( KEY ) ) );
@@ -608,7 +622,7 @@ export function createCoach( { driver, card, walking, police, onRoad } ) {
 
 	// On a touch screen, the first place under the chips at the top that's clear of the buttons and
 	// readouts, whatever their layout: in the middle if there's room, else off to a side.
-	const TAKEN = '#chips button, #you, #side button, #map, #damage, #wanted, #flood-card, #steer-stick, .dhud-touch button, .dhud-cluster, .dhud-tricks b';
+	const TAKEN = '#chips button, #you, #ranks, #side button, #map, #damage, #wanted, #flood-card, #steer-stick, .dhud-touch button, .dhud-cluster, .dhud-tricks b';
 	const MARGIN = 6;
 	function place() {
 
@@ -637,7 +651,7 @@ export function createCoach( { driver, card, walking, police, onRoad } ) {
 		const now = performance.now();
 		const dt = Math.min( 0.5, ( now - last ) / 1000 );
 		last = now;
-		const s = sense( dt, { free: free(), walking: walking(), police: police(), onRoad } );
+		const s = sense( dt, { free: free() && ! diving(), walking: walking(), police: police(), onRoad } );
 		if ( card.open && ! s.driving && ! s.walking && $( 'menu' ).hidden ) card.toggle( false );
 		const hint = lessons.update( dt, s );
 		const input = inputNow();

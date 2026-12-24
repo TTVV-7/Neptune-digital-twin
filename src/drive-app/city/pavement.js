@@ -17,7 +17,8 @@ const TOUCH = typeof navigator !== 'undefined' && navigator.maxTouchPoints > 0;
 // How wide sidewalks are (m), how high over the ground (streets lie 0.18 and 0.21 over it), how far out
 // the ground beside them takes to come down to itself, and the gutter's width.
 export const WALK = 2.5;
-const TOP = 0.33, VERGE = 1.7, GUTTER = 0.34;
+export const TOP = 0.33;
+const VERGE = 1.7, GUTTER = 0.34;
 // The grid's squares round junctions, and a corner's radius between two streets proper, and at an alley.
 const CELL = TOUCH ? 1.5 : 1, ROUND = 4.2, ROUND_ALLEY = 1.6;
 // (A slip road's lies just under the highway it leaves, so the two don't flicker where they're one.)
@@ -82,9 +83,10 @@ export function streetField( roads, at ) {
 		}
 
 	};
-	roads.forEach( ( [ line, width, kind, heights, , , , highway ], road ) => {
+	roads.forEach( ( [ line, width, kind, heights, , , bored, highway ], road ) => {
 
-		if ( kind === 'path' ) return;
+		// (4: a famous road, drive-build.js: it has its own edges.)
+		if ( kind === 'path' || bored === 4 ) return;
 		if ( heights ) { deck( line, width, heights, road ); return; }
 		let run = ( ( road + 1 ) * 37.7 ) % 600;
 		for ( let k = 0; k + 3 < line.length; k += 2 ) {
@@ -403,15 +405,18 @@ const MADE = {
 	crop: [ 0.6, 0.4, 0, 0, 0.7 ], forest: [ 0.18, 0.82, 0, 0, 1 ], rock: [ 0, 0, 1, 0, 1 ], sand: [ 0, 0, 0, 1, 0 ], bare: [ 0.05, 0.1, 0.1, 0.75, 1 ], snow: [ 0, 0, 0, 1, 1 ], frost: [ 0, 0, 0, 1, 1 ], sea: [ 0, 0, 0.2, 0.8, 0 ], lake: [ 0, 0, 0.2, 0.8, 0 ],
 };
 
+// The same where a region's open ground is bare gravel and not grass (`gravel` in its looks.js ground): yards, scrub and dry meadows.
+const GRAVEL = { land: [ 0, 0, 0, 1, 0 ], meadow: [ 0.1, 0, 0, 0.9, 1 ], scrub: [ 0.12, 0.08, 0, 0.8, 1 ], forest: [ 0.1, 0.3, 0, 0.6, 1 ] };
+
 /** Each of the ground's points' look, for ground-materials.js: { splat (4 a point), lay (3) }. */
-export function groundLook( ground, names, roads, built ) {
+export function groundLook( ground, names, roads, built, gravel = false ) {
 
 	const { columns, rows, spacing, west, north, kinds } = ground, n = columns * rows;
 	const splat = new Float32Array( n * 4 ), lay = new Float32Array( n * 3 ), least = new Float32Array( n ).fill( Infinity );
-	const made = names.map( name => MADE[ name ] ?? MADE.land );
+	const kindsMade = gravel ? { ...MADE, ...GRAVEL } : MADE, made = names.map( name => kindsMade[ name ] ?? kindsMade.land );
 	for ( let i = 0; i < n; i ++ ) {
 
-		const m = made[ kinds[ i ] ] ?? MADE.land, name = names[ kinds[ i ] ];
+		const m = made[ kinds[ i ] ] ?? kindsMade.land, name = names[ kinds[ i ] ];
 		// (Paved: plain land in a town, the bits nobody's drawn a park or a garden on.)
 		const open = name === 'land' ? 1 - built.paving[ i ] : 1;
 		for ( let k = 0; k < 4; k ++ ) splat[ i * 4 + k ] = m[ k ] * open;
@@ -544,8 +549,9 @@ export function planCrossings( city, field, built ) {
 
 	// The junctions.
 	const nodes = new Map();
-	roads.forEach( ( [ line, width, kind, heights ], road ) => {
+	roads.forEach( ( [ line, width, kind, heights, , , bored ], road ) => {
 
+		if ( bored === 4 ) return;
 		if ( kind === 'path' || width < 6 || heights ) return;
 		for ( let k = 0; k < line.length; k += 2 ) {
 
@@ -1132,6 +1138,24 @@ export function buildPavement( { roads, size, crossings, field, built, land, at,
 	};
 
 }
+
+/**
+ * How high something laid over the ground lies where a sidewalk may run (a cycleway: build.js): on the sidewalk's top, and down the verge beyond it.
+ * @param onWalk whether a spot's on a sidewalk
+ * @returns ( e, n, y, over ) => y, or over m above the sidewalk
+ */
+export const overWalks = ( field, at, onWalk ) => ( e, n, y, over ) => {
+
+	const q = field.near( e, n );
+	if ( ! q || q.edge > WALK + VERGE ) return y;
+	const { edge, s } = q, t = Math.min( s.long, Math.max( 0, ( e - s.ax ) * s.ux + ( n - s.ay ) * s.uy ) );
+	// (Beyond it, whether there's one: just inside its edge.)
+	const dx = e - s.ax - s.ux * t, dy = n - s.ay - s.uy * t, far = Math.hypot( dx, dy ) || 1, back = Math.max( 0, edge - WALK + 0.1 ) / far;
+	if ( ! onWalk( e - dx * back, n - dy * back ) ) return y;
+	const ground = at( e, n ), top = Math.max( ground + TOP, field.height( s, e, n ) + 0.11 );
+	return Math.max( y, top + ( ground - top ) * Math.min( 1, Math.max( 0, ( edge - WALK ) / VERGE ) ) + over );
+
+};
 
 // Whether a stretch of street has a sidewalk at a spot. (A wide road has none, except right in a town.)
 // (Never a highway's: gravel and grass, whatever's built beside it. Nor on a street's side to a slip road running

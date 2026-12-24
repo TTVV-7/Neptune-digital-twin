@@ -36,6 +36,10 @@ export const READY_SPOTS = [
 	{ id: 'yosemite', lat: 37.74668, lon: - 119.58954 },
 	{ id: 'giza', lat: 29.9753, lon: 31.1388 },
 	{ id: 'machu-picchu', lat: - 13.16534, lon: - 72.54465 },
+	{ id: 'stelvio', lat: 46.533509, lon: 10.481822 },
+	{ id: 'big-sur', lat: 36.369475, lon: - 121.90188 },
+	{ id: 'nordschleife', lat: 50.339892, lon: 6.955393 },
+	{ id: 'spa', lat: 50.4436, lon: 5.96558 },
 	// (The galaxy view's Vancouver card: city-cards.js.)
 	{ id: 'vancouver', lat: 49.2827, lon: - 123.1207 },
 ];
@@ -68,19 +72,20 @@ export function readySpotAt( lat, lon ) {
 
 // A built place (buildPlace's answer) as one file's bytes, before gzip: the record's length, the
 // record with no ground arrays, then the ground's heights, how far each was moved (both to the
-// nearest 1/64 m, which packs small and reads back exactly) and its kinds.
+// nearest 1/64 m, which packs small and reads back exactly), its kinds and, where it's known, its canopy.
 export function packPlace( { city, counts }, made = Date.now() ) {
 
-	const { heights, moved, kinds, ...ground } = city.ground;
-	const text = new TextEncoder().encode( JSON.stringify( { made, counts, city: { ...city, ground } } ) );
+	const { heights, moved, kinds, canopy, ...ground } = city.ground;
+	const text = new TextEncoder().encode( JSON.stringify( { made, counts, city: { ...city, ground: { ...ground, ...( canopy ? { wooded: true } : {} ) } } } ) );
 	const round = list => Float32Array.from( list, v => Math.round( v * 64 ) / 64 );
 	const at = 4 + Math.ceil( text.length / 4 ) * 4;
-	const bytes = new Uint8Array( at + heights.length * 9 );
+	const bytes = new Uint8Array( at + heights.length * ( canopy ? 10 : 9 ) );
 	new DataView( bytes.buffer ).setUint32( 0, text.length, true );
 	bytes.set( text, 4 );
 	bytes.set( new Uint8Array( round( heights ).buffer ), at );
 	bytes.set( new Uint8Array( round( moved ).buffer ), at + heights.length * 4 );
 	bytes.set( kinds, at + heights.length * 8 );
+	if ( canopy ) bytes.set( canopy, at + heights.length * 9 );
 	return bytes;
 
 }
@@ -90,10 +95,11 @@ export function unpackPlace( buffer ) {
 	const length = new DataView( buffer ).getUint32( 0, true );
 	const { made, counts, city } = JSON.parse( new TextDecoder().decode( new Uint8Array( buffer, 4, length ) ) );
 	const at = 4 + Math.ceil( length / 4 ) * 4, n = city.ground.columns * city.ground.rows;
-	if ( buffer.byteLength !== at + n * 9 ) throw new Error( 'a ready place cut short' );
+	if ( buffer.byteLength !== at + n * ( city.ground.wooded ? 10 : 9 ) ) throw new Error( 'a ready place cut short' );
 	city.ground.heights = new Float32Array( buffer, at, n );
 	city.ground.moved = new Float32Array( buffer, at + n * 4, n );
 	city.ground.kinds = new Uint8Array( buffer, at + n * 8, n );
+	if ( city.ground.wooded ) city.ground.canopy = new Uint8Array( buffer, at + n * 9, n );
 	return { made, counts, city };
 
 }

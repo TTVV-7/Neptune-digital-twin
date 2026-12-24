@@ -77,12 +77,12 @@ function growthMap( city, { look = null, lots = [], paving = [], town = null } )
 	const styles = names.map( name => {
 
 		const grows = GROWS[ name ] ?? 0;
-		if ( ! grows ) return null;
+		if ( ! grows || look?.ground?.gravel && name !== 'green' ) return null;
 		return css( look?.ground?.[ name ] ?? ( name === 'green' ? 0x7fa86a : name === 'meadow' ? 0x95b466 : name === 'marsh' ? 0x6c8c62 : name === 'forest' ? 0x4d6b40 : name === 'crop' ? 0xbfb56c : 0x8e9a62 ), grows );
 
 	} );
 	// Each ground point's square (centred on it, as the ground's colours blend).
-	const cell = spacing / per, open = names.indexOf( 'land' ), lawn = css( look?.ground?.yard ?? YARD, LAWN ), paved = town ? null : pavedPoints( city );
+	const cell = spacing / per, open = names.indexOf( 'land' ), lawn = look?.ground?.gravel ? null : css( look?.ground?.yard ?? YARD, LAWN ), paved = town ? null : pavedPoints( city );
 	for ( let r = 0; r < rows; r ++ ) for ( let c = 0; c < columns; c ++ ) {
 
 		// (Plain land is lawn too, but where it's paved round the big buildings.)
@@ -134,6 +134,18 @@ function growthMap( city, { look = null, lots = [], paving = [], town = null } )
 
 		}
 		g.stroke();
+
+	}
+	// (An airport's pavement, and only stubble on what's mown round it.)
+	if ( city.airport ) {
+
+		const { runways, strips, aprons } = city.airport, spot = ( [ x, y ] ) => [ ( x - west ) / per, ( north - y ) / per ];
+		g.lineCap = 'butt';
+		for ( const { a, b, width } of runways ) { g.lineWidth = ( width + 2 ) / per; g.beginPath(); g.moveTo( ...spot( a ) ); g.lineTo( ...spot( b ) ); g.stroke(); }
+		g.lineCap = 'round';
+		for ( const [ line, width ] of strips ) { g.lineWidth = ( width + 1.5 ) / per; g.beginPath(); for ( let i = 0; i < line.length; i += 2 ) g.lineTo( ...spot( [ line[ i ] / 10, line[ i + 1 ] / 10 ] ) ); g.stroke(); }
+		g.lineWidth = 1.5 / per;
+		for ( const [ points ] of aprons ) ring( points );
 
 	}
 	g.globalCompositeOperation = 'source-over';
