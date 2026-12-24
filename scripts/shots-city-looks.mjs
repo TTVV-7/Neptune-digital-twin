@@ -7,6 +7,7 @@
 // (left, right: what's along one side of the street, from 32 m off the other: only when asked for.)
 // HALF=1100 for a bigger square (default 480 m each way: quick), VIEWS=street,above to take only some cameras, REPO=<folder> to serve another checkout.
 // POSES='{"side":[east,north,up,heading,down,fov]}' for cameras of your own.
+// OUTSKIRTS=1 to have the squares round it as well (much slower).
 // SCALE=2 for a sharper picture, to show (slow).
 // PLACE=<lat>,<lon> with the spot `place` for anywhere else.
 // RIDE=<a ride's id> for one other than the go-kart (an unlocked one). WEATHER=storm (or rain, snow, fog) for that weather.
@@ -118,7 +119,7 @@ for ( const given of ( list ?? Object.keys( SPOTS ).join() ).split( ',' ) ) {
 
 	} );
 	const began = Date.now();
-	await page.goto( `http://localhost:${ PORT }/city/?${ spot.query }&warmup=0&quality=high&outskirts=0&half=${ process.env.HALF ?? 480 }&time=${ process.env.TIME ?? 14.9 }&${ process.env.QUERY ?? '' }`, { timeout: 120000 } );
+	await page.goto( `http://localhost:${ PORT }/city/?${ spot.query }&warmup=0&quality=high&outskirts=${ process.env.OUTSKIRTS ?? 0 }&half=${ process.env.HALF ?? 480 }&time=${ process.env.TIME ?? 14.9 }&${ process.env.QUERY ?? '' }`, { timeout: 120000 } );
 	await page.waitForFunction( () => window.cityDrive?.city && ! document.getElementById( 'go' ).disabled, null, { timeout: 600000 } );
 	await page.evaluate( async ( { start, ride, weather } ) => {
 
