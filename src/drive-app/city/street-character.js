@@ -263,6 +263,25 @@ export const CHARACTER = {
 			[ 'setts', 9, - 34.58800, - 58.43060, - 34.58400, - 58.42600 ],
 		],
 	},
+	// Chicago: steel posts with an arm, and State Street's green ones with two lanterns through the Loop and up Michigan Avenue; low ones by the old shops.
+	chicago: {
+		lamp: 'lamp_cobra',
+		areas: [
+			{ in: [ 41.8670, - 87.6400, 41.8890, - 87.6165 ], lamp: 'lamp_state' }, { in: [ 41.8890, - 87.6262, 41.9012, - 87.6225 ], lamp: 'lamp_state' },
+			{ in: [ 41.9008, - 87.6400, 41.9200, - 87.6240 ], lamp: 'lamp_acorn' }, { in: [ 41.9420, - 87.6620, 41.9545, - 87.6480 ], lamp: 'lamp_banner' }, { in: [ 41.8480, - 87.6360, 41.8560, - 87.6300 ], lamp: 'lamp_dragon' },
+		],
+	},
+	// Los Angeles: steel posts with an arm; white globes, two to a post, on Broadway, Wilshire and Hollywood Boulevard; low ones in Beverly Hills' and Westwood's villages.
+	losangeles: {
+		lamp: 'lamp_cobra',
+		areas: [
+			{ in: [ 34.0590, - 118.2450, 34.0700, - 118.2340 ], lamp: 'lamp_dragon' }, { in: [ 34.0350, - 118.2660, 34.0580, - 118.2380 ], lamp: 'lamp_twin' }, { in: [ 34.0990, - 118.3560, 34.1040, - 118.3080 ], lamp: 'lamp_twin' },
+			{ in: [ 34.0640, - 118.4110, 34.0745, - 118.3960 ], lamp: 'lamp_acorn' }, { in: [ 34.0580, - 118.4500, 34.0660, - 118.4400 ], lamp: 'lamp_acorn' }, { in: [ 34.0850, - 118.3930, 34.0985, - 118.3560 ], lamp: 'lamp_banner' }, { in: [ 34.0050, - 118.5050, 34.0220, - 118.4850 ], lamp: 'lamp_acorn' },
+		],
+		along: [ { line: [ 34.0500, - 118.2600, 34.0580, - 118.2780, 34.0618, - 118.3000, 34.0622, - 118.3600 ], reach: 26, lamp: 'lamp_twin' } ],
+	},
+	// Las Vegas: tall posts with banners down the Strip and Fremont Street, steel ones with an arm everywhere else.
+	vegas: { lamp: 'lamp_cobra', areas: [ { in: [ 36.0850, - 115.1790, 36.1500, - 115.1500 ], lamp: 'lamp_banner' }, { in: [ 36.1650, - 115.1500, 36.1745, - 115.1320 ], lamp: 'lamp_banner' } ] },
 	vancouver: {
 		canopies: 0.35, solid: 0.35, fill: true,
 		trolley: () => import( './looks/vancouver-trolley.js' ),

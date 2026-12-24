@@ -640,6 +640,92 @@ export const ICON_PLACES = [
 	{ id: 'bab-zuweila', lat: 30.04279, lon: 31.25778, reach: 14, heading: 203.5, size: [ 18, 27 ], clear: [ - 9, - 45, 45, 15 ], stand: [ 30, - 34 ], open: 14, flat: true },
 	{ id: 'mosque-of-al-nasir-muhammad', lat: 30.029332, lon: 31.26071, reach: 34, heading: 36, size: [ 68, 63 ], clear: [ - 35, - 32, 34, 31 ], stand: [ 49, 165 ], open: 14, flat: true },
 	{ id: 'mosque-of-al-muayyad', lat: 30.043349, lon: 31.257507, reach: 42, heading: 24.5, size: [ 77, 84 ], clear: [ - 38, - 43, 39, 43 ], stand: [ 114, 16 ], open: 14, flat: true },
+	// Chicago (models: scripts/blender/chicago.py).
+	{ id: 'willis-tower', lat: 41.878734, lon: - 87.635961, far: 420, reach: 74, heading: 89, size: [ 92, 119 ], clear: [ - 40, - 54, 40, 54 ], stand: [ - 663, 465 ] },
+	{ id: 'hancock-tower', lat: 41.898817, lon: - 87.623094, far: 380, reach: 51, heading: 89, size: [ 82, 52 ], clear: [ - 34, - 22, 34, 22 ], stand: [ 566, 311 ] },
+	{ id: 'marina-city', lat: 41.888208, lon: - 87.628489, far: 240, reach: 24, heading: 9.5, size: [ 39, 39 ], clear: [ - 15, - 15, 15, 15 ], open: 12, stand: [ - 168, 78 ] },
+	{ id: 'marina-city-west', as: 'marina-city', lat: 41.887957, lon: - 87.62914, far: 240, reach: 24, heading: 9.5, size: [ 39, 39 ], clear: [ - 15, - 15, 15, 15 ] },
+	{ id: 'tribune-tower', lat: 41.890553, lon: - 87.623331, far: 240, reach: 56, heading: 88.5, size: [ 91, 67 ], clear: [ - 42, - 30, 42, 30 ], stand: [ - 249, 360 ] },
+	{ id: 'wrigley-building', lat: 41.889859, lon: - 87.624791, far: 240, reach: 50, heading: 88, size: [ 50, 81 ], clear: [ - 24, - 20, 24, 64 ], stand: [ 17, 450 ] },
+	{ id: 'merchandise-mart', lat: 41.888526, lon: - 87.635485, far: 260, reach: 136, heading: 89, size: [ 220, 100 ], clear: [ - 105, - 46, 105, 46 ], stand: [ 3, 247 ] },
+	{ id: 'board-of-trade', lat: 41.877508, lon: - 87.631783, far: 330, reach: 89, heading: 89.5, size: [ 144, 121 ], clear: [ - 68, - 56, 68, 56 ], stand: [ - 44, - 292, - 14, 0 ] },
+	{ id: 'lake-point-tower', lat: 41.891533, lon: - 87.612778, far: 330, reach: 102, heading: 88.5, size: [ 165, 66 ], clear: [ - 78, - 30, 78, 30 ], stand: [ - 304, - 583 ] },
+	{ id: 'art-institute', lat: 41.879554, lon: - 87.62257, far: 200, reach: 153, heading: 89.5, size: [ 246, 246 ], clear: [ - 118, - 120, 118, 120 ], stand: [ - 149, 1 ] },
+	{ id: 'field-museum', lat: 41.866212, lon: - 87.616891, far: 260, reach: 148, heading: 89, size: [ 239, 136 ], clear: [ - 110, - 60, 110, 60 ], open: 14, stand: [ - 116, - 190 ] },
+	{ id: 'shedd-aquarium', lat: 41.867662, lon: - 87.613674, far: 220, reach: 100, heading: 12.5, size: [ 137, 162 ], clear: [ - 62, - 74, 62, 74 ], open: 14, stand: [ 10, - 190 ] },
+	{ id: 'adler-planetarium', lat: 41.866361, lon: - 87.606802, far: 160, reach: 50, heading: 0, size: [ 60, 80 ], clear: [ - 30, - 30, 30, 48 ], stand: [ 14, - 72 ] },
+	{ id: 'soldier-field', lat: 41.862288, lon: - 87.616689, far: 260, reach: 133, heading: 86, size: [ 196, 214 ], clear: [ - 95, - 105, 95, 105 ], open: 14, stand: [ - 95, 282 ] },
+	{ id: 'chicago-theatre', lat: 41.885416, lon: - 87.627305, far: 110, reach: 43, heading: 0, size: [ 52, 69 ], clear: [ - 24, - 12, 24, 32 ], stand: [ 20, - 58, - 16, - 34 ] },
+	{ id: 'cloud-gate', lat: 41.882688, lon: - 87.623332, far: 90, reach: 16, heading: 0, size: [ 26, 18 ], clear: [ - 42, - 24, 42, 24 ], open: 16, stand: [ 63, - 99 ] },
+	{ id: 'pritzker-pavilion', lat: 41.883508, lon: - 87.621891, far: 190, reach: 93, heading: 89, size: [ 93, 150 ], clear: [ - 44, - 26, 44, 110 ], stand: [ 74, 186 ] },
+	{ id: 'chicago-water-tower', lat: 41.89717, lon: - 87.624437, far: 110, reach: 10, heading: 88.5, size: [ 15, 16 ], clear: [ - 10, - 10, 10, 10 ], stand: [ 4, 143 ] },
+	{ id: 'wrigley-field', lat: 41.94815, lon: - 87.655572, far: 190, reach: 118, heading: 89, size: [ 190, 186 ], clear: [ - 90, - 88, 90, 88 ], open: 14, stand: [ - 95, 78 ] },
+	{ id: 'aqua-tower', lat: 41.886325, lon: - 87.619906, far: 330, reach: 61, heading: 89, size: [ 98, 95 ], clear: [ - 44, - 42, 44, 42 ], stand: [ - 80, 838 ] },
+	{ id: 'wabash-tower', lat: 41.888874, lon: - 87.626458, far: 400, reach: 67, heading: 46.5, size: [ 108, 43 ], clear: [ - 48, - 20, 48, 20 ], stand: [ - 297, 32 ] },
+	{ id: 'carbide-building', lat: 41.884827, lon: - 87.624972, far: 240, reach: 29, heading: 89, size: [ 39, 46 ], clear: [ - 17, - 20, 17, 20 ], stand: [ 336, 436 ] },
+	{ id: 'aon-center', lat: 41.885282, lon: - 87.621549, far: 400, reach: 37, heading: 89, size: [ 59, 60 ], clear: [ - 26, - 26, 26, 26 ], stand: [ 59, 835 ] },
+	{ id: 'two-prudential', lat: 41.885419, lon: - 87.622721, far: 380, reach: 35, heading: 89, size: [ 41, 56 ], clear: [ - 18, - 25, 18, 25 ], stand: [ 521, 483 ] },
+	{ id: 'harold-washington-library', lat: 41.876322, lon: - 87.628213, far: 180, reach: 67, heading: 89.5, size: [ 62, 108 ], clear: [ - 28, - 50, 28, 50 ], stand: [ 50, 78 ] },
+	{ id: 'wacker-333', lat: 41.886091, lon: - 87.635915, far: 280, reach: 58, heading: 44, size: [ 94, 40 ], clear: [ - 42, - 18, 42, 18 ], open: 14, stand: [ 125, - 173 ] },
+	{ id: 'navy-pier-wheel', lat: 41.891703, lon: - 87.607475, far: 190, reach: 37, heading: 0, size: [ 59, 20 ], clear: [ - 26, - 12, 26, 12 ], stand: [ 212, 22 ] },
+	{ id: 'buckingham-fountain', lat: 41.8758, lon: - 87.6189, far: 130, reach: 54, heading: 0, size: [ 87, 87 ], clear: [ - 4, - 4, 4, 4 ] },
+	// Las Vegas (models: scripts/blender/las_vegas.py).
+	{ id: 'strat-tower', lat: 36.147409, lon: - 115.155522, far: 520, reach: 32, heading: 26.5, size: [ 51, 51 ], clear: [ - 20, - 20, 20, 20 ], stand: [ 398, 733 ] },
+	{ id: 'vegas-eiffel', lat: 36.112471, lon: - 115.17217, far: 260, reach: 35, heading: 44, size: [ 57, 57 ], clear: [ - 24, - 24, 24, 24 ] },
+	{ id: 'paris-balloon', lat: 36.111403, lon: - 115.172535, far: 110, reach: 14, heading: 38, size: [ 22, 22 ], clear: [ - 10, - 10, 10, 10 ] },
+	{ id: 'paris-hotel', lat: 36.112461, lon: - 115.170469, far: 330, reach: 78, heading: 0, size: [ 125, 125 ], clear: [ - 56, - 56, 56, 56 ], stand: [ - 125, - 258 ] },
+	{ id: 'bellagio-hotel', lat: 36.113114, lon: - 115.176877, far: 480, reach: 146, heading: 0, size: [ 236, 161 ], clear: [ - 100, - 70, 100, 76 ], most: 30000, stand: [ 0, 401 ] },
+	{ id: 'bellagio-fountains', lat: 36.1127, lon: - 115.1742, far: 230, reach: 139, heading: 90, size: [ 40, 224 ], clear: [ - 4, - 4, 4, 4 ], stand: [ 128, - 60 ] },
+	{ id: 'new-york-hotel', lat: 36.101895, lon: - 115.174591, far: 330, reach: 161, heading: 0, size: [ 180, 260 ], clear: [ - 84, - 104, 140, 104 ], stand: [ - 177, 157 ] },
+	{ id: 'campanile', lat: 36.12151, lon: - 115.171338, far: 220, reach: 11, heading: 81.5, size: [ 17, 17 ], clear: [ - 9, - 9, 9, 9 ], stand: [ 99, - 201 ] },
+	{ id: 'caesars-tower', lat: 36.116756, lon: - 115.176936, far: 360, reach: 101, heading: 2.5, size: [ 30, 163 ], clear: [ - 14, - 76, 14, 76 ], stand: [ 16, - 447 ] },
+	{ id: 'caesars-augustus', lat: 36.115261, lon: - 115.175378, far: 360, reach: 87, heading: 2, size: [ 42, 141 ], clear: [ - 18, - 64, 18, 64 ], stand: [ 381, 231 ] },
+	{ id: 'caesars-octavius', lat: 36.115359, lon: - 115.176982, far: 360, reach: 71, heading: 2, size: [ 37, 115 ], clear: [ - 16, - 52, 16, 52 ], stand: [ 240, - 420 ] },
+	{ id: 'wynn-tower', lat: 36.12666, lon: - 115.16556, far: 420, reach: 143, heading: 80.5, size: [ 49, 231 ], clear: [ - 22, - 105, 22, 105 ], stand: [ - 338, - 286 ] },
+	{ id: 'encore-tower', lat: 36.129424, lon: - 115.164746, far: 420, reach: 110, heading: 37.5, size: [ 43, 177 ], clear: [ - 20, - 80, 20, 80 ], stand: [ - 256, - 378 ] },
+	{ id: 'mandalay-bay', lat: 36.091697, lon: - 115.175033, far: 420, reach: 115, heading: 59.5, size: [ 161, 185 ], clear: [ - 74, - 84, 74, 84 ], most: 20000, stand: [ - 8, 421 ] },
+	{ id: 'light-sphere', lat: 36.121244, lon: - 115.162067, far: 360, reach: 99, heading: 32, size: [ 160, 160 ], clear: [ - 74, - 74, 74, 74 ], stand: [ 151, 398 ] },
+	{ id: 'luxor-pyramid', lat: 36.095469, lon: - 115.175804, far: 400, reach: 158, heading: 89.5, size: [ 255, 184 ], clear: [ - 88, - 88, 165, 88 ], stand: [ 307, 47 ] },
+	{ id: 'excalibur-castle', lat: 36.098863, lon: - 115.175517, far: 330, reach: 143, heading: 83.5, size: [ 230, 226 ], clear: [ - 108, - 108, 130, 108 ], stand: [ 276, - 183 ] },
+	{ id: 'bronze-lion', lat: 36.1015, lon: - 115.17241, far: 90, reach: 11, heading: 225, size: [ 17, 17 ], clear: [ - 9, - 9, 9, 9 ] },
+	{ id: 'black-stadium', lat: 36.090735, lon: - 115.183332, far: 360, reach: 182, heading: 17, size: [ 293, 248 ], clear: [ - 138, - 116, 138, 116 ], stand: [ 199, - 74 ] },
+	{ id: 'strip-wheel', lat: 36.117421, lon: - 115.168366, far: 300, reach: 99, heading: 0, size: [ 160, 70 ], clear: [ - 26, - 16, 26, 16 ], stand: [ 82, - 500 ] },
+	{ id: 'welcome-sign', lat: 36.08218, lon: - 115.17277, far: 45, reach: 5, heading: 180, size: [ 4, 8 ], clear: [ - 3, - 5, 3, 5 ], stand: [ 42, - 13 ] },
+	{ id: 'light-canopy', lat: 36.170709, lon: - 115.14406, far: 280, reach: 283, heading: 118, size: [ 457, 30 ], clear: [ - 1, - 1, 1, 1 ], stand: [ - 144, 0 ], through: 15 },
+	{ id: 'neon-cowboy', lat: 36.171094, lon: - 115.145169, far: 60, reach: 5, heading: 298, size: [ 2, 8 ], clear: [ - 1, - 1, 1, 1 ], stand: [ 34, 10 ] },
+	{ id: 'pink-dome', lat: 36.138184, lon: - 115.166392, far: 240, reach: 99, heading: 0, size: [ 131, 159 ], clear: [ - 60, - 74, 60, 74 ], stand: [ 104, 38 ] },
+	// Los Angeles (models: scripts/blender/los_angeles.py).
+	{ id: 'la-city-hall', lat: 34.053695, lon: - 118.242771, far: 330, reach: 100, heading: 308, size: [ 150, 132 ], clear: [ - 70, - 62, 70, 62 ], stand: [ 315, - 61 ] },
+	{ id: 'beverly-hills-city-hall', lat: 34.072898, lon: - 118.400432, far: 200, reach: 145, heading: 320, size: [ 200, 210 ], clear: [ - 90, - 70, 60, 140 ], stand: [ 187, 47 ] },
+	{ id: 'griffith-observatory', lat: 34.118253, lon: - 118.300348, far: 180, reach: 77, heading: 0, size: [ 132, 80 ], clear: [ - 40, - 42, 40, 42 ], flat: true, stand: [ 77, 12 ] },
+	{ id: 'capitol-records', lat: 34.103158, lon: - 118.326365, far: 170, reach: 39, heading: 270, size: [ 46, 64 ], clear: [ - 20, - 36, 20, 28 ], open: 12, stand: [ 162, 1 ] },
+	{ id: 'eastern-columbia', lat: 34.042745, lon: - 118.256208, far: 190, reach: 33, heading: 128, size: [ 40, 52 ], clear: [ - 19, - 24, 19, 24 ], stand: [ - 123, 32 ] },
+	{ id: 'wiltern', lat: 34.061276, lon: - 118.308509, far: 170, reach: 64, heading: 315, size: [ 90, 90 ], clear: [ - 42, - 42, 42, 42 ], open: 14, stand: [ - 66, 137 ] },
+	{ id: 'hollywood-sign', lat: 34.1341, lon: - 118.3215, far: 260, reach: 59, heading: 170, size: [ 20, 116 ], clear: [ - 4, - 4, 4, 4 ], summit: true, stand: [ 463, 640 ], open: 14 },
+	{ id: 'watts-towers', lat: 33.93882, lon: - 118.24108, far: 90, reach: 27, heading: 90, size: [ 46, 30 ], clear: [ - 6, - 6, 6, 6 ], stand: [ 94, - 20 ] },
+	{ id: 'theme-building', lat: 33.944137, lon: - 118.402478, far: 200, reach: 74, heading: 0, size: [ 104, 104 ], clear: [ - 40, - 40, 40, 40 ], stand: [ - 104, - 19 ] },
+	{ id: 'century-tower', lat: 34.058674, lon: - 118.413127, far: 330, reach: 64, heading: 50.5, size: [ 90, 90 ], clear: [ - 42, - 42, 42, 42 ], stand: [ - 36, 576 ] },
+	{ id: 'century-tower-one', lat: 34.059449, lon: - 118.413871, far: 330, reach: 64, heading: 113.7, size: [ 90, 90 ], clear: [ - 42, - 42, 42, 42 ], as: 'century-tower', stand: [ 267, - 349 ] },
+	{ id: 'blue-whale', lat: 34.08237, lon: - 118.382418, far: 280, reach: 92, heading: 63, size: [ 165, 80 ], clear: [ - 78, - 38, 78, 38 ], stand: [ 65, 87 ] },
+	{ id: 'disney-hall', lat: 34.055397, lon: - 118.249951, far: 170, reach: 89, heading: 128, size: [ 108, 142 ], clear: [ - 51, - 67, 51, 67 ], stand: [ 63, - 108 ] },
+	{ id: 'the-broad', lat: 34.054458, lon: - 118.250593, far: 150, reach: 42, heading: 127.4, size: [ 60, 60 ], clear: [ - 28, - 28, 28, 28 ], stand: [ 51, - 73 ] },
+	{ id: 'library-tower', lat: 34.051065, lon: - 118.254423, far: 500, reach: 42, heading: 37, size: [ 60, 60 ], clear: [ - 28, - 28, 28, 28 ], stand: [ 440, - 21 ] },
+	{ id: 'sail-tower', lat: 34.050159, lon: - 118.260425, far: 500, reach: 76, heading: 37, size: [ 100, 114 ], clear: [ - 47, - 54, 47, 54 ], stand: [ - 77, - 482 ] },
+	{ id: 'mirror-hotel', lat: 34.052783, lon: - 118.255853, far: 280, reach: 68, heading: 38, size: [ 96, 96 ], clear: [ - 45, - 45, 45, 45 ], stand: [ 157, - 322 ] },
+	{ id: 'la-union-station', lat: 34.056075, lon: - 118.2358, far: 200, reach: 142, heading: 279.4, size: [ 210, 190 ], clear: [ - 70, - 66, 86, 86 ], stand: [ 133, 16 ] },
+	{ id: 'chinese-theatre', lat: 34.102085, lon: - 118.340952, far: 110, reach: 48, heading: 180, size: [ 82, 48 ], clear: [ - 34, - 24, 46, 24 ], open: 10, stand: [ 66, 0 ] },
+	{ id: 'cinema-dome', lat: 34.097625, lon: - 118.3281, far: 130, reach: 37, heading: 180, size: [ 60, 44 ], clear: [ - 22, - 22, 30, 22 ], stand: [ - 41, - 33 ] },
+	{ id: 'la-ballpark', lat: 34.07334, lon: - 118.24028, far: 330, reach: 181, heading: 26, size: [ 250, 262 ], clear: [ - 90, - 128, 158, 130 ], flat: true, stand: [ 187, 241 ] },
+	{ id: 'la-coliseum', lat: 34.013926, lon: - 118.28729, far: 330, reach: 202, heading: 90, size: [ 330, 232 ], clear: [ - 226, - 128, 96, 106 ], flat: true, open: 20, stand: [ 175, 24 ] },
+	{ id: 'car-museum', lat: 34.062373, lon: - 118.361127, far: 150, reach: 58, heading: 8, size: [ 96, 64 ], clear: [ - 45, - 30, 45, 30 ], open: 12, stand: [ 98, - 42 ] },
+	{ id: 'movie-museum', lat: 34.063891, lon: - 118.360769, far: 150, reach: 33, heading: 180, size: [ 46, 46 ], clear: [ - 20, - 20, 20, 20 ], stand: [ - 17, 92 ] },
+	{ id: 'street-lights', lat: 34.06298, lon: - 118.35925, far: 60, reach: 18, heading: 180, size: [ 24, 27 ], clear: [ - 10, - 11, 10, 11 ], open: 14, stand: [ 30, - 55 ] },
+	{ id: 'pier-gate', lat: 34.01135, lon: - 118.49501, far: 50, reach: 11, heading: 45, size: [ 3, 22 ], clear: [ - 1, - 1, 1, 1 ], stand: [ 40, 0 ] },
+	{ id: 'pier-wheel', lat: 34.0082, lon: - 118.4977, far: 200, reach: 32, heading: 45, size: [ 50, 40 ], clear: [ - 14, - 34, 32, 8 ], open: 14, stand: [ 277, - 15 ] },
+	{ id: 'royce-hall', lat: 34.072853, lon: - 118.442209, far: 170, reach: 65, heading: 180, size: [ 92, 92 ], clear: [ - 53, - 48, 42, 45 ], open: 20, stand: [ 95, 0 ] },
+	{ id: 'venice-sign', lat: 33.98757, lon: - 118.47245, far: 50, reach: 11, heading: 48, size: [ 2, 22 ], clear: [ - 1, - 1, 1, 1 ], stand: [ 45, 0 ] },
+	{ id: 'big-donut', lat: 33.96185, lon: - 118.37038, far: 70, reach: 11, heading: 0, size: [ 16, 14 ], clear: [ - 9, - 9, 9, 9 ], stand: [ 67, - 8 ] },
+	{ id: 'light-pylons', lat: 33.9455, lon: - 118.396, far: 170, reach: 42, heading: 90, size: [ 60, 60 ], clear: [ - 1, - 1, 1, 1 ], stand: [ 114, - 14 ] },
 ];
 
 // How high a bridge's road runs over the water, s m along from its middle (`deck`): from one end's height to the other's, humped to its own in the middle
@@ -721,7 +807,15 @@ export function standOf( icon, e, n ) {
 }
 
 // The line a landmark's own view is kept open along ( `open`): [ from east, north, to east, north, m each side ] or null.
+// ( `through`: a roof over a street, open from end to end: no trees grow under it.)
 export function viewOf( icon, e, n ) {
+
+	if ( icon.through ) {
+
+		const [ x, y ] = standOf( icon, e, n ).at, half = icon.size[ 0 ] / 2 / ( Math.hypot( e - x, n - y ) || 1 ), dx = ( e - x ) * half, dy = ( n - y ) * half;
+		return [ e - dx, n - dy, e + dx, n + dy, icon.through ].map( v => + v.toFixed( 1 ) );
+
+	}
 
 	const from = icon.open && standOf( icon, e, n );
 	return from ? [ ...from.at, + e.toFixed( 1 ), + n.toFixed( 1 ), icon.open ] : null;

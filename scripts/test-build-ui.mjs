@@ -269,9 +269,10 @@ async function notOnSale( on ) {
 
 }
 
+// On Google's map, which most of these are about, unless the address says which.
 async function open( path = '/build/app/' ) {
 
-	await page.goto( server.base + path );
+	await page.goto( server.base + path + ( /[?&]map=/.test( path ) ? '' : `${ path.includes( '?' ) ? '&' : '?' }map=google` ) );
 	await page.waitForFunction( () => window.twin?.sidebar && window.twin.layout, null, { timeout: 60000 } );
 
 }
@@ -318,10 +319,10 @@ const ownMapShown = () => page.waitForFunction( () => window.twin.tiles?.isOwnMa
 const DOWNTOWN = 'at=49.2820,-123.1171&place=Downtown+Vancouver';
 const SURREY = 'at=49.184473,-122.843254&place=Whalley+Boulevard';
 
-test( 'signed out on our own Surrey: in 3D, no key, no sign-in, and Google\'s map a click away', async () => {
+test( 'signed out on Surrey\'s lidar map: in 3D, no key, no sign-in, and Google\'s map a click away', async () => {
 
 	await mapFiles( 'surrey' );
-	await open( `/build/app/?${ SURREY }` );
+	await open( `/build/app/?${ SURREY }&map=own` );
 	await ownMapShown();
 	const state = await page.evaluate( () => ( {
 		prompt: document.getElementById( 'key-prompt' ).hidden,
@@ -329,7 +330,7 @@ test( 'signed out on our own Surrey: in 3D, no key, no sign-in, and Google\'s ma
 		utilities: !! document.querySelector( '.utilities-toggle' ),
 	} ) );
 	assert.equal( state.prompt, true, 'no key prompt' );
-	assert.deepEqual( state.pressed, [ [ 'own', 'true' ], [ 'google', 'false' ] ] );
+	assert.deepEqual( state.pressed, [ [ 'city', 'false' ], [ 'own', 'true' ], [ 'google', 'false' ] ] );
 	assert.ok( state.utilities );
 	await shot( 'build-own-surrey' );
 
@@ -350,8 +351,8 @@ test( 'signed out on our own Surrey: in 3D, no key, no sign-in, and Google\'s ma
 
 	// Google's wanted, but not to be had signed out: ours in its place, and why.
 	await open( `/build/app/?${ SURREY }&map=google` );
-	assert.match( await page.textContent( '#banner' ), /Sign in.*our own map of Surrey/s );
-	assert.equal( await page.evaluate( () => window.twin.tiles?.isOwnMap ), true );
+	assert.match( await page.textContent( '#banner' ), /Sign in.*our own model of the city/s );
+	assert.equal( await page.evaluate( () => window.twin.tiles?.isCityMap ), true );
 	await page.evaluate( () => localStorage.removeItem( 'world-drive-build.map' ) );
 	await page.unroute( '**/surrey/**' );
 
@@ -360,8 +361,8 @@ test( 'signed out on our own Surrey: in 3D, no key, no sign-in, and Google\'s ma
 test( 'our own Vancouver is on trial: there only for an address that says ?map=own', async () => {
 
 	await mapFiles( 'vancouver' );
-	await open( `/build/app/?${ DOWNTOWN }` );
-	assert.equal( await page.evaluate( () => !! window.twin.tiles?.isOwnMap || !! document.querySelector( '.map-choice' ) ), false );
+	await open( `/build/app/?${ DOWNTOWN }&map=city` );
+	assert.deepEqual( await page.evaluate( () => [ ...document.querySelectorAll( '.map-choice button' ) ].map( b => b.dataset.map ) ), [ 'city', 'google' ] );
 	await open( `/build/app/?${ DOWNTOWN }&map=own` );
 	await ownMapShown();
 	await shot( 'build-own-vancouver' );
@@ -370,20 +371,43 @@ test( 'our own Vancouver is on trial: there only for an address that says ?map=o
 
 } );
 
-test( 'signed out anywhere else: no key prompt, flat ground and why, and the free library open', async () => {
+test( 'a new page opens on our city model: Google isn\'t asked, and with no open map to be had there\'s flat ground', async () => {
+
+	const asked = googleAsked.length;
+	await page.goto( `${ server.base }/build/app/?at=43.65,-79.38&place=Somewhere+Else&map=google` );
+	await page.waitForFunction( () => window.twin?.sidebar && window.twin.tiles?.failed, null, { timeout: 90000 } );
+	const state = await page.evaluate( () => ( {
+		city: window.twin.tiles.isCityMap,
+		pressed: [ ...document.querySelectorAll( '.map-choice button' ) ].map( b => [ b.dataset.map, b.getAttribute( 'aria-pressed' ) ] ),
+		banner: document.getElementById( 'banner' ).textContent,
+		loading: !! document.getElementById( 'city-loading' ),
+		level: window.twin.flattening.originalHeight( 0, 0, window.twin.ground ),
+		utilities: !! document.querySelector( '.utilities-toggle' ),
+	} ) );
+	assert.equal( state.city, true );
+	assert.deepEqual( state.pressed, [ [ 'city', 'true' ], [ 'google', 'false' ] ] );
+	assert.match( state.banner, /didn't load.*flat ground/s );
+	assert.equal( state.loading, false );
+	assert.ok( Math.abs( state.level ) < 1e-6, String( state.level ) );
+	assert.equal( state.utilities, false, 'no pipes to show in Toronto' );
+	assert.equal( googleAsked.length, asked );
+
+} );
+
+test( 'signed out anywhere else, Google\'s wanted: no key prompt, why not, and the free library open', async () => {
 
 	await open( '/build/app/?at=43.65,-79.38&place=Somewhere+Else' );
 	const state = await page.evaluate( () => ( {
 		prompt: document.getElementById( 'key-prompt' ).hidden,
-		tiles: !! window.twin.tiles,
+		city: !! window.twin.tiles?.isCityMap,
 		banner: document.getElementById( 'banner' )?.textContent ?? '',
 		site: document.querySelector( '.site-picker .site-name' )?.textContent,
 		title: document.title,
 		models: window.twin.models.entries.length,
 	} ) );
 	assert.equal( state.prompt, true, 'no key prompt' );
-	assert.equal( state.tiles, false );
-	assert.match( state.banner, /Sign in/ );
+	assert.equal( state.city, true, 'our city model in its place' );
+	assert.match( state.banner, /Sign in.*our own model of the city/s );
 	assert.equal( state.site, 'Somewhere Else' );
 	assert.match( state.title, /World Drive Build/ );
 	assert.equal( state.models, 0, 'none of the Neptune project\'s models' );
@@ -686,9 +710,19 @@ test( 'the dashboard signed in: the plan with its views, and projects that open 
 	await page.waitForFunction( () => window.twin?.models?.entries.some( e => e.library === 'traffic-cone' ), null, { timeout: 30000 } );
 	assert.equal( await page.evaluate( () => window.twin.SITE.lat ), 43.6426 );
 	assert.equal( await page.evaluate( () => document.querySelector( '.site-picker .site-home' ).getAttribute( 'href' ) ), '/build/' );
-	await page.goto( `${ server.base }/build/` );
-	await page.waitForSelector( 'body[data-loaded]' );
-	assert.equal( await page.evaluate( () => document.querySelector( '.meter-value' ).textContent ), '1 / 15', 'opening the editor took a view' );
+	// On our city model it takes none of the plan's map views; on Google's map, one.
+	const views = async () => {
+
+		await page.goto( `${ server.base }/build/` );
+		await page.waitForSelector( 'body[data-loaded]' );
+		return page.evaluate( () => document.querySelector( '.meter-value' ).textContent );
+
+	};
+	const editor = page.url();
+	assert.equal( await views(), '0 / 15', 'our own city takes no view' );
+	await page.goto( `${ editor }${ editor.includes( '?' ) ? '&' : '?' }map=google` );
+	await page.waitForFunction( () => window.twin?.models?.entries.some( e => e.library === 'traffic-cone' ), null, { timeout: 30000 } );
+	assert.equal( await views(), '1 / 15', 'Google\'s map took one' );
 
 } );
 
@@ -775,7 +809,7 @@ test( 'starting a project from the dashboard, moving it, and renaming and deleti
 	await shot( 'editor-project-saved' );
 
 	// Moved by the site picker (which opens it at the new place, the project in the address): saved there.
-	await page.goto( `${ server.base }/build/app/?at=43.650000,-79.380000&place=Somewhere+Else&project=${ id }` );
+	await page.goto( `${ server.base }/build/app/?at=43.650000,-79.380000&place=Somewhere+Else&project=${ id }&map=google` );
 	await page.locator( '#project-status', { hasText: 'Tower crane base · Saved' } ).waitFor( { timeout: 30000 } );
 	await page.waitForFunction( async id => {
 
@@ -1162,7 +1196,7 @@ test( 'a blank project from the dashboard: no 3D map view, placing and flattenin
 	await shot( 'editor-blank-site-sloped' );
 
 	// Opened with only its id, it opens as the blank site it is.
-	await page.goto( `${ server.base }/build/app/?project=${ id }` );
+	await page.goto( `${ server.base }/build/app/?project=${ id }&map=google` );
 	await page.waitForURL( /blank=4%2C90&project=/ );
 	await page.waitForFunction( () => window.twin?.SITE?.blank?.slope === 4 );
 

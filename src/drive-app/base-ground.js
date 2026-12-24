@@ -34,21 +34,23 @@ function noShadow() {
 
 }
 
-export const baseGroundUniforms = {
+// The uniforms of a base's ground: one set for the Moon's, one for the Mars colony's (colony-ground.js).
+export const groundUniforms = area => ( {
 	// x: 1 by the base, 0 away from it; y: how strong the buildings' shadows are; z: a texel of the
 	// shadow picture; w: the light pools' strength.
 	bgOn: { value: new Vector4( 0, 0, 1 / 4096, 1.2 ) },
 	// From the scene to the base's own frame (m: x east, y up, z south of the garage).
 	bgMatrix: { value: new Matrix4() },
-	bgArea: { value: new Vector4( AREA.east, AREA.north, AREA.half, 0 ) },
+	bgArea: { value: new Vector4( area.east, area.north, area.half, 0 ) },
 	bgPaint: { value: null },
 	bgLight: { value: null },
 	bgShadow: { value: noShadow() },
 	bgShadowMatrix: { value: new Matrix4() },
-};
+} );
+export const baseGroundUniforms = groundUniforms( AREA );
 
 // baseShade( at, normal ): how much of the sun the buildings hide at a point of the scene, 0..1.
-const SHADE_GLSL = /* glsl */ `
+export const SHADE_GLSL = /* glsl */ `
 	uniform vec4 bgOn;
 	uniform mat4 bgShadowMatrix;
 	uniform highp sampler2DShadow bgShadow;
@@ -103,8 +105,8 @@ export const BASE_GROUND_GLSL = /* glsl */ `
 	}
 `;
 
-// A building's material, given the other buildings' shadows (once).
-export function takeShadow( material ) {
+// A building's material, given the other buildings' shadows (once). uniforms: whose ground it's on.
+export function takeShadow( material, uniforms = baseGroundUniforms ) {
 
 	if ( ! material?.isMeshStandardMaterial || material.userData.baseShadow ) return;
 	material.userData.baseShadow = true;
@@ -112,7 +114,7 @@ export function takeShadow( material ) {
 	material.onBeforeCompile = function ( shader, renderer ) {
 
 		before?.call( this, shader, renderer );
-		Object.assign( shader.uniforms, baseGroundUniforms );
+		Object.assign( shader.uniforms, uniforms );
 		// (The point in the scene, out of the view's frame, lifted a little off its own surface so it
 		// doesn't shade itself.)
 		shader.fragmentShader = shader.fragmentShader
@@ -140,11 +142,11 @@ const _corner = new Vector3();
 const _inverse = new Matrix4();
 const _clear = new Color();
 
-// phone: smaller pictures.
-export function createBaseGround( { phone = false } = {} ) {
+// phone: smaller pictures. uniforms, area, sizes, tall: another ground's than the Moon's (its own
+// pictures drawn with canvasOf, or made whole by its owner).
+export function createBaseGround( { phone = false, uniforms: u = baseGroundUniforms, area = AREA, sizes = SIZE, tall = TALL } = {} ) {
 
-	const size = phone ? SIZE.phone : SIZE.full;
-	const u = baseGroundUniforms;
+	const size = phone ? sizes.phone : sizes.full;
 	u.bgOn.value.z = 1 / size.shadow;
 	// Where the base is on its world: its frame (placed by moon-base.js, in the world's group).
 	const anchor = new Object3D();
@@ -173,13 +175,13 @@ export function createBaseGround( { phone = false } = {} ) {
 		}
 
 		const ctx = canvases[ name ].canvas.getContext( '2d' );
-		const s = size[ name ] / ( 2 * AREA.half );
+		const s = size[ name ] / ( 2 * area.half );
 		ctx.setTransform( 1, 0, 0, 1, 0, 0 );
 		ctx.globalCompositeOperation = 'source-over';
 		ctx.fillStyle = '#000';
 		ctx.fillRect( 0, 0, size[ name ], size[ name ] );
 		// Drawn in metres: x east, y south of the garage.
-		ctx.setTransform( s, 0, 0, s, ( AREA.half - AREA.east ) * s, ( AREA.half + AREA.north ) * s );
+		ctx.setTransform( s, 0, 0, s, ( area.half - area.east ) * s, ( area.half + area.north ) * s );
 		ctx.globalCompositeOperation = 'lighter';
 		ctx.lineCap = ctx.lineJoin = 'round';
 		return ctx;
@@ -188,6 +190,15 @@ export function createBaseGround( { phone = false } = {} ) {
 
 	return {
 		anchor,
+		canvasOf,
+		// A picture drawn with canvasOf, given to the ground as uniform `into`.
+		show( name, into ) {
+
+			canvases[ name ].texture.needsUpdate = true;
+			u[ into ].value = canvases[ name ].texture;
+			stale = true;
+
+		},
 		// The pictures, from a layout (base-layout.js's layoutOf).
 		draw( { paving, tracks, lines, pools } ) {
 
@@ -297,15 +308,15 @@ export function createBaseGround( { phone = false } = {} ) {
 		}
 
 		// Looking down the sun's way in the base's frame, just wide enough for the square and what's on it.
-		camera.position.copy( _sun ).multiplyScalar( 1000 ).add( _corner.set( AREA.east, 0, - AREA.north ) );
+		camera.position.copy( _sun ).multiplyScalar( 1000 ).add( _corner.set( area.east, 0, - area.north ) );
 		camera.up.set( 0, 1, 0 );
-		camera.lookAt( AREA.east, 0, - AREA.north );
+		camera.lookAt( area.east, 0, - area.north );
 		camera.updateMatrix();
 		_inverse.copy( camera.matrix ).invert();
 		const low = new Vector3( Infinity, Infinity, Infinity ), high = low.clone().negate();
-		for ( const x of [ - 1, 1 ] ) for ( const z of [ - 1, 1 ] ) for ( const y of [ - 8, TALL ] ) {
+		for ( const x of [ - 1, 1 ] ) for ( const z of [ - 1, 1 ] ) for ( const y of [ - 8, tall ] ) {
 
-			_corner.set( AREA.east + x * AREA.half * ( y > 0 ? 0.75 : 0.95 ), y, - AREA.north + z * AREA.half * ( y > 0 ? 0.75 : 0.95 ) ).applyMatrix4( _inverse );
+			_corner.set( area.east + x * area.half * ( y > 0 ? 0.75 : 0.95 ), y, - area.north + z * area.half * ( y > 0 ? 0.75 : 0.95 ) ).applyMatrix4( _inverse );
 			low.min( _corner );
 			high.max( _corner );
 
@@ -361,7 +372,7 @@ function casts( mesh ) {
 
 }
 
-function stroke( ctx, points, width, side = 0 ) {
+export function stroke( ctx, points, width, side = 0 ) {
 
 	ctx.lineWidth = width;
 	ctx.beginPath();
@@ -381,7 +392,7 @@ function stroke( ctx, points, width, side = 0 ) {
 
 // A shape in metres: { at: [ east, north ], r } a disc (ring: only its edge, that wide), { box: [ west,
 // south, east, north ], round }, or { points, width } a way.
-function fill( ctx, shape ) {
+export function fill( ctx, shape ) {
 
 	if ( shape.points ) return stroke( ctx, shape.points, shape.width );
 	ctx.beginPath();

@@ -13,6 +13,8 @@ import { middleOf, sectionOf } from './street-section.js';
 // Junction points this near each other along a street are one junction (a divided street's two, or
 // two with no room for a car to stop between).
 const ONE = 22;
+// The number a bus lane goes by, whatever others there are: laneOf().
+const BUSES = 7;
 // The lights' cycle (s): each way's green and amber, then red all round.
 export const GREEN = 12;
 export const AMBER = 3;
@@ -209,6 +211,9 @@ export function buildNet( city, crossings = [] ) {
 
 	};
 
+	// The same of the lane each way that's the buses' own, or null.
+	const busesOf = ( { section } ) => section && [ 1, - 1 ].map( way => { const strip = section.find( strip => strip.kind === 'bus' && strip.way === way ); return strip ? way * middleOf( strip ) * hand : null; } );
+
 	for ( const road of used ) {
 
 		const { line, width, kind, heights } = road;
@@ -223,7 +228,7 @@ export function buildNet( city, crossings = [] ) {
 			const a = nodeAt( `${ line[ start ] },${ line[ start + 1 ] }` ), b = nodeAt( key );
 			start = k;
 			if ( middle.length < 0.5 || a === b ) continue;
-			const edge = { id: edges.length, road: road.id, middle, back: null, length: middle.length, width, kind, highway: road.highway, oneway: road.oneway, bridge: !! heights, tunnel: !! road.tunnel, a, b, lanes, trim: [ 0, 0 ], ways: [ null, null ], stops: [ [], [] ] };
+			const edge = { id: edges.length, road: road.id, middle, back: null, length: middle.length, width, kind, highway: road.highway, oneway: road.oneway, bridge: !! heights, tunnel: !! road.tunnel, a, b, lanes, section: road.section, buses: busesOf( road ), trim: [ 0, 0 ], ways: [ null, null ], stops: [ [], [] ] };
 			edges.push( edge );
 			// (An arm: the stretch, and which way along it leads away from the node.)
 			a.arms.push( { edge, way: 0 } );
@@ -451,12 +456,15 @@ export function buildNet( city, crossings = [] ) {
 		const key = edge.id * 16 + way * 8 + lane;
 		let piece = lanes.get( key );
 		if ( piece ) return piece;
-		const line = beside( way ? edge.back : edge.middle, edge.lanes[ way ][ lane ] * hand, edge.trim[ way ], edge.trim[ 1 - way ] );
+		const line = beside( way ? edge.back : edge.middle, ( lane === BUSES ? edge.buses[ way ] : edge.lanes[ way ][ lane ] ) * hand, edge.trim[ way ], edge.trim[ 1 - way ] );
 		piece = { key: `l${ key }`, track: line, length: line.length, edge, way, lane, turn: null, cars: [], limit: edge.limit, slow: bends( line ), lift: edge.kind === 'major' ? 0.24 : 0.18 };
 		lanes.set( key, piece );
 		return piece;
 
 	};
+
+	// The buses' own lane beside one of the others, or null.
+	const busLane = ( { edge, way } ) => ( edge?.buses?.[ way ] ?? null ) === null ? null : laneOf( edge, way, BUSES );
 
 	const bends = line => {
 
@@ -512,7 +520,7 @@ export function buildNet( city, crossings = [] ) {
 	const onward = piece => {
 
 		if ( piece.onward ) return piece.onward;
-		const { edge, way, lane } = piece, node = way ? edge.a : edge.b, count = edge.lanes[ way ].length;
+		const { edge, way } = piece, node = way ? edge.a : edge.b, count = edge.lanes[ way ].length, lane = Math.min( piece.lane, count - 1 );
 		const heading = headingFrom( edge, way ? 0 : 1 ) + Math.PI, ways = [];
 		for ( const arm of node.arms ) {
 
@@ -571,7 +579,7 @@ export function buildNet( city, crossings = [] ) {
 
 	}
 
-	return { hand, nodes: list, edges, junctions, posts, near, nearest, laneOf, turnOf, onward, clash, headingFrom, lone: signals, crossings };
+	return { hand, nodes: list, edges, junctions, posts, near, nearest, laneOf, busLane, turnOf, onward, clash, headingFrom, lone: signals, crossings };
 
 }
 
