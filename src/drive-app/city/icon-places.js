@@ -17,6 +17,7 @@ import { AMERICAN_PLACES } from './icon-places-america.js';
 // and everything beside it is the model's (place.js's layAcross).
 // way: the footpath over such a bridge is a road this wide (m), since you'd want to drive it.
 // yard: the box (as `clear` is), or how far round it, of paved ground that's its own: no lawn, trees or street things there.
+// bare: a box of ground left as it is, but with no trees or street things on it: under a model whose mapped outline isn't its own.
 // pits: boxes [ x0, z0, x1, z1, how deep (m) ] of ground let open for what its model has below the street.
 // isle: { ring: [ x, z ... ], high, hills: [ [ x, z, how far round, how much higher (m) ] ] }: ground of its own standing `high` m out of the water,
 // for an island the open map has only as a pier (isleHeight below; scripts/blender/ has the same sum).
@@ -55,6 +56,24 @@ export const ICON_PLACES = [
 	{ id: 'state-pavilion', lat: 40.743519, lon: - 73.844348, far: 150, reach: 60, heading: 157.2, size: [ 106, 82 ], clear: [ - 54, - 42, 54, 42 ], yard: [ - 56, - 44, 56, 44 ], stand: [ 126, - 50, - 10, 8 ], open: 30, flat: true },
 	{ id: 'pavilion-towers', lat: 40.743952, lon: - 73.844922, far: 150, reach: 16, heading: 0, size: [ 32, 32 ], clear: [ - 16, - 16, 16, 16 ], yard: [ - 17, - 17, 17, 17 ], stand: [ 165, - 62, 0, 0 ], open: 20, flat: true },
 	{ id: 'tennis-stadium', lat: 40.749891, lon: - 73.847044, far: 200, reach: 100, heading: 156, size: [ 162, 162 ], clear: [ - 60, - 60, 60, 60 ], yard: [ - 88, - 88, 88, 88 ], stand: [ - 105, 123, 0, 0 ], open: 30, flat: true },
+	// (The railway's arch over Hell Gate: x along it, from Wards Island to Queens. Its tracks are rail-bridges.js's.)
+	{ id: 'hell-gate', lat: 40.78255, lon: - 73.92199, far: 420, reach: 60, heading: 135.1, size: [ 356, 40 ], clear: [ - 178, - 19, 178, 19 ], stand: [ 135, - 299, - 20, 0 ], open: 30 },
+	// (The apartments with the curling steel bands beside the High Line: x is uptown, z toward 10th Avenue.)
+	{ id: 'chevron-house', lat: 40.750958, lon: - 74.00301, far: 90, reach: 40, heading: 28.75, size: [ 62, 56 ], clear: [ [ - 8, - 22, 23, 28 ], [ - 34, - 22, - 4, - 10 ] ], stand: [ 34, 78, 18, 6 ], open: 9 },
+	{ id: 'sugar-refinery', lat: 40.714417, lon: - 73.967302, far: 220, reach: 60, heading: 289.6, size: [ 90, 100 ], clear: [ [ - 23, - 40, 29, 40 ], [ 57, - 67, 67, - 48 ] ], flat: [ - 23, - 40, 29, 40 ], stand: [ 86, - 14, 8, 0 ], open: 24 },
+	// (The old fort at the Battery, its gate open to the city; and the ships at the foot of Fulton Street: x is the square-rigger's bow.)
+	{ id: 'castle-clinton', lat: 40.70346, lon: - 74.01677, far: 110, reach: 34, heading: 63.9, size: [ 64, 64 ], clear: [ - 32, - 32, 25, 32 ], yard: [ - 21, - 21, 21, 21 ], flat: true, stand: [ 52, - 3, 0, 0 ], open: 14 },
+	{ id: 'seaport-ships', lat: 40.705258, lon: - 74.003031, far: 150, reach: 60, heading: 318.4, size: [ 104, 90 ], clear: [ [ - 46, - 9, 46, 9 ], [ - 50, 32, - 5, 50 ] ], yard: [ - 110, - 30, 78, 62 ], stand: [ 62, 22, 0, 6 ], open: 20 },
+	{ id: 'prospect-park-boathouse', lat: 40.660823, lon: - 73.96528, far: 90, reach: 30, heading: 276.6, size: [ 36, 44 ], clear: [ - 7, - 16, 7, 16 ], yard: [ - 7, - 21, 14, 21 ], flat: [ - 9, - 22, 13, 22 ], stand: [ 47, - 28, 4, 0 ], open: 16 },
+	{ id: 'soldiers-sailors-monument', lat: 40.792101, lon: - 73.978938, far: 120, reach: 34, heading: 209, size: [ 58, 30 ], clear: [ - 12, - 12, 12, 12 ], yard: [ - 16, - 16, 44, 16 ], stand: [ 66, - 5, 0, 0 ], open: 16, flat: [ - 16, - 16, 44, 16 ] },
+	{ id: 'grace-church', lat: 40.731986, lon: - 73.99091, far: 160, reach: 40, heading: 282.1, size: [ 50, 32 ], clear: [ - 26, - 16, 26, 16 ], flat: true, stand: [ 58, - 104, 14, 0 ], open: 12 },
+	{ id: 'brooklyn-borough-hall', lat: 40.692778, lon: - 73.990305, far: 120, reach: 40, heading: 5, size: [ 54, 52 ], clear: [ - 19, - 26, 19, 26 ], yard: [ 17, - 18, 30, 18 ], flat: [ - 19, - 26, 30, 26 ], stand: [ 78, - 14, 0, 0 ], open: 20 },
+	{ id: 'long-island-gantries', lat: 40.744779, lon: - 73.958755, far: 90, reach: 26, heading: 283.6, size: [ 14, 42 ], clear: [ - 5, - 21, 7, 21 ], yard: [ - 7, - 21, 6.5, 21 ], flat: true, stand: [ 45, - 26, 0, 0 ], open: 18 },
+	{ id: 'high-bridge-tower', lat: 40.842548, lon: - 73.932626, far: 150, reach: 14, heading: 105.9, size: [ 13, 13 ], clear: [ - 7, - 7, 7, 7 ], yard: [ - 8, - 8, 8, 8 ], flat: true, stand: [ 0, 52, 0, 0 ], open: 14 },
+	{ id: 'greenwood-gate', lat: 40.658117, lon: - 73.994704, far: 70, reach: 32, heading: 350, size: [ 14, 56 ], clear: [ - 11, - 26, 5, 32 ], flat: true, stand: [ 40, 4, 0, 0 ], open: 14 },
+	{ id: 'haupt-conservatory', lat: 40.863934, lon: - 73.881937, far: 150, reach: 80, heading: 57.9, size: [ 72, 154 ], clear: [ - 53, - 77, 17, 77 ], yard: [ - 40, - 61, - 3, 61 ], bare: [ - 53, - 77, 17, 77 ], flat: [ - 53, - 77, 17, 77 ], stand: [ - 36, - 24, 2, 8 ], open: 20 },
+	{ id: 'cloisters', lat: 40.8649, lon: - 73.9319, far: 120, reach: 50, heading: 109.3, size: [ 74, 96 ], clear: [ - 28, - 46, 46, 49 ], yard: [ - 31, - 45, 38, 47 ], summit: true, stand: [ 50, - 65, 18, - 16 ], open: 13 },
+	{ id: 'ellis-island', lat: 40.699112, lon: - 74.039523, far: 200, reach: 66, heading: 223.9, size: [ 84, 122 ], clear: [ [ - 24, - 58, 24, 58 ], [ - 46, 102, - 36, 112 ] ], stand: [ 150, - 14, 0, 2 ], open: 34, flat: [ - 24, - 58, 24, 58 ] },
 	{ id: 'yankee-stadium', lat: 40.8296, lon: - 73.9262, far: 200, reach: 150, heading: 0, size: [ 262, 270 ], clear: [ - 60, - 80, 60, 40 ], yard: [ - 118, - 128, 112, 66 ], stand: [ - 165, - 90, - 30, - 60 ], flat: true },
 	{ id: 'citi-field', lat: 40.7571, lon: - 73.8458, far: 200, reach: 160, heading: 0, size: [ 290, 270 ], clear: [ - 150, - 130, 90, 125 ], yard: [ - 150, - 120, 100, 110 ], stand: [ - 208, - 72, - 140, - 34 ], open: 24, flat: true },
 	{ id: 'guggenheim', lat: 40.782991, lon: - 73.958888, far: 120, reach: 40, heading: 299, size: [ 42, 66 ], clear: [ - 20, - 20, 10, 20 ], yard: [ - 29, - 34, 24, 36 ], stand: [ 36, 62, - 2, 0 ], open: 14, flat: true },
@@ -709,16 +728,16 @@ export function yardOf( icon, e, n ) {
 
 }
 
-// Whether a spot is in one of a city's landmarks' yards.
+// Whether a spot is in one of a city's landmarks' yards (or where it's `bare`).
 export function inYard( landmarks, east, north ) {
 
-	for ( const { yard, at, heading } of landmarks ?? [] ) if ( yard ) {
+	for ( const { yard, bare, at, heading } of landmarks ?? [] ) if ( yard || bare ) {
 
 		const dx = east - at[ 0 ], dy = north - at[ 1 ], a = heading * Math.PI / 180;
 		if ( Math.abs( dx ) > 200 || Math.abs( dy ) > 200 ) continue;
-		if ( ! Array.isArray( yard ) ) { if ( Math.hypot( dx, dy ) < yard ) return true; continue; }
+		if ( yard && ! Array.isArray( yard ) && Math.hypot( dx, dy ) < yard ) return true;
 		const x = dx * Math.sin( a ) + dy * Math.cos( a ), z = dx * Math.cos( a ) - dy * Math.sin( a );
-		if ( x > yard[ 0 ] && x < yard[ 2 ] && z > yard[ 1 ] && z < yard[ 3 ] ) return true;
+		for ( const box of [ Array.isArray( yard ) ? yard : null, bare ] ) if ( box && x > box[ 0 ] && x < box[ 2 ] && z > box[ 1 ] && z < box[ 3 ] ) return true;
 
 	}
 	return false;
