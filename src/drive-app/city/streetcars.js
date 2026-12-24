@@ -23,11 +23,19 @@ const LINES = {
 			{ name: 'pcc', in: [ [ 37.7610, - 122.4365 ], [ 37.7690, - 122.4300 ], [ 37.7850, - 122.4085 ], [ 37.7937, - 122.3967 ], [ 37.8062, - 122.4085 ], [ 37.8095, - 122.4235 ], [ 37.8110, - 122.4080 ], [ 37.7960, - 122.3890 ], [ 37.7775, - 122.3870 ], [ 37.7760, - 122.3950 ], [ 37.7930, - 122.3925 ], [ 37.7770, - 122.4140 ], [ 37.7660, - 122.4290 ], [ 37.7605, - 122.4345 ] ] },
 		],
 	},
+	// New Orleans: the olive-green cars of 1923 up St Charles Avenue, their red cousins along Canal Street, Rampart Street and the river.
+	neworleans: {
+		livery: 0x9c2a24,
+		kinds: [
+			{ name: 'perley', in: [ [ 29.9519, - 90.0702 ], [ 29.9497, - 90.0676 ], [ 29.9200, - 90.0700 ], [ 29.9150, - 90.1100 ], [ 29.9400, - 90.1450 ], [ 29.9560, - 90.1290 ], [ 29.9440, - 90.0830 ] ] },
+			{ name: 'canal', in: [ [ 29.9200, - 90.0300 ], [ 29.9200, - 90.1500 ], [ 30.0100, - 90.1500 ], [ 30.0100, - 90.0300 ] ] },
+		],
+	},
 };
 // Other cities' old colours: Chicago's green, Los Angeles's yellow, and so on.
 export const HERITAGE = [ 0x2f6b45, 0xe2a92c, 0x2c5b96, 0xa9282c, 0x3b928c, 0xc4632a, 0x7a2230 ];
 // What a kind runs at (m/s), and between which rails (m).
-export const RUN = { cable: { fast: 4.3, gauge: 1.067, slot: true, every: 260 }, pcc: { fast: 9, gauge: 1.435 }, bonde: { fast: 5, gauge: 1.1, every: 420 } };
+export const RUN = { cable: { fast: 4.3, gauge: 1.067, slot: true, every: 260 }, pcc: { fast: 9, gauge: 1.435 }, perley: { fast: 7, gauge: 1.588, hex: 0x4d5f41 }, canal: { fast: 7, gauge: 1.588, hex: 0xa52c25 }, bonde: { fast: 5, gauge: 1.1, every: 420 } };
 
 const DEGREE = 111195;
 /** What runs on this city's street rails: { livery, kindAt( e, n ) => a name of MAKE's or null }, or null for the usual. */
@@ -161,6 +169,32 @@ function pcc() {
 
 }
 
+// New Orleans' car of 1923: straight sides, a row of tall windows that open, a door at each end, a low arched roof with a pole on it.
+function perley() {
+
+	const BROWN = 0x6e2f22, parts = [ body( { width: 2.52, height: 3.4, floor: 0.46, belt: 1.42, sill: 2.5, length: 14.4, noseFront: 0.75, noseBack: 0.75, doors: [ 6.1, - 6.1 ], pane: 0.86, trim: 0xd9c79a, roof: 0x8d8f7c } ), ...bogie( 3.7, 1.588 ), ...bogie( - 3.7, 1.588 ) ];
+	for ( const s of [ - 1, 1 ] ) {
+
+		parts.push( box( 0.03, 0.07, 11, BROWN, s * 1.275, 1.36, 0 ), box( 0.03, 0.05, 11, 0xc9a24a, s * 1.275, 0.62, 0 ) );
+		for ( const z of [ 6.1, - 6.1 ] ) parts.push( box( 0.04, 2.0, 0.98, BROWN, s * 1.262, 0.5, z ), box( 0.05, 0.95, 0.34, GLASS, s * 1.266, 1.45, z - 0.23 ), box( 0.05, 0.95, 0.34, GLASS, s * 1.266, 1.45, z + 0.23 ) );
+
+	}
+
+	for ( const z of [ 7.2, - 7.2 ] ) {
+
+		const out = Math.sign( z );
+		parts.push( box( 0.9, 0.2, 0.06, 0xf4ecd2, 0, 2.62, z - out * 0.12 ), box( 1.6, 0.16, 0.2, DARK, 0, 0.34, z ) );
+		parts.push( coloured( new CylinderGeometry( 0.16, 0.16, 0.1, 12 ).rotateX( Math.PI / 2 ).translate( 0, 1.12, z + out * 0.02 ), STEEL ), coloured( new CylinderGeometry( 0.125, 0.125, 0.12, 12 ).rotateX( Math.PI / 2 ).translate( 0, 1.12, z + out * 0.04 ), 0xfff6da ) );
+
+	}
+
+	for ( const z of [ - 4, 0, 4 ] ) parts.push( box( 0.5, 0.14, 0.5, DARK, 0.4, 3.36, z ) );
+	parts.push( box( 0.6, 0.12, 1.6, DARK, 0, 3.38, - 1.4 ), coloured( new CylinderGeometry( 0.025, 0.035, 5, 5 ).rotateX( - 1.18 ).translate( 0, 4.35, - 3.7 ), DARK ) );
+	return { geometry: mergeGeometries( parts ), length: 14.4, width: 2.52, height: 3.5 };
+
+}
+
+
 // Santa Teresa's yellow tram: 8.6 m, open sides, a bench right across between each pair of posts, running boards, a pole to the wire.
 function bonde() {
 
@@ -220,7 +254,7 @@ function bonde() {
 
 }
 
-const MAKE = { cable: cablecar, pcc, bonde };
+const MAKE = { cable: cablecar, pcc, perley, canal: perley, bonde };
 const made = {};
 /** A kind's car, shaped the first time it's asked for. */
 export const streetcar = name => made[ name ] ??= MAKE[ name ]();

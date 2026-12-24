@@ -1,0 +1,87 @@
+// New York's ballparks, museums, squares and the rest of scripts/blender/new_york_more.py and new_york_sites.py, without a browser:
+// their files, where they stand, the ground they let open and the trees on their squares.
+import assert from 'node:assert/strict';
+import { existsSync, readFileSync, statSync } from 'node:fs';
+import test from 'node:test';
+import { ICON_PLACES, inPit, isleHeight, ownAxes, partOf, standOf } from '../src/drive-app/city/icon-places.js';
+import looks from '../src/drive-app/city/looks/new-york.js';
+import { ICONS } from '../src/drive-app/city/landmarks.js';
+import { TREES } from '../src/drive-app/city/street-records.js';
+import { buildTunnels, openingTest } from '../src/drive-app/city/tunnels.js';
+
+const IDS = [ 'yankee-stadium', 'citi-field', 'guggenheim', 'lincoln-center', 'grand-army-arch', 'saint-john', 'low-library', 'grants-tomb', 'natural-history', 'intrepid',
+	'vessel', 'the-shed', 'oculus', 'world-trade-memorial', 'brooklyn-arena', 'brooklyn-museum', 'red-lighthouse', 'little-island', 'tram-station', 'tram-station-uptown', 'carousel-house', 'flight-center', 'belvedere', 'state-pavilion', 'pavilion-towers', 'tennis-stadium' ];
+const M = 6371008.8 * Math.PI / 180, from = ( icon, [ lat, lon ] ) => [ ( lon - icon.lon ) * M * Math.cos( icon.lat * Math.PI / 180 ), ( lat - icon.lat ) * M ];
+const placeOf = id => ICON_PLACES.find( icon => icon.id === id );
+
+test( 'each has a model, no bigger than it may be, and nothing else built where it stands', () => {
+
+	for ( const id of IDS ) {
+
+		const icon = placeOf( id ), file = new URL( `../drive/public/cities/kit/icons/${ id }.glb`, import.meta.url );
+		assert.ok( icon, id );
+		assert.ok( ICONS.includes( id ), `${ id }: landmarks.js` );
+		assert.ok( existsSync( file ) && statSync( file ).size < 700e3, `${ id }: its file` );
+		// (A shape made by hand before it had a model.)
+		for ( const shape of looks.shapes ) { const [ e, n ] = from( icon, shape.at ); assert.ok( Math.hypot( e, n ) > 400 || ! partOf( icon, e, n ), `${ id }: a shape at ${ shape.at }` ); }
+
+	}
+
+} );
+
+test( 'a drive to see one starts beside it, not on it, nor in a pool', () => {
+
+	for ( const id of IDS ) {
+
+		const icon = placeOf( id );
+		if ( ! icon.stand ) continue;
+		const { at, heading } = standOf( icon, 0, 0 );
+		assert.ok( ! inPit( [ { ...icon, e: 0, n: 0 } ], ...at ), `${ id }: in a pit` );
+		assert.ok( ! partOf( icon, ...at ), `${ id }: on it` );
+		assert.ok( Number.isFinite( heading ) && Math.hypot( ...at ) < 420, `${ id }: ${ at }` );
+
+	}
+
+} );
+
+test( 'the memorial\'s two pools are open ground, where there are tunnels and where there are none', () => {
+
+	const icon = placeOf( 'world-trade-memorial' ), city = { landmarks: [ { id: icon.id, at: [ 40, - 25 ], heading: icon.heading, pits: icon.pits }, { id: 'x', at: [ 0, 0 ], heading: 0 } ], roads: [] };
+	const { openings } = buildTunnels( city, () => 5 );
+	assert.equal( openings.length, 2 );
+	const open = openingTest( openings ), a = icon.heading * Math.PI / 180, spot = ( x, z ) => [ 40 + x * Math.sin( a ) + z * Math.cos( a ), - 25 + x * Math.cos( a ) - z * Math.sin( a ) ];
+	for ( const [ x0, z0, x1, z1, deep ] of icon.pits ) {
+
+		assert.ok( open( ...spot( ( x0 + x1 ) / 2, ( z0 + z1 ) / 2 ) ), 'its middle is open' );
+		assert.ok( ! open( ...spot( x0 - 2, z0 - 2 ) ) && ! open( ...spot( x1 + 2, z1 + 2 ) ), 'and nothing past its edge' );
+		assert.ok( openings.some( o => Math.abs( o.top - 5 ) < 1e-6 && Math.abs( o.floor - ( 5 - deep ) ) < 1e-6 ) );
+
+	}
+
+} );
+
+test( 'its trees are of a kind there is, and keep off the pools', () => {
+
+	for ( const icon of ICON_PLACES ) for ( const [ kind, tall, x0, z0, x1, z1, step ] of icon.grove ?? [] ) {
+
+		assert.ok( TREES.includes( kind ) && tall > 3 && tall < 30 && step > 3, icon.id );
+		for ( let x = x0; x <= x1; x += step ) for ( let z = z0; z <= z1; z += step ) for ( const [ p0, q0, p1, q1 ] of icon.pits ?? [] ) assert.ok( x < p0 - 2 || x > p1 + 2 || z < q0 - 2 || z > q1 + 2, `${ icon.id }: a tree at ${ x },${ z }` );
+		assert.ok( ( Math.floor( ( x1 - x0 ) / step ) + 1 ) * ( Math.floor( ( z1 - z0 ) / step ) + 1 ) < 160, `${ icon.id }: too many` );
+
+	}
+
+	assert.deepEqual( ownAxes( { heading: 0 }, 3, 4 ).map( Math.round ), [ 4, 3 ] );
+
+} );
+
+test( 'Little Island stands out of the river the same in the game as in its model', () => {
+
+	const { isle, stand } = placeOf( 'little-island' ), source = readFileSync( new URL( './blender/new_york_sites.py', import.meta.url ), 'utf8' );
+	const numbers = line => ( line.match( /-?\d+(\.\d+)?/g ) ?? [] ).map( Number );
+	assert.deepEqual( numbers( source.match( /^ISLE = (.*)$/m )[ 1 ] ), isle.ring );
+	assert.deepEqual( numbers( source.match( /^ISLE_HIGH, ISLE_HILLS = (.*)$/m )[ 1 ] ), [ isle.high, ...isle.hills.flat() ] );
+	assert.ok( isleHeight( isle, 0, 0 ) >= isle.high && isleHeight( isle, - 22, - 70 ) > 15 );
+	assert.equal( isleHeight( isle, 80, 60 ), null );
+	assert.equal( isleHeight( isle, stand[ 0 ], stand[ 1 ] ), null );
+
+} );
