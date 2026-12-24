@@ -590,6 +590,8 @@ for ( const [ name, like, own ] of [
 	[ 'porto', 'med', { houses: 11.5, bank: 4.4, even: 60, clearance: 8, low: [ 'eixample', 'shuttered', 'eixample', 'eixample', 'shuttered' ], mid: [ 'eixample', 'eixample', 'shuttered', 'stucco_apartments', 'eixample' ], shop: [ 'eixample', 'eixample', 'shuttered' ], stone: [ 'eixample' ], fronts: [ 'eixample' ],
 		paint: { ...REGIONS.med.paint, eixample: [ '#e9dcc0', '#c9d3d6', '#8fa9bd', '#e0b45e', '#c9785a', '#d9e0d6', '#9fb39a', '#e9c9a0', '#b9554a', '#f0ebe0', '#a9bccb', '#d99a6a' ] } } ],
 	// Seville: white and ochre walls, iron grilles, the river between low walls.
+	// Granada: the Albaicín's low white houses up their hill, cream and ochre in the town below, shutters and iron balconies, tile roofs.
+	[ 'granada', 'iberia', { even: 60, typical: 9, low: [ 'shuttered', 'eixample', 'shuttered', 'shuttered', 'eixample' ], shop: [ 'eixample', 'shuttered' ], paint: { ...REGIONS.iberia.paint, eixample: [ '#f6f2ea', '#f1e8d8', '#f4efe6', '#ead3a6', '#f6f3ec', '#efe4cf', '#e6c793' ], shuttered: [ '#f7f4ee', '#f5f1ea', '#f8f5f0', '#f2eadc', '#f6f2ea', '#eed9b2' ] } } ],
 	[ 'seville', 'iberia', { bank: 5, even: 60, clearance: 8, typical: 12, low: [ 'eixample', 'shuttered', 'eixample', 'shuttered', 'eixample' ], shop: [ 'eixample', 'shuttered' ], paint: { ...REGIONS.iberia.paint, eixample: [ '#f4efe4', '#efe6d2', '#e9c987', '#f2ede2', '#e0b064', '#f4f0e8', '#d9a06a', '#efe2c4', '#e9d5a6' ], shuttered: [ '#f4f0e8', '#f1e9da', '#e6bf74', '#f4efe4', '#e9d3a2' ] } } ],
 	// Valencia: five and six floors with iron balconies in cream, ochre and rose, plain brick and white slabs round them.
 	[ 'valencia', 'iberia', { even: 60, clearance: 6, typical: 17, low: [ 'eixample', 'eixample', 'shuttered', 'eixample' ], mid: [ 'eixample', 'eixample', 'stucco_apartments', 'eixample', 'brick_red' ], shop: [ 'eixample', 'shuttered' ], paint: { ...REGIONS.iberia.paint, eixample: [ '#efe0be', '#e9cf9a', '#e6c0a0', '#f1e9d6', '#dfb98a', '#ead9b2', '#d9a987', '#f2ecdf' ], shuttered: [ '#f1e6cc', '#e6cc96', '#e3b796', '#efe9da' ], brick_red: [ '#b06a4c', '#a86048', '#bb7a58' ] } } ],
@@ -614,6 +616,9 @@ for ( const [ name, like, own ] of [
 	// Bologna, la rossa: brick and plaster in every red and orange there is under low tiled roofs, green and brown shutters; its canals run under the streets.
 	[ 'bologna', 'italy', { even: 60, typical: 16, low: [ 'roma', 'roma_grand', 'roma', 'brick_red', 'roma', 'stucco_apartments' ], mid: [ 'roma_grand', 'roma', 'roma_grand', 'brick_red' ], accents: [ '#5a4638', '#4f6048', '#6b5040', '#59694f', '#7a4f3a', '#48584a' ],
 		paint: { ...REGIONS.italy.paint, roma: [ '#cf7f52', '#c96a48', '#dc9a5e', '#e2b071', '#bf5a42', '#d98e63', '#e6c08a', '#c87650', '#d6a27a' ], roma_grand: [ '#cc7a52', '#d99463', '#c4644a', '#e0b27e', '#d5a27a', '#b9583f' ], stucco_apartments: [ '#dca873', '#cf8a62', '#e3c39a', '#c97a58' ], brick_red: [ '#a65b41', '#b0664a', '#9c5440' ] } } ],
+	// Siena: brick from top to bottom, tall and close together, plaster the colour of its own earth between, green shutters, low tile roofs.
+	[ 'siena', 'italy', { even: 60, typical: 15, low: [ 'brick_red', 'roma', 'brick_red', 'roma', 'roma_grand', 'brick_red' ], mid: [ 'roma_grand', 'brick_red', 'roma', 'brick_red' ], accents: [ '#4f6048', '#5a4638', '#59694f', '#4c5f50', '#6b5040' ],
+		paint: { ...REGIONS.italy.paint, roma: [ '#c99a6c', '#b98058', '#d3ae7e', '#c48a5e', '#d8b98c', '#b57a55', '#cfa577' ], roma_grand: [ '#c08a62', '#d0a678', '#b47c58', '#d6b488' ], stucco_apartments: [ '#d2a878', '#c08a62' ], brick_red: [ '#a4674a', '#ab6f50', '#98593f', '#b07a5a' ] } } ],
 	// Naples: tall tenements in Pompeii's red, ochre and faded pink, a balcony and shutters to every window, washing over dark lava streets.
 	[ 'naples', 'italy', { typical: 21, short: true, mid: [ 'roma_grand', 'roma', 'roma_grand', 'tower_white', 'roma_grand', 'stucco_apartments' ], low: [ 'roma', 'roma_grand', 'roma', 'roma', 'roma_grand' ], paint: { ...REGIONS.italy.paint, roma: [ '#c9694f', '#e0b26a', '#d98f6c', '#e9cf9a', '#b8553f', '#e6c9a0', '#dba58a', '#d9b98c', '#c98a58', '#ead9b8' ], roma_grand: [ '#d9785a', '#e6c07a', '#e3cba0', '#c4604a', '#dfae84', '#ead9bd', '#cf9a72', '#e2bfa8' ], stucco_apartments: [ '#e6c79a', '#d99a78', '#ead6b0', '#dcb48c' ], tower_white: [ '#efe3cc', '#e6cfae', '#ecdcc4', '#dcc0a4' ] } } ],
 	// Dresden: the Neumarkt's pastel baroque houses put up again, pale sandstone, and the plain slabs of the years between.
@@ -698,6 +703,7 @@ const CITIES = [
 	[ 'krakow', [ [ 50.06, 19.94, 7 ] ] ],
 	[ 'warsaw', [ [ 52.235, 21.01, 9 ] ] ],
 	[ 'porto', [ [ 41.147, - 8.615, 6 ] ] ],
+	[ 'granada', [ [ 37.177, - 3.595, 6 ] ] ],
 	[ 'seville', [ [ 37.385, - 5.99, 7 ] ] ],
 	[ 'valencia', [ [ 39.468, - 0.37, 7 ] ] ],
 	[ 'liverpool', [ [ 53.405, - 2.98, 7 ] ] ],
@@ -705,6 +711,7 @@ const CITIES = [
 	[ 'pisa', [ [ 43.717, 10.4, 4 ] ] ],
 	[ 'verona', [ [ 45.4405, 10.995, 5 ] ] ],
 	[ 'bologna', [ [ 44.494, 11.344, 5.5 ] ] ],
+	[ 'siena', [ [ 43.3185, 11.331, 4 ] ] ],
 	[ 'salzburg', [ [ 47.8, 13.045, 6 ] ] ],
 	[ 'lucerne', [ [ 47.052, 8.308, 5 ] ] ],
 	[ 'naples', [ [ 40.85, 14.26, 11 ] ] ],
@@ -957,7 +964,7 @@ export function pullIn( ring, by ) {
 }
 
 // Europe's own, whose cars and roofs aren't America's (models.js, traffic.js, rooftops.js).
-const EUROPE = /^(paris|france|london|britain|northsea|central|alps|nordic|east|med|rome|aegean|iberia|italy|milan|turkey|riviera|amsterdam|prague|budapest|vienna|berlin|florence|venice|cologne|munich|hamburg|brussels|copenhagen|stockholm|edinburgh|dublin|krakow|warsaw|porto|seville|pisa|verona|bologna|naples|dresden|tallinn|riga|frankfurt|helsinki|oslo|reykjavik|valencia|oxford|liverpool|salzburg|lucerne|flanders|dalmatia|cyclades|moscow|petersburg)$/;
+const EUROPE = /^(paris|france|london|britain|northsea|central|alps|nordic|east|med|rome|aegean|iberia|italy|milan|turkey|riviera|amsterdam|prague|budapest|vienna|berlin|florence|venice|cologne|munich|hamburg|brussels|copenhagen|stockholm|edinburgh|dublin|krakow|warsaw|porto|seville|pisa|verona|bologna|naples|dresden|tallinn|riga|siena|granada|frankfurt|helsinki|oslo|reykjavik|valencia|oxford|liverpool|salzburg|lucerne|flanders|dalmatia|cyclades|moscow|petersburg)$/;
 // Where nobody drives: no traffic, nothing parked, no meters or bollards.
 export const carless = region => !! REGIONS[ region ]?.carless;
 /** One of India's: the country's own look, or one of its cities'. */

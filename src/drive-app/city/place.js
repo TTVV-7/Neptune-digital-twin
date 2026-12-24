@@ -1993,7 +1993,7 @@ export async function buildPlace( { lat, lon, half: asked, name = 'Somewhere', d
 		}
 
 		if ( ! under.length ) return;
-		const y = under.sort( ( p, q ) => p - q )[ under.length >> ( out > 10 ? 2 : 1 ) ];
+		const y = under.sort( ( p, q ) => p - q )[ under.length >> ( out > 10 ? 2 : 1 ) ] + ( icon.flat[ 4 ] ?? 0 );
 		for ( const [ i, off ] of all ) { const k = Math.max( 0, Math.min( 1, ( off - out ) / 30 ) ); heights[ i ] = y + ( heights[ i ] - y ) * k * k * ( 3 - 2 * k ); }
 		if ( ! icon.hollow ) return;
 		const [ hx0, hz0, hx1, hz1, deep ] = icon.hollow;

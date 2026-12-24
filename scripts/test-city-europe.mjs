@@ -68,6 +68,8 @@ const CITIES = {
 	Windsor: [ 51.4838, - 0.6044, 'britain', [ 'windsor-round-tower', 'windsor-castle', 'windsor-lower-ward' ] ],
 	Lucerne: [ 47.0520, 8.3075, 'lucerne', [ 'chapel-bridge', 'spreuer-bridge', 'jesuit-church-lucerne', 'hofkirche-lucerne' ] ],
 	Bologna: [ 44.4940, 11.3440, 'bologna', [ 'due-torri', 'san-petronio', 'palazzo-accursio', 'palazzo-re-enzo', 'san-luca' ] ],
+	Granada: [ 37.1775, - 3.5915, 'granada', [ 'alcazaba', 'carlos-v', 'alhambra' ] ],
+	Siena: [ 43.3182, 11.3306, 'siena', [ 'torre-del-mangia', 'duomo-siena' ] ],
 	Ghent: [ 51.0545, 3.7235, 'flanders', [ 'gravensteen', 'belfort-ghent', 'st-nicholas-ghent', 'st-bavo' ] ],
 	Riga: [ 56.9490, 24.1080, 'riga', [ 'blackheads', 'freedom-monument', 'nativity-riga', 'st-peters-riga', 'riga-dom' ] ],
 	Tallinn: [ 59.4375, 24.7450, 'tallinn', [ 'nevsky-tallinn', 'raekoda', 'oleviste', 'viru-gate', 'kiek-in-de-kok' ] ],

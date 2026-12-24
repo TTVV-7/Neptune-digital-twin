@@ -231,9 +231,10 @@ def duomo():
     gold, mosaic, robe = mat("sd_gold", 0xDDAE3C, 0.45, 0.45), mat("sd_mosaic", 0xE0B647, 0.55, 0.3), mat("sd_robe", 0x3D5F96, 0.8)
     crimson, wood, bronze = mat("sd_crimson", 0x9A4552, 0.8), mat("sd_wood", 0x6A3D25, 0.8), mat("sd_bronze", 0x4B5B4E, 0.6, 0.35)
     lead, tile = mat("sd_lead", 0x7D8389, 0.65, 0.2), mat("sd_tile", 0xA17556, 0.94)
-    low = -4.0
+    low = -5.6
+    whole = k.mark()
 
-    def striped(F, s0, s1, y0, y1, every=1.15, thin=0.32, d=0.0, step=3.4):
+    def striped(F, s0, s1, y0, y1, every=1.45, thin=0.3, d=0.0, step=3.4):
         """White marble with thin courses of dark green."""
         wall(k, white, F, s0, s1, y0, y1, d, step)
         y = math.ceil(y0 / every) * every
@@ -241,6 +242,12 @@ def duomo():
         while y + thin < y1:
             k.grid(green, [[F(mix(s0, s1, i / n), q, d + 0.035) for i in range(n + 1)] for q in (y, y + thin)], angle=20)
             y += every
+
+    def saint(F, s, y, h, m, d, lean=0.0):
+        """Someone in the mosaic: a robe, a face, a halo."""
+        k.poly(cream, *disc(F, h * 0.2, d, s + lean, y + h * 0.84, 10))
+        k.poly(m, *[F(s + a * h, y + b * h, d + 0.03) for a, b in ((-0.34, 0), (0.34, 0), (0.3, 0.26), (0.2 + lean / h, 0.62), (0.08 + lean / h, 0.74), (-0.08 + lean / h, 0.74), (-0.2 + lean / h, 0.62), (-0.3, 0.26))])
+        k.poly(pink, *disc(F, h * 0.11, d + 0.06, s + lean, y + h * 0.83, 8))
 
     def bifora(F, s, y0, y1, half, d=0.0):
         k.poly(cream, *ogive(F, s, y0 - 0.2, y1 + 0.5, half + 0.35, d + 0.07))
@@ -263,7 +270,7 @@ def duomo():
     # ---- the steps all round, the west front's wall.
     for i in range(6):
         k.box(cream, (24 - 1.1 * i, 0.3, 40 - 2.2 * i), (46, -1.8 + 0.3 * i, 0))
-    k.box(cream, (30, 1.8, 40), (40, low, 0))
+    k.box(cream, (24, 3.8, 40), (46, low, 0))
     F = facing(48, 0, 1, 0)
     wall(k, white, F, -14, 14, low, 22, 0, 3.4)
     for s, half, door in ((-8.6, 2.55, wood), (0, 2.75, bronze), (8.6, 2.55, wood)):
@@ -331,8 +338,8 @@ def duomo():
     k.box(white, (11.8, 0.5, 0.9), (0, 36.2, 0.2), F)
     # the gold gable, its picture, the angel on top, a pinnacle each side.
     gable(F, 0, 5.7, 36.7, 45.6, white, mosaic, 0.35, 8)
-    for s, yy, r, m in ((-0.8, 39.6, 0.75, white), (0.9, 39.6, 0.8, robe), (-0.8, 40.8, 0.38, cream), (0.9, 41.0, 0.38, cream), (-2.6, 38.0, 0.55, crimson), (2.6, 38.0, 0.55, crimson), (-1.2, 38.0, 0.5, robe), (1.3, 38.0, 0.5, bronze)):
-        k.poly(m, *disc(F, r, 0.46, s, yy, 9))
+    for s, yy, h, m, lean in ((-0.95, 38.6, 2.5, white, 0.12), (0.95, 38.6, 2.7, robe, -0.12), (-2.7, 37.5, 1.5, crimson, 0.2), (2.7, 37.5, 1.5, crimson, -0.2), (-1.45, 37.3, 1.25, bronze, 0.1), (1.45, 37.3, 1.25, robe, -0.1), (0, 37.3, 1.1, cream, 0), (-3.7, 37.3, 1.0, robe, 0.1), (3.7, 37.3, 1.0, bronze, -0.1)):
+        saint(F, s, yy, h, m, 0.43, lean)
     x, _, z = F(0, 0, 0)
     statue(k, white, (x, 45.7, z), 2.4, None, wings=True, triangles=460)
     for e in (-1, 1):
@@ -354,8 +361,8 @@ def duomo():
             k.poly(white, A(q + 0.55, 26.2, 0.3), A(q + 0.4, 26.2, 0.3), A(q + 0.3, 26.75, 0.3), A(q, 27.0, 0.3), A(q, 27.6, 0.3), A(q + 0.55, 27.6, 0.3))
         k.box(white, (4.8, 0.45, 1.4), (0, 27.6, -0.2), A)
         gable(A, 0, 2.35, 28.0, 32.6, white, mosaic, 0.2, 4)
-        for s, yy, r, m in ((-0.5, 29.2, 0.4, robe), (0.45, 29.2, 0.4, crimson)):
-            k.poly(m, *disc(A, r, 0.31, s, yy, 8))
+        for s, m in ((-0.62, robe), (0.05, white), (0.66, crimson)):
+            saint(A, s, 28.7, 1.5 if m is white else 1.2, m, 0.28)
         crocket(k, white, *A(0, 32.6, -0.1), 0.24, 2.4, 1)
         # the corner towers: a pier with an open stage and a cluster of pinnacles.
         T = lambda s, y, d, e=e: F(e * 13.2 + s, y, d - 0.6)  # noqa: E731
@@ -395,8 +402,8 @@ def duomo():
             bifora(S, s, 6.6, 13.6, 1.25)
             bifora(C, s, 21.8, 27.6, 1.15)
             k.box(white, (1.1, 17.4 - low, 0.7), (s + 3.6, low, 0.2), S)
-            for y in range(1, 17):
-                k.box(green, (1.12, 0.3, 0.72), (s + 3.6, 1.15 * y, 0.2), S)
+            for y in range(1, 12):
+                k.box(green, (1.12, 0.3, 0.72), (s + 3.6, 1.45 * y, 0.2), S)
             crocket(k, white, *S(s + 3.6, 17.8, 0.1), 0.42, 3.6, 2)
         T0 = [(-20, 8, e * 6.0, e * 27.0)]
         for x0, x1, za, zb in T0:
@@ -478,6 +485,8 @@ def duomo():
     k.pipe(gold, [(cx, 76.6, cz), (cx, 80.0, cz)], 0.08, 4)
     k.pipe(gold, [(cx, 79.0, cz - 0.6), (cx, 79.0, cz + 0.6)], 0.07, 4)
     k.ball(gold, 0.35, (cx, 77.0, cz), segs=8, rings=5)
+    # it all stands 1.7 m over the square, up its steps.
+    k.bent(whole, lambda x, y, z: (x, y + 1.75, z))
     return k.node("duomo-siena", 6.0, 0.5, 12)
 
 

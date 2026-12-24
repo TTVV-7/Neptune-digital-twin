@@ -26,7 +26,7 @@ import { AMERICAN_PLACES } from './icon-places-america.js';
 // for an island the open map has only as a pier (isleHeight below; scripts/blender/ has the same sum).
 // ride: [ kind, seed ] of a fairground ride (fair.js) turning in the middle of it.
 // grove: [ kind, how tall (m), x0, z0, x1, z1, how far apart (m) ] of trees in rows on its square (only where the city lists its street trees).
-// flat: the ground in its `yard`, or its `clear`, is made level (a number: and that many metres round it); or in a box of its own (as `clear` is), where a pond or a garden is to stay as it is.
+// flat: the ground in its `yard`, or its `clear`, is made level (a number: and that many metres round it); or in a box of its own (as `clear` is), where a pond or a garden is to stay as it is. (A fifth number: so much higher or lower than the middle of it, for a terrace cut into a hill.)
 // hollow: [ x0, z0, x1, z1, how deep ], ground that falls away beside it, below its own level (a ravine full of trees is a slope on the height map).
 // open: no trees within this many metres of the line between that spot and it.
 // Add one here and its builder in icons.js, or its model's file to landmarks.js's ICONS.
@@ -423,9 +423,16 @@ export const ICON_PLACES = [
 	{ id: 'riga-dom', lat: 56.949095, lon: 24.104774, far: 800, reach: 36, heading: 101.3, size: [ 90, 46 ], clear: [ - 40, - 24, 50, 23 ], flat: true, stand: [ 60, - 70, 0, - 6 ], open: 30 },
 	// Ghent: the castle of the counts by its moat, the Belfry over the cloth hall, St Nicholas' and St Bavo's.
 	{ id: 'gravensteen', lat: 51.057196, lon: 3.72066, far: 460, reach: 36, heading: 30, size: [ 86, 92 ], clear: [ - 44, - 31, 32, 58 ], flat: true, stand: [ - 64, - 4, - 20, 0 ], open: 40 },
-	{ id: 'belfort-ghent', lat: 51.053661, lon: 3.724791, far: 900, reach: 24, heading: 128.4, size: [ 32, 48 ], clear: [ - 9, - 37, 21, 11 ], flat: true, stand: [ 116, - 22, 8, - 6 ], open: 30 },
-	{ id: 'st-nicholas-ghent', lat: 51.053966, lon: 3.722902, far: 800, reach: 40, heading: 278.7, size: [ 96, 40 ], clear: [ - 52, - 20, 44, 20 ], flat: true, stand: [ 150, - 70, 20, 0 ], open: 30 },
-	{ id: 'st-bavo', lat: 51.052986, lon: 3.727186, far: 900, reach: 46, heading: 280.1, size: [ 124, 54 ], clear: [ - 62, - 27, 62, 27 ], flat: true, stand: [ 158, 6, 50, 0 ], open: 30 },
+	{ id: 'belfort-ghent', lat: 51.053661, lon: 3.724791, far: 900, reach: 24, heading: 128.4, size: [ 32, 48 ], clear: [ - 9, - 37, 21, 11 ], flat: true, also: [ [ 66, - 43, 95, - 9 ], [ 36, - 14, 43, - 3 ] ], stand: [ 116, - 22, 8, - 6 ], open: 30 },
+	{ id: 'st-nicholas-ghent', lat: 51.053966, lon: 3.722902, far: 800, reach: 40, heading: 278.7, size: [ 96, 40 ], clear: [ - 52, - 20, 44, 20 ], flat: true, stand: [ 160, - 37, 20, - 4 ], open: 30 },
+	{ id: 'st-bavo', lat: 51.052986, lon: 3.727186, far: 900, reach: 46, heading: 280.1, size: [ 124, 54 ], clear: [ - 62, - 27, 62, 27 ], flat: true, stand: [ 146, 24, 50, 0 ], open: 30 },
+	// Siena: the Torre del Mangia and the town hall it stands on, the striped cathedral up its steps.
+	{ id: 'torre-del-mangia', lat: 43.31829, lon: 11.332197, far: 900, reach: 30, heading: 309.2, size: [ 94, 66 ], clear: [ - 82, - 58, 12, 7 ], flat: [ - 8, - 55, 13, 6 ], stand: [ 92, - 28, 6, - 14 ], open: 30 },
+	{ id: 'duomo-siena', lat: 43.317801, lon: 11.329006, far: 900, reach: 40, heading: 217, size: [ 104, 56 ], clear: [ - 46, - 29, 50, 17 ], also: [ [ 44, - 32, 64, 22 ] ], flat: [ - 46, - 46, 88, 18 ], stand: [ 71, - 41, 45, 0 ], open: 30 },
+	// Granada: the Alcazaba on its spur, Charles V's palace with the round court (its west door is open), the palaces of the Alhambra over the Darro, seen from the church square across the valley.
+	{ id: 'alcazaba', lat: 37.177076, lon: - 3.59176, far: 900, reach: 60, heading: 0, size: [ 108, 132 ], clear: [ - 30, - 70, 45, 52 ], also: [ [ 42, 46, 56, 63 ] ], summit: 6, stand: [ - 6, 118, 10, 44 ], open: 30 },
+	{ id: 'carlos-v', lat: 37.17676, lon: - 3.589938, far: 500, reach: 50, heading: 280.7, size: [ 70, 72 ], clear: [ - 33, - 33, 33, 42 ], also: [ [ - 87, - 40, - 49, - 13 ] ], flat: [ - 33, - 33, 44, 40, - 5.5 ], summit: 0.1, stand: [ 82, 20, 30, 0 ], open: 30 },
+	{ id: 'alhambra', lat: 37.177175, lon: - 3.589682, far: 900, reach: 60, heading: 0, size: [ 96, 260 ], clear: [ - 36, - 90, 55, 62 ], also: [ [ 5, 76, 38, 126 ] ], flat: [ - 9, - 12, 9, 40 ], hollow: [ - 23, - 18, 23, 62, 0 ], summit: 0.1, stand: [ 437, - 266, 52, 0 ], open: 40 },
 	{ id: 'chain-bridge', lat: 47.498976, lon: 19.043668, far: 220, reach: 30, heading: 74.1, size: [ 372, 28 ], clear: [ - 186, - 13, 186, 13 ], stand: [ - 206, 2, 0, 2 ], deck: [ 180, 12.4, 14, 11.8, 9.9 ] },
 	{ id: 'liberty-bridge', lat: 47.485721, lon: 19.054901, far: 200, reach: 30, heading: 52.8, size: [ 306, 42 ], clear: [ - 154, - 20, 154, 20 ], stand: [ 186, - 4, 0, - 4 ], deck: [ 150, 14, 15, 11.6, 11.3 ] },
 	{ id: 'elisabeth-bridge', lat: 47.490889, lon: 19.049176, far: 200, reach: 30, heading: 62.8, size: [ 384, 36 ], clear: [ - 146, - 14, 146, 14 ], stand: [ 192, - 4, 0, - 4 ], deck: [ 144, 14.6, 15, 12, 13 ] },
