@@ -641,7 +641,7 @@ for ( const [ name, like, own ] of [
 	// Avignon: pale golden limestone and lime plaster, faded shutters, low roofs of old round tiles; walls all round on arched corbels.
 	[ 'avignon', 'carcassonne', { ramparts: { high: 7.5, stone: 0xc9b78f, corbels: true }, even: 40, lows: 0.4, typical: 12.5, houses: 9.5, low: [ 'shuttered', 'stucco_apartments', 'shuttered', 'roma', 'shuttered' ], mid: [ 'stucco_apartments', 'shuttered', 'haussmann' ], shop: [ 'shuttered', 'stucco_apartments' ] } ],
 	// Valletta: streets of honey limestone four floors high, painted wooden balconies closed in with glass, flat roofs, bastions down to the water. Half its blocks are empty on the map (city-infill.js).
-	[ 'valletta', 'aegean', { ramparts: { high: 9, stone: 0xcdb486, quoin: 0xd9c59c }, infill: { front: [ 6.5, 13 ], deep: 11 }, even: 40, bank: 3, typical: 16, houses: 14.5, fronts: [ 'gallarija' ], also: [ 'roma_trim' ],
+	[ 'valletta', 'aegean', { ramparts: { high: 9, stone: 0xcdb486, quoin: 0xd9c59c, plain: true }, infill: { front: [ 6.5, 13 ], deep: 11 }, even: 40, bank: 3, typical: 16, houses: 14.5, fronts: [ 'gallarija' ], also: [ 'roma_trim' ],
 		low: [ 'gallarija', 'gallarija', 'gallarija', 'gallarija', 'roma_grand' ], mid: [ 'gallarija', 'gallarija', 'roma_grand' ], shop: [ 'gallarija' ], house: [ 'gallarija' ], brick: [ 'gallarija' ], stone: [ 'gallarija' ], sheds: [ 'gallarija' ], works: [ 'gallarija' ],
 		accents: [ '#1f6b48', '#8a1f24', '#4a83ad', '#1d3f33', '#7a5c4a', '#2a3442', '#2f7d5a', '#93505a' ], roof: {},
 		paint: { '*': [ '#e3cb97', '#dcc18a', '#e9d5a8', '#d6b880', '#e6d2a6', '#dfc592' ], gallarija: [ '#e3cb97', '#dcc18a', '#ead7ac', '#d3b67e', '#e6d2a6', '#dfc592', '#e0c78f' ], roma_grand: [ '#e0c891', '#e9d5a8' ] } } ],

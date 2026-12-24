@@ -4,7 +4,8 @@
 // (landmarks.js: they can be bumped into). A landmark that brings its own (icon-places.js's `walls`: so many metres
 // round it) keeps the map's away, and none is drawn on the ground a landmark clears for itself.
 //   regions.js's `ramparts`: { high: m, stone: colour, corbels: true for a parapet standing out over a row of them,
-//   roof: the colour of the tiles over the walk, where it's a covered one, with slits to look out of and no teeth }
+//   roof: the colour of the tiles over the walk, where it's a covered one, with slits to look out of and no teeth,
+//   plain: true for the thick parapet of a bastion made for guns, with no teeth either }
 //
 // Plain JS, positions in metres (east, north), so it's tested in node (scripts/test-city-walls.mjs).
 
@@ -288,6 +289,16 @@ export function wallWorks( wall, solid, at, look = {} ) {
 		}
 
 		block( 0, long, look.corbels ? - 0.5 : - 0.02, 0.85, false );
+		if ( look.plain ) {
+
+			// (A round moulding under it, all the way along.)
+			const m = 0.26, at = ( s, o, h ) => V( P( s, o ), Y( s ) + h );
+			solid.quad( at( 0, 0, - 0.75 ), at( long, 0, - 0.75 ), at( long, m, - 0.5 ), at( 0, m, - 0.5 ), [ - nx * 0.7, - 0.7, ny * 0.7 ], hex, 0.92 );
+			solid.quad( at( 0, m, - 0.5 ), at( long, m, - 0.5 ), at( long, 0.06, - 0.22 ), at( 0, 0.06, - 0.22 ), [ - nx * 0.7, 0.7, ny * 0.7 ], hex, 1.06 );
+			continue;
+
+		}
+
 		const teeth = Math.max( 1, Math.round( long / 2.2 ) ), pitch = long / teeth;
 		for ( let k = 0; k < teeth; k ++ ) block( pitch * ( k + 0.2 ), pitch * ( k + 0.8 ), 0.85, 1.75, true );
 		if ( ! look.corbels ) continue;
