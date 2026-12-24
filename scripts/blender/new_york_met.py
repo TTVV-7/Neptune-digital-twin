@@ -614,7 +614,7 @@ def dendur_hall():
         k.poly(slab, *[(x, y(q), z) for x, q in ((PX0, v - PLAT / n), (STEPS, v - PLAT / n), (STEPS, v), (PX0, v))])
         ground(slab, PX0, z - 0.5, STEPS, z, v)
     for x in (PX0, STEPS):
-        k.box(edge, (0.5, PLAT + DEEP + 0.12, 3.2), (x, y(-DEEP), SOUTH - 3.45))
+        k.box(edge, (0.5, PLAT + DEEP + 0.12, 5.1), (x, y(-DEEP), SOUTH - 2.5))
     # The water: a stone lip that slopes down to it, the bottom, a slope up to the platform before the gate.
     run(k, edge, [(STEPS + 0.25, SOUTH), (POOL, SOUTH), (POOL, PZ0), (PX1, PZ0)], [(0.0, 0.0), (0.12, 0.05), (0.4, 0.05), (0.46, 0.0), (1.2, -DEEP)])
     ground(bottom, STEPS, PZ1, POOL, SOUTH, -DEEP)
@@ -649,6 +649,7 @@ def dendur_hall():
     for x in (OUT0 - 0.15, OUT1 + 0.15):
         k.box(bronze, (0.3, 5.3, 3.2), (x, y(0), TZ0 + 1.1))
     k.box(bronze, (OUT1 - OUT0 + 0.6, 0.36, 3.2), ((OUT0 + OUT1) / 2, y(5.0), TZ0 + 1.1))
+    k.box(pave, (TX1 - TX0, 3.9, 0.3), ((TX0 + TX1) / 2, y(-3.92), TZ0 - 0.1))
     k.box(pave, (9.0, 1.6, 7.0), ((OUT0 + OUT1) / 2, y(-1.6), TZ0 - 3.5))
 
     # ================================================================ The gate, wide enough these days for a car.

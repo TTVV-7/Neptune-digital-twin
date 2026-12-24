@@ -19,6 +19,7 @@ import './table-kit.js';
 import './tree-kit.js';
 import './yuletide-kit.js';
 import './court-kit.js';
+import './museum-kit.js';
 import { cables } from './wires.js';
 import './london-kit.js';
 import './rome-kit.js';
@@ -153,7 +154,8 @@ export function* kerbParts( city, at, { footprints = [], net, built, roadsNear, 
 			}
 
 			// (A shed stands by its kerb's height, its legs by the wall going further down.)
-			const [ x, y ] = thing.hit && ! thing.tilt ? thing.hit : [ e, n ];
+			// (`base`: indoors, on a floor so high over the ground there.)
+			const [ x, y ] = thing.base ?? ( thing.hit && ! thing.tilt ? thing.hit : [ e, n ] );
 			matrix = m.compose( v.set( - e, floor( x, y ) + high, n ), q, s.set( wide, 1, deep ) ).clone();
 
 		}
@@ -176,7 +178,7 @@ export function* kerbParts( city, at, { footprints = [], net, built, roadsNear, 
 
 			const [ x = e, y = n, , half = 0 ] = thing.hit ?? [];
 			smash.add( {
-				e: x, n: y, y: matrix.elements[ 13 ], name: sort in SPARE ? SPARE[ sort ] : `ny-${ sort }`, long: half, heading: half ? heading + Math.PI / 2 : 0,
+				e: x, n: y, y: matrix.elements[ 13 ], name: sort in SPARE ? SPARE[ sort ] : `ny-${ sort }`, long: half, heading: half ? heading + Math.PI / 2 : 0, indoors: !! thing.base,
 				hide: gone => { down[ i ] = gone ? 1 : 0; show( i ); },
 				make: () => ( { geometry: shapes.get( kind ), material: kerbPaint(), hex: colour.setRGB( tint, tint, tint ).getHex(), matrix } ),
 				...! sampled && { sample: { geometry: shapes.get( kind ), material: kerbPaint() } },

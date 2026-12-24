@@ -91,6 +91,7 @@ export const DRIVE_IN = [
 	{ title: /^(?:World Trade Center (?:station|Transportation Hub)|Westfield World Trade Center)/, lat: 40.71153, lon: - 74.01143, door: [ 40.71192, - 74.012112 ] },
 	{ title: /^American Museum of Natural History$/, lat: 40.78121, lon: - 73.97408, door: [ 40.780759, - 73.972646 ] },
 	{ title: /^Madison Square Garden$/, lat: 40.75052, lon: - 73.99347, door: [ 40.750859, - 73.994459 ] },
+	{ title: /^(?:The )?Metropolitan Museum of Art$/, lat: 40.7791, lon: - 73.96266, door: [ 40.778966, - 73.962283 ] },
 ];
 export const driveIn = ( { title, lat, lon } ) => DRIVE_IN.find( hall => hall.title.test( title ) && Math.abs( lat - hall.lat ) < 0.003 && Math.abs( lon - hall.lon ) < 0.004 ) ?? null;
 

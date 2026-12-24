@@ -443,12 +443,15 @@ def the_met():
     mids, half, spring, top = (-14.2, 0, 14.2), 4.4, 15.4, 23.0
     edges = (-21.3, -7.1, 7.1, 21.3)
     for i, m in enumerate(mids):
-        k.arch(stone, F, edges[i], edges[i + 1], sill, top, m, half, spring, sill, 1.7, 14, (0.7, 0.35), dark)
+        # (The middle one's open under its window: one drives in there, to new_york_met.py's great hall.)
+        k.arch(stone, F, edges[i], edges[i + 1], sill, top, m, half, spring, sill, 1.7, 14, (0.7, 0.35), dark if m else None)
+        if not m:
+            k.poly(dark, *[F(x, y, -1.7) for x, y in [(-half, sill + 5.4)] + [(-half * math.cos(math.pi * j / 14), spring + half * math.sin(math.pi * j / 14)) for j in range(15)] + [(half, sill + 5.4)]])
         k.box(trim, (1.1, 1.7, 0.9), (m, spring + half - 0.3, 0.3), F, 1.15)
         G = Frame((-0.6, 0, 0), (0, 1), (1, 0))
         # Its bronze doors, the window over them, its bars.
         k.box(trim, (half * 2, 0.8, 0.5), (m, sill + 5.4, 0.1), G)
-        for e in (-1, 0, 1):
+        for e in (-1, 0, 1) if m else ():
             k.box(door, (2.1, 4.6, 0.2), (m + e * 2.7, sill, 0.05), G)
             for q in (-0.5, 0.5):
                 k.box(dark, (0.8, 3.2, 0.06), (m + e * 2.7 + q, sill + 0.9, 0.14), G)

@@ -62,6 +62,9 @@ export const ICON_PLACES = [
 	{ id: 'parachute-jump', lat: 40.572978, lon: - 73.984396, far: 170, reach: 12, heading: 7, size: [ 28, 28 ], clear: [ - 6, - 6, 6, 6 ] },
 	// New York (models: scripts/blender/new-york.py).
 	{ id: 'the-met', lat: 40.779104, lon: - 73.962662, far: 170, reach: 60, heading: 118.9, size: [ 30, 305 ], clear: [ 0, 0, 0, 0 ], yard: [ - 1, - 153, 23, 153 ], stand: [ 36, - 62, 0, 6 ], flat: true },
+	// (Its halls to drive through: in by the front steps, out by the temple's glass, onto a lawn as high as their floor.)
+	{ id: 'met-hall', lat: 40.779104, lon: - 73.962662, far: 170, reach: 60, heading: 118.9, size: [ 30, 305 ], clear: [ 0, 0, 0, 0 ], bare: [ [ - 56, - 32, 1, 32 ], [ - 19, 30, - 4, 65 ], [ 0, - 24, 26, 24 ] ], stand: [ 36, - 62, 0, 6 ] },
+	{ id: 'dendur-hall', lat: 40.779104, lon: - 73.962662, far: 170, reach: 110, heading: 118.9, size: [ 30, 305 ], clear: [ 0, 0, 0, 0 ], bare: [ [ - 21, - 102, - 2, - 27 ], [ - 36, - 120, - 2, - 101 ], [ - 99, - 150, - 35, - 100 ], [ - 52, - 176, - 28, - 146 ] ], stand: [ 36, - 62, 0, 6 ], flat: [ - 92, - 160, - 46, - 157, 3.9 ] },
 	{ id: 'glass-cube', lat: 40.763842, lon: - 73.972965, far: 90, reach: 12, heading: 29.3, size: [ 16, 16 ], floods: [ [ 0, 0, 0.42 ] ], clear: [ - 6, - 6, 6, 6 ], yard: [ - 24, - 14, 24, 14 ], flat: true, pits: [ [ - 3.6, - 3.6, 3.6, 3.6, 6 ] ], stand: [ 40, - 27, 0, 0 ], open: 12 },
 	{ id: 'harlem-theater', lat: 40.809895, lon: - 73.950136, far: 80, reach: 12, heading: 211.6, size: [ 10, 16 ], clear: [ 0, 0, 0, 0 ], bare: [ - 2, - 8, 8, 8 ], stand: [ 14, - 42, 0, 0 ], open: 12 },
 	{ id: 'plaza-hotel', lat: 40.76446, lon: - 73.974415, far: 260, reach: 48, heading: 28.5, size: [ 66, 90 ], clear: [ 0, 0, 0, 0 ], bare: [ - 35, - 46, 35, 46 ], stand: [ 39, 104, 0, 28 ], open: 10 },
@@ -1451,11 +1454,13 @@ export function isleHeight( { ring, high, hills = [] }, x, z ) {
 
 }
 
+const LOWEST = 0.8; // m over the water: build.js's SHORE
+
 // The ground in a landmark's `flat` box ( [ x0, z0, x1, z1, so much higher or lower ] ), brought to the height of its middle (or to its own `level`),
 // and eased back to the lie of the land over 30 m; `out`: that many metres round it too, at the height of their lower parts.
 export function evenGround( icon, { heights, columns, rows, spacing, west, north }, isSea, out = 10 ) {
 
-	const a = icon.heading * Math.PI / 180, [ x0, z0, x1, z1 ] = Array.isArray( icon.flat ) ? icon.flat : Array.isArray( icon.yard ) ? icon.yard : icon.yard ? [ - icon.yard, - icon.yard, icon.yard, icon.yard ] : icon.clear, wide = Math.hypot( x1 - x0, z1 - z0 ) + 50 + out, under = [];
+	const a = icon.heading * Math.PI / 180, [ x0, z0, x1, z1 ] = Array.isArray( icon.flat ) ? icon.flat : Array.isArray( icon.yard ) ? icon.yard : icon.yard ? [ - icon.yard, - icon.yard, icon.yard, icon.yard ] : icon.clear, wide = Math.max( Math.hypot( x1 - x0, z1 - z0 ) + 50, Math.hypot( Math.max( - x0, x1 ), Math.max( - z0, z1 ) ) + 40 ) + out, under = [];
 	const c0 = Math.max( 0, Math.floor( ( icon.e - wide - west ) / spacing ) ), c1 = Math.min( columns - 1, Math.ceil( ( icon.e + wide - west ) / spacing ) );
 	const r0 = Math.max( 0, Math.floor( ( north - icon.n - wide ) / spacing ) ), r1 = Math.min( rows - 1, Math.ceil( ( north - icon.n + wide ) / spacing ) );
 	const all = [];
@@ -1470,9 +1475,12 @@ export function evenGround( icon, { heights, columns, rows, spacing, west, north
 
 	}
 
+	// (A box so small that no point of the grid's in it: those close by.)
+	if ( ! under.length ) for ( const [ i, off ] of all ) if ( off < out ) under.push( heights[ i ] );
 	if ( ! under.length ) return null;
-	const y = icon.level ?? under.sort( ( p, q ) => p - q )[ under.length >> ( out > 10 ? 2 : 1 ) ] + ( icon.flat[ 4 ] ?? 0 );
-	for ( const [ i, off ] of all ) { const k = Math.max( 0, Math.min( 1, ( off - out ) / 30 ) ); heights[ i ] = y + ( heights[ i ] - y ) * k * k * ( 3 - 2 * k ); }
+	// (Never lower than the streets and the models stand where it's all by the water, or beside a pond the ground's lowered to: build.js.)
+	const y = icon.level ?? Math.max( LOWEST, under.sort( ( p, q ) => p - q )[ under.length >> ( out > 10 ? 2 : 1 ) ] ) + ( icon.flat[ 4 ] ?? 0 );
+	for ( const [ i, off ] of all ) { const k = Math.max( 0, Math.min( 1, ( off - out ) / 30 ) ); heights[ i ] = y + ( Math.max( heights[ i ], 0.4 ) - y ) * k * k * ( 3 - 2 * k ); }
 	return y;
 
 }

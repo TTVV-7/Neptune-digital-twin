@@ -45,6 +45,7 @@ export const CITY_HITS = new Set( [
 	'Fruit barrow', 'Tea stall', 'Paan shop', 'Parked motorcycles', 'Kerb blocks', 'Barrier', 'Water pots',
 	'Coconut cart', 'Taco stand', 'Shoeshine chair', 'Flower stall', 'Bike stand',
 	'Telephone box', 'Telephone boxes', 'Underground entrance', 'Crossing post', 'Bollards', 'Signpost', 'Street map', 'Hire bikes',
+	'Information desk', 'Urn of flowers', 'Velvet rope', 'Priceless vase', 'Suit of armor', 'Blue hippo', "Painter's easel",
 	'Basket', 'Courtside seats', "Scorers' table", 'Rack of balls', 'Basketball', 'Popcorn cart',
 ] );
 const HIT = /^(?:(\d{1,3}) × )?(.+?)(?: ★{1,3})?$/;
