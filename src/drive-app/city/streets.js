@@ -1,5 +1,6 @@
 import { BufferAttribute, BufferGeometry, CanvasTexture, Mesh, MeshLambertMaterial, RepeatWrapping, SRGBColorSpace } from 'three';
 import { LAID, laidUniforms } from './laid-streets.js';
+import { NEWEST } from '../fetch-again.js';
 
 // Painted crossings: white stripes across a street wherever OpenStreetMap maps a pedestrian crossing
 // on it (scripts/make-crossings.py, <city>.crossings.json), as wide as the street, at its lift (as
@@ -12,7 +13,7 @@ export async function loadCrossings( cityFile ) {
 
 	try {
 
-		const res = await fetch( cityFile.replace( /\.json$/, '.crossings.json' ) );
+		const res = await fetch( cityFile.replace( /\.json$/, '.crossings.json' ), NEWEST );
 		return res.ok ? await res.json() : [];
 
 	} catch {
@@ -178,7 +179,7 @@ export async function loadWalks( cityFile ) {
 
 	try {
 
-		const res = await fetch( cityFile.replace( /\.json$/, '.walks.bin' ) );
+		const res = await fetch( cityFile.replace( /\.json$/, '.walks.bin' ), NEWEST );
 		return res.ok ? new Int32Array( await res.arrayBuffer() ) : null;
 
 	} catch {

@@ -15,6 +15,8 @@
 //   typical           height (m) where the map has none, for a building that isn't a house; broad: how many times that for one over 260 m2 on the ground
 //   fronts            the styles whose street fronts are built out from the wall (fronts.js, fronts-paris.js); gables: { style: [ how many of ten, pitch, not only on houses? ] },
 //                     gable end to the street; shopStreets: names of the streets with shops under the flats
+//   surveyed          its buildings' heights are measured from the air, bridges over them and all
+//   yards             whether what stands on a port's or a works' ground, and the map gives no use, is a shed (or, high up, a silo)
 //   works, wharf      what garages and warehouses are, and the sheds on its piers ( [ styles, colours ] )
 //   sheds             what small outbuildings are, in place of boarded ones
 //   crooked           a street that winds between flowerbeds (flowerbeds.js): its name, its box, how wide it is and how far they reach
@@ -145,7 +147,7 @@ export const REGIONS = {
 			stucco_apartments: [ '#e6dfd0', '#d9d1c1', '#cfc7b8', '#ebe6dc', '#c7b8a0', '#bfc5c4', '#dfceb4' ], lowrise_wood: [ '#cfc9bd', '#b7b1a4', '#8f9893', '#a4543f', '#d8d4ca', '#6f7a80', '#c0a98a' ], shopfront: [ '#d8d2c6', '#c7c0b2', '#b9a994', '#e2ddd2', '#a79a88', '#8f9492' ] },
 		panes: [ '#b4cfcf', '#bdd0d6', '#aecbc3', '#b3c6d2', '#c6d3d5', '#a2bdbf' ],
 		sheen: { point_tower: [ 'aqua', 'mint', 'sky', 'aqua', 'clear', 'ice', 'teal' ], balcony_tower: [ 'aqua', 'sky', 'mint', 'clear' ], tower_rails: [ 'aqua', 'sky', 'clear', 'mint', 'ice', 'steel' ], glass_banded: [ 'sky', 'aqua', 'blue', 'deep', 'silver', 'steel' ], glass_fins: [ 'sky', 'silver', 'blue', 'aqua', 'deep' ] },
-		accents: [ '#1f3a34', '#24364d', '#6e2a26', '#e9e7e0', '#2b2c2e', '#4c6b5a', '#6a4a35', '#707a80' ], roof: { house: [ 9, 'gabled', 0.6, ASPHALT ] }, garages: 0.1, porches: 0.45,
+		accents: [ '#1f3a34', '#24364d', '#6e2a26', '#e9e7e0', '#2b2c2e', '#4c6b5a', '#6a4a35', '#707a80' ], roof: { house: [ 9, 'gabled', 0.6, ASPHALT ] }, garages: 0.1, porches: 0.45, yards: true, surveyed: true,
 	},
 	// The rest of the United States and Canada: siding and brick houses with shingle roofs, garages and porches.
 	us: {

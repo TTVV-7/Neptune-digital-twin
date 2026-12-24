@@ -14,13 +14,15 @@ import { loadFoliage, Planting } from './foliage.js';
 import { skyTrees, underPark } from './sky-parks.js';
 import { within } from './real-trees.js';
 import { TREES } from './street-records.js';
-import { isLamp, lampFor, lampParts, TOPS } from './lamp-posts.js';
+import { isLamp, lampFor, lampParts, TOPS, WIDE } from './lamp-posts.js';
 import { characterOf } from './street-character.js';
 import { swaying } from './wind.js';
 import { whole } from './slices.js';
 import { kerbKinds, lampsOf } from './new-york-kerb.js';
 import { ownStops } from './new-york-plan.js';
 import { european } from './regions.js';
+import { lotTest, postsIn } from './car-parks.js';
+import { NEWEST } from '../fetch-again.js';
 
 // The city's trees and street things (scripts/blender/city-props.py's models): street trees,
 // lamps, traffic signals, benches, hydrants and bus stops where OpenStreetMap has them, and trees
@@ -211,7 +213,7 @@ export async function loadTrees( cityFile ) {
 
 	try {
 
-		const res = await fetch( cityFile.replace( /\.json$/, '.trees.bin' ) );
+		const res = await fetch( cityFile.replace( /\.json$/, '.trees.bin' ), NEWEST );
 		if ( ! res.ok || ! /octet|binary/.test( res.headers.get( 'content-type' ) ?? 'octet' ) ) return null;
 		const list = new Int16Array( await res.arrayBuffer() );
 		return list.length >= 4 ? list : null;
@@ -458,6 +460,8 @@ export function* propsParts( city, kinds, { at, roadsNear, nearestRoad, nearestS
 	each( props.lamp, kerb( ( e, n ) => put( lampOf( e, n ), e, n, toward( e, n ) ) ) );
 	if ( ! city.calm ) streetLamps( city, props, ( e, n, heading ) => { if ( ! onWalk || onWalk( e, n ) ) put( lampOf( e, n ), e, n, heading ); }, character );
 	if ( ! city.calm ) highwayLamps( city, props, ( e, n, heading ) => { if ( ! roadsNear( e, n, 0.3 ) ) put( 'lamp_cobra', e, n, heading, 1.5 ); } );
+	// (And a car park's own, among its stalls.)
+	for ( const [ e, n, heading ] of postsIn( city.bays ) ) put( 'lamp_lot', e, n, heading );
 	const lamps = [];
 	// The signals: at each way into a junction that has them (signals.js's `spots`), and the mapped ones
 	// anywhere else (`lone`).
@@ -638,7 +642,7 @@ export function* propsParts( city, kinds, { at, roadsNear, nearestRoad, nearestS
 				else if ( ! park && ( street || nearestRoad( e, n, 16 ) ) ) {
 
 					const lamp = isLamp( kind ), thing = impacts.add( e, n, lamp ? 'lamp' : kind === 'signalleft' ? 'signal' : kind, meshes, i, parts );
-					if ( lamp ) lamps.push( Object.assign( thing, { heading: list[ i ][ 2 ] }, TOPS[ kind ] ? { top: at( e, n ) + TOPS[ kind ] } : null ) );
+					if ( lamp ) lamps.push( Object.assign( thing, { heading: list[ i ][ 2 ] }, TOPS[ kind ] ? { top: at( e, n ) + TOPS[ kind ] } : null, WIDE[ kind ] ) );
 
 				}
 
@@ -692,7 +696,9 @@ export function* propsParts( city, kinds, { at, roadsNear, nearestRoad, nearestS
 
 	};
 
-	return { group, postsBy, update, reach, lamps, signals: signals.filter( signal => signal.matrix ), thin: thinned, dispose: impacts.dispose, count: Object.fromEntries( Object.entries( placed ).map( ( [ k, v ] ) => [ k, v.length ] ) ) };
+	// (kerbTrees: the street trees a city lists, where they came to stand, for the earth round their feet: new-york-plan.js.)
+	const kerbTrees = city.trees ? Object.entries( placed ).flatMap( ( [ kind, spots ] ) => ( WOOD.has( kind ) ? spots.filter( ( [ e, n, , , park ] ) => ! park && ( ! onWalk || onWalk( e, n ) ) ).map( ( [ e, n ] ) => [ e, n ] ) : [] ) ) : [];
+	return { group, postsBy, update, reach, lamps, kerbTrees, signals: signals.filter( signal => signal.matrix ), thin: thinned, dispose: impacts.dispose, count: Object.fromEntries( Object.entries( placed ).map( ( [ k, v ] ) => [ k, v.length ] ) ) };
 
 }
 
@@ -822,6 +828,8 @@ function parkTrees( city, at, roadsNear, random, put, look, given = null, known 
 	// clump of grass and a boulder on each kind of ground, and whether its trees are a forest's.
 	// How far from a street's edge each thing is planted (m).
 	const CLEAR = { tree: 3.6, shrub: 1.3, grass: 0.6, rock: 1.6 };
+	// (And none of them in a car park; the trees somebody has mapped on its islands stay.)
+	const onLot = lotTest( city.lots ), near = onLot ? ( e, n, by ) => roadsNear( e, n, by ) || onLot( e, n ) : roadsNear;
 	const WILD = {
 		forest: { tree: look.each.forest, mix: look.forest, forest: true, shrub: look.each.shrub ?? 260 },
 		frost: { tree: look.each.forest * 1.4, mix: [ [ 'fir', 0.6 ], [ 'spruce', 0.4 ] ], forest: true },
@@ -872,7 +880,7 @@ function parkTrees( city, at, roadsNear, random, put, look, given = null, known 
 
 				if ( each < 1 && random() > each ) break;
 				const e = e0 + ( random() - 0.5 ) * spacing, n = n0 + ( random() - 0.5 ) * spacing, tall = Math.min( 45, stand.tall * ( 0.75 + random() * 0.35 ) );
-				if ( roadsNear( e, n, Math.min( CLEAR.tree, 1 + tall * 0.2 ) ) ) continue;
+				if ( near( e, n, Math.min( CLEAR.tree, 1 + tall * 0.2 ) ) ) continue;
 				const mix = w ? kinds[ i ] === FROST ? w.mix : COUNTRY : inForest( e0, n0 ) ? look.forest : look.park;
 				// (No cherry or olive grows as high as an old plane: another kind there, or no higher than its own do.)
 				let kind = pickKind( mix, random() );
@@ -880,7 +888,7 @@ function parkTrees( city, at, roadsNear, random, put, look, given = null, known 
 				put( kind, e, n, random() * 6.28, Math.min( tall, HIGHEST[ kind ] ?? 45 ) / ( TALL[ kind ] ?? 9 ), w ? !! w.forest : false );
 				count ++;
 				// (Bushes at a hedge's foot, or under a park's trees.)
-				if ( ! w?.shrub && random() < look.under ) { const a = random() * 6.28, d = 1.4 + random() * 2; if ( ! roadsNear( e + Math.cos( a ) * d, n + Math.sin( a ) * d, CLEAR.shrub ) ) put( pickKind( bushes, random() ), e + Math.cos( a ) * d, n + Math.sin( a ) * d, random() * 6.28, 0.7 + random() * 0.7, false ); }
+				if ( ! w?.shrub && random() < look.under ) { const a = random() * 6.28, d = 1.4 + random() * 2; if ( ! near( e + Math.cos( a ) * d, n + Math.sin( a ) * d, CLEAR.shrub ) ) put( pickKind( bushes, random() ), e + Math.cos( a ) * d, n + Math.sin( a ) * d, random() * 6.28, 0.7 + random() * 0.7, false ); }
 
 			}
 			if ( ! w ) continue;
@@ -897,7 +905,7 @@ function parkTrees( city, at, roadsNear, random, put, look, given = null, known 
 					if ( each < 1 && random() > each ) break;
 					const e = e0 + ( random() - 0.5 ) * spacing, n = n0 + ( random() - 0.5 ) * spacing;
 					// (A tree's crown kept clear of the street, not just its trunk: nothing hangs over a road.)
-					if ( ! roadsNear( e, n, CLEAR[ what ] ) ) fn( e, n );
+					if ( ! near( e, n, CLEAR[ what ] ) ) fn( e, n );
 
 				}
 
@@ -924,7 +932,7 @@ function parkTrees( city, at, roadsNear, random, put, look, given = null, known 
 			if ( random() < spacing * spacing / look.sand.each ) {
 
 				const e = e0 + ( random() - 0.5 ) * spacing, n = n0 + ( random() - 0.5 ) * spacing;
-				if ( ! roadsNear( e, n, 1.5 ) ) { put( look.sand.kind, e, n, random() * 6.28, sized( look.sand.kind, random ), false ); count ++; }
+				if ( ! near( e, n, 1.5 ) ) { put( look.sand.kind, e, n, random() * 6.28, sized( look.sand.kind, random ), false ); count ++; }
 
 			}
 			continue;
@@ -937,7 +945,7 @@ function parkTrees( city, at, roadsNear, random, put, look, given = null, known 
 
 			if ( each < 1 && random() > each ) break;
 			const e = e0 + ( random() - 0.5 ) * spacing, n = n0 + ( random() - 0.5 ) * spacing;
-			if ( roadsNear( e, n, CLEAR.tree ) ) continue;
+			if ( near( e, n, CLEAR.tree ) ) continue;
 			const pick = random();
 			const kind = pickKind( forest ? look.forest : look.park, pick );
 			// (Firs to 35 m in the forest; 14 to 22 m in a city park, where they stand by houses.)
@@ -950,7 +958,7 @@ function parkTrees( city, at, roadsNear, random, put, look, given = null, known 
 
 				const a = random() * 6.28, r = 1.6 + random() * 2.6;
 				const se = e + Math.cos( a ) * r, sn = n + Math.sin( a ) * r;
-				if ( roadsNear( se, sn, 0.8 ) ) continue;
+				if ( near( se, sn, 0.8 ) ) continue;
 				put( ! forest && random() < 0.35 ? 'grass' : forest ? 'shrub' : pickKind( bushes, random() ), se, sn, random() * 6.28, 0.7 + random() * 0.7, forest );
 
 			}

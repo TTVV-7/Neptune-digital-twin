@@ -35,6 +35,7 @@ const SPOTS = {
 	robson: { query: 'city=vancouver', start: 'Robson' },
 	park: { query: 'city=vancouver', start: 'Stanley' },
 	lionsgatestart: { query: 'city=vancouver', start: 'Lions Gate' },
+	neptune: { query: 'city=vancouver', start: 'Neptune' },
 	shipyards: { query: 'city=vancouver', start: 'Shipyards' },
 	ambleside: { query: 'city=vancouver', start: 'Ambleside' },
 	santamonica: { query: 'city=losangeles', start: 'Pier' },

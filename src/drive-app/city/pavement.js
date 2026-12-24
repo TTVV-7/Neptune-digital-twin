@@ -1,6 +1,6 @@
 import { BufferAttribute, BufferGeometry, Mesh } from 'three';
 import { drivesOn } from './driving-side.js';
-import { inYard } from './icon-places.js';
+import { inYard, ownAxes } from './icon-places.js';
 import { Numbers, taken } from './lists.js';
 import { middleOf, sectionOf } from './street-section.js';
 
@@ -221,7 +221,7 @@ export function streetField( roads, at ) {
 const PAVED_ROUND = {
 	'osaka-castle': 45, tsutenkaku: 40, 'umeda-sky': 75, shitennoji: 75, 'tempozan-wheel': 60, kaiyukan: 80, 'osaka-public-hall': 45, 'kyocera-dome': 135, 'yasaka-lion': 25, 'kiyomizu-gate': 25, 'yasaka-pagoda': 14, 'toji-pagoda': 22, 'fushimi-inari': 50, 'heian-gate': 45, 'heian-hall': 80, 'nijo-gate': 40, 'chionin-gate': 35, 'nanzenji-gate': 35, 'higashi-honganji': 80, sanjusangendo: 80,
 	'city-hall-cape-town': 60, 'clock-tower-cape-town': 45, 'cape-wheel': 45, 'zeitz-mocaa': 45, 'civic-centre-cape-town': 60, 'cape-town-stadium': 175, 'federation-square': 90, 'flinders-street-station': 60, 'southern-cross-station': 110, 'mcg': 185, 'hamer-hall': 40, 'arts-centre-melbourne': 60, 'masp': 48, 'catedral-da-se': 85, 'theatro-municipal-sp': 60, 'estacao-da-luz': 88, 'mercado-municipal-sp': 90, 'obelisco-ibirapuera': 40, 'monumento-bandeiras': 32,
-	'yankee-stadium': 165, 'bryant-fountain': [ 34, 3, - 88 ], 'bryant-rink': [ 64, 2, - 36 ], 'george-washington': [ 48, - 3, 28 ], 'maine-monument': [ 26, - 12 ], 'citi-field': 215, 'lincoln-center': 130, 'grand-army-arch': 40, 'low-library': 90, 'grants-tomb': 34, 'vessel': 80, 'washington-square-arch': 34, 'new-york-city-hall': 52, 'oculus': 75, 'world-trade-memorial': 125, 'brooklyn-arena': 125, 'brooklyn-museum': 60, 'wonder-wheel': 24, 'parachute-jump': 26, 'arc-de-triomphe': 85, 'colosseum': 125, 'luxor-obelisk': 175, 'louvre-pyramid': 120, 'vendome-column': 80, 'july-column': 90, 'notre-dame': 110, 'opera-garnier': 110, 'madeleine': 90, 'paris-pantheon': 95, 'st-peters-square': 165, 'trevi-fountain': 45, 'rome-pantheon': 95, 'palais-de-chaillot': 125, 'centre-pompidou': 100, 'hotel-de-ville': 130, 'institut-de-france': 90, 'musee-dorsay': 110, 'saint-sulpice': 90, 'milan-duomo': 130, 'hagia-sophia': 80, 'monte-carlo-casino': 115, 'amsterdam-centraal': [ 85, - 75, 0 ], 'blue-mosque': 80, 'palacio-real': [ 75, - 75, 0 ], 'gateway-of-india': 95, 'sensoji': 95, 'hozomon': 70, 'tokyo-station': 175, 'tokyo-dome': 120, 'big-sight': 120, 'fuji-tv': 130, 'yoyogi-gym': 110, 'zojoji-gate': 45, 'lotte-world-tower': 95, '63-building': 80, 'trade-tower': 95, 'gwanghwamun': 75, 'geunjeongjeon': 85, 'sungnyemun': 55, 'heunginjimun': 60, 'ddp': 165, 'seoul-library': 75, 'seoul-city-hall': 85, 'old-seoul-station': 105, 'jongno-tower': 60, 'myeongdong-cathedral': 60, 'national-assembly': 115, 'king-sejong': 45, 'admiral-yi': 45, 'seattle-great-wheel': 50, 'boston-city-hall': 180, 'faneuil-hall': 60, 'burj-khalifa': 110, 'dubai-frame': 70, 'museum-of-the-future': 85, 'dubai-opera': 100, 'difc-gate': 60, 'quincy-market': 105, 'washington-union-station': 100, 'jumeirah-mosque': 38, 'emirates-towers': 95, 'bank-of-china': 45, 'hsbc-building': 60, 'old-supreme-court': 60, 'hk-wheel': 45, 'tst-clock-tower': 60, 'hk-cultural-centre': 90, 'hk-space-museum': 45, 'peak-tower': 50, 'artscience-museum': 60, 'merlion': 30, 'singapore-flyer': 80, 'supertree-grove': 95, 'flower-dome': 80, 'cloud-forest': 70, 'fullerton-hotel': 75, 'raffles-hotel': 70, 'sultan-mosque': 42,
+	'yankee-stadium': 165, 'brooklyn-library': [ 46, 44, 4 ], 'meadowlands-stadium': 170, 'hoboken-terminal': [ 72, 6, - 82 ], 'liberty-terminal': [ 48, 14 ], 'whitehall-terminal': [ 44, 34, 4 ], 'pier-17': [ 98, 34, - 8 ], 'bryant-fountain': [ 34, 3, - 88 ], 'bryant-rink': [ 64, 2, - 36 ], 'george-washington': [ 48, - 3, 28 ], 'maine-monument': [ 26, - 12 ], 'citi-field': 215, 'lincoln-center': 130, 'grand-army-arch': 40, 'low-library': 90, 'grants-tomb': 34, 'vessel': 80, 'washington-square-arch': 34, 'new-york-city-hall': 52, 'oculus': 75, 'world-trade-memorial': 125, 'brooklyn-arena': 125, 'brooklyn-museum': 60, 'wonder-wheel': 24, 'parachute-jump': 26, 'arc-de-triomphe': 85, 'colosseum': 125, 'luxor-obelisk': 175, 'louvre-pyramid': 120, 'vendome-column': 80, 'july-column': 90, 'notre-dame': 110, 'opera-garnier': 110, 'madeleine': 90, 'paris-pantheon': 95, 'st-peters-square': 165, 'trevi-fountain': 45, 'rome-pantheon': 95, 'palais-de-chaillot': 125, 'centre-pompidou': 100, 'hotel-de-ville': 130, 'institut-de-france': 90, 'musee-dorsay': 110, 'saint-sulpice': 90, 'milan-duomo': 130, 'hagia-sophia': 80, 'monte-carlo-casino': 115, 'amsterdam-centraal': [ 85, - 75, 0 ], 'blue-mosque': 80, 'palacio-real': [ 75, - 75, 0 ], 'gateway-of-india': 95, 'sensoji': 95, 'hozomon': 70, 'tokyo-station': 175, 'tokyo-dome': 120, 'big-sight': 120, 'fuji-tv': 130, 'yoyogi-gym': 110, 'zojoji-gate': 45, 'lotte-world-tower': 95, '63-building': 80, 'trade-tower': 95, 'gwanghwamun': 75, 'geunjeongjeon': 85, 'sungnyemun': 55, 'heunginjimun': 60, 'ddp': 165, 'seoul-library': 75, 'seoul-city-hall': 85, 'old-seoul-station': 105, 'jongno-tower': 60, 'myeongdong-cathedral': 60, 'national-assembly': 115, 'king-sejong': 45, 'admiral-yi': 45, 'seattle-great-wheel': 50, 'boston-city-hall': 180, 'faneuil-hall': 60, 'burj-khalifa': 110, 'dubai-frame': 70, 'museum-of-the-future': 85, 'dubai-opera': 100, 'difc-gate': 60, 'quincy-market': 105, 'washington-union-station': 100, 'jumeirah-mosque': 38, 'emirates-towers': 95, 'bank-of-china': 45, 'hsbc-building': 60, 'old-supreme-court': 60, 'hk-wheel': 45, 'tst-clock-tower': 60, 'hk-cultural-centre': 90, 'hk-space-museum': 45, 'peak-tower': 50, 'artscience-museum': 60, 'merlion': 30, 'singapore-flyer': 80, 'supertree-grove': 95, 'flower-dome': 80, 'cloud-forest': 70, 'fullerton-hotel': 75, 'raffles-hotel': 70, 'sultan-mosque': 42,
 	'arcos-da-lapa': 95, 'catedral-rio': 105, 'candelaria': 60, 'sambadromo': 60, 'sambadromo-praca': 90, 'sambadromo-setor': 50, 'sambadromo-setor-2': 50, 'sambadromo-setor-3': 50, 'sambadromo-setor-4': 50, 'sambadromo-setor-5': 50, 'sambadromo-setor-6': 50, 'sambadromo-setor-7': 50, 'sambadromo-setor-8': 50, 'theatro-municipal': 70, 'museu-do-amanha': 275, 'maracana': 190, 'central-do-brasil': 90, 'mac-niteroi': 40, 'toronto-city-hall': 120, 'union-station': 90, 'toronto-stadium': 140, 'toronto-arena': 90, 'princes-gates': 70, 'catedral-mexico': 310, 'palacio-nacional': 290, 'bellas-artes': 100, 'monumento-revolucion': 115, 'angel-independencia': 32, 'basilica-guadalupe': 190, 'museo-soumaya': 65, 'estela-de-luz': 45, 'caballito': 30, 'obelisco': 42, 'casa-rosada': 75, 'cabildo': 45, 'catedral-buenos-aires': 50, 'bombonera': 95, 'caminito': 45,
 	'bund-dome': 110, 'bund-customs-house': 90, 'oriental-pearl': 110, 'shanghai-museum': 90, 'jingan-temple': 60, 'xujiahui-cathedral': 80, 'exhibition-centre': 150, 'yu-garden-bazaar': 90,
 	'tiananmen': 190, 'peoples-heroes-monument': 230, 'mausoleum-of-mao-zedong': 130, 'great-hall-of-the-people': 150, 'national-museum-of-china': 150, 'zhengyangmen': 110, 'zhengyangmen-arrow-tower': 80,
@@ -323,10 +323,19 @@ export function builtUp( ground, buildings, landmarks = [], gardens = null, hard
 	for ( let i = 0; i < n; i ++ ) { const more = ease( round[ i ], 0.3, 0.5 ); town[ i ] = Math.max( town[ i ], more ); lived[ i ] = Math.max( lived[ i ], ease( round[ i ], 0.1, 0.25 ) ); }
 
 	// (And the stone round the landmarks that stand in the middle of a square: the Arc de Triomphe's island.)
+	const stone = new Uint8Array( n );
 	for ( const { id, at: [ e, y ], heading = 0 } of landmarks ) if ( PAVED_ROUND[ id ] ) {
 
 		const [ reach, x = 0, z = 0 ] = [ PAVED_ROUND[ id ] ].flat(), a = heading * Math.PI / 180, e0 = e + x * Math.sin( a ) + z * Math.cos( a ), n0 = y + x * Math.cos( a ) - z * Math.sin( a );
-		for ( let i = 0; i < n; i ++ ) if ( Math.hypot( west + ( i % columns ) * spacing - e0, north - Math.floor( i / columns ) * spacing - n0 ) < reach ) town[ i ] = lived[ i ] = 1;
+		for ( let i = 0; i < n; i ++ ) if ( Math.hypot( west + ( i % columns ) * spacing - e0, north - Math.floor( i / columns ) * spacing - n0 ) < reach ) town[ i ] = lived[ i ] = stone[ i ] = 1;
+
+	}
+
+	// (A port's own ground, in a city whose land use isn't in its file.)
+	for ( const icon of landmarks ) if ( icon.works ) for ( let i = 0; i < n; i ++ ) {
+
+		const [ x, z ] = ownAxes( icon, west + ( i % columns ) * spacing - icon.at[ 0 ], north - Math.floor( i / columns ) * spacing - icon.at[ 1 ] );
+		if ( icon.works.some( ( [ x0, z0, x1, z1 ] ) => x > x0 && x < x1 && z > z0 && z < z1 ) ) town[ i ] = lived[ i ] = 1;
 
 	}
 
@@ -339,10 +348,10 @@ export function builtUp( ground, buildings, landmarks = [], gardens = null, hard
 
 	}
 
-	if ( ! gardens ) return { town, lived, paving: verges( town, ground, roads, landmarks ), ...samplerOf( ground ) };
-	// (Behind a row of houses, and round the flats of an estate, it's gardens and lawns; by shops, offices and works, paved.)
-	const [ near, by, all ] = [ homes, flats, whole ].map( list => average( list, 25 ) ), paving = town.map( ( v, i ) => all[ i ] > 0 ? v * ( 1 - ease( ( near[ i ] + by[ i ] * ( 1 - ease( cover[ i ], 0.24, 0.36 ) ) ) / all[ i ], 0.5, 0.8 ) ) : v );
-	return { town, lived, paving: verges( paving, ground, roads, landmarks ), ...samplerOf( ground ) };
+	if ( ! gardens ) return { town, lived, stone, paving: verges( town, ground, roads, landmarks ), ...samplerOf( ground ) };
+	// (Behind a row of houses, and round the flats of an estate, it's gardens and lawns; by shops, offices and works, paved. A landmark's square is stone whoever lives beside it.)
+	const [ near, by, all ] = [ homes, flats, whole ].map( list => average( list, 25 ) ), paving = town.map( ( v, i ) => all[ i ] > 0 && ! stone[ i ] ? v * ( 1 - ease( ( near[ i ] + by[ i ] * ( 1 - ease( cover[ i ], 0.24, 0.36 ) ) ) / all[ i ], 0.5, 0.8 ) ) : v );
+	return { town, lived, stone, paving: verges( paving, ground, roads, landmarks ), ...samplerOf( ground ) };
 
 }
 
@@ -350,7 +359,7 @@ export function builtUp( ground, buildings, landmarks = [], gardens = null, hard
 // (But not a landmark's own paved ground: the Seaport's pier, by the river's highway.)
 function verges( paving, { columns, rows, spacing, west, north }, roads, landmarks ) {
 
-	const yards = landmarks.filter( l => l.yard ).map( ( { yard, at, heading } ) => ( { yard, at, heading } ) );
+	const yards = landmarks.filter( l => l.yard || l.works ).map( ( { yard, works, at, heading } ) => ( { yard, works, at, heading } ) );
 	let out = null;
 	for ( const [ line, width, , , , , bored, highway ] of roads ) {
 
@@ -425,9 +434,9 @@ export function groundLook( ground, names, roads, built, gravel = false ) {
 	const kindsMade = gravel ? { ...MADE, ...GRAVEL } : MADE, made = names.map( name => kindsMade[ name ] ?? kindsMade.land );
 	for ( let i = 0; i < n; i ++ ) {
 
-		const m = made[ kinds[ i ] ] ?? kindsMade.land, name = names[ kinds[ i ] ];
-		// (Paved: plain land in a town, the bits nobody's drawn a park or a garden on.)
-		const open = name === 'land' ? 1 - built.paving[ i ] : 1;
+		const m = names[ kinds[ i ] ] === 'bare' && built.stone?.[ i ] ? kindsMade.land : made[ kinds[ i ] ] ?? kindsMade.land, name = names[ kinds[ i ] ];
+		// (Paved: plain land in a town, the bits nobody's drawn a park or a garden on. And what a satellite took for bare earth in a landmark's square is its stone.)
+		const open = name === 'land' || name === 'bare' && built.stone?.[ i ] ? 1 - built.paving[ i ] : 1;
 		for ( let k = 0; k < 4; k ++ ) splat[ i * 4 + k ] = m[ k ] * open;
 		lay[ i * 3 ] = 1;
 		lay[ i * 3 + 2 ] = m[ 4 ];
@@ -798,9 +807,10 @@ export function keep( ring, value, cut = null ) {
  * The sidewalks, kerbs, gutters and verges.
  * @param land build.js's ground's own look: colour, splat, lay, as its points have them (for the verges)
  * @param fill( ring, street ) takes the bits of roadway a street's own strip leaves out (corners, dead ends): [ x, y, z, e, n ], and the stretch nearest: { road, ux, uy }
+ * @param onLot( e, n ) whether a spot's in a car park: a lane through one has its tarmac beside it, not a verge
  * @return { walks, verges, test( e, n ): whether a spot's on a sidewalk }
  */
-export function buildPavement( { roads, size, crossings, field, built, land, at, walkMaterial, landMaterial, fill } ) {
+export function buildPavement( { roads, size, crossings, field, built, land, at, walkMaterial, landMaterial, fill, onLot = null } ) {
 
 	const walks = new Sheet( [ [ 'uv', 2 ] ] ), verges = new Sheet( [ [ 'color', 3 ], [ 'splat', 4 ], [ 'lay', 3 ] ] );
 	const paved = pavedBy( built, field ), highways = field.segments.some( s => s.highway );
@@ -900,6 +910,7 @@ export function buildPavement( { roads, size, crossings, field, built, land, at,
 		const { s } = a;
 		if ( ! a.walked ) {
 
+			if ( onLot && onLot( ...a.a ) && onLot( ...b.a ) ) return;
 			// Gravel at the asphalt's edge, then down to the ground.
 			const A = verge( ...a.k, a.foot - 0.004, s, 0.95 ), B = verge( ...b.k, b.foot - 0.004, s, 0.95 ), C = verge( ...b.a, b.ah, s, 0.8 ), D = verge( ...a.a, a.ah, s, 0.8 );
 			verges.tri( A, B, C ); verges.tri( A, C, D );
@@ -1104,6 +1115,7 @@ export function buildPavement( { roads, size, crossings, field, built, land, at,
 		if ( road.length > 2 && road.some( p => ! inStrip( p[ 0 ], p[ 1 ] ) ) ) fill( road.map( ( [ x, y ] ) => [ - x, foot( x, y ) - 0.006, y, x, y ] ), s );
 		if ( ! walked ) {
 
+			if ( onLot?.( mx, my ) ) continue;
 			const near = keep( ring, p => p[ 2 ] ), out = keep( near, p => WALK - p[ 2 ] );
 			if ( out.length > 2 ) verges.fan( out.map( ( [ x, y, e ] ) => {
 

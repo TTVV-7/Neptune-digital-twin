@@ -15,6 +15,7 @@ export const STREETS = [
 	{ id: 'doyers-street', name: 'Chinatown', along: [ [ 40.714785, - 73.998016 ], [ 40.714574, - 73.998091 ], [ 40.71444, - 73.998091 ], [ 40.714342, - 73.997871 ], [ 40.714196, - 73.997743 ], [ 40.714143, - 73.99762 ], [ 40.71402, - 73.997415 ] ], every: 3.6, slant: 1.2, high: 5.9, balls: YELLOW, bulbs: true },
 	{ id: 'mulberry-lights', name: 'Little Italy', along: [ [ 40.717119, - 73.99859 ], [ 40.718164, - 73.997936 ], [ 40.718794, - 73.99756 ], [ 40.719331, - 73.997302 ], [ 40.720506, - 73.996836 ] ], every: 7.5, slant: 0, high: 6.9, bulbs: true },
 	{ id: 'mulberry-tinsel', name: 'Little Italy', along: [ [ 40.71725, - 73.99851 ], [ 40.718164, - 73.997936 ], [ 40.718794, - 73.99756 ], [ 40.719331, - 73.997302 ], [ 40.720506, - 73.996836 ] ], every: 27, slant: 0, high: 5.3, tinsel: true },
+	{ id: 'stone-street-lights', name: 'Stone Street', along: [ [ 40.704314, - 74.01037 ], [ 40.704355, - 74.010306 ], [ 40.704786, - 74.009742 ] ], every: 3.4, slant: 1.6, high: 5.9, bulbs: true },
 ];
 
 // Signs across a street: `at` its middle, `heading` the way a driver looks who reads it.

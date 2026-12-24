@@ -17,7 +17,7 @@ import { buildingTest, districtParts, squareTest } from './district.js';
 import { elevatedParts, planElevated } from './elevated.js';
 import { overParts, planOver, trackTest } from './rail-bridge-parts.js';
 import { buildGardens } from './gardens.js';
-import { skyFolk, skyPlants } from './sky-parks.js';
+import { parkLamps, skyFolk, skyPlants } from './sky-parks.js';
 import { buildModels } from './models.js';
 import { KERBS, hasThings } from './new-york-plan.js';
 import { kerbParts } from './new-york-kerb.js';
@@ -39,6 +39,7 @@ import { openingTest } from './tunnels.js';
 import { planPlazas } from './plazas.js';
 import { buildWalkers } from './walkers.js';
 import { buildCyclists } from './cyclists.js';
+import { lotTest } from './car-parks.js';
 
 // The lists make-extras.py makes for a listed city, which a built place hasn't got.
 const NONE = Object.fromEntries( [ 'lots', 'parkades', 'rooftops', 'piers', 'pier_lines', 'industrial', 'cranes', 'silos', 'rails', 'boxes', 'sites', 'helipads', 'airgates', 'pitches', 'gardens', 'playgrounds', 'entrances' ].map( key => [ key, [] ] ) );
@@ -74,12 +75,12 @@ function* groundwork( { city, footprints, onWalk, crossings, under, roadsNear } 
 	const nearestRoad = roadIndex( city );
 	yield;
 	const nearestStreet = roadIndex( { roads: streets.filter( road => ! road[ 7 ] ) } );
-	const field = airfieldTest( city.airport );
+	const field = airfieldTest( city.airport ), onLot = lotTest( city.lots );
 	yield;
 	return {
 		built, onWalk: walkTest( onWalk ), roadsNear, nearestRoad, nearestStreet,
 		// (Nothing stands over a ramp down to a tunnel.)
-		cut, skip: field || under?.openings?.length || city.landmarks?.some( l => l.yard || l.bare ) ? ( e, n ) => !! field?.on( e, n, 6 ) || !! under?.openings?.length && cut( e, n, 1 ) || inYard( city.landmarks, e, n ) : null,
+		cut, skip: field || onLot || under?.openings?.length || city.landmarks?.some( l => l.yard || l.bare || l.works ) ? ( e, n ) => !! field?.on( e, n, 6 ) || !! onLot?.( e, n ) || !! under?.openings?.length && cut( e, n, 1 ) || inYard( city.landmarks, e, n ) : null,
 		net: buildNet( city, crossings ?? [] ),
 	};
 
@@ -136,7 +137,7 @@ export async function plantSquare( square, { kinds, look, wild, trees = true, sh
 	if ( airport ) settle( airport.group, parent, shadows );
 	if ( ! await pause() ) { airport?.dispose(); return null; }
 	return {
-		work, smash, yards, props, signals, elevated, overpasses, airport, took, lamps: [ ...props.lamps, ...bridges.lamps, ...airport?.lamps ?? [], ...squareLights( city.landmarks, at ) ],
+		work, smash, yards, props, signals, elevated, overpasses, airport, took, lamps: [ ...props.lamps, ...bridges.lamps, ...airport?.lamps ?? [], ...squareLights( city.landmarks, at ), ...parkLamps( city.skyparks, city.size[ 0 ] / 2 ) ],
 		dispose() { smash.dispose(); props.dispose(); airport?.dispose(); },
 	};
 
@@ -173,7 +174,7 @@ export async function furnishSquare( square, planted, { models, crowd, look, sma
 		// (Sheds, stairs down to the subway and the rest, in New York: a part at a time, it's a good deal.)
 		...hasThings( city ) ? [ [ 'kerb', function* () {
 
-			const kerb = yield* kerbParts( city, at, { footprints, net, built, roadsNear: roadGrid( { roads: city.roads.filter( road => road[ 2 ] !== 'path' ) } ), skip: ( e, n ) => skip?.( e, n ) || !! made.fronts?.before( e, n ) || !! made.models?.stands( e, n ), signals: planted.props.signals, lamps: planted.props.lamps, posts: planted.elevated?.posts, life: made.streetlife?.stood, shop: made.shops?.before } );
+			const kerb = yield* kerbParts( city, at, { footprints, net, built, roadsNear: roadGrid( { roads: city.roads.filter( road => road[ 2 ] !== 'path' ) } ), skip: ( e, n ) => skip?.( e, n ) || !! made.fronts?.before( e, n ) || !! made.models?.stands( e, n ), signals: planted.props.signals, lamps: planted.props.lamps, trees: planted.props.kerbTrees, posts: planted.elevated?.posts, life: made.streetlife?.stood, shop: made.shops?.before } );
 			if ( kerb ) put( 'kerb', kerb );
 
 		} ] ] : [],

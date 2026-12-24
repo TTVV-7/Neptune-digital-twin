@@ -19,6 +19,7 @@ import { box, drum, part } from './rooftops.js';
 //   lamp_paris_grand  a taller one with three lanterns on scrolled arms (its avenues, squares and quays)
 //   lamp_london   a black column with a ladder rest and a four-sided glass lantern (most of London's middle)
 //   lamp_suzuran  a red post with three round white lanterns hung from its arms (Liberdade, São Paulo)
+//   lamp_lot      a car park's: a square bronze post on a concrete foot, two flat heads back to back (car-parks.js)
 //   lamp_dolphin  a big opal globe on an iron column with two fish wound round its foot (the Thames embankments)
 // To add one: its parts in KIT, and in TOPS how high its light is if that's over the post itself.
 // Each stands on y = 0, +x the way to the road (props.js's lamps). Drawn as the rest of the street's
@@ -117,6 +118,15 @@ const KIT = {
 		return [
 			drum( 0.22, 0.1, GREEN, 0, 0, 0, 8 ), taper( 0.18, 0.11, 0.6, GREEN, 0.1, 8 ), ring( 0.11, 0.03, GREEN, 0.74 ), taper( 0.07, 0.05, 2.75, GREEN, 0.7, 8 ), ring( 0.08, 0.025, GREEN, 3.35 ),
 			part( new CylinderGeometry( 0.17, 0.07, 0.16, 8 ), GREEN, 0, 3.52, 0 ), part( new SphereGeometry( 0.24, 10, 8 ).scale( 1, 1.25, 1 ), MILK, 0, 3.86, 0 ), part( new CylinderGeometry( 0.03, 0.2, 0.15, 8 ), GREEN, 0, 4.16, 0 ), ball( 0.05, GREEN, 0, 4.27, 0, 1 ),
+		];
+
+	},
+	lamp_lot: () => {
+
+		const BRONZE = 0x3b3733;
+		return [
+			drum( 0.3, 0.78, 0xb9b4a8, 0, 0, 0, 10 ), box( 0.3, 0.05, 0.3, BRONZE, 0, 0.78, 0 ), box( 0.15, 8.6, 0.15, BRONZE, 0, 0.8, 0 ), box( 1.3, 0.09, 0.09, BRONZE, 0, 9.28, 0 ),
+			...[ - 1, 1 ].flatMap( s => [ box( 0.72, 0.2, 0.42, BRONZE, s * 0.98, 9.24, 0 ), box( 0.58, 0.03, 0.32, MILK, s * 0.98, 9.215, 0 ) ] ),
 		];
 
 	},
@@ -255,7 +265,9 @@ const KIT = {
 };
 
 // Where the light is (m up) for those whose light is over the post, not out along an arm 8.25 m up.
-export const TOPS = { lamp_globes: 3.5, lamp_dragon: 4.1, lamp_acorn: 3.85, lamp_crook: 6.1, lamp_dome: 6.9, lamp_dome_red: 5.3, lamp_lantern: 4.7, lamp_gold: 8.1, lamp_paris: 3.7, lamp_paris_grand: 5.1, lamp_london: 4.6, lamp_dolphin: 3.6, lamp_crown: 4.0, lamp_gracia: 6.6, lamp_venice: 3.8, lamp_berlin: 3.95, lamp_three: 4.4, lamp_state: 6.9, lamp_twin: 5.7, lamp_suzuran: 4.8 };
+export const TOPS = { lamp_globes: 3.5, lamp_dragon: 4.1, lamp_acorn: 3.85, lamp_crook: 6.1, lamp_dome: 6.9, lamp_dome_red: 5.3, lamp_lantern: 4.7, lamp_gold: 8.1, lamp_paris: 3.7, lamp_paris_grand: 5.1, lamp_london: 4.6, lamp_dolphin: 3.6, lamp_crown: 4.0, lamp_gracia: 6.6, lamp_venice: 3.8, lamp_berlin: 3.95, lamp_three: 4.4, lamp_state: 6.9, lamp_twin: 5.7, lamp_suzuran: 4.8, lamp_lot: 9.35 };
+// Those that light more than a stretch of street: how far (m), in what colour, and how strongly (lighting.js).
+export const WIDE = { lamp_lot: { reach: 28, tint: [ 1, 0.93, 0.8 ], strength: 0.9 } };
 // Ones there are a few of, by turns.
 const BY_TURNS = { lamp_banner: [ 'lamp_banner', 'lamp_banner_1', 'lamp_banner_2' ] };
 

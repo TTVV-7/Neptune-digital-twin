@@ -4,7 +4,7 @@ import assert from 'node:assert/strict';
 import { existsSync, readFileSync, statSync } from 'node:fs';
 import test from 'node:test';
 import { Matrix4, PerspectiveCamera, Scene } from 'three';
-import { ICON_PLACES, inPit, inYard, isleHeight, ownAxes, partOf, squareLights, standOf, upNow } from '../src/drive-app/city/icon-places.js';
+import { ICON_PLACES, inPit, inYard, isleHeight, ownAxes, partOf, squareLights, standOf, throughShut, upNow } from '../src/drive-app/city/icon-places.js';
 import looks from '../src/drive-app/city/looks/new-york.js';
 import { ICONS } from '../src/drive-app/city/landmarks.js';
 import { TREES } from '../src/drive-app/city/street-records.js';
@@ -14,7 +14,7 @@ import { skate, skatersOf } from '../src/drive-app/city/skaters.js';
 import { turnThings } from '../src/drive-app/city/turning.js';
 
 const IDS = [ 'yankee-stadium', 'citi-field', 'guggenheim', 'lincoln-center', 'grand-army-arch', 'saint-john', 'low-library', 'grants-tomb', 'natural-history', 'intrepid',
-	'vessel', 'the-shed', 'oculus', 'world-trade-memorial', 'brooklyn-arena', 'brooklyn-museum', 'red-lighthouse', 'chevron-house', 'chrysler', 'empire-state', 'plaza-hotel', 'helmsley', 'met-life-tower', 'post-office', 'carnegie-hall', 'firehouse', 'court-house', 'kosciuszko-bridge', 'st-bartholomews-church', 'bryant-fountain', 'bryant-rink', 'bryant-tree', 'wollman-rink', 'wollman-ice', 'maine-monument', 'municipal-building', 'woolworth', 'cloisters', 'haupt-conservatory', 'greenwood-gate', 'castle-clinton', 'channel-gardens', 'music-hall', 'music-hall-tree', 'custom-house-new-york', 'flatiron', 'fifth-avenue-clock', 'jefferson-market', 'grace-church', 'federal-hall', 'rockefeller-tree', 'grand-central', 'new-york-city-hall', 'ny-public-library', 'st-patricks', 'stock-exchange', 'trinity-church', 'washington-square-arch', 'brooklyn-borough-hall', 'long-island-gantries', 'high-bridge-tower', 'seaport-ships', 'prospect-park-boathouse', 'soldiers-sailors-monument', 'sugar-refinery', 'ellis-island', 'little-island', 'tram-station', 'tram-station-uptown', 'carousel-house', 'flight-center', 'belvedere', 'state-pavilion', 'pavilion-towers', 'tennis-stadium', 'hell-gate' ];
+	'vessel', 'grand-central-hall', 'oculus-hall', 'moynihan-hall', 'cooper-union', 'brooklyn-library', 'hall-of-science', 'newtown-creek-eggs', 'new-museum', 'st-nicholas-shrine', 'bridge-bus-station', 'cleopatras-needle', 'kingsbridge-armory', 'the-shed', 'oculus', 'world-trade-memorial', 'brooklyn-arena', 'brooklyn-museum', 'red-lighthouse', 'chevron-house', 'chrysler', 'empire-state', 'riverside-church', 'glass-cube', 'harlem-theater', 'plaza-hotel', 'helmsley', 'met-life-tower', 'post-office', 'carnegie-hall', 'firehouse', 'bedford-corner', 'restaurant-corner', 'liberty-terminal', 'herald-square-store', 'herald-square-lights', 'bennett-clock', 'whitehall-terminal', 'pier-17', 'meadowlands-stadium', 'hoboken-terminal', 'smallpox-hospital', 'court-house', 'kosciuszko-bridge', 'st-bartholomews-church', 'bryant-fountain', 'bryant-rink', 'bryant-tree', 'wollman-rink', 'wollman-ice', 'maine-monument', 'municipal-building', 'woolworth', 'cloisters', 'haupt-conservatory', 'greenwood-gate', 'castle-clinton', 'channel-gardens', 'music-hall', 'music-hall-tree', 'custom-house-new-york', 'flatiron', 'fifth-avenue-clock', 'jefferson-market', 'grace-church', 'federal-hall', 'rockefeller-tree', 'grand-central', 'new-york-city-hall', 'ny-public-library', 'st-patricks', 'stock-exchange', 'trinity-church', 'st-pauls-chapel', 'washington-square-arch', 'brooklyn-borough-hall', 'long-island-gantries', 'high-bridge-tower', 'seaport-ships', 'prospect-park-boathouse', 'soldiers-sailors-monument', 'sugar-refinery', 'ellis-island', 'little-island', 'tram-station', 'tram-station-uptown', 'carousel-house', 'flight-center', 'belvedere', 'state-pavilion', 'pavilion-towers', 'tennis-stadium', 'hell-gate' ];
 const M = 6371008.8 * Math.PI / 180, from = ( icon, [ lat, lon ] ) => [ ( lon - icon.lon ) * M * Math.cos( icon.lat * Math.PI / 180 ), ( lat - icon.lat ) * M ];
 const placeOf = id => ICON_PLACES.find( icon => icon.id === id );
 
@@ -35,6 +35,9 @@ test( 'each has a model, no bigger than it may be, and nothing else built where 
 		assert.ok( icon, id );
 		assert.ok( ICONS.includes( id ), `${ id }: landmarks.js` );
 		assert.ok( existsSync( file ) && statSync( file ).size < 700e3, `${ id }: its file` );
+		// (The game takes a model from its file by this very name: with another it stands empty, and says nothing.)
+		const raw = readFileSync( file ), names = JSON.parse( raw.subarray( 20, 20 + raw.readUInt32LE( 12 ) ) ).nodes.map( node => node.name );
+		assert.ok( names.includes( id ), `${ id }: its file holds ${ names }` );
 		// (A shape made by hand before it had a model.)
 		for ( const shape of looks.shapes ) { const [ e, n ] = from( icon, shape.at ); assert.ok( Math.hypot( e, n ) > 400 || ! partOf( icon, e, n ), `${ id }: a shape at ${ shape.at }` ); }
 
@@ -55,6 +58,17 @@ test( 'a drive to see one starts beside it, not on it, nor in a pool', () => {
 		assert.ok( Number.isFinite( heading ) && Math.hypot( ...at ) < 420, `${ id }: ${ at }` );
 
 	}
+
+} );
+
+test( 'a street mapped through the bus station by the bridge is no tunnel under the avenue, and one beside it still is', () => {
+
+	const icon = { ...ICON_PLACES.find( p => p.id === 'bridge-bus-station' ), e: 100, n: - 50 }, h = icon.heading * Math.PI / 180;
+	const along = ( x0, z0, x1, z1 ) => Array.from( { length: 21 }, ( _, i ) => { const x = x0 + ( x1 - x0 ) * i / 20, z = z0 + ( z1 - z0 ) * i / 20; return [ 100 + x * Math.sin( h ) + z * Math.cos( h ), - 50 + x * Math.cos( h ) - z * Math.sin( h ) ]; } );
+	assert.ok( throughShut( along( - 75, 23, 50, 26 ), [ icon ] ), 'the lane through it' );
+	assert.ok( ! throughShut( along( - 140, 44, 90, 44 ), [ icon ] ), 'the street past its wall' );
+	assert.ok( ! throughShut( along( - 180, 0, 0, 0 ), [ icon ] ), 'the highway, most of it outside' );
+	assert.ok( ! throughShut( along( - 75, 23, 50, 26 ), [ { ...icon, shut: undefined } ] ), 'a landmark that says nothing of it' );
 
 } );
 

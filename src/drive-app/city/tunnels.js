@@ -35,6 +35,20 @@ const halfOf = ( kind, width ) => kind === 'road' ? width / 2 + KERB : kind === 
 export function tubesOf( city, at ) {
 
 	const tubes = [];
+	// (Whether a spot's in a station, or a few metres from one: its roof is over the tracks there, stretch by stretch.)
+	const stations = ( city.under?.halls ?? [] ).map( ( { line, half } ) => {
+
+		const p = [], far = half + 8;
+		for ( let i = 0; i + 1 < line.length; i += 2 ) p.push( [ line[ i ] / 10, line[ i + 1 ] / 10 ] );
+		const [ x0, x1, y0, y1 ] = [ 0, 1 ].flatMap( k => [ Math.min( ...p.map( q => q[ k ] ) ) - far, Math.max( ...p.map( q => q[ k ] ) ) + far ] );
+		return ( x, y ) => x > x0 && x < x1 && y > y0 && y < y1 && p.some( ( a, i ) => {
+
+			const b = p[ i + 1 ] ?? a, dx = b[ 0 ] - a[ 0 ], dy = b[ 1 ] - a[ 1 ], t = Math.max( 0, Math.min( 1, ( ( x - a[ 0 ] ) * dx + ( y - a[ 1 ] ) * dy ) / ( dx * dx + dy * dy || 1 ) ) );
+			return Math.hypot( a[ 0 ] + dx * t - x, a[ 1 ] + dy * t - y ) < far;
+
+		} );
+
+	} );
 	const add = ( flat, heights, o ) => {
 
 		const p = [], half = o.half, need = o.high + SLAB - 0.05;
@@ -77,6 +91,10 @@ export function tubesOf( city, at ) {
 
 		}
 
+		// (A railway's come with a point every few metres, straight on or not: only those that turn it are kept. A big city's subways were
+		// a fifth of what a phone had to hold there.)
+		if ( o.kind === 'rail' ) ease( points, roofed, points.map( ( [ x, y ] ) => stations.some( near => near( x, y ) ) ) );
+
 		const along = [ 0 ];
 		for ( let i = 1; i < points.length; i ++ ) along.push( along[ i - 1 ] + Math.hypot( points[ i ][ 0 ] - points[ i - 1 ][ 0 ], points[ i ][ 1 ] - points[ i - 1 ][ 1 ] ) );
 		const sides = points.map( ( _, i ) => {
@@ -103,6 +121,32 @@ export function tubesOf( city, at ) {
 	for ( const { line, y, half, tracks, name } of city.under?.halls ?? [] ) add( line, y, { kind: 'hall', high: HIGH.hall, half, tracks, name } );
 	mitre( tubes );
 	return tubes;
+
+}
+
+// Leaves out the points of a line that lie on it anyway (to a hand's breadth: they're only to the decimetre), under one roof all the way. (`kept`: which stay whatever they are.)
+const OFF_LINE = 0.07, LONGEST = 40;
+function ease( points, roofed, kept ) {
+
+	const keep = [ 0 ], n = points.length;
+	const straight = ( i, j ) => {
+
+		const a = points[ i ], b = points[ j ], dx = b[ 0 ] - a[ 0 ], dy = b[ 1 ] - a[ 1 ], l = Math.hypot( dx, dy );
+		if ( l > LONGEST || l < 0.01 ) return false;
+		for ( let k = i + 1; k < j; k ++ ) {
+
+			const p = points[ k ], t = ( ( p[ 0 ] - a[ 0 ] ) * dx + ( p[ 1 ] - a[ 1 ] ) * dy ) / l / l;
+			if ( t <= 0 || t >= 1 || Math.abs( ( p[ 0 ] - a[ 0 ] ) * dy - ( p[ 1 ] - a[ 1 ] ) * dx ) / l > OFF_LINE || Math.abs( a[ 2 ] + ( b[ 2 ] - a[ 2 ] ) * t - p[ 2 ] ) > OFF_LINE ) return false;
+
+		}
+
+		return true;
+
+	};
+	for ( let i = 1; i < n - 1; i ++ ) if ( kept[ i ] || roofed[ i ] !== roofed[ i - 1 ] || ! roofed[ i ] || ! straight( keep[ keep.length - 1 ], i + 1 ) ) keep.push( i );
+	if ( n > 1 ) keep.push( n - 1 );
+	roofed.splice( 0, roofed.length, ...keep.slice( 0, - 1 ).map( i => roofed[ i ] ) );
+	points.splice( 0, n, ...keep.map( i => points[ i ] ) );
 
 }
 

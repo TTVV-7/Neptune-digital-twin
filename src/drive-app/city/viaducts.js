@@ -16,6 +16,8 @@ export const VIADUCTS = [ {
 	shut: [ 116, 240 ],
 	// Where it's arched ([ from, to, the rise of its arch ]), and which of those are shut in, with the café there; its last stone.
 	arches: [ [ 11.2, 22, 0.5 ], [ 25.4, 52.8, 3 ], [ 56.6, 84.4, 3 ], [ 87.4, 110.6, 3 ] ], cafe: [ 1, 2 ], end: 115.6,
+	// Where its last stone's open, before the terminal's doors ( from, to, across it ).
+	through: [ - 5.4, 3.7 ],
 } ];
 
 const smooth = t => { const k = Math.min( 1, Math.max( 0, t ) ); return k * k * ( 3 - 2 * k ); };
@@ -84,6 +86,6 @@ export function raiseViaduct( v, roads, buildings ) {
 
 	const deck = [];
 	for ( let d = entry.up[ 0 ]; d < entry.end + 2; d += 2 ) deck.push( [ d, + v.height( d ).toFixed( 2 ) ] );
-	return { gone, shut, drawn: { id: entry.id, line: v.line.map( x => + x.toFixed( 2 ) ), deck, arches: entry.arches, cafe: entry.cafe, end: entry.end } };
+	return { gone, shut, drawn: { id: entry.id, line: v.line.map( x => + x.toFixed( 2 ) ), deck, arches: entry.arches, cafe: entry.cafe, end: entry.end, through: entry.through } };
 
 }
