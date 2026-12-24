@@ -45,6 +45,10 @@ export const ICONS = [
 	'coit-tower', 'dragon-gate', 'ferry-building', 'grace-cathedral', 'palace-of-fine-arts', 'saints-peter-and-paul', 'salesforce-tower', 'sentinel-building', 'sf-city-hall', 'sutro-tower', 'transamerica-pyramid',
 	// Paris's (scripts/blender/paris.py; the Eiffel Tower is drawn in icons.js).
 	'grand-palais', 'invalides-dome', 'july-column', 'louvre-pyramid', 'luxor-obelisk', 'madeleine', 'notre-dame', 'opera-garnier', 'paris-pantheon', 'sacre-coeur', 'vendome-column',
+	// Osaka's and Kyoto's (scripts/blender/osaka.py and kyoto.py).
+	'abeno-harukas', 'chionin-gate', 'dotonbori-crab', 'fushimi-inari', 'ginkaku', 'heian-gate', 'heian-hall', 'heian-torii', 'hep-five-wheel', 'higashi-honganji', 'kaiyukan',
+	'kinkaku', 'kiyomizu-gate', 'kiyomizu-pagoda', 'kiyomizu-stage', 'kyocera-dome', 'kyoto-station', 'kyoto-tower', 'minamiza', 'nanzenji-gate', 'nijo-gate', 'osaka-castle',
+	'osaka-public-hall', 'sanjusangendo', 'shitennoji', 'sumiyoshi-bridge', 'tempozan-wheel', 'toji-pagoda', 'tsutenkaku', 'umeda-sky', 'yasaka-gate', 'yasaka-lion', 'yasaka-pagoda',
 	'arc-du-carrousel', 'centre-pompidou', 'hotel-de-ville', 'institut-de-france', 'moulin-rouge', 'musee-dorsay', 'palais-de-chaillot', 'pont-alexandre-iii', 'saint-sulpice', 'sainte-chapelle', 'tour-montparnasse', 'tour-saint-jacques',
 	// Tokyo's (scripts/blender/tokyo.py).
 	'big-sight', 'budokan', 'cocoon-tower', 'diet', 'docomo-yoyogi', 'fuji-tv', 'hozomon', 'kabukiza', 'kaminarimon', 'kokugikan', 'sensoji', 'sensoji-pagoda', 'shibuya-109', 'super-dry-hall', 'tocho', 'tokyo-dome', 'tokyo-skytree', 'tokyo-station', 'tokyo-tower', 'wako', 'yoyogi-gym', 'zojoji-gate',
