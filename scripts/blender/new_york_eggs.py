@@ -163,6 +163,20 @@ def newtown_creek_eggs():
         k.box(tank, (w, h, w * 1.3), (px, y(8.2), pz))
     for c in (-9, 9):
         tower(-74.6, c, 3.2, 3.2, 15.5, 7.8)
+    # ( Its panels' joints, a row of small high windows, a coping, and pipes for the rain. )
+    for i in range(1, 12):
+        c = mix(z0, z1, i / 12)
+        for v0, v1 in ((1.0, 4.35), (6.5, 8.6)) if 6 < c < 17.5 else ((4.3, 8.6),) if -13 < c < -8.6 else ((1.0, 8.6),):
+            k.poly(bands, (x0 - 0.012, y(v0), c - 0.02), (x0 - 0.012, y(v0), c + 0.02), (x0 - 0.012, y(v1), c + 0.02), (x0 - 0.012, y(v1), c - 0.02))
+    for c0, c1 in ((z0, -13), (-8.6, z1)):
+        k.poly(bands, (x0 - 0.012, y(4.28), c0), (x0 - 0.012, y(4.28), c1), (x0 - 0.012, y(4.32), c1), (x0 - 0.012, y(4.32), c0))
+    for i in range(4):
+        c = -7.2 + i * 3.1
+        k.poly(pane, (x0 - 0.05, y(5.4), c), (x0 - 0.05, y(5.4), c + 2.0), (x0 - 0.05, y(6.3), c + 2.0), (x0 - 0.05, y(6.3), c))
+        k.box(tank, (0.12, 0.08, 2.2), (x0 - 0.06, y(5.32), c + 1.0))
+    k.box(ring, (0.5, 0.22, z1 - z0 + 0.3), (x0 + 0.05, y(8.55), (z0 + z1) / 2))
+    for c in (-15.4, 4.6):
+        k.pipe(ring, [(x0 - 0.1, y(0.2), c), (x0 - 0.1, y(8.4), c)], 0.07, 5)
     # Doors in the round walls, a lamp over each.
     for i in (-2, -1, 1, 2):
         for e in (-1, 1):
