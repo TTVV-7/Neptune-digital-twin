@@ -100,22 +100,23 @@ export function raiseNorth( ctx, a, b, street ) {
 
 		};
 		const side = ( [ p, o, du, dv ], k, y ) => spot( p - dv * half * k, o + du * half * k, y ), flat = ( [ p, o, du, dv ], k ) => [ p - dv * half * k, o + du * half * k ];
-		const every = TOUCH ? 4 : 1, y = i => top - rise * i / count;
+		const every = TOUCH ? Math.ceil( count / 3 ) : 1, y = i => top - rise * i / count;
 		for ( let i = 0; i < count; i += every ) {
 
 			const j = Math.min( count, i + every ), p = at_( i * go ), q = at_( j * go ), h = TOUCH ? y( j ) : y( i + 1 ) + 0.02, k = TOUCH ? y( i ) : h;
 			plain.slab( side( p, 1, k ), side( q, 1, h ), side( q, - 1, h ), side( p, - 1, k ), metal );
+			// (A phone does without its far iron: the near one hides it.)
 			plain.slab( side( p, - 1, k - 0.05 ), side( q, - 1, h - 0.05 ), side( q, 1, h - 0.05 ), side( p, 1, k - 0.05 ), metal );
 			// (The irons it hangs between.)
 			plain.slab( side( p, 1, y( i ) - 0.26 ), side( q, 1, y( j ) - 0.26 ), side( q, 1, y( j ) + 0.03 ), side( p, 1, y( i ) + 0.03 ), metal );
-			plain.slab( side( q, - 1, y( j ) - 0.26 ), side( p, - 1, y( i ) - 0.26 ), side( p, - 1, y( i ) + 0.03 ), side( q, - 1, y( j ) + 0.03 ), metal );
+			if ( ! TOUCH ) plain.slab( side( q, - 1, y( j ) - 0.26 ), side( p, - 1, y( i ) - 0.26 ), side( p, - 1, y( i ) + 0.03 ), side( q, - 1, y( j ) + 0.03 ), metal );
 
 		}
 		// Its rails, in lengths of a few steps.
-		const parts = r ? 5 : 2;
+		const parts = TOUCH ? ( r ? 3 : 1 ) : r ? 5 : 2, bends = parts - ( TOUCH ? 1 : 2 ), runs = parts - bends;
 		for ( let i = 0; i < parts; i ++ ) {
 
-			const c = r ? ( i < 2 ? run * i / 2 : run + r * Math.PI / 2 * ( i - 2 ) / 3 ) : count * go * i / parts, d = r ? ( i < 2 ? run * ( i + 1 ) / 2 : run + r * Math.PI / 2 * ( i - 1 ) / 3 ) : count * go * ( i + 1 ) / parts;
+			const c = r ? ( i < runs ? run * i / runs : run + r * Math.PI / 2 * ( i - runs ) / bends ) : count * go * i / parts, d = r ? ( i < runs ? run * ( i + 1 ) / runs : run + r * Math.PI / 2 * ( i - runs + 1 ) / bends ) : count * go * ( i + 1 ) / parts;
 			for ( const k of [ 1, - 1 ] ) rail( [ ...flat( at_( c ), k ), top - rise * c / ( count * go ) ], [ ...flat( at_( d ), k ), top - rise * d / ( count * go ) ], 0.9, BARS, metal );
 
 		}
@@ -140,6 +141,18 @@ export function raiseNorth( ctx, a, b, street ) {
 
 		}
 		const brick = shade.copy( tint ).multiplyScalar( 0.94 ).clone(), steps = roll < 0.72 && wide > 4 ? [ [ 0, 0.1, 0.62 ], [ 0.1, 0.32, 0.3 ], [ 0.32, 0.42, 0.62 ], [ 0.42, 0.58, 0.95 ], [ 0.58, 0.68, 0.62 ], [ 0.68, 0.9, 0.3 ], [ 0.9, 1, 0.62 ] ] : [ [ 0, 1, 0.35 ] ];
+		// (On a phone two steps, and their faces to the street: a tenth of what all of it takes.)
+		if ( TOUCH ) {
+
+			for ( const [ p, q, tall ] of roll < 0.72 && wide > 4 ? [ [ 0, 1, 0.36 ], [ 0.36, 0.64, 0.95 ] ] : [ [ 0, 1, 0.35 ] ] ) {
+
+				block( u0 + wide * p, u0 + wide * q, - 0.24, 0.04, y - 0.05, y + tall, brick, p ? 'flr' : 'f' );
+				block( u0 + wide * p - 0.03, u0 + wide * q + 0.03, - 0.28, 0.1, y + tall, y + tall + 0.09, COPING, 'ft' );
+
+			}
+			return;
+
+		}
 		for ( const [ p, q, tall ] of steps ) {
 
 			block( u0 + wide * p, u0 + wide * q, - 0.24, 0.04, y - 0.05, y + tall, brick, 'fblr' );
