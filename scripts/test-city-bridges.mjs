@@ -104,14 +104,14 @@ test( 'Vancouver\'s landmarks stand in the listed city, each with its model', ()
 	const root = new URL( '../', import.meta.url ), city = JSON.parse( readFileSync( new URL( 'drive/public/cities/vancouver.json', root ) ) );
 	const { landmarks, replaced } = iconsIn( city );
 	const ids = landmarks.map( l => l.id );
-	for ( const id of [ 'public-library', 'sun-tower', 'marine-building', 'rogers-arena', 'vancouver-house', 'burrard-bridge' ] ) assert.ok( ids.includes( id ), id );
+	for ( const id of [ 'public-library', 'sun-tower', 'marine-building', 'rogers-arena', 'vancouver-house', 'burrard-bridge', 'neptune-berths', 'neptune-coal', 'neptune-potash', 'cement-silos' ] ) assert.ok( ids.includes( id ), id );
 	assert.ok( ! ids.includes( 'bc-place' ), 'not twice' );
 	assert.ok( replaced.size > 5 && replaced.size < 80, `${ replaced.size } buildings` );
 	const list = readFileSync( new URL( 'src/drive-app/city/landmarks.js', root ), 'utf8' );
 	for ( const icon of ICON_PLACES ) if ( Math.abs( icon.lat - 49.28 ) < 0.1 && ! icon.kit ) {
 
-		assert.ok( existsSync( new URL( `drive/public/cities/kit/icons/${ icon.id }.glb`, root ) ), icon.id );
-		assert.ok( list.includes( `'${ icon.id }'` ), `${ icon.id } is fetched` );
+		assert.ok( existsSync( new URL( `drive/public/cities/kit/icons/${ icon.as ?? icon.id }.glb`, root ) ), icon.id );
+		assert.ok( list.includes( `'${ icon.as ?? icon.id }'` ), `${ icon.id } is fetched` );
 
 	}
 
@@ -140,6 +140,20 @@ test( 'a bridge drawn in pieces has no gap where it bends', () => {
 	// All across the bend, out to just inside its outer edge.
 	for ( const [ x, y ] of [ [ 0, 0 ], [ 1, - 5.4 ], [ 0.3, - 5.4 ], [ 2, - 5 ], [ - 1, 5 ] ] ) assert.ok( on( x, y, 20 ), `a hole at ${ x }, ${ y }` );
 	assert.deepEqual( faults( city, on ).open, [] );
+
+} );
+
+test( 'a cycle ramp that winds up round and round doesn\'t climb over itself without end', () => {
+
+	// Three turns, each drawn a step to the side of the last, so they cross; then a bridge over a street.
+	const turns = Array.from( { length: 37 }, ( _, i ) => { const a = i * Math.PI / 6, k = Math.floor( i / 12 ); return [ - 60 + 13 * Math.cos( a ) + ( k === 1 ? 3 : 0 ), 13 * Math.sin( a ) + ( k === 2 ? 3 : 0 ) ]; } );
+	const { heights } = deckHeights( [
+		way( [ [ - 47, - 60 ], turns[ 0 ] ], { path: true, width: 3 } ), bridge( turns, { path: true, width: 3 } ),
+		bridge( [ turns[ 36 ], [ 40, 0 ] ], { path: true, width: 3 } ), way( [ [ 40, 0 ], [ 120, 0 ] ], { path: true, width: 3 } ),
+		way( [ [ 0, - 200 ], [ 0, 200 ] ] ),
+	], flat );
+	assert.ok( Math.max( ...heights[ 1 ].y ) < 5 + 11, `it stands ${ ( Math.max( ...heights[ 1 ].y ) - 5 ).toFixed( 1 ) } m up` );
+	assert.ok( heightAt( heights[ 2 ], 0, 0 ) >= 5 + 5, 'and the bridge at its top still clears the street' );
 
 } );
 
