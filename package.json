@@ -189,6 +189,7 @@
     "test:city-skyline": "node --test scripts/test-city-skyline.mjs",
     "test:city-afloat": "node --test scripts/test-city-afloat.mjs",
     "test:city-afloat-ui": "node --test scripts/test-city-afloat-ui.mjs",
+    "test:city-top-board": "node --test scripts/test-city-top-board.mjs",
     "test:city-goals": "node --test scripts/test-city-goals.mjs",
     "test:city-wonders": "node --test scripts/test-city-wonders.mjs",
     "test:city-first-ui": "node --test scripts/test-city-first-ui.mjs",
