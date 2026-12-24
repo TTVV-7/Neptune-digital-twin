@@ -5,13 +5,15 @@ import { join } from 'node:path';
 import { buildPlace } from '../../src/drive-app/city/place.js';
 
 const { default: sharp } = await import( 'sharp' );
-const M = 111195, SPOTS = [ [ 43.6530, - 79.3850 ], [ 43.6500, - 79.4200 ], [ 43.6620, - 79.3450 ] ];
+// (node scripts/toronto/trolley.mjs melbourne: another city's.)
+const TOWNS = { toronto: [ 'Toronto', [ 43.6530, - 79.3850 ], [ 43.6500, - 79.4200 ], [ 43.6620, - 79.3450 ] ], melbourne: [ 'Melbourne', [ - 37.8150, 144.9640 ], [ - 37.8000, 144.9760 ], [ - 37.8350, 144.9760 ], [ - 37.8620, 144.9800 ] ] };
+const M = 111195, town = process.argv[ 2 ] ?? 'toronto', [ called, ...SPOTS ] = TOWNS[ town ];
 const decodeElevation = async url => { const { data, info } = await sharp( Buffer.from( await ( await fetch( url ) ).arrayBuffer() ) ).ensureAlpha().raw().toBuffer( { resolveWithObject: true } ); return { width: info.width, height: info.height, data, bytes: 0 }; };
-const lat0 = 43.655, lon0 = - 79.385, cos0 = Math.cos( lat0 * Math.PI / 180 );
+const [ lat0, lon0 ] = town === 'toronto' ? [ 43.655, - 79.385 ] : SPOTS[ 0 ], cos0 = Math.cos( lat0 * Math.PI / 180 );
 let lines = [];
 for ( const [ lat, lon ] of SPOTS ) {
 
-	const { city } = await buildPlace( { lat, lon, half: 1600, name: 'Toronto', decodeElevation } ), cos = Math.cos( lat * Math.PI / 180 );
+	const { city } = await buildPlace( { lat, lon, half: 1600, name: called, decodeElevation } ), cos = Math.cos( lat * Math.PI / 180 );
 	for ( const line of city.trams ?? [] ) { const own = []; for ( let i = 0; i < line.length; i += 2 ) own.push( [ ( lon + line[ i ] / 10 / M / cos - lon0 ) * M * cos0, ( lat + line[ i + 1 ] / 10 / M - lat0 ) * M ] ); lines.push( own ); }
 
 }
@@ -30,5 +32,5 @@ for ( const l of lines ) {
 }
 
 const text = kept.map( l => `\t[${ l.flatMap( ( [ x, y ] ) => [ + ( lat0 + y / M ).toFixed( 5 ), + ( lon0 + x / M / cos0 ).toFixed( 5 ) ] ).join() }],` ).join( '\n' );
-writeFileSync( join( import.meta.dirname, '../../src/drive-app/city/looks/toronto-trolley.js' ), `// Made by scripts/toronto/trolley.mjs: the streets with the streetcars' wires over them, [ lat, lon, ... ] (street-character.js).\nexport default [\n${ text }\n];\n` );
+writeFileSync( join( import.meta.dirname, `../../src/drive-app/city/looks/${ town }-trolley.js` ), `// Made by scripts/toronto/trolley.mjs${ town === 'toronto' ? '' : ` ${ town }` }: the streets with the streetcars' wires over them, [ lat, lon, ... ] (street-character.js).\nexport default [\n${ text }\n];\n` );
 console.log( `${ kept.length } lines, ${ Math.round( kept.reduce( ( s, l ) => s + long( l ), 0 ) / 1000 ) } km, ${ Math.round( text.length / 1024 ) } KB` );

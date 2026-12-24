@@ -241,6 +241,20 @@ function regionLook( lat, lon, raised, dry ) {
 		],
 		ground: { yard: 0x9c9468, green: 0x7f9a50, dry: 0.4 },
 	};
+	// São Paulo: tipuanas arched over the streets of the Jardins, pink and yellow ipês and sibipirunas, palms round the old middle.
+	if ( regionAt( lat, lon ) === 'saopaulo' ) return {
+		name: 'São Paulo',
+		street: [ [ 'oak', 0.4 ], [ 'maple', 0.24 ], [ 'jacaranda', 0.16 ], [ 'royal', 0.08 ], [ 'banyan', 0.07 ], [ 'cherry', 0.05 ] ],
+		park: [ [ 'oak', 0.3 ], [ 'maple', 0.2 ], [ 'royal', 0.12 ], [ 'banyan', 0.16 ], [ 'jacaranda', 0.12 ], [ 'pine', 0.1 ] ],
+		forest: [ [ 'oak', 0.42 ], [ 'maple', 0.28 ], [ 'banyan', 0.2 ], [ 'royal', 0.1 ] ],
+		each: { park: 220, forest: 90 }, forests: [], gap: 13, fill: true, bare: 0.36, small: 0.76, under: 0.35,
+		avenues: [
+			// (The Jardins and Higienópolis under a roof of leaves; the old middle, with few; the palms of the Vale do Anhangabaú.)
+			{ line: [ - 23.5600, - 46.6680, - 23.5780, - 46.6690 ], reach: 900, street: [ [ 'oak', 0.55 ], [ 'maple', 0.25 ], [ 'jacaranda', 0.2 ] ] },
+			{ line: [ - 23.5440, - 46.6385, - 23.5490, - 46.6385 ], reach: 70, street: [ [ 'royal', 0.7 ], [ 'jacaranda', 0.3 ] ] },
+		],
+		ground: { yard: 0x84965a, green: 0x629246, dry: 0.12 },
+	};
 	// Buenos Aires: planes meeting over the streets, jacarandas and tipas along the avenues, silk floss trees and palms in Palermo's parks.
 	if ( regionAt( lat, lon ) === 'buenosaires' ) return {
 		name: 'Buenos Aires',
@@ -410,6 +424,38 @@ function regionLook( lat, lon, raised, dry ) {
 			{ line: [ 51.5021, - 0.1396, 51.5064, - 0.1297 ], reach: 30, street: [ [ 'plane', 1 ] ] },
 		],
 		ground: { yard: 0x7f9a55, green: 0x6a9a48, dry: 0.1 },
+	};
+	// Cape Town: planes and oaks down the old streets, umbrella pines on the mountain's skirts, palms on the Grand Parade and along the sea at Camps Bay, gums, and low grey-green scrub up the slopes.
+	if ( regionAt( lat, lon ) === 'capetown' ) return {
+		name: 'Cape Town',
+		street: [ [ 'plane', 0.34 ], [ 'olive', 0.28 ], [ 'oak', 0.16 ], [ 'palm', 0.14 ], [ 'umbrella', 0.08 ] ],
+		park: [ [ 'oak', 0.38 ], [ 'umbrella', 0.24 ], [ 'olive', 0.2 ], [ 'palm', 0.1 ], [ 'plane', 0.08 ] ],
+		forest: [ [ 'umbrella', 0.45 ], [ 'olive', 0.35 ], [ 'pine', 0.2 ] ],
+		each: { park: 260, forest: 140, shrub: 45 }, forests: [], gap: 15, bare: 0.42, under: 0.3,
+		avenues: [
+			// (The Grand Parade; Camps Bay's and Sea Point's fronts; Company's Garden's avenue of oaks.)
+			{ line: [ - 33.9238, 18.4232, - 33.9254, 18.4256 ], reach: 75, street: [ [ 'palm', 1 ] ] },
+			{ line: [ - 33.9490, 18.3782, - 33.9560, 18.3765 ], reach: 60, street: [ [ 'palm', 1 ] ] },
+			{ line: [ - 33.9040, 18.3990, - 33.9230, 18.3780 ], reach: 70, street: [ [ 'palm', 1 ] ] },
+			{ line: [ - 33.9252, 18.4192, - 33.9305, 18.4130 ], reach: 30, street: [ [ 'oak', 1 ] ] },
+		],
+		ground: { yard: 0x8f9660, green: 0x7f9a54, forest: 0x55613f, scrub: 0x74774f, meadow: 0x9a925e, dry: 0.4 },
+	};
+	// Melbourne: planes and elms down its wide streets and through its gardens, gums along the river, cypresses up to the Shrine, palms by the bay.
+	if ( regionAt( lat, lon ) === 'melbourne' ) return {
+		name: 'Melbourne',
+		street: [ [ 'plane', 0.56 ], [ 'maple', 0.14 ], [ 'linden', 0.12 ], [ 'olive', 0.12 ], [ 'palm', 0.03 ], [ 'jacaranda', 0.03 ] ],
+		park: [ [ 'oak', 0.34 ], [ 'linden', 0.24 ], [ 'olive', 0.22 ], [ 'plane', 0.12 ], [ 'palm', 0.05 ], [ 'cypress', 0.03 ] ],
+		forest: [ [ 'olive', 0.6 ], [ 'oak', 0.25 ], [ 'maple', 0.15 ] ],
+		each: { park: 260, forest: 120, shrub: 55 }, forests: [], gap: 13, bare: 0.3, under: 0.25,
+		avenues: [
+			// (The way up to the Shrine; the gardens' avenues to the Exhibition Building; the Esplanade, Acland Street and Catani Gardens by the bay; St Kilda Road and Royal Parade.)
+			{ line: [ - 37.8290, 144.9728, - 37.8318, 144.9740 ], reach: 45, street: [ [ 'cypress', 1 ] ] },
+			{ line: [ - 37.8610, 144.9700, - 37.8685, 144.9790 ], reach: 170, street: [ [ 'palm', 1 ] ] },
+			{ line: [ - 37.8215, 144.9695, - 37.8560, 144.9815 ], reach: 26, street: [ [ 'linden', 0.5 ], [ 'plane', 0.5 ] ] },
+			{ line: [ - 37.8010, 144.9575, - 37.7800, 144.9605 ], reach: 30, street: [ [ 'linden', 1 ] ] },
+		],
+		ground: { yard: 0x86945a, green: 0x74994c, forest: 0x5a6440, scrub: 0x6f7446, meadow: 0x9a9458, dry: 0.35 },
 	};
 	// Sydney: planes in the city's streets, big figs in its parks, paperbarks, gums and jacarandas down the rows of terraces, palms by the harbour; gum woods with scrub under them.
 	if ( regionAt( lat, lon ) === 'sydney' ) return {

@@ -9965,7 +9965,7 @@ describe( 'World Drive challenges', () => {
 		assert.deepEqual( res.json.upcoming.map( u => `${ u.world } ${ u.key } ${ u.source }` ).sort(), CHALLENGE_WORLDS.flatMap( world => [
 			`${ world } day:2026-11-17 rotation`, `${ world } month:2026-12 rotation`, `${ world } week:2026-11-23 rotation`,
 		] ).sort() );
-		assert.equal( res.json.featured.earth.length, 17 );
+		assert.equal( res.json.featured.earth.length, SPOTS.length + 5 );
 		assert.equal( res.json.featured.moon.length, MOON_PLACES.length );
 		for ( const world of OFF_EARTH.filter( world => world !== 'moon' && CHALLENGE_WORLDS.includes( world ) ) ) assert.deepEqual( res.json.featured[ world ].map( p => p.id ), PLACES_ON[ world ].map( p => p.id ), world );
 		assert.deepEqual( res.json.approved, [] );
