@@ -140,7 +140,7 @@ def meadowlands_stadium():
         t = P.angles(a - GAP, a + GAP, 3.2)
         P.ring(floor, t, [(at(0.62), G + 26.4), (at(1.0, 0.4), G + 26.4)])
         P.ring(steel, t, [(at(1.0, 0.4), G + 26.4), (at(1.0, 0.4), G + 45.6)])
-        F = P.frame(a, at(0.74)(a))
+        F = P.frame(a, at(0.56)(a))
         k.box(board, (36.0, 12.4, 1.4), (0, G + 29.4, -0.8), F)
         k.poly(screen, *[F(s, G + h, 0.0) for s, h in ((-17.4, 30.0), (17.4, 30.0), (17.4, 41.2), (-17.4, 41.2))])
         words(k, text, F, ("NEW YORK", "NEW JERSEY")[q % 2], 0, 33.4, 4.4, 0.08)
