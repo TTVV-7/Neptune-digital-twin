@@ -3,6 +3,7 @@
 //   node scripts/soak-city.mjs <spot,spot...> [seconds a spot]
 // Nothing is drawn (the pictures aren't what's looked at, and drawing in software is slow), so an hour
 // of driving is minutes here. The map's tiles are kept in CITY_TILE_CACHE as shots-city-looks.mjs's.
+// ROAD=1: along a famous road (wonders.js: `drive`) from its start instead, as a driver would, and how that went.
 // PHONE=1 for a phone's page, PORT (default 5311), REPO=<folder> another checkout, SEED for the bot.
 import { spawn } from 'node:child_process';
 import { createHash } from 'node:crypto';
@@ -27,6 +28,10 @@ const SPOTS = {
 	arc: 'place=48.87380,2.29620&name=Arc%20de%20Triomphe&go=1',
 	sydney: 'place=-33.85230,151.21080&name=Sydney&go=1',
 	london: 'place=51.50074,-0.12462&name=London&go=1',
+	stelvio: 'place=46.533509,10.481822&name=Stelvio&go=1',
+	bigsur: 'place=36.369475,-121.90188&name=Big%20Sur&go=1',
+	nordschleife: 'place=50.339892,6.955393&name=Nordschleife&go=1',
+	spa: 'place=50.4436,5.96558&name=Spa&go=1',
 	venice: 'place=45.43710,12.33260&name=Venice&go=1',
 	village: 'place=46.02070,7.74910&name=Zermatt&go=1',
 	desert: 'place=24.50000,15.00000&name=Sahara&go=1',
@@ -108,6 +113,54 @@ function bot( { seconds, seed, travel } ) {
 
 }
 
+// A driver on a famous road: keeps to its line, and says how far it went, how far off it came, how it sat on it, and what stopped it.
+async function along( { seconds, seed: direction } ) {
+
+	const { layRoad, driveRoad } = await import( '/src/drive-app/city/drive-roads.js' ), { wonderOf } = await import( '/src/drive-app/city/wonders.js' );
+	const { cityDrive: c } = window, { driver, renderer } = c, { data } = c.city, wonder = wonderOf( data.wonder );
+	const road = await driveRoad( wonder, path => fetch( path ).then( res => res.arrayBuffer() ) ), laid = layRoad( road, wonder, data.origin, data.cos ), n = road.count;
+	let frames = 0;
+	renderer.render = () => { frames ++; };
+	if ( c.look ) c.look.render = renderer.render;
+	// (The whole of it, from above: is what's driven on where its surface is?)
+	const notes = {}, note = ( what, more ) => { ( notes[ what ] ??= { times: 0, first: more } ).times ++; }, began = performance.now();
+	for ( let i = 0; i < n; i ++ ) { const y = c.groundAt( laid.x[ i ], laid.y[ i ], road.high[ i ] + 2.5 )?.y; if ( y === undefined || Math.abs( y - road.high[ i ] ) > 0.12 ) note( 'its surface is not where it should be', `${ road.along[ i ] } m along: ${ y } for ${ road.high[ i ] }` ); }
+	const held = new Set(), key = ( code, down ) => { if ( down === held.has( code ) ) return; down ? held.add( code ) : held.delete( code ); window.dispatchEvent( new KeyboardEvent( down ? 'keydown' : 'keyup', { code, key: code, bubbles: true } ) ); };
+	return new Promise( done => {
+
+		let went = 0, last = null, off = 0, stuck = 0, fast = 0, way = 0, high = 0, low = 0, out = false, hits = 0, was = 0;
+		const beat = setInterval( () => {
+
+			if ( performance.now() - began > seconds * 1000 ) { clearInterval( beat ); for ( const code of [ ...held ] ) key( code, false ); return done( { frames, notes, went: Math.round( went ), furthestOff: + off.toFixed( 1 ), topSpeed: Math.round( fast * 3.6 ), above: + high.toFixed( 2 ), below: + low.toFixed( 2 ), at: Math.round( road.along[ last?.i ?? 0 ] ) } ); }
+			if ( was - Math.abs( driver.speed ) > 4 ) hits ++;
+			was = Math.abs( driver.speed );
+			const s = laid.near( driver.east, driver.north, 60 );
+			if ( ! s ) { note( 'lost the road', `${ driver.east }, ${ driver.north }` ); return; }
+			const heading = driver.heading * Math.PI / 180;
+			if ( ! way ) { const j = ( s.i + 1 ) % n; way = ( laid.x[ j ] - laid.x[ s.i ] ) * Math.sin( heading ) + ( laid.y[ j ] - laid.y[ s.i ] ) * Math.cos( heading ) >= 0 ? 1 : - 1; }
+			if ( last && Math.abs( road.along[ s.i ] - road.along[ last.i ] ) < 200 ) went += Math.abs( road.along[ s.i ] - road.along[ last.i ] );
+			// (Past its rail or wall.)
+			const past = s.d > road.half[ s.i ] + ( s.left ? road.left : road.right )[ s.i ] + 2.2;
+			if ( past && ! out ) note( 'went off it', `${ Math.round( road.along[ s.i ] ) } m along at ${ Math.round( Math.abs( driver.speed ) * 3.6 ) } km/h, ${ s.left ? 'left' : 'right' }, ${ ( driver.y - road.high[ s.i ] ).toFixed( 1 ) } m over it, ${ driver.grounded ? 'on the ground' : 'in the air' }, had hit ${ hits }` );
+			out = past;
+			last = s; off = Math.max( off, s.d - road.half[ s.i ] ); fast = Math.max( fast, Math.abs( driver.speed ) );
+			const over = driver.y - laid.heightAt( driver.east, driver.north );
+			if ( s.d < road.half[ s.i ] && driver.grounded ) { high = Math.max( high, over ); low = Math.min( low, over ); }
+			// Where it's looking, and how slow the bends in sight make it.
+			const speed = Math.abs( driver.speed ), ahead = 5 + speed * 0.55; let k = s.i, gone = 0, most = 60, aim = null;
+			for ( let steps = 0; gone < 25 + speed * speed / 6 && steps < 120; steps ++ ) { const j = ( k + way + n ) % n; if ( ! road.loop && ( k + way < 0 || k + way >= n ) ) break; gone += Math.hypot( laid.x[ j ] - laid.x[ k ], laid.y[ j ] - laid.y[ k ] ); k = j; if ( ! aim && gone > ahead ) aim = k; most = Math.min( most, Math.sqrt( Math.min( 3600, 6 / Math.max( 0.0015, Math.abs( road.turn[ k ] ) ) ) + 2 * 3 * gone ) ); }
+			if ( aim === null ) { note( 'came to its end', '' ); most = 0; aim = k; }
+			const to = Math.atan2( laid.x[ aim ] - driver.east, laid.y[ aim ] - driver.north ), turn = Math.atan2( Math.sin( to - heading ), Math.cos( to - heading ) );
+			key( 'KeyA', turn < - 0.035 ); key( 'KeyD', turn > 0.035 ); key( 'KeyW', speed < most ); key( 'KeyS', speed > most + 2 );
+			stuck = speed < 1 && most > 3 ? stuck + 1 : 0;
+			if ( stuck === 60 ) note( 'stopped by something', `${ road.along[ s.i ] } m along, ${ s.d.toFixed( 1 ) } m off its middle` );
+
+		}, 50 );
+
+	} );
+
+}
+
 for ( const name of names ) {
 
 	const context = await browser.newContext( PHONE ? { viewport: { width: 390, height: 844 }, deviceScaleFactor: 1.5, hasTouch: true, isMobile: true } : { viewport: { width: 1000, height: 600 } } );
@@ -158,7 +211,7 @@ for ( const name of names ) {
 				sizes.push( `${ Math.round( usedSize / 1048576 ) }+${ Math.round( backingStorageSize / 1048576 ) } MB, ${ geometries } shapes, ${ textures } pictures, ${ await page.evaluate( () => `${ window.cityDrive.outskirts?.ready.length ?? 0 } squares` ) }` );
 
 			};
-			const playing = page.evaluate( bot, { seconds, seed: Number( process.env.SEED ) || 7, travel: process.env.TRAVEL === '1' } );
+			const playing = page.evaluate( process.env.ROAD === '1' ? along : bot, { seconds, seed: Number( process.env.SEED ) || 7, travel: process.env.TRAVEL === '1' } );
 			let over = false;
 			playing.finally( () => { over = true; } ).catch( () => {} );
 			while ( ! over ) { await weigh().catch( () => {} ); for ( let i = 0; i < 20 && ! over; i ++ ) await new Promise( done => setTimeout( done, 1000 ) ); }
@@ -186,8 +239,8 @@ for ( const name of names ) {
 		} else bad ++;
 
 	} catch ( err ) { hear( `BOT ${ String( err ).slice( 0, 600 ) }` ); }
-	if ( answer ) console.log( `   ${ answer.frames } frames, ended at ${ answer.at }, heap ${ answer.heap } MB` );
-	for ( const [ what, { times, first, at } ] of Object.entries( answer?.notes ?? {} ) ) { bad ++; console.log( `   ! ${ what } (${ times }x, first at ${ at } ms) ${ first }` ); }
+	if ( answer ) console.log( answer.went === undefined ? `   ${ answer.frames } frames, ended at ${ answer.at }, heap ${ answer.heap } MB` : `   ${ JSON.stringify( { ...answer, notes: undefined } ) }` );
+	for ( const [ what, { times, first, at } ] of Object.entries( answer?.notes ?? {} ) ) { bad ++; console.log( `   ! ${ what } (${ times }x, first${ at === undefined ? '' : ` at ${ at } ms` }) ${ first }` ); }
 	for ( const [ text, times ] of said ) { if ( /^ERROR|CRASH|^BOT/.test( text ) ) bad ++; console.log( `   ${ times }x ${ text }` ); }
 	await context.close().catch( () => {} );
 

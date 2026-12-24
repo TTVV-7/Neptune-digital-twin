@@ -520,7 +520,7 @@ export async function buildOutskirt( city, { look = null, pause = async () => {}
 
 export async function addLandmarks( city, colliders, at ) {
 
-	if ( city.landmarks?.length || city.bridges?.length || city.spans?.length || city.viaducts || city.fair || city.cableways ) colliders.add( buildLandmarks( city, await loadLandmarks( city ), { at } ) );
+	if ( city.landmarks?.length || city.bridges?.length || city.spans?.length || city.parkbridges?.length || city.viaducts || city.skyparks || city.fair || city.cableways ) colliders.add( buildLandmarks( city, await loadLandmarks( city ), { at } ) );
 
 }
 
@@ -1012,7 +1012,7 @@ function buildRoads( city, colliders, group, at, close = null ) {
 
 		roadNumber ++;
 		// (A tunnel's own road is laid with its walls: tunnels.js.)
-		if ( bored === 1 || bored === 3 ) continue;
+		if ( bored === 1 || bored >= 3 ) continue;
 		// This street's junctions: where, and how far from each its lines stop.
 		const junctions = [];
 		if ( kind !== 'path' && width >= ( region?.studs ? 5 : 7 ) && ! heights ) for ( let k = 0; k < line.length; k += 2 ) {

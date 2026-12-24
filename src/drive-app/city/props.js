@@ -11,6 +11,7 @@ import { drivesOn } from './driving-side.js';
 import { avenueTest, LOOKS, pickKind } from './looks.js';
 import { PALM_HEIGHT, palmParts } from './palms.js';
 import { loadFoliage, Planting } from './foliage.js';
+import { skyTrees, underPark } from './sky-parks.js';
 import { within } from './real-trees.js';
 import { TREES } from './street-records.js';
 import { isLamp, lampFor, lampParts, TOPS } from './lamp-posts.js';
@@ -249,7 +250,7 @@ export function* propsParts( city, kinds, { at, roadsNear, nearestRoad, nearestS
 	// (A city's own lamp posts: street-character.js.)
 	const character = characterOf( city );
 	// What goes where: kind -> [ [ east, north, heading (rad), scale ], ... ].
-	const placed = {};
+	const placed = {}, beneath = underPark( city.skyparks );
 	// (No tree on a sports pitch: `clear`; nor in the way of a landmark's best view.)
 	// (Nor in the clear strip mown beside a highway, so cars that leave it don't meet a trunk.)
 	const views = [ ...city.landmarks ?? [], ...city.views ?? [] ];
@@ -267,7 +268,7 @@ export function* propsParts( city, kinds, { at, roadsNear, nearestRoad, nearestS
 		if ( ! spot ) return;
 		[ east, north ] = spot;
 		// (Nor anything over a ramp down to a tunnel.)
-		if ( cut?.( east, north ) ) return;
+		if ( cut?.( east, north ) || beneath( east, north ) ) return;
 		( placed[ kind ] ??= [] ).push( [ east, north, heading, scale, park ] );
 
 	};
@@ -525,10 +526,13 @@ export function* propsParts( city, kinds, { at, roadsNear, nearestRoad, nearestS
 		( placed[ kind ] ??= [] ).push( [ e, n, heading, tall / ( TALL[ kind ] ?? 9 ), 1 ] );
 
 	}
+	// (Nor under a park up on a viaduct, whose own are up on it: sky-parks.js.)
+	const raised = kinds.foliage && trees && city.skyparks ? skyTrees( city.skyparks, city.size[ 0 ] / 2 ) : [];
 	const m = new Matrix4(), q = new Quaternion(), s = new Vector3(), p = new Vector3(), up = new Vector3( 0, 1, 0 ), tint = new Color();
 	// The trees and shrubs: foliage.js's, a tree of a kind at each spot. (Every tree can be hit, in a park or a
 	// forest too: how hard by how tall it stands.)
 	const planting = kinds.foliage && trees ? new Planting( kinds.foliage ) : null;
+	for ( const [ kind, e, y, n, tall ] of raised ) if ( Planting.has( kinds.foliage, kind ) ) planting.add( kind, - e, y, n, random() * 6.28, tall / ( TALL[ kind ] ?? 9 ) );
 	for ( const [ kind, spots ] of Object.entries( placed ) ) {
 
 		if ( planting && Planting.has( kinds.foliage, kind ) ) {

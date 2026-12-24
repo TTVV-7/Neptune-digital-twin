@@ -1,5 +1,6 @@
 import { BufferAttribute, BufferGeometry, Mesh } from 'three';
 import { drivesOn } from './driving-side.js';
+import { inYard } from './icon-places.js';
 import { Numbers, taken } from './lists.js';
 import { middleOf, sectionOf } from './street-section.js';
 
@@ -83,9 +84,10 @@ export function streetField( roads, at ) {
 		}
 
 	};
-	roads.forEach( ( [ line, width, kind, heights, , , , highway ], road ) => {
+	roads.forEach( ( [ line, width, kind, heights, , , bored, highway ], road ) => {
 
-		if ( kind === 'path' ) return;
+		// (4: a famous road, drive-build.js: it has its own edges.)
+		if ( kind === 'path' || bored === 4 ) return;
 		if ( heights ) { deck( line, width, heights, road ); return; }
 		let run = ( ( road + 1 ) * 37.7 ) % 600;
 		for ( let k = 0; k + 3 < line.length; k += 2 ) {
@@ -330,16 +332,18 @@ export function builtUp( ground, buildings, landmarks = [], gardens = null, hard
 
 	}
 
-	if ( ! gardens ) return { town, lived, paving: verges( town, ground, roads ), ...samplerOf( ground ) };
+	if ( ! gardens ) return { town, lived, paving: verges( town, ground, roads, landmarks ), ...samplerOf( ground ) };
 	// (Behind a row of houses, and round the flats of an estate, it's gardens and lawns; by shops, offices and works, paved.)
 	const [ near, by, all ] = [ homes, flats, whole ].map( list => average( list, 25 ) ), paving = town.map( ( v, i ) => all[ i ] > 0 ? v * ( 1 - ease( ( near[ i ] + by[ i ] * ( 1 - ease( cover[ i ], 0.24, 0.36 ) ) ) / all[ i ], 0.5, 0.8 ) ) : v );
-	return { town, lived, paving: verges( paving, ground, roads ), ...samplerOf( ground ) };
+	return { town, lived, paving: verges( paving, ground, roads, landmarks ), ...samplerOf( ground ) };
 
 }
 
 // Beside a highway it's grass, however built up the place it runs through: how much of the ground's paved, with its verges left out.
-function verges( paving, { columns, rows, spacing, west, north }, roads ) {
+// (But not a landmark's own paved ground: the Seaport's pier, by the river's highway.)
+function verges( paving, { columns, rows, spacing, west, north }, roads, landmarks ) {
 
+	const yards = landmarks.filter( l => l.yard ).map( ( { yard, at, heading } ) => ( { yard, at, heading } ) );
 	let out = null;
 	for ( const [ line, width, , , , , bored, highway ] of roads ) {
 
@@ -354,7 +358,7 @@ function verges( paving, { columns, rows, spacing, west, north }, roads ) {
 			for ( let r = r0; r <= r1; r ++ ) for ( let c = c0; c <= c1; c ++ ) {
 
 				const x = west + c * spacing - ax, y = north - r * spacing - ay, t = Math.min( 1, Math.max( 0, ( x * dx + y * dy ) / l2 ) ), d = Math.hypot( x - dx * t, y - dy * t ), i = r * columns + c;
-				if ( d < far ) out[ i ] = Math.min( out[ i ], paving[ i ] * Math.max( 0, ( d - near ) / 14 ) );
+				if ( d < far && ! ( yards.length && inYard( yards, x + ax, y + ay ) ) ) out[ i ] = Math.min( out[ i ], paving[ i ] * Math.max( 0, ( d - near ) / 14 ) );
 
 			}
 
@@ -536,8 +540,9 @@ export function planCrossings( city, field, built ) {
 
 	// The junctions.
 	const nodes = new Map();
-	roads.forEach( ( [ line, width, kind, heights ], road ) => {
+	roads.forEach( ( [ line, width, kind, heights, , , bored ], road ) => {
 
+		if ( bored === 4 ) return;
 		if ( kind === 'path' || width < 6 || heights ) return;
 		for ( let k = 0; k < line.length; k += 2 ) {
 
