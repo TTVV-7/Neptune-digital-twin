@@ -19,11 +19,14 @@
 //   water       its lake's or river's colours: deep, shallow, bed (water.js)
 //   rapids      its high water isn't level: drawn with the land (wonder-ground.js), not as lakes
 //   brush       how much low brush stipples its ground (0 to 1)
+//   crowns      how much of its ground's dark green is trees, drawn each apart, rather than dark meadow (0 to 1; 1 where not said)
 //   own         its built squares take its own heights (put right by scripts/wonders/mend.py), not the elevation tiles'
 //   clears      where the map's buildings are left out, for its own (wonder-models.js): [ west, south, east, north ], m from its middle
 //   views       lines kept clear of trees, so it's seen from its starts: [ from east, north, to east, north, m each side ], m from its middle
 //   falls       (in <id>.json, from scripts/wonders/mend.py) its waterfalls: each the line of its lip ([ m east, m north ], the drop on its left), how thick the water is (0 to 1),
 //               how far out it lands (m), how much mist, and its top and foot (m over the level) where the land's own aren't right
+//   drive       a famous road runs through it, drawn whole (drive-build.js): `pass`, `coast` or `race`
+//   sea         its land goes down under the sea, rather than ending at it
 //   starts      or at the nearest of these within 1.2 km: [ latitude, longitude, heading ]
 export const WONDERS = [
 	{
@@ -90,6 +93,58 @@ export const WONDERS = [
 		views: [ [ 36, - 256, 0, 200, 60 ] ],
 		pads: [ [ 38, - 253, 19 ] ],
 		clears: [ [ - 190, - 205, 190, 190 ] ],
+	},
+	// The famous drives (drive: `pass`, `coast` or `race`): each a road drawn whole from scripts/wonders/drives.py's file of it (drive-roads.js,
+	// drive-build.js). top: what its highest point's called; arches: by the number of each of its bridges, how wide (m) an arch it stands on
+	// and how high that is, and how far apart its columns are; bridges: what those are called.
+	{
+		id: 'stelvio', name: 'Stelvio Pass', at: [ 46.5400, 10.4700 ], level: 1200, reach: 5600, calm: true, own: true, low: 16, brush: 0.12, crowns: 0.12, drive: 'pass', top: 'Passo dello Stelvio',
+		woods: { shape: 'fir', many: 40000, tall: [ 12, 24 ], wide: 4.5, reach: 6500, below: 960, colour: 0x2c4427 },
+		kinds: { land: 'meadow', green: 'meadow', crop: 'meadow', snow: 'scrub', frost: 'forest', tundra: 'scrub' },
+		trees: {
+			name: 'High Alps', street: [ [ 'spruce', 0.7 ], [ 'fir', 0.3 ] ], park: [ [ 'spruce', 0.7 ], [ 'fir', 0.3 ] ], forest: [ [ 'spruce', 0.6 ], [ 'fir', 0.4 ] ],
+			each: { park: 420, forest: 74, shrub: 260 }, forests: [], gap: 0.1, bare: 0.8, small: 0.9, under: 0.25, cliffs: 0.9, stone: 0x99958c,
+			wild: { bare: { tree: 0, shrub: 3000, rock: 420 }, rock: { shrub: 4000, rock: 260 }, scrub: { tree: 0, shrub: 420, grass: 90, rock: 700 }, meadow: { tree: 0, rock: 1500 } },
+			ground: { yard: 0x7d8450, green: 0x748048, forest: 0x4e5a34, scrub: 0x83825a, bare: 0x9a958a, rock: 0x9b968d, dry: 0.3 },
+		},
+		// (Below the great stack of hairpins, looking up it; the pass itself, looking down it.)
+		starts: [ [ 46.533509, 10.481822, - 98 ], [ 46.529419, 10.450294, 74 ], [ 46.557526, 10.514574, - 150 ] ],
+	},
+	{
+		id: 'big-sur', name: 'Big Sur', at: [ 36.3650, - 121.8950 ], level: 0, reach: 6000, calm: true, own: true, low: 9, brush: 0.45, crowns: 0.2, drive: 'coast', sea: true, water: [ 0x07303f, 0x2a7f86, 0x8f8b6c ],
+		kinds: { land: 'scrub', green: 'scrub', crop: 'meadow', forest: 'scrub', snow: 'scrub' },
+		trees: {
+			name: 'Central Coast', street: [ [ 'cypress', 0.6 ], [ 'pine', 0.4 ] ], park: [ [ 'cypress', 0.5 ], [ 'pine', 0.3 ], [ 'oak', 0.2 ] ], forest: [ [ 'fir', 0.5 ], [ 'pine', 0.3 ], [ 'oak', 0.2 ] ],
+			bush: 'sage', each: { park: 700, forest: 90, shrub: 70 }, forests: [], gap: 0.2, bare: 0.6, small: 0.9, under: 0.3, cliffs: 0.8, stone: 0x8c8374,
+			wild: { bare: { tree: 0, shrub: 220, rock: 900 }, rock: { shrub: 500, rock: 500 }, scrub: { tree: 5200, mix: [ [ 'cypress', 0.5 ], [ 'pine', 0.3 ], [ 'oak', 0.2 ] ], shrub: 46, grass: 70, rock: 2600 }, meadow: { tree: 0, shrub: 300, grass: 60 } },
+			ground: { yard: 0x8a8a52, green: 0x7a8248, forest: 0x4f5a34, scrub: 0x7f7f4c, bare: 0xa08f6c, rock: 0x8f8472, dry: 0.5 },
+		},
+		arches: { 1: { wide: 98, rise: 36, gap: 12 }, 2: { wide: 73, rise: 20, gap: 9.5 }, 3: { wide: 46, rise: 14, gap: 8 } },
+		bridges: { 0: 'Little Sur River', 1: 'Bixby Creek', 2: 'Rocky Creek', 3: 'Garrapata Creek' },
+		// (Coming up to Bixby Creek; Rocky Creek; Little Sur; Garrapata.)
+		starts: [ [ 36.369475, - 121.90188, - 4 ], [ 36.37444, - 121.90487, 17 ], [ 36.331797, - 121.890859, 38 ], [ 36.415215, - 121.914365, 1 ] ],
+	},
+	{
+		id: 'nordschleife', name: 'Nordschleife', at: [ 50.3560, 6.9650 ], level: 280, reach: 5600, calm: true, own: true, low: 16, brush: 0.05, crowns: 0.25, drive: 'race',
+		woods: { shape: 'round', many: 60000, tall: [ 13, 24 ], wide: 6.5, reach: 6500, below: 480, colour: 0x3a5528 },
+		trees: {
+			name: 'Eifel', street: [ [ 'birch', 0.4 ], [ 'maple', 0.6 ] ], park: [ [ 'oak', 0.4 ], [ 'birch', 0.3 ], [ 'spruce', 0.3 ] ], forest: [ [ 'spruce', 0.42 ], [ 'oak', 0.3 ], [ 'maple', 0.16 ], [ 'birch', 0.12 ] ],
+			each: { park: 420, forest: 58, shrub: 160 }, forests: [], gap: 0.05, bare: 0, small: 1, under: 0.35, stone: 0x86827a,
+			ground: { yard: 0x7a8f4a, green: 0x6d8a40, forest: 0x46592e, scrub: 0x768446, dry: 0 },
+		},
+		// (By the pits; the jumps at Flugplatz; coming up to the bend with the concrete gutter.)
+		starts: [ [ 50.339892, 6.955393, - 148 ], [ 50.345211, 6.926386, - 39 ], [ 50.372860, 6.987264, - 130 ] ],
+	},
+	{
+		id: 'spa', name: 'Spa-Francorchamps', at: [ 50.4372, 5.9714 ], level: 300, reach: 5600, calm: true, own: true, low: 18, brush: 0.05, crowns: 0.25, drive: 'race',
+		woods: { shape: 'round', many: 50000, tall: [ 13, 25 ], wide: 6.5, reach: 6500, below: 480, colour: 0x37522a },
+		trees: {
+			name: 'Ardennes', street: [ [ 'birch', 0.4 ], [ 'maple', 0.6 ] ], park: [ [ 'oak', 0.4 ], [ 'birch', 0.3 ], [ 'spruce', 0.3 ] ], forest: [ [ 'spruce', 0.55 ], [ 'oak', 0.3 ], [ 'birch', 0.15 ] ],
+			each: { park: 420, forest: 58, shrub: 160 }, forests: [], gap: 0.05, bare: 0, small: 1, under: 0.35, stone: 0x86827a,
+			ground: { yard: 0x7a8f4a, green: 0x6d8a40, forest: 0x46592e, scrub: 0x768446, dry: 0 },
+		},
+		// (The line, before La Source; coming down to Eau Rouge.)
+		starts: [ [ 50.44360, 5.96558, - 30 ], [ 50.444311, 5.968055, 139 ] ],
 	},
 ];
 
