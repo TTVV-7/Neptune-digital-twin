@@ -7887,7 +7887,9 @@ Supporter Pass (or a bonus drive earned or bought with coins, one a day).
   nickname and account as everywhere else show at the top (tap them for the sheet), and rides a level
   or the pass unlocks can be driven. City Drive has its own leaderboard (`world=city`, city-board.js):
   a run there is posted as "Vancouver (City Drive)", counts on that board and its place's, and never
-  on the one for all worlds or the Earth, as smashes score far more there. **Globe** goes back to the
+  on the one for all worlds or the Earth, as smashes score far more there. While driving, this week's top three, your own place and the points to
+  the next driver up are at the right (city/top-board.js; all time's while the week has fewer than
+  three), a chip with your place on a phone; a press opens the board. **Globe** goes back to the
   globe at the spot you're at. A goal at a time comes up while driving (city/goals.js: smash, jump,
   find a place under a blue beam, race there, lose the police), paid in points; a menu switch turns
   them off. The first ones (`FIRST`) are to drive through a building, knock things over and build the
