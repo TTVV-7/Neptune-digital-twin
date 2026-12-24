@@ -324,6 +324,57 @@ export function placeLook( lat, lon, raised = 0, dry = 0 ) {
 		],
 		ground: { yard: 0xa89a74, green: 0x8fa058, dry: 0.55 },
 	};
+	// Shanghai: planes over every street of the old city, cut to a cup; camphors and ginkgos by the new ones, camphors, willows' green and magnolias in the parks.
+	if ( regionAt( lat, lon ) === 'shanghai' ) return {
+		name: 'Shanghai',
+		street: [ [ 'plane', 0.66 ], [ 'oak', 0.2 ], [ 'ginkgo', 0.1 ], [ 'cherry', 0.04 ] ],
+		park: [ [ 'oak', 0.34 ], [ 'plane', 0.2 ], [ 'zelkova', 0.16 ], [ 'ginkgo', 0.1 ], [ 'cherry', 0.12 ], [ 'bonsai', 0.08 ] ],
+		forest: [ [ 'oak', 0.45 ], [ 'zelkova', 0.2 ], [ 'maple', 0.2 ], [ 'cedar', 0.15 ] ],
+		each: { park: 230, forest: 110, shrub: 60 }, forests: [], gap: 11, bare: 0.3, small: 0.8, under: 0.35,
+		avenues: [
+			// (The Bund's promenade and the gardens of Lujiazui: camphors and ginkgos. Century Avenue: ginkgos.)
+			{ line: [ 31.2445, 121.4872, 31.2390, 121.4868, 31.2330, 121.4900 ], reach: 60, street: [ [ 'oak', 0.6 ], [ 'ginkgo', 0.4 ] ] },
+			{ line: [ 31.2400, 121.5000, 31.2290, 121.5250 ], reach: 60, street: [ [ 'ginkgo', 0.6 ], [ 'oak', 0.4 ] ] },
+		],
+		ground: { yard: 0x8a9670, green: 0x6b9a4c, dry: 0.12 },
+	};
+	// Beijing: pagoda trees and poplars in rows, ginkgos in the east, dark old cypresses round the temples and the palace; its ground is dry and pale.
+	if ( regionAt( lat, lon ) === 'beijing' ) return {
+		name: 'Beijing',
+		street: [ [ 'oak', 0.44 ], [ 'linden', 0.24 ], [ 'ginkgo', 0.2 ], [ 'maple', 0.12 ] ],
+		park: [ [ 'cypress', 0.3 ], [ 'oak', 0.28 ], [ 'pine', 0.14 ], [ 'ginkgo', 0.12 ], [ 'linden', 0.1 ], [ 'cherry', 0.06 ] ],
+		forest: [ [ 'cypress', 0.3 ], [ 'oak', 0.3 ], [ 'pine', 0.2 ], [ 'maple', 0.2 ] ],
+		each: { park: 260, forest: 120, shrub: 60 }, forests: [], gap: 12, bare: 0.35, small: 0.8, under: 0.2,
+		avenues: [
+			{ line: [ 39.9235, 116.3909, 39.9080, 116.3912 ], reach: 130, street: [ [ 'cypress', 0.6 ], [ 'oak', 0.4 ] ] },
+			{ line: [ 39.9460, 116.4600, 39.9330, 116.4600 ], reach: 500, street: [ [ 'ginkgo', 0.8 ], [ 'oak', 0.2 ] ] },
+		],
+		ground: { yard: 0x9c9678, green: 0x7f9c56, dry: 0.35 },
+	};
+	// Bangkok: rain trees and figs over the older roads, padauks and mast trees along the new, coconuts by the canals; hardly room for any in the shophouse streets.
+	if ( regionAt( lat, lon ) === 'bangkok' ) return {
+		name: 'Bangkok',
+		street: [ [ 'oak', 0.4 ], [ 'banyan', 0.16 ], [ 'ashoka', 0.18 ], [ 'royal', 0.1 ], [ 'coconut', 0.16 ] ],
+		park: [ [ 'banyan', 0.2 ], [ 'oak', 0.34 ], [ 'coconut', 0.24 ], [ 'royal', 0.12 ], [ 'ashoka', 0.1 ] ],
+		forest: [ [ 'oak', 0.35 ], [ 'banyan', 0.25 ], [ 'coconut', 0.4 ] ],
+		each: { park: 240, forest: 90, shrub: 45 }, forests: [], gap: 14, bare: 0.55, small: 0.66, under: 0.45,
+		avenues: [ { line: [ 13.7570, 100.5000, 13.7590, 100.5060, 13.7700, 100.5120 ], reach: 40, street: [ [ 'oak', 0.8 ], [ 'royal', 0.2 ] ] } ],
+		ground: { yard: 0x8a9c62, green: 0x67a04a, dry: 0.08 },
+	};
+	// Cairo: dusty figs clipped into boxes, date palms, flame trees in Zamalek and Garden City; none in the brick streets, and bare ground between.
+	if ( regionAt( lat, lon ) === 'cairo' ) return {
+		name: 'Cairo',
+		street: [ [ 'olive', 0.4 ], [ 'banyan', 0.16 ], [ 'palm', 0.24 ], [ 'oak', 0.2 ] ],
+		park: [ [ 'palm', 0.34 ], [ 'olive', 0.26 ], [ 'banyan', 0.16 ], [ 'oak', 0.14 ], [ 'royal', 0.1 ] ],
+		forest: [ [ 'palm', 0.5 ], [ 'olive', 0.5 ] ],
+		each: { park: 300, forest: 160, shrub: 80 }, forests: [], gap: 16, bare: 0.62, small: 0.68, under: 0.15,
+		avenues: [
+			// (The Corniche: palms and figs. Zamalek and Garden City: great figs and flame trees.)
+			{ line: [ 30.0760, 31.2290, 30.0560, 31.2310, 30.0440, 31.2325, 30.0290, 31.2290 ], reach: 40, street: [ [ 'palm', 0.5 ], [ 'banyan', 0.5 ] ] },
+			{ line: [ 30.0720, 31.2190, 30.0560, 31.2210 ], reach: 600, street: [ [ 'banyan', 0.45 ], [ 'oak', 0.35 ], [ 'palm', 0.2 ] ] },
+		],
+		ground: { yard: 0xb8a67e, green: 0x86975a, scrub: 0xb39d72, meadow: 0x9a9a60, dry: 0.7 },
+	};
 	// The rest of India's towns, from the Himalaya's foot to the south: figs, ashokas and neems, coconuts where it's wet.
 	if ( regionAt( lat, lon ) === 'india' && ! high ) return {
 		name: 'India',
