@@ -1,5 +1,5 @@
 import { planted } from './city-plants.js';
-import { regionAt } from './regions.js';
+import { REGIONS, regionAt } from './regions.js';
 import { AMERICAN_LOOKS } from './looks-america.js';
 import { NORTHERN_LOOKS } from './looks-north.js';
 import { wonderAt, wonderLook } from './wonders.js';
@@ -56,7 +56,10 @@ export const lookOf = spec => spec?.lookMade ?? LOOKS[ spec?.look ] ?? LOOKS[ 'p
 export function placeLook( lat, lon, raised = 0, dry = 0 ) {
 
 	const wonder = wonderAt( lat, lon );
-	return wonder ? wonderLook( wonder ) : planted( regionLook( lat, lon, raised, dry ), lat, lon );
+	if ( wonder ) return wonderLook( wonder );
+	// (A region's beaches in their own colour, where they aren't golden: regions.js's `sand`.)
+	const look = planted( regionLook( lat, lon, raised, dry ), lat, lon ), sand = REGIONS[ regionAt( lat, lon ) ]?.sand;
+	return sand ? { ...look, ground: { ...look.ground, sand } } : look;
 
 }
 
@@ -93,7 +96,9 @@ function regionLook( lat, lon, raised, dry ) {
 	// the Cape, south-west and south Australia): what the land cover calls forest there is mostly
 	// low oak and scrub woods with chaparral under them, and the grass goes gold by summer. Lower,
 	// sparser trees, thick bushes, olive and straw greens. (Los Angeles keeps its palms, below.)
-	const drySummer = ( lat > 34.6 && lat < 42.5 && lon > - 125 && lon < - 117.5 ) || ( lat > 30 && lat < 45.5 && lon > - 10 && lon < 37 )
+	// (Not the Po's plain, the lower Danube's and the Balkans' high basins, nor France's south-west and Spain's green north: warm, but no palms there.)
+	const inland = ( lat > 44.46 && lon > 7.2 && lon < 12.2 ) || ( lat > 41.9 && lon > 19.6 && lon < 27.3 ) || ( lat > 43 && lon > - 9 && lon < - 1.7 ) || ( lat > 43.9 && lon > - 1.8 && lon < 3.4 );
+	const drySummer = ( lat > 34.6 && lat < 42.5 && lon > - 125 && lon < - 117.5 ) || ( lat > 30 && lat < 45.5 && lon > - 10 && lon < 37 && ! inland )
 		|| ( lat > - 38 && lat < - 30 && lon > - 75 && lon < - 70 ) || ( lat > - 35 && lat < - 32 && lon > 17 && lon < 21 )
 		|| ( lat > - 36 && lat < - 30 && lon > 114 && lon < 119 ) || ( lat > - 36 && lat < - 33.5 && lon > 136 && lon < 140.5 );
 	// San Francisco: small round trees well apart in the sidewalk (figs, bottlebrush, plums), half its streets
@@ -430,6 +435,42 @@ function regionLook( lat, lon, raised, dry ) {
 		],
 		ground: { yard: 0xb8a67e, green: 0x86975a, scrub: 0xb39d72, meadow: 0x9a9a60, dry: 0.7 },
 	};
+	// Kuala Lumpur: rain trees and figs over everything, palms down the boulevards; the forest on its hills is dark and tall.
+	if ( regionAt( lat, lon ) === 'kualalumpur' ) return {
+		name: 'Kuala Lumpur',
+		street: [ [ 'umbrella', 0.34 ], [ 'oak', 0.24 ], [ 'royal', 0.16 ], [ 'banyan', 0.12 ], [ 'coconut', 0.14 ] ],
+		park: [ [ 'umbrella', 0.3 ], [ 'oak', 0.24 ], [ 'banyan', 0.16 ], [ 'coconut', 0.16 ], [ 'royal', 0.14 ] ],
+		forest: [ [ 'oak', 0.55 ], [ 'banyan', 0.2 ], [ 'umbrella', 0.15 ], [ 'coconut', 0.1 ] ],
+		each: { park: 180, forest: 85, shrub: 40 }, forests: [], gap: 12, bare: 0.32, under: 0.45,
+		avenues: [ { line: [ 3.1500, 101.6940, 3.1460, 101.6938 ], reach: 60, street: [ [ 'royal', 0.7 ], [ 'umbrella', 0.3 ] ] } ],
+		ground: { yard: 0x7f9a55, green: 0x62a046, forest: 0x375728, dry: 0 },
+	};
+	// Jakarta: rain trees and mahoganies down Sudirman and all through Menteng, palms by the towers, bananas and mangoes over the kampungs' walls.
+	if ( regionAt( lat, lon ) === 'jakarta' ) return {
+		name: 'Jakarta',
+		street: [ [ 'oak', 0.34 ], [ 'umbrella', 0.24 ], [ 'banyan', 0.12 ], [ 'royal', 0.14 ], [ 'coconut', 0.16 ] ],
+		park: [ [ 'umbrella', 0.3 ], [ 'oak', 0.28 ], [ 'banyan', 0.16 ], [ 'coconut', 0.12 ], [ 'royal', 0.14 ] ],
+		forest: [ [ 'oak', 0.4 ], [ 'banyan', 0.2 ], [ 'coconut', 0.4 ] ],
+		each: { park: 200, forest: 90, shrub: 45 }, forests: [], gap: 13, bare: 0.42, small: 0.7, under: 0.45,
+		avenues: [
+			{ line: [ - 6.1830, 106.8230, - 6.2050, 106.8225, - 6.2260, 106.8030 ], reach: 45, street: [ [ 'umbrella', 0.55 ], [ 'royal', 0.45 ] ] },
+			{ line: [ - 6.1900, 106.8350, - 6.2030, 106.8350 ], reach: 700, street: [ [ 'umbrella', 0.5 ], [ 'oak', 0.35 ], [ 'banyan', 0.15 ] ] },
+		],
+		ground: { yard: 0x8a9c62, green: 0x67a04a, dry: 0.08 },
+	};
+	// Manila: coconuts along the bay, rain trees and narras in the villages and the business districts, next to none in the old streets.
+	if ( regionAt( lat, lon ) === 'manila' ) return {
+		name: 'Manila',
+		street: [ [ 'oak', 0.38 ], [ 'umbrella', 0.2 ], [ 'coconut', 0.18 ], [ 'royal', 0.12 ], [ 'banyan', 0.12 ] ],
+		park: [ [ 'umbrella', 0.28 ], [ 'oak', 0.28 ], [ 'coconut', 0.2 ], [ 'banyan', 0.14 ], [ 'royal', 0.1 ] ],
+		forest: [ [ 'oak', 0.45 ], [ 'banyan', 0.2 ], [ 'coconut', 0.35 ] ],
+		each: { park: 220, forest: 95, shrub: 50 }, forests: [], gap: 14, bare: 0.58, small: 0.68, under: 0.35,
+		avenues: [
+			{ line: [ 14.5830, 120.9740, 14.5600, 120.9840, 14.5380, 120.9880 ], reach: 60, street: [ [ 'coconut', 0.7 ], [ 'royal', 0.3 ] ] },
+			{ line: [ 14.5520, 121.0360, 14.5400, 121.0350 ], reach: 900, street: [ [ 'umbrella', 0.5 ], [ 'oak', 0.4 ], [ 'banyan', 0.1 ] ] },
+		],
+		ground: { yard: 0x8f9a66, green: 0x6a9c4a, dry: 0.12 },
+	};
 	// The rest of India's towns, from the Himalaya's foot to the south: figs, ashokas and neems, coconuts where it's wet.
 	if ( regionAt( lat, lon ) === 'india' && ! high ) return {
 		name: 'India',
@@ -518,10 +559,12 @@ function regionLook( lat, lon, raised, dry ) {
 	const olives = lat > 30 && lon > - 10 && lon < 37;
 	// (A city's own lawns are watered: greener than the country round it. Pisa's round the tower are the greenest there are, with hardly a tree; Porto's get the ocean's rain.)
 	const town = olives ? regionAt( lat, lon ) : null, lawns = town === 'pisa' ? { green: 0x5f9a3e, yard: 0x7f9450, dry: 0.08 } : town === 'porto' ? { green: 0x6c9a48, yard: 0x7f9458, dry: 0.15 } : town && town !== 'med' ? { green: 0x7c9148, dry: 0.42 } : null;
+	// (Provence and the Languedoc back from the sea, Avignon and Carcassonne among them: planes, cypresses and umbrella pines, no palms.)
+	const palms = ! ( lat > 43.15 && lat < 45.5 && lon > 1.8 && lon < 6.6 && ! ( lat < 43.42 && lon > 4.6 ) );
 	if ( drySummer && ! high ) return {
 		name: 'Dry-summer coast',
-		street: olives ? [ [ 'plane', 0.62 ], [ 'umbrella', 0.1 ], [ 'cypress', 0.05 ], [ 'olive', 0.09 ], [ 'palm', 0.14 ] ] : [ [ 'maple', 0.72 ], [ 'palm', 0.15 ], [ 'cedar', 0.13 ] ],
-		park: olives ? [ [ 'maple', 0.28 ], [ 'umbrella', 0.24 ], [ 'olive', 0.18 ], [ 'cypress', 0.14 ], [ 'oak', 0.08 ], [ 'palm', 0.08 ] ] : [ [ 'maple', 0.5 ], [ 'oak', 0.2 ], [ 'cedar', 0.14 ], [ 'palm', 0.12 ], [ 'pine', 0.04 ] ],
+		street: olives ? [ [ 'plane', palms ? 0.62 : 0.76 ], [ 'umbrella', 0.1 ], [ 'cypress', 0.05 ], [ 'olive', 0.09 ], ...( palms ? [ [ 'palm', 0.14 ] ] : [] ) ] : [ [ 'maple', 0.72 ], [ 'palm', 0.15 ], [ 'cedar', 0.13 ] ],
+		park: olives ? [ [ 'maple', 0.28 ], [ 'umbrella', 0.24 ], [ 'olive', 0.18 ], [ 'cypress', 0.14 ], [ 'oak', palms ? 0.08 : 0.16 ], ...( palms ? [ [ 'palm', 0.08 ] ] : [] ) ] : [ [ 'maple', 0.5 ], [ 'oak', 0.2 ], [ 'cedar', 0.14 ], [ 'palm', 0.12 ], [ 'pine', 0.04 ] ],
 		forest: olives ? [ [ 'oak', 0.4 ], [ 'umbrella', 0.24 ], [ 'olive', 0.18 ], [ 'cypress', 0.08 ], [ 'pine', 0.1 ] ] : [ [ 'oak', 0.55 ], [ 'maple', 0.2 ], [ 'pine', 0.12 ], [ 'cedar', 0.13 ] ],
 		each: { park: town === 'pisa' ? 2600 : 420, forest: 320, shrub: town === 'pisa' ? 400 : 40 }, forests: [], gap: 18, under: 0.2, short: 0.62, ...( olives ? { gap: 14, lined: 9 } : {} ),
 		ground: { yard: 0x8a8150, green: 0x7f7b47, forest: 0x565c36, scrub: 0x77703f, meadow: 0x94804c, dry: 0.7, ...lawns },
