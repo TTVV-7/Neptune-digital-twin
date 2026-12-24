@@ -491,6 +491,11 @@ for ( const [ name, like, own ] of [
 		paint: { ...REGIONS.med.paint, eixample: [ '#e9dcc0', '#c9d3d6', '#8fa9bd', '#e0b45e', '#c9785a', '#d9e0d6', '#9fb39a', '#e9c9a0', '#b9554a', '#f0ebe0', '#a9bccb', '#d99a6a' ] } } ],
 	// Seville: white and ochre walls, iron grilles, the river between low walls.
 	[ 'seville', 'iberia', { bank: 5, even: 60, clearance: 8, typical: 12, low: [ 'eixample', 'shuttered', 'eixample', 'shuttered', 'eixample' ], shop: [ 'eixample', 'shuttered' ], paint: { ...REGIONS.iberia.paint, eixample: [ '#f4efe4', '#efe6d2', '#e9c987', '#f2ede2', '#e0b064', '#f4f0e8', '#d9a06a', '#efe2c4', '#e9d5a6' ], shuttered: [ '#f4f0e8', '#f1e9da', '#e6bf74', '#f4efe4', '#e9d3a2' ] } } ],
+	// Dubrovnik, Split, Kotor: pale stone from the ground to the eaves, green shutters, old clay over it.
+	[ 'dalmatia', 'med', { houses: 10.5, low: [ 'shuttered', 'shuttered', 'roma', 'shuttered' ], shop: [ 'shuttered', 'roma' ], house: [ 'shuttered' ], also: [ 'roma_trim' ], accents: [ '#3f5f48', '#4a6a52', '#5a6a4a', '#6b5a44', '#4f6b60' ],
+		paint: { ...REGIONS.med.paint, shuttered: [ '#e6dcc6', '#ddd0b5', '#e9e0cc', '#d6c8ac', '#e3d3b4', '#efe7d6' ], roma: [ '#e3d6bb', '#d9caab', '#e9dfc9' ], stucco_apartments: [ '#efe7d6', '#e6d9bd', '#e9cfa6', '#f0ebe0' ] } } ],
+	// The Cyclades: white cubes, blue doors, flat roofs.
+	[ 'cyclades', 'aegean', { houses: 6.2, low: [ 'pale', 'pale', 'stucco_apartments', 'pale' ], mid: [ 'pale', 'stucco_apartments' ], shop: [ 'pale' ], house: [ 'pale' ], brick: [ 'pale' ], paint: { '*': [ '#f8f6f1', '#f6f3ec', '#f8f6f1', '#f3efe6', '#f8f6f1', '#efe0c4' ] }, accents: [ '#2467b0', '#2f6fa6', '#1f5a9a', '#3a7fa8', '#f1eee6', '#29557f' ], roof: {}, typical: 6.5 } ],
 	[ 'pisa', 'italy', { bank: 6, even: 60, clearance: 8, paint: { ...REGIONS.italy.paint, roma: [ '#e9c98a', '#e3b874', '#efdcae', '#dba062', '#e9d5a4', '#d9b98c', '#efe4c8' ] } } ],
 	// Moscow: wide streets of heavy cream and brick-red blocks. St Petersburg: long level fronts in yellow, rose and sea green, granite along every river.
 	[ 'moscow', 'east', { square: 1500, bank: 4, even: 60, clearance: 8, towers: [ 'slabs', 'glass_fins', 'slabs', 'glass_blue', 'tower_white' ], mid: [ 'wien', 'slabs', 'wien', 'wien', 'glass_banded' ], low: [ 'wien', 'wien', 'stucco_apartments', 'wien' ], typical: 19, paint: { ...REGIONS.east.paint, wien: [ '#e6cf9e', '#e9dcbc', '#d9b27e', '#dcc3a4', '#efe6d0', '#cfae8a', '#d8d2c0', '#c9d0c0', '#b98a70' ] } } ],
@@ -548,6 +553,8 @@ const CITIES = [
 	[ 'porto', [ [ 41.147, - 8.615, 6 ] ] ],
 	[ 'seville', [ [ 37.385, - 5.99, 7 ] ] ],
 	[ 'pisa', [ [ 43.717, 10.4, 4 ] ] ],
+	[ 'dalmatia', [ [ 42.65, 18.095, 7 ], [ 43.508, 16.44, 6 ], [ 42.425, 18.77, 4 ], [ 44.115, 15.225, 4 ] ] ],
+	[ 'cyclades', [ [ 36.41, 25.42, 14 ], [ 37.445, 25.37, 12 ], [ 37.05, 25.4, 24 ], [ 36.72, 25.3, 14 ] ] ],
 	[ 'moscow', [ [ 55.752, 37.62, 14 ] ] ],
 	[ 'petersburg', [ [ 59.935, 30.32, 12 ] ] ],
 	[ 'central', [ [ 47.375, 8.54, 9 ], [ 46.205, 6.145, 7 ], [ 46.948, 7.447, 6 ], [ 47.56, 7.59, 7 ], [ 47.8, 13.045, 6 ], [ 47.265, 11.395, 4 ] ] ],
@@ -779,7 +786,7 @@ export function pullIn( ring, by ) {
 }
 
 // Europe's own, whose cars and roofs aren't America's (models.js, traffic.js, rooftops.js).
-const EUROPE = /^(paris|france|london|britain|northsea|central|alps|nordic|east|med|rome|aegean|iberia|italy|milan|turkey|riviera|amsterdam|prague|budapest|vienna|berlin|florence|venice|cologne|munich|hamburg|brussels|copenhagen|stockholm|edinburgh|dublin|krakow|warsaw|porto|seville|pisa|moscow|petersburg)$/;
+const EUROPE = /^(paris|france|london|britain|northsea|central|alps|nordic|east|med|rome|aegean|iberia|italy|milan|turkey|riviera|amsterdam|prague|budapest|vienna|berlin|florence|venice|cologne|munich|hamburg|brussels|copenhagen|stockholm|edinburgh|dublin|krakow|warsaw|porto|seville|pisa|dalmatia|cyclades|moscow|petersburg)$/;
 // Where nobody drives: no traffic, nothing parked, no meters or bollards.
 export const carless = region => !! REGIONS[ region ]?.carless;
 /** One of India's: the country's own look, or one of its cities'. */

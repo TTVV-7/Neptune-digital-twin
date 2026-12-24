@@ -51,8 +51,17 @@ const CITIES = {
 	Seville: [ 37.3858, - 5.9930, 'seville', [ 'plaza-de-espana', 'seville-cathedral', 'torre-del-oro', 'setas' ] ],
 	Pisa: [ 43.7228, 10.3966, 'pisa', [ 'pisa-baptistery', 'pisa-cathedral' ] ],
 	Moscow: [ 55.7539, 37.6208, 'moscow', [ 'christ-the-saviour', 'gum', 'historical-museum', 'kremlin-wall', 'spasskaya-tower', 'st-basils' ] ],
+	Dubrovnik: [ 42.6410, 18.1095, 'dalmatia', [ 'dubrovnik', 'lovrijenac' ] ],
+	Oia: [ 36.4615, 25.3745, 'cyclades', [ 'oia' ] ],
+	Neuschwanstein: [ 47.5576, 10.7498, 'alps', [ 'neuschwanstein' ] ],
+	MontSaintMichel: [ 48.6361, - 1.5115, 'france', [ 'mont-saint-michel' ] ],
+	Versailles: [ 48.8049, 2.1204, 'france', [ 'versailles' ] ],
+	Stonehenge: [ 51.1789, - 1.8262, 'britain', [ 'stonehenge' ] ],
 	Petersburg: [ 59.9386, 30.3141, 'petersburg', [ 'saviour-on-blood', 'st-isaacs', 'winter-palace', 'admiralty', 'kazan-cathedral', 'peter-and-paul' ] ],
 };
+
+// A whole village or palace in one model, with no other landmark for miles.
+const WHOLE = new Set( [ 'mont-saint-michel', 'oia', 'versailles' ] );
 
 test( 'every landmark has its model, light enough to load, in its own city', () => {
 
@@ -66,7 +75,7 @@ test( 'every landmark has its model, light enough to load, in its own city', () 
 			assert.ok( place && drawn.includes( `'${ id }'` ), id );
 			assert.equal( regionAt( place.lat, place.lon ), regionAt( lat, lon ), id );
 			assert.ok( Math.hypot( place.lat - lat, ( place.lon - lon ) * Math.cos( lat * Math.PI / 180 ) ) * 111195 < 6000, `${ id } isn't in ${ city }` );
-			assert.ok( existsSync( file ) && statSync( file ).size < 700_000, file );
+			assert.ok( existsSync( file ) && statSync( file ).size < ( WHOLE.has( id ) ? 1_100_000 : 700_000 ), file );
 			// (Not to start inside it: but for the palace round three sides of its own parade ground.)
 			if ( place.stand && place.clear && ! place.deck && id !== 'palacio-real' ) assert.ok( place.stand[ 0 ] < place.clear[ 0 ] || place.stand[ 0 ] > place.clear[ 2 ] || place.stand[ 1 ] < place.clear[ 1 ] || place.stand[ 1 ] > place.clear[ 3 ], `${ id } starts inside` );
 

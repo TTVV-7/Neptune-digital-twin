@@ -140,6 +140,8 @@ export const CHARACTER = {
 	warsaw: { lamp: 'lamp_three', areas: [ { in: [ 52.2380, 21.0050, 52.2530, 21.0180 ], lamp: 'lamp_paris' } ], laid: [ [ 'granite', 260, 52.2497, 21.0122, 52.2475, 21.0140 ], [ 'flag', 30, 52.2470, 21.0135, 52.2400, 21.0170 ] ] },	// the old town, the Krakowskie Przedmiescie
 	porto: { lamp: 'lamp_paris', laid: [ [ 'granite', 620, 41.1460, - 8.6130, 41.1410, - 8.6130 ], [ 'calcada walks', 2600, 41.1500, - 8.6150, 41.1430, - 8.6150 ] ] },
 	seville: { lamp: 'lamp_paris', along: [ { line: [ 37.3905, - 5.9945, 37.3850, - 5.9935, 37.3815, - 5.9930 ], reach: 40, lamp: 'lamp_paris_grand' } ], laid: [ [ 'flag', 24, 37.3905, - 5.9945, 37.3850, - 5.9935, 37.3815, - 5.9930 ], [ 'granite', 230, 37.3870, - 5.9900, 37.3850, - 5.9890 ] ] },	// the Avenida de la Constitucion, Santa Cruz
+	dalmatia: { lamp: 'lamp_paris', laid: [ [ 'flag', 330, 42.6425, 18.1070, 42.6400, 18.1115 ], [ 'flag', 160, 43.5083, 16.4400, 43.5080, 16.4410 ], [ 'flag', 160, 42.4246, 18.7710, 42.4240, 18.7718 ] ] },	// Dubrovnik inside its walls, Diocletian's palace in Split, Kotor
+	cyclades: { lamp: 'lamp_paris', laid: [ [ 'flag', 260, 36.4618, 25.3715, 36.4616, 25.3790 ], [ 'flag', 260, 36.4205, 25.4305, 36.4165, 25.4315 ], [ 'flag', 260, 37.4465, 25.3270, 37.4445, 25.3290 ] ] },	// Oia, Fira, Mykonos town
 	pisa: { lamp: 'lamp_paris', laid: [ [ 'flag', 420, 43.7190, 10.4010, 43.7165, 10.4015 ] ] },
 	moscow: {
 		lamp: 'lamp_three', areas: [ { in: [ 55.7500, 37.6120, 55.7580, 37.6300 ], lamp: 'lamp_paris_grand' } ],	// round the Kremlin

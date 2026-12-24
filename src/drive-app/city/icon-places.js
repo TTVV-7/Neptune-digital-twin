@@ -372,6 +372,21 @@ export const ICON_PLACES = [
 	{ id: 'plaza-de-espana', lat: 37.377286, lon: - 5.98636, far: 260, reach: 172, heading: 64.5, size: [ 210, 344 ], clear: [ - 122, - 175, 94, 175 ], stand: [ - 183, 0 ], flat: true, yard: [ - 175, - 140, 40, 140 ], most: 30000, open: 18 },
 	{ id: 'seville-cathedral', lat: 37.385917, lon: - 5.993149, far: 170, reach: 82, heading: 85, size: [ 138, 163 ], clear: [ - 70, - 84, 73, 83 ], stand: [ 60, 173, - 30, 0 ], most: 30000 },
 	{ id: 'torre-del-oro', lat: 37.382404, lon: - 5.996313, far: 130, reach: 9, heading: 60, size: [ 16, 16 ], stand: [ 87, 60 ], open: 12 },
+	// (From the road by the Marienbrücke, over the gorge, its trees kept low.)
+	{ id: 'neuschwanstein', lat: 47.5576, lon: 10.7498, far: 420, reach: 80, heading: 66, size: [ 138, 48 ], clear: [ - 97, - 30, 46, 30 ], summit: true, stand: [ - 257, 256, - 25, 0 ], open: 26 },
+	// (The whole island is its model's, from the sand up. From the causeway.)
+	{ id: 'mont-saint-michel', lat: 48.6361, lon: - 1.5115, far: 620, reach: 190, heading: 90, size: [ 330, 330 ], clear: [ - 170, - 170, 170, 135 ], flat: 14, stand: [ 187, 425, 0, 0 ] },
+	// (The palace, its courts and gates; from between the two gates, both open.)
+	{ id: 'versailles', lat: 48.80457, lon: 2.121167, far: 420, reach: 260, heading: 112, size: [ 270, 520 ], clear: [ - 78, - 55, 74, 54 ], also: [ [ 6, - 316, 73, - 52 ], [ 6, 52, 73, 215 ], [ 84, - 84, 186, - 56 ], [ 84, 63, 186, 88 ] ], yard: [ - 20, - 57, 186, 66 ], flat: [ - 78, - 315, 186, 215 ], stand: [ 152, 2, 40, 0 ] },
+	// (From the west, where the ones still standing stand thickest.)
+	{ id: 'stonehenge', lat: 51.178882, lon: - 1.826215, far: 80, reach: 30, heading: 49.9, size: [ 60, 60 ], clear: [ - 24, - 24, 24, 24 ], flat: [ - 30, - 32, 36, 32 ], stand: [ - 43, - 24, 0, 0 ], yard: [ - 24, - 24, 24, 24 ] },
+	// (White houses down the crater's wall, which the open map draws as a few great blocks: scripts/blender/europe_isles.py has the ground they stand on.)
+	{ id: 'oia', lat: 36.4612, lon: 25.3753, far: 200, reach: 180, heading: 90, size: [ 400, 110 ], clear: [ - 20, - 6, 215, 100 ], also: [ [ 105, - 62, 190, - 6 ], [ - 172, - 10, - 90, 90 ] ], summit: true, stand: [ - 30, 31, 74, 42 ] },
+	{ id: 'oia-windmill', as: 'aegean-windmill', lat: 36.461498, lon: 25.372336, reach: 5, heading: 255, size: [ 9, 12 ], far: 50 },
+	{ id: 'oia-windmill-2', as: 'aegean-windmill', lat: 36.461641, lon: 25.372293, reach: 5, heading: 255, size: [ 9, 12 ], far: 50 },
+	// (The town's walls and all that stands on them, its bell towers and two churches. y is over the sea there.)
+	{ id: 'dubrovnik', lat: 42.6410, lon: 18.1095, far: 420, reach: 290, heading: 90, size: [ 560, 500 ], clear: [ 56, 26, 71, 41 ], also: [ [ 68, 115, 83, 129 ], [ - 104, - 238, - 70, - 203 ], [ - 58, - 204, - 42, - 190 ], [ - 27, - 186, - 11, - 172 ], [ 8, - 160, 24, - 144 ], [ 45, - 139, 60, - 125 ], [ 98, - 133, 112, - 127 ], [ 225, 76, 256, 145 ], [ - 291, - 3, - 262, 20 ], [ 178, 178, 200, 197 ], [ 88, 212, 122, 228 ], [ - 13, 235, 13, 247 ], [ - 166, 188, - 155, 197 ], [ 190, - 72, 199, - 58 ], [ 175, - 119, 183, - 109 ], [ - 249, - 38, - 235, - 24 ], [ - 222, - 88, - 212, - 75 ], [ - 184, - 66, - 175, - 57 ], [ 97, - 14, 110, 0 ] ], stand: [ - 120, - 53, 100, - 8 ] },
+	{ id: 'lovrijenac', lat: 42.640784, lon: 18.104297, far: 260, reach: 60, heading: 90, size: [ 80, 80 ], clear: [ - 40, - 30, 40, 40 ] },
 	{ id: 'castello-sforzesco', lat: 45.470326, lon: 9.179613, far: 300, reach: 110, heading: 137.1, size: [ 206, 224 ], clear: [ - 102, - 112, 103, 112 ], stand: [ 190, 6, 90, 6 ], flat: true, open: 30 },
 	{ id: 'setas', lat: 37.39312, lon: - 5.991727, far: 200, reach: 45, heading: 82, size: [ 86, 106 ], clear: [ - 47, - 77, 40, 30 ], stand: [ 21, - 86, - 2, 0 ], flat: true, open: 24 },
 	{ id: 'belem-tower', lat: 38.6916, lon: - 9.215908, far: 220, reach: 18, heading: 9.3, size: [ 42, 26 ], clear: [ - 22, - 15, 23, 12 ], stand: [ 61, 112, 0, 0 ], open: 16 },
