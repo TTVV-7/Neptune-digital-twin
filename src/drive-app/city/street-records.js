@@ -19,8 +19,8 @@ export const STREETS_CREDIT = { nyc: NEW_YORK, boroughs: NEW_YORK };
 const Z = 14;
 export const THINGS = [ 'shelters', 'links', 'stands', 'racks', 'hydrants', 'benches', 'sheds' ];
 const ORDER = [ 'lines', 'trees', ...THINGS ], EACH = { lines: 7, trees: 4 };
-// (The kinds of tree there are to draw: foliage.js's.)
-export const TREES = [ 'maple', 'linden', 'plane', 'oak', 'birch', 'aspen', 'cherry', 'pine', 'spruce', 'cedar', 'fir' ];
+// (The kinds of tree there are to draw: foliage.js's. Sixteen fit in a file: add at the end, never in between.)
+export const TREES = [ 'maple', 'linden', 'plane', 'oak', 'birch', 'aspen', 'cherry', 'pine', 'spruce', 'cedar', 'fir', 'ginkgo', 'zelkova', 'magnolia', 'cypress' ];
 // Two bits a side of what runs along it: the right (as its line's drawn) and the left's bus lane (1 at the kerb, 2 a lane
 // out from the cars parked there), then the right and the left's bike lane (1 painted, 2 with a buffer).
 const SIDES = [ 'busRight', 'busLeft', 'bikeRight', 'bikeLeft' ];

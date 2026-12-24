@@ -8,6 +8,8 @@ import { KINDS, pickOne } from './wild-kinds.js';
 // scripts/test-city-wildlife.mjs can run it by itself.
 
 const TAU = Math.PI * 2;
+// A town's own animals are herds too, but kept nearer and counted by themselves.
+const sortOf = kind => kind.town ? 'town' : kind.does;
 const wrap = a => a - Math.round( a / TAU ) * TAU;
 const clamp = ( x, a, b ) => Math.min( b, Math.max( a, x ) );
 // Towards a value by a share a second.
@@ -17,8 +19,8 @@ const turnTo = ( from, to, most ) => from + clamp( wrap( to - from ), - most, mo
 // What there is at most, by what it does: groups, how much of a group's `many`, and how far off (m)
 // it's kept; from: how near a new one may be made once the drive's under way.
 const LIMITS = {
-	full: { shoal: { groups: 5, share: 1, reach: 100, from: 45 }, pod: { groups: 3, share: 1, reach: 420, from: 90 }, soar: { groups: 2, share: 1, reach: 260, from: 130 }, flock: { groups: 4, share: 1, reach: 150, from: 60 }, skein: { groups: 1, share: 1, reach: 420, from: 330 }, herd: { groups: 5, share: 1, reach: 240, from: 110 } },
-	small: { shoal: { groups: 2, share: 0.6, reach: 70, from: 35 }, pod: { groups: 2, share: 0.8, reach: 300, from: 80 }, soar: { groups: 1, share: 0.7, reach: 200, from: 110 }, flock: { groups: 2, share: 0.6, reach: 100, from: 50 }, skein: { groups: 1, share: 0.8, reach: 350, from: 300 }, herd: { groups: 2, share: 0.7, reach: 200, from: 90 } },
+	full: { shoal: { groups: 5, share: 1, reach: 100, from: 45 }, pod: { groups: 3, share: 1, reach: 420, from: 90 }, soar: { groups: 2, share: 1, reach: 260, from: 130 }, flock: { groups: 4, share: 1, reach: 150, from: 60 }, skein: { groups: 1, share: 1, reach: 420, from: 330 }, herd: { groups: 5, share: 1, reach: 240, from: 110 }, town: { groups: 5, share: 1, reach: 130, from: 45 } },
+	small: { shoal: { groups: 2, share: 0.6, reach: 70, from: 35 }, pod: { groups: 2, share: 0.8, reach: 300, from: 80 }, soar: { groups: 1, share: 0.7, reach: 200, from: 110 }, flock: { groups: 2, share: 0.6, reach: 100, from: 50 }, skein: { groups: 1, share: 0.8, reach: 350, from: 300 }, herd: { groups: 2, share: 0.7, reach: 200, from: 90 }, town: { groups: 3, share: 0.7, reach: 100, from: 40 } },
 };
 
 /**
@@ -49,8 +51,8 @@ export function createWild( { lives, land, small = false, random = Math.random }
 
 	function join( id, e, n, more = {} ) {
 
-		const kind = KINDS[ id ], many = Math.max( 1, Math.round( ( kind.many > 2 ? kind.many * between( 0.7, 1 ) : 1 + Math.floor( random() * kind.many ) ) * limits[ kind.does ].share ) );
-		const group = { id, kind, does: kind.does, e, n, heading: random() * TAU, age: 0, wait: 0, folk: [], ...more };
+		const kind = KINDS[ id ], many = Math.max( 1, Math.round( ( kind.many > 2 ? kind.many * between( 0.7, 1 ) : 1 + Math.floor( random() * kind.many ) ) * limits[ sortOf( kind ) ].share ) );
+		const group = { id, kind, does: kind.does, sort: sortOf( kind ), e, n, heading: random() * TAU, age: 0, wait: 0, folk: [], ...more };
 		for ( let i = 0; i < many; i ++ ) group.folk.push( { id, kind, i, e, n, y: 0, heading: group.heading, pitch: 0, roll: 0, size: between( 0.88, 1.12 ), phase: random(), phase2: 0, over: 0, shown: 0, speed: 0, seed: random() } );
 		groups.push( group );
 		return group;
@@ -97,8 +99,8 @@ export function createWild( { lives, land, small = false, random = Math.random }
 		},
 		soar( e, n ) {
 
-			const one = pickOne( lives.sky.filter( ( { id } ) => KINDS[ id ].does === 'soar' ), random() );
-			if ( ! one || ! waterAt( e, n ) ) return null;
+			const water = waterAt( e, n ), here = water ?? kindAt( e, n ), one = pickOne( lives.sky.filter( ( { id, on } ) => KINDS[ id ].does === 'soar' && on.includes( here ) ), random() );
+			if ( ! one ) return null;
 			const group = join( one.id, e, n );
 			for ( const bird of group.folk ) Object.assign( bird, { shown: 1, high: between( ...group.kind.high ), wide: between( 9, 34 ), round: random() * TAU, way: random() < 0.75 ? 1 : - 1 } );
 			return group;
@@ -127,20 +129,33 @@ export function createWild( { lives, land, small = false, random = Math.random }
 		},
 		herd( e, n ) {
 
-			const here = kindAt( e, n ), one = pickOne( lives.land.filter( ( { on } ) => on.includes( here ) ), random() );
-			if ( ! one || ! stands( one.on, e, n, 5 ) ) return null;
-			const group = join( one.id, e, n, { on: one.on } ), wide = Math.sqrt( group.folk.length ) * group.kind.length * 1.3;
-			for ( const beast of group.folk ) {
+			const here = kindAt( e, n ), one = pickOne( lives.land.filter( ( { id, on } ) => ! KINDS[ id ].town && on.includes( here ) ), random() );
+			return one && stands( one.on, e, n, 5 ) ? herdOf( one, e, n ) : null;
 
-				const spot = settle( group, wide );
-				Object.assign( beast, { shown: 1, e: spot.e, n: spot.n, to: null, heading: random() * TAU, clip: 'graze', state: 'graze', wait: random() * 8, scared: 0 } );
+		},
+		town( e, n ) {
 
-			}
-
-			return group;
+			const here = kindAt( e, n ), one = pickOne( lives.land.filter( ( { id, on } ) => KINDS[ id ].town && on.includes( here ) ), random() );
+			return one && street( e, n ) && stands( one.on, e, n, Math.max( 1, KINDS[ one.id ].length * 0.6 ) ) ? herdOf( one, e, n ) : null;
 
 		},
 	};
+
+	// (Among buildings they keep by a street, where there's a sidewalk to be on.)
+	const street = ( e, n ) => kindAt( e, n ) !== 'land' || roadAt( e, n, 7 );
+	function herdOf( one, e, n ) {
+
+		const group = join( one.id, e, n, { on: one.on } ), wide = Math.sqrt( group.folk.length ) * group.kind.length * 1.3;
+		for ( const beast of group.folk ) {
+
+			const spot = settle( group, wide );
+			Object.assign( beast, { shown: 1, e: spot.e, n: spot.n, to: null, heading: random() * TAU, clip: 'graze', state: 'graze', wait: random() * 8, scared: 0 } );
+
+		}
+
+		return group;
+
+	}
 
 	// A spot within r of a group's middle.
 	const near = ( group, r ) => { const a = random() * TAU, d = Math.sqrt( random() ) * r; return { e: group.e + Math.cos( a ) * d, n: group.n + Math.sin( a ) * d }; };
@@ -150,7 +165,7 @@ export function createWild( { lives, land, small = false, random = Math.random }
 		for ( let t = 0; t < 14; t ++ ) {
 
 			const spot = near( group, r * ( 1 + t * 0.06 ) );
-			if ( stands( group.on, spot.e, spot.n, group.kind.length * 0.6 ) && group.folk.every( other => Math.hypot( ( other.to?.e ?? other.e ) - spot.e, ( other.to?.n ?? other.n ) - spot.n ) > group.kind.length * 0.95 ) ) return spot;
+			if ( stands( group.on, spot.e, spot.n, group.kind.length * 0.6 ) && ( ! group.kind.town || street( spot.e, spot.n ) ) && group.folk.every( other => Math.hypot( ( other.to?.e ?? other.e ) - spot.e, ( other.to?.n ?? other.n ) - spot.n ) > group.kind.length * 0.95 ) ) return spot;
 
 		}
 
@@ -158,10 +173,10 @@ export function createWild( { lives, land, small = false, random = Math.random }
 
 	};
 	// Whether a flock can come down at a spot: all of it on the same sort of ground, or on water.
-	const perch = ( kind, on, e, n ) => [ [ 0, 0 ], [ 3, 0 ], [ - 3, 0 ], [ 0, 3 ], [ 0, - 3 ] ].every( ( [ a, b ] ) => {
+	const perch = ( kind, on, e, n ) => ( ! kind.wades || ! waterAt( e, n ) || [ 0, 1, 2, 3, 4, 5, 6, 7 ].some( k => ! waterAt( e + Math.cos( k * TAU / 8 ) * 9, n + Math.sin( k * TAU / 8 ) * 9 ) ) ) && [ [ 0, 0 ], [ 3, 0 ], [ - 3, 0 ], [ 0, 3 ], [ 0, - 3 ] ].every( ( [ a, b ] ) => {
 
 		const water = waterAt( e + a, n + b );
-		return water ? kind.floats && on.includes( water ) : on.includes( kindAt( e + a, n + b ) ) && ! blocked( e + a, n + b, 1 ) && ! roadAt( e + a, n + b, 0.5 );
+		return water ? ( kind.floats || kind.wades ) && on.includes( water ) : on.includes( kindAt( e + a, n + b ) ) && ! blocked( e + a, n + b, 1 ) && ! roadAt( e + a, n + b, 0.5 );
 
 	} );
 	const place = ( one, group ) => {
@@ -320,7 +335,9 @@ export function createWild( { lives, land, small = false, random = Math.random }
 				bird.e = e; bird.n = n;
 				bird.roll = ease( bird.roll, - bird.way * clamp( 9 / bird.wide, 0.12, 0.7 ), 2, dt );
 				bird.pitch = clamp( ( bird.y - was ) / Math.max( dt, 1e-3 ) / group.kind.pace, - 0.4, 0.4 );
-				bird.phase = ( bird.phase + dt * rate( group.kind ) ) % 1;
+				// (A bird of prey beats its wings a few times, then holds them out.)
+				const held = group.kind.glide, resting = held !== undefined && Math.sin( clock * 0.5 + bird.seed * 40 ) > - 0.75, next = bird.phase + dt * rate( group.kind );
+				bird.phase = resting && Math.abs( bird.phase - held ) < 0.02 ? held : resting && bird.phase < held && next >= held ? held : next % 1;
 
 			}
 
@@ -375,6 +392,8 @@ export function createWild( { lives, land, small = false, random = Math.random }
 
 			}
 
+			// (One still low when the car's there darts clear of it.)
+			if ( player.low ) for ( const bird of group.folk ) if ( bird.lift < 3 ) spring( bird, player, kind.length * 0.4 + 0.4, 13, dt, () => true );
 			for ( const bird of group.folk ) {
 
 				const up = group.state === 'up';
@@ -402,7 +421,8 @@ export function createWild( { lives, land, small = false, random = Math.random }
 					bird.lift += clamp( high - bird.lift, - 3.5 * dt, 4.6 * dt );
 					bird.y = ground + bird.lift;
 					bird.pitch = ease( bird.pitch, clamp( ( bird.lift - was ) / Math.max( dt, 1e-3 ) * 0.09, - 0.3, 0.5 ), 5, dt );
-					bird.phase = ( bird.phase + dt * rate( kind ) ) % 1;
+					bird.phase = ( bird.phase + dt * rate( kind, 'fly' ) ) % 1;
+					bird.clip = 'fly'; bird.over = 0;
 					if ( ! up && far < 0.6 && bird.lift < 0.35 ) bird.off = 0, bird.lift = 0, bird.pitch = 0, bird.wait = between( 0.5, 3 );
 					continue;
 
@@ -410,7 +430,7 @@ export function createWild( { lives, land, small = false, random = Math.random }
 
 				// On the ground: a few steps and a peck; on the water: drifting along.
 				const water = waterAt( bird.e, bird.n );
-				bird.y = water ? - kind.length * 0.16 : heightAt( bird.e, bird.n );
+				bird.y = water ? - ( kind.sits ?? kind.length * 0.16 ) : heightAt( bird.e, bird.n );
 				bird.wait -= dt;
 				if ( bird.wait <= 0 ) {
 
@@ -418,15 +438,26 @@ export function createWild( { lives, land, small = false, random = Math.random }
 					const out = Math.hypot( bird.e - group.e, bird.n - group.n );
 					bird.aim = out > 4 ? Math.atan2( group.e - bird.e, group.n - bird.n ) : bird.heading + between( - 1.6, 1.6 );
 					bird.speed = random() < 0.5 && ! water ? 0 : water ? between( 0.15, 0.5 ) : 0.35;
-					bird.peck = ! water && ! kind.floats && random() < 0.6 ? 1 : 0;
+					bird.peck = ( ! water && ! kind.floats || kind.wades ) && random() < 0.6 ? 1 : 0;
 
 				}
 
 				bird.heading = turnTo( bird.heading, bird.aim ?? bird.heading, dt * ( water ? 0.6 : 2.4 ) );
 				const e = bird.e + Math.sin( bird.heading ) * bird.speed * dt, n = bird.n + Math.cos( bird.heading ) * bird.speed * dt;
 				if ( water ? waterAt( e, n ) : ! waterAt( e, n ) && ! blocked( e, n, 0.3 ) && ! roadAt( e, n, 0 ) ) bird.e = e, bird.n = n; else bird.aim = bird.heading + 2;
-				bird.pitch = ease( bird.pitch, bird.peck && bird.speed === 0 ? - 0.55 * Math.max( 0, Math.sin( clock * 7 + bird.seed * 9 ) ) : 0, 12, dt );
-				bird.phase = ( bird.phase + dt * 0.3 ) % 1;
+				// (One with movements of its own for it walks, and puts its beak down.)
+				if ( kind.both ) {
+
+					const want = bird.speed > 0.05 && ! ( water && kind.floats ) ? 'walk' : bird.peck ? 'graze' : null;
+					bird.clip = 'stand';
+					if ( bird.clip2 !== want && bird.over < 0.03 ) bird.clip2 = want, bird.phase2 = 0;
+					bird.over = clamp( ( bird.over ?? 0 ) + ( want && bird.clip2 === want ? 1 : - 1 ) * dt * 2.6, 0, 1 );
+					bird.phase2 = ( bird.phase2 + dt * rate( kind, bird.clip2 ?? 'stand' ) ) % 1;
+
+				}
+
+				bird.pitch = ease( bird.pitch, bird.peck && ! kind.both && bird.speed === 0 ? - 0.55 * Math.max( 0, Math.sin( clock * 7 + bird.seed * 9 ) ) : 0, 12, dt );
+				bird.phase = ( bird.phase + dt * ( kind.both ? rate( kind, 'stand' ) : 0.3 ) ) % 1;
 
 			}
 
@@ -518,11 +549,14 @@ export function createWild( { lives, land, small = false, random = Math.random }
 				// Cornered, or not one for running (a cow): it springs clear of the car.
 				if ( player.low ) spring( beast, player, kind.length * 0.42 + 0.5, 13, dt, ( a, b ) => dry( a, b, 0.3 ) );
 				const ground = heightAt( beast.e, beast.n );
-				beast.y = beast.settled ? ease( beast.y, ground, 12, dt ) : ground;
-				beast.settled = true;
+				const under = beast.under = beast.under === undefined ? ground : ease( beast.under, ground, 12, dt );
+				// (In bounds, one that goes that way.)
+				let bound = 0;
+				if ( kind.hops && beast.speed > 0.15 ) beast.bound = ( ( beast.bound ?? 0 ) + dt * ( 1.4 + beast.speed / kind.length / 5 ) ) % 1, bound = Math.sin( beast.bound * TAU );
+				beast.y = under + ( kind.hops ? Math.max( 0, bound ) * kind.hops * Math.min( 1, beast.speed / 2 ) : 0 );
 				// (Along the slope it's on.)
 				const l = kind.length * 0.35, s = Math.sin( beast.heading ) * l, c = Math.cos( beast.heading ) * l;
-				beast.pitch = ease( beast.pitch, clamp( Math.atan2( heightAt( beast.e + s, beast.n + c ) - heightAt( beast.e - s, beast.n - c ), l * 2 ), - 0.5, 0.5 ), 6, dt );
+				beast.pitch = ease( beast.pitch, ( kind.hops ? ( beast.speed > 0.15 ? Math.cos( ( beast.bound ?? 0 ) * TAU ) * 0.3 - 0.12 : 0 ) : 0 ) + clamp( Math.atan2( heightAt( beast.e + s, beast.n + c ) - heightAt( beast.e - s, beast.n - c ), l * 2 ), - 0.5, 0.5 ), kind.hops ? 14 : 6, dt );
 				moveTo( beast, clip, dt );
 
 			}
@@ -536,7 +570,10 @@ export function createWild( { lives, land, small = false, random = Math.random }
 	function moveTo( beast, clip, dt ) {
 
 		if ( clip !== beast.clip && ! beast.clip2 ) beast.clip2 = clip, beast.phase2 = clip === 'graze' || clip === 'stand' ? 0 : beast.phase, beast.over = 0;
-		const { kind } = beast, step = name => name === 'walk' || name === 'run' ? rate( kind, name ) * clamp( beast.speed / ( kind[ name ] || 1 ), 0.35, 1.3 ) : rate( kind, name );
+		const { kind } = beast, known = seconds.get( kind );
+		const step = name => ! known?.[ name ] && ( name === 'graze' || name === 'stand' ) && ! known?.stand ? 0 // (no such movement: it stands still)
+			: name === 'run' && known && ! known.run && known.walk ? rate( kind, 'walk' ) * clamp( beast.speed / ( kind.walk || 1 ), 0.35, 3.6 )
+				: name === 'walk' || name === 'run' ? rate( kind, name ) * clamp( beast.speed / ( kind[ name ] || 1 ), 0.35, 1.3 ) : rate( kind, name );
 		beast.phase = ( beast.phase + dt * step( beast.clip ) ) % 1;
 		if ( ! beast.clip2 ) return void ( beast.over = 0 );
 		beast.phase2 = ( beast.phase2 + dt * step( beast.clip2 ) ) % 1;
@@ -547,7 +584,7 @@ export function createWild( { lives, land, small = false, random = Math.random }
 
 	// Rounds a second of a movement: its own length, once its model's in (wildlife.js says).
 	const seconds = new Map();
-	const rate = ( kind, name ) => 1 / ( seconds.get( kind )?.[ name ] ?? Object.values( seconds.get( kind ) ?? {} )[ 0 ] ?? 2 );
+	const rate = ( kind, name ) => 1 / ( seconds.get( kind )?.[ name ] ?? ( name === 'graze' ? seconds.get( kind )?.stand : undefined ) ?? Object.values( seconds.get( kind ) ?? {} )[ 0 ] ?? 2 );
 
 	// Kept out of the car (m past its own half length and width), as fast as it can go.
 	function spring( one, player, room, quick, dt, fits ) {
@@ -604,7 +641,7 @@ export function createWild( { lives, land, small = false, random = Math.random }
 			const kind = KINDS[ id ], was = { ...lives };
 			const one = [ { id, share: 1, on: [ kindAt( e, n ), waterAt( e, n ) ] } ];
 			lives = { sea: { shoals: one, pods: one }, lake: { shoals: one, pods: one }, land: one, sky: one };
-			const made = make[ kind.does ]( e, n, player );
+			const made = make[ sortOf( kind ) ]( e, n, player );
 			lives = was;
 			return made;
 
@@ -619,7 +656,7 @@ export function createWild( { lives, land, small = false, random = Math.random }
 			events.length = 0;
 			for ( let i = groups.length - 1; i >= 0; i -- ) {
 
-				const group = groups[ i ], { reach } = limits[ group.does ];
+				const group = groups[ i ], { reach } = limits[ group.sort ];
 				group.age += dt;
 				go[ group.does ]( group, dt, player );
 				const off = Math.hypot( group.e - player.east, group.n - player.north ), leaving = off > reach * 1.12;
@@ -638,14 +675,14 @@ export function createWild( { lives, land, small = false, random = Math.random }
 			for ( const does of Object.keys( make ) ) {
 
 				const limit = limits[ does ];
-				if ( does === 'skein' && skeinIn > 0 || groups.filter( group => group.does === does ).length >= limit.groups ) continue;
-				const from = first > 0 && does !== 'skein' ? Math.min( limit.from, does === 'herd' ? 35 : 22 ) : limit.from;
+				if ( does === 'skein' && skeinIn > 0 || groups.filter( group => group.sort === does ).length >= limit.groups ) continue;
+				const from = first > 0 && does !== 'skein' ? Math.min( limit.from, does === 'herd' ? 35 : does === 'town' ? 14 : 22 ) : limit.from;
 				for ( let t = 0; t < 6; t ++ ) {
 
 					const a = random() * TAU, d = from + ( limit.reach - from ) * random();
 					const e = player.east + Math.sin( a ) * d, n = player.north + Math.cos( a ) * d;
 					// (Not on top of another.)
-					if ( groups.some( group => group.does === does && Math.hypot( group.e - e, group.n - n ) < ( does === 'shoal' ? 16 : 45 ) ) ) continue;
+					if ( groups.some( group => group.sort === does && Math.hypot( group.e - e, group.n - n ) < ( does === 'shoal' ? 16 : does === 'town' ? 25 : 45 ) ) ) continue;
 					if ( make[ does ]( e, n, player ) ) {
 
 						if ( does === 'skein' ) skeinIn = between( 45, 110 );

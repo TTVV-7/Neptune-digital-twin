@@ -35,7 +35,7 @@ const GRID = 24, SQUARE = 400;
 const REACH = { value: FAR };
 
 // What a kind of tree that's planted (props.js's, looks.js's) can be, with their shares.
-const SORTS = {
+export const SORTS = {
 	maple: [ [ 'maple', 0.42 ], [ 'linden', 0.36 ], [ 'plane', 0.22 ] ],
 	// (And how much of its own height, where it stands in for a kind of another.)
 	zelkova: [ [ 'linden', 0.6, 1.12 ], [ 'maple', 0.4, 1.12 ] ],
@@ -43,6 +43,25 @@ const SORTS = {
 	// (And its colour, where that's another's too.) Dry country's: junipers, a bush the size of a tree; sagebrush.
 	juniper: [ [ 'shrub', 1, 2.1, [ 0.52, 0.5, 0.5 ] ] ],
 	sage: [ [ 'shrub', 1, 0.75, [ 1.05, 0.86, 0.95 ] ] ],
+	// City trees of the warm world (city-plants.js): glossy dark ones, a camphor, a clipped street fig, a great park fig, a magnolia; a neem.
+	camphor: [ [ 'laurel', 1, 1.45, [ 1.14, 1.08, 0.86 ] ] ],
+	ficus: [ [ 'laurel', 1, 0.85 ] ],
+	fig: [ [ 'laurel', 0.6, 1.6, [ 0.9, 0.92, 0.9 ] ], [ 'banyan', 0.4, 1.15 ] ],
+	magnolia: [ [ 'laurel', 1, 1.1, [ 0.88, 0.94, 0.92 ] ] ],
+	neem: [ [ 'linden', 1, 1.2, [ 0.86, 0.96, 0.78 ] ] ],
+	// The nearly white tree in flower in its colours: ipes yellow, lapachos (and orchid trees) pink, golden showers and tipas, crepe myrtles.
+	ipe: [ [ 'trumpet', 1, 1.05, [ 1.35, 1.0, 0.08 ] ] ],
+	lapacho: [ [ 'trumpet', 1, 1.05, [ 1.2, 0.4, 0.86 ] ] ],
+	shower: [ [ 'trumpet', 1, 1.1, [ 1.15, 0.98, 0.26 ] ] ],
+	myrtle: [ [ 'trumpet', 0.45, 0.62, [ 1.2, 0.34, 0.62 ] ], [ 'trumpet', 0.3, 0.6, [ 1.05, 1.0, 1.05 ] ], [ 'trumpet', 0.25, 0.62, [ 0.85, 0.55, 1.1 ] ] ],
+	// And the bush in flower in its.
+	bougainvillea: [ [ 'flowers', 0.75, 1.5, [ 1.25, 0.14, 0.72 ] ], [ 'flowers', 0.25, 1.4, [ 1.4, 0.42, 0.12 ] ] ],
+	oleander: [ [ 'flowers', 0.6, 1.9, [ 1.2, 0.5, 0.72 ] ], [ 'flowers', 0.4, 1.9 ] ],
+	hibiscus: [ [ 'flowers', 1, 1.3, [ 1.3, 0.12, 0.12 ] ] ],
+	azalea: [ [ 'flowers', 0.5, 0.75, [ 1.25, 0.32, 0.66 ] ], [ 'flowers', 0.3, 0.75, [ 1.1, 1.02, 1.05 ] ], [ 'flowers', 0.2, 0.75, [ 1.3, 0.2, 0.24 ] ] ],
+	hydrangea: [ [ 'flowers', 0.55, 0.95, [ 0.55, 0.72, 1.3 ] ], [ 'flowers', 0.25, 0.95, [ 1.15, 0.6, 0.86 ] ], [ 'flowers', 0.2, 0.95 ] ],
+	rose: [ [ 'flowers', 0.5, 0.8, [ 1.25, 0.16, 0.22 ] ], [ 'flowers', 0.3, 0.8, [ 1.2, 0.72, 0.76 ] ], [ 'flowers', 0.2, 0.8, [ 1.2, 1.05, 0.7 ] ] ],
+	lavender: [ [ 'flowers', 1, 0.55, [ 0.68, 0.5, 1.2 ] ] ],
 };
 
 let loading = null;
