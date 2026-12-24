@@ -109,7 +109,7 @@ export function* bridgeParts( city, at, { under = () => false, built = () => fal
 			if ( ! foot ) for ( const [ s, back ] of [ [ st.s0, - 1 ], [ st.s1, 1 ] ] ) {
 
 				const w = where( s );
-				if ( w.wet || s < 1 || s > length - 1 ) continue;
+				if ( w.wet || s < 1 || s > length - 1 || city.drive && under( w.e, w.n, half ) ) continue;
 				solid.box( w.e, w.n, w.ground - 0.5, w.y - 0.9, w.dir, 0.5, half + 0.3, CONCRETE );
 				for ( const sgn of [ - 1, 1 ] ) {
 

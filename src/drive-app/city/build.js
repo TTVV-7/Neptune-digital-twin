@@ -1013,7 +1013,7 @@ function buildRoads( city, colliders, group, at, close = null ) {
 
 		roadNumber ++;
 		// (A tunnel's own road is laid with its walls: tunnels.js.)
-		if ( bored === 1 || bored === 3 ) continue;
+		if ( bored === 1 || bored >= 3 ) continue;
 		// This street's junctions: where, and how far from each its lines stop.
 		const junctions = [];
 		if ( kind !== 'path' && width >= ( region?.studs ? 5 : 7 ) && ! heights ) for ( let k = 0; k < line.length; k += 2 ) {
