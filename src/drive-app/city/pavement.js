@@ -231,7 +231,7 @@ const PAVED_ROUND = {
 	'petronas-towers': 170, 'merdeka-118': 100, 'exchange-106': 80, 'menara-maybank': 70, 'menara-dayabumi': 100, 'sultan-abdul-samad-building': 100, 'masjid-jamek': 50, 'kl-railway-station': 100, 'ktm-headquarters': 80, 'central-market-kl': 90, 'masjid-negara': 110, 'masjid-wilayah': 120, 'istana-negara-kl': 190, 'thean-hou-temple': 50,
 	'monas': 190, 'istiqlal-mosque': 150, 'jakarta-cathedral': 50, 'istana-merdeka': 50, 'fatahillah-museum': 110, 'museum-bank-indonesia': 70, 'jakarta-kota-station': 130, 'gelora-bung-karno': 200, 'jakarta-international-stadium': 190, 'wisma-46': 70, 'autograph-tower': 70, 'museum-nasional': 95, 'dpr-building': 110,
 	'rizal-monument': 70, 'fort-santiago-gate': 40, 'manila-cathedral': 60, 'san-agustin-church': 45, 'quiapo-church': 75, 'binondo-church': 50, 'manila-city-hall': 110, 'manila-post-office': 80, 'cultural-center-philippines': 95, 'santo-tomas-main': 60, 'san-sebastian-church': 60, 'metropolitan-theater': 60, 'mall-of-asia-globe': 30,
-	'custom-house': 95, 'elbphilharmonie': 80, 'st-basils': 95, 'setas': 85, 'belem-tower': 40, 'wien-rathaus': [ 95, 40, 0 ], 'stockholm-city-hall': 80, 'stockholm-palace': 120, 'winter-palace': [ 150, 60, 0 ] };
+	'custom-house': 95, 'elbphilharmonie': 80, 'st-basils': 95, 'setas': 85, 'belem-tower': 40, 'padrao': [ 62, - 40, 0 ], 'wien-rathaus': [ 95, 40, 0 ], 'stockholm-city-hall': 80, 'stockholm-palace': 120, 'winter-palace': [ 150, 60, 0 ] };
 
 // What stands among gardens where a region has them (regions.js's `gardens`): houses, and blocks of flats set well apart.
 const HOUSE = /^(house_|terrace|brownstone|dc_row|bos_row|decker|shotgun|bungalow|bay_gable|mtl_plex)/, FLATS = /^(tenement|prewar|white_brick|eggcrate)$/;
