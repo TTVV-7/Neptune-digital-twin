@@ -430,10 +430,10 @@ def zwinger():
                 wall(k, old, G, s - w / 2, s + w / 2, -3, high, 0, 4.6)
                 hoop(k, trim, dark, G, s, 1.6, 6.6, 1.2, 0.3, 7)
             else:
-                k.arch(m, G, s - w / 2, s + w / 2, -1, high, s, w * 0.31, high * 0.56, -1, deep, 8, (0.3, 0.14), dark)
-                k.box(green, (0.12, high * 0.72, 0.1), (s, 0, -deep + 0.1), G)
-                k.box(green, (w * 0.6, 0.12, 0.1), (s, high * 0.52, -deep + 0.1), G)
-                k.ball(trim, 0.5, G(s, high * 0.56 + w * 0.31 + 0.35, 0.18), (1, 1, 1), 5, 3)
+                k.arch(m, G, s - w / 2, s + w / 2, -1, high, s, w * 0.31, high * 0.56, -1, deep, 6, (0.3, 0.14), dark)
+                upright(k, green, G, s, 0, high * 0.72, 0.12, -deep, 0.15)
+                ledge(k, green, G, s - w * 0.3, s + w * 0.3, high * 0.52, 0.12, -deep, 0.15)
+                k.ball(trim, 0.5, G(s, high * 0.56 + w * 0.31 + 0.35, 0.18), (1, 1, 1), 4, 2)
                 pil(k, trim, G, s - w / 2, 0, high - 0.3, 0.75, 0.42)
             for q in (-0.36, -0.18, 0, 0.18, 0.36) if not back else (-0.3, 0, 0.3):
                 upright(k, trim, G, s + q * w, high + 0.6, high + 1.5, 0.26, -0.08, 0.18)
@@ -459,17 +459,17 @@ def zwinger():
             wall(k, stone, G, -h, h, -3, high, 0, 4.4)
             for i in range(n):
                 s = -h + w * (i + 0.5)
-                hoop(k, trim, dark, G, s, 0.4, 6.6, 1.25, 0.35, 7)
-                hoop(k, trim, dark, G, s, 10.0, 15.0, 1.2, 0.35, 7)
+                hoop(k, trim, dark, G, s, 0.4, 6.6, 1.25, 0.35, 5)
+                hoop(k, trim, dark, G, s, 10.0, 15.0, 1.2, 0.35, 5)
                 for y, t in ((0.4, 5.6), (10.0, 4.6)):
-                    k.box(green, (0.12, t, 0.08), (s, y, 0.08), G)
-                k.ball(trim, 0.42, G(s, 15.4, 0.15), (1.3, 1, 1), 5, 3)
+                    upright(k, green, G, s, y, y + t, 0.12, 0.05, 0.12)
             for i in range(n + 1):
                 s = -h + w * i
-                pil(k, trim, G, s, 0, 8.4, 0.8, 0.4)
-                pil(k, trim, G, s, 9.8, high - 0.6, 0.7, 0.4)
-                urn(k, trim, G(s, high + 1.5, 0.1), 1.8, 5)
-                k.box(trim, (0.7, 0.9, 0.7), (s, high + 0.6, 0.1), G)
+                upright(k, trim, G, s, 0, 8.6, 0.8, 0, 0.4)
+                upright(k, trim, G, s, 9.4, high - 0.4, 0.7, 0, 0.4)
+                if i % 2 == 0:
+                    urn(k, trim, G(s, high + 1.5, 0.1), 1.8, 4)
+                    k.box(trim, (0.7, 0.9, 0.7), (s, high + 0.6, 0.1), G)
             for y, t, d in ((8.6, 0.8, 0.7), (high - 0.5, 0.5, 0.4), (high, 0.6, 0.9)):
                 ledge(k, trim, G, -h - d, h + d, y, t, 0, d)
         ring = [(x0, z0), (x1, z0), (x1, z1), (x0, z1)]

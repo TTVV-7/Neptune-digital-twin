@@ -392,7 +392,7 @@ export const ICON_PLACES = [
 	// Dresden: the Frauenkirche on the Neumarkt, the opera on its square by the Elbe, the Zwinger's court, the court church.
 	{ id: 'frauenkirche-dresden', lat: 51.051945, lon: 13.741633, far: 180, reach: 26, heading: 283.25, size: [ 51, 44 ], clear: [ - 27, - 24, 25, 24 ], stand: [ 58, - 128, 0, 0 ], open: 20 },
 	{ id: 'semperoper', lat: 51.054513, lon: 13.735180, far: 200, reach: 46, heading: 147.25, size: [ 90, 82 ], clear: [ - 46, - 43, 47, 43 ], stand: [ 128, 44, 0, 0 ], open: 24 },
-	{ id: 'zwinger', lat: 51.053022, lon: 13.733853, far: 200, reach: 110, heading: 327, size: [ 224, 166 ], clear: [ - 112, - 80, 112, 86 ], yard: [ - 110, - 76, 110, 82 ], flat: true, stand: [ 14, 34, 1, - 70 ], open: 40 },
+	{ id: 'zwinger', lat: 51.053022, lon: 13.733853, far: 200, reach: 110, heading: 327, size: [ 224, 166 ], clear: [ - 112, - 80, 112, 86 ], yard: [ - 110, - 76, 110, 82 ], flat: true, stand: [ 14, 39, 1, - 70 ], open: 40 },
 	{ id: 'hofkirche-dresden', lat: 51.053503, lon: 13.737352, far: 200, reach: 46, heading: 61.75, size: [ 95, 56 ], clear: [ - 50, - 30, 48, 30 ], stand: [ 205, - 75, 20, 0 ], open: 20 },
 	// Helsinki: the white cathedral at the head of its great stair, the red one on its rock.
 	{ id: 'helsinki-cathedral', lat: 60.170380, lon: 24.952182, far: 200, reach: 36, heading: 176.5, size: [ 62, 62 ], clear: [ - 32, - 32, 32, 32 ], yard: [ - 40, - 32, 60, 32 ], flat: [ - 42, - 34, 22, 34 ], summit: 0.2, stand: [ 136, 56, 0, 0 ], open: 20 },
