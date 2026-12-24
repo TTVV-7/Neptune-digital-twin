@@ -341,8 +341,8 @@ export function builtUp( ground, buildings, landmarks = [], gardens = null, hard
 	}
 
 	if ( ! gardens ) return { town, lived, stone, paving: verges( town, ground, roads, landmarks ), ...samplerOf( ground ) };
-	// (Behind a row of houses, and round the flats of an estate, it's gardens and lawns; by shops, offices and works, paved.)
-	const [ near, by, all ] = [ homes, flats, whole ].map( list => average( list, 25 ) ), paving = town.map( ( v, i ) => all[ i ] > 0 ? v * ( 1 - ease( ( near[ i ] + by[ i ] * ( 1 - ease( cover[ i ], 0.24, 0.36 ) ) ) / all[ i ], 0.5, 0.8 ) ) : v );
+	// (Behind a row of houses, and round the flats of an estate, it's gardens and lawns; by shops, offices and works, paved. A landmark's square is stone whoever lives beside it.)
+	const [ near, by, all ] = [ homes, flats, whole ].map( list => average( list, 25 ) ), paving = town.map( ( v, i ) => all[ i ] > 0 && ! stone[ i ] ? v * ( 1 - ease( ( near[ i ] + by[ i ] * ( 1 - ease( cover[ i ], 0.24, 0.36 ) ) ) / all[ i ], 0.5, 0.8 ) ) : v );
 	return { town, lived, stone, paving: verges( paving, ground, roads, landmarks ), ...samplerOf( ground ) };
 
 }
