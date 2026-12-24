@@ -2,13 +2,13 @@
 // trolleybus wires, brick underfoot. Run: npm run test:city-streets-own
 import assert from 'node:assert/strict';
 import { test } from 'node:test';
-import { Group, Vector2 } from 'three';
+import { Box3, Group, Vector2 } from 'three';
 
 const { CHARACTER, characterOf, loadCharacter } = await import( '../src/drive-app/city/street-character.js' );
 const { buildCanopies, planCanopies } = await import( '../src/drive-app/city/canopies.js' );
 const { isLamp, lampFor, lampParts, TOPS } = await import( '../src/drive-app/city/lamp-posts.js' );
 const { buildTrolleyWires } = await import( '../src/drive-app/city/trolley-wires.js' );
-const { laidUniforms, setLaid } = await import( '../src/drive-app/city/laid-streets.js' );
+const { kindOf, laidUniforms, setLaid } = await import( '../src/drive-app/city/laid-streets.js' );
 const { REGIONS } = await import( '../src/drive-app/city/regions.js' );
 
 const vancouver = { region: 'vancouver', origin: [ 49.2827, - 123.1207 ] };
@@ -35,7 +35,7 @@ test( 'every city named is a region, and every lamp named is one there is', () =
 
 test( 'a lamp post stands on the ground, no taller than a real one, its light where it says', () => {
 
-	for ( const name of [ 'lamp_banner', 'lamp_globes', 'lamp_dragon', 'lamp_acorn', 'lamp_cobra', 'lamp_crook', 'lamp_dome', 'lamp_dome_red', 'lamp_lantern' ] ) {
+	for ( const name of [ 'lamp_banner', 'lamp_globes', 'lamp_dragon', 'lamp_acorn', 'lamp_cobra', 'lamp_crook', 'lamp_dome', 'lamp_dome_red', 'lamp_lantern', 'lamp_crown', 'lamp_gracia', 'lamp_venice', 'lamp_berlin', 'lamp_three' ] ) {
 
 		const { geometry } = lampParts( name )[ 0 ];
 		geometry.computeBoundingBox();
@@ -99,6 +99,25 @@ test( 'canopies are left out where they would hang over a road', () => {
 
 } );
 
+test( 'a city can have deeper ones, as far as there is room for', () => {
+
+	const list = [];
+	for ( let i = 0; i < 40; i ++ ) list.push( ...planCanopies( fronts( wall( i * 47, 0 ) ), characterOf( { region: 'sydney', origin: [ - 33.8845, 151.2270 ] } ) ) );
+	assert.ok( list.length > 50 && list.every( run => run.reach === 2.9 && run.solid ), `${ list.length }` );
+	// (How far out each comes: the furthest its copies reach.)
+	const reach = hangs => {
+
+		const group = new Group(), bays = buildCanopies( [ { e: 0, n: 0, right: [ 1, 0 ], out: [ 0, - 1 ], long: 15, y: 3.7, solid: true, hex: 0, reach: 2.9 } ], group, [], { hangs } ), box = new Box3();
+		group.traverse( o => { if ( o.isInstancedMesh ) { o.computeBoundingBox(); box.union( o.boundingBox ); } else if ( o.isMesh ) box.expandByObject( o ); } );
+		return [ bays, box.max.z - box.min.z ];
+
+	};
+	const [ all, far ] = reach( () => false ), [ some, less ] = reach( ( e, n ) => n < - 2.4 ), [ none ] = reach( ( e, n ) => n < - 1 );
+	assert.ok( all === 10 && some === 10 && none === 0, `${ all }, ${ some }, ${ none }` );
+	assert.ok( far > 2.6 && far < 3.1 && less > 1.6 && less < 2.1, `${ far } m, ${ less } m by the kerb` );
+
+} );
+
 test( 'trolley wires follow the streets that have them, and only those', () => {
 
 	const [ e, n ] = spot( 49.2830, - 123.1207 ), nearby = own.trolley.filter( line => Math.hypot( line[ 0 ] - e, line[ 1 ] - n ) < 1500 );
@@ -121,5 +140,10 @@ test( 'brick where it is laid, and nothing left of it in the next city', () => {
 	assert.ok( Math.hypot( way.z + e, way.w - n ) < 1 );
 	setLaid( null );
 	assert.equal( laidUniforms.laidCount.value, 0 );
+	// A whole city's own (Rio's stones, Buenos Aires' tiles), and none in the next.
+	setLaid( { paving: 'mosaic' } );
+	assert.equal( laidUniforms.laidCity.value, kindOf( 'mosaic' ) );
+	setLaid( null );
+	assert.equal( laidUniforms.laidCity.value, 0 );
 
 } );

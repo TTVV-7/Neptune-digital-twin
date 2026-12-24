@@ -20,7 +20,7 @@ const MOST = 0.5, CREST = 1.5;	// m that rounding the overpasses off may add to 
 const NEAR = 170;	// how far from a bridge its streets are looked at (a ramp is never longer)
 
 /**
- * @param ways [ { line: [ [ x, y ], ... ], deck: is it a bridge, level, path: a footway, rail, width, rise: its known height over the water, most: how high any there is over it,
+ * @param ways [ { line: [ [ x, y ], ... ], deck: is it a bridge, level, path: a footway, rail, tram: rails in a street, quay: in a city whose quays are level: a footpath on the ground, or a street's bridge (one along the river is a street over a low quay, no higher than the rest), width, rise: its known height over the water, most: how high any there is over it,
  *   pin: ( x, y ) => its height there, for a bridge whose every height is known (own-bridges.js): what joins it comes to it } ]
  * @param ground ( x, y ) => the ground's height, 0 on water
  * @param wet ( x, y ) => whether that's sea
@@ -90,6 +90,9 @@ export function deckHeights( ways, { ground, wet = () => false, open = () => fal
 	const N = X.length;
 	// --- where bridges stand on the ground --------------------------------------------------
 	const tied = new Uint8Array( N );
+	// (A street along the river in a city of level quays, or on its way to a bridge there: it leaves the ground at the water.)
+	const waterBy = ( n, reach ) => { for ( let d = 0; d <= reach; d += 14 ) for ( let k = 0; k < 12; k ++ ) if ( wet( X[ n ] + Math.cos( k * Math.PI / 6 ) * d, Y[ n ] + Math.sin( k * Math.PI / 6 ) * d ) ) return true; return false; };
+	const quay = n => links[ n ].some( ( [ , e ] ) => e.deck && e.way.quay && ! e.way.path ) && waterBy( n, 70 );
 	for ( let n = 0; n < N; n ++ ) {
 
 		if ( ! deckAt[ n ] ) continue;
@@ -99,6 +102,7 @@ export function deckHeights( ways, { ground, wet = () => false, open = () => fal
 		// street runs across from one side to the other, the bridges either side come down to it.)
 		if ( groundAt[ n ] && ( own < 2 || ! wet( X[ n ], Y[ n ] ) && links[ n ].filter( ( [ , e ] ) => ! e.deck && ! e.way.path ).length > 1 ) ) tied[ n ] = 1;
 		else if ( own < 2 && ! open( X[ n ], Y[ n ] ) ) tied[ n ] = 1;
+		else if ( quay( n ) && ! waterBy( n, 14 ) ) tied[ n ] = 1;
 
 	}
 
@@ -134,7 +138,7 @@ export function deckHeights( ways, { ground, wet = () => false, open = () => fal
 
 		}
 
-		if ( ! foot && ! known && ! led && water <= 3 && far > 0 && far * 2 < OVERPASS ) plain.push( part ); else for ( const n of part ) fixed[ n ] = 1;
+		if ( ! foot && ! known && ! led && water <= 3 && far > 0 && ( far * 2 < OVERPASS || part.every( quay ) ) ) plain.push( part ); else for ( const n of part ) fixed[ n ] = 1;
 		const level = between( part, tied, links, rests );
 		const long = far * 2, cap = led ? 0 : known || Math.min( water > 3 ? foot ? 6 : most : 7, long * ( long > 600 ? 0.034 : 0.045 ) );
 		const grade = Math.max( 0.045, Math.min( GRADE, far ? cap / far * 1.25 : GRADE ) );
@@ -220,6 +224,10 @@ export function deckHeights( ways, { ground, wet = () => false, open = () => fal
 			if ( Math.abs( det ) < 1e-6 ) continue;
 			const t = ( ( c[ 0 ] - a[ 0 ] ) * vy - ( c[ 1 ] - a[ 1 ] ) * vx ) / det, s = ( ( c[ 0 ] - a[ 0 ] ) * uy - ( c[ 1 ] - a[ 1 ] ) * ux ) / det;
 			if ( t < 0 || t > 1 || s < 0 || s > 1 ) continue;
+			// (A tram's rails that wander over the edge of the bridge they run on, or off its end, aren't a railway under it.)
+			if ( q.c.way.tram && ! p.c.way.rail && Math.abs( det ) < 0.5 * Math.hypot( ux, uy ) * Math.hypot( vx, vy ) ) continue;
+			// (Nor does a street in a city of level quays climb over a footpath, whose own low quay isn't there.)
+			if ( q.c.way.quay && q.c.way.path && ! p.c.way.path ) continue;
 			const n0 = p.c.nodes[ p.i - 1 ], n1 = p.c.nodes[ p.i ], m0 = q.c.nodes?.[ q.i - 1 ], m1 = q.c.nodes?.[ q.i ];
 			if ( m0 !== undefined && ( n0 === m0 || n0 === m1 || n1 === m0 || n1 === m1 ) ) continue;
 			const cross = { n0, n1, t, m0, m1, s, same: q.c.way.deck && q.c.way.level === p.c.way.level, x: a[ 0 ] + ux * t, y: a[ 1 ] + uy * t, top: storey ? Math.max( G[ n0 ], G[ n1 ] ) + 2 + storey * Math.max( 1, p.c.way.level ) : Infinity, room: q.c.way.rail ? OVER_RAIL : q.c.way.path ? OVER_PATH : p.c.way.path ? 5.2 : CLEAR, foot: q.c.way.path };
