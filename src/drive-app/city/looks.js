@@ -81,7 +81,9 @@ export function placeLook( lat, lon, raised = 0, dry = 0 ) {
 	// the Cape, south-west and south Australia): what the land cover calls forest there is mostly
 	// low oak and scrub woods with chaparral under them, and the grass goes gold by summer. Lower,
 	// sparser trees, thick bushes, olive and straw greens. (Los Angeles keeps its palms, below.)
-	const drySummer = ( lat > 34.6 && lat < 42.5 && lon > - 125 && lon < - 117.5 ) || ( lat > 30 && lat < 45.5 && lon > - 10 && lon < 37 )
+	// (Not the Po's plain, the lower Danube's and the Balkans' high basins, nor France's south-west and Spain's green north: warm, but no palms there.)
+	const inland = ( lat > 44.46 && lon > 7.2 && lon < 12.2 ) || ( lat > 41.9 && lon > 19.6 && lon < 27.3 ) || ( lat > 43 && lon > - 9 && lon < - 1.7 ) || ( lat > 43.9 && lon > - 1.8 && lon < 3.4 );
+	const drySummer = ( lat > 34.6 && lat < 42.5 && lon > - 125 && lon < - 117.5 ) || ( lat > 30 && lat < 45.5 && lon > - 10 && lon < 37 && ! inland )
 		|| ( lat > - 38 && lat < - 30 && lon > - 75 && lon < - 70 ) || ( lat > - 35 && lat < - 32 && lon > 17 && lon < 21 )
 		|| ( lat > - 36 && lat < - 30 && lon > 114 && lon < 119 ) || ( lat > - 36 && lat < - 33.5 && lon > 136 && lon < 140.5 );
 	// San Francisco: small round trees well apart in the sidewalk (figs, bottlebrush, plums), half its streets

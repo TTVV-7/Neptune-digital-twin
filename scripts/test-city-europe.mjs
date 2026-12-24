@@ -70,6 +70,7 @@ const CITIES = {
 	Bologna: [ 44.4940, 11.3440, 'bologna', [ 'due-torri', 'san-petronio', 'palazzo-accursio', 'palazzo-re-enzo', 'san-luca' ] ],
 	Nice: [ 43.6985, 7.2625, 'riviera', [ 'place-massena', 'negresco', 'st-nicholas-nice' ] ],
 	Granada: [ 37.1775, - 3.5915, 'granada', [ 'alcazaba', 'carlos-v', 'alhambra' ] ],
+	Strasbourg: [ 48.5815, 7.7490, 'strasbourg', [ 'strasbourg-cathedral', 'strasbourg-tower', 'ponts-couverts-2', 'ponts-couverts-3', 'ponts-couverts-4', 'barrage-vauban' ] ],
 	Sofia: [ 42.6955, 23.3295, 'sofia', [ 'alexander-nevsky', 'vazov-theatre' ] ],
 	Bucharest: [ 44.4450, 26.0870, 'bucharest', [ 'parliament-bucharest', 'athenaeum', 'arcul-de-triumf' ] ],
 	Turin: [ 45.0720, 7.7200, 'turin', [ 'mole', 'palazzo-madama', 'gran-madre', 'superga' ] ],
@@ -98,8 +99,9 @@ test( 'every landmark has its model, light enough to load, in its own city', () 
 		if ( region ) assert.equal( regionAt( lat, lon ), region, city );
 		for ( const id of ids ) {
 
-			const file = fileURLToPath( new URL( `../drive/public/cities/kit/icons/${ id }.glb`, import.meta.url ) ), place = ICON_PLACES.find( i => i.id === id );
-			assert.ok( place && drawn.includes( `'${ id }'` ), id );
+			// (`as`: one of several alike, that share one model.)
+			const place = ICON_PLACES.find( i => i.id === id ), file = fileURLToPath( new URL( `../drive/public/cities/kit/icons/${ place?.as ?? id }.glb`, import.meta.url ) );
+			assert.ok( place && drawn.includes( `'${ place.as ?? id }'` ), id );
 			assert.equal( regionAt( place.lat, place.lon ), regionAt( lat, lon ), id );
 			assert.ok( Math.hypot( place.lat - lat, ( place.lon - lon ) * Math.cos( lat * Math.PI / 180 ) ) * 111195 < 6000, `${ id } isn't in ${ city }` );
 			assert.ok( existsSync( file ) && statSync( file ).size < ( WHOLE.has( id ) ? 1_100_000 : 700_000 ), file );

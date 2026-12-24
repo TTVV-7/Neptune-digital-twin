@@ -8,20 +8,23 @@ import { PLAIN } from './walls.js';
 //             standing out over the street now and then, a deep cornice;
 //   eixample  Barcelona's, Madrid's and Valencia's: an iron balcony at every tall door, glazed galleries, a balustrade along the roof;
 //   gracht    Amsterdam's canal houses, and their like from Bruges to Copenhagen: a door up a flight of steps, and a gable of its own on
-//             each, stepped, necked, bell-shaped or straight, with the hoist's beam sticking out of it.
+//             each, stepped, necked, bell-shaped or straight, with the hoist's beam sticking out of it;
+//   fachwerk  Alsace's, Franconia's and York's half-timbered houses: each floor standing out a little past the one under it, geraniums at
+//             the windows.
 // The pictures are make-walls.py's styles of the same names; shops are roma_trim's (stone frames) and ldn_trim's (painted wood).
 
 const TOUCH = typeof navigator !== 'undefined' && navigator.maxTouchPoints > 0;
 // A style's tiles, in walls.js's order.
 const GROUND = 0, UPPER = 1, UPPER2 = 2, WAY_IN = 3, TOP = 4, NOBLE = 5;
 const STUCK = new Color( '#efe9da' ), CARVED = new Color( '#ddd2bc' ), LIJST = new Color( '#ece8dc' ), SANDSTONE = new Color( '#d6c9ae' ), BLUESTONE = new Color( '#83888a' );
-const IRON = new Color( '#17191b' ), GREEN = new Color( '#22352c' ), LEAD = new Color( '#6f7a7c' ), COPPER = new Color( '#7fa593' ), FLAT = [ [ 0, 0 ], [ 0, 0 ], [ 0, 0.5 ] ];
+const IRON = new Color( '#17191b' ), GREEN = new Color( '#22352c' ), LEAD = new Color( '#6f7a7c' ), OAK = new Color( '#4a3a2e' ), LEAVES = new Color( '#4d6a35' ), BLOOM = [ '#b8323a', '#c94a5a', '#d8606a', '#a92e4a' ].map( c => new Color( c ) ), COPPER = new Color( '#7fa593' ), FLAT = [ [ 0, 0 ], [ 0, 0 ], [ 0, 0.5 ] ];
 
 // part: metres of front to one picture. head, sill: how high they are in a storey, column by column, as fronts-rome.js has them.
 const KINDS = {
 	wien: { part: 4.7, head: { [ NOBLE ]: 0.763, [ UPPER ]: 0.832 }, sill: { [ NOBLE ]: 0.131, [ UPPER ]: 0.156, [ UPPER2 ]: 0.156 } },
 	eixample: { part: 4.9 },
 	gracht: { part: 1.85 },
+	fachwerk: { part: 3.4 },
 };
 export const EUROPE = new Set( Object.keys( KINDS ) );
 // The windows across a tile, as shares of its width.
@@ -33,6 +36,7 @@ export function raiseEurope( ctx, a, b, street ) {
 	const { walls, plain, iron, kit, name, tint, storey, eave, seed, index, roof } = ctx, kind = KINDS[ name ];
 	const tools = frontTools( ctx, a, b, street ), { L, spot, high, tile, face, cells, block, joined, grow, room, shops, stand } = tools, shade = new Color();
 	if ( name === 'gracht' ) return canalHouse();
+	if ( name === 'fachwerk' ) return timbered();
 	const stone = new Color().copy( name === 'wien' ? STUCK : CARVED ).lerp( tint, name === 'wien' ? 0.12 : 0.3 );
 	const n = Math.max( 1, Math.round( L / kind.part ) ), W = L / n, tight = W < 3.1, flip = seed % 2 === 1;
 	const door = n === 1 ? - 1 : Math.min( n - 1, Math.floor( n * ( 0.3 + 0.4 * chance( index, 1 ) ) ) );
@@ -249,6 +253,42 @@ export function raiseEurope( ctx, a, b, street ) {
 				pediment( m, wide + 0.12, eave + h, 0.55, 0 );
 				plain.slab( spot( m + wide, - 0.2, eave ), spot( m - wide, - 0.2, eave ), spot( m - wide, - 0.2, eave + h ), spot( m + wide, - 0.2, eave + h ), tint );
 				for ( const u of [ m - wide, m + wide ] ) block( u, u, - 0.2, 0.05, eave, eave + h, tint, u < m ? 'l' : 'r' );
+
+			}
+
+		}
+		return { laid: [], hedges: [] };
+
+	}
+
+	// A half-timbered house: plaster or shops at the foot, then floors each a hand's breadth further out over the street, on the ends of their beams.
+	function timbered() {
+
+		const n = Math.max( 1, Math.round( L / kind.part ) ), W = L / n, { g, first, left } = stand( 0, L ), up = w => w === left ? eave : first + ( w - 1 ) * storey;
+		const door = n === 1 ? - 1 : chance( index, 1 ) < 0.5 ? 0 : n - 1, half = W < 2.5 ? [ 0, 0.5 ] : [ 0, 1 ], near = ! TOUCH && Math.hypot( a.x, a.y ) < SMALL_THINGS;
+		const trim = shops ? [ 'ldn_trim', 'roma_trim' ].find( t => kit.has( t ) ) : null, wood = shade.copy( tint ).lerp( OAK, 0.55 ).clone();
+		for ( let k = 0; k < n; k ++ ) {
+
+			const wears = k === door || ( n === 1 && ! trim ) ? tile( left, WAY_IN ) : trim ? tile( left, chance( index + k, 6 ) < 0.6 ? 0 : 2, kit.base( trim ), seed + k * 131 ) : tile( left, GROUND );
+			face( k * W, 0, ( k + 1 ) * W, 0, g, first, cells( k ), wears );
+
+		}
+		const blooms = chance( index, 7 ) < 0.45 ? BLOOM[ seed % BLOOM.length ] : null, most = room > 1.4 ? chance( index, 8 ) < 0.75 ? 0.3 : 0.12 : 0.04;
+		for ( let w = 1, out = 0; w < left; w ++ ) {
+
+			// (The first floor stands out the most, those over it half as much again.)
+			const was = out, y0 = up( w ), y1 = up( w + 1 ), wears = tile( left - w + 1, w === left - 1 && left > 2 ? TOP : ( w + seed ) % 2 ? UPPER : UPPER2 );
+			if ( w < 4 ) out += w === 1 ? most : most * 0.4;
+			const e0 = grow( 0, out ), e1 = grow( 1, out );
+			for ( let k = 0; k < n; k ++ ) face( k * W - ( k ? 0 : e0 ), out, ( k + 1 ) * W + ( k < n - 1 ? 0 : e1 ), out, y0, y1, cells( k, 0, 1, ...half ), wears );
+			if ( out - was > 0.02 ) plain.slab( spot( - grow( 0, was ), was, y0 ), spot( L + grow( 1, was ), was, y0 ), spot( L + e1, out, y0 ), spot( - e0, out, y0 ), OAK );
+			for ( const [ end, u ] of [ [ 0, 0 ], [ 1, L ] ] ) if ( ! joined[ end ] && out > 0.03 ) block( u, u, 0, out, y0, y1, wood, end ? 'r' : 'l' );
+			if ( ! blooms || ! near || w > 3 || half[ 1 ] < 1 ) continue;
+			for ( let k = 0; k < n; k ++ ) if ( chance( index + k * 7 + w, 9 ) < 0.8 ) {
+
+				const u0 = ( k + 0.215 ) * W, u1 = ( k + 0.785 ) * W, y = y0 + ( y1 - y0 ) * 0.285;
+				block( u0, u1, out, out + 0.2, y - 0.02, y + 0.1, LEAVES, 'flru' );
+				block( u0 - 0.03, u1 + 0.03, out + 0.02, out + 0.26, y + 0.1, y + 0.24, blooms, 'flrtu' );
 
 			}
 

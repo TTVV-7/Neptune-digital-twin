@@ -583,6 +583,10 @@ for ( const [ name, like, own ] of [
 	// Dublin: Georgian red brick with bright doors, granite and render by the Liffey.
 	[ 'dublin', 'britain', { bank: 4, even: 60, clearance: 5, low: [ 'georgian', 'georgian', 'georgian', 'terrace', 'georgian', 'brick_brown' ], mid: [ 'georgian', 'glass_banded', 'georgian', 'concrete_office', 'brick_red' ], shop: [ 'georgian', 'georgian', 'terrace' ], also: [ 'ldn_trim' ], typical: 12,
 		paint: { ...REGIONS.britain.paint, georgian: [ '#9a5642', '#a8654c', '#8f5040', '#b07a5e', '#a85f48', '#e6dfcf', '#c9b79a' ], terrace: [ '#a85f48', '#9a5642', '#b8765a', '#e0d3bc', '#c9a27a' ] } } ],
+	// Strasbourg: half-timbered houses along the Ill, plaster in cream, ochre and rose beside them, tall roofs of brown tile.
+	[ 'strasbourg', 'central', { bank: 3.6, even: 60, clearance: 5, typical: 14, houses: 11, low: [ 'fachwerk', 'wien', 'fachwerk', 'stucco_apartments', 'fachwerk', 'shuttered', 'wien' ], mid: [ 'wien', 'stucco_apartments', 'wien', 'fachwerk', 'glass_banded' ], shop: [ 'fachwerk', 'wien', 'stucco_apartments' ],
+		house: [ 'fachwerk', 'house_stucco', 'fachwerk' ], also: [ 'roma_trim', 'ldn_trim' ], fronts: [ 'wien', 'fachwerk' ], roof: { house: [ 10, 'gabled', 1.15, [ '#7a4a38', '#6e4334', '#8a5440', '#5f4034' ] ], low: [ 10, 'skirt', 1.2, [ '#7a4a38', '#6e4334', '#8a5440', '#5f4034', '#94593f' ] ], mid: [ 7, 'skirt', 1, [ '#6e4334', '#7a4a38', ...SLATE ] ] },
+		paint: { ...REGIONS.central.paint, fachwerk: [ '#f4efe4', '#f1e8d2', '#ecd9a8', '#e8c6a0', '#dba48a', '#d5ddd6', '#f3ecdc', '#e6c88a', '#c98f7a', '#f6f2ea' ], wien: [ '#efe6d2', '#e6c9a4', '#dcb49a', '#e9d8ae', '#d8cfc0', '#cf9f88', '#f1ebdd' ] } } ],
 	// Krakow and Warsaw: painted fronts round the old squares.
 	[ 'krakow', 'central', { houses: 12, bank: 3, even: 60, clearance: 6, paint: { ...REGIONS.central.paint, wien: [ '#e9cf9a', '#e0b98a', '#d9c4a8', '#cfd0bc', '#e6d9bd', '#c9a48a', '#efe6d0', '#dcb896', '#d3cbb8' ] } } ],
 	[ 'warsaw', 'central', { square: 1600, houses: 13, bank: 3, even: 60, clearance: 8, gables: { gracht: [ 6, 1, true ] }, towers: [ 'glass_fins', 'slabs', 'glass_blue', 'slabs', 'tower_white' ], mid: [ 'wien', 'slabs', 'wien', 'stucco_apartments', 'slabs', 'glass_banded' ], paint: { ...REGIONS.central.paint, wien: [ '#e3b48a', '#d9a27a', '#e9cf9a', '#c98a6a', '#b9c0a4', '#efe2c6', '#d6b9a0', '#cfc9b8', '#dfc07a' ] } } ],
@@ -730,6 +734,7 @@ const CITIES = [
 	[ 'dresden', [ [ 51.052, 13.74, 8 ] ] ],
 	[ 'tallinn', [ [ 59.4375, 24.745, 5 ] ] ],
 	[ 'riga', [ [ 56.9500, 24.1100, 8 ] ] ],
+	[ 'strasbourg', [ [ 48.5820, 7.7480, 6 ] ] ],
 	[ 'frankfurt', [ [ 50.1120, 8.6720, 8 ] ] ],
 	[ 'helsinki', [ [ 60.172, 24.94, 8 ] ] ],
 	[ 'oslo', [ [ 59.915, 10.745, 8 ] ] ],
@@ -976,7 +981,7 @@ export function pullIn( ring, by ) {
 }
 
 // Europe's own, whose cars and roofs aren't America's (models.js, traffic.js, rooftops.js).
-const EUROPE = /^(paris|france|london|britain|northsea|central|alps|nordic|east|med|rome|aegean|iberia|italy|milan|turkey|riviera|amsterdam|prague|budapest|vienna|berlin|florence|venice|cologne|munich|hamburg|brussels|copenhagen|stockholm|edinburgh|dublin|krakow|warsaw|porto|seville|pisa|verona|bologna|naples|dresden|tallinn|riga|siena|turin|bucharest|sofia|granada|frankfurt|helsinki|oslo|reykjavik|valencia|oxford|liverpool|salzburg|lucerne|flanders|dalmatia|cyclades|moscow|petersburg)$/;
+const EUROPE = /^(paris|france|london|britain|northsea|central|alps|nordic|east|med|rome|aegean|iberia|italy|milan|turkey|riviera|amsterdam|prague|budapest|vienna|berlin|florence|venice|cologne|munich|hamburg|brussels|copenhagen|stockholm|edinburgh|dublin|krakow|warsaw|porto|seville|pisa|verona|bologna|naples|dresden|tallinn|riga|strasbourg|siena|turin|bucharest|sofia|granada|frankfurt|helsinki|oslo|reykjavik|valencia|oxford|liverpool|salzburg|lucerne|flanders|dalmatia|cyclades|moscow|petersburg)$/;
 // Where nobody drives: no traffic, nothing parked, no meters or bollards.
 export const carless = region => !! REGIONS[ region ]?.carless;
 /** One of India's: the country's own look, or one of its cities'. */
