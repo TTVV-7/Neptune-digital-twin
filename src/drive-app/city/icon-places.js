@@ -506,6 +506,8 @@ export const ICON_PLACES = [
 	{ id: 'castelvecchio', lat: 45.4398, lon: 10.9878, far: 260, reach: 60, heading: 354.4, size: [ 104, 170 ], clear: [ - 58, - 104, 46, 66 ], flat: true, stand: [ - 92, - 80, - 45, - 14 ], open: 20 },
 	{ id: 'ponte-pietra', lat: 45.447785, lon: 11.000003, far: 240, reach: 50, heading: 45.7, size: [ 106, 14 ], clear: [ - 57, - 5, - 46, 5 ], deck: [ 47.5, 9.4, 12, 6.8, 6.8 ], way: 6, stand: [ 45, 88, - 12, 0 ], open: 24 },
 	{ id: 'torre-lamberti', lat: 45.44297, lon: 10.997725, far: 420, reach: 7, heading: 244.6, size: [ 12, 12 ], clear: [ - 5, - 5, 5, 5 ], summit: true, stand: [ - 8, - 274, 0, 0 ], open: 8 },
+	{ id: 'sant-anastasia', lat: 45.445352, lon: 11.000107, far: 520, reach: 26, heading: 236, size: [ 98, 52 ], clear: [ - 42, - 22, 49, 26 ], flat: true, stand: [ 115, - 7, 30, - 1 ], open: 16 },
+	{ id: 'verona-duomo', lat: 45.447251, lon: 10.997074, far: 560, reach: 24, heading: 233, size: [ 90, 48 ], clear: [ - 43, - 26, 39, 24 ], flat: true, stand: [ 83, - 11, 20, - 1 ], open: 20 },
 	{ id: 'portoni-bra', lat: 45.438111, lon: 10.991467, far: 160, reach: 16, heading: 20.2, size: [ 14, 40 ], clear: [ - 6, - 17, 6, 21 ], flat: true, stand: [ 64, 14, 0, 0 ], open: 14 },
 	// (The Asinelli and, beside it, the short one that leans the more: from down the Via Rizzoli.)
 	{ id: 'due-torri', lat: 44.494199, lon: 11.346767, far: 520, reach: 9, heading: 19.9, size: [ 30, 22 ], clear: [ - 10, - 10, 22, 10 ], flat: true, stand: [ - 34, - 262, 3, 0 ], open: 8 },
@@ -516,7 +518,7 @@ export const ICON_PLACES = [
 	// (On its hill over the city.)
 	{ id: 'san-luca', lat: 44.479138, lon: 11.2981385, far: 900, reach: 30, heading: 270, size: [ 80, 60 ], clear: [ - 39, - 33, 40, 24 ], flat: [ - 42, - 34, 42, 28 ], stand: [ 112, 24, 0, 0 ], open: 40 },
 	{ id: 'nevsky-tallinn', lat: 59.435735, lon: 24.73932, far: 420, reach: 24, heading: 251, size: [ 56, 40 ], clear: [ - 27, - 20, 28, 20 ], flat: true, stand: [ 42, - 74, 4, 0 ], open: 30 },
-	{ id: 'raekoda', lat: 59.437005, lon: 24.745318, far: 420, reach: 18, heading: 108.5, size: [ 42, 18 ], clear: [ - 20, - 8, 20, 8 ], flat: true, stand: [ - 25, - 60, 3, 0 ], open: 40 },
+	{ id: 'raekoda', lat: 59.437005, lon: 24.745318, far: 420, reach: 18, heading: 108.5, size: [ 42, 18 ], clear: [ - 20, - 8, 20, 8 ], flat: true, stand: [ - 36, - 46, 3, 0 ], open: 40 },
 	{ id: 'oleviste', lat: 59.44132, lon: 24.747881, far: 700, reach: 30, heading: 0, size: [ 46, 68 ], clear: [ - 25, - 33, 21, 35 ], flat: true, stand: [ - 270, - 180, 2, - 25 ], open: 10 },
 	{ id: 'viru-gate', lat: 59.436585, lon: 24.7502703, far: 220, reach: 12, heading: 0, size: [ 36, 12 ], clear: [ - 23, - 6, 9, 5 ], flat: true, stand: [ 5, 62, - 1, 0 ], open: 14 },
 	// (With the Maiden's Tower up the wall from it.)

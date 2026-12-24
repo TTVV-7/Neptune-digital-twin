@@ -68,7 +68,7 @@ const CITIES = {
 	Bologna: [ 44.4940, 11.3440, 'bologna', [ 'due-torri', 'san-petronio', 'palazzo-accursio', 'palazzo-re-enzo', 'san-luca' ] ],
 	Tallinn: [ 59.4375, 24.7450, 'tallinn', [ 'nevsky-tallinn', 'raekoda', 'oleviste', 'viru-gate', 'kiek-in-de-kok' ] ],
 	Frankfurt: [ 50.1110, 8.6790, 'frankfurt', [ 'romer', 'ostzeile', 'nikolai-frankfurt', 'dom-frankfurt', 'paulskirche', 'alte-oper', 'eschenheimer-turm', 'rententurm', 'eiserner-steg', 'commerzbank-tower', 'messeturm', 'main-tower' ] ],
-	Verona: [ 45.4405, 10.9950, 'verona', [ 'arena-verona', 'ponte-scaligero', 'castelvecchio', 'ponte-pietra', 'torre-lamberti', 'portoni-bra' ] ],
+	Verona: [ 45.4405, 10.9950, 'verona', [ 'arena-verona', 'ponte-scaligero', 'castelvecchio', 'ponte-pietra', 'torre-lamberti', 'sant-anastasia', 'verona-duomo', 'portoni-bra' ] ],
 	Oia: [ 36.4615, 25.3745, 'cyclades', [ 'oia' ] ],
 	Neuschwanstein: [ 47.5576, 10.7498, 'alps', [ 'neuschwanstein' ] ],
 	MontSaintMichel: [ 48.6361, - 1.5115, 'france', [ 'mont-saint-michel' ] ],
