@@ -80,7 +80,8 @@ import { askAhead, packed } from './packed.js';
 import { buildSigns } from './signs.js';
 import { createOutskirts } from './outskirts.js';
 import { createSkyline } from './skyline.js';
-import { readySkyline } from './skyline-files.js';
+import { readBlocks, readySkyline } from './skyline-files.js';
+import { createFarTowers, farCityAt, towersFile } from './far-towers.js';
 import { askBlocks } from './square-maker.js';
 import { compile, createArrivals } from './arrivals.js';
 import { sendPartsWith } from './part-send.js';
@@ -107,7 +108,7 @@ import { buildLandmarks, loadLandmarks } from './landmarks.js';
 import { turnThings } from './turning.js';
 import { AIRPORTS, CITIES } from './cities.js';
 import { lookOf, placeLook } from './looks.js';
-import { closing, hazeSun, heightHaze } from './haze.js';
+import { aloft, closing, hazeSun, heightHaze } from './haze.js';
 import { buildWonder, loadWonder } from './wonder-land.js';
 import { buildDrive } from './drive-build.js';
 import { buildSights } from './wonder-sights.js';
@@ -355,7 +356,7 @@ const view = {
 	},
 };
 // Past a built place's square: the squares next to it, loaded as the ride nears them (outskirts.js).
-let skyline = null, farLand = null, skylineOff = false;
+let skyline = null, farLand = null, farTowers = null, skylineOff = false;
 // A wonder's country (wonder-land.js), and the clear air it's seen through: to the horizon, not the draw range.
 let wonder = null;
 const viewCone = new Frustum(), viewWay = new Matrix4();
@@ -1141,7 +1142,9 @@ async function openCity( id, { hold = false } = {} ) {
 		outskirts?.dispose();
 		outskirts = null;
 		skyline?.dispose();
-		skyline = farLand = null;
+		farTowers?.dispose();
+		skyline = farLand = farTowers = null;
+		aloft.set( 0, 0 );
 		wonder?.drive?.dispose();
 		wonder?.dispose();
 		wonder = null;
@@ -1423,6 +1426,7 @@ async function openCity( id, { hold = false } = {} ) {
 				squares: () => outskirts && { side: outskirts.side, range: DRAW_RANGE, list: outskirts.shown } } ) );
 			farLand = far;
 			drawnBeyond( true );
+			standTowers( built, data );
 
 		} ).catch( err => console.warn( 'City Drive: no hills beyond', err?.message ?? err ) );
 		built.farCredit = far?.credit;
@@ -2144,6 +2148,25 @@ const drawTo = ( near, far ) => {
 	if ( wonder ) clearAir( true );
 
 };
+// A big city's towers as they show from all round it (far-towers.js), once the land they stand on is known. ?skyline=0: none.
+function standTowers( built, { origin: [ lat0, lon0 ], wonder: far } ) {
+
+	const of = farCityAt( lat0, lon0 );
+	if ( ! of || far || lastPage.kills || typeof DecompressionStream === 'undefined' || new URLSearchParams( location.search ).get( 'skyline' ) === '0' ) return;
+	readBlocks( towersFile( of.id ) ).then( async ( { blocks } ) => {
+
+		if ( hillsFor !== built || ! farLand ) return;
+		const { columns, rows, spacing, west, north: top, heights } = farLand;
+		const towers = createFarTowers( { city: of, blocks, lat0, lon0, small: touch, ground: ( east, north ) => Math.max( 0, heights[ Math.max( 0, Math.min( rows - 1, Math.round( ( top - north ) / spacing ) ) ) * columns + Math.max( 0, Math.min( columns - 1, Math.round( ( east - west ) / spacing ) ) ) ] ) } );
+		await arrivals.ready( { traverse: fn => towers.meshes.forEach( fn ) }, async () => true, { shadersOnly: true } ).catch( () => {} );
+		if ( hillsFor !== built ) return towers.dispose();
+		scene.add( ...towers.meshes );
+		farTowers = towers;
+
+	} ).catch( err => console.warn( 'City Drive: no far towers', err?.message ?? err ) );
+
+}
+
 // The far city's plain blocks (skyline.js), with the haze that lets them be seen.
 function showSkyline( on ) {
 
@@ -2491,6 +2514,15 @@ renderer.setAnimationLoop( time => {
 	guard( 'outskirts', () => outskirts?.update( { driving: !! here, east: ( here ?? driver ).east, north: ( here ?? driver ).north, heading: ( here ?? driver ).heading, speed: ( here ?? driver ).speed, flying: !! driver.aircraft?.on, camera, range: uncover.range || DRAW_RANGE, driver, dt, from: { east, north }, clock: city?.traffic?.clock ?? 0, reachFar: touch ? DRAW_RANGE * 0.73 : 0 } ) );
 	guard( 'wonder', () => { if ( wonder ) { camera.updateMatrixWorld(); wonder.drive?.update( camera ); wonder.update( camera, viewCone.setFromProjectionMatrix( viewWay.multiplyMatrices( camera.projectionMatrix, camera.matrixWorldInverse ) ) ); } } );
 	guard( 'skyline', () => { if ( ! skyline ) return; if ( ! skylineOff ) closing.y = skyline.reach / DRAW_RANGE; const at = here ?? driver; skyline.update( { east: at.east, north: at.north, heading: at.heading, camera, range: uncover.range || DRAW_RANGE } ); } );
+	guard( 'far towers', () => {
+
+		if ( ! farTowers ) return;
+		const shown = ! skylineOff && ! uncover.range;
+		farTowers.update( { range: DRAW_RANGE, blocks: skyline && ! skyline.off ? skyline.reach : 0, shown } );
+		// (Not in the weather's fog, which brings the far distance in.)
+		aloft.x = shown ? 0.8 * Math.min( 1, Math.max( 0, ( scene.fog.far / DRAW_RANGE - 0.4 ) / 0.5 ) ) : 0;
+
+	} );
 	guard( 'car park doors', () => { if ( ! city?.parking ) return; const { parkades } = city.parking; parkades.update( - camera.position.x, camera.position.z ); openNear( parkades.cuts, camera.position.x, camera.position.z ); } );
 	guard( 'trains', () => city?.trains?.update( camera.position, dt, driver, city.traffic, city.walkers ) );
 	driver.rumble = 0;
@@ -2608,7 +2640,7 @@ window.cityDrive = { guard, submarine, flood, flooding, below, game, gamepad, co
 
 	return city;
 
-}, get skyline() { return skyline; }, get outskirts() {
+}, get skyline() { return skyline; }, get farTowers() { return farTowers; }, get outskirts() {
 
 	return outskirts;
 

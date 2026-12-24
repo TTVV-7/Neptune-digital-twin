@@ -23,6 +23,11 @@ arriving.clone = () => arriving;
 export const closing = new Vector2( 1, 1 );
 closing.clone = () => closing;
 
+// How much thinner the haze is up where only tall buildings stand ( x: 0 to 1 ), where a city has towers standing far past the
+// fog's far distance (far-towers.js): their tops come out of it, near ones and far ones alike.
+export const aloft = new Vector2( 0, 0 );
+aloft.clone = () => aloft;
+
 // The air's tint by how far off the sun one looks (`toSun`, `hazeSun`), here and at the sky's foot
 // (sky.js), so the furthest street melts into the sky behind it.
 export const AIR_TINT = 'mix( vec3( 0.97, 0.99, 1.03 ), vec3( 1.2, 1.06, 0.84 ), hazeSun.w * pow( toSun, 5.0 ) )';
@@ -56,7 +61,7 @@ export function heightHaze( { sun, base = 0, falloff = 70, thickness = 0.75, war
 
 	const f = n => Number( n ).toFixed( 5 );
 	hazeSun( sun, warmth );
-	for ( const { uniforms } of Object.values( ShaderLib ) ) if ( uniforms?.fogColor ) { uniforms.hazeSun = { value: glow }; uniforms.arriving = { value: arriving }; uniforms.closing = { value: closing }; }
+	for ( const { uniforms } of Object.values( ShaderLib ) ) if ( uniforms?.fogColor ) { uniforms.hazeSun = { value: glow }; uniforms.arriving = { value: arriving }; uniforms.closing = { value: closing }; uniforms.aloft = { value: aloft }; }
 	ShaderChunk.fog_pars_vertex = /* glsl */`
 #ifdef USE_FOG
 	varying float vFogDepth;
@@ -76,6 +81,7 @@ export function heightHaze( { sun, base = 0, falloff = 70, thickness = 0.75, war
 	uniform vec4 hazeSun;
 	uniform vec4 arriving;
 	uniform vec2 closing;
+	uniform vec2 aloft;
 	varying float vFogDepth;
 	varying vec3 vFogRel;
 	#ifdef FOG_EXP2
@@ -104,7 +110,9 @@ export function heightHaze( { sun, base = 0, falloff = 70, thickness = 0.75, war
 		float dy = vFogRel.y * k;
 		float start = exp( - fromY );
 		float mean = abs( dy ) > 0.01 ? start * ( 1.0 - exp( - dy ) ) / dy : start;
-		float haze = 1.0 - exp( - ${ f( thickness ) } * dist / hazeReach * mean );
+		// (Past the fog's far distance it's thinner, where towers stand there; and it closes less on what's high up.)
+		float haze = 1.0 - exp( - ${ f( thickness ) } * ( dist - 0.65 * aloft.x * max( 0.0, dist - fogFar ) ) / hazeReach * mean );
+		fogFactor *= 1.0 - aloft.x * smoothstep( 60.0, 190.0, cameraPosition.y + vFogRel.y );
 		fogFactor = closing.x > 0.0 ? 1.0 - ( 1.0 - fogFactor ) * ( 1.0 - haze ) : 1.0 - exp( - dist / ( fogFar * fogFar * closing.y ) );
 		// Toward the sun the air glows warm (its light scattered forward); away from it, a little cooler.
 		${ AIR_COLOUR }
