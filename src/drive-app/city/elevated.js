@@ -15,7 +15,8 @@ import { GUIDEWAYS, guidewayParts, bricked } from './guideway.js';
 // - A track that comes down to one on the ground, or into a tunnel, comes down over 200 m between walls.
 // The trains on them are metro.js's.
 
-const STEP = 5, BAY = 3;	// m between a track's points, and points to a bay
+export const STEP = 5;	// m between a track's points
+const BAY = 3;	// and points to a bay
 const OVER = 6.6, CROSSED = 45, FALL = 0.06;	// the rails over a street they cross on their way down, how long a crossing may be (m), and how steeply they go on down
 const CLEAR = 7.4, STOREY = 4.8;	// the rails over the street (m), and each storey more
 const EDGE = 2.1;	// from an outer track's middle to the edge girder's
@@ -31,20 +32,21 @@ const STYLES = {
 };
 
 // ( u: the way along; right of it is ( u.n, - u.e ) )
-const side = ( p, lat, along = 0 ) => [ p.e + p.un * lat + p.ue * along, p.n - p.ue * lat + p.un * along ];
-const latOf = ( p, e, n ) => ( e - p.e ) * p.un - ( n - p.n ) * p.ue;
-const alongOf = ( p, e, n ) => ( e - p.e ) * p.ue + ( n - p.n ) * p.un;
+export const side = ( p, lat, along = 0 ) => [ p.e + p.un * lat + p.ue * along, p.n - p.ue * lat + p.un * along ];
+export const latOf = ( p, e, n ) => ( e - p.e ) * p.un - ( n - p.n ) * p.ue;
+export const alongOf = ( p, e, n ) => ( e - p.e ) * p.ue + ( n - p.n ) * p.un;
 
 /**
  * Where everything of it goes, without drawing it (tested in node).
- * @param el place.js's: { style, tracks: [ [ line (dm), storeys up, which ends come down (1 its start, 2 its end) ] ], halls: [ ring (dm) ] }
+ * @param el place.js's: { style, tracks: [ [ line (dm), storeys up, which ends come down (1 its start, 2 its end), its heights (dm) where they're known ] ], halls: [ ring (dm) ], bay }
  * @param at the ground's height at (east, north)
  * @param onStreet whether a spot's on a street at ground level (build.js's streetGrid): one that comes down stays clear of those it crosses
  * @returns { tracks: [ { points: [ { e, n, h, ue, un, s } ] } ], runs: [ [ section ] ], platforms, over( e, n, margin ) }
  */
 export function planElevated( el, at, onStreet = null ) {
 
-	const tracks = ( el?.tracks ?? [] ).map( ( [ line, level, low ], id ) => {
+	const bay = el?.bay ?? BAY;
+	const tracks = ( el?.tracks ?? [] ).map( ( [ line, level, low, heights ], id ) => {
 
 		const raw = [], along = [ 0 ];
 		for ( let i = 0; i < line.length; i += 2 ) raw.push( [ line[ i ] / 10, line[ i + 1 ] / 10 ] );
@@ -55,7 +57,7 @@ export function planElevated( el, at, onStreet = null ) {
 			const s = long * k / count;
 			while ( i < along.length - 1 && along[ i ] < s ) i ++;
 			const t = Math.min( 1, ( s - along[ i - 1 ] ) / ( along[ i ] - along[ i - 1 ] || 1 ) );
-			points.push( { e: raw[ i - 1 ][ 0 ] + ( raw[ i ][ 0 ] - raw[ i - 1 ][ 0 ] ) * t, n: raw[ i - 1 ][ 1 ] + ( raw[ i ][ 1 ] - raw[ i - 1 ][ 1 ] ) * t, s, track: id, i: k, next: [] } );
+			points.push( { e: raw[ i - 1 ][ 0 ] + ( raw[ i ][ 0 ] - raw[ i - 1 ][ 0 ] ) * t, n: raw[ i - 1 ][ 1 ] + ( raw[ i ][ 1 ] - raw[ i - 1 ][ 1 ] ) * t, s, track: id, i: k, next: [], ...heights && { up: ( heights[ i - 1 ] + ( heights[ i ] - heights[ i - 1 ] ) * t ) / 10 } } );
 
 		}
 
@@ -92,13 +94,13 @@ export function planElevated( el, at, onStreet = null ) {
 
 		p.g = at( p.e, p.n );
 		const up = CLEAR + Math.max( 0, level - 2 ) * STOREY;
-		p.h = Math.max( p.g, 0 ) + ( p.low === undefined ? up : Math.min( up, 0.4 + p.low * 0.042 ) );
+		p.h = p.up ?? Math.max( p.g, 0 ) + ( p.low === undefined ? up : Math.min( up, 0.4 + p.low * 0.042 ) );
 
 	}
 
 	for ( let round = 0; round < 60; round ++ ) {
 
-		for ( const p of nodes ) p.to = p.low === 0 ? p.h : ( p.h + p.next.reduce( ( sum, q ) => sum + q.h, 0 ) / p.next.length ) / 2;
+		for ( const p of nodes ) p.to = p.up ?? ( p.low === 0 ? p.h : ( p.h + p.next.reduce( ( sum, q ) => sum + q.h, 0 ) / p.next.length ) / 2 );
 		for ( const p of nodes ) p.h = p.to;
 
 	}
@@ -159,7 +161,7 @@ export function planElevated( el, at, onStreet = null ) {
 
 	// The structure: along the longest track, then along whichever the ones before don't carry.
 	const runs = [], sections = new Map();
-	const carried = p => about( sections, p.e, p.n ).some( s => Math.abs( s.h - p.h ) < 2.5 && Math.abs( s.ue * p.ue + s.un * p.un ) > 0.8 && Math.abs( alongOf( s, p.e, p.n ) ) < STEP * BAY * 0.62 && latOf( s, p.e, p.n ) > s.lo - 1.2 && latOf( s, p.e, p.n ) < s.hi + 1.2 );
+	const carried = p => about( sections, p.e, p.n ).some( s => Math.abs( s.h - p.h ) < 2.5 && Math.abs( s.ue * p.ue + s.un * p.un ) > 0.8 && Math.abs( alongOf( s, p.e, p.n ) ) < STEP * bay * 0.62 && latOf( s, p.e, p.n ) > s.lo - 1.2 && latOf( s, p.e, p.n ) < s.hi + 1.2 );
 	const sectionAt = ( p, hung ) => {
 
 		const offs = hung ? new Map( [ [ p.track, [ 0, p.h ] ] ] ) : abreast( p ), all = [ ...offs.values() ];
@@ -170,7 +172,7 @@ export function planElevated( el, at, onStreet = null ) {
 
 		let run = [], before = null;
 		const done = () => { if ( run.length > 1 ) { runs.push( run ); for ( const s of run ) if ( ! s.hung ) file( sections, s.e, s.n, s ); } run = []; };
-		for ( let k = 0; ; k = Math.min( points.length - 1, k + BAY ) ) {
+		for ( let k = 0; ; k = Math.min( points.length - 1, k + bay ) ) {
 
 			const p = points[ k ];
 			if ( carried( p ) ) { if ( run.length ) run.push( sectionAt( p, true ) ); done(); before = p; }
@@ -247,7 +249,7 @@ export const elevatedTrains = plan => { const { train, trains = [ train ], cars 
 // One length of deck: ties, rails, a guard timber and the third rail's cover. Its rails' tops on y = 0, along z.
 // (On a guideway's own floor there are only the rails, on their pads.)
 const panels = {};
-function deckPanel( slab = false ) {
+export function deckPanel( slab = false ) {
 
 	if ( panels[ slab ] ) return panels[ slab ];
 	const position = [], normal = [], color = [], c = new Color();

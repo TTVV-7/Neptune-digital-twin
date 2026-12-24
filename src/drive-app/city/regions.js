@@ -346,6 +346,21 @@ export const REGIONS = {
 		paint: { japan_flats: [ '#e8e3d9', '#d9cdb8', '#a9745c', '#dcdad4', '#bfae98', '#928c86', '#f0ede5', '#9c8574', '#e3d6c3', '#c7c4be', '#8a5a48', '#efe9dc' ], tokyo_office: [ '#dedbd5', '#c9cbca', '#bdb4a7', '#ebe8e2', '#93979a', '#ab9f90', '#7d6a5e', '#e2ddd0', '#6e7377', '#d2cfc8' ], house_japan: [ '#ece6da', '#d9cfbd', '#c9c6be', '#b8a892', '#e3dccd', '#a39a8c', '#8a8580', '#f0ede6', '#6f665e' ], '*': [ '#d6d4cf', '#c8c6c1', '#e0ddd6' ] },
 		accents: SIGNS, roof: { house: [ 7, 'hipped', 0.5, [ '#5a6068', '#4d5257', '#6a6d70', '#55606c', '#7a5444', '#66686a' ] ] }, even: 120, lows: 0.2, typical: 7.6, broad: 1.55, pools: 900, signs: true, inTown: true, without: [ 'metal_panel' ], also: [ 'tokyo_trim', 'piers_glass' ], fronts: [ 'japan_flats', 'tokyo_office' ],
 	},
+	// Osaka: Tokyo's streets with more tile and more signs, and older houses. What stands where: scripts/osaka/hoods.mjs.
+	osaka: {
+		offices: [ 'glass_fins', 'concrete_office', 'glass_banded', 'glass_blue', 'tokyo_office' ], towers: [ 'japan_flats', 'japan_flats', 'glass_fins', 'japan_flats' ], mid: [ 'japan_flats', 'tokyo_office', 'japan_flats', 'concrete_office', 'japan_flats' ], low: [ 'japan_flats', 'tokyo_office', 'tokyo_office', 'japan_flats' ],
+		shop: [ 'tokyo_office', 'tokyo_office', 'japan_flats' ], house: [ 'house_japan', 'house_japan', 'house_japan', 'machiya' ], brick: [ 'japan_flats' ], stone: [ 'concrete_office' ], glass: [ 'glass_fins', 'glass_banded', 'glass_blue' ],
+		paint: { japan_flats: [ '#e6dfd2', '#cdb9a0', '#a56a50', '#d9d4ca', '#b59c82', '#8a5f4c', '#efeae0', '#9c7f6a', '#dfcfb8', '#c4bdb2', '#7d4a3a', '#e9e0ce' ], tokyo_office: [ '#dcd8d0', '#c9c4ba', '#b9a893', '#ebe6dc', '#8f8c88', '#a98f78', '#7d6456', '#e0d7c6', '#6e6c6b', '#cfc6b8' ], house_japan: [ '#e6dcc8', '#d3c4aa', '#c4b9a6', '#a8937a', '#dcd2be', '#968a7a', '#857d74', '#ece6d8', '#6a5d52' ], machiya: [ '#ded2ba', '#cfc0a4', '#e8e0ce', '#b9a88c' ], '*': [ '#d6d1c7', '#c8c2b7', '#e0dbd0' ] },
+		accents: SIGNS, roof: { house: [ 8, 'hipped', 0.5, [ '#565b60', '#4a4e52', '#66686a', '#5b6066', '#6e5548', '#505458' ] ] }, gables: { machiya: [ 10, 0.45 ] }, tiles: [ '#4d5155', '#565a5d', '#43474a' ], even: 120, lows: 0.2, typical: 8, broad: 1.5, pools: 900, signs: true, inTown: true, without: [ 'metal_panel' ], also: [ 'tokyo_trim', 'piers_glass' ], fronts: [ 'japan_flats', 'tokyo_office', 'machiya' ],
+	},
+	// Kyoto: nothing over 31 m but its tower and its station, brown and grey by its rules, few signs, and townhouses of dark timber
+	// under grey tiles (machiya) between all of it. What stands where: scripts/kyoto/hoods.mjs.
+	kyoto: {
+		offices: [ 'concrete_office', 'glass_banded', 'tokyo_office' ], towers: [ 'japan_flats', 'concrete_office' ], mid: [ 'japan_flats', 'tokyo_office', 'japan_flats', 'concrete_office' ], low: [ 'japan_flats', 'machiya', 'tokyo_office', 'japan_flats' ],
+		shop: [ 'machiya', 'tokyo_office', 'machiya' ], house: [ 'house_japan', 'machiya', 'house_japan', 'machiya', 'house_japan' ], brick: [ 'japan_flats' ], stone: [ 'concrete_office' ], glass: [ 'glass_banded', 'glass_fins' ],
+		paint: { japan_flats: [ '#d8cfbe', '#b9a58a', '#8f6f58', '#cfc8ba', '#a89378', '#7a6252', '#e2dac9', '#9a8468', '#c4b8a2', '#6e5a4c' ], tokyo_office: [ '#d3cabb', '#b5a58e', '#8a7866', '#c8c0b2', '#9c8e7c', '#6f6258', '#ddd5c6' ], concrete_office: [ '#cfc6b6', '#b8ad9b', '#a4978a', '#d9d1c2' ], house_japan: [ '#e2d6bf', '#cfbf9f', '#c2b08e', '#ddd0b6', '#a8957a', '#8c7a66', '#e8dfcc', '#b5a68c' ], machiya: [ '#e2d4b4', '#d6c49e', '#ece3cf', '#c9b48c', '#dccba8' ], '*': [ '#d2c8b6', '#bfb39e', '#ddd4c3' ] },
+		accents: [ '#4a3a2e', '#5e4a3a', '#3b4a3f', '#6b2f26', '#33383d' ], roof: { house: [ 10, 'gabled', 0.45, [ '#4d5155', '#565a5d', '#43474a', '#5f6366' ] ] }, gables: { machiya: [ 10, 0.45 ] }, tiles: [ '#4d5155', '#565a5d', '#43474a', '#505459' ], even: 120, lows: 0.2, typical: 7, broad: 1.4, pools: 900, inTown: true, without: [ 'metal_panel' ], also: [ 'tokyo_trim' ], fronts: [ 'japan_flats', 'tokyo_office', 'machiya' ],
+	},
 	// Miami, its beaches and its nearest suburbs: hotels of the thirties in ice-cream colours, white towers of balconies along the water,
 	// warehouses covered in murals, small stucco houses under white or clay tiles. What stands where: scripts/miami/hoods.mjs. (`sheet`: whose signs its fronts wear.)
 	miami: {
@@ -417,6 +432,15 @@ export const REGIONS = {
 		paint: { seoul_villa: [ '#9a5540', '#a8634c', '#8a4c3c', '#b27a5e', '#c9b7a0', '#d8cdbb', '#7e4a3c', '#a35f4a', '#b9a48c', '#e0d9cc' ], seoul_flats: [ '#f0eee8', '#e9e4da', '#e4e8ea', '#eee6d8', '#dfe0dc' ], tokyo_office: [ '#dedbd5', '#c9cbca', '#a9745c', '#ebe8e2', '#93979a', '#ab9f90', '#e2ddd0', '#7d6a5e' ], house_japan: [ '#ece4d4', '#e2d8c4', '#d6c8ae', '#f0eae0' ], '*': [ '#d8d5ce', '#c9c6bf', '#e2ded6' ] },
 		accents: SIGNS, roof: { house: [ 2, 'hipped', 0.45, [ ...SLATE, '#3f6f5a', '#7a4438' ] ] }, storey: 6.6, typical: 11, broad: 1.5, even: 90, lows: 0.3, signs: true, inTown: true, sheet: 'seoul-signs', without: [ 'metal_panel' ], also: [ 'asia_trim', 'tokyo_trim', 'house_japan' ], fronts: [ 'seoul_villa', 'tokyo_office' ],
 	},
+	// São Paulo: a forest of cream and grey flats, glass along Paulista and Faria Lima, sooty offices round the old middle, painted houses under clay tiles between.
+	saopaulo: {
+		offices: [ 'glass_banded', 'concrete_office', 'glass_fins', 'glass_blue' ], towers: [ 'latin_flats', 'latin_flats', 'tower_rails', 'latin_flats' ], mid: [ 'latin_flats' ], low: [ 'pale', 'casona', 'latin_flats' ], shop: [ 'casona', 'pale' ], house: [ 'pale', 'casona', 'house_stucco', 'pale' ],
+		brick: [ 'loft' ], stone: [ 'heritage_stone' ], glass: [ 'glass_fins', 'glass_blue', 'glass_banded' ],
+		paint: { latin_flats: [ '#efeae0', '#e2dbcd', '#d6cbb8', '#cbbda6', '#e9dcc4', '#c4a98c', '#d9d9d4', '#b98a70' ], casona: [ '#e6cf9a', '#d9a272', '#c9806a', '#efe4cc', '#b9c4b4', '#a9b8c4', '#e2bfa6' ], pale: [ '#efe8d8', '#e2d2b0', '#d9b48e', '#c9cfc8', '#e6c98a', '#cf9a7c', '#f2eee4', '#b9c9b0' ], rough_brick: [ '#b5694a', '#a85c42', '#c07a58', '#9f5a44' ],
+			tower_rails: [ '#eeeae0', '#d9d4c8', '#cfc2ae' ], concrete_office: [ '#c9c2b4', '#b8b2a6', '#d6cfc0', '#a9a49a' ], industrial: [ '#d9d3c6', '#cfcac0', '#c9b49a' ], '*': [ '#e8dcc4', '#dcc8a4', '#d5cfc2', '#e6c9a8', '#f0eadc' ] },
+		accents: [ '#2f5a7a', '#8a3a2a', '#2f6a4a', '#c98a2e', '#3a3a3c', '#e6dfd0', '#5a4030', '#7a3a5a' ], roof: { house: [ 8, 'hipped', 0.42, [ ...CLAY, ...CLAY_OLD, ...CLAY_DARK ] ], low: [ 2, 'skirt', 0.4, CLAY ] }, typical: 7.5, storey: 7, clearance: 6, even: 130, lows: 0.25, smooth: 12, pools: 900, rows: true, ownPaint: true, inTown: true,
+		signs: true, sheet: 'saopaulo-signs', without: [ 'metal_panel' ], also: [ 'americas_trim', 'rough_brick', 'glass_dark' ], fronts: [ 'latin_flats', 'casona' ],
+	},
 	// Chicago: greystones and brick two-flats out in the neighbourhoods, bungalows beyond them, brick lofts round the middle, the first
 	// skyscrapers in the Loop and black steel and glass between them. What stands where: scripts/chicago/hoods.mjs.
 	chicago: {
@@ -462,6 +486,36 @@ export const REGIONS = {
 	plata: {
 		offices: GLASS, towers: [ 'tower_white', 'balcony_tower', 'slabs', 'concrete_office' ], mid: [ 'tower_white', 'haussmann', 'stucco_apartments', 'ornate' ], low: [ 'ornate', 'shuttered', 'stucco_apartments', 'haussmann' ], shop: [ 'ornate', 'shuttered' ], house: [ 'shuttered', 'house_stucco', 'pale' ], brick: [ 'brick_red' ], stone: [ 'haussmann' ], glass: GLASS,
 		paint: { '*': [ ...CREAMS, ...PASTELS, '#e6dfd0' ] }, accents: SHUTTERS, roof: { house: [ 5, 'hipped', 0.45, [ ...CLAY, ...TIN ] ] }, typical: 9, terraces: true, inTown: true,
+	},
+	// Cape Town: concrete and glass on the flat ground won from the sea, iron-railed verandahs down Long Street (fronts-sydney.js), Bo-Kaap's
+	// bright houses up the hill (fronts-cape-town.js), Victorian cottages, white villas over the Atlantic, and low houses out on the Flats.
+	capetown: {
+		even: 90, lows: 0.3, hills: [ 25, 55 ], smooth: 12, offices: [ 'concrete_office', 'glass_banded', 'glass_blue', 'glass_fins', 'granite' ], towers: [ 'tower_rails', 'slabs', 'balcony_tower', 'concrete_office' ], mid: [ 'concrete_office', 'deco', 'tower_rails', 'glass_banded', 'pale' ],
+		low: [ 'pale', 'syd_terrace', 'loft', 'pale', 'deco' ], shop: [ 'syd_terrace', 'pale', 'syd_terrace' ], house: [ 'house_stucco', 'house_stucco', 'pale', 'house_brick' ], brick: [ 'loft' ], stone: [ 'portland' ], glass: [ 'glass_fins', 'glass_blue', 'glass_banded' ],
+		also: [ 'cape_row', 'ldn_trim' ], without: [ 'metal_panel' ],
+		paint: { cape_row: [ '#e8457a', '#f4c21f', '#2f9fd0', '#7ac143', '#f07a2a', '#19a79b', '#8a5bb0', '#e23b34', '#f7e06a', '#5cc7d8', '#d63f8f', '#2f6fb8', '#b9d63a', '#f3a6bd' ], syd_terrace: [ '#f3efe6', '#efe6d0', '#e9d9b0', '#d9b48e', '#c9d3cc', '#a9bfc9', '#e6c4b0', '#d98f6a', '#f6f3ea', '#c96a52', '#e4c66a' ], pale: [ '#f4f1ea', '#efe9dc', '#e6dfd0', '#f6f4ee', '#ddd5c6', '#e9dcc4' ], house_stucco: [ '#f6f4ee', '#f0ece2', '#efe6d4', '#e6dccb', '#ddd9d0', '#ead8bc' ],
+			house_brick: [ '#a4573f', '#b98a62', '#96503c', '#c9a274' ], loft: [ '#a4573f', '#e6dfd0', '#96503c', '#c9b99a', '#f0ece2', '#7f8a8c' ], portland: [ '#d9c49a', '#cfc0a4', '#c9b48c', '#b9b2a4' ], deco: [ '#efe9dc', '#e6d9bc', '#d9cbb0', '#cfd3cf', '#e9d0b4' ],
+			concrete_office: [ '#d9d4c8', '#c9c2b4', '#b9b2a6', '#e4e0d6' ], slabs: [ '#e4ded0', '#d5cdbd', '#cfd3d0' ], tower_rails: [ '#f2f0ea', '#e4e0d8', '#d9d9d4' ], granite: [ '#8f8a86', '#b7a38f', '#a9a49a' ] },
+		sheen: { glass_fins: [ 'sky', 'aqua', 'blue', 'smoke' ], glass_banded: [ 'sky', 'aqua', 'smoke' ], glass_blue: [ 'blue', 'sky' ], tower_rails: [ 'aqua', 'sky', 'clear' ] },
+		accents: [ '#1f4234', '#1f2a38', '#6f1d21', '#16181b', '#7a4a2a', '#2f5f7a', '#e9e7e0', '#8a5a34' ], roof: { house: [ 8, 'hipped', 0.5, [ ...CLAY, ...CLAY_DARK, '#8d9698', '#5a5d60', '#a3a9a8' ] ], low: [ 0, 'hipped', 0.45, [ '#8d9698' ] ] },
+		typical: 6.5, rows: true, garages: 0.35, pools: 900, ownPaint: true, fronts: [ 'syd_terrace', 'cape_row' ], works: [ 'loft' ],
+		shopStreets: /(long|kloof|bree|loop|adderley|st georges|shortmarket|longmarket|church|strand|waterkant|darling|plein|hout|castle|buitengracht|victoria|albert|regent|main|lower main|roeland|buitenkant|wale|burg|greenmarket) (street|road|mall)|victoria road|beach road|main road/i,
+	},
+	// Melbourne: glass and bluestone in Hoddle's grid of streets, terraces with iron-lace balconies and awninged
+	// shops all round it (fronts-sydney.js), brick warehouses, blocks of cream brick flats, and past those brick and
+	// weatherboard villas under red tiles and tin.
+	melbourne: {
+		even: 120, lows: 0.2, offices: [ 'glass_fins', 'glass_blue', 'glass_banded', 'concrete_office', 'granite', 'glass_fins' ], towers: [ 'balcony_tower', 'glass_fins', 'tower_rails', 'slabs', 'balcony_tower' ], mid: [ 'loft', 'concrete_office', 'balcony_tower', 'glass_banded', 'brick_brown' ],
+		low: [ 'syd_terrace', 'loft', 'syd_terrace', 'brick_brown', 'syd_terrace' ], shop: [ 'syd_terrace', 'syd_terrace', 'syd_terrace', 'loft' ], house: [ 'house_brick', 'house_siding', 'house_brick', 'syd_terrace', 'house_stucco' ], brick: [ 'loft', 'brick_brown' ], stone: [ 'portland' ], glass: [ 'glass_fins', 'glass_blue', 'glass_banded' ],
+		also: [ 'portland', 'ldn_trim', 'granite', 'deco' ], without: [ 'metal_panel' ],
+		paint: { syd_terrace: [ '#efe6d0', '#f3efe6', '#e6dfd0', '#d9cbb0', '#c9b99a', '#b98d76', '#a4573f', '#8b5c46', '#e3d3b8', '#cfd3cf', '#b9c3bd', '#f0e2c4', '#7f8a8c', '#e9dcc0' ], portland: [ '#d9ccb0', '#cdbf9f', '#e3d8c0', '#c4b592', '#b9ae98', '#8f9496', '#dfd0ae' ],
+			house_brick: [ '#a4573f', '#96503c', '#8a4a3a', '#b98a62', '#c9a274', '#7c4335', '#a35f4a' ], house_stucco: [ '#f0ece2', '#e2dccf', '#d5d3cc', '#e9dfca' ], house_siding: [ '#f2efe8', '#e6e2d6', '#d8dcd8', '#c9d0cc', '#e9dfca', '#b9c0c0', '#9aa6a8' ],
+			brick_brown: [ '#d6bd92', '#c9ab7a', '#8b5c46', '#9a6c52', '#cdb58c', '#a5805f' ], loft: [ '#96503c', '#8b5c46', '#a4573f', '#c9a274', '#e6dfd0', '#7f8a8c', '#b5745a' ], concrete_office: [ '#d3cdc1', '#c4beb2', '#b9a994', '#a9a49a', '#8f8a82' ], slabs: [ '#d5cdbd', '#c4b49c', '#dcd8ce', '#b9b2a6' ],
+			granite: [ '#8f8a86', '#6f7478', '#b7a38f', '#a88a7a', '#5f666b' ], deco: [ '#d6bd92', '#8b5c46', '#e6d9bc', '#a65a42' ] },
+		sheen: { glass_fins: [ 'sky', 'blue', 'aqua', 'deep', 'silver', 'smoke' ], glass_banded: [ 'sky', 'aqua', 'smoke', 'silver' ], balcony_tower: [ 'aqua', 'sky', 'smoke', 'clear' ], tower_rails: [ 'aqua', 'sky', 'clear' ] },
+		accents: [ '#1f4234', '#1f2a38', '#6f1d21', '#16181b', '#5a2a26', '#3a4a56', '#e9e7e0', '#24505e', '#b88a2e' ], roof: { house: [ 10, 'hipped', 0.55, [ ...CLAY, ...CLAY_DARK, '#8d9698', '#a3a9a8', '#5a5d60', '#6a4a40' ] ], low: [ 2, 'hipped', 0.5, [ '#8d9698', ...CLAY_DARK ] ] },
+		typical: 7.5, rows: true, garages: 0.35, fronts: [ 'syd_terrace', 'portland' ], works: [ 'loft' ],
+		shopStreets: /(swanston|bourke|collins|elizabeth|flinders|lonsdale|russell|queen|little (bourke|collins|lonsdale)|lygon|brunswick|gertrude|smith|johnston|chapel|acland|fitzroy|barkly|carlisle|clarendon|coventry|swan|church|bridge|victoria|sydney|nicholson|errol|rathdowne|greville|high|bay|puckle|racecourse) (street|road)|glenferrie road|toorak road|burke road|hardware lane|degraves street/i,
 	},
 	// Sydney: golden sandstone and glass in the middle, rows of terrace houses with iron-lace balconies round it
 	// (fronts-sydney.js), brick flats, and brick bungalows under red tiles past those.
@@ -531,7 +585,7 @@ for ( const [ name, like, own ] of [
 		paint: { ...REGIONS.britain.paint, georgian: [ '#9a5642', '#a8654c', '#8f5040', '#b07a5e', '#a85f48', '#e6dfcf', '#c9b79a' ], terrace: [ '#a85f48', '#9a5642', '#b8765a', '#e0d3bc', '#c9a27a' ] } } ],
 	// Krakow and Warsaw: painted fronts round the old squares.
 	[ 'krakow', 'central', { houses: 12, bank: 3, even: 60, clearance: 6, paint: { ...REGIONS.central.paint, wien: [ '#e9cf9a', '#e0b98a', '#d9c4a8', '#cfd0bc', '#e6d9bd', '#c9a48a', '#efe6d0', '#dcb896', '#d3cbb8' ] } } ],
-	[ 'warsaw', 'central', { square: 1700, houses: 13, bank: 3, even: 60, clearance: 8, gables: { gracht: [ 6, 1, true ] }, towers: [ 'glass_fins', 'slabs', 'glass_blue', 'slabs', 'tower_white' ], mid: [ 'wien', 'slabs', 'wien', 'stucco_apartments', 'slabs', 'glass_banded' ], paint: { ...REGIONS.central.paint, wien: [ '#e3b48a', '#d9a27a', '#e9cf9a', '#c98a6a', '#b9c0a4', '#efe2c6', '#d6b9a0', '#cfc9b8', '#dfc07a' ] } } ],
+	[ 'warsaw', 'central', { square: 1600, houses: 13, bank: 3, even: 60, clearance: 8, gables: { gracht: [ 6, 1, true ] }, towers: [ 'glass_fins', 'slabs', 'glass_blue', 'slabs', 'tower_white' ], mid: [ 'wien', 'slabs', 'wien', 'stucco_apartments', 'slabs', 'glass_banded' ], paint: { ...REGIONS.central.paint, wien: [ '#e3b48a', '#d9a27a', '#e9cf9a', '#c98a6a', '#b9c0a4', '#efe2c6', '#d6b9a0', '#cfc9b8', '#dfc07a' ] } } ],
 	// Porto: narrow houses in tiles and paint, stacked up from the river, an iron balcony at every door.
 	[ 'porto', 'med', { houses: 11.5, bank: 4.4, even: 60, clearance: 8, low: [ 'eixample', 'shuttered', 'eixample', 'eixample', 'shuttered' ], mid: [ 'eixample', 'eixample', 'shuttered', 'stucco_apartments', 'eixample' ], shop: [ 'eixample', 'eixample', 'shuttered' ], stone: [ 'eixample' ], fronts: [ 'eixample' ],
 		paint: { ...REGIONS.med.paint, eixample: [ '#e9dcc0', '#c9d3d6', '#8fa9bd', '#e0b45e', '#c9785a', '#d9e0d6', '#9fb39a', '#e9c9a0', '#b9554a', '#f0ebe0', '#a9bccb', '#d99a6a' ] } } ],
@@ -608,6 +662,7 @@ const CITIES = [
 	[ 'rio', [ [ - 22.945, - 43.215, 16 ], [ - 23.0, - 43.36, 9 ] ] ],
 	[ 'mexico', [ [ 19.4, - 99.17, 17 ] ] ],
 	[ 'buenosaires', [ [ - 34.603, - 58.43, 12 ] ] ],
+	[ 'saopaulo', [ [ - 23.565, - 46.655, 13 ] ] ],
 	// (Chicago to its edge, along the lake from Evanston to the South Side. Los Angeles from the river to the sea. Las Vegas and its suburbs.)
 	[ 'chicago', [ [ 41.88, - 87.69, 18 ] ] ],
 	[ 'losangeles', [ [ 34.05, - 118.355, 18 ] ] ],
@@ -618,6 +673,8 @@ const CITIES = [
 	[ 'sanfrancisco', [ [ 37.76, - 122.44, 8.2 ] ] ],
 	[ 'london', [ [ 51.5, - 0.115, 17 ] ] ],
 	[ 'sydney', [ [ - 33.87, 151.2, 15 ] ] ],
+	[ 'capetown', [ [ - 33.95, 18.46, 17 ], [ - 34.11, 18.47, 6 ] ] ],
+	[ 'melbourne', [ [ - 37.825, 144.975, 13 ] ] ],
 	[ 'rome', [ [ 41.8975, 12.482, 9 ] ] ],
 	[ 'amsterdam', [ [ 52.37, 4.895, 8 ] ] ],
 	[ 'prague', [ [ 50.083, 14.425, 8 ] ] ],
@@ -671,6 +728,9 @@ const CITIES = [
 	[ 'northwest', [ [ 49.2, - 123.0, 60 ], [ 47.6, - 122.3, 45 ], [ 48.43, - 123.37, 15 ] ] ],
 	// (Tokyo's middle, out to Setagaya, Ikebukuro and the bay.)
 	[ 'tokyo', [ [ 35.685, 139.745, 14 ] ] ],
+	// (Osaka from the Yodo to Sumiyoshi and the bay; Kyoto's basin, from Arashiyama to Fushimi.)
+	[ 'osaka', [ [ 34.675, 135.49, 9.5 ] ] ],
+	[ 'kyoto', [ [ 35.005, 135.745, 8.6 ] ] ],
 	// (Miami and Miami Beach, out to Coral Gables, Key Biscayne and Hialeah.)
 	[ 'miami', [ [ 25.785, - 80.205, 15 ] ] ],
 	// (Mumbai's island, up to Bandra and the airport; Delhi inside its ring roads, and out to Akshardham and the Qutub Minar.)
@@ -767,6 +827,7 @@ const pick = ( list, h ) => list[ h % list.length ];
 // One building's look: { style, colour, house, pitched: [ shape, pitch, colour ] or null, sheen: its glass's name }.
 //   made: what place.js's own rules call it (sheds, works and civic buildings stay as they say);
 //   h: its number; row: the number it shares with the houses it's joined to.
+//   (`halls`: a temple's, whose high ones have roofs too.)
 //   local: what its neighbourhood does otherwise, or its own kind (real-looks.js; `homes`: whether it's a house, where that's known).
 //   record: the city's own word on it (records.js): its style, colour and roof, or what it's used for (`use`).
 export function lookOf( region, { made, kind, subtype, material, top, area, h, row = h, colour = null, joined = false, local = null, seen = null, record = null } ) {
@@ -791,13 +852,13 @@ export function lookOf( region, { made, kind, subtype, material, top, area, h, r
 	if ( made === 'shed' && r.sheds && ( area < 90 || ! r.works ) ) { const style = pick( r.sheds, h >>> 3 ); return { style, colour: pick( r.paint[ style ] ?? r.paint[ '*' ], h >>> 5 ), house: false, pitched: null }; }
 	if ( made === 'shed' && area < 90 ) return { style: made, colour: null, house: false, pitched: null };
 	// (Flats look like flats and offices don't, where it's known which it is. Over a shop there can be either.
-	// Past three floors none is a wooden house drawn out, nor has a house's roof.)
-	const lived = /flats|^house_/, tall = !! used && top > 12, fit = list => { if ( tall && list.some( name => ! /^house_/.test( name ) ) ) list = list.filter( name => ! /^house_/.test( name ) ); if ( ! used || /^shop_/.test( used ) ) return list; const own = list.filter( name => lived.test( name ) === /^(home|flats)$/.test( used ) ); return own.length ? own : ( /^(home|flats)$/.test( used ) ? REGIONS[ region ].mid : r.shop ).filter( name => lived.test( name ) === /^(home|flats)$/.test( used ) ); };
+	// Past three floors none is a wooden house drawn out, nor has a house's roof; a townhouse is never bigger than one.)
+	const lived = /flats|^house_/, timber = /^(house_|machiya)/, tall = ( !! used || japanese( region ) ) && top > 12 && ! r.halls, drawn = japanese( region ) && ! r.halls && ( top > 8.9 || area > 480 ), fit = list => { if ( drawn ) list = list.filter( name => name !== 'machiya' ); if ( tall && list.some( name => ! timber.test( name ) ) ) list = list.filter( name => ! timber.test( name ) ); if ( ! list.length ) list = REGIONS[ region ].mid; if ( ! used || /^shop_/.test( used ) ) return list; const own = list.filter( name => lived.test( name ) === /^(home|flats)$/.test( used ) ); return own.length ? own : ( /^(home|flats)$/.test( used ) ? REGIONS[ region ].mid : r.shop ).filter( name => lived.test( name ) === /^(home|flats)$/.test( used ) ); };
 	if ( house ) { style = likely( r.house, share >>> 3 ); use = 'house'; }
 	// (Among offices and shops it's a station or a depot under one, not a tin shed.)
 	else if ( used === 'works' && r.homes !== false && top < 18 && area > 150 ) style = r.works ? pick( r.works, h >>> 3 ) : 'industrial';
-	else if ( material === 'brick' && top < 60 ) style = likely( r.brick, share >>> 3 );
-	else if ( material === 'stone' && top < 60 ) style = likely( r.stone, share >>> 3 );
+	else if ( material === 'brick' && top < 60 ) style = likely( drawn ? fit( r.brick ) : r.brick, share >>> 3 );
+	else if ( material === 'stone' && top < 60 ) style = likely( drawn ? fit( r.stone ) : r.stone, share >>> 3 );
 	else if ( material === 'glass' ) style = likely( r.glass, h >>> 3 );
 	// (`works`: what a city's garages and warehouses are in its streets, in place of tin sheds.)
 	else if ( ( made === 'industrial' || made === 'shed' && r.sheds ) && r.works ) style = pick( r.works, h >>> 3 );
@@ -813,7 +874,7 @@ export function lookOf( region, { made, kind, subtype, material, top, area, h, r
 	let pitched = null;
 	if ( roof && ! ( tall && ! house ) && ( share >>> 11 ) % 10 < roof[ 0 ] && ! /^(glass|tower|balcony|metal)/.test( style ) ) pitched = [ roof[ 1 ], roof[ 2 ], pick( roof[ 3 ], ( r.ownPaint ? h : share ) >>> 7 ) ];
 	const gable = r.gables?.[ style ];
-	if ( gable && ( house || gable[ 2 ] && use !== 'tall' && area < 340 ) && ( h >>> 11 ) % 10 < gable[ 0 ] ) pitched = [ 'gabled', gable[ 1 ], pick( gable[ 2 ] ? r.roof.house[ 3 ] : ASPHALT, h >>> 7 ) ];
+	if ( gable && ( house || style === 'machiya' || gable[ 2 ] && use !== 'tall' && area < 340 ) && ( h >>> 11 ) % 10 < gable[ 0 ] ) pitched = [ 'gabled', gable[ 1 ], pick( r.tiles ?? ( gable[ 2 ] ? r.roof.house[ 3 ] : ASPHALT ), h >>> 7 ) ];
 	const sheen = ! house && top >= 14 && r.sheen?.[ style ];
 	return { style, colour: seen ?? colour ?? ( paints ? pick( paints, own >>> 5 ) : null ), house, pitched, ...sheen && { sheen: pick( sheen, h >>> 9 ) } };
 
@@ -901,4 +962,6 @@ export const eastern = region => region === 'shanghai' || region === 'beijing' |
 export const indian = region => region === 'india' || region === 'mumbai' || region === 'delhi';
 /** Hong Kong, Singapore, Seoul and Dubai: kerbs, taxis and signs of their own (asia-kit.js, fleet-asia.js, asia-signs.js). */
 export const asian = region => region === 'hongkong' || region === 'singapore' || region === 'seoul' || region === 'dubai';
+/** Tokyo, Osaka and Kyoto: traffic lights on their side, poles and wires, no meters or hot dogs (tokyo-kit.js). */
+export const japanese = region => region === 'tokyo' || region === 'osaka' || region === 'kyoto';
 export const european = region => EUROPE.test( region ?? '' );

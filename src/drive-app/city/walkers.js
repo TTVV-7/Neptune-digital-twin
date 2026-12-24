@@ -241,7 +241,7 @@ export function buildWalkers( crowd, net, at, { onWalk = () => false, built = ()
 
 				}
 
-				const ground = at( walker.e, walker.n ) + walker.lift;
+				const ground = walker.high ?? at( walker.e, walker.n ) + walker.lift;
 				walker.y = walker.y === undefined || Math.abs( walker.y - ground ) > 1.5 ? ground : walker.y + ( ground - walker.y ) * Math.min( 1, dt * 9 );
 				walker.phase = ( ( walker.phase ?? walker.id * 0.37 % 1 ) + walker.speed * dt / ( walker.speed > 2.5 ? STRIDE * 1.5 : STRIDE ) ) % 1;
 				walker.stir = ( walker.stir ?? 1 ) + ( ( walker.speed > 0.25 ? 1 : 0 ) - ( walker.stir ?? 1 ) ) * Math.min( 1, dt * 7 );

@@ -1,4 +1,4 @@
-// The boards over the shops of Rio de Janeiro, Toronto, Mexico City and Buenos Aires (src/drive-app/city/americas-signs.js hangs
+// The boards over the shops of Rio de Janeiro, Toronto, Mexico City, Buenos Aires and São Paulo (src/drive-app/city/americas-signs.js hangs
 // them): printed and painted signs, upright ones that stand out from a wall, and four painted walls for each. Made-up names
 // and pictures of our own.
 //
@@ -52,6 +52,14 @@ const CITIES = {
 		[ 'FIAMBRERÍA EL MOLINO', 'QUESOS · VINOS', '#a3161c', '#ffffff', '#ffe34d', 'slab', 'plain' ], [ 'ÓPTICA PALERMO', 'LENTES', '#ffffff', '#1c3f94', '#1c3f94', 'oswald', 'stripe' ], [ 'LA BOCA BAR', 'VINOS · PICADAS', '#1f5fb0', '#ffd21f', '#ffd21f', 'bungee', 'frame' ], [ 'FLORERÍA', 'A TODA HORA', '#f7a8c0', '#5a1f4a', '#1f7a4a', 'pacifico', 'burst' ],
 	], blades: [ [ 'CAFÉ', '#16305a', '#f2d06a' ], [ 'HOTEL', '#7a1414', '#ffffff' ], [ 'TEATRO', '#1b1b1b', '#ffd21f' ], [ 'TANGO', '#e4202c', '#ffffff' ], [ 'PIZZA', '#1f7a3c', '#ffffff' ], [ 'FARMACIA', '#ffffff', '#1f7a4a' ], [ 'LIBROS', '#26402c', '#f0e6cc' ], [ 'KIOSCO', '#ffd21f', '#1b1b1b' ] ],
 	walls: [ [ '#6ab7e0', '#ffffff', '#f2c230', '#1b2b4a', 'TANGO' ], [ '#e8573d', '#1b1b1b', '#ffe9b0', '#1f8a8a', 'MATE' ], [ '#f2c230', '#1f4f9a', '#ffffff', '#c01818', 'GOL' ], [ '#2f6a5a', '#ff9ac0', '#f7e6c4', '#5a1f4a', 'LUNA' ] ] },
+	saopaulo: { boards: [
+		[ 'PADARIA BELA MANHÃ', 'PÃO NA CHAPA · MÉDIA', '#fff4dc', '#a3341c', '#d98a1f', 'slab', 'stripe' ], [ 'Cantina Dona Pina', 'MASSAS · BIXIGA', '#1f6a3c', '#ffffff', '#ffb0a0', 'lobster', 'split' ], [ 'PASTEL DA FEIRA', 'CALDO DE CANA', '#ffd21f', '#c01818', '#1a5aa8', 'bungee', 'burst' ], [ 'DROGARIA IPIRANGA', 'ABERTA 24 HORAS', '#ffffff', '#1f5fb0', '#d0202a', 'oswald', 'cross' ],
+		[ 'SUSHI KAZE', '寿司 · TEMAKI · LÁMEN', '#1b1b1b', '#e4402c', '#ffffff', 'slab', 'frame' ], [ 'BAZAR TSURU', '雑貨 · PRESENTES', '#c01818', '#ffffff', '#ffe34d', 'oswald', 'plain' ], [ 'Boteco do Beco', 'CHOPP · SAMBA · PETISCOS', '#24508c', '#ffe9a8', '#ffffff', 'lobster', 'frame' ], [ 'ESFIHARIA CEDRO', 'ESFIHA · QUIBE · KAFTA', '#1f7a4a', '#ffffff', '#ffe34d', 'slab', 'split' ],
+		[ 'PIZZARIA FORNO ALTO', 'À LENHA · DISK ENTREGA', '#a3161c', '#ffffff', '#ffe34d', 'play', 'gold' ], [ 'ELETRÔNICA AURORA', 'CABOS · SOM · CONSERTO', '#ffe34d', '#1b1b1b', '#c01818', 'bebas', 'stripe' ], [ 'TECIDOS SAFIRA', 'ATACADO E VAREJO', '#1c3f94', '#ffffff', '#ffd766', 'oswald', 'plain' ], [ 'LANCHONETE METRÔ', 'MORTADELA · SUCOS', '#e4202c', '#ffffff', '#ffe34d', 'bebas', 'split' ],
+		[ 'Café Garoa', 'ESPRESSO · BOLO DE FUBÁ', '#3a2a22', '#f2dcb4', '#ffffff', 'pacifico', 'frame' ], [ 'GALERIA VINIL', 'DISCOS · CAMISETAS', '#111111', '#c8f07a', '#ffffff', 'bungee', 'plain' ], [ 'SEBO DA PRAÇA', 'LIVROS USADOS', '#f0e6cc', '#5a2414', '#a3341c', 'play', 'stripe' ], [ 'MERCEARIA PAULISTA', 'FRIOS · VINHOS · AZEITE', '#26402c', '#f2d79a', '#ffffff', 'rye', 'gold' ],
+		[ 'CHAVEIRO ANHANGA', 'CARIMBOS · 24H', '#e4702a', '#ffffff', '#ffffff', 'bebas', 'plain' ], [ 'ÓTICA JARDINS', 'EXAME DE VISTA', '#ffffff', '#1b1b1b', '#1c7fa0', 'oswald', 'frame' ], [ 'Açaí na Tigela', 'GRANOLA · BANANA', '#5a1f7a', '#ffffff', '#c8f07a', 'pacifico', 'burst' ], [ 'CHURRASCO DO SUL', 'ESPETO CORRIDO', '#7a1c14', '#ffd766', '#ffffff', 'slab', 'gold' ],
+	], blades: [ [ 'HOTEL', '#123a7a', '#ffffff' ], [ 'FARMÁCIA', '#ffffff', '#d0202a' ], [ 'PIZZA', '#1f7a3c', '#ffffff' ], [ 'LÁMEN', '#c01818', '#ffffff' ], [ 'CINEMA', '#1b1b1b', '#ffd766' ], [ 'DISCOS', '#111111', '#c8f07a' ], [ 'PADARIA', '#fff4dc', '#a3341c' ], [ 'ESTÚDIO', '#5a1f7a', '#ffe34d' ] ],
+	walls: [ [ '#24508c', '#ffd21f', '#e4573d', '#24c0a0', 'BECO' ], [ '#e84a7a', '#2a2a5a', '#5ad0c8', '#ffe34d', 'SAMPA' ], [ '#f2a81f', '#5a1f7a', '#1fa08a', '#ffffff', 'GAROA' ], [ '#1b2b2b', '#ff6f3c', '#c8f07a', '#e87aa0', 'IPÊ' ] ] },
 };
 const CLOTHS = [ '#c0392b', '#f0ebe0', '#2f6fb0', '#e0a92e', '#3a8a5a', '#8a3f8a', '#5a5f66', '#e57f9a' ];
 

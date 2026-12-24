@@ -1,11 +1,13 @@
 import { CLEAR, deckHeights, dense } from './decks.js';
-import { OWN_BRIDGES, layBridge, layWay } from './own-bridges.js';
+import { OWN_BRIDGES, layBridge, layWay, walksOn } from './own-bridges.js';
 import { VIADUCTS, layViaduct, raiseViaduct } from './viaducts.js';
+import { SKY_PARKS, clearWay, layPark, onPark, openGround, parkRecord } from './sky-parks.js';
 import { isCableway, planCableways } from './cableways.js';
 import { isFerry, planFerries } from './ferries.js';
 import { joinTracks } from './coasters.js';
 import { basinOf } from './basins.js';
 import { riverSpans, spanHeight } from './river-bridges.js';
+import { PARK_BRIDGES, parkSpan, walkLine } from './park-bridges.js';
 import { ICON_PLACES, deckLevel, inPit, inYard, isleGround, isleHeight, ownAxes, partOf, standOf, throughArch, viewOf, yardOf } from './icon-places.js';
 import { PMTiles } from 'pmtiles';
 import { VectorTile } from '@mapbox/vector-tile';
@@ -23,7 +25,8 @@ import { sectionFor, surfaceOf, widthFor } from './street-section.js';
 import { streetLanes } from './lane-records.js';
 import { besides, driveRoad, layRoad, piecesOf, setLand } from './drive-roads.js';
 import { cutLedges, offsetOf, viewsOf, wonderAt, wonderHeights, wonderStart } from './wonders.js';
-import { eastern, european, indian, lookOf, ownCity, pullIn, REGIONS, regionAt, setbacks, elevatedAt } from './regions.js';
+import { eastern, european, indian, japanese, lookOf, ownCity, pullIn, REGIONS, regionAt, setbacks, elevatedAt } from './regions.js';
+import { KNOWN_RAILS, pinRails, railHeights } from './rail-bridges.js';
 import { frontStyles } from './front-walls.js';
 import { guidewayAt, longEnough } from './guideway.js';
 import { GLASSES } from './walls-names.js';
@@ -481,6 +484,7 @@ export async function buildPlace( { lat, lon, half: asked, name = 'Somewhere', d
 	const wonder = wonderAt( lat, lon, shift ? 3 : 1 );
 	const project = ( la, lo ) => [ ( lo - lon ) * Math.PI / 180 * R * cos0, ( la - lat ) * Math.PI / 180 * R ];
 	const unproject = ( x, y ) => [ lat + y / R * 180 / Math.PI, lon + x / ( R * cos0 ) * 180 / Math.PI ];
+	const parks = SKY_PARKS.filter( ( { from } ) => { const [ x, y ] = project( ...from ); return Math.hypot( x, y ) < ( asked ?? 1100 ) * 1.42 + 2600; } ).map( entry => layPark( entry, project ) );
 	// The square's half side: as asked, or (below) by how built-up the place is.
 	let half = asked ?? ( wonder?.drive ? 1400 : 1100 ), south, north, west, east;
 	const frame = () => {
@@ -805,7 +809,7 @@ export async function buildPlace( { lat, lon, half: asked, name = 'Somewhere', d
 			const wall = party[ i ], record = onRecord.get( whose ) ?? ( wall && ofRow.get( root( i ) ) || null );
 			// (But not in the middle of Tokyo, where it's a kiosk, a station's way in or a small shop.)
 			const local = fact?.look ?? known?.hoodAt( ring[ 0 ][ 0 ], ring[ 0 ][ 1 ] ) ?? null;
-			if ( recorded?.length && ! record && ! part && area < 60 && top < 6 && ! ( region === 'tokyo' && local?.homes === false ) ) made = 'shed';
+			if ( recorded?.length && ! record && ! part && area < 60 && top < 6 && ! ( japanese( region ) && local?.homes === false ) ) made = 'shed';
 			const look = lookOf( region, { record, local, made, kind, subtype, material, top, area, h, row: found[ root( i ) ].h, colour: hex( p.facade_color ), seen: known?.colourOf( whose ) ?? null, joined: !! wall } );
 			if ( ! record && ! mine ) Object.assign( look, airside( ring, area, h ) );
 			// (The parts of a palace there, its corner tower too, are all of one stone, and none a tower block.)
@@ -1370,7 +1374,7 @@ export async function buildPlace( { lat, lon, half: asked, name = 'Somewhere', d
 	// a yard's), and the streets driven one way: as make-lanes.py's files have them.
 	const rails = [], trams = [], lanes = {}, crosswalks = [];
 	// (The ones up on a structure over the street, where the city has them: elevated.js. And where the tracks on the ground and in the tunnels end.)
-	const steel = elevatedAt( lat, lon ), aloft = steel ?? guidewayAt( lat, lon ), above = [], endings = [];
+	const steel = elevatedAt( lat, lon ), aloft = steel ?? guidewayAt( lat, lon ), above = [], endings = [], overs = [];
 	// What decks.js works the bridges' heights out from: every street and path, whole, and the railways;
 	// and which of them each road here is a piece of.
 	const net = [], pieceOf = [];
@@ -1404,6 +1408,15 @@ export async function buildPlace( { lat, lon, half: asked, name = 'Somewhere', d
 	// The bridges near here that are drawn in shapes of their own, and the ways the map has on those laid where they have them.
 	const ours = OWN_BRIDGES.map( entry => layBridge( entry, project ) ).filter( b => { const [ from, to ] = b.within( half + 400 ); return to > from; } ), onOurs = new Map(), byOurs = new Map();
 	for ( const b of ours ) if ( b.lanes ) takeOver( b );
+	// (A railway on one of the bridges whose heights are known is on it wherever that's well over the ground, however the map flags it.)
+	const knownRails = KNOWN_RAILS.map( entry => pinRails( entry, project ) );
+	const onKnown = ( line, p ) => knownRails.some( k => {
+
+		if ( ! k.test.test( nameOf( p ) ?? '' ) ) return false;
+		const [ x, y ] = line.length > 2 ? line[ line.length >> 1 ] : [ ( line[ 0 ][ 0 ] + line[ 1 ][ 0 ] ) / 2, ( line[ 0 ][ 1 ] + line[ 1 ][ 1 ] ) / 2 ], h = k.pin( x, y );
+		return h !== null && h - Math.max( 0, elevation.at( ...unproject( x, y ) ) ) > 3;
+
+	} );
 	for ( const [ type, line, p, flags ] of segments ) {
 
 		if ( type === 2 && p.subtype === 'rail' ) {
@@ -1412,10 +1425,11 @@ export async function buildPlace( { lat, lon, half: asked, name = 'Somewhere', d
 			if ( ! ( kind === 'tram' || kind === 'subway' || kind === 'standard_gauge' || kind === 'light_rail' || kind === 'narrow_gauge' || kind === 'unknown' ) ) continue;
 			if ( /is_abandoned|is_disused|is_under_construction/.test( own ) ) continue;
 			// (Underground: underground.js. Not a freight yard's or a mine's nameless sidings.)
-			const raised = flags ? flags.bridge && ! flags.tunnel : share( own, 'is_bridge' ) > 0.3;
+			const pinned = onKnown( line, p );
+			const raised = pinned || ( flags ? flags.bridge && ! flags.tunnel : share( own, 'is_bridge' ) > 0.3 );
 			if ( ! raised ) endings.push( line[ 0 ], line[ line.length - 1 ] );
-			if ( flags ? flags.tunnel : share( own, 'is_tunnel' ) > 0.3 ) { tunnels.push( { line, kind: 'rail', level: - ( levelOf( p, flags?.mid ?? 0.5 ) ?? - 1 ), name: nameOf( p ), metro: kind === 'subway' || kind === 'light_rail' } ); continue; }
-			if ( raised ) { if ( kind === 'subway' || kind === 'light_rail' || ! steel && kind !== 'tram' && kind !== 'unknown' ) above.push( { line, level: levelOf( p, flags?.mid ?? 0.5 ) ?? 2 } ); continue; }
+			if ( ! pinned && ( flags ? flags.tunnel : share( own, 'is_tunnel' ) > 0.3 ) ) { tunnels.push( { line, kind: 'rail', level: - ( levelOf( p, flags?.mid ?? 0.5 ) ?? - 1 ), name: nameOf( p ), metro: kind === 'subway' || kind === 'light_rail' } ); continue; }
+			if ( raised ) { if ( kind === 'subway' || kind === 'light_rail' || ! steel && kind !== 'tram' && kind !== 'unknown' ) above.push( { line, level: levelOf( p, flags?.mid ?? 0.5 ) ?? 2 } ); else if ( steel ) overs.push( { line, level: levelOf( p, flags?.mid ?? 0.5 ) ?? 1, name: nameOf( p ) ?? '', kind } ); continue; }
 			net.push( { line, deck: false, level: 0, path: false, rail: true, tram: kind === 'tram', width: 3 } );
 			for ( const piece of clipLine( line, - half, - half, half, half ) ) if ( piece.length > 1 ) ( kind === 'tram' ? trams : rails ).push( dm( piece ) );
 			continue;
@@ -1443,6 +1457,8 @@ export async function buildPlace( { lat, lon, half: asked, name = 'Somewhere', d
 		// final, with points every 20 m so a long span can rise and fall.
 		const bridge = ! boards && ( flags ? flags.bridge && ! flags.tunnel : share( p.road_flags, 'is_bridge' ) > 0.3 );
 		if ( plazas.length && ( kind === 'pedestrian' || path ) && onPlaza( line ) ) continue;
+		// (A footway up in a park of its own, or a stair to it: sky-parks.js has them.)
+		if ( path && parks.length && ( bridge || levelOf( p, flags?.mid ?? 0.5 ) > 0 || parks.some( park => park.entry.name.test( nameOf( p ) ?? '' ) ) ) && parks.some( park => onPark( park, line ) ) ) continue;
 		// (A footway along one of those, or high up between its towers: the model has it.)
 		const off = ( icon, q ) => { const [ x, z ] = ownAxes( icon, q[ 0 ] - icon.e, q[ 1 ] - icon.n ); return Math.abs( x ) >= icon.deck[ 0 ] + ( icon.deck[ 3 ] ? 4 : 0 ) || Math.abs( z ) >= ( icon.deck[ 2 ] ?? 12 ); };
 		// (A bridge's arcade's a tunnel to the map too: Berlin's Oberbaum.)
@@ -1617,7 +1633,7 @@ export async function buildPlace( { lat, lon, half: asked, name = 'Somewhere', d
 	// (The waters' own outlines, for where exactly the shore runs: shore.js.)
 	const outlines = [], canals = [], dug = new Set();
 	const polygons = ( layer, test ) => ( base.layers[ layer ] ?? [] ).filter( ( [ type, , p ] ) => type === 3 && test( p ) );
-	for ( const [ , ring ] of polygons( 'land_use', p => GREEN_USE.has( p.subtype ) && p.class !== 'beach_resort' || p.class === 'grass' || p.class === 'meadow' || p.class === 'garden' ) ) paint( ring, GREEN );
+	for ( const [ , ring ] of polygons( 'land_use', p => GREEN_USE.has( p.subtype ) && p.class !== 'beach_resort' || p.class === 'grass' || p.class === 'meadow' || p.class === 'garden' ) ) if ( ! parks.some( park => onPark( park, ring, 0.6, 3 ) ) ) paint( ring, GREEN );
 	for ( const [ , ring ] of polygons( 'land', p => GREEN_LAND.has( p.subtype ) ) ) paint( ring, GREEN );
 	for ( const [ , ring ] of polygons( 'land_use', p => TENDED.has( p.subtype ) && p.class !== 'beach_resort' || p.class === 'garden' ) ) if ( Math.abs( area2( ring ) ) < WILD_PARK ) paint( ring, 1, tended );
 	for ( const [ , ring ] of polygons( 'land', p => p.subtype === 'sand' ) ) paint( ring, SAND );
@@ -1726,6 +1742,7 @@ export async function buildPlace( { lat, lon, half: asked, name = 'Somewhere', d
 		}
 
 	}
+	settleShore();
 	const before = heights.slice();
 	if ( shift ) {
 
@@ -1865,10 +1882,10 @@ export async function buildPlace( { lat, lon, half: asked, name = 'Somewhere', d
 	if ( drive ) liftOver();
 	const spare = ownBridges();
 	for ( const icon of spans ) layAcross( icon );
-	const crossings = part_?.bank ? overRiver() : [];
+	const crossings = part_?.bank ? overRiver() : [], parkbridges = inThePark();
 	const notHere = pylons();
 	for ( const b of spare ) notHere.add( b );
-	const lifted = viaducts();
+	const lifted = viaducts(), skyparks = parksOver();
 	const under = goUnder();
 
 	// A river between stone walls (regions.js's `bank`: how high (m) over it the city stands). The ground the map
@@ -1903,6 +1920,31 @@ export async function buildPlace( { lat, lon, half: asked, name = 'Somewhere', d
 			heights[ i ] = Math.max( heights[ i ], bank );
 
 		}
+
+	}
+
+	// The height map has false hills out on the water here and there (New York's harbour stands 10 to 20 m up round Ellis
+	// Island), and the land's edge beside one takes after it, in a row of dunes: there, it's no higher than the land behind it.
+	function settleShore() {
+
+		const near = new Uint8Array( heights.length ), at = ( i, dr, dc ) => { const c = i % columns + dc, r = Math.floor( i / columns ) + dr; return c < 0 || r < 0 || c >= columns || r >= rows ? - 1 : r * columns + c; };
+		const round = ( i, reach, see ) => { for ( let dr = - reach; dr <= reach; dr ++ ) for ( let dc = - reach; dc <= reach; dc ++ ) { const j = at( i, dr, dc ); if ( j >= 0 && ( Math.abs( dr ) === reach || Math.abs( dc ) === reach ) ) see( j ); } };
+		const edge = [];
+		for ( let i = 0; i < heights.length; i ++ ) if ( kinds[ i ] === SEA && heights[ i ] > 3 ) for ( const reach of [ 1, 2 ] ) round( i, reach, j => { if ( kinds[ j ] !== SEA && kinds[ j ] !== LAKE && ! near[ j ] ) { near[ j ] = 1; edge.push( j ); } } );
+		const kept = edge.map( i => {
+
+			for ( let reach = 1; reach < 7; reach ++ ) {
+
+				let high = - Infinity;
+				round( i, reach, j => { if ( kinds[ j ] !== SEA && kinds[ j ] !== LAKE && ! near[ j ] ) high = Math.max( high, heights[ j ] ); } );
+				if ( high > - Infinity ) return Math.min( heights[ i ], high );
+
+			}
+
+			return heights[ i ];
+
+		} );
+		edge.forEach( ( i, k ) => { heights[ i ] = kept[ k ]; } );
 
 	}
 
@@ -1945,6 +1987,15 @@ export async function buildPlace( { lat, lon, half: asked, name = 'Somewhere', d
 		if ( ! under.length ) return;
 		const y = under.sort( ( p, q ) => p - q )[ under.length >> ( out > 10 ? 2 : 1 ) ];
 		for ( const [ i, off ] of all ) { const k = Math.max( 0, Math.min( 1, ( off - out ) / 30 ) ); heights[ i ] = y + ( heights[ i ] - y ) * k * k * ( 3 - 2 * k ); }
+		if ( ! icon.hollow ) return;
+		const [ hx0, hz0, hx1, hz1, deep ] = icon.hollow;
+		for ( let i = 0; i < heights.length; i ++ ) {
+
+			const dx = - half + ( i % columns ) * spacing - icon.e, dy = half - Math.floor( i / columns ) * spacing - icon.n;
+			const x = dx * Math.sin( a ) + dy * Math.cos( a ), z = dx * Math.cos( a ) - dy * Math.sin( a );
+			heights[ i ] = Math.min( heights[ i ], y - deep + Math.hypot( Math.max( hx0 - x, 0, x - hx1 ), Math.max( hz0 - z, 0, z - hz1 ) ) * 1.8 );
+
+		}
 
 	}
 
@@ -2083,7 +2134,7 @@ export async function buildPlace( { lat, lon, half: asked, name = 'Somewhere', d
 
 		for ( const s of segments.splice( 0 ) ) {
 
-			const [ type, line, p, flags ] = s, named = type === 2 && p.subtype === 'road' && b.test.test( nameOf( p ) );
+			const [ type, line, p, flags ] = s, named = type === 2 && p.subtype === 'road' && ( b.test.test( nameOf( p ) ) || !! PATHS[ p.class ] && ! nameOf( p ) && walksOn( b, line ) );
 			const laid = named ? layWay( b, line, { path: !! PATHS[ p.class ] || p.class === 'pedestrian', bike: p.class === 'cycleway', name: nameOf( p ), level: levelOf( p, flags?.mid ?? 0.5 ) ?? 0 } ) : null;
 			if ( ! laid ) { segments.push( s ); continue; }
 			for ( const { line: part, on, by, dug } of laid ) {
@@ -2494,6 +2545,23 @@ export async function buildPlace( { lat, lon, half: asked, name = 'Somewhere', d
 
 	}
 
+	// The parks up on an old railway (sky-parks.js): the buildings let open for them, and what's in the square of each.
+	function parksOver() {
+
+		if ( ! parks.length ) return null;
+		const ground = ( x, y ) => Math.max( 0, heights[ Math.min( rows - 1, Math.max( 0, Math.round( ( half - y ) / spacing ) ) ) * columns + Math.min( columns - 1, Math.max( 0, Math.round( ( x + half ) / spacing ) ) ) ] );
+		const runs = parks.flatMap( ( { entry } ) => {
+
+			const park = layPark( entry, project, ground ), standing = buildings.filter( b => ! notHere.has( b ) ), { gone: through, made } = clearWay( park, standing, ground );
+			for ( const building of through ) notHere.add( building );
+			buildings.push( ...made );
+			return parkRecord( park, half, openGround( park, roads, buildings.filter( b => ! notHere.has( b ) ) ), ground ) ?? [];
+
+		} );
+		return runs.length ? runs : null;
+
+	}
+
 	// The raised roadways with a shape of their own (viaducts.js): put level, and what's to be drawn of each.
 	function viaducts() {
 
@@ -2611,6 +2679,31 @@ export async function buildPlace( { lat, lon, half: asked, name = 'Somewhere', d
 				open: [ span.from, span.to ].map( s => Math.max( ...span.at.map( ( v, i ) => Math.abs( v + span.dir[ i ] * s ) ) ) > half - 2 ) };
 
 		} );
+
+	}
+
+	// Central Park's little bridges that have a shape of their own (park-bridges.js): the path over each laid by it, from the map's line.
+	function inThePark() {
+
+		const found = [], { lie } = groundOf();
+		for ( const entry of PARK_BRIDGES ) {
+
+			const [ e, n ] = project( ...entry.at );
+			if ( Math.max( Math.abs( e ), Math.abs( n ) ) > half + 20 ) continue;
+			const away = k => { const [ line ] = roads[ k ], l = line.length; return Math.hypot( ( line[ 0 ] + line[ l - 2 ] ) / 20 - e, ( line[ 1 ] + line[ l - 1 ] ) / 20 - n ); };
+			const k = decked.filter( i => roads[ i ][ 2 ] === 'path' && roads[ i ][ 3 ] && roads[ i ][ 4 ] !== 2 && ! gone.has( roads[ i ] ) && ( entry.name ? entry.name.test( deckNames.get( i ) ?? '' ) && away( i ) < 60 : away( i ) < 9 ) ).sort( ( a, b ) => away( a ) - away( b ) )[ 0 ];
+			if ( k === undefined ) continue;
+			const [ line, , cls, deck ] = roads[ k ], points = deck.map( ( _, i ) => [ line[ i * 2 ] / 10, line[ i * 2 + 1 ] / 10 ] );
+			// (One cut off by the square's edge is left as the map has it: the next square has the rest.)
+			if ( points.some( p => Math.max( Math.abs( p[ 0 ] ), Math.abs( p[ 1 ] ) ) > half - 1 ) ) continue;
+			const span = parkSpan( entry, points, deck.map( ( h, i ) => i && i < deck.length - 1 ? h / 10 : Math.max( h / 10, lie( ...points[ i ] ) ) ) );
+			if ( ! span ) continue;
+			const laid = walkLine( span );
+			roads[ k ] = [ laid.line, entry.wide - 0.4, cls, laid.deck, 2 ];
+			found.push( span );
+
+		}
+		return found;
 
 	}
 
@@ -2817,7 +2910,7 @@ export async function buildPlace( { lat, lon, half: asked, name = 'Somewhere', d
 			else if ( wood[ i ] ) kinds[ i ] = FOREST;
 			// (Nor is the square a landmark stands in bare earth, whatever it looks like from space.)
 			// (Satellites take Sydney's harbour lawns, dry in a summer, for bare earth; and St Petersburg's pale squares for snow.)
-			else if ( was === LAND && ( seen || cover[ i ] ) && ! ( ( seen || cover[ i ] ) === BARE && region === 'sydney' ) && ! ( swept && NO_FIELD.has( seen || cover[ i ] ) ) && clear( x, y ) >= CELL && ! icons.some( icon => icon.flat && Math.hypot( x - icon.e, y - icon.n ) < icon.reach + 70 ) ) kinds[ i ] = seen || cover[ i ];
+			else if ( was === LAND && ( seen || cover[ i ] ) && ! ( ( seen || cover[ i ] ) === BARE && region === 'sydney' ) && ! ( swept && NO_FIELD.has( seen || cover[ i ] ) ) && clear( x, y ) >= CELL && ! inYard( yards, x, y ) && ! icons.some( icon => icon.flat && Math.hypot( x - icon.e, y - icon.n ) < icon.reach + 70 ) ) kinds[ i ] = seen || cover[ i ];
 			if ( r > 0 && c > 0 && r < rows - 1 && c < columns - 1 && ( kinds[ i ] !== LAND || clear( x, y ) >= CELL ) ) {
 
 				const slope = Math.hypot( heights[ i + 1 ] - heights[ i - 1 ], heights[ i + columns ] - heights[ i - columns ] ) / ( 2 * spacing );
@@ -2911,8 +3004,8 @@ export async function buildPlace( { lat, lon, half: asked, name = 'Somewhere', d
 
 		if ( type !== 1 ) continue;
 		const kind = { street_lamp: 'lamp', traffic_signals: 'signal', bus_stop: 'stop', bench: 'bench', picnic_table: 'bench', fire_hydrant: 'hydrant' }[ p.class ];
-		// (Nobody's put a red hydrant on an Indian street, whatever the map says of its fire mains.)
-		if ( kind && ! ( kind === 'hydrant' && ( indian( region ) || eastern( region ) ) ) ) put( kind, at );
+		// (Nobody's put a red hydrant on an Indian street, whatever the map says of its fire mains; Japan's are under lids in the road.)
+		if ( kind && ! ( kind === 'hydrant' && ( indian( region ) || japanese( region ) || eastern( region ) ) ) ) put( kind, at );
 
 	}
 
@@ -3019,7 +3112,7 @@ export async function buildPlace( { lat, lon, half: asked, name = 'Somewhere', d
 
 	}
 
-	const fair = fairground(), cableways = await cablesOver(), ferries = sailed(), hard = paving();
+	const fair = fairground(), cableways = await cablesOver(), ferries = sailed(), hard = paving(), over = overs.length ? railsOver() : null;
 	if ( airfield ) {
 
 		airfield.record.planes = parkPlanes( airfield.record, airfield.gates, buildings, half );
@@ -3031,7 +3124,7 @@ export async function buildPlace( { lat, lon, half: asked, name = 'Somewhere', d
 		id: 'place', name, credit: PLACE_CREDIT + ( recorded?.length ? RECORDS_CREDIT[ region ] ?? '' : '' ) + ( photographed?.facts?.length ? LOOKS_CREDIT[ region ] ?? '' : '' ) + ( kept ? STREETS_CREDIT[ region ] ?? '' : '' ) + ( woods ? TREES_CREDIT[ region ] ?? '' : '' ) + ( land ? SPACE.LAND_CREDIT : '' ) + groundCredit( region, lat, lon ), origin: [ lat, lon ], size: [ 2 * half, 2 * half ], raised: Math.round( raised ), dry: counts.dry ?? 0, cos: cos0,
 		starts: [ { name, at: start.at, heading: start.heading } ],
 		ground: { columns, rows, spacing, west: - half, north: half, kinds_names: KINDS, heights, kinds, moved, ...( basins.length ? { basins: basins.map( b => [ ...b ] ) } : {} ), ...( land?.canopy ? { canopy: land.canopy } : {} ), shores: narrows ? withNarrows( shoreFromRings( outlines, { columns, rows, spacing, half } ), narrows, i => kinds[ i ] === SEA || kinds[ i ] === LAKE, dug ) : shoreFromRings( outlines, { columns, rows, spacing, half } ), ...part_?.bank ? { walled: true } : {} },
-		graded: true, ...( airfield ? { airport: airfield.record } : {} ), ...wonder && { wonder: wonder.id, ...wonder.water && { water: wonder.water }, ...wonder.drive && { drive: wonder.drive }, calm: !! wonder.calm, views: viewsOf( wonder, [ lat, lon ], cos0 ) }, region, styles, buildings: notHere.size ? buildings.filter( b => ! notHere.has( b ) ) : buildings, roads: standing, lanes, crosswalks, ...( names ? { names } : {} ), ...( el ? { el } : {} ), ...( lifted.length ? { viaducts: lifted } : {} ), ...( cableways ? { cableways } : {} ), ...( ferries.length ? { ferries } : {} ), rails: rails.filter( ( _, i ) => ! paved[ i ] ), trams, ...crooked.length && { crooked: { lines: crooked, width: part_.crooked.width, deep: part_.crooked.deep } }, landmarks: icons.map( icon => ( { id: icon.id, ...( icon.as ? { as: icon.as } : {} ), ...( icon.kit ? {} : { code: true } ), at: [ + icon.e.toFixed( 1 ), + icon.n.toFixed( 1 ) ], heading: icon.heading, summit: icon.summit, ...icon.yard && { yard: icon.yard }, ...icon.pits && { pits: icon.pits }, ...icon.deck && { deck: true }, ...icon.ride && { ride: icon.ride }, size: icon.size ?? [ icon.reach * 2, icon.reach * 2 ], view: viewOf( icon, icon.e, icon.n ) ?? undefined } ) ), props, named_roads: {}, bridges: suspended, ...crossings.length && { spans: crossings }, under, passages, entrances, ...trees && { trees }, ...street && { street }, ...woods && { woods }, ...fair && { fair }, ...hard.length && { hard },
+		graded: true, ...( airfield ? { airport: airfield.record } : {} ), ...wonder && { wonder: wonder.id, ...wonder.water && { water: wonder.water }, ...wonder.drive && { drive: wonder.drive }, calm: !! wonder.calm, views: viewsOf( wonder, [ lat, lon ], cos0 ) }, region, styles, buildings: notHere.size ? buildings.filter( b => ! notHere.has( b ) ) : buildings, roads: standing, lanes, crosswalks, ...( names ? { names } : {} ), ...( el ? { el } : {} ), ...( over ? { over } : {} ), ...( lifted.length ? { viaducts: lifted } : {} ), ...( skyparks ? { skyparks } : {} ), ...( cableways ? { cableways } : {} ), ...( ferries.length ? { ferries } : {} ), rails: rails.filter( ( _, i ) => ! paved[ i ] ), trams, ...crooked.length && { crooked: { lines: crooked, width: part_.crooked.width, deep: part_.crooked.deep } }, landmarks: icons.map( icon => ( { id: icon.id, ...( icon.as ? { as: icon.as } : {} ), ...( icon.kit ? {} : { code: true } ), at: [ + icon.e.toFixed( 1 ), + icon.n.toFixed( 1 ) ], heading: icon.heading, summit: icon.summit, ...icon.yard && { yard: icon.yard }, ...icon.bare && { bare: icon.bare }, ...icon.pits && { pits: icon.pits }, ...icon.deck && { deck: true }, ...icon.ride && { ride: icon.ride }, size: icon.size ?? [ icon.reach * 2, icon.reach * 2 ], view: viewOf( icon, icon.e, icon.n ) ?? undefined } ) ), props, named_roads: {}, bridges: suspended, ...crossings.length && { spans: crossings }, ...parkbridges.length && { parkbridges }, under, passages, entrances, ...trees && { trees }, ...street && { street }, ...woods && { woods }, ...fair && { fair }, ...hard.length && { hard },
 	};
 	progress( 0.9, 'Nearly there' );
 	return { city, took: { all: Date.now() - began, fetched }, counts: { ...counts, buildings: buildings.length, roads: roads.length, trees: props.tree.length / 2, bytes: built.bytes + ways.bytes + base.bytes + elevation.bytes + ( land?.bytes ?? 0 ), land: land?.bytes ?? 0, release: version } };
@@ -3287,6 +3380,42 @@ export async function buildPlace( { lat, lon, half: asked, name = 'Somewhere', d
 		}
 
 		return tracks.length ? { style: aloft, tracks, halls } : null;
+
+	}
+
+	// The railways' bridges and viaducts (rail-bridges.js): how high each runs, what's in the square of it. One too low
+	// for the street under it after all is laid across that street with the rest of the rails.
+	function railsOver() {
+
+		const { lie, wet } = groundOf(), near = half + 500, meets = p => endings.some( q => Math.hypot( p[ 0 ] - q[ 0 ], p[ 1 ] - q[ 1 ] ) < 1.5 );
+		// (Not one laid in a road's own bridge, as a streetcar's is.)
+		const decks = net.filter( w => w.deck && w.raised ).map( w => ( { line: w.line, half: w.width / 2 } ) );
+		const inDeck = ( [ x, y ] ) => decks.some( ( { line, half: wide } ) => line.some( ( b, i ) => {
+
+			if ( ! i ) return false;
+			const a = line[ i - 1 ], ex = b[ 0 ] - a[ 0 ], ey = b[ 1 ] - a[ 1 ], t = Math.max( 0, Math.min( 1, ( ( x - a[ 0 ] ) * ex + ( y - a[ 1 ] ) * ey ) / ( ex * ex + ey * ey || 1 ) ) );
+			return Math.hypot( a[ 0 ] + ex * t - x, a[ 1 ] + ey * t - y ) < wide + 1.5;
+
+		} ) );
+		const pieces = overs.filter( ( { line } ) => line.some( ( [ x, y ] ) => Math.abs( x ) < near && Math.abs( y ) < near ) ).filter( ( { line } ) => { const dots = densify( line, 12 ); return dots.filter( inDeck ).length < dots.length * 0.5; } )
+			.map( ( { line, level, name: said } ) => ( { line, level, met: [ meets( line[ 0 ] ), meets( line[ line.length - 1 ] ) ], pin: knownRails.find( k => k.test.test( said ) && k.reaches( line ) )?.pin } ) );
+		if ( ! pieces.length ) return null;
+		const under = net.filter( w => ! w.rail ).map( w => w.raised ? { line: w.raised.line, y: w.raised.y, half: w.width / 2, level: w.level } : { line: w.line, y: null, half: w.width / 2, level: 0 } );
+		const made = railHeights( pieces, { ground: ( x, y ) => Math.max( 0, lie( x, y ) ), wet, roads: under } ), tracks = [];
+		for ( const id of made.flat ) for ( const piece of clipLine( pieces[ id ].line, - half, - half, half, half ) ) if ( piece.length > 1 ) { rails.push( dm( piece ) ); }
+		for ( const { piece, line, y } of made.tracks ) {
+
+			// (Cut to the square with its heights: they go along as a third number.)
+			let run = [];
+			const done = () => { if ( run.length > 1 ) tracks.push( [ dm( run ), pieces[ piece ].level, 0, run.map( q => Math.round( q[ 2 ] * 10 ) ) ] ); run = []; };
+			for ( let i = 0; i < line.length; i ++ ) { const [ x, yy ] = line[ i ]; if ( Math.abs( x ) <= half + 4 && Math.abs( yy ) <= half + 4 ) run.push( [ x, yy, y[ i ] ] ); else done(); }
+			done();
+
+		}
+
+		// (What a landmark's own model carries: icon-places.js.)
+		const carried = knownRails.filter( k => landmarks.some( icon => icon.id === k.own ) ).map( k => k.across.map( v => Math.round( v * 10 ) ) );
+		return tracks.length ? { tracks, halls: [], ...carried.length && { carried } } : null;
 
 	}
 

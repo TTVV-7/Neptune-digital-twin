@@ -241,6 +241,54 @@ export const CHARACTER = {
 			[ 'setts', 9, 19.34960, - 99.17000, 19.34930, - 99.16200 ],
 		],
 	},
+	// Cape Town: Bo-Kaap's cobbled streets, iron lamps there, round the Company's Garden and at the Waterfront, awnings along the streets of shops.
+	capetown: {
+		canopies: 0.5, solid: 0.8, deep: 2.6, lamp: 'lamp_cobra',
+		areas: [
+			{ in: [ - 33.9245, 18.4110, - 33.9165, 18.4165 ], lamp: 'lamp_lantern', canopies: 0 },
+			{ in: [ - 33.9310, 18.4120, - 33.9225, 18.4215 ], lamp: 'lamp_acorn' },
+			{ in: [ - 33.9095, 18.4150, - 33.9005, 18.4240 ], lamp: 'lamp_globes', canopies: 0.2 },
+			{ in: [ - 33.9225, 18.4215, - 33.9130, 18.4330 ], canopies: 0.2 },
+		],
+		laid: [
+			[ 'setts', 7, - 33.91960, 18.41480, - 33.92180, 18.41330 ],
+			[ 'setts', 7, - 33.92060, 18.41560, - 33.91930, 18.41360 ],
+			[ 'setts', 50, - 33.92240, 18.42020, - 33.92270, 18.42060 ],
+		],
+	},
+	// Melbourne: awnings over the footpaths of nearly every street of shops, the trams' wires, bluestone lanes off the city's streets.
+	melbourne: {
+		canopies: 0.84, solid: 1, deep: 2.8, trolley: () => import( './looks/melbourne-trolley.js' ),
+		areas: [
+			// Spring Street, the gardens and Collins Street's top end: green iron lamps.
+			{ in: [ - 37.8165, 144.9700, - 37.8030, 144.9790 ], lamp: 'lamp_acorn', canopies: 0.25 },
+			// Carlton, Fitzroy, and St Kilda by the bay.
+			{ in: [ - 37.8060, 144.9640, - 37.7940, 144.9800 ], lamp: 'lamp_acorn' },
+			{ in: [ - 37.8700, 144.9700, - 37.8590, 144.9850 ], lamp: 'lamp_globes' },
+			// Docklands and Southbank's towers.
+			{ in: [ - 37.8260, 144.9330, - 37.8110, 144.9515 ], canopies: 0.3, solid: 0.2 },
+			{ in: [ - 37.8290, 144.9550, - 37.8200, 144.9700 ], canopies: 0.35, solid: 0.3 },
+		],
+		laid: [
+			[ 'setts', 7, - 37.81710, 144.96545, - 37.81790, 144.96580 ],
+			[ 'setts', 7, - 37.81610, 144.96555, - 37.81690, 144.96590 ],
+			[ 'setts', 7, - 37.81225, 144.96075, - 37.81405, 144.96155 ],
+			[ 'setts', 6, - 37.81655, 144.96915, - 37.81590, 144.96885 ],
+		],
+	},
+	// São Paulo: black and white stones underfoot in the old middle, Liberdade's red posts and white lanterns, globes round the cathedral, setts in the lane of painted walls.
+	saopaulo: {
+		lamp: 'lamp_cobra',
+		areas: [
+			{ in: [ - 23.5640, - 46.6380, - 23.5535, - 46.6310 ], lamp: 'lamp_suzuran' },
+			{ in: [ - 23.5535, - 46.6400, - 23.5420, - 46.6310 ], lamp: 'lamp_globes' },
+		],
+		laid: [
+			[ 'calcada', 260, - 23.5505, - 46.6345, - 23.5450, - 46.6365 ],
+			[ 'calcada', 150, - 23.5455, - 46.6425, - 23.5435, - 46.6410 ],
+			[ 'setts', 7, - 23.55650, - 46.68640, - 23.55500, - 46.68600 ],
+		],
+	},
 	// Buenos Aires: the old lanterns along Avenida de Mayo and in San Telmo and La Boca, and granite setts in their streets.
 	buenosaires: {
 		paving: 'tiles',
