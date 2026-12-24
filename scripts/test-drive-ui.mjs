@@ -274,7 +274,7 @@ describe( 'World Drive, desktop', () => {
 		// construction rides, each locked until its achievement (test-drive-levels-ui.mjs), after what a
 		// new player can drive or earn by level, and the pass's rides (see test-drive-pro-ui.mjs).
 		assert.deepEqual( await panel.locator( '.vehicle b' ).allTextContents(), [
-			'Go-kart', 'Pickup', 'Muscle car', 'Golf cart', 'Tuk-tuk', 'Ice-cream van', 'Lawn tractor', 'Retro wedge', 'Formula racer',
+			'Go-kart', 'Pickup', 'Muscle car', 'Electric dirt bike', 'Golf cart', 'Tuk-tuk', 'Ice-cream van', 'Lawn tractor', 'Retro wedge', 'Formula racer',
 			'Neon racer', 'Night cruiser', 'Dune buggy', 'Farm truck', 'Police cruiser', 'Hypercar', 'Cyber muscle',
 			'Skid steer', 'Telehandler', 'Concrete mixer', 'Road roller', 'Wheel loader', 'Dump truck', 'Bulldozer', 'Vac truck',
 			'Sedan', 'Mini excavator', 'Forklift', 'Water truck', 'Box truck', 'Backhoe', 'Delivery van', 'Flatbed truck', 'Track loader',

@@ -61,12 +61,12 @@ const RIDES = [ 'Sports coupe', 'Monster truck', 'City bus', 'Hovercraft', 'Luna
 // the pass), the rest with the pass alone. Without the pass, at level 1, all but the first are
 // locked.
 const CARS = [
-	'Muscle car', 'Golf cart', 'Tuk-tuk', 'Scooter', 'Ice-cream van', 'Dirt bike', 'Lawn tractor', 'Retro wedge', 'Formula racer',
+	'Muscle car', 'Electric dirt bike', 'Golf cart', 'Tuk-tuk', 'Scooter', 'Ice-cream van', 'Dirt bike', 'Lawn tractor', 'Retro wedge', 'Formula racer',
 	'Neon racer', 'Night cruiser', 'Dune buggy', 'Farm truck', 'Police cruiser', 'Hypercar', 'Cyber muscle',
-	'Sport bike', 'Chopper', 'Delivery moped', 'Trail scooter', 'Electric dirt bike',
+	'Sport bike', 'Chopper', 'Delivery moped', 'Trail scooter',
 ];
-const LEVEL_CARS = CARS.slice( 1, 9 );
-const PASS_CARS = CARS.slice( 9 );
+const LEVEL_CARS = CARS.slice( 2, 10 );
+const PASS_CARS = CARS.slice( 10 );
 // The work vehicles only the pass unlocks (works.js's pro), by name, in the picker's order.
 const PASS_WORKS = WORKS.filter( work => work.pro ).map( work => work.name );
 const PASS_ONLY = [ ...PASS_CARS, ...PASS_WORKS, ...RIDES ];
@@ -511,9 +511,9 @@ describe( 'Supporter Pass, without it', () => {
 		assert.equal( await panel.locator( '.vehicle.picked b' ).textContent(), 'Go-kart' );
 		const sheet = page.locator( '#pass' );
 		// The Earth drives first (since 2026-12-04, the owner's call), then the rides and live weather, new.
-		assert.match( await sheet.textContent(), /30 real Earth drives a day[\s\S]*one free try[\s\S]*46 more rides[\s\S]*City Drive[\s\S]*Live weather[\s\S]*whole Garage[\s\S]*in gold on the leaderboard/ );
+		assert.match( await sheet.textContent(), /30 real Earth drives a day[\s\S]*one free try[\s\S]*45 more rides[\s\S]*City Drive[\s\S]*Live weather[\s\S]*whole Garage[\s\S]*in gold on the leaderboard/ );
 		assert.match( ( await sheet.locator( '.perks > li' ).first().textContent() ).trim(), /^30 real Earth drives a day/ );
-		assert.match( await sheet.locator( '.rides' ).textContent(), /Twenty cars, eighteen work vehicles and eight built rides; drive them in City Drive and on every world. Levels bring 21 of them too\./ );
+		assert.match( await sheet.locator( '.rides' ).textContent(), /Nineteen cars, eighteen work vehicles and eight built rides; drive them in City Drive and on every world. Levels bring 21 of them too\./ );
 		// Each ride named by its picture, for a screen reader too.
 		assert.equal( await sheet.locator( '.ride-icon' ).count(), SHEET.length );
 		assert.deepEqual( await sheet.locator( '.ride-icon' ).evaluateAll( icons => icons.map( icon => icon.title ) ), SHEET );
@@ -2587,8 +2587,8 @@ describe( 'World Drive\'s cars', () => {
 		assert.deepEqual( CAR_SPECS.map( car => car.id ), DRIVE_CARS );
 		assert.deepEqual( CAR_SPECS.map( car => car.name ), CARS );
 		assert.deepEqual( listed.map( car => car.id ).sort(), [ ...DRIVE_CARS ].sort() );
-		// One free, six with levels (or the pass), the rest with the pass alone.
-		assert.deepEqual( CAR_SPECS.filter( car => ! car.pro && ! LEVEL_RIDES.some( reward => reward.id === car.id ) ).map( car => car.name ), [ 'Muscle car' ] );
+		// Two free, eight with levels (or the pass), the rest with the pass alone.
+		assert.deepEqual( CAR_SPECS.filter( car => ! car.pro && ! LEVEL_RIDES.some( reward => reward.id === car.id ) ).map( car => car.name ), [ 'Muscle car', 'Electric dirt bike' ] );
 		assert.deepEqual( LEVEL_RIDES.filter( reward => DRIVE_CARS.includes( reward.id ) ).map( reward => CAR_SPECS.find( car => car.id === reward.id )?.name ), LEVEL_CARS );
 		assert.deepEqual( CAR_SPECS.filter( car => car.pro ).map( car => car.name ), PASS_CARS );
 		const credits = readFileSync( new URL( 'CREDITS.md', folder ), 'utf8' );
