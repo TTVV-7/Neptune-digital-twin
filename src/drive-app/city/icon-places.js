@@ -6,7 +6,7 @@ import { NORTHERN_PLACES } from './icon-places-north.js';
 // of solid floors), where they stand. A place built round one (place.js) leaves out the mapped
 // buildings within `reach` m of it and lists it in city.landmarks with `code: true`, and icons.js
 // draws it. heading: degrees from north that its front (the model's +x) faces. summit: it stands on
-// the ground at its middle, not on the lowest round it. clear: [ x0, z0, x1, z1 ], in place of `reach`,
+// the ground at its middle, not on the lowest round it. afloat: its own 0 is the water's level. clear: [ x0, z0, x1, z1 ], in place of `reach`,
 // the box ( m along its heading, m to the right of that ) in which a mapped building's middle makes it
 // part of the landmark: for one among others in a city's middle (or a list of such boxes: one with a `yard`; also: more of them beside it). most: the largest (m2) that can be. size: how long and wide it is. far: how
 // far off (m) a drive to see it begins, where `reach` doesn't say (one much taller, or wider, than most).
@@ -506,8 +506,12 @@ export const ICON_PLACES = [
 	{ id: 'alte-bruecke-heidelberg', lat: 49.414236, lon: 8.709552, far: 1600, reach: 112, heading: 358.1, size: [ 222, 16 ], clear: [ - 106, - 9, - 96, 9 ], also: [ [ 98, - 16, 114, 14 ] ], deck: [ 110, 10.4, 5, 6.4, 7.6, 1.8 ], stand: [ 104, - 88, - 70, 24 ], open: 20 },
 	{ id: 'heiliggeistkirche', lat: 49.412104, lon: 8.709661, far: 3600, reach: 34, heading: 90, size: [ 68, 26 ], clear: [ - 36, - 18, 37, 17 ], stand: [ 70, - 12, 0, 0 ], open: 10 },
 	{ id: 'karlstor', lat: 49.414141, lon: 8.718077, far: 1200, reach: 12, heading: 61.9, size: [ 14, 24 ], clear: [ - 10, - 13, 10, 13 ], stand: [ 48, 6, 0, 0 ], open: 14 },
+	// The Cinque Terre (models: scripts/blender/europe_liguria.py): Manarola on its rock seen across the harbour, Vernazza on its headland, its church by the water.
+	{ id: 'manarola', afloat: true, lat: 44.10629, lon: 9.72754, far: 1200, reach: 80, heading: 0, size: [ 150, 130 ], clear: [ - 65, - 55, 85, 63 ], lift: [ [ - 50, - 37, 6, 14, 28 ], [ - 30, - 27, 9, 20, 30.5 ], [ - 15, - 17, 9, 18, 31 ], [ - 26, 3, 11, 22, 31 ], [ - 5, 3, 8, 18, 30.5 ], [ - 5, 30, 10, 20, 31.5 ], [ - 10, 50, 10, 22, 34.5 ], [ 7, - 33, 5, 13, 19 ], [ 7, - 15, 6, 14, 24 ], [ 12, 2, 6, 14, 26 ], [ 43, - 41, 8, 12, 9.2 ], [ 123, - 120, 8, 18, 19 ], [ 121, - 141, 7, 16, 17 ], [ 123, - 95, 8, 18, 20 ], [ 118, - 77, 8, 16, 19 ] ], sink: [ [ 38, - 15, 7, 16, 13 ], [ 43, 5, 8, 18, 18.5 ], [ 48, 25, 8, 20, 24.5 ], [ 52, 50, 8, 20, 31 ] ], stand: [ 123, - 120, - 6, - 14 ], open: 24 },
+	{ id: 'vernazza', afloat: true, lat: 44.134725, lon: 9.682399, far: 1200, reach: 80, heading: 0, size: [ 150, 170 ], clear: [ - 57, - 76, 72, 82 ], lift: [ [ - 30, - 35, 10, 20, 36 ], [ - 19, - 8, 6, 14, 28 ], [ - 30, 20, 10, 18, 25.5 ], [ - 30, 45, 10, 18, 23.5 ], [ - 33, 66, 10, 18, 22.5 ], [ - 8, - 30, 5, 11, 22 ], [ - 10, - 49, 6, 12, 20 ], [ - 13, 30, 6, 12, 15 ], [ 143, - 8, 7, 16, 6.5 ], [ 38, - 65, 6, 9, 1.7 ], [ 52, - 71, 6, 9, 1.7 ], [ 66, - 77, 6, 9, 1.7 ], [ 82, - 84, 6, 9, 1.7 ] ], sink: [ [ 23, - 25, 7, 16, 2.6 ], [ 27, 5, 10, 18, 3.2 ], [ 13, 30, 6, 14, 5.8 ], [ 7, 50, 6, 14, 8.8 ], [ 1, 70, 8, 16, 12 ], [ 45, 25, 10, 20, 4.5 ], [ 55, 40, 8, 18, 8.5 ], [ 33, 52, 8, 18, 8 ] ], stand: [ 143, - 8, - 10, - 10 ], open: 24 },
+	{ id: 'santa-margherita-vernazza', afloat: true, lat: 44.135454, lon: 9.6826, far: 1200, reach: 20, heading: 0, size: [ 40, 24 ], clear: [ - 18, - 12, 27, 14 ], sink: [ [ 0, 0, 14, 24, 4.6 ], [ 17, 5, 8, 14, 4.6 ] ], stand: [ - 16, - 91, 0, 0 ], open: 16 },
 	// Lake Bled. The height map has the island flat and the castle's crag a gentle hill: both put back.
-	{ id: 'bled-island', lat: 46.362461, lon: 14.090157, far: 3200, reach: 60, heading: 0, size: [ 130, 50 ], clear: [ - 76, - 31, 23, 16 ], also: [ [ - 87, - 16, - 79, - 8 ], [ 3, - 41, 22, - 30 ] ], lift: [ [ 0, 0, 22, 40, 14.3 ], [ - 25, - 6, 18, 38, 14.3 ], [ - 45, - 11, 14, 32, 14 ], [ - 58, - 12, 8, 28, 13.6 ] ], stand: [ - 294, 240, - 30, 0 ], open: 14 },
+	{ id: 'bled-island', afloat: true, lat: 46.362461, lon: 14.090157, far: 3200, reach: 60, heading: 0, size: [ 130, 50 ], clear: [ - 76, - 31, 23, 16 ], also: [ [ - 87, - 16, - 79, - 8 ], [ 3, - 41, 22, - 30 ] ], lift: [ [ 0, 0, 22, 40, 14.3 ], [ - 25, - 6, 18, 38, 14.3 ], [ - 45, - 11, 14, 32, 14 ], [ - 58, - 12, 8, 28, 13.6 ] ], stand: [ - 294, 240, - 30, 0 ], open: 14 },
 	{ id: 'bled-castle', lat: 46.369959, lon: 14.100584, far: 3200, reach: 40, heading: 0, size: [ 96, 60 ], clear: [ - 56, - 50, 1, 40 ], summit: 0, lift: [ [ - 22, - 4, 46, 104, 118 ] ], sink: [ [ - 90, - 30, 14, 36, 42 ], [ - 88, - 4, 14, 36, 40 ], [ - 84, 18, 12, 32, 50 ] ], stand: [ - 105, 528, - 30, 0 ], open: 14 },
 	{ id: 'st-martin-bled', lat: 46.370481, lon: 14.104403, far: 2400, reach: 20, heading: 350.3, size: [ 42, 28 ], clear: [ - 13.5, - 21, 13.5, 22 ], stand: [ - 70, - 40, 0, 0 ], open: 12 },
 	// Toledo (models: scripts/blender/europe_toledo.py): its two old bridges over the Tagus, the Alcázar, the cathedral and its cloister, the north gate.
@@ -1411,7 +1415,7 @@ export function iconsIn( city ) {
 
 		const e = ( icon.lon - lon0 ) * Math.PI / 180 * 6371008.8 * cos, n = ( icon.lat - lat0 ) * Math.PI / 180 * 6371008.8;
 		if ( had.has( icon.id ) || icon.kit || ! upNow( icon ) || Math.abs( e ) > w / 2 - icon.reach || Math.abs( n ) > h / 2 - icon.reach ) continue;
-		landmarks.push( { id: icon.id, ...( icon.as ? { as: icon.as } : {} ), code: true, at: [ + e.toFixed( 1 ), + n.toFixed( 1 ) ], heading: icon.heading, size: icon.size ?? [ icon.reach * 2, icon.reach * 2 ], summit: icon.summit, ...( icon.deck ? { deck: true } : {} ) } );
+		landmarks.push( { id: icon.id, ...( icon.as ? { as: icon.as } : {} ), code: true, at: [ + e.toFixed( 1 ), + n.toFixed( 1 ) ], heading: icon.heading, size: icon.size ?? [ icon.reach * 2, icon.reach * 2 ], summit: icon.summit, ...( icon.afloat ? { afloat: true } : {} ), ...( icon.deck ? { deck: true } : {} ) } );
 		city.buildings.forEach( ( [ ring ], index ) => {
 
 			if ( Math.abs( ring[ 0 ] / 10 - e ) > 400 || Math.abs( ring[ 1 ] / 10 - n ) > 400 ) return;

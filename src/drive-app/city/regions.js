@@ -659,6 +659,10 @@ for ( const [ name, like, own ] of [
 	[ 'amalfi', 'italy', { inTown: true, terraces: true, beach: 0.05, crag: 0.42, sand: 0x8d8474, typical: 9.5, houses: 7.5, mid: [ 'roma', 'stucco_apartments', 'shuttered', 'pale' ], low: [ 'shuttered', 'pale', 'shuttered', 'roma', 'stucco_apartments', 'shuttered', 'pale' ], shop: [ 'shuttered', 'roma', 'stucco_apartments' ], house: [ 'shuttered', 'stucco_apartments', 'pale' ],
 		paint: { ...REGIONS.italy.paint, stucco_apartments: [ '#f3eee2', '#ecc983', '#e6a98c', '#f1ece0', '#e6b56a', '#d98f72', '#f4efe4', '#e8cf9c', '#c9705a' ], shuttered: [ '#f2ecdf', '#e6bd74', '#dd9576', '#f3eee4', '#c05a43', '#ebcf94', '#e6b094', '#e3a45c' ], pale: [ '#f5f2ea', '#f1ebde', '#f4efe4', '#efe3c8' ], roma: [ '#e6b45f', '#d98a6a', '#efd6a0', '#bf5742', '#f0e4cc', '#e9b99c' ] },
 		accents: [ '#4f6f58', '#5f7f68', '#6f5a44', '#3f6f86', '#7a6248', '#f1ece0' ], roof: { house: [ 3, 'hipped', 0.38, [ ...CLAY, ...CLAY_OLD ] ], low: [ 2, 'hipped', 0.38, [ ...CLAY, ...CLAY_OLD ] ], mid: [ 1, 'hipped', 0.36, [ ...CLAY, ...CLAY_OLD ] ] } } ],
+	// The Cinque Terre: tall narrow houses heaped up a gully in ochre, pink, red and yellow, green shutters, roofs of grey slabs, dark rock under them.
+	[ 'liguria', 'italy', { inTown: true, terraces: true, beach: 0.05, crag: 0.42, sand: 0x8a8276, typical: 12, houses: 9.5, mid: [ 'shuttered', 'stucco_apartments', 'roma' ], low: [ 'shuttered', 'stucco_apartments', 'shuttered', 'roma' ], shop: [ 'shuttered', 'stucco_apartments' ], house: [ 'shuttered', 'stucco_apartments' ],
+		paint: { ...REGIONS.italy.paint, stucco_apartments: [ '#e4b85f', '#dc9a48', '#e09c78', '#ead9b0', '#d98f84', '#ebd48c', '#c46f62' ], shuttered: [ '#e6bc63', '#e4a07c', '#dd968b', '#ecdcb6', '#c97468', '#ecd793', '#d98350', '#d0ba98' ], roma: [ '#e4a07c', '#db9c45', '#a94c40', '#ecdcb6' ] },
+		accents: [ '#2c5a46', '#24523f', '#335f4c', '#7a4526' ], roof: { house: [ 8, 'hipped', 0.3, [ '#a79f90', '#968f82', '#b4ab9b', '#c06a4a' ] ], low: [ 7, 'hipped', 0.3, [ '#a79f90', '#968f82', '#b4ab9b', '#b5674a' ] ], mid: [ 6, 'hipped', 0.3, [ '#a79f90', '#968f82', '#b4ab9b' ] ] } } ],
 	// Dubrovnik, Split, Kotor: pale stone from the ground to the eaves, green shutters, old clay over it.
 	[ 'dalmatia', 'med', { houses: 10.5, low: [ 'shuttered', 'shuttered', 'roma', 'shuttered' ], shop: [ 'shuttered', 'roma' ], house: [ 'shuttered' ], also: [ 'roma_trim' ], accents: [ '#3f5f48', '#4a6a52', '#5a6a4a', '#6b5a44', '#4f6b60' ],
 		paint: { ...REGIONS.med.paint, shuttered: [ '#e6dcc6', '#ddd0b5', '#e9e0cc', '#d6c8ac', '#e3d3b4', '#efe7d6' ], roma: [ '#e3d6bb', '#d9caab', '#e9dfc9' ], stucco_apartments: [ '#efe7d6', '#e6d9bd', '#e9cfa6', '#f0ebe0' ] } } ],
@@ -854,7 +858,7 @@ const CITIES = [
 	[ 'dresden', [ [ 51.052, 13.74, 8 ] ] ],
 	[ 'tallinn', [ [ 59.4375, 24.745, 5 ] ] ],
 	[ 'riga', [ [ 56.9500, 24.1100, 8 ] ] ],
-	[ 'strasbourg', [ [ 48.5820, 7.7480, 6 ] ] ], [ 'heidelberg', [ [ 49.4110, 8.7050, 6 ] ] ], [ 'bled', [ [ 46.3665, 14.0980, 5 ] ] ],
+	[ 'strasbourg', [ [ 48.5820, 7.7480, 6 ] ] ], [ 'heidelberg', [ [ 49.4110, 8.7050, 6 ] ] ], [ 'bled', [ [ 46.3665, 14.0980, 5 ] ] ], [ 'liguria', [ [ 44.1180, 9.7080, 5 ] ] ],
 	[ 'colmar', [ [ 48.0765, 7.3580, 4 ] ] ], [ 'hallstatt', [ [ 47.5626, 13.6493, 4 ] ] ], [ 'lyon', [ [ 45.7600, 4.8350, 9 ] ] ], [ 'marseille', [ [ 43.2960, 5.3850, 9 ] ] ],
 	[ 'frankfurt', [ [ 50.1120, 8.6720, 8 ] ] ],
 	[ 'helsinki', [ [ 60.172, 24.94, 8 ] ] ],
@@ -1108,7 +1112,7 @@ export function pullIn( ring, by ) {
 }
 
 // Europe's own, whose cars and roofs aren't America's (models.js, traffic.js, rooftops.js).
-const EUROPE = /^(paris|france|london|britain|northsea|central|alps|nordic|east|med|rome|aegean|iberia|italy|milan|turkey|riviera|amsterdam|prague|budapest|vienna|berlin|florence|venice|cologne|munich|hamburg|brussels|copenhagen|stockholm|edinburgh|dublin|krakow|warsaw|porto|seville|pisa|verona|bologna|naples|dresden|tallinn|riga|strasbourg|colmar|hallstatt|lyon|marseille|siena|turin|bucharest|sofia|zagreb|bern|zurich|geneva|rotterdam|amalfi|gdansk|york|bath|carcassonne|avignon|rothenburg|valletta|mostar|granada|segovia|toledo|heidelberg|bled|frankfurt|helsinki|oslo|reykjavik|valencia|oxford|liverpool|salzburg|lucerne|flanders|antwerp|dalmatia|cyclades|moscow|petersburg)$/;
+const EUROPE = /^(paris|france|london|britain|northsea|central|alps|nordic|east|med|rome|aegean|iberia|italy|milan|turkey|riviera|amsterdam|prague|budapest|vienna|berlin|florence|venice|cologne|munich|hamburg|brussels|copenhagen|stockholm|edinburgh|dublin|krakow|warsaw|porto|seville|pisa|verona|bologna|naples|dresden|tallinn|riga|strasbourg|colmar|hallstatt|lyon|marseille|siena|turin|bucharest|sofia|zagreb|bern|zurich|geneva|rotterdam|amalfi|gdansk|york|bath|carcassonne|avignon|rothenburg|valletta|mostar|granada|segovia|toledo|heidelberg|bled|liguria|frankfurt|helsinki|oslo|reykjavik|valencia|oxford|liverpool|salzburg|lucerne|flanders|antwerp|dalmatia|cyclades|moscow|petersburg)$/;
 // Where nobody drives: no traffic, nothing parked, no meters or bollards.
 export const carless = region => !! REGIONS[ region ]?.carless;
 /** One of India's: the country's own look, or one of its cities'. */

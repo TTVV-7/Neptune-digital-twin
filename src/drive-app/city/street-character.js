@@ -145,6 +145,7 @@ export const CHARACTER = {
 	warsaw: { lamp: 'lamp_three', areas: [ { in: [ 52.2380, 21.0050, 52.2530, 21.0180 ], lamp: 'lamp_paris' } ], laid: [ [ 'granite', 260, 52.2497, 21.0122, 52.2475, 21.0140 ], [ 'flag', 30, 52.2470, 21.0135, 52.2400, 21.0170 ] ] },	// the old town, the Krakowskie Przedmiescie
 	porto: { lamp: 'lamp_paris', laid: [ [ 'granite', 620, 41.1460, - 8.6130, 41.1410, - 8.6130 ], [ 'calcada walks', 2600, 41.1500, - 8.6150, 41.1430, - 8.6150 ] ] },
 	segovia: { lamp: 'lamp_paris', laid: [ [ 'flag', 60, 40.9500, - 4.1243, 40.9496, - 4.1236 ], [ 'granite', 260, 40.9500, - 4.1246, 40.9481, - 4.1190 ], [ 'granite', 200, 40.9512, - 4.1285, 40.9500, - 4.1262 ] ] },	// round the Plaza Mayor and down the Calle Real to the aqueduct
+	liguria: { lamp: 'lamp_paris' },	// The Cinque Terre.
 	bled: { lamp: 'lamp_paris' },
 	heidelberg: { lamp: 'lamp_paris', laid: [ [ 'setts', 420, 49.4105, 8.7000, 49.4117, 8.7090, 49.4110, 8.7120, 49.4122, 8.7131, 49.4131, 8.7096 ] ] },	// the Hauptstrasse and its squares
 	toledo: { lamp: 'lamp_paris', laid: [ [ 'granite', 330, 39.8573, - 4.0245, 39.8590, - 4.0215 ], [ 'flag', 60, 39.8570, - 4.0250, 39.8568, - 4.0246 ], [ 'granite', 260, 39.8570, - 4.0300, 39.8572, - 4.0258 ], [ 'flag', 50, 39.8596, - 4.0217, 39.8594, - 4.0213 ] ] },	// the lanes round the cathedral, its square and the Zocodover
