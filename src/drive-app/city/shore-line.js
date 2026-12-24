@@ -1,3 +1,21 @@
+// A river the map has only as a line, too narrow for anybody to have drawn its banks: its banks, `wide` m apart, as one ring.
+export function banksOf( line, wide ) {
+
+	const left = [], right = [], half = wide / 2;
+	for ( let i = 0; i < line.length; i ++ ) {
+
+		const a = line[ Math.max( 0, i - 1 ) ], b = line[ Math.min( line.length - 1, i + 1 ) ], dx = b[ 0 ] - a[ 0 ], dy = b[ 1 ] - a[ 1 ], length = Math.hypot( dx, dy );
+		if ( ! length ) continue;
+		const ox = - dy / length * half, oy = dx / length * half, [ x, y ] = line[ i ];
+		left.push( [ x + ox, y + oy ] );
+		right.push( [ x - ox, y - oy ] );
+
+	}
+
+	return left.length > 1 ? [ ...left, ...right.reverse() ] : null;
+
+}
+
 // How far each point beside a water's line is from it, by where the outlines cross the grid's own lines (place.js):
 // rings of [ east, north ] in a square 2 `half` m across. Only told for points an outline passes within a square of:
 // a plain list of a point's number and its distance (cm), one after the other, which a ready place's file holds as it is (ready-spots.js).

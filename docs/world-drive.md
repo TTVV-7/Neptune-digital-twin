@@ -7644,6 +7644,30 @@ He picked the colony with smash mining, built in three stages; this is stage 1. 
 - **On a phone** (720 px wide or less) the view's bar is one row of seven buttons with the
   buildings in a strip above it, and a building's box sits above the bar.
 
+### The Mars colony's look (since 2026-12-23)
+
+Tom: "you could do a lot better with those 3 minigames. Even just the graphics". The colony was flat dark
+brown, its ice lay on it like cut paper, craters were glowing outlines, and nothing threw a shadow. Nothing
+here moves a building or changes a cost, a rule or a save.
+
+- **The ground** (`colony-ground.js`, read by `body.js`'s `look.colony`, Mars's alone): ochre dust for a
+  couple of kilometres round, and over the colony (`COLONY_AREA`) two pictures from above. `paint`: paving,
+  graded lanes and their ruts, painted lines. `land`: which way the ground's made to lean (craters, ridges,
+  swells; the ground you drive on stays as it was), the ice and the ore found so far. Drawn again when the
+  streets or the finds change. The machinery is `base-ground.js`'s, now made for either world.
+- **Shadows**: one depth picture of the buildings from the sun, as the Moon base's. Each world has its own
+  uniforms, and Mars takes copies of the shared art's materials (`shaded` in `mars-colony.js`), so the two
+  bases' shadows never mix. What moves has a soft shadow of its own (`createShades`).
+- **What stands about** (`colony-life.js`): lamps, crates and stones, kept off every plot, street and
+  building (`clearOf`); cut rocks with ore crystals; finer walkers and rovers (`dressUp`).
+- **The cargo ship** lands on its pad now and then (`padSpot`: the nearest clear ground), and comes or
+  goes when you fill one of Earth's orders. With no room for a pad there is none.
+- **Playing it**: a new building springs up in a ring of dust; a smashed rock's ore flies to the truck;
+  the beams fade up close. Fewer signs: place names only from overhead, a plot's icon only up close, while
+  placing, or when the goal asks for it (`signs`).
+- **Phones**: a smaller land and shadow picture, plainer stones. In the cloud's software drawing a frame
+  takes about 15 to 25% longer than before.
+
 ## Links to the mini games (since 2026-12-17)
 
 Short addresses that open a mini game straight away, for Reels, bios and posts (Tom, 2026-12-17:
@@ -7704,6 +7728,28 @@ each is, where its drives start (a pick within 1.5 km of a start begins there), 
   wrong (Niagara's river levels, the pyramids' melted tops). A new one also needs a line in `ready-spots.js`
   and `node scripts/make-skylines.mjs <id>`.
 - Tests: `npm run test:city-wonders`.
+
+## City Drive's airports (since 2026-12-24)
+
+Any airport the open map knows is a real one in City Drive: runways, taxiways, aprons and gates where they
+are, on level ground, with parked planes, jet bridges, a control tower, a windsock, signs and lights, and you
+can take off and land there. The menu's "Or take off from an airport" list is `AIRPORTS` in `cities.js`; every
+other one is reached by picking it on the map or driving there. No airline's name, livery or logo is drawn.
+
+- **Reading the map**: `airfields.js` (plain, tested in node), called by `place.js`, makes `city.airport`. The map
+  has runways in pieces, so they're joined; a square past the first reads the same airport by itself and comes to
+  the same runway and ground. It also levels the ground, and says where trees, bushes and grass keep away.
+- **Drawing it**: `airfield-shapes.js` lays pavement, paint and lights; `airport.js` puts out planes, bridges,
+  tower and signs. `main.js` does so for the first square, `dress.js` and `outskirts.js` for the ones after: a change
+  to one goes in both. The gates' floodlights are lamps with `flood` (`lighting.js`).
+- **Taking off and landing**: `airfield-flight.js` holds every number and word (`FIELD_RULES`, `GRADES`), and
+  `src/plane.js` asks it through `driver.airfield`, which only City Drive sets. In the other worlds a plane lifts off
+  from a standstill as before. On pavement **T** unfolds the wings and stays on the wheels (the `rolling` phase); **W**
+  speeds up and **Space** lifts off once it's fast enough (130 km/h, less for slow rides). Coming down over a
+  runway the sink eases off; it's graded by how gently and how near the centreline, and a good one fills some of
+  the booster. No leaderboard points come from it.
+- **Left out of the list**: Lukla and Madeira, whose runways the free height map makes far too steep.
+- Tests: `npm run test:city-airports`, `test:drive-plane`, `test:city-coach`.
 
 ## Forgotten passwords
 
@@ -7863,7 +7909,9 @@ Supporter Pass (or a bonus drive earned or bought with coins, one a day).
   nickname and account as everywhere else show at the top (tap them for the sheet), and rides a level
   or the pass unlocks can be driven. City Drive has its own leaderboard (`world=city`, city-board.js):
   a run there is posted as "Vancouver (City Drive)", counts on that board and its place's, and never
-  on the one for all worlds or the Earth, as smashes score far more there. **Globe** goes back to the
+  on the one for all worlds or the Earth, as smashes score far more there. While driving, this week's top three, your own place and the points to
+  the next driver up are at the right (city/top-board.js; all time's while the week has fewer than
+  three), a chip with your place on a phone; a press opens the board. **Globe** goes back to the
   globe at the spot you're at. A goal at a time comes up while driving (city/goals.js: smash, jump,
   find a place under a blue beam, race there, lose the police), paid in points; a menu switch turns
   them off. The first ones (`FIRST`) are to drive through a building, knock things over and build the
@@ -8038,6 +8086,33 @@ the browser builds from a pick on the globe (`src/drive-app/city/place.js`). A f
   narrow river. At most 12 boats (5 on a phone), one mesh each, not solid. Test: `npm run test:city-ferries`.
 - **`gardens`** in `regions.js`: behind its rows of houses, and round its estates of flats, are lawns
   and yards rather than paving, however closely they're built (`pavement.js`'s `builtUp`).
+
+### The country as it's seen from space (since 2026-12-23)
+
+Overture's map has farms and grassland as plain green, so City Drive drew a wheat field and a savanna as a park. What
+grows where now comes from two open maps made from satellite pictures (`src/drive-app/city/land-cover.js`), both CC BY 4.0
+(commercial use allowed, credited on the page's credits):
+
+- **ESA WorldCover 2021** (10 m a point): each spot of the ground is trees, scrub, grass, crops, bare earth, marsh, moss
+  or snow. It decides the ground where a wood, a farm or open land is mapped, or nothing is; not in mown parks, golf
+  courses, cemeteries, nor within 20 m of a building, nor a park under 5 km².
+- **Canopy Height Maps v2, Meta and World Resources Institute** (8 to 14 m a point as we read it): how tall the trees are.
+  `props.js`'s `parkTrees` plants trees where it has some, as tall as they are and as close as a wood or a hedge has them,
+  in the parks too; none where it has none. Its kinds of tree are still the region's (`looks.js`), or flat-topped thorn trees
+  on the wide grass of the tropics. It's kept as `ground.canopy` (quarter metres, 255 not known).
+
+**How it gets here**: neither shelf (Amazon's open data) lets another site's page read it, so the page asks our Worker,
+`GET /api/land?cover=<1|16>/<N48W123>/<tile>` or `?canopy=<12|13>/<x>/<y>` (`worker/drive/land.js`). It finds the tile in its file and
+passes it on still packed: no work to speak of, kept in Cloudflare's cache and the browser's for a year. 0.1 to 0.7 MB a place;
+a place that doesn't get it in 9 s, or at all, is drawn by the open map alone. The dev server answers the same
+address itself (vite.drive.config.js), as `scripts/site-files.mjs` does in node.
+
+**Far off** (`far.js`), the hills to 30 km are coloured by the same cover at 160 m a point, 25 to 70 KB more.
+
+**Small rivers**: rivers and canals the map has only as a line are drawn 13 to 14 m wide, as ponds are (`banksOf`),
+piped under streets on the ground, and not beside houses nor in the cities rebuilt from photos. Streams are only the trees along them.
+
+`/city/?land=0` switches the satellite maps off, to compare. Vancouver and Los Angeles (files of their own) don't use them. Test: `npm run test:city-land`.
 
 ### Places ready ahead of time (since 2026-12-22)
 
@@ -12465,7 +12540,8 @@ drive/public/                also robots.txt, site.webmanifest, the icons and og
                              places/towns.tsv (Natural Earth's towns, which scripts/make-towns.mjs
                              makes) that drop-in places are named by
 worker/drive/                the Worker: index.js (routes), limits.js (caps, the search queue and
-                             the leaderboard's turns), turnstile.js, search.js; the leaderboard:
+                             the leaderboard's turns), turnstile.js, search.js, land.js (/api/land, what grows
+                             where, from space); the leaderboard:
                              players.js, scores.js, boards.js, names.js (rules and the filter),
                              visits.js (visit tokens), settings.js (settings, AdSense's ids
                              checked; index.js answers /ads.txt); the Supporter Pass: accounts.js (sign-in,

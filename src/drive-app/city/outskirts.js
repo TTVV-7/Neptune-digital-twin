@@ -102,8 +102,8 @@ export function farAs( away, e, n, heading, sides ) {
 // dress(): what the squares are dressed with, asked for as each is ({ kinds, wild, trees, models, crowd, grass, lights, onHit }: dress.js's, the
 // last ones null till they've loaded), or nothing; arrivals: arrivals.js's, which brings each square into view a
 // little at a time (all at once without it); prepare( group, shops ): a last
-// change to a square's materials, before their shaders are made.
-export function createOutskirts( { data, scene, look = null, shared = {}, shadows = false, flat = new Set(), small = false, tight = false, decodeElevation = null, dress = null, arrivals = null, prepare = null, onColumn = null } ) {
+// change to a square's materials, before their shaders are made; onDrop( tile ): one let go of.
+export function createOutskirts( { data, scene, look = null, shared = {}, shadows = false, flat = new Set(), small = false, tight = false, decodeElevation = null, dress = null, arrivals = null, prepare = null, onDrop = null, onColumn = null } ) {
 
 	const H = data.size[ 0 ] / 2, [ lat0, lon0 ] = data.origin, cos = data.cos ?? Math.cos( lat0 * Math.PI / 180 );
 	// The squares' side: about 1.3 km (so each is soon made, and less is held that's out of sight), a whole
@@ -200,7 +200,7 @@ export function createOutskirts( { data, scene, look = null, shared = {}, shadow
 			await arrivals?.ready( group, still( tile ) );
 			if ( gone || tile.dropped ) { scene.remove( group ); group.traverse( o => o.geometry?.dispose() ); return; }
 			// (Driven on from here: what's planted comes up along the streets a moment later.)
-			Object.assign( tile, { state: 'ready', group, roads: city.roads, roadsNear, footprints: built.footprints, bytes: weightOf( group ), colliders: built.colliders, heightAt: built.heightAt, under: built.under, ground: city.ground, counts: { buildings: city.buildings.length, roads: city.roads.length }, since: performance.now() } );
+			Object.assign( tile, { state: 'ready', group, airport: city.airport ?? null, roads: city.roads, roadsNear, footprints: built.footprints, bytes: weightOf( group ), colliders: built.colliders, heightAt: built.heightAt, under: built.under, ground: city.ground, counts: { buildings: city.buildings.length, roads: city.roads.length }, since: performance.now() } );
 			known.set( tile.key, tile.bytes );
 			list();
 			const kit = dress?.();
@@ -212,6 +212,7 @@ export function createOutskirts( { data, scene, look = null, shared = {}, shadow
 				if ( ! planted ) return;
 				Object.assign( tile, { square, planted, props: planted.props, bytes: weightOf( group ) } );
 				known.set( tile.key, tile.bytes );
+				if ( planted.airport?.solid ) { tile.colliders.add( planted.airport.solid ); planted.airport.solid.updateWorldMatrix( true, false ); useFastRaycast( planted.airport.solid ); }
 				tile.planting = false;
 				tile.lit = kit.lights?.join( { lamps: planted.lamps, at: built.heightAt, dx: tile.dx, dy: tile.dy } ) ?? null;
 				if ( tile.lit?.heads ) { group.add( tile.lit.heads ); tile.lit.heads.updateWorldMatrix( false, false ); }
@@ -303,6 +304,7 @@ export function createOutskirts( { data, scene, look = null, shared = {}, shadow
 		planted.props.update( eye, ride, dt, e, n );
 		planted.smash.update( ride, dt, e, n );
 		planted.signals?.update( local, dt, clock );
+		planted.airport?.update( local, driver.wind );
 		if ( planted.elevated ) { planted.elevated.update( local ); onColumn?.( away( tile, east, north ) < 20 && ! ride.aircraft?.on ? planted.elevated.hold( ride ) : 0 ); }
 		// (The small things a part each frame, in turn, as main.js's showNear().)
 		const jumped = ! tile.eye || tile.eye.distanceToSquared( local ) > 20 * 20 || tile.knocked !== planted.smash.version;
@@ -315,6 +317,7 @@ export function createOutskirts( { data, scene, look = null, shared = {}, shadow
 
 			near.walkers.group.visible = away( tile, - camera0.x, camera0.z ) < 60;
 			if ( near.walkers.group.visible ) near.walkers.update( local, dt, ride, { clock } );
+			if ( near.cyclists && ( near.cyclists.group.visible = near.walkers.group.visible ) ) near.cyclists.update( local, dt, ride, clock );
 
 		}
 
@@ -328,6 +331,7 @@ export function createOutskirts( { data, scene, look = null, shared = {}, shadow
 		if ( ! tile.group ) return;
 		unfurnish( tile );
 		tile.lit?.leave();
+		onDrop?.( tile );
 		scene.remove( tile.group );
 		// (The planted things' shapes are the kit's own, shared: only their lists of places go.)
 		tile.group.traverse( o => o.isInstancedMesh ? o.dispose() : o.geometry?.dispose() );

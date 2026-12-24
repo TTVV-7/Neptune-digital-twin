@@ -111,9 +111,69 @@ for ( const [ name, of ] of [ [ 'computer', () => desk ], [ 'phone', () => phone
 		assert.equal( await chip( page ), 'Flood+1 m' );
 		assert.match( await card( page ), /not a forecast/ );
 		if ( name === 'phone' ) await page.evaluate( () => { if ( ! document.getElementById( 'tray' ).hidden ) document.querySelector( '#side [data-do="more"]' ).click(); } );
-		const said = await box( page, '#flood-card' );
-		assert.ok( said.left >= 0 && said.top >= 0, 'on the screen' );
-		for ( const other of name === 'phone' ? [ '#map', '#you', '#goal', '#hud .dhud-cluster', '#side [data-do="more"]', '#steer-stick', '#hud .dhud-touch .gas' ] : [ '#chips', '#map', '#hud .dhud-cluster' ] ) assert.ok( apart( said, await box( page, other ) ), `clear of ${ other }: ${ JSON.stringify( [ said, await box( page, other ) ] ) }` );
+		if ( name === 'phone' ) {
+
+			// A beginner's hint finds itself a place clear of it (coach.js looks again twice a second).
+			const was = page.viewportSize();
+			await page.evaluate( () => window.cityDrive.coach.lessons.restart() );
+			for ( const at of [ was, { width: 390, height: 664 } ] ) {
+
+				await page.setViewportSize( at );
+				await page.waitForSelector( '#coach:visible', { timeout: 30000 } );
+				await page.waitForTimeout( 1500 );
+				const both = [ await box( page, '#flood-card' ), await box( page, '#coach' ) ];
+				assert.ok( apart( ...both ), `clear of the hint, ${ at.width } wide: ${ JSON.stringify( both ) }` );
+
+			}
+			await page.setViewportSize( was );
+
+		}
+		// (With a goal up: a beginner's hint has its place on a phone till it's closed, coach.js.)
+		await page.evaluate( () => window.cityDrive.coach.lessons.dismiss() );
+		await page.waitForSelector( '#goal:visible', { timeout: 60000 } );
+		const others = name === 'phone' ? [ '#map', '#you', '#goal', '#hud .dhud-cluster', '#side [data-do="more"]', '#steer-stick', '#hud .dhud-touch .gas' ] : [ '#chips', '#map', '#goal', '#hud .dhud-cluster' ];
+		const clear = async ( how, { width, height } ) => {
+
+			await page.waitForTimeout( 300 );
+			const said = await box( page, '#flood-card' );
+			assert.ok( said.left >= 0 && said.top >= 0 && said.right <= width && said.bottom <= height, `${ how }: on the screen, ${ JSON.stringify( said ) }` );
+			for ( const other of others ) {
+
+				const its = await box( page, other );
+				assert.ok( its.right > its.left, `${ how }: ${ other } is showing` );
+				assert.ok( apart( said, its ), `${ how }: clear of ${ other }: ${ JSON.stringify( [ said, its ] ) }` );
+
+			}
+			if ( name !== 'phone' ) return;
+			// (And of what's said for a moment: the note.)
+			const note = await page.evaluate( () => {
+
+				const it = document.getElementById( 'note' ), was = [ it.hidden, it.textContent ];
+				Object.assign( it, { hidden: false, textContent: 'A message as long as they get, over two lines on a phone held upright' } );
+				const { left, top, right, bottom } = it.getBoundingClientRect();
+				[ it.hidden, it.textContent ] = was;
+				return { left, top, right, bottom };
+
+			} );
+			assert.ok( apart( said, note ), `${ how }: clear of the note: ${ JSON.stringify( [ said, note ] ) }` );
+
+		};
+
+		const size = page.viewportSize();
+		await clear( name, size );
+		await shot( page, `flood-${ name }-goal` );
+		if ( name === 'phone' ) {
+
+			for ( const [ how, at ] of [ [ 'upright', { width: 390, height: 664 } ], [ 'a small one upright', { width: 360, height: 640 } ], [ 'a small one', { width: 667, height: 331 } ], [ 'a tablet', { width: 1024, height: 700 } ] ] ) {
+
+				await page.setViewportSize( at );
+				await clear( how, at );
+				await shot( page, `flood-${ how.replaceAll( ' ', '-' ) }-goal` );
+
+			}
+			await page.setViewportSize( size );
+
+		}
 
 	} );
 
