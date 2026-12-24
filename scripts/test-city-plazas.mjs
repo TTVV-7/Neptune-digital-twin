@@ -2,6 +2,8 @@
 // Run: npm run test:city-plazas
 import assert from 'node:assert/strict';
 import { test } from 'node:test';
+import { Matrix4, Vector2, Vector3 } from 'three';
+import { buildDistrict, squareTest } from '../src/drive-app/city/district.js';
 import { cityStreets } from '../src/drive-app/city/street-records.js';
 import { Sheet, keep, streetField } from '../src/drive-app/city/pavement.js';
 import { layPlazas, planPlazas, plazaKit, plazaTest } from '../src/drive-app/city/plazas.js';
@@ -113,5 +115,26 @@ test( 'corners that meet are one point, lit by what\'s round it, and a kerb\'s f
 		assert.ok( flat ? attributes.normal.getY( i ) > 0.98 : attributes.normal.getX( i ) < - 0.99, `point ${ i }` );
 
 	}
+
+} );
+
+test( 'a house on a paved square has no garden out on it', () => {
+
+	const on = squareTest( [ [ - 300, - 200, 300, - 200, 300, 200, - 300, 200 ], [ 1000, 1000, 1200, 1000, 1100, 1300 ] ] );
+	assert.ok( on( 0, 0 ) && on( 29, - 19 ) && on( 110, 110 ) );
+	assert.ok( ! on( 31, 0 ) && ! on( 0, 21 ) && ! on( 101, 128 ) && ! squareTest( undefined )( 0, 0 ) );
+
+	// Forty small houses, each 15 m back from the middle of its street: drives, paths and fences before them, but none where that's a square.
+	const p = [ [ - 5, 5 ], [ 5, 5 ], [ 5, 15 ], [ - 5, 15 ] ].map( q => new Vector2( ...q ) ), near = x => [ x, - 10, 7, 1, 0 ], houses = Array.from( { length: 40 }, ( _, index ) => ( { p, index, house: true, base: 0, top: 7, height: 7, area: 100 } ) );
+	const before = skip => {
+
+		const { group, paving } = buildDistrict( { containers: [], cranes: [], silos: [], rails: [], lots: [] }, () => 2, houses, { skip, nearestRoad: near, nearestStreet: near } ), m = new Matrix4(), at = new Vector3();
+		let n = paving.filter( q => q[ 1 ] < 4 ).length;
+		group.traverse( o => { for ( let i = 0; i < ( o.isInstancedMesh ? o.count : 0 ); i ++ ) { o.getMatrixAt( i, m ); at.setFromMatrixPosition( m ).applyMatrix4( o.matrix ); if ( Math.abs( at.x ) < 15 && at.z < 4 && at.z > - 9 ) n ++; } } );
+		return n;
+
+	};
+	const plain = before( null ), square = before( ( e, n ) => n < 4 );
+	assert.ok( plain > 100 && square === 0, `${ plain } and ${ square }` );
 
 } );

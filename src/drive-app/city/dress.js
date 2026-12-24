@@ -13,7 +13,7 @@
 import { Group } from 'three';
 import { bridgeParts } from './bridges.js';
 import { roadGrid, roadIndex, streetGrid } from './build.js';
-import { buildingTest, districtParts } from './district.js';
+import { buildingTest, districtParts, squareTest } from './district.js';
 import { elevatedParts, planElevated } from './elevated.js';
 import { overParts, planOver, trackTest } from './rail-bridge-parts.js';
 import { buildGardens } from './gardens.js';
@@ -107,7 +107,8 @@ export async function plantSquare( square, { kinds, look, wild, trees = true, sh
 	smashWith( null, () => { smash = startSmash( flung, at, onHit ); } );
 	const listed = work => smashWith( smash, work );
 	if ( ! await pause() ) return null;
-	const yards = await slow( 'yards', districtParts( NONE, at, footprints, { crooked: city.crooked, skip: work.skip, roadsNear: work.roadsNear, nearestRoad: work.nearestRoad, nearestStreet: work.nearestStreet } ), listed );
+	const onSquare = squareTest( city.hard );
+	const yards = await slow( 'yards', districtParts( NONE, at, footprints, { crooked: city.crooked, skip: ( e, n ) => !! work.skip?.( e, n ) || onSquare( e, n ), roadsNear: work.roadsNear, nearestRoad: work.nearestRoad, nearestStreet: work.nearestStreet } ), listed );
 	if ( ! yards ) return null;
 	settle( yards.group, parent, false );
 	if ( ! await pause() ) return null;

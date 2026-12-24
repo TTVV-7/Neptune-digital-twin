@@ -140,7 +140,7 @@ def continent(kind):
     return sculpt.cutdown(*sculpt.net(field, (-0.42, -0.02, -0.46), (0.46, 1.09, 0.46), 0.0125), 2100)
 
 
-def custom_house():
+def custom_house_new_york():
     # The Alexander Hamilton Custom House, 1907: a rough stone foot, great columns in pairs three floors high, a deep cornice with twelve
     # seafaring nations standing on it, an attic, and a red mansard edged in green copper. Broad steps up to an arched door in the middle
     # of its front, between the continents.
@@ -314,4 +314,4 @@ def custom_house():
         k.grid(trim, [[G(math.cos(TAU * j / 14) * 0.95 * q, y(2.05) + math.sin(TAU * j / 14) * 0.8 * q, d) for j in range(15)] for q, d in ((1.0, -0.1), (1.0, 0.06), (0.8, 0.1), (0.7, -0.02), (0.01, 0.1))], angle=40)
         p = F(u, y(3.8), 2.75)
         put(k, marble, continent(kind), p, 4.15, math.atan2(-0.9907, 0.136), 55)
-    return k.node("custom-house", 6.0, 0.5, 12, broad=True)
+    return k.node("custom-house-new-york", 6.0, 0.5, 12, broad=True)

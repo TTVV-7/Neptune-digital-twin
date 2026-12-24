@@ -5,7 +5,7 @@ import { roadGrid } from './build.js';
 import { planCanopies } from './canopies.js';
 import { buildingTest } from './district.js';
 import { sendParts } from './part-send.js';
-import { hash, regionOf, streetFronts } from './shop-fronts.js';
+import { hash, regionOf, streetFronts, tongueOf } from './shop-fronts.js';
 import { blank, ready, roomPictures } from './shop-rooms.js';
 import { SIGN_PLACES } from './signs.js';
 import { characterOf } from './street-character.js';
@@ -543,13 +543,13 @@ export function buildShops( shops, footprints, at, { place = null, city = place,
 	const group = new Group();
 	group.name = 'shops';
 	const off = new URLSearchParams( location.search ).get( 'shops' ) === '0';
-	const region = place ? regionOf( place.origin ) : 'us', own = characterOf( city );
+	const region = place ? regionOf( place.origin ) : 'us', tongue = place ? tongueOf( place.origin ) : null, own = characterOf( city );
 	let fronts = [];
 	if ( place && ! off ) {
 
 		const roads = place.roads.filter( road => road[ 2 ] !== 'path' && road[ 1 ] >= 5.5 );
 		fronts = streetFronts( shops, footprints, {
-			region, near: place.starts?.[ 0 ]?.at ?? [ 0, 0 ], most: SMALL ? 320 : 900, built: buildingTest( footprints ),
+			region, tongue, near: place.starts?.[ 0 ]?.at ?? [ 0, 0 ], most: SMALL ? 320 : 900, built: buildingTest( footprints ),
 			street: roadGrid( { roads } ), main: roadGrid( { roads: roads.filter( road => road[ 2 ] === 'major' ) } ),
 		} );
 
@@ -783,7 +783,7 @@ export function buildShops( shops, footprints, at, { place = null, city = place,
 
 		ctx.textAlign = 'center';
 		ctx.textBaseline = 'middle';
-		const text = style.upper ? front.name.toUpperCase() : front.name;
+		const text = ! style.upper ? front.name : front.name.toLocaleUpperCase( /[\u0370-\u03ff]/.test( front.name ) ? 'el' : tongue === 'tr' && ! front.real ? 'tr' : 'en' );
 		const room = ( SLOT_W - 40 ) / stretch;
 		if ( label.tall && /[\u3040-\u30ff\u3400-\u9fff\uac00-\ud7af]/.test( text ) ) {
 

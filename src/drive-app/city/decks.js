@@ -91,7 +91,8 @@ export function deckHeights( ways, { ground, wet = () => false, open = () => fal
 	// --- where bridges stand on the ground --------------------------------------------------
 	const tied = new Uint8Array( N );
 	// (A street along the river in a city of level quays, or on its way to a bridge there: it leaves the ground at the water.)
-	const waterBy = ( n, reach ) => { for ( let d = 0; d <= reach; d += 14 ) for ( let k = 0; k < 12; k ++ ) if ( wet( X[ n ] + Math.cos( k * Math.PI / 6 ) * d, Y[ n ] + Math.sin( k * Math.PI / 6 ) * d ) ) return true; return false; };
+	const waterAt = ( x, y, reach ) => { for ( let d = 0; d <= reach; d += 14 ) for ( let k = 0; k < 12; k ++ ) if ( wet( x + Math.cos( k * Math.PI / 6 ) * d, y + Math.sin( k * Math.PI / 6 ) * d ) ) return true; return false; };
+	const waterBy = ( n, reach ) => waterAt( X[ n ], Y[ n ], reach ), quays = ways.some( w => w.quay ), watery = ( x, y ) => waterAt( x, y, 28 );
 	const quay = n => links[ n ].some( ( [ , e ] ) => e.deck && e.way.quay && ! e.way.path ) && waterBy( n, 70 );
 	for ( let n = 0; n < N; n ++ ) {
 
@@ -228,6 +229,9 @@ export function deckHeights( ways, { ground, wet = () => false, open = () => fal
 			if ( q.c.way.tram && ! p.c.way.rail && Math.abs( det ) < 0.5 * Math.hypot( ux, uy ) * Math.hypot( vx, vy ) ) continue;
 			// (Nor does a street in a city of level quays climb over a footpath, whose own low quay isn't there.)
 			if ( q.c.way.quay && q.c.way.path && ! p.c.way.path ) continue;
+			// (And what the map has crossing on a bridge there, bike lanes, footways and the road, crosses on it: each climbing over the next
+			// took O'Connell Bridge and half the middle of Dublin up 30 m.)
+			if ( quays && ( q.c.way.path || p.c.way.path && q.c.way.level === p.c.way.level ) && ( q.c.way.deck ? watery( a[ 0 ] + ux * t, a[ 1 ] + uy * t ) : q.c.way.level > p.c.way.level ) ) continue;
 			const n0 = p.c.nodes[ p.i - 1 ], n1 = p.c.nodes[ p.i ], m0 = q.c.nodes?.[ q.i - 1 ], m1 = q.c.nodes?.[ q.i ];
 			if ( m0 !== undefined && ( n0 === m0 || n0 === m1 || n1 === m0 || n1 === m1 ) ) continue;
 			const cross = { n0, n1, t, m0, m1, s, same: q.c.way.deck && q.c.way.level === p.c.way.level, x: a[ 0 ] + ux * t, y: a[ 1 ] + uy * t, top: storey ? Math.max( G[ n0 ], G[ n1 ] ) + 2 + storey * Math.max( 1, p.c.way.level ) : Infinity, room: q.c.way.rail ? OVER_RAIL : q.c.way.path ? OVER_PATH : p.c.way.path ? 5.2 : CLEAR, foot: q.c.way.path };
