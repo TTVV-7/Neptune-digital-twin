@@ -25,7 +25,7 @@ import { sectionFor, surfaceOf, widthFor } from './street-section.js';
 import { streetLanes } from './lane-records.js';
 import { besides, driveRoad, layRoad, piecesOf, setLand } from './drive-roads.js';
 import { cutLedges, offsetOf, viewsOf, wonderAt, wonderHeights, wonderStart } from './wonders.js';
-import { eastern, european, indian, lookOf, ownCity, pullIn, REGIONS, regionAt, setbacks, elevatedAt } from './regions.js';
+import { eastern, european, indian, japanese, lookOf, ownCity, pullIn, REGIONS, regionAt, setbacks, elevatedAt } from './regions.js';
 import { KNOWN_RAILS, pinRails, railHeights } from './rail-bridges.js';
 import { frontStyles } from './front-walls.js';
 import { guidewayAt, longEnough } from './guideway.js';
@@ -809,7 +809,7 @@ export async function buildPlace( { lat, lon, half: asked, name = 'Somewhere', d
 			const wall = party[ i ], record = onRecord.get( whose ) ?? ( wall && ofRow.get( root( i ) ) || null );
 			// (But not in the middle of Tokyo, where it's a kiosk, a station's way in or a small shop.)
 			const local = fact?.look ?? known?.hoodAt( ring[ 0 ][ 0 ], ring[ 0 ][ 1 ] ) ?? null;
-			if ( recorded?.length && ! record && ! part && area < 60 && top < 6 && ! ( region === 'tokyo' && local?.homes === false ) ) made = 'shed';
+			if ( recorded?.length && ! record && ! part && area < 60 && top < 6 && ! ( japanese( region ) && local?.homes === false ) ) made = 'shed';
 			const look = lookOf( region, { record, local, made, kind, subtype, material, top, area, h, row: found[ root( i ) ].h, colour: hex( p.facade_color ), seen: known?.colourOf( whose ) ?? null, joined: !! wall } );
 			if ( ! record && ! mine ) Object.assign( look, airside( ring, area, h ) );
 			// (The parts of a palace there, its corner tower too, are all of one stone, and none a tower block.)
@@ -1987,6 +1987,15 @@ export async function buildPlace( { lat, lon, half: asked, name = 'Somewhere', d
 		if ( ! under.length ) return;
 		const y = under.sort( ( p, q ) => p - q )[ under.length >> ( out > 10 ? 2 : 1 ) ];
 		for ( const [ i, off ] of all ) { const k = Math.max( 0, Math.min( 1, ( off - out ) / 30 ) ); heights[ i ] = y + ( heights[ i ] - y ) * k * k * ( 3 - 2 * k ); }
+		if ( ! icon.hollow ) return;
+		const [ hx0, hz0, hx1, hz1, deep ] = icon.hollow;
+		for ( let i = 0; i < heights.length; i ++ ) {
+
+			const dx = - half + ( i % columns ) * spacing - icon.e, dy = half - Math.floor( i / columns ) * spacing - icon.n;
+			const x = dx * Math.sin( a ) + dy * Math.cos( a ), z = dx * Math.cos( a ) - dy * Math.sin( a );
+			heights[ i ] = Math.min( heights[ i ], y - deep + Math.hypot( Math.max( hx0 - x, 0, x - hx1 ), Math.max( hz0 - z, 0, z - hz1 ) ) * 1.8 );
+
+		}
 
 	}
 
@@ -2995,8 +3004,8 @@ export async function buildPlace( { lat, lon, half: asked, name = 'Somewhere', d
 
 		if ( type !== 1 ) continue;
 		const kind = { street_lamp: 'lamp', traffic_signals: 'signal', bus_stop: 'stop', bench: 'bench', picnic_table: 'bench', fire_hydrant: 'hydrant' }[ p.class ];
-		// (Nobody's put a red hydrant on an Indian street, whatever the map says of its fire mains.)
-		if ( kind && ! ( kind === 'hydrant' && ( indian( region ) || eastern( region ) ) ) ) put( kind, at );
+		// (Nobody's put a red hydrant on an Indian street, whatever the map says of its fire mains; Japan's are under lids in the road.)
+		if ( kind && ! ( kind === 'hydrant' && ( indian( region ) || japanese( region ) || eastern( region ) ) ) ) put( kind, at );
 
 	}
 

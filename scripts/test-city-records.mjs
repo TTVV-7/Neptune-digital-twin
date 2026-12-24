@@ -9,6 +9,8 @@ import { builtUp } from '../src/drive-app/city/pavement.js';
 import { lookOf, regionAt, regionStyles, standIn } from '../src/drive-app/city/regions.js';
 import tiles from '../src/drive-app/city/looks/new-york-records.js';
 import tokyo from '../src/drive-app/city/looks/tokyo-records.js';
+import osaka from '../src/drive-app/city/looks/osaka-records.js';
+import kyoto from '../src/drive-app/city/looks/kyoto-records.js';
 import { kindOf } from './new-york/kinds.mjs';
 import { site } from './site-files.mjs';
 
@@ -135,6 +137,16 @@ test( 'Tokyo\'s say how high each building is and what it\'s for, and every file
 	const uses = new Set( all.map( r => r.use ) );
 	for ( const use of [ 'home', 'flats', 'office', 'shop', 'civic', 'works', 'hotel', 'shop_home' ] ) assert.ok( uses.has( use ), use );
 	assert.ok( RECORDS_CREDIT.tokyo.includes( 'PLATEAU' ) && RECORDS_CREDIT.tokyo.includes( 'reworked' ), 'its licence asks for both' );
+
+} );
+
+for ( const [ city, list, most ] of [ [ 'osaka', osaka, 450_000 ], [ 'kyoto', kyoto, 370_000 ] ] ) test( `${ city } has the same, every file there and named in its credit`, async () => {
+
+	const own = Object.entries( list ).flatMap( ( [ x, ys ] ) => ys.map( y => [ 14, + x, y ] ) ), all = await cityRecords( city, own, site );
+	assert.deepEqual( readdirSync( new URL( `../drive/public/cities/records/${ city }/`, import.meta.url ) ).sort(), own.map( ( [ , x, y ] ) => `${ x }-${ y }.bin` ).sort() );
+	assert.ok( all.length > most, `${ all.length }` );
+	assert.ok( all.filter( r => r.height ).length / all.length > 0.9 && all.every( r => r.height < 330 ) );
+	assert.ok( RECORDS_CREDIT[ city ].includes( 'PLATEAU' ) && RECORDS_CREDIT[ city ].includes( 'reworked' ) );
 
 } );
 
