@@ -86,3 +86,14 @@ test( 'a new ride starts as itself', () => {
 	assert.ok( ! float.on );
 
 } );
+
+test( 'on a flooded street it\'s a boat, through a hop too, till the water\'s gone', () => {
+
+	const float = createAfloat(), flood = { grounded: true, y: 7, ground: 5, flooded: true };
+	assert.deepEqual( run( float, flood, 1 ), [ true ] );
+	assert.deepEqual( run( float, { ...flood, grounded: false, y: 9, flooded: false }, 2 ), [] );
+	assert.deepEqual( run( float, flood, 1 ), [] );
+	assert.deepEqual( run( float, STREET, 1 ), [ false ] );
+	assert.deepEqual( run( float, { ...flood, under: true }, 1 ), [] );
+
+} );
