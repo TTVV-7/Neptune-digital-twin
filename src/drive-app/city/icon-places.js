@@ -75,6 +75,10 @@ export const ICON_PLACES = [
 	{ id: 'washington-square-fountain', lat: 40.73082, lon: - 73.997447, far: 90, reach: 14, heading: 29, size: [ 25, 25 ], clear: [ - 8, - 8, 8, 8 ], yard: [ - 14, - 14, 14, 14 ], flat: true },
 	{ id: 'bethesda-fountain', lat: 40.774314, lon: - 73.970835, far: 90, reach: 16, heading: 209, size: [ 30, 30 ], clear: [ - 10, - 10, 10, 10 ], yard: [ - 17, - 17, 17, 17 ], flat: true },
 	// (The science museum's hall of 1964 and its two real rockets, in the park with the Unisphere: x north, z east.)
+	// (The liners at the passenger ship terminal on Twelfth Avenue, and at Red Hook's; no line's own.)
+	{ id: 'midtown-ship', as: 'cruise-ship', lat: 40.766773, lon: - 73.999703, far: 300, reach: 0, heading: 119.1, size: [ 300, 38 ], clear: [ - 150, - 12, 150, 12 ] },
+	{ id: 'midtown-ship-2', as: 'cruise-ship', lat: 40.768047, lon: - 73.998835, far: 300, reach: 0, heading: 119.1, size: [ 300, 38 ], clear: [ - 150, - 12, 150, 12 ] },
+	{ id: 'red-hook-ship', as: 'cruise-ship', lat: 40.682960, lon: - 74.014362, far: 300, reach: 0, heading: 50, size: [ 300, 38 ], clear: [ - 150, - 12, 150, 12 ] },
 	{ id: 'newtown-creek-eggs', lat: 40.733278, lon: - 73.944343, far: 420, reach: 90, heading: 353.8, size: [ 180, 68 ], clear: [ - 92, - 34, 76, 33 ], most: 6000, flat: true, stand: [ - 122, - 14, - 40, 6 ], open: 14 },
 	{ id: 'hall-of-science', lat: 40.747531, lon: - 73.851963, far: 220, reach: 90, heading: 0, size: [ 150, 126 ], clear: [ - 86, - 28, 64, 75 ], most: 20000, foot: [ 44, - 36 ], yard: [ 19, - 51, 69, - 21 ], flat: [ 18, - 53, 70, - 19 ], stand: [ 81, 18, 44, - 34 ], open: 14, floods: [ [ 42, - 42, 0.45 ] ] },
 	{ id: 'unisphere', lat: 40.746395, lon: - 73.845077, far: 200, reach: 48, heading: 0, size: [ 94, 94 ], floods: [ [ 0, 0, 0.4 ] ], clear: [ - 20, - 20, 20, 20 ], yard: [ - 48, - 48, 48, 48 ], stand: [ 20, - 108 ], open: 22, flat: true },
