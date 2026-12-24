@@ -4,6 +4,7 @@ import { NIGHT } from './lighting.js';
 import { OCULUS } from './hall-oculus.js';
 import { TRAINS } from './hall-trains.js';
 import { BONES, WHALE } from './hall-museum.js';
+import { ARENA, arenaGame, arenaPlay } from './hall-arena.js';
 import { towerLights } from './tower-lights.js';
 import { seaHole } from './sea-hole.js';
 
@@ -222,15 +223,16 @@ vec3 hallMirror( vec3 p, vec3 r ) {
 
 // What each is made of, by the last word but one of its material's name: how it takes the light.
 // 0 plain, 1 stone in courses, 2 polished floor, 3 metal, 4 a lamp, 5 a window, 6 a lit room behind glass, 7 the painted ceiling, 8 polished stone.
-// (14: paint on a wall, in dabs. 13: a hide, or old bone. 12: a painted scene, lit. 11: a glass roof in deep square bars. 10: glass seen at a slant between ribs, tinted. 9: a rib that has the sky behind it: the sun on it is left out, its own edges would be all shade.)
-const KINDS = { stone: 1, floor: 2, marble: 8, brass: 3, gold: 3, bronze: 3, lamp: 4, pane: 5, room: 6, sky: 7, rib: 9, veil: 10, grille: 11, scene: 12, hide: 13, paint: 14 };
-// tile: how big its floor's stones are, m. level: how high its floor is over its model's foot. under: half the length and width of one that's lower than the sea may be. lamps, warm: the light on what's in it that the scene's own light falls on, and how much of it.
+// (18: words running along in dots, 17: a screen, 16: a ball court, 15: a row of people in their seats, 14: paint on a wall, in dabs. 13: a hide, or old bone. 12: a painted scene, lit. 11: a glass roof in deep square bars. 10: glass seen at a slant between ribs, tinted. 9: a rib that has the sky behind it: the sun on it is left out, its own edges would be all shade.)
+const KINDS = { stone: 1, floor: 2, marble: 8, brass: 3, gold: 3, bronze: 3, lamp: 4, pane: 5, room: 6, sky: 7, rib: 9, veil: 10, grille: 11, scene: 12, hide: 13, paint: 14, crowd: 15, court: 16, screen: 17, ribbon: 18 };
+// tile: how big its floor's stones are, m. level: how high its floor is over its model's foot. under: half the length and width of one that's lower than the sea may be. lamps, warm: the light on what's in it that the scene's own light falls on, and how much of it. bright: how much of its light falls on what's lit by the scene's own.
 const HALLS = {
 	'grand-central-hall': { sums: GRAND_CENTRAL, tile: 1.22, level: 0.86, lamps: new Color( 0xffdcae ), warm: 0.8 },
 	'oculus-hall': { sums: OCULUS, tile: 1.5, level: - 7.43, under: [ 43.4, 20 ], lamps: new Color( 0xfff3e2 ), warm: 0.6 },
 	'moynihan-hall': { sums: TRAINS, tile: 1.35, level: 0.56, lamps: new Color( 0xfff0dc ), warm: 0.6 },
 	'dinosaur-hall': { sums: BONES, tile: 1.1, level: 2.9, lamps: new Color( 0xffdfb4 ), warm: 0.75 },
 	'whale-hall': { sums: WHALE, tile: 1.6, level: 0.56, lamps: new Color( 0x9cc4ff ), warm: 0.75 },
+	'garden-hall': { sums: ARENA, tile: 1.2, level: 0.56, lamps: new Color( 0xfff4e4 ), warm: 0.75, bright: 2.8 },
 };
 
 const VERTEX = /* glsl */`
@@ -273,7 +275,7 @@ void main() {
 	vec3 to = vAt - vEye; float far = length( to ); vec3 look = to / far;
 	vec3 n = normalize( vFace ); if ( dot( n, look ) > 0.0 ) n = - n;
 	vec3 colour = paint, c;
-	float open = vOpen.g;
+	float open = kind == 16.0 ? 1.0 : vOpen.g;
 	vec2 at = abs( n.y ) > 0.7 ? vAt.xz : vec2( abs( n.x ) > abs( n.z ) ? vAt.z : vAt.x, vAt.y );
 	vec2 fine = fwidth( at ) + 1e-4;
 	if ( kind == 4.0 ) c = paint * ( 1.9 + 0.9 * max( - dot( n, look ), 0.0 ) );
@@ -292,10 +294,24 @@ void main() {
 	#ifdef SCENE
 	else if ( kind == 12.0 ) c = hallScene( vAt );
 	#endif
+	#ifdef CROWD
+	else if ( kind == 15.0 ) {
+		float shine; vec4 who = hallCrowd( vAt, max( length( fwidth( vAt.xz ) ), fwidth( vAt.y ) ), shine );
+		if ( who.a < 0.5 ) discard;
+		c = who.rgb * hallLight( vAt, normalize( vec3( inward( vAt.xz ), 0.75 ).xzy ) ) + shine * 9.0;
+	}
+	#endif
+	#ifdef SCREEN
+	else if ( kind == 17.0 ) c = hallScreen( vAt, n );
+	else if ( kind == 18.0 ) c = hallRibbon( vAt );
+	#endif
 	else if ( kind == 6.0 ) {
 		// A room with its lamps on: brighter near its ceiling, something standing about in it.
 		vec2 cell = floor( at / vec2( 1.45, 2.7 ) );
 		c = paint * ( 0.62 + 0.45 * hallNoise( at * vec2( 1.3, 0.8 ) + 3.0 ) ) * ( 0.8 + 0.35 * hallChance( cell ) );
+		#ifdef CROWD
+		c = hallGuests( vAt, c );
+		#endif
 	} else {
 		if ( kind == 1.0 ) {
 			// Stone in courses, its joints only just to be seen.
@@ -307,7 +323,11 @@ void main() {
 			vec2 q = vAt.xz / tile, edge = min( fract( q ), 1.0 - fract( q ) ) * tile, joint = ( 1.0 - smoothstep( vec2( 0.006 ), vec2( 0.012 ) + fine, edge ) ) * ( 1.0 - smoothstep( 0.12, 0.45, fine / tile ) );
 			float own = hallChance( floor( q ) + 7.0 ), vein = hallNoise( vAt.xz * vec2( 2.3, 5.1 ) + own * 40.0 );
 			colour = mix( colour * vec3( 0.93, 0.95, 0.98 ), colour * vec3( 1.06, 0.99, 0.94 ), own ) * ( 0.9 + 0.12 * vein + 0.08 * hallNoise( vAt.xz * 0.23 ) ) * ( 1.0 - 0.2 * max( joint.x, joint.y ) );
-		} else if ( kind == 8.0 ) {
+		}
+		#ifdef COURT
+		else if ( kind == 16.0 ) colour = hallCourt( vAt.xz, colour, max( fine.x, fine.y ) );
+		#endif
+		else if ( kind == 8.0 ) {
 			float vein = hallNoise( at * vec2( 0.8, 2.6 ) + 3.0 * hallNoise( at * 1.1 ) );
 			colour *= 0.88 + 0.2 * vein;
 		} else if ( kind == 13.0 ) {
@@ -330,19 +350,22 @@ void main() {
 			e *= 1.0 - 0.78 * exp( - d * d * 5.0 ) - 0.12 * exp( - d * 0.9 );
 		}
 		c = colour * e;
-		if ( kind == 2.0 || kind == 8.0 || kind == 3.0 ) {
+		if ( kind == 2.0 || kind == 8.0 || kind == 3.0 || kind == 16.0 ) {
 			// What's mirrored in it: the floor's a little wavy, as laid stone is.
 			vec3 m = n;
 			if ( kind == 2.0 ) { vec2 q = floor( vAt.xz / tile ); m = normalize( m + vec3( hallChance( q ) - 0.5, 0.0, hallChance( q + 31.0 ) - 0.5 ) * 0.012 ); }
 			vec3 r = reflect( look, m );
 			float away = pow( 1.0 - clamp( - dot( look, m ), 0.0, 1.0 ), 4.0 );
 			if ( kind == 3.0 ) c = c * 0.45 + colour * ( hallMirror( vAt, r ) * 1.15 + hallLight( vAt, r ) * 0.35 ) * mix( open, 1.0, 0.3 );
-			else if ( kind == 2.0 || abs( n.y ) < 0.3 ) c += hallMirror( vAt, r ) * ( kind == 2.0 ? 0.075 + 0.62 * away : 0.03 + 0.25 * away ) * mix( open, 1.0, 0.4 );
+			else if ( kind == 2.0 || kind == 16.0 || abs( n.y ) < 0.3 ) c += hallMirror( vAt, r ) * ( kind == 2.0 || kind == 16.0 ? 0.075 + 0.62 * away : 0.03 + 0.25 * away ) * mix( open, 1.0, 0.4 );
 		}
 	}
 	// The dust in the sun's shafts.
 	vec3 light = daySun();
 	if ( light.r > 0.02 ) c += light * hallShafts( vEye, look, far ) * 0.018 * ( 0.75 + 0.9 * pow( max( dot( look, vSun ), 0.0 ), 5.0 ) );
+	#ifdef BEAMS
+	c += hallBeams( vEye, look, far );
+	#endif
 	// (One point that's no number, or as good as endless, and the glow round bright things spreads it over half the screen as a black square.)
 	if ( ! ( c.r + c.g + c.b < 200.0 ) ) c = paint;
 	gl_FragColor = vec4( clamp( c, 0.0, 16.0 ), 1.0 );
@@ -367,7 +390,7 @@ export function hallPaint( material, id ) {
 	const { sums, tile, level } = HALLS[ id ], [ , word ] = /_([a-z]+)_indoor$/.exec( material.name ) ?? [];
 	const paint = new ShaderMaterial( {
 		name: material.name, side: DoubleSide, vertexColors: material.vertexColors, vertexShader: VERTEX, fragmentShader: `${ /barsOpen/.test( sums ) ? '#define GRILLE\n' : '' }${ PARS }${ sums }${ FRAGMENT }`,
-		uniforms: { cityDark: NIGHT, hallTime: clock, hazeSun: { value: glow }, hallRideAt: hallRide.at, hallRideWay: hallRide.way, hallHueA: HUES.a, hallHueB: HUES.b, paint: { value: new Color( material.color ) }, kind: { value: KINDS[ word ] ?? 0 }, tile: { value: tile }, level: { value: level } },
+		uniforms: { cityDark: NIGHT, hallTime: clock, hazeSun: { value: glow }, hallRideAt: hallRide.at, hallRideWay: hallRide.way, hallHueA: HUES.a, hallHueB: HUES.b, hallPlay: arenaPlay, paint: { value: new Color( material.color ) }, kind: { value: KINDS[ word ] ?? 0 }, tile: { value: tile }, level: { value: level } },
 	} );
 	paint.userData.laid = true;
 	return paint;
@@ -380,6 +403,7 @@ const INSIDE = {
 	'oculus-hall': { high: 40, street: 8, rooms: [ [ - 52, - 4, 52, 4 ], [ - 49, - 9, 49, 9 ], [ - 43, - 15, 43, 15 ], [ - 30, - 19, 30, 19 ] ], doors: [ [ - 52, 0 ], [ 52, 0 ] ] },
 	'moynihan-hall': { high: 17, rooms: [ [ - 58, 0.2, 58, 12.2 ], [ - 37.4, - 21, 38.4, 33.5 ] ], doors: [ [ - 58, 6.2 ], [ 58, 6.2 ] ] },
 	'dinosaur-hall': { high: 26, glazed: [ 22, - 90, 58, - 54.2 ], rooms: [ [ 61, - 26.5, 103, - 2.5 ], [ 56, - 19, 62, - 10 ], [ 10.8, - 33.4, 57.2, 4.4 ], [ 35.5, - 54.2, 44.5, - 29 ], [ 15.5, 0, 24.5, 16 ] ], doors: [ [ 103, - 14.5 ], [ 40, - 54.2 ] ] },
+	'garden-hall': { high: 31, rooms: [ [ - 51, - 57, 51, 57 ], [ - 63.4, - 4.6, 63.4, 4.6 ], [ - 14.2, - 75.4, 14.2, - 56 ] ], doors: [ [ 63.4, 0 ], [ - 63.4, 0 ], [ 0, - 75.4 ] ] },
 	'whale-hall': { high: 17, rooms: [ [ - 34.6, 13.4, 28.6, 62.6 ], [ - 11.6, 60, - 1.4, 100.6 ], [ 15.5, 12, 24.5, 17 ] ], doors: [ [ - 6.5, 100.6 ] ] },
 };
 
@@ -397,7 +421,23 @@ const underGlass = ( id, { x, y, z }, level ) => { const { glazed: box } = INSID
 // The halls standing on the map now, and how far in the ride and the eye are (0 in the street to 1 well inside).
 const standing = new Set();
 // (`glazed`: the ride or the eye is in a room all of glass, in the street's own light but out of the rain.)
-export const halls = { ride: 0, eye: 0, id: null, glazed: false };
+// (`crowd`: how much of the arena's crowd is heard, and how loud they are, 0 to 1 each.)
+export const halls = { ride: 0, eye: 0, id: null, glazed: false, crowd: { near: 0, loud: 0 } };
+const game = arenaGame();
+/** Something the arena's crowd would get up for ( by: 1 for a big one ), if the ride's in there. */
+export function cheer( by = 1 ) { if ( halls.crowd.near > 0.3 ) game.shout( by ); }
+
+// The arena: a game's on, and whoever drives in ( or walks: there, it's the eye ) is the best of it. at: where they are in its own axes.
+const mine = new Vector3();
+function atTheGame( dt, id, { x, y, z }, ride ) {
+
+	const up = y - HALLS[ id ].level, into = insideOf( id, x, up, z ), { crowd } = halls;
+	game.step( dt, into < 0 ? null : { x, z, up: ride ? up - 0.5 : 0, speed: ride?.speed ?? 0 } );
+	const door = Math.min( ...INSIDE[ id ].doors.map( ( [ a, b ] ) => Math.hypot( x - a, z - b ) ) );
+	crowd.near = into < 0 ? 0.12 * MathUtils.smoothstep( 40 - door, 0, 40 ) : 0.16 + 0.84 * MathUtils.smoothstep( into, 6, 42 );
+	crowd.loud = game.loud;
+
+}
 
 /** One put on the map: its model, turned and stood where it goes. It's only drawn from close by: from the street all that shows of it is its doorways. */
 export function openHall( model, id ) { standing.add( { model, id, seen: false, age: 0 } ); }
@@ -412,6 +452,7 @@ export function updateHalls( dt, { scene, camera, ride = null } ) {
 	clock.value = ( clock.value + dt ) % 3600;
 	halls.ride = halls.eye = 0;
 	halls.glazed = false;
+	halls.crowd.near = 0;
 	seaHole.size.value.set( 0, 0 );
 	if ( ride && standing.size ) { const turn = ride.heading * Math.PI / 180; hallRide.at.value.set( - ride.east, ride.y, ride.north, 0 ); hallRide.way.value.set( - Math.sin( turn ), Math.cos( turn ), ( ride.length ?? 4.4 ) / 2, ( ride.width ?? 1.8 ) / 2 ); } else hallRide.at.value.y = - 1e4;
 	for ( const hall of standing ) {
@@ -427,6 +468,7 @@ export function updateHalls( dt, { scene, camera, ride = null } ) {
 		const seen = share( insideOf( id, eye.x, eye.y - level, eye.z ) );
 		if ( seen > halls.eye ) { halls.eye = seen; halls.id = id; }
 		if ( underGlass( id, eye, level ) ) halls.glazed = true;
+		if ( id === 'garden-hall' && model.visible ) atTheGame( dt, id, ride ? model.worldToLocal( mine.set( - ride.east, ride.y + 0.5, ride.north ) ) : mine.copy( eye ), ride );
 		if ( ! ride ) continue;
 		model.worldToLocal( here.set( - ride.east, ride.y + 0.5, ride.north ) );
 		const into = insideOf( id, here.x, here.y - level, here.z );
@@ -446,9 +488,9 @@ export function hallsLight( { lights, scene, night } ) {
 
 	const { eye } = halls;
 	if ( eye <= 0 ) return;
-	const { lamps, warm } = HALLS[ halls.id ];
+	const { lamps, warm, bright = 1.55 } = HALLS[ halls.id ];
 	lights.hemisphere.color.lerp( lamps, eye * warm );
-	lights.hemisphere.intensity = MathUtils.lerp( lights.hemisphere.intensity, 1.55, eye );
+	lights.hemisphere.intensity = MathUtils.lerp( lights.hemisphere.intensity, bright, eye );
 	lights.sun.intensity *= 1 - eye * ( 0.4 + 0.6 * night );
 	scene.environmentIntensity = MathUtils.lerp( scene.environmentIntensity, 0.3, eye );
 

@@ -130,7 +130,36 @@ const UNDER_WHALE = {
 	],
 	watch: { share: 0.3, up: 5.6, at: q => railing( [ WHALE[ 0 ] + 4.1, WHALE[ 1 ] + 4.1, WHALE[ 2 ] - 4.1, WHALE[ 3 ] - 4.1 ], q ) },
 };
-const CROWDS = { 'grand-central-hall': GRAND_CENTRAL, 'oculus-hall': OCULUS, 'moynihan-hall': TRAINS, 'dinosaur-hall': BONES, 'whale-hall': UNDER_WHALE };
+// The round arena ( scripts/blender/new_york_arena.py ): in through the lobby or from either side street, down the ways under the stands and
+// round the court, never over it; some by the ticket windows, some stood behind the seats along the lines. The twelve thousand in the stands
+// aren't these: hall-arena.js draws them.
+const COURTSIDE = {
+	count: 110, from: [ 0, - 8 ], reach: 100,
+	round: [ 0, 0, 11.2, 17.4 ], rise: () => 0, idle: 0.75,
+	hold: who => {
+
+		const { x, z } = who, far = Math.abs( x ), side = Math.abs( z );
+		if ( z < - 57 ) { if ( z > - 76 ) who.x = Math.sign( x ) * Math.min( far, z > - 58.6 ? 4 : 13.4 ); }
+		else if ( z < - 23 && far < 7 ) who.x = Math.sign( x ) * Math.min( far, 4 );
+		else if ( far > 17.4 && side < 7 ) who.z = Math.sign( z ) * Math.min( side, 4 );
+		// ( Inside the boards. )
+		else { const bx = Math.max( - 5, Math.min( 5, x ) ), bz = Math.max( - 11, Math.min( 11, z ) ), d = Math.hypot( x - bx, z - bz ); if ( d > 12.4 ) { who.x = bx + ( x - bx ) / d * 12.4; who.z = bz + ( z - bz ) / d * 12.4; } }
+		// ( Round the ramps, one on the right of each side's way in. )
+		const u = who.x < 0 ? - who.x : who.x, w = who.x < 0 ? who.z : - who.z;
+		if ( u > 11 && u < 17.7 && w > 0.3 && w < 4.7 ) who.z = ( who.x < 0 ? 1 : - 1 ) * ( w < 1.6 ? 0.3 : 4.7 );
+
+	},
+	ends: [
+		{ share: 3, way: q => { const e = across( q ), r = own( q ); return [ [ e * span( 10, 24, r ), - 83 ], [ e * span( 0.8, 3.8, r ), - 77.5 ], [ e * span( 0.8, 3.8, r ), - 60 ], [ e * span( 0.6, 3.4, r ), - 40 ], [ e * span( 0.6, 3.4, r ), - 22.8 ], [ e * span( 9, 12, r ), - span( 15.5, 18.5, r ) ] ]; } },
+		...[ - 1, 1 ].map( e => ( { share: 1.6, way: q => [ [ e * 68, ( q < 0.5 ? - 1 : 1 ) * span( 7, 18, own( q ) ) ], [ e * 64.6, e * span( 0.8, 3.4, q ) ], [ e * 40, e * span( 0.8, 3.4, q ) ], [ e * 18.4, e * span( 1, 3.4, q ) ], [ e * span( 12, 15, q ), e * span( 7, 11, q ) ] ] } ) ),
+	],
+	stops: [
+		...[ - 1, 1 ].flatMap( e => [ - 1, 1 ].map( s => ( { at: [ e * 13.2, s * 13 ], about: [ 1.6, 3.4 ], look: [ - e, - s * 0.7 ], long: 70 } ) ) ),
+		...[ - 1, 1 ].map( e => ( { at: [ e * 12.2, - 67 ], about: [ 0.7, 5.6 ], look: [ e, 0 ], long: 40 } ) ), { at: [ 0, - 67 ], about: [ 7, 5 ], look: [ 0.3, 1 ], long: 30 },
+	],
+	watch: { share: 0.3, up: 0, at: q => { const e = across( q ), r = own( q ); return { x: e * span( 10.4, 11.8, r * 7 % 1 ), z: ( r < 0.5 ? - 1 : 1 ) * span( 6.2, 13, r * 2 % 1 ), look: [ - e, r < 0.5 ? 0.3 : - 0.3 ] }; } },
+};
+const CROWDS = { 'grand-central-hall': GRAND_CENTRAL, 'oculus-hall': OCULUS, 'moynihan-hall': TRAINS, 'garden-hall': COURTSIDE, 'dinosaur-hall': BONES, 'whale-hall': UNDER_WHALE };
 
 /** The people of a hall. step( dt, car ) moves them on; car: { x, z, dx, dz (the way it points), long, wide (half its size), speed } or null. For the tests too: no drawing. */
 export function commuters( id, count, dice = Math.random ) {

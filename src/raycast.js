@@ -19,7 +19,9 @@ export function useFastRaycast( root ) {
 
 	root.traverse( object => {
 
-		if ( object.isInstancedMesh ) object.raycast = instancedBvhRaycast;
+		// (Drawn, but nothing to run into: a crowd in its seats.)
+		if ( object.userData.unfelt ) object.raycast = () => {};
+		else if ( object.isInstancedMesh ) object.raycast = instancedBvhRaycast;
 		else if ( object.isSkinnedMesh ) object.raycast = posedBvhRaycast;
 		else if ( object.isMesh ) object.raycast = lazyBvhRaycast;
 

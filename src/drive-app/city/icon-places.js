@@ -133,6 +133,8 @@ export const ICON_PLACES = [
 	// (The train hall in its court, to drive through, halls.js: in from 33rd Street, out to 31st.)
 	{ id: 'moynihan-hall', lat: 40.751292, lon: - 73.99532, far: 200, reach: 76, heading: 28.9, size: [ 118, 150 ], clear: [ 0, 0, 0, 0 ], flat: [ - 60, - 22, 60, 35 ], bare: [ - 74, - 2, 74, 14.4 ], stand: [ 79, - 40, 40, 6 ],
 		pits: [ [ - 30.2, - 7.95, - 20.6, - 5.25, 5 ], [ - 30.2, 17.85, - 20.6, 20.55, 5 ], [ - 12.9, - 7.95, - 3.3, - 5.25, 5 ], [ - 12.9, 17.85, - 3.3, 20.55, 5 ], [ 4.3, - 7.95, 13.9, - 5.25, 5 ], [ 4.3, 17.85, 13.9, 20.55, 5 ], [ 21.6, - 7.95, 31.2, - 5.25, 5 ], [ 21.6, 17.85, 31.2, 20.55, 5 ] ] },
+	// (The round arena over the station: in from Eighth Avenue, 33rd or 31st Street, under the stands and out on its court.)
+	{ id: 'garden-hall', lat: 40.750516, lon: - 73.993465, far: 200, reach: 80, heading: 24.5, size: [ 130, 150 ], clear: [ 0, 0, 0, 0 ], flat: [ - 68, - 78, 72, 66 ], bare: [ [ - 64, - 76, 66, 64 ], [ 60, - 8, 76, 8 ], [ - 75, - 8, - 60, 8 ], [ - 17, - 86, 17, - 70 ] ], stand: [ - 62, - 92, - 4, - 78 ] },
 	{ id: 'carnegie-hall', lat: 40.765041, lon: - 73.979914, far: 220, reach: 42, heading: 29.2, size: [ 72, 52 ], clear: [ 0, 0, 0, 0 ], bare: [ - 38, - 27, 36, 27 ], stand: [ 42, - 80, 18, - 12 ], open: 12 },
 	// The terminal of the orange ferries, its name in blue neon (its front is where the map has it, the canopy out over the plaza).
 	{ id: 'pier-17', lat: 40.705522, lon: - 74.001573, far: 170, reach: 62, heading: 320, size: [ 112, 72 ], floods: [ [ 62, - 48, 0.35 ] ], clear: [ - 54, - 33, 54, 33 ], bare: [ - 53, - 42, 72, 33 ], stand: [ 92, - 62, 24, - 12 ], open: 14 },

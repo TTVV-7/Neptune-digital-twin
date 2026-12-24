@@ -4,11 +4,13 @@ import { describe, it } from 'node:test';
 import { existsSync, readFileSync } from 'node:fs';
 import { Group, PerspectiveCamera, Scene, Color, Vector3 } from 'three';
 import { hallLevel, halls, hallsLight, insideOf, isHall, openHall, updateHalls } from '../src/drive-app/city/halls.js';
+import { arenaGame } from '../src/drive-app/city/hall-arena.js';
+import { COURT, courtThings } from '../src/drive-app/city/court-kit.js';
 import { commuters, hasCommuters } from '../src/drive-app/city/commuters.js';
 import { inSeaHole, seaHole } from '../src/drive-app/city/sea-hole.js';
 import { ICON_PLACES, inYard, onBare } from '../src/drive-app/city/icon-places.js';
 
-const HALL = 'grand-central-hall', WHITE = 'oculus-hall', TRAINS = 'moynihan-hall', BONES = 'dinosaur-hall', WHALE = 'whale-hall';
+const HALL = 'grand-central-hall', WHITE = 'oculus-hall', TRAINS = 'moynihan-hall', BONES = 'dinosaur-hall', WHALE = 'whale-hall', ARENA = 'garden-hall';
 // The same numbers every time.
 const dice = ( seed = 7 ) => () => { seed = ( seed * 16807 ) % 2147483647; return seed / 2147483647; };
 
@@ -16,7 +18,7 @@ describe( 'Halls to drive into', () => {
 
 	it( 'has its model and its spot on the map', () => {
 
-		for ( const id of [ HALL, WHITE, TRAINS, BONES, WHALE ] ) {
+		for ( const id of [ HALL, WHITE, TRAINS, BONES, WHALE, ARENA ] ) {
 
 			assert.ok( isHall( id ) && hasCommuters( id ) );
 			assert.ok( ICON_PLACES.some( place => place.id === id ) );
@@ -47,6 +49,7 @@ describe( 'Halls to drive into', () => {
 		for ( const [ ids, ...ways ] of [
 			[ [ HALL ], [ [ - 51, 0 ], [ 0, 0 ], [ 3, - 14 ], [ 13.5, - 20 ], [ 13.5, - 60 ] ] ],
 			[ [ BONES, WHALE ], [ [ 102, - 14.5 ], [ 95, - 14.5 ], [ 91, - 7.5 ], [ 68, - 7.5 ], [ 62, - 14.5 ], [ 53, - 14.5 ], [ 48, - 7 ], [ 40, - 26 ], [ 40, - 54 ] ], [ [ 48, - 7 ], [ 20, - 4 ], [ 20, 15 ], [ 12, 32 ], [ - 6.5, 58 ], [ - 6.5, 100 ] ] ],
+			[ [ ARENA ], [ [ 0, - 75 ], [ 0, 0 ], [ 63, 0 ] ], [ [ - 63, 0 ], [ 0, 0 ], [ 8, 14 ] ] ],
 		] ) for ( const way of ways ) for ( let i = 0; i + 1 < way.length; i ++ ) for ( let t = 0; t <= 1; t += 0.02 ) {
 
 			const [ x, z ] = [ 0, 1 ].map( k => way[ i ][ k ] + ( way[ i + 1 ][ k ] - way[ i ][ k ] ) * t );
@@ -286,6 +289,69 @@ describe( 'The people in the hall', () => {
 			assert.ok( up / looks > 0.05 && up / looks < 0.5, `${ id }: ${ ( up / looks ).toFixed( 2 ) } on the gallery` );
 
 		}
+
+	} );
+
+	it( 'at the arena, round the court and out of the way in', () => {
+
+		const { folk, step } = commuters( ARENA, 110, dice( 19 ) ), off = new Map();
+		let looks = 0, fixed = 0;
+		for ( let t = 0; t < 240; t += 0.1 ) {
+
+			step( 0.1 );
+			for ( const who of folk ) {
+
+				const { x, z } = who, ramp = Math.sign( x ) * - z;
+				looks ++;
+				if ( who.fixed ) fixed ++;
+				const indoors = insideOf( ARENA, x, 0.5, z ) >= 0 || z < - 75 || Math.abs( x ) > 63;
+				const what = Math.abs( x ) < 7 && Math.abs( z ) < 14 ? 'the court' : Math.abs( x ) > 11.6 && Math.abs( x ) < 17.2 && ramp > 0.95 && ramp < 4.1 ? 'a ramp' : ! indoors ? `a wall at ${ Math.round( x ) },${ Math.round( z ) }` : null;
+				if ( what ) off.set( what, ( off.get( what ) ?? 0 ) + 1 );
+
+			}
+
+		}
+
+		const bad = [ ...off.values() ].reduce( ( a, b ) => a + b, 0 );
+		assert.ok( bad / looks < 0.004, JSON.stringify( [ ...off, looks ] ) );
+		assert.ok( fixed / looks > 0.15 && fixed / looks < 0.45, `${ ( fixed / looks ).toFixed( 2 ) } only watch` );
+
+	} );
+
+	it( 'the arena\'s crowd gets up for a car on the court, and for one in the air', () => {
+
+		const play = { x: 0.15, y: 58, z: 55, w: 431 }, game = arenaGame( play, dice( 3 ) ), on = ( up = 0, speed = 0 ) => ( { x: 0, z: 0, up, speed } );
+		const after = ( seconds, ride ) => { for ( let t = 0; t < seconds; t += 0.05 ) game.step( 0.05, ride ); return play.x; };
+		const quiet = after( 3, null );
+		assert.ok( quiet < 0.2, `${ quiet } before anybody comes` );
+		assert.ok( after( 1.5, on() ) > 0.8, 'up on its feet for whoever drives in' );
+		const settled = after( 8, on() );
+		assert.ok( settled < 0.6, `${ settled }: sat down again` );
+		assert.ok( after( 1.2, on( 1.6, 14 ) ) > 0.8, 'and up for a jump' );
+		// (Nothing in here may go off its range: it's what the lights are drawn by. The clock runs down and round, the scores up.)
+		const before = play.y + play.z;
+		for ( let i = 0; i < 400; i ++ ) { after( 2, i % 3 ? on( i % 2, i % 40 ) : null ); assert.ok( play.x >= 0 && play.x <= 1 && play.y < 100 && play.z < 100 && play.w > 0 && play.w <= 720 ); }
+		assert.notEqual( play.y + play.z, before );
+
+	} );
+
+	it( 'what stands on the court is where it is in the model, however that is turned', () => {
+
+		assert.deepEqual( courtThings( { landmarks: [] } ), [] );
+		const things = courtThings( { landmarks: [ { id: ARENA, at: [ 100, 200 ], heading: 24.5 } ] } ), h = 24.5 * Math.PI / 180;
+		assert.equal( things.length, COURT.length );
+		COURT.forEach( ( [ kind, x, z, fx, fz ], i ) => {
+
+			const { e, n, heading } = things[ i ], de = e - 100, dn = n - 200;
+			assert.equal( things[ i ].kind, kind );
+			assert.ok( Math.abs( de * Math.sin( h ) + dn * Math.cos( h ) - x ) < 1e-6 && Math.abs( de * Math.cos( h ) - dn * Math.sin( h ) - z ) < 1e-6, kind );
+			// (It looks the way it's said to: the baskets at each other, the seats at the court.)
+			const lx = Math.sin( heading ) * Math.sin( h ) + Math.cos( heading ) * Math.cos( h ), lz = Math.sin( heading ) * Math.cos( h ) - Math.cos( heading ) * Math.sin( h ), l = Math.hypot( fx, fz );
+			assert.ok( Math.abs( lx - fx / l ) < 1e-6 && Math.abs( lz - fz / l ) < 1e-6, `${ kind } looks ${ lx.toFixed( 2 ) },${ lz.toFixed( 2 ) }` );
+			// (Off the ramps and out of the ways in.)
+			assert.ok( insideOf( ARENA, x, 0.5, z ) >= 0 && ! ( Math.abs( x ) > 11 && Math.abs( z ) < 5 ), `${ kind } at ${ x },${ z }` );
+
+		} );
 
 	} );
 
