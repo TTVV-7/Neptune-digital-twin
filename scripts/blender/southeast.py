@@ -121,3 +121,34 @@ def gate(k, spans, y, tile=None, body=None, high=2.6, roof=1.0):
         k.box(tile, (0.45, 0.6, max(0.8, 2 * h - 1.2)), (0, top + high + 1.95 * roof, c))
         for s in (-1, 1):
             k.pipe(gold, [(0, top + high + 2.3 * roof, c + s * max(0.3, h - 0.9)), (0, top + high + 3.3 * roof, c + s * max(0.5, h - 0.2))], 0.18, 5, 0.05)
+
+
+def person(k, m, at, h, face=0.0, left=None, right=None, stride=0.0, skirted=False):
+    """Someone cast in bronze, h tall, standing on `at` looking along `face` (radians from +x toward +z). left, right: where a hand
+    is, in body heights ( forward, up, out ) from the shoulder; stride: how far apart the feet are, fore and aft."""
+    c, s = math.cos(face), math.sin(face)
+    P = lambda f, u, o: (at[0] + (f * c - o * s) * h, at[1] + u * h, at[2] + (f * s + o * c) * h)  # noqa: E731
+    r = lambda q: q * h  # noqa: E731
+    for o, f in ((-0.055, stride / 2), (0.055, -stride / 2)):
+        k.pipe(m, [P(0, 0.52, o), P(f * 0.62 + 0.02, 0.28, o * 1.1), P(f, 0.03, o * 1.15)], [r(0.062), r(0.046), r(0.03)], 8)
+        k.pipe(m, [P(f - 0.03, 0.02, o * 1.15), P(f + 0.09, 0.015, o * 1.3)], [r(0.026), r(0.02)], 6)
+    if skirted:
+        k.turned(m, [(r(0.12), 0.02 * h), (r(0.1), 0.3 * h), (r(0.095), 0.52 * h)], 12, at)
+    k.pipe(m, [P(0, 0.48, 0), P(0, 0.56, 0), P(0.005, 0.68, 0), P(0.01, 0.78, 0), P(0, 0.83, 0)], [r(0.085), r(0.076), r(0.09), r(0.1), r(0.05)], 10)
+    k.pipe(m, [P(0, 0.8, -0.1), P(0, 0.81, 0.1)], r(0.045), 8)
+    k.pipe(m, [P(0, 0.82, 0), P(0.01, 0.88, 0)], r(0.032), 8)
+    k.ball(m, r(0.058), P(0.012, 0.93, 0), (0.95, 1.2, 0.9), 12, 8)
+    for o, hand in ((-0.115, left), (0.115, right)):
+        f, u, w = hand or (0.05, -0.33, 0.04)
+        sg = 1 if o > 0 else -1
+        mid = P(f * 0.5 - 0.02, 0.8 + u * 0.5 - (0.04 if abs(u) < 0.2 else 0), o + sg * (w * 0.5 + 0.03))
+        k.pipe(m, [P(0, 0.805, o), mid, P(f, 0.8 + u, o + sg * w)], [r(0.036), r(0.03), r(0.022)], 7)
+        k.ball(m, r(0.026), P(f * 1.04, 0.8 + u * 1.04, o + sg * w * 1.04), (1, 1, 1), 6, 5)
+
+
+def ringed(k, m, at, r0, r1, y0, y1, n=48, rake=0.0):
+    """A flat ring with sides: r may be ( x, z ) for an oval."""
+    a = r0 if isinstance(r0, tuple) else (r0, r0)
+    b = r1 if isinstance(r1, tuple) else (r1, r1)
+    P = lambda q, i, y: (at[0] + math.cos(TAU * i / n) * q[0], y, at[1] + math.sin(TAU * i / n) * q[1])  # noqa: E731
+    k.grid(m, [[P(b, i, y0) for i in range(n)], [P(b, i, y1) for i in range(n)], [P(a, i, y1 + rake) for i in range(n)], [P(a, i, y0 + rake) for i in range(n)], [P(b, i, y0) for i in range(n)]], True, 25)
