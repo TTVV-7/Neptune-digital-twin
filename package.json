@@ -157,6 +157,7 @@
     "test:city-underground": "node --test scripts/test-city-underground.mjs",
     "test:city-hold-up": "node --test scripts/test-city-hold-up.mjs",
     "test:city-phone-opening": "node --test scripts/test-city-phone-opening.mjs",
+    "test:city-graphics-lost": "node --test scripts/test-city-graphics-lost.mjs",
     "test:city-dress": "node --test scripts/test-city-dress.mjs",
     "test:city-traffic": "node --test scripts/test-city-traffic.mjs",
     "test:ready-spots": "node --test scripts/test-ready-spots.mjs",

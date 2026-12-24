@@ -89,6 +89,7 @@ export function whyFailed( err, online = true ) {
 // A part of the world as City Drive has them (city/regions.js's regionAt: a rebuilt city, or a region of many
 // countries such as 'latin'), never nearer than that.
 const REGION = /^[a-z]{2,16}$/, inRegion = key => typeof key === 'string' && REGION.test( key );
+const PART = /^[a-z][a-z ]{1,23}$/;
 export const CITY_LEFT = [ 'loading', 'menu', 'driving', 'walking', 'idle', 'back' ];
 export const PROBLEMS = [ 'no_ground', 'ride_failed', ...OFF_EARTH.map( world => `${ world }_failed` ), 'map_failed', 'map_session_ended', 'drop_abandoned' ];
 // A touch screen whose shorter side is at least this (CSS px) is a tablet's (deviceOf).
@@ -171,8 +172,14 @@ export const METRICS = {
 	city_problem_on: { key: oneOf( DEVICES.flatMap( device => CITY_PROBLEMS.map( problem => `${ device } ${ problem }` ) ) ), most: 10 },
 	city_problem_in: { key: key => { const [ problem, region, ...more ] = String( key ).split( ' ' ); return CITY_PROBLEMS.includes( problem ) && inRegion( region ) && ! more.length ? key : null; }, most: 10 },
 	city_in: { key: key => inRegion( key ) ? key : null, most: 10 },
+	// Places set off for, by device, whether or not they opened: what its page_killed is out of.
+	city_asked: { key: oneOf( DEVICES ), most: 10 },
 	city_failed_why: { key: oneOf( CITY_WHY ), most: 10 },
 	city_killed_while: { key: oneOf( [ 'opening', 'driving' ] ), most: 2 },
+	// Whether the 3D was lost with the page out of sight (or just back), opening its place, or driving; and the
+	// part of the frame that failed in the script, by the name hold-up.js's guard has for it.
+	city_lost_while: { key: oneOf( [ 'away', 'opening', 'driving' ] ), most: 2 },
+	city_failed_part: { key: key => typeof key === 'string' && PART.test( key ) ? key : null, most: 10 },
 	city_left: { key: oneOf( CITY_LEFT ), most: 20 },
 	// How long the visit had driven there by then, as left_drove (its backs aren't counted).
 	city_left_drove: { key: oneOf( LEFT_DROVE.map( ( [ , name ] ) => name ) ), most: 20 },
