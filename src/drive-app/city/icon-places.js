@@ -416,7 +416,7 @@ export const ICON_PLACES = [
 	{ id: 'ecole-militaire', lat: 48.852576, lon: 2.30337, far: 170, reach: 52, heading: 45, size: [ 102, 28 ], clear: [ - 50, - 13, 50, 118 ], stand: [ 22, - 119, 0, - 8 ], open: 14, flat: true },
 	{ id: 'palacio-real', lat: 40.417834, lon: - 3.714304, far: 260, reach: 150, heading: 4.5, size: [ 268, 166 ], clear: [ - 138, - 83, 138, 83 ], stand: [ - 104, 14, 4, 0 ], flat: true },
 	// (With the Loggia dei Lanzi, the Neptune and the duke on his horse: the square is its own.)
-	{ id: 'palazzo-vecchio', lat: 43.76933, lon: 11.25602, far: 700, reach: 60, heading: 281, size: [ 166, 100 ], clear: [ - 100, - 32, 54, 26 ], flat: [ 4, - 20, 62, 58 ], yard: [ 5, - 20, 50, 46 ], stand: [ 72, 60, 4, 8 ], open: 14 },
+	{ id: 'palazzo-vecchio', lat: 43.76933, lon: 11.25602, far: 700, reach: 60, heading: 281, size: [ 166, 100 ], clear: [ - 100, - 32, 54, 26 ], flat: [ 4, - 20, 62, 58 ], yard: [ 5, - 20, 50, 46 ], stand: [ 62, 46, 4, 6 ], open: 14 },
 	{ id: 'santa-croce', lat: 43.768377, lon: 11.262899, far: 400, reach: 70, heading: 299.7, size: [ 128, 64 ], clear: [ - 60, - 33, 68, 30 ], stand: [ 180, 2, 60, 0 ], open: 14 },
 	{ id: 'santa-maria-novella', lat: 43.774698, lon: 11.249388, far: 400, reach: 60, heading: 182, size: [ 108, 60 ], clear: [ - 50, - 34, 56, 28 ], stand: [ 150, 9, 54, 2 ], open: 14 },
 	{ id: 'ponte-vecchio', lat: 43.768049, lon: 11.253169, far: 160, reach: 30, heading: 27.9, size: [ 96, 28 ], clear: [ - 47, - 13, 47, 13 ], stand: [ 46.3, - 128, 16, - 6 ], open: 14, deck: [ 47, 8.9, 13, 7.8, 7.3 ] },
@@ -470,7 +470,7 @@ export const ICON_PLACES = [
 	{ id: 'palazzo-reale-naples', lat: 40.836154, lon: 14.249390, far: 260, reach: 70, heading: 239, size: [ 232, 138 ], clear: [ - 232, - 70, 1, 70 ], summit: 0.2, flat: [ - 26, - 70, 14, 70 ], stand: [ 60, - 40, 0, 0 ], open: 20 },
 	{ id: 'castel-dell-ovo', lat: 40.827721, lon: 14.248038, far: 420, reach: 60, heading: 329, size: [ 214, 56 ], clear: [ - 108, - 28, 108, 28 ], stand: [ 276, 17, 20, 0 ], open: 20 },
 	// Dresden: the Frauenkirche on the Neumarkt, the opera on its square by the Elbe, the Zwinger's court, the court church.
-	{ id: 'frauenkirche-dresden', lat: 51.051945, lon: 13.741633, far: 180, reach: 26, heading: 283.25, size: [ 51, 44 ], clear: [ - 27, - 24, 25, 24 ], stand: [ 30, - 212, 0, 0 ], open: 20 },
+	{ id: 'frauenkirche-dresden', lat: 51.051945, lon: 13.741633, far: 180, reach: 26, heading: 283.25, size: [ 51, 44 ], clear: [ - 27, - 24, 25, 24 ], stand: [ 127, - 58, 0, 0 ], open: 20 },
 	{ id: 'semperoper', lat: 51.054513, lon: 13.735180, far: 200, reach: 46, heading: 147.25, size: [ 90, 82 ], clear: [ - 46, - 43, 47, 43 ], stand: [ 128, 44, 0, 0 ], open: 24 },
 	{ id: 'zwinger', lat: 51.053022, lon: 13.733853, far: 200, reach: 110, heading: 327, size: [ 224, 166 ], clear: [ - 112, - 80, 112, 86 ], yard: [ - 110, - 76, 110, 82 ], flat: true, stand: [ 14, 39, 1, - 70 ], open: 40 },
 	{ id: 'hofkirche-dresden', lat: 51.053503, lon: 13.737352, far: 200, reach: 46, heading: 61.75, size: [ 95, 56 ], clear: [ - 50, - 30, 48, 30 ], stand: [ 230, - 101, 20, 0 ], open: 20 },
@@ -501,7 +501,7 @@ export const ICON_PLACES = [
 	{ id: 'royal-liver', lat: 53.405832, lon: - 2.995887, far: 300, reach: 50, heading: 239, size: [ 98, 56 ], clear: [ - 49, - 28, 49, 28 ], flat: true, stand: [ 140, - 205, 10, - 20 ], open: 20 },
 	{ id: 'cunard', lat: 53.405185, lon: - 2.995308, far: 170, reach: 46, heading: 241.75, size: [ 93, 57 ], clear: [ - 47, - 29, 47, 29 ], flat: true, stand: [ 112, 38, 20, - 2 ], open: 14 },
 	{ id: 'port-of-liverpool', lat: 53.404391, lon: - 2.994883, far: 240, reach: 40, heading: 243.5, size: [ 65, 80 ], clear: [ - 33, - 40, 33, 40 ], flat: true, stand: [ 120, 20, 10, 0 ], open: 20 },
-	{ id: 'albert-dock', lat: 53.399913, lon: - 2.993852, far: 200, reach: 130, heading: 67.5, size: [ 216, 274 ], clear: [ - 20, - 136, 196, 138 ], yard: [ - 22, - 150, 198, 140 ], summit: 0.1, stand: [ 60, - 140, 40, 60 ], open: 20 },
+	{ id: 'albert-dock', lat: 53.399913, lon: - 2.993852, far: 200, reach: 130, heading: 67.5, size: [ 216, 274 ], clear: [ - 20, - 136, 196, 138 ], bare: [ - 22, - 150, 198, 140 ], summit: 0.1, stand: [ 60, - 140, 40, 60 ], open: 20 },
 	{ id: 'metropolitan-cathedral', lat: 53.404726, lon: - 2.968732, far: 260, reach: 60, heading: 198.25, size: [ 170, 95 ], clear: [ - 108, - 48, 62, 48 ], flat: [ 64, - 18, 128, 22 ], summit: 0.1, stand: [ 196, - 5, 20, 0 ], open: 24 },
 	{ id: 'liverpool-cathedral', lat: 53.397385, lon: - 2.973261, far: 320, reach: 95, heading: 268.25, size: [ 72, 186 ], clear: [ - 37, - 93, 37, 93 ], summit: 0.1, stand: [ 196, 170, 0, 10 ], open: 40 },
 	{ id: 'st-georges-hall', lat: 53.408639, lon: - 2.980171, far: 220, reach: 80, heading: 105.75, size: [ 52, 156 ], clear: [ - 26, - 78, 26, 78 ], flat: true, stand: [ 80, 72, 10, - 20 ], open: 20 },
@@ -555,6 +555,7 @@ export const ICON_PLACES = [
 	{ id: 'monaco-palace', lat: 43.73125, lon: 7.42055, far: 600, reach: 60, heading: 135, size: [ 104, 108 ], clear: [ - 90, - 36, 17, 76 ], flat: [ - 20, - 32, 64, 42 ], yard: [ 18, - 50, 66, 44 ], summit: 0.1, stand: [ 60, 8, 14, 2 ], open: 40 },
 	{ id: 'oceano-monaco', lat: 43.7307, lon: 7.4255, far: 600, reach: 40, heading: 322, size: [ 36, 104 ], clear: [ - 16, - 54, 18, 52 ], flat: [ - 3, - 53, 30, 52 ], summit: 0.1, stand: [ 30, - 40, - 6, 0 ], open: 20 },
 	{ id: 'cathedral-monaco', lat: 43.730345, lon: 7.42267, far: 400, reach: 40, heading: 183.5, size: [ 78, 44 ], clear: [ - 40, - 23, 40, 21 ], flat: [ - 42, - 20, 72, 21 ], stand: [ 80, - 38, 32, 0 ], open: 14 },
+	{ id: 'bruges-our-lady', lat: 51.204658, lon: 3.224482, far: 400, reach: 42, heading: 245.75, size: [ 82, 70 ], clear: [ - 40, - 35, 41, 34 ], stand: [ - 239, 141, 0, 22 ], open: 14 },
 	{ id: 'bruges-belfry', lat: 51.207967, lon: 3.225075, far: 320, reach: 45, heading: 324.75, size: [ 87, 44 ], clear: [ - 43, - 21, 43, 21 ], stand: [ 150, 4, 34, 0 ] },
 	// (The Historium beside the court, and its tower.)
 	{ id: 'bruges-court', lat: 51.208928, lon: 3.225257, far: 200, reach: 40, heading: 256.25, size: [ 42, 72 ], clear: [ - 20, - 20, 21, 21 ], also: [ [ - 13, 23, 20, 49 ] ], stand: [ 66, 14, 18, 18 ] },
