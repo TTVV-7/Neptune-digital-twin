@@ -446,14 +446,20 @@ export const ICON_PLACES = [
 	// Bucharest: the Palace of the Parliament from its square, the Athenaeum behind its garden, the Arch of Triumph on its round.
 	// (The height map has the palace itself for a hill: its ground is brought down.)
 	{ id: 'alexander-nevsky', lat: 42.695802, lon: 23.332931, far: 2200, reach: 50, heading: 281.5, size: [ 72, 54 ], clear: [ - 25, - 28, 47, 28 ], flat: true, summit: 0.1, stand: [ 150, - 1, 0, 0 ], open: 24 },
-	{ id: 'vazov-theatre', lat: 42.694206, lon: 23.326513, far: 1600, reach: 50, heading: 309.4, size: [ 98, 48 ], clear: [ - 50, - 24, 46, 24 ], also: [ [ 68, - 26, 82, - 8 ] ], flat: true, summit: 0.1, stand: [ 130, - 1, 0, 0 ], open: 14 },
+	{ id: 'vazov-theatre', lat: 42.694206, lon: 23.326513, far: 1600, reach: 50, heading: 309.4, size: [ 98, 48 ], clear: [ - 50, - 24, 46, 24 ], also: [ [ 68, - 26, 82, - 8 ] ], flat: true, summit: 0.1, stand: [ 143, - 1, 0, 0 ], open: 14 },
 	// (Strasbourg: the cathedral's one spire over its island of half-timbered houses; the four towers of the Ponts Couverts and the lock of arches behind them.)
 	{ id: 'strasbourg-cathedral', lat: 48.581873, lon: 7.751022, far: 9000, reach: 62, heading: 240.5, size: [ 122, 72 ], clear: [ - 51.5, - 37, 62, 37 ], flat: true, summit: 0.1, stand: [ 205, 2, 40, 4 ], open: 12 },
 	{ id: 'strasbourg-tower', lat: 48.580286, lon: 7.739053, far: 1400, reach: 6, heading: 65.5, size: [ 10, 10 ], clear: [ - 5.5, - 5.5, 5.5, 5.5 ], summit: 0.1, stand: [ - 60, 108, 0, 20 ], open: 14 },
 	{ id: 'ponts-couverts-2', as: 'strasbourg-tower', lat: 48.579818, lon: 7.739376, far: 1400, reach: 6, heading: 65, size: [ 10, 10 ], clear: [ - 5.5, - 5.5, 5.5, 5.5 ], summit: 0.5 },
 	{ id: 'ponts-couverts-3', as: 'strasbourg-tower', lat: 48.579399, lon: 7.739684, far: 1400, reach: 6, heading: 65, size: [ 10, 10 ], clear: [ - 5.5, - 5.5, 5.5, 5.5 ], summit: 0.1 },
 	{ id: 'ponts-couverts-4', as: 'strasbourg-tower', lat: 48.581453, lon: 7.738734, far: 1400, reach: 6, heading: 3, size: [ 10, 10 ], clear: [ - 5.5, - 5.5, 5.5, 5.5 ], summit: 0.1 },
-	{ id: 'barrage-vauban', lat: 48.579611, lon: 7.737987, far: 1600, reach: 62, heading: 44.2, size: [ 16, 122 ], clear: [ - 8, - 61, 8, 61 ], summit: 7.5, stand: [ 117, 20, 0, 0 ], open: 14 },
+	{ id: 'barrage-vauban', lat: 48.579611, lon: 7.737987, far: 1600, reach: 62, heading: 44.2, size: [ 16, 122 ], clear: [ - 8, - 61, 8, 61 ], summit: 7.5, stand: [ 88, 57, 0, - 6 ], open: 14 },
+	// Zagreb: St Mark's under its coats of arms, the National Theatre, the cathedral and the golden Virgin before it, the Art Pavilion.
+	{ id: 'marko-zagreb', lat: 45.816394, lon: 15.973683, far: 2200, reach: 21, heading: 187.25, size: [ 30, 41 ], clear: [ - 15, - 20.5, 15, 20.5 ], flat: [ - 30, - 28, 50, 30 ], summit: 0.1, stand: [ 84, 4, 0, 1 ], open: 10 },
+	{ id: 'hnk-zagreb', lat: 45.809415, lon: 15.970027, far: 2600, reach: 38, heading: 358.25, size: [ 72, 46 ], clear: [ - 36, - 23, 37, 23 ], flat: true, summit: 0.1, stand: [ 104, - 2, 0, 0 ], open: 14 },
+	{ id: 'zagreb-cathedral', lat: 45.814490, lon: 15.979876, far: 9000, reach: 42, heading: 282, size: [ 84, 50 ], clear: [ - 43, - 25.5, 43, 25.5 ], flat: true, summit: 0.1, stand: [ 411, - 84, 30, 0 ], open: 12 },
+	{ id: 'marian-column-zagreb', lat: 45.814623, lon: 15.978860, far: 900, reach: 10, heading: 282, size: [ 20, 20 ], clear: [ - 10, - 10, 10, 10 ], flat: true, summit: 0.1, stand: [ 36, 1, 0, 0 ], open: 10 },
+	{ id: 'art-pavilion-zagreb', lat: 45.807083, lon: 15.978627, far: 2400, reach: 28, heading: 178.25, size: [ 38, 56 ], clear: [ - 21, - 28, 17, 28 ], flat: true, summit: 0.1, stand: [ 104, 0, 0, 0 ], open: 16 },
 	{ id: 'parliament-bucharest', lat: 44.42747, lon: 26.087327, far: 2600, reach: 140, heading: 93.4, size: [ 232, 276 ], clear: [ - 112, - 142, 120, 142 ], flat: [ - 170, - 210, 370, 215, - 12 ], summit: 0.1, stand: [ 402, - 4, 100, 0 ], open: 40 },
 	{ id: 'athenaeum', lat: 44.441301, lon: 26.097284, far: 600, reach: 34, heading: 235.5, size: [ 64, 52 ], clear: [ - 44, - 27, 27, 27 ], flat: [ - 44, - 27, 44, 27 ], summit: 0.1, stand: [ 104, 6, 10, 0 ], open: 16 },
 	{ id: 'arcul-de-triumf', lat: 44.467189, lon: 26.078128, far: 500, reach: 16, heading: 340, size: [ 16, 34 ], clear: [ - 8, - 15, 8, 15 ], flat: 20, summit: 0.1, stand: [ - 78, - 2, 0, 0 ], open: 16 },

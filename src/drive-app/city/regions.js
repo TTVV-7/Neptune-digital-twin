@@ -632,6 +632,10 @@ for ( const [ name, like, own ] of [
 	// Bucharest: the plaster palaces of its Paris years in cream and grey, balconies and tin roofs, and the pale slabs of the boulevards after them.
 	[ 'bucharest', 'east', { square: 1600, even: 60, typical: 17, short: true, low: [ 'wien', 'haussmann', 'wien', 'stucco_apartments', 'wien' ], mid: [ 'slabs', 'wien', 'haussmann', 'slabs', 'stucco_apartments' ], shop: [ 'wien', 'haussmann', 'shopfront' ], stone: [ 'haussmann', 'wien' ],
 		paint: { ...REGIONS.east.paint, wien: [ '#e9dfc8', '#dccfb2', '#e3d3ae', '#d6cdbc', '#e8d6b8', '#d9c4a8', '#efe6d3' ], haussmann: [ '#e0d6c2', '#d8ccb4', '#e6dcc6', '#d3c8b6' ], stucco_apartments: [ '#e2d8c4', '#d9cbb0', '#d2ccc0', '#e6d2b0' ], slabs: [ '#d9d2c4', '#cfc8ba', '#dcd0b8', '#d2cec4' ] } } ],
+	// Zagreb: the lower town's plaster fronts of Austria's last years in butter yellow, cream, rose and pale green, low houses with tall tile roofs on the two hills.
+	[ 'zagreb', 'central', { even: 60, typical: 16, houses: 9, low: [ 'wien', 'shuttered', 'wien', 'stucco_apartments', 'wien' ], mid: [ 'wien', 'stucco_apartments', 'wien', 'slabs', 'glass_banded' ], shop: [ 'wien', 'shopfront', 'wien' ], stone: [ 'wien', 'haussmann' ],
+		roof: { house: [ 10, 'gabled', 1, [ '#a4553c', '#95492f', '#b0644a', '#8a4631' ] ], low: [ 10, 'skirt', 1, [ '#a4553c', '#95492f', '#b0644a', '#8a4631', '#9c5a44' ] ], mid: [ 7, 'skirt', 0.9, [ '#95492f', '#a4553c', '#8a4631', ...SLATE ] ] },
+		paint: { ...REGIONS.central.paint, wien: [ '#ecd29a', '#e6c47e', '#efe3c6', '#e3c0a4', '#d5d9bf', '#e9d9b4', '#d9b48a', '#f0ead8', '#d8c4b4' ], shuttered: [ '#eeddb0', '#e6cfa0', '#f0e8d4', '#e3c8ac' ], stucco_apartments: [ '#e6d6b0', '#dcc8a0', '#e8dcc4', '#d9d0c0' ] } } ],
 	// Naples: tall tenements in Pompeii's red, ochre and faded pink, a balcony and shutters to every window, washing over dark lava streets.
 	[ 'naples', 'italy', { typical: 21, short: true, mid: [ 'roma_grand', 'roma', 'roma_grand', 'tower_white', 'roma_grand', 'stucco_apartments' ], low: [ 'roma', 'roma_grand', 'roma', 'roma', 'roma_grand' ], paint: { ...REGIONS.italy.paint, roma: [ '#c9694f', '#e0b26a', '#d98f6c', '#e9cf9a', '#b8553f', '#e6c9a0', '#dba58a', '#d9b98c', '#c98a58', '#ead9b8' ], roma_grand: [ '#d9785a', '#e6c07a', '#e3cba0', '#c4604a', '#dfae84', '#ead9bd', '#cf9a72', '#e2bfa8' ], stucco_apartments: [ '#e6c79a', '#d99a78', '#ead6b0', '#dcb48c' ], tower_white: [ '#efe3cc', '#e6cfae', '#ecdcc4', '#dcc0a4' ] } } ],
 	// Dresden: the Neumarkt's pastel baroque houses put up again, pale sandstone, and the plain slabs of the years between.
@@ -726,6 +730,7 @@ const CITIES = [
 	[ 'bologna', [ [ 44.494, 11.344, 5.5 ] ] ],
 	[ 'bucharest', [ [ 44.440, 26.095, 10 ] ] ],
 	[ 'sofia', [ [ 42.697, 23.325, 8 ] ] ],
+	[ 'zagreb', [ [ 45.810, 15.975, 9 ] ] ],
 	[ 'turin', [ [ 45.070, 7.690, 9 ] ] ],
 	[ 'siena', [ [ 43.3185, 11.331, 4 ] ] ],
 	[ 'salzburg', [ [ 47.8, 13.045, 6 ] ] ],
@@ -981,7 +986,7 @@ export function pullIn( ring, by ) {
 }
 
 // Europe's own, whose cars and roofs aren't America's (models.js, traffic.js, rooftops.js).
-const EUROPE = /^(paris|france|london|britain|northsea|central|alps|nordic|east|med|rome|aegean|iberia|italy|milan|turkey|riviera|amsterdam|prague|budapest|vienna|berlin|florence|venice|cologne|munich|hamburg|brussels|copenhagen|stockholm|edinburgh|dublin|krakow|warsaw|porto|seville|pisa|verona|bologna|naples|dresden|tallinn|riga|strasbourg|siena|turin|bucharest|sofia|granada|frankfurt|helsinki|oslo|reykjavik|valencia|oxford|liverpool|salzburg|lucerne|flanders|dalmatia|cyclades|moscow|petersburg)$/;
+const EUROPE = /^(paris|france|london|britain|northsea|central|alps|nordic|east|med|rome|aegean|iberia|italy|milan|turkey|riviera|amsterdam|prague|budapest|vienna|berlin|florence|venice|cologne|munich|hamburg|brussels|copenhagen|stockholm|edinburgh|dublin|krakow|warsaw|porto|seville|pisa|verona|bologna|naples|dresden|tallinn|riga|strasbourg|siena|turin|bucharest|sofia|zagreb|granada|frankfurt|helsinki|oslo|reykjavik|valencia|oxford|liverpool|salzburg|lucerne|flanders|dalmatia|cyclades|moscow|petersburg)$/;
 // Where nobody drives: no traffic, nothing parked, no meters or bollards.
 export const carless = region => !! REGIONS[ region ]?.carless;
 /** One of India's: the country's own look, or one of its cities'. */
