@@ -179,7 +179,7 @@ export const CHARACTER = {
 	valletta: { lamp: 'lamp_paris', laid: [ [ 'flag', 45, 35.8965, 14.5095, 35.8990, 14.5132, 35.9010, 14.5162 ], [ 'flag', 60, 35.8986, 14.5136, 35.8985, 14.5141 ] ] },	// Republic Street and the palace square
 	avignon: { lamp: 'lamp_paris', laid: [ [ 'setts', 330, 43.9520, 4.8070, 43.9490, 4.8055 ], [ 'flag', 90, 43.9507, 4.8064, 43.9515, 4.8064 ] ] },	// the Popes' square and the lanes round it
 	colmar: { lamp: 'lamp_paris', laid: [ [ 'setts', 330, 48.0785, 7.3570, 48.0765, 7.3580, 48.0745, 7.3592 ] ] },	// the old town
-	lyon: { lamp: 'lamp_paris', laid: [ [ 'setts', 130, 45.7655, 4.8278, 45.7630, 4.8275, 45.7600, 4.8262 ], [ 'flag', 110, 45.7673, 4.8330, 45.7674, 4.8343 ] ] },	// Old Lyon's lanes below the hill; the Place des Terreaux
+	lyon: { lamp: 'lamp_paris', laid: [ [ 'setts', 130, 45.7655, 4.8278, 45.7630, 4.8275, 45.7600, 4.8262 ], [ 'flag', 110, 45.7673, 4.8330, 45.7674, 4.8343 ], [ 'gravel', 43, 45.75749, 4.83082, 45.7570, 4.83298 ], [ 'gravel', 43, 45.75824, 4.83117, 45.75775, 4.83333 ] ] },	// the Place Bellecour's red gravel; old Lyon's lanes below the hill; the Place des Terreaux
 	marseille: { lamp: 'lamp_paris', laid: [ [ 'flag', 120, 43.2953, 5.3743, 43.2966, 5.3700 ], [ 'flag', 150, 43.2985, 5.3690, 43.2978, 5.3672 ] ] },	// the Old Port's quays; the Panier's lanes
 	hallstatt: { lamp: 'lamp_paris', laid: [ [ 'setts', 110, 47.5634, 13.6493, 47.5623, 13.6494, 47.5613, 13.6489 ] ] },	// the lane along the lake, and the market
 	rothenburg: { lamp: 'lamp_paris', laid: [ [ 'setts', 420, 49.3795, 10.1790, 49.3770, 10.1790, 49.3735, 10.1800 ] ] },	// the whole old town

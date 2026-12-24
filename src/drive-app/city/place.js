@@ -1888,6 +1888,7 @@ export async function buildPlace( { lat, lon, half: asked, name = 'Somewhere', d
 	const moved = new Float32Array( heights.length );
 	for ( let i = 0; i < heights.length; i ++ ) moved[ i ] = before[ i ] - heights[ i ];
 	if ( part_?.bank ) embank( part_.bank );
+	if ( part_?.beach ) layBeaches( part_.beach );
 	for ( const icon of icons ) if ( icon.flat ) level( icon );
 	for ( const icon of icons ) if ( icon.lift ) lift( icon );
 	for ( const icon of icons ) if ( icon.sink ) lift( icon, icon.sink, true );
@@ -1928,20 +1929,7 @@ export async function buildPlace( { lat, lon, half: asked, name = 'Somewhere', d
 
 		// (A city at sea level is flat: its streets are all as high as its walls.)
 		if ( part_.canals ) { for ( let i = 0; i < heights.length; i ++ ) if ( kinds[ i ] !== SEA ) heights[ i ] = bank; return; }
-		const n = heights.length, far = new Float32Array( n ).fill( 1e5 ), a = spacing, b = spacing * 1.414;
-		for ( let i = 0; i < n; i ++ ) if ( kinds[ i ] === SEA ) far[ i ] = 0;
-		const from = ( i, j, d ) => { if ( far[ j ] + d < far[ i ] ) far[ i ] = far[ j ] + d; };
-		for ( const way of [ 1, - 1 ] ) for ( let q = 0; q < n; q ++ ) {
-
-			const i = way > 0 ? q : n - 1 - q, r = ( i / columns ) | 0, c = i - r * columns, up = r - way, back = c - way;
-			if ( back >= 0 && back < columns ) from( i, i - way, a );
-			if ( up < 0 || up >= rows ) continue;
-			from( i, i - way * columns, a );
-			if ( c > 0 ) from( i, up * columns + c - 1, b );
-			if ( c < columns - 1 ) from( i, up * columns + c + 1, b );
-
-		}
-
+		const n = heights.length, far = awayFrom( i => kinds[ i ] === SEA );
 		const ease = ( lo, hi, v ) => { const t = Math.max( 0, Math.min( 1, ( v - lo ) / ( hi - lo ) ) ); return t * t * ( 3 - 2 * t ); };
 		for ( let i = 0; i < n; i ++ ) {
 
@@ -1955,6 +1943,35 @@ export async function buildPlace( { lat, lon, half: asked, name = 'Somewhere', d
 			if ( part_.strand && kinds[ i ] === SAND ) heights[ i ] = Math.min( heights[ i ], 1.4 + 0.33 * Math.max( 0, far[ i ] - spacing ) );
 
 		}
+
+	}
+
+	// How far (m) each spot of the ground is from the nearest one that is so.
+	function awayFrom( is ) {
+
+		const n = heights.length, far = new Float32Array( n ).fill( 1e5 ), a = spacing, b = spacing * 1.414;
+		for ( let i = 0; i < n; i ++ ) if ( is( i ) ) far[ i ] = 0;
+		const from = ( i, j, d ) => { if ( far[ j ] + d < far[ i ] ) far[ i ] = far[ j ] + d; };
+		for ( const way of [ 1, - 1 ] ) for ( let q = 0; q < n; q ++ ) {
+
+			const i = way > 0 ? q : n - 1 - q, r = ( i / columns ) | 0, c = i - r * columns, up = r - way, back = c - way;
+			if ( back >= 0 && back < columns ) from( i, i - way, a );
+			if ( up < 0 || up >= rows ) continue;
+			from( i, i - way * columns, a );
+			if ( c > 0 ) from( i, up * columns + c - 1, b );
+			if ( c < columns - 1 ) from( i, up * columns + c + 1, b );
+
+		}
+		return far;
+
+	}
+
+	// Beaches under a steep town (regions.js's `beach`: how steep they are): the height map, with a spot every 30 m, has the hill run down
+	// over them into the sea. They lie low along it, and the first houses behind stand little higher.
+	function layBeaches( steep ) {
+
+		const sea = awayFrom( i => kinds[ i ] === SEA ), sand = awayFrom( i => kinds[ i ] === SAND && sea[ i ] < 120 );
+		for ( let i = 0; i < heights.length; i ++ ) if ( kinds[ i ] !== SEA ) heights[ i ] = Math.min( heights[ i ], ! sand[ i ] ? 1 + steep * sea[ i ] : 3.5 + 0.22 * Math.min( sand[ i ], 35 ) + 0.75 * Math.max( 0, sand[ i ] - 35 ) );
 
 	}
 

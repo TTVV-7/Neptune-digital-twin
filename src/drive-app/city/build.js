@@ -622,7 +622,7 @@ function buildGround( ground, city = null, look = null, close = null ) {
 	}
 
 	const index = [];
-	const shore = shoreline( ground, columns * rows, i => ( { r: colour[ i * 3 ], g: colour[ i * 3 + 1 ], b: colour[ i * 3 + 2 ] } ) );
+	const shore = shoreline( ground, columns * rows, i => ( { r: colour[ i * 3 ], g: colour[ i * 3 + 1 ], b: colour[ i * 3 + 2 ] } ), look?.ground?.sand );
 	for ( let r = 0; r < rows - 1; r ++ ) for ( let c = 0; c < columns - 1; c ++ ) {
 
 		const a = r * columns + c, b = a + 1, d = a + columns, e = d + 1;
