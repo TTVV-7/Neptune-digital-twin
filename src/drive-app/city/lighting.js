@@ -26,6 +26,8 @@ const ACROSS = TOUCH ? 256 : 384, SIDE = TOUCH ? 256 : 512;
 const HEAD = 8.25, ARM = 2.2;
 // A lamp's light reaches this far (m); a shopfront's spills this far over the sidewalk.
 const POOL = 19, SPILL = 8;
+// An airport's floodlight (airport.js, `flood`), over the planes at the gates: further, and whiter.
+const FLOOD = 52;
 // The heights the map's fourth channel can say, either side of the camera's ground (m).
 const RISE = 64;
 
@@ -215,11 +217,11 @@ export function cityLights( { lamps = [], shops = [], at } ) {
 	const list = lamps.map( ( lamp, i ) => {
 
 		// (One with a height of its own, on a bridge, or a head's own, `top`: its head's place already.)
-		const [ e, n ] = lamp.y === undefined && lamp.top === undefined ? head( lamp ) : [ lamp.e, lamp.n ], y = lamp.y ?? at( lamp.e, lamp.n ), tint = lamp.top === undefined ? lampTint( e, n ) : [ 1, 0.74, 0.42 ];
+		const [ e, n ] = lamp.y === undefined && lamp.top === undefined ? head( lamp ) : [ lamp.e, lamp.n ], y = lamp.y ?? at( lamp.e, lamp.n ), tint = lamp.flood ? [ 1, 0.93, 0.8 ] : lamp.top === undefined ? lampTint( e, n ) : [ 1, 0.74, 0.42 ];
 		heads.geometry.attributes.position.setXYZ( i, - e, lamp.top ?? y + HEAD, n );
 		heads.geometry.attributes.tint.setXYZ( i, ...tint );
 		heads.geometry.attributes.shine.setX( i, 1 );
-		return { e: e + dx, n: n + dy, y, tint, reach: POOL, strength: lamp.top === undefined ? 1 : 0.6, lamp, i, heads, out: false };
+		return { e: e + dx, n: n + dy, y, tint, reach: lamp.flood ? FLOOD : POOL, strength: lamp.flood || lamp.top === undefined ? 1 : 0.6, lamp, i, heads, out: false };
 
 	} );
 	for ( const [ e, n, wide ] of shops ) list.push( { e: e + dx, n: n + dy, y: at( e, n ), tint: [ 1, 0.84, 0.6 ], reach: SPILL + Math.min( 5, wide / 2 ), strength: 0.55 } );
@@ -257,7 +259,7 @@ export function cityLights( { lamps = [], shops = [], at } ) {
 		const cx = Math.round( x * metre ) / metre, cz = Math.round( z * metre ) / metre;
 		sum.fill( 0 ); high.fill( 0 ); weight.fill( 0 );
 		near = [];
-		const half = ACROSS / 2 + POOL;
+		const half = ACROSS / 2 + FLOOD;
 		for ( let gx = Math.floor( ( - cx - half ) / CELL ); gx <= Math.floor( ( - cx + half ) / CELL ); gx ++ ) for ( let gy = Math.floor( ( cz - half ) / CELL ); gy <= Math.floor( ( cz + half ) / CELL ); gy ++ ) near.push( ...grid.get( `${ gx },${ gy }` ) ?? [] );
 		for ( const light of near ) {
 
@@ -265,7 +267,7 @@ export function cityLights( { lamps = [], shops = [], at } ) {
 			const px = ( - light.e - cx + ACROSS / 2 ) * metre - 0.5, py = ( light.n - cz + ACROSS / 2 ) * metre - 0.5, r = light.reach * metre;
 			const x0 = Math.max( 0, Math.ceil( px - r ) ), x1 = Math.min( SIDE - 1, Math.floor( px + r ) ), y0 = Math.max( 0, Math.ceil( py - r ) ), y1 = Math.min( SIDE - 1, Math.floor( py + r ) );
 			// (As a lamp overhead lights the ground: by its height over the slant, cubed; to nothing at its reach.)
-			const h2 = light.lamp ? 42 : 9;
+			const h2 = light.lamp?.flood ? 900 : light.lamp ? 42 : 9;
 			for ( let yy = y0; yy <= y1; yy ++ ) for ( let xx = x0; xx <= x1; xx ++ ) {
 
 				const d2 = ( ( xx - px ) ** 2 + ( yy - py ) ** 2 ) / ( metre * metre ), edge = 1 - d2 / ( light.reach * light.reach );

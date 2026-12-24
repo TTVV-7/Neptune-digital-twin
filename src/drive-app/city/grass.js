@@ -136,6 +136,18 @@ function growthMap( city, { look = null, lots = [], paving = [], town = null } )
 		g.stroke();
 
 	}
+	// (An airport's pavement, and only stubble on what's mown round it.)
+	if ( city.airport ) {
+
+		const { runways, strips, aprons } = city.airport, spot = ( [ x, y ] ) => [ ( x - west ) / per, ( north - y ) / per ];
+		g.lineCap = 'butt';
+		for ( const { a, b, width } of runways ) { g.lineWidth = ( width + 2 ) / per; g.beginPath(); g.moveTo( ...spot( a ) ); g.lineTo( ...spot( b ) ); g.stroke(); }
+		g.lineCap = 'round';
+		for ( const [ line, width ] of strips ) { g.lineWidth = ( width + 1.5 ) / per; g.beginPath(); for ( let i = 0; i < line.length; i += 2 ) g.lineTo( ...spot( [ line[ i ] / 10, line[ i + 1 ] / 10 ] ) ); g.stroke(); }
+		g.lineWidth = 1.5 / per;
+		for ( const [ points ] of aprons ) ring( points );
+
+	}
 	g.globalCompositeOperation = 'source-over';
 	const texture = new CanvasTexture( canvas );
 	texture.flipY = false;
