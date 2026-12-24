@@ -1,5 +1,6 @@
 import { planted } from './city-plants.js';
 import { regionAt } from './regions.js';
+import { AMERICAN_LOOKS } from './looks-america.js';
 import { wonderAt, wonderLook } from './wonders.js';
 
 // How a city's region looks: what the generator plants and paints where the map doesn't say. One
@@ -79,6 +80,9 @@ function regionLook( lat, lon, raised, dry ) {
 		each: { park: 700, forest: 320 }, forests: [], gap: 30, under: 0.15,
 		ground: { yard: 0xb4a780, green: 0x93a065, dry: 1 },
 	};
+	// Washington, Boston, Seattle and New Orleans have their own (looks-america.js).
+	const american = AMERICAN_LOOKS[ regionAt( lat, lon ) ];
+	if ( american ) return american;
 	const rainCoast = lat > 42 && lat < 61 && lon > - 140 && lon < - 115;
 	if ( rainCoast ) return { ...LOOKS[ 'pacific-northwest' ], name: 'Rain coast', forests: [] };
 	// (The tree line comes lower the further from the equator.)

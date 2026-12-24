@@ -56,7 +56,7 @@ const SEA_BED = - 3;
 const PAINT = [ [ /golden gate/i, 0xc0362c ], [ /lions gate/i, 0x4f7f62 ], [ /tsing ma|akashi|storeb|humber|great belt/i, 0xc8c9c4 ], [ /25 de abril|ponte 25/i, 0xb2362a ], [ /bay bridge|verrazz|george washington|brooklyn|manhattan/i, 0x8f9a9e ] ];
 // How high (m) the best-known bridges' roadways are over the water at their highest (from the clearance they
 // keep for ships); any other's is worked out from its length (decks.js).
-const RISES = [ [ /golden gate/i, 67 ], [ /lions gate/i, 61 ], [ /ironworkers/i, 48 ], [ /granville (street )?bridge/i, 29 ], [ /burrard (street )?bridge/i, 29 ], [ /verrazz/i, 69 ], [ /george washington bridge/i, 65 ], [ /sydney harbour bridge/i, 52 ], [ /brooklyn bridge/i, 41 ], [ /manhattan bridge/i, 41 ], [ /tower bridge/i, 9 ] ];
+const RISES = [ [ /golden gate/i, 67 ], [ /lions gate/i, 61 ], [ /ironworkers/i, 48 ], [ /granville (street )?bridge/i, 29 ], [ /burrard (street )?bridge/i, 29 ], [ /verrazz/i, 69 ], [ /george washington bridge/i, 65 ], [ /sydney harbour bridge/i, 52 ], [ /brooklyn bridge/i, 41 ], [ /manhattan bridge/i, 41 ], [ /tower bridge/i, 9 ], [ /zakim/i, 13 ], [ /crescent city connection/i, 46 ] ];
 export const riseOf = name => RISES.find( ( [ test ] ) => test.test( name ) )?.[ 1 ] ?? 0;
 // Hung bridges whose towers' places, height over the water and model we know.
 const TOWERS = [ { test: /lions gate/i, at: [ [ 49.313249, - 123.140577 ], [ 49.316898, - 123.137222 ] ], top: 111, model: 'lions_gate_tower' },
@@ -3020,15 +3020,15 @@ export async function buildPlace( { lat, lon, half: asked, name = 'Somewhere', d
 // slope as it was); `low` is how far up them from the lowest, under a half where towers fill most of the ground. At the square's edge it's as it came, as the next square has it. ( wet: spot => whether it's water. )
 export function evened( heights, { columns, rows, reach, low = 0.5, passes = 3, wet = () => false } ) {
 
-	const out = heights.slice(), list = new Float32Array( ( reach + 1 ) ** 2 ), mix = reach + 3;
+	const out = heights.slice(), list = new Float32Array( ( reach + 1 ) ** 2 ), mix = reach + 3, step = reach > 20 ? 4 : 2;
 	for ( let r = 1; r < rows - 1; r ++ ) for ( let c = 1; c < columns - 1; c ++ ) {
 
 		const i = r * columns + c;
 		if ( wet( i ) ) continue;
-		// (Every other one's enough. As far one way as the other, so that a slope's middle is its middle.)
-		const far = Math.min( reach, r, c, rows - 1 - r, columns - 1 - c );
+		// (Every other one's enough, or one in four of a wide reach. As far one way as the other, so that a slope's middle is its middle.)
+		const near = Math.min( reach, r, c, rows - 1 - r, columns - 1 - c ), far = near - ( near * 2 ) % step;
 		let n = 0;
-		for ( let y = - far; y <= far; y += 2 ) for ( let x = - far; x <= far; x += 2 ) { const k = i + y * columns + x; if ( ! wet( k ) ) list[ n ++ ] = heights[ k ]; }
+		for ( let y = - far; y <= far; y += step ) for ( let x = - far; x <= far; x += step ) { const k = i + y * columns + x; if ( ! wet( k ) ) list[ n ++ ] = heights[ k ]; }
 		if ( ! n ) continue;
 		const sorted = list.subarray( 0, n ).sort(), middle = ( sorted[ Math.floor( ( n - 1 ) * low ) ] + sorted[ Math.ceil( ( n - 1 ) * low ) ] ) / 2;
 		out[ i ] += ( middle - out[ i ] ) * Math.min( 1, Math.min( r, c, rows - 1 - r, columns - 1 - c ) / mix );
