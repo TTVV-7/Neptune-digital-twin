@@ -2,7 +2,7 @@
 
 Inside the City of Surrey, BC, the editor opens on our own 3D map, as it does in Vancouver: ground, buildings, trees, streets, and what's buried, with none of the month's 3D map views used. It shares Vancouver's code and its kind of files (`src/vancouver/`, `scripts/vancouver/`, [vancouver.md](vancouver.md)); a table of cities in `src/vancouver/frame.js` and `scripts/vancouver/frame.py` says where each is and what covers it.
 
-White Rock isn't in Surrey's data, so a site there opens on Google's map. Its ground, buildings and streets are drawn, from the lidar and OpenStreetMap, to look at from Surrey.
+White Rock isn't in Surrey's data, so a site there has only the city model ([city-map.md](city-map.md)) and Google's map. Its ground, buildings and streets are drawn, from the lidar and OpenStreetMap, to look at from Surrey.
 
 ## Where it's from
 

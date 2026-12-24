@@ -269,6 +269,7 @@ export function setUpSeeBelow( { tiles = null, getGround, models, controls, laye
 		if ( value === on ) return;
 		on = value;
 		models.seeBelow = on;
+		tiles?.setBelow?.( on );
 		applyGround();
 		outlines.visible = on && lines;
 		dirty = true;
