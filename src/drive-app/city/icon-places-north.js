@@ -3,10 +3,10 @@
 export const NORTHERN_PLACES = [
 	// Montreal (models: scripts/blender/montreal.py).
 	{ id: 'notre-dame-montreal', lat: 45.504412, lon: - 73.555991, reach: 57, heading: 296.25, size: [ 110, 47 ], clear: [ - 55, - 24, 55, 24 ], open: 16, stand: [ 161, 29 ] },
-	{ id: 'city-hall-montreal', lat: 45.50882, lon: - 73.554136, reach: 37, heading: 120.5, size: [ 47.5, 70 ], clear: [ - 24, - 35, 24, 35 ], open: 16, stand: [ 180, 39 ] },
+	{ id: 'city-hall-montreal', lat: 45.50882, lon: - 73.554136, reach: 37, heading: 120.5, size: [ 47.5, 70 ], clear: [ - 24, - 35, 24, 35 ], open: 16, stand: [ 165, 36 ] },
 	{ id: 'bonsecours-market', lat: 45.508943, lon: - 73.551516, reach: 84, heading: 288.25, size: [ 25, 164 ], clear: [ - 13, - 82, 13, 82 ], open: 16, stand: [ - 112, 131 ] },
 	{ id: 'bon-secours-chapel', lat: 45.509835, lon: - 73.551061, reach: 22, heading: 285.75, size: [ 39, 30 ], clear: [ - 20, - 15, 20, 15 ], open: 16, stand: [ 106, - 2 ] },
-	{ id: 'olympic-stadium-montreal', lat: 45.557764, lon: - 73.551638, reach: 152, heading: 167.5, size: [ 300, 261 ], clear: [ - 150, - 131, 150, 131 ], open: 16, stand: [ 235, - 329 ] },
+	{ id: 'olympic-stadium-montreal', lat: 45.557764, lon: - 73.551638, reach: 152, heading: 167.5, size: [ 300, 261 ], clear: [ - 150, - 131, 150, 131 ], open: 16, stand: [ - 293, 301 ] },
 	{ id: 'biosphere-montreal', lat: 45.514092, lon: - 73.531428, reach: 40, heading: 0, size: [ 75, 75 ], clear: [ - 38, - 38, 38, 38 ], open: 16, stand: [ - 85, - 201 ] },
 	{ id: 'saint-josephs-oratory', lat: 45.49205, lon: - 73.61688, reach: 83, heading: 125.75, size: [ 161, 72 ], clear: [ - 81, - 36, 81, 36 ], open: 16, stand: [ 193, 91 ] },
 	{ id: 'sun-life-building', lat: 45.500202, lon: - 73.570198, reach: 66, heading: 123.25, size: [ 128, 66 ], clear: [ - 64, - 33, 64, 33 ], open: 16, stand: [ 256, 158 ] },
@@ -17,14 +17,14 @@ export const NORTHERN_PLACES = [
 	{ id: 'bank-of-montreal', lat: 45.504877, lon: - 73.558049, reach: 22, heading: 118.5, size: [ 40, 40 ], clear: [ - 20, - 20, 20, 20 ], open: 16, stand: [ 81, 2 ] },
 	{ id: 'christ-church-montreal', lat: 45.503716, lon: - 73.570123, reach: 32, heading: 123.75, size: [ 60, 36 ], clear: [ - 30, - 18, 30, 18 ], open: 16, stand: [ 129, - 96 ] },
 	{ id: 'mary-queen-of-the-world', lat: 45.499258, lon: - 73.568379, reach: 62, heading: 34.25, size: [ 69, 119 ], clear: [ - 35, - 60, 35, 60 ], open: 16, stand: [ 49, 169 ] },
-	{ id: 'place-ville-marie', lat: 45.501581, lon: - 73.568624, reach: 42, heading: 305.25, size: [ 80, 80 ], clear: [ - 40, - 40, 40, 40 ], open: 16, stand: [ 356, 101 ] },
+	{ id: 'place-ville-marie', lat: 45.501581, lon: - 73.568624, reach: 42, heading: 305.25, size: [ 80, 80 ], clear: [ - 40, - 40, 40, 40 ], open: 16, stand: [ - 28, 447 ] },
 	{ id: 'habitat-67', lat: 45.499896, lon: - 73.543637, reach: 132, heading: 4, size: [ 80, 260 ], clear: [ - 40, - 130, 40, 130 ], open: 16, stand: [ - 183, - 87 ] },
 	{ id: 'royal-bank-montreal', lat: 45.502263, lon: - 73.559118, reach: 32, heading: 296, size: [ 46, 60 ], clear: [ - 23, - 30, 23, 30 ], open: 16, stand: [ - 46, 412 ] },
 	{ id: 'atwater-market', lat: 45.479472, lon: - 73.576806, reach: 57, heading: 137.75, size: [ 24, 110 ], clear: [ - 12, - 55, 12, 55 ], open: 16, stand: [ 39, - 207 ] },
 	{ id: 'mount-royal-cross', lat: 45.50878, lon: - 73.58753, reach: 9, heading: 120, size: [ 6, 14 ], clear: [ - 3, - 7, 3, 7 ], open: 16, stand: [ - 91, 1 ] },
 	// Philadelphia (models: scripts/blender/philadelphia.py).
 	{ id: 'city-hall-philadelphia', lat: 39.952412, lon: - 75.163594, reach: 73, heading: 8.75, size: [ 142, 135 ], clear: [ - 71, - 68, 71, 68 ], open: 16, stand: [ 413, 11 ] },
-	{ id: 'independence-hall', lat: 39.948866, lon: - 75.150033, reach: 57, heading: 189.25, size: [ 40, 110 ], clear: [ - 20, - 55, 20, 55 ], open: 16, stand: [ - 150, 0 ] },
+	{ id: 'independence-hall', lat: 39.948866, lon: - 75.150033, reach: 57, heading: 189.25, size: [ 40, 110 ], clear: [ - 20, - 55, 20, 55 ], open: 16, stand: [ - 112, 0 ] },
 	{ id: 'art-museum-philadelphia', lat: 39.965657, lon: - 75.181037, reach: 89, heading: 133.25, size: [ 135, 174 ], clear: [ - 68, - 87, 68, 87 ], open: 16, stand: [ 190, 0 ] },
 	{ id: 'thirtieth-street-station', lat: 39.955963, lon: - 75.182262, reach: 107, heading: 99.25, size: [ 209, 195 ], clear: [ - 105, - 98, 105, 98 ], open: 16, stand: [ - 168, - 17 ] },
 	{ id: 'eastern-state-penitentiary', lat: 39.968348, lon: - 75.172632, reach: 107, heading: 181.25, size: [ 200, 210 ], clear: [ - 100, - 105, 100, 105 ], open: 16, stand: [ 76, 180 ] },
@@ -39,9 +39,9 @@ export const NORTHERN_PLACES = [
 	{ id: 'carpenters-hall', lat: 39.948141, lon: - 75.147214, reach: 10, heading: 10.75, size: [ 16, 16 ], clear: [ - 8, - 8, 8, 8 ], open: 16, stand: [ - 30, 105 ] },
 	{ id: 'reading-terminal-headhouse', lat: 39.952144, lon: - 75.159257, reach: 45, heading: 188, size: [ 36, 83 ], clear: [ - 18, - 42, 18, 42 ], open: 16, stand: [ 34, 98 ] },
 	{ id: 'cathedral-peter-and-paul', lat: 39.957404, lon: - 75.168537, reach: 40, heading: 278.75, size: [ 76, 42 ], clear: [ - 38, - 21, 38, 21 ], open: 16, stand: [ 156, 83 ] },
-	{ id: 'academy-of-fine-arts', lat: 39.955237, lon: - 75.163667, reach: 41, heading: 98.5, size: [ 78, 30 ], clear: [ - 39, - 15, 39, 15 ], open: 16, stand: [ 60, - 50, 15, 0 ] },
-	{ id: 'psfs-building', lat: 39.951414, lon: - 75.160326, reach: 49, heading: 8, size: [ 93, 41 ], clear: [ - 47, - 21, 47, 21 ], open: 16, stand: [ 284, 35 ] },
-	{ id: 'fairmount-water-works', lat: 39.965865, lon: - 75.183478, reach: 57, heading: 189, size: [ 40, 110 ], clear: [ - 20, - 55, 20, 55 ], open: 16, stand: [ 64, - 2 ] },
+	{ id: 'academy-of-fine-arts', lat: 39.955237, lon: - 75.163667, reach: 41, heading: 98.5, size: [ 78, 30 ], clear: [ - 39, - 15, 39, 15 ], open: 16, stand: [ 52, - 54, 20, 0 ] },
+	{ id: 'psfs-building', lat: 39.951414, lon: - 75.160326, reach: 49, heading: 8, size: [ 93, 41 ], clear: [ - 47, - 21, 47, 21 ], open: 16, stand: [ 262, 32 ] },
+	{ id: 'fairmount-water-works', lat: 39.965865, lon: - 75.183478, reach: 57, heading: 189, size: [ 40, 110 ], clear: [ - 20, - 55, 20, 55 ], open: 16, stand: [ 60, 22 ] },
 	{ id: 'boathouse-row', lat: 39.969382, lon: - 75.186894, reach: 102, heading: 190.75, size: [ 30, 200 ], clear: [ - 15, - 100, 15, 100 ], open: 16, stand: [ - 32, 120 ] },
 	// Honolulu (models: scripts/blender/honolulu.py).
 	{ id: 'iolani-palace', lat: 21.306816, lon: - 157.858765, reach: 24, heading: 229.25, size: [ 32, 43 ], clear: [ - 16, - 22, 16, 22 ], open: 16, stand: [ 110, - 1 ] },
@@ -78,7 +78,7 @@ export const NORTHERN_PLACES = [
 	{ id: 'el-cortez', lat: 32.721473, lon: - 117.159005, reach: 47, heading: 180, size: [ 90, 32 ], clear: [ - 45, - 16, 45, 16 ], open: 16, stand: [ 140, 47 ] },
 	{ id: 'mission-san-diego', lat: 32.784837, lon: - 117.106347, reach: 40, heading: 223.25, size: [ 76, 46 ], clear: [ - 38, - 23, 38, 23 ], open: 16, stand: [ 66, - 2 ] },
 	// Over Fifth Avenue's first block, its posts on the kerbs: the street runs through.
-	{ id: 'gaslamp-arch', lat: 32.70718, lon: - 117.160004, reach: 11, heading: 180, size: [ 3, 21 ], clear: [ 0, 0, 0, 0 ], stand: [ - 45, 3 ] },
+	{ id: 'gaslamp-arch', lat: 32.70718, lon: - 117.160004, reach: 11, heading: 180, size: [ 3, 21 ], clear: [ 0, 0, 0, 0 ], stand: [ - 36, 0 ] },
 	{ id: 'balboa-theatre', lat: 32.714343, lon: - 117.16136, reach: 26, heading: 90.75, size: [ 29, 47 ], clear: [ - 15, - 24, 15, 24 ], open: 16, stand: [ 23, - 74 ] },
 ];
 // (Their models, for landmarks.js's ICONS.)

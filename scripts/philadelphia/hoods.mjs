@@ -8,6 +8,8 @@ const row = { low: [ 'phl_row' ], shop: [ 'phl_row', 'tenement' ], house: [ 'phl
 const PITCHED = { house: [ 4, 'gabled', 0.75, [ '#5a5651', '#6a635b', '#524d48' ] ], low: [ 3, 'gabled', 0.75, [ '#5a5651', '#6a635b' ] ] };
 
 export default [
+	// (The street people have lived on since 1703: small houses, no shops.)
+	{ name: "Elfreth's Alley", ring: box( 39.9523, 39.9531, - 75.1434, - 75.1412 ), look: { ...row, shops: false, low: [ 'phl_row' ], shop: [ 'phl_row' ], house: [ 'phl_row' ], mid: [ 'phl_row' ], typical: 8, paint: { phl_row: [ ...RED, ...RED, '#8f4538' ] } } },
 	{ name: 'Old City', ring: box( 39.9475, 39.9560, - 75.1500, - 75.1390 ), look: { ...row, shops: true, mid: [ 'loft' ], low: [ 'loft', 'phl_row', 'loft' ], shop: [ 'loft', 'phl_row' ], typical: 13, paint: { loft: [ ...RED, ...RED, ...STONE, ...TAN ], phl_row: RED } } },
 	{ name: 'Society Hill', ring: box( 39.9410, 39.9475, - 75.1550, - 75.1420 ), look: { ...row, low: [ 'phl_row', 'bos_hill', 'phl_row' ], house: [ 'phl_row', 'bos_hill', 'phl_row' ], typical: 10, paint: { phl_row: RED, bos_hill: RED }, roof: PITCHED } },
 	{ name: 'Washington Square West', ring: box( 39.9410, 39.9500, - 75.1650, - 75.1550 ), look: { ...row, low: [ 'phl_row', 'bos_hill', 'loft' ], mid: [ 'prewar', 'loft', 'white_brick' ], typical: 11, roof: PITCHED } },
