@@ -165,9 +165,6 @@
 			body.touch:has( #wanted:not( [hidden] ) ) #flood-card { display: none; }
 			body.touch #flood-card { top: calc( var( --t ) + var( --map ) + 8px ); left: calc( var( --l ) + 180px ); width: max-content; padding: 5px 9px; font-size: 11px; line-height: 1.3; background: var( --glass ); }
 			body.touch #flood-card i { font-size: 10px; }
-			/* (Under the goal while there's one, and what's said for a moment under that.) */
-			body.touch:has( #goal:not( [hidden] ) ) #flood-card { top: calc( var( --row-top ) + var( --row ) ); }
-			@media ( orientation: portrait ) { body.touch:has( #goal:not( [hidden] ) ):has( #flood-card:not( [hidden] ) ) { --say: calc( var( --row-top ) + var( --row ) + 56px ); } }
 			#flood-card b, #flood-card span, #flood-card i { display: block; font-variant-numeric: tabular-nums; }
 			#flood-card i { font-style: normal; font-weight: 500; font-size: 11px; color: #c3d0da; }
 			/* While the police are after you (chase.js): how wanted, and what to do about it. */
