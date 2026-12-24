@@ -15,6 +15,7 @@ import { readSite } from './records.js';
 //   kinds    [ look ]   what a kind of building looks like, by the numbers in MAPS' files, and `squares`, which of those there are
 const NEW_YORK = () => import( './looks/new-york.js' ), FILES = { nyc: NEW_YORK, boroughs: NEW_YORK, vancouver: () => import( './looks/vancouver.js' ), sanfrancisco: () => import( './looks/san-francisco.js' ), tokyo: () => import( './looks/tokyo.js' ), miami: () => import( './looks/miami.js' ), london: () => import( './looks/london.js' ), sydney: () => import( './looks/sydney.js' ), rome: () => import( './looks/rome.js' ), mumbai: () => import( './looks/mumbai.js' ), delhi: () => import( './looks/delhi.js' ), rio: () => import( './looks/rio.js' ), toronto: () => import( './looks/toronto.js' ), mexico: () => import( './looks/mexico.js' ), buenosaires: () => import( './looks/buenos-aires.js' ),
 	saopaulo: () => import( './looks/sao-paulo.js' ),
+	capetown: () => import( './looks/cape-town.js' ),
 	melbourne: () => import( './looks/melbourne.js' ),
 	dubai: () => import( './looks/dubai.js' ), hongkong: () => import( './looks/hong-kong.js' ), singapore: () => import( './looks/singapore.js' ), seoul: () => import( './looks/seoul.js' ) };
 

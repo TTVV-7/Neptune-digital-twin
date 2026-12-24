@@ -47,7 +47,7 @@ def clipped(shape, box):
 def city_hall():
     # 1905: honey-coloured stone, a portico over the balcony Mandela spoke from, French roofs at the corners and a clock tower of five stages.
     k = Kit()
-    stone, trim, pane, slate, copper = tone("ch_stone", 0xD2A862), tone("ch_trim", 0xE8CB92), glass(0x3E454B), tone("ch_slate", 0x5E6468), tone("ch_lead", 0x9AA39A, 0.7)
+    stone, trim, pane, slate, copper = tone("ch_stone", 0xD9BD8A), tone("ch_trim", 0xEBDAB4), glass(0x3E454B), tone("ch_slate", 0x5E6468), tone("ch_lead", 0x9AA39A, 0.7)
     rows = [(0, 6.2, "arch"), (6.2, 13.6, "arch"), (13.6, 18.4, "sq")]
     mass(k, stone, trim, pane, (-19, 21, -39, 40), rows, 4.6, 0.44, 0.6, slate, 1.7, (6.2, 18.4, 0.42))
     hipped(k, slate, (-16, 18, -36, 37), 18.6, 24, 9)
@@ -599,7 +599,7 @@ def civic_centre():
                 k.poly(conc, F(-h, 0), F(h, 0), F(h, 97), F(-h, 97))
                 k.box(dark, (2.2, 97, 0.5), (0, 0, 0.1), F)
                 continue
-            k.facade(conc, pane, F, -h, h, 13, 95, 56, 24, (0.16, 0.4), 0.7)
+            k.facade(conc, pane, F, -h, h, 13, 95, 56, 24, (0.14, 0.24), 0.7)
             for i in range(15):
                 k.box(conc, (0.9, 84, 0.9), (-h + i * 2 * h / 14, 12, 0.3), F)
             k.poly(conc, F(-h, 95), F(h, 95), F(h, 97), F(-h, 97))
@@ -651,7 +651,8 @@ def portside():
         if math.dist(a, b) > 28:
             for v0, v1, s in ((0, 0.36, 0), (0.36, 0.7, 1), (0.7, 1, 0)):
                 e, f = (p, q) if s else (q, p)
-                k.pipe(white, [(e[0], mix(27, ya, v0), e[1]), (f[0], mix(27, yb, v1), f[1])], 0.55, 4)
+                ye, yf = (ya, yb) if s else (yb, ya)
+                k.pipe(white, [(e[0], mix(27, ye, v0), e[1]), (f[0], mix(27, yf, v1), f[1])], 0.55, 4)
     return k.node("portside-tower", 9.0, 0.45, 10)
 
 
@@ -695,8 +696,6 @@ def good_hope_centre():
         return 5 + (top - 5) * max(a, b) ** 0.72 * (0.82 + 0.18 * (1 - max(abs(u), abs(v)) ** 2))
     pts = [[(u * h, up(u, v), cz + v * h) for u in (2 * i / n - 1 for i in range(n + 1))] for v in (2 * j / n - 1 for j in range(n + 1))]
     k.grid(conc, pts, angle=22)
-    for s in (-1, 1):
-        k.pipe(rib, [(2 * i / n * h - h, up(2 * i / n - 1, s * (2 * i / n - 1)) + 0.1, cz + s * (2 * i / n * h - h)) for i in range(n + 1)], 0.7, 5)
     for ax, az in SIDES:
         F = facing(ax * h, cz + az * h, ax, az)
         line = [(2 * i / n - 1, up(1, 2 * i / n - 1)) for i in range(n + 1)]

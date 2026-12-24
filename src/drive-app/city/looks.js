@@ -309,6 +309,22 @@ export function placeLook( lat, lon, raised = 0, dry = 0 ) {
 		],
 		ground: { yard: 0x7f9a55, green: 0x6a9a48, dry: 0.1 },
 	};
+	// Cape Town: planes and oaks down the old streets, umbrella pines on the mountain's skirts, palms on the Grand Parade and along the sea at Camps Bay, gums, and low grey-green scrub up the slopes.
+	if ( regionAt( lat, lon ) === 'capetown' ) return {
+		name: 'Cape Town',
+		street: [ [ 'plane', 0.34 ], [ 'olive', 0.28 ], [ 'oak', 0.16 ], [ 'palm', 0.14 ], [ 'umbrella', 0.08 ] ],
+		park: [ [ 'oak', 0.38 ], [ 'umbrella', 0.24 ], [ 'olive', 0.2 ], [ 'palm', 0.1 ], [ 'plane', 0.08 ] ],
+		forest: [ [ 'umbrella', 0.45 ], [ 'olive', 0.35 ], [ 'pine', 0.2 ] ],
+		each: { park: 260, forest: 140, shrub: 45 }, forests: [], gap: 15, bare: 0.42, under: 0.3,
+		avenues: [
+			// (The Grand Parade; Camps Bay's and Sea Point's fronts; Company's Garden's avenue of oaks.)
+			{ line: [ - 33.9238, 18.4232, - 33.9254, 18.4256 ], reach: 75, street: [ [ 'palm', 1 ] ] },
+			{ line: [ - 33.9490, 18.3782, - 33.9560, 18.3765 ], reach: 60, street: [ [ 'palm', 1 ] ] },
+			{ line: [ - 33.9040, 18.3990, - 33.9230, 18.3780 ], reach: 70, street: [ [ 'palm', 1 ] ] },
+			{ line: [ - 33.9252, 18.4192, - 33.9305, 18.4130 ], reach: 30, street: [ [ 'oak', 1 ] ] },
+		],
+		ground: { yard: 0x8f9660, green: 0x7f9a54, forest: 0x55613f, scrub: 0x74774f, meadow: 0x9a925e, dry: 0.4 },
+	};
 	// Melbourne: planes and elms down its wide streets and through its gardens, gums along the river, cypresses up to the Shrine, palms by the bay.
 	if ( regionAt( lat, lon ) === 'melbourne' ) return {
 		name: 'Melbourne',

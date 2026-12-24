@@ -195,6 +195,21 @@ export const CHARACTER = {
 			[ 'setts', 9, 19.34960, - 99.17000, 19.34930, - 99.16200 ],
 		],
 	},
+	// Cape Town: Bo-Kaap's cobbled streets, iron lamps there, round the Company's Garden and at the Waterfront, awnings along the streets of shops.
+	capetown: {
+		canopies: 0.5, solid: 0.8, deep: 2.6, lamp: 'lamp_cobra',
+		areas: [
+			{ in: [ - 33.9245, 18.4110, - 33.9165, 18.4165 ], lamp: 'lamp_lantern', canopies: 0 },
+			{ in: [ - 33.9310, 18.4120, - 33.9225, 18.4215 ], lamp: 'lamp_acorn' },
+			{ in: [ - 33.9095, 18.4150, - 33.9005, 18.4240 ], lamp: 'lamp_globes', canopies: 0.2 },
+			{ in: [ - 33.9225, 18.4215, - 33.9130, 18.4330 ], canopies: 0.2 },
+		],
+		laid: [
+			[ 'setts', 7, - 33.91960, 18.41480, - 33.92180, 18.41330 ],
+			[ 'setts', 7, - 33.92060, 18.41560, - 33.91930, 18.41360 ],
+			[ 'setts', 50, - 33.92240, 18.42020, - 33.92270, 18.42060 ],
+		],
+	},
 	// Melbourne: awnings over the footpaths of nearly every street of shops, the trams' wires, bluestone lanes off the city's streets.
 	melbourne: {
 		canopies: 0.84, solid: 1, deep: 2.8, trolley: () => import( './looks/melbourne-trolley.js' ),
