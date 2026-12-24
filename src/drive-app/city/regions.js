@@ -646,6 +646,13 @@ for ( const [ name, like, own ] of [
 	// Antwerp: whitewashed and brown brick with stepped gables round the Grote Markt, tall pale 19th century fronts beyond it, slate over them; the Scheldt between quay walls.
 	[ 'antwerp', 'brussels', { inTown: true, bank: 3.2, even: 60, lows: 0.3, typical: 15, houses: 12.5, mid: [ 'wien', 'haussmann', 'gracht', 'loft', 'wien' ], low: [ 'gracht', 'wien', 'gracht', 'wien', 'haussmann', 'gracht' ], shop: [ 'gracht', 'wien', 'gracht', 'haussmann' ],
 		paint: { ...REGIONS.france.paint, gracht: [ '#efe8da', '#8f4a37', '#e6dcc6', '#a2573f', '#f1ece0', '#cfc2a8', '#7f4636', '#efe8da', '#b98a62', '#9a5642' ], wien: [ '#efe8da', '#e6dcc6', '#f3efe4', '#dcd3c0', '#d5c9b0', '#e9dcc4' ] }, accents: [ '#2e4a3c', '#7c2a26', '#1f3f36', '#e6e3da', '#5a4632', '#3a4a5a' ] } ],
+	// Rotterdam: bombed flat in 1940 and built new: brick flats and shops, concrete and glass, towers by the river; old gabled houses only in Delfshaven; the Maas and its harbours between quay walls.
+	[ 'rotterdam', 'northsea', { inTown: true, bank: 3.4, even: 60, lows: 0.3, clearance: 7, typical: 16, houses: 10, towers: [ 'glass_fins', 'glass_blue', 'slabs', 'tower_white', 'glass_banded', 'balcony_tower' ], offices: [ 'glass_fins', 'glass_banded', 'glass_blue', 'concrete_office' ], mid: [ 'brick_brown', 'glass_banded', 'slabs', 'loft', 'brick_red', 'concrete_office', 'deco' ], low: [ 'brick_brown', 'loft', 'brick_red', 'gracht', 'brick_brown', 'wien' ], shop: [ 'loft', 'brick_brown', 'glass_banded', 'brick_red' ],
+		paint: { ...REGIONS.northsea.paint, brick_brown: [ '#8a6a54', '#7a5a48', '#9a7a60', '#6a4c3e', '#a58a6c' ], brick_red: [ '#9a5642', '#8a4a38', '#a8644c' ], loft: [ '#8f5a46', '#c8bca4', '#7a4a3a', '#b9ab92', '#9a6a52' ], slabs: [ '#d9d6cd', '#c9b79a', '#b98a6c', '#e3e0d8' ] }, gables: { gracht: [ 7, 1.1, true ] } } ],
+	// The Amalfi coast: houses piled up a cliff in white, cream, yellow, pink and red plaster, terrace over terrace, flat roofs and a few of clay, over beaches of dark pebbles.
+	[ 'amalfi', 'italy', { inTown: true, terraces: true, sand: 0x8d8474, typical: 11, houses: 9, mid: [ 'stucco_apartments', 'roma', 'stucco_apartments', 'pale' ], low: [ 'stucco_apartments', 'shuttered', 'pale', 'shuttered', 'roma', 'stucco_apartments' ], shop: [ 'shuttered', 'roma', 'stucco_apartments' ], house: [ 'shuttered', 'stucco_apartments', 'pale' ],
+		paint: { ...REGIONS.italy.paint, stucco_apartments: [ '#f3eee2', '#efd9a2', '#f1ece0', '#ecc48a', '#e9b7a0', '#f4efe4', '#e8d3a8' ], shuttered: [ '#f2ecdf', '#e9c98c', '#e3a487', '#f3eee4', '#c9634a', '#edd7a4', '#e8bfa6', '#f0e6d0' ], pale: [ '#f5f2ea', '#f1ebde', '#f4efe4', '#efe3c8' ], roma: [ '#e6b45f', '#d98a6a', '#efd6a0', '#bf5742', '#f0e4cc', '#e9b99c' ] },
+		accents: [ '#4f6f58', '#5f7f68', '#6f5a44', '#3f6f86', '#7a6248', '#f1ece0' ], roof: { house: [ 3, 'hipped', 0.38, [ ...CLAY, ...CLAY_OLD ] ], low: [ 2, 'hipped', 0.38, [ ...CLAY, ...CLAY_OLD ] ], mid: [ 1, 'hipped', 0.36, [ ...CLAY, ...CLAY_OLD ] ] } } ],
 	// Dubrovnik, Split, Kotor: pale stone from the ground to the eaves, green shutters, old clay over it.
 	[ 'dalmatia', 'med', { houses: 10.5, low: [ 'shuttered', 'shuttered', 'roma', 'shuttered' ], shop: [ 'shuttered', 'roma' ], house: [ 'shuttered' ], also: [ 'roma_trim' ], accents: [ '#3f5f48', '#4a6a52', '#5a6a4a', '#6b5a44', '#4f6b60' ],
 		paint: { ...REGIONS.med.paint, shuttered: [ '#e6dcc6', '#ddd0b5', '#e9e0cc', '#d6c8ac', '#e3d3b4', '#efe7d6' ], roma: [ '#e3d6bb', '#d9caab', '#e9dfc9' ], stucco_apartments: [ '#efe7d6', '#e6d9bd', '#e9cfa6', '#f0ebe0' ] } } ],
@@ -841,6 +848,7 @@ const CITIES = [
 	[ 'reykjavik', [ [ 64.14, - 21.92, 9 ] ] ],
 	[ 'flanders', [ [ 51.2085, 3.226, 2.4 ], [ 51.0535, 3.7225, 2 ] ] ],
 	[ 'antwerp', [ [ 51.2140, 4.4100, 5 ] ] ],
+	[ 'rotterdam', [ [ 51.9150, 4.4800, 7 ] ] ], [ 'amalfi', [ [ 40.6300, 14.5600, 13 ] ] ],
 	[ 'dalmatia', [ [ 42.65, 18.095, 7 ], [ 43.508, 16.44, 6 ], [ 42.425, 18.77, 4 ], [ 44.115, 15.225, 4 ] ] ],
 	[ 'cyclades', [ [ 36.41, 25.42, 14 ], [ 37.445, 25.37, 12 ], [ 37.05, 25.4, 24 ], [ 36.72, 25.3, 14 ] ] ],
 	[ 'moscow', [ [ 55.752, 37.62, 14 ] ] ],
@@ -1086,7 +1094,7 @@ export function pullIn( ring, by ) {
 }
 
 // Europe's own, whose cars and roofs aren't America's (models.js, traffic.js, rooftops.js).
-const EUROPE = /^(paris|france|london|britain|northsea|central|alps|nordic|east|med|rome|aegean|iberia|italy|milan|turkey|riviera|amsterdam|prague|budapest|vienna|berlin|florence|venice|cologne|munich|hamburg|brussels|copenhagen|stockholm|edinburgh|dublin|krakow|warsaw|porto|seville|pisa|verona|bologna|naples|dresden|tallinn|riga|strasbourg|colmar|hallstatt|lyon|marseille|siena|turin|bucharest|sofia|zagreb|bern|zurich|geneva|gdansk|york|bath|carcassonne|avignon|rothenburg|valletta|mostar|granada|frankfurt|helsinki|oslo|reykjavik|valencia|oxford|liverpool|salzburg|lucerne|flanders|antwerp|dalmatia|cyclades|moscow|petersburg)$/;
+const EUROPE = /^(paris|france|london|britain|northsea|central|alps|nordic|east|med|rome|aegean|iberia|italy|milan|turkey|riviera|amsterdam|prague|budapest|vienna|berlin|florence|venice|cologne|munich|hamburg|brussels|copenhagen|stockholm|edinburgh|dublin|krakow|warsaw|porto|seville|pisa|verona|bologna|naples|dresden|tallinn|riga|strasbourg|colmar|hallstatt|lyon|marseille|siena|turin|bucharest|sofia|zagreb|bern|zurich|geneva|rotterdam|amalfi|gdansk|york|bath|carcassonne|avignon|rothenburg|valletta|mostar|granada|frankfurt|helsinki|oslo|reykjavik|valencia|oxford|liverpool|salzburg|lucerne|flanders|antwerp|dalmatia|cyclades|moscow|petersburg)$/;
 // Where nobody drives: no traffic, nothing parked, no meters or bollards.
 export const carless = region => !! REGIONS[ region ]?.carless;
 /** One of India's: the country's own look, or one of its cities'. */

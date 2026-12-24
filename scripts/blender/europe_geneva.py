@@ -24,7 +24,7 @@ def stones():
         "gold": mat("gv_gilt", 0xE6B53A, 0.24, 0.9), "sash": mat("gv_sash", 0xCFC9B8, 0.75), "iron": mat("gv_iron", 0x23272B, 0.6, 0.4), "wood": mat("gv_wood", 0x5A3B26, 0.8), "sage": mat("gv2_stone", 0xB6B998, 0.93), "sage2": mat("gv_quoin", 0xA6AA8A, 0.94),
         "marble": mat("gv3_front", 0xEDE9DF, 0.7), "rose": mat("gv_rose", 0xD0AF9A, 0.65), "rose2": mat("gv2_base", 0xC6A48F, 0.85), "wine": mat("gv_wine", 0x6A2F2B, 0.4), "rock": mat("gv_rubble", 0x7E776B, 0.97), "zinc": mat("gv2_lead", 0x9BA6A8, 0.5, 0.3),
         "paint": mat("gv_paint", 0xEDEFEE, 0.55), "box": mat("gv4_front", 0xCDC9BA, 0.9), "black": mat("gv_black", 0x2B2B2E, 0.85), "jet": mat("gv_jet", 0xF4F9FB, 0.5, 0, 0xE8F4F8, 0.35), "mist": mat("gv_mist", 0xE4EEF2, 0.8, 0, 0xE4EEF2, 0.25, 0.5),
-        "bronze": mat("gv_bronze", 0x4E6E5E, 0.6, 0.3), "relief": mat("gv_relief", 0xD8D2C0, 0.85), "steel": mat("gv_steel", 0x8D979C, 0.4, 0.6),
+        "core": mat("gv_core", 0xF7FBFC, 0.7, 0, 0xEAF4F8, 0.5), "bronze": mat("gv_bronze", 0x4E6E5E, 0.6, 0.3), "relief": mat("gv_relief", 0xD8D2C0, 0.85), "steel": mat("gv_steel", 0x8D979C, 0.4, 0.6),
     }
 
 
@@ -71,8 +71,9 @@ def jet_deau():
         ring = [[rnd.uniform(1 - wob, 1 + wob) for _ in range(sides)] for _ in rows]
         k.grid(mm, [[(lean * (y / 140) ** 2.4 + math.cos(TAU * i / sides) * r * q[i], y, lean * 0.5 * (y / 140) ** 2.4 + math.sin(TAU * i / sides) * r * q[i]) for i in range(sides)] for (y, r), q in zip(rows, ring)], True, 70)
     plume(J, [(1.6, 0.16), (12, 0.42), (30, 0.8), (55, 1.3), (80, 1.8), (102, 2.1), (120, 1.9), (131, 1.3), (137, 0.7), (140, 0.1)], 0.12, 1, 5)
-    plume(J, [(2.0, 0.12), (30, 0.45), (70, 0.9), (105, 1.2), (126, 0.9), (134, 0.3)], 0.05, 5, 5)
-    plume(M, [(8, 0.7), (35, 2.0), (60, 3.3), (85, 4.2), (105, 4.0), (122, 2.9), (134, 1.6), (141, 0.3)], 0.25, 2, 6)
+    plume(m["core"], [(1.6, 0.14), (30, 0.55), (70, 1.0), (104, 1.25), (124, 0.95), (135, 0.4), (138, 0.05)], 0.1, 5, 5, 9)
+    plume(J, [(8, 0.9), (35, 2.2), (60, 3.4), (85, 4.2), (105, 4.0), (122, 2.9), (134, 1.6), (141, 0.3)], 0.25, 2, 6)
+    plume(M, [(6, 1.2), (35, 3.0), (60, 4.6), (85, 5.6), (105, 5.2), (122, 3.7), (134, 2.0), (141.5, 0.3)], 0.3, 8, 7)
     # what the wind takes of it, falling away on one side in feathers
     for q in range(11):
         top, reach = rnd.uniform(90, 136), rnd.uniform(4, 21)
