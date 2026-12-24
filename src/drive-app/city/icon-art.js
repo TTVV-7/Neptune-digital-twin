@@ -109,7 +109,10 @@ const BEAM = `
 if ( cityDark > 0.01 ) {
 	float high = max( vStonePlace.y - floodTop, 0.0 );
 	float cones = 0.86 + 0.14 * cos( ( abs( vStoneFace.x ) > abs( vStoneFace.z ) ? vStonePlace.z : vStonePlace.x ) * 1.95 );
-	totalEmissiveRadiance += beamColour * ( beamLamp > 0.5 ? 1.5 : ( 0.30 + 0.62 * exp( - high / 16.0 ) ) * cones * ( 1.0 - smoothstep( 0.4, 0.9, vStoneFace.y ) ) ) * cityDark;
+	// (The stone's own joints and stains show in it, and what turns away round a column gets less.)
+	float stone = 0.35 + 0.95 * dot( diffuseColor.rgb, vec3( 0.2126, 0.7152, 0.0722 ) ), out_ = max( abs( vStoneFace.x ), abs( vStoneFace.z ) );
+	float lit = ( 0.18 + 0.72 * exp( - high / 21.0 ) ) * cones * stone * mix( 0.5, 1.0, smoothstep( 0.68, 0.98, out_ ) ) * ( 1.0 - smoothstep( 0.4, 0.9, vStoneFace.y ) );
+	totalEmissiveRadiance += beamColour * ( beamLamp > 0.5 ? 1.5 : lit ) * cityDark;
 }
 `;
 // The lights on behind its windows: this room's and not that one's, warmer here than there; a glass tower's floor by floor.
