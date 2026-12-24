@@ -14,14 +14,14 @@ import { loadFoliage, Planting } from './foliage.js';
 import { skyTrees, underPark } from './sky-parks.js';
 import { within } from './real-trees.js';
 import { TREES } from './street-records.js';
-import { isLamp, lampFor, lampParts, TOPS } from './lamp-posts.js';
+import { isLamp, lampFor, lampParts, TOPS, WIDE } from './lamp-posts.js';
 import { characterOf } from './street-character.js';
 import { swaying } from './wind.js';
 import { whole } from './slices.js';
 import { kerbKinds, lampsOf } from './new-york-kerb.js';
 import { ownStops } from './new-york-plan.js';
 import { european } from './regions.js';
-import { lotTest } from './car-parks.js';
+import { lotTest, postsIn } from './car-parks.js';
 
 // The city's trees and street things (scripts/blender/city-props.py's models): street trees,
 // lamps, traffic signals, benches, hydrants and bus stops where OpenStreetMap has them, and trees
@@ -433,6 +433,8 @@ export function* propsParts( city, kinds, { at, roadsNear, nearestRoad, nearestS
 	each( props.lamp, kerb( ( e, n ) => put( lampOf( e, n ), e, n, toward( e, n ) ) ) );
 	if ( ! city.calm ) streetLamps( city, props, ( e, n, heading ) => { if ( ! onWalk || onWalk( e, n ) ) put( lampOf( e, n ), e, n, heading ); }, character );
 	if ( ! city.calm ) highwayLamps( city, props, ( e, n, heading ) => { if ( ! roadsNear( e, n, 0.3 ) ) put( 'lamp_cobra', e, n, heading, 1.5 ); } );
+	// (And a car park's own, among its stalls.)
+	for ( const [ e, n, heading ] of postsIn( city.bays ) ) put( 'lamp_lot', e, n, heading );
 	const lamps = [];
 	// The signals: at each way into a junction that has them (signals.js's `spots`), and the mapped ones
 	// anywhere else (`lone`).
@@ -608,7 +610,7 @@ export function* propsParts( city, kinds, { at, roadsNear, nearestRoad, nearestS
 				else if ( ! park && ( street || nearestRoad( e, n, 16 ) ) ) {
 
 					const lamp = isLamp( kind ), thing = impacts.add( e, n, lamp ? 'lamp' : kind === 'signalleft' ? 'signal' : kind, meshes, i, parts );
-					if ( lamp ) lamps.push( Object.assign( thing, { heading: list[ i ][ 2 ] }, TOPS[ kind ] ? { top: at( e, n ) + TOPS[ kind ] } : null ) );
+					if ( lamp ) lamps.push( Object.assign( thing, { heading: list[ i ][ 2 ] }, TOPS[ kind ] ? { top: at( e, n ) + TOPS[ kind ] } : null, WIDE[ kind ] ) );
 
 				}
 

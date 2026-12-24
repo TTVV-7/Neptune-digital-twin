@@ -3,7 +3,7 @@
 //   npm run test:city-car-parks
 import assert from 'node:assert/strict';
 import test from 'node:test';
-import { DEEP, STALL, carParks, carsIn, inRing, layStalls, lotTest } from '../src/drive-app/city/car-parks.js';
+import { DEEP, STALL, carParks, carsIn, postsIn, inRing, layStalls, lotTest } from '../src/drive-app/city/car-parks.js';
 import { LOT_LIFT, layLots } from '../src/drive-app/city/car-park-shapes.js';
 
 const box = ( x0, y0, x1, y1 ) => [ [ x0, y0 ], [ x1, y0 ], [ x1, y1 ], [ x0, y1 ] ], flat = ring => ring.flatMap( ( [ x, y ] ) => [ x * 10, y * 10 ] );
@@ -63,7 +63,7 @@ test( 'Few cars: a fifth of a small place, and no crowd in a huge one', () => {
 
 } );
 
-test( 'The tarmac lies on the ground, all of it and no more, and grass and gravel have no lines', () => {
+test( 'The tarmac lies on the ground, all of it and 0.6 m under the sidewalks round it, and grass and gravel have no lines', () => {
 
 	const ground = { spacing: 12, west: - 120, north: 120 }, at = ( e, n ) => e * 0.02 - n * 0.01;
 	const drawn = lots => {
@@ -76,8 +76,26 @@ test( 'The tarmac lies on the ground, all of it and no more, and grass and grave
 	const lot = [ 0, flat( box( - 40, - 30, 45, 33 ) ), flat( box( 0, 0, 10, 10 ) ) ], { faces, lines } = drawn( [ lot ] );
 	let sum = 0;
 	for ( const [ a, b, c ] of faces ) { sum += ( ( b[ 0 ] - a[ 0 ] ) * ( c[ 2 ] - a[ 2 ] ) - ( b[ 2 ] - a[ 2 ] ) * ( c[ 0 ] - a[ 0 ] ) ) / 2; for ( const p of [ a, b, c ] ) assert.ok( Math.abs( p[ 1 ] - at( - p[ 0 ], p[ 2 ] ) - LOT_LIFT ) < 1e-6 && p[ 3 ] === 0 ); }
-	assert.ok( Math.abs( Math.abs( sum ) - ( 85 * 63 - 100 ) ) < 1, `${ sum } m², all the same way up` );
+	assert.ok( Math.abs( Math.abs( sum ) - ( 86.2 * 64.2 - 8.8 * 8.8 ) ) < 1, `${ sum } m², all the same way up` );
 	assert.ok( lines.length > 100 );
 	assert.equal( drawn( [ [ 3, lot[ 1 ] ] ] ).lines.length, 0 );
+
+} );
+
+test( 'Its lamps stand between the stalls, at their far ends, well apart, and none by a few places at a house', () => {
+
+	const rows = layStalls( [ [ 0, flat( box( 0, 0, 200, 150 ) ) ] ], [] ), posts = postsIn( rows ), list = stalls( rows );
+	assert.ok( posts.length > 18 && posts.length < 50, `${ posts.length } posts` );
+	posts.forEach( ( [ e, n ], i ) => {
+
+		assert.ok( posts.every( ( p, j ) => j === i || Math.hypot( p[ 0 ] - e, p[ 1 ] - n ) > 25.9 ), 'apart' );
+		// (On a line between two stalls: 1.3 m from the middles of both.)
+		const off = Math.min( ...list.map( ring => { const mx = ( ring[ 0 ][ 0 ] + ring[ 2 ][ 0 ] ) / 2, my = ( ring[ 0 ][ 1 ] + ring[ 2 ][ 1 ] ) / 2; return Math.hypot( mx - e, my - n ); } ) );
+		assert.ok( Math.abs( off - Math.hypot( 1.3, DEEP / 2 - 0.15 ) ) < 0.15, `${ off }` );
+
+	} );
+	assert.equal( postsIn( layStalls( [ [ 0, flat( box( 0, 0, 14, 12 ) ) ] ], [] ) ).length, 0 );
+	assert.ok( postsIn( layStalls( [ [ 0, flat( box( 0, 0, 600, 500 ) ) ] ], [] ) ).length <= 320 );
+	assert.deepEqual( postsIn( null ), [] );
 
 } );

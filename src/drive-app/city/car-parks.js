@@ -192,3 +192,36 @@ export function carsIn( rows, most = 150 ) {
 	return cars;
 
 }
+
+// How far apart the lamps of a car park stand (m), and the most of them in a square.
+const BETWEEN = 26, POSTS = 320;
+
+/**
+ * The lamp posts of those rows: [ e, n (m), heading (as props.js's: which way +x points, from east round to north) ], each
+ * between two cars at the far end of their stalls, where two rows meet nose to nose, its two heads over the lanes either side.
+ */
+export function postsIn( rows ) {
+
+	const posts = [], squares = new Map(), at = ( x, y, a = 0, b = 0 ) => ( Math.floor( x / BETWEEN ) + a ) * 65536 + Math.floor( y / BETWEEN ) + b;
+	for ( let k = 0; k + 3 < ( rows?.length ?? 0 ) && posts.length < POSTS; k += 4 ) {
+
+		// (Not for a few places by a house.)
+		if ( rows[ k + 3 ] < 6 ) continue;
+		const x = rows[ k ] / 10, y = rows[ k + 1 ] / 10, turn = rows[ k + 2 ] / 50 * Math.PI / 180, ix = Math.sin( turn ), iy = Math.cos( turn );
+		for ( let i = 2; i < rows[ k + 3 ] - 1 && posts.length < POSTS; i ++ ) {
+
+			const e = x + iy * i * STALL + ix * ( DEEP - 0.15 ), n = y - ix * i * STALL + iy * ( DEEP - 0.15 );
+			let near = false;
+			for ( let a = - 1; a < 2; a ++ ) for ( let b = - 1; b < 2; b ++ ) near ||= ( squares.get( at( e, n, a, b ) ) ?? [] ).some( p => Math.hypot( p[ 0 ] - e, p[ 1 ] - n ) < BETWEEN );
+			if ( near ) continue;
+			const post = [ e, n, Math.atan2( iy, ix ) ], key = at( e, n );
+			posts.push( post );
+			if ( squares.has( key ) ) squares.get( key ).push( post ); else squares.set( key, [ post ] );
+
+		}
+
+	}
+
+	return posts;
+
+}

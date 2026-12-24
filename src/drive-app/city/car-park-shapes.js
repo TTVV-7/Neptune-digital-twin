@@ -24,6 +24,20 @@ function part( ring, value ) {
 
 }
 
+// A ring that far further out all round (a hole's, run the other way, so much smaller): under the edge of the sidewalk beside it, or a strip of lawn shows between the two in teeth.
+const OVER = 0.6;
+function grown( ring ) {
+
+	const way = ring.map( ( p, i ) => { const q = ring[ ( i + 1 ) % ring.length ], long = Math.hypot( q.x - p.x, q.y - p.y ) || 1; return [ ( q.y - p.y ) / long, ( p.x - q.x ) / long ]; } );
+	return ring.map( ( p, i ) => {
+
+		const a = way[ ( i || ring.length ) - 1 ], b = way[ i ], k = OVER / Math.max( 0.5, 1 + a[ 0 ] * b[ 0 ] + a[ 1 ] * b[ 1 ] );
+		return new Vector2( p.x + ( a[ 0 ] + b[ 0 ] ) * k, p.y + ( a[ 1 ] + b[ 1 ] ) * k );
+
+	} );
+
+}
+
 /**
  * @param lots, rows the record's `lots` and `bays`
  * @param ground the record's: its grid's squares are what the sheet is cut into, so it lies along them
@@ -34,10 +48,11 @@ export function layLots( lots, rows, { ground, at, sheet, white } ) {
 	const { spacing, west, north } = ground;
 	for ( const [ made, ring, ...holes ] of lots ) {
 
-		const outer = corners( ring ), inner = holes.map( corners ), all = [ outer, ...inner ].flat();
+		const outer = corners( ring ), inner = holes.map( corners );
 		if ( ShapeUtils.isClockWise( outer ) ) outer.reverse();
 		for ( const hole of inner ) if ( ! ShapeUtils.isClockWise( hole ) ) hole.reverse();
-		all.splice( 0, all.length, ...outer, ...inner.flat() );
+		for ( const edge of [ outer, ...inner ] ) edge.splice( 0, edge.length, ...grown( edge ) );
+		const all = [ ...outer, ...inner.flat() ];
 		for ( const three of ShapeUtils.triangulateShape( outer, inner ) ) {
 
 			const piece = three.map( i => [ all[ i ].x, all[ i ].y ] ), xs = piece.map( p => p[ 0 ] ), ys = piece.map( p => p[ 1 ] ), x1 = Math.max( ...xs ), y0 = Math.min( ...ys );
