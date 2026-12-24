@@ -14,7 +14,7 @@ import { streetField } from '../src/drive-app/city/pavement.js';
 import { buildNet } from '../src/drive-app/city/roadnet.js';
 import { kerbside, signalSpots } from '../src/drive-app/city/signals.js';
 import { whole } from '../src/drive-app/city/slices.js';
-import { MARKETS, RUNS, marketSpots, planMarkets, runSpots } from '../src/drive-app/city/season-plan.js';
+import { MARKETS, RUNS, TERRACES, marketSpots, planMarkets, runSpots, terraceSpots } from '../src/drive-app/city/season-plan.js';
 import { bulbsOf } from '../src/drive-app/city/yuletide.js';
 import { LIT, THEMES, YARD, litHouses, yardThings } from '../src/drive-app/city/yuletide-plan.js';
 import { SMASH, startSmash } from '../src/drive-app/city/smash.js';
@@ -124,6 +124,10 @@ test( 'a shed goes along every street its building has, whole round its corners,
 	assert.equal( plan.things.filter( t => t.kind.startsWith( 'shedend' ) ).length, 2 );
 	const long = bays.reduce( ( sum, t ) => sum + t.wide * BAY, 0 );
 	assert.ok( Math.abs( long - 2 * 2 * ( 95 + 42 ) - ( 57.5 * 2 + 42 ) ) < 2, `${ long } m of sheds` );
+	// (None over a landmark's front.)
+	const { city, footprints } = town( 'nyc' ), one = planKerb( { ...city, landmarks: [ { at: out( - 60, 42 ) } ] }, { net: buildNet( city, [] ), field: streetField( city.roads.map( r => ( r[ 2 ] === 'path' ? [ [], 0, 'path' ] : r ) ), () => 0 ), road: roadGrid( { roads: city.roads.filter( r => r[ 2 ] !== 'path' ) } ), built: buildingTest( footprints ), sizes: { BAY, DEPTHS, CORNER, WELL }, rings: footprints.map( f => f.p.map( v => [ v.x, v.y ] ) ) } );
+	const left = whole( one ).things.filter( t => /^shed\d/.test( t.kind ) ).length;
+	assert.ok( left > bays.length * 0.5 && left < bays.length * 0.8, `${ left } of ${ bays.length } bays` );
 
 } );
 
@@ -193,6 +197,32 @@ test( 'Paris has its own, among the plain ones', () => {
 	for ( const name of [ 'potelets', 'poubelle', 'davioud' ] ) assert.ok( count[ name ] > 3, `${ name }: ${ JSON.stringify( count ) }` );
 	assert.ok( ! things.some( t => /shed|iron|steel|signal|walk|hand|basket|bags/.test( t.kind ) ) );
 	assert.ok( buildKerb( city, () => 0, { footprints, net, built, roadsNear: road } ).group );
+
+} );
+
+test( 'each street tree grows out of its earth, along its kerb, clear of what stands by it, and some are planted and fenced', () => {
+
+	const { city, footprints, net, field, road, built } = planned( 'nyc' );
+	// (Both sides of an avenue, every 8 m, 0.9 m in from its kerb; one hard by a hydrant, one out in the road.)
+	const trees = [ - 8.9, 8.9 ].flatMap( x => Array.from( { length: 40 }, ( _, i ) => out( x, i * 8 - 158 ) ) ), hydrant = out( 8.9, 2 + 0.85 );
+	const { things } = whole( planKerb( city, { net, field, road, built, stood: [ [ ...hydrant, 0.35 ] ], trees: [ ...trees, out( 0, 10 ) ], sizes: { BAY, DEPTHS, CORNER, WELL }, rings: [] } ) );
+	const beds = things.filter( thing => /^tree(bed|blocks|bloom)/.test( thing.kind ) ), fences = things.filter( thing => /^treefence/.test( thing.kind ) );
+	assert.ok( beds.length > 40 && beds.length <= trees.length, `${ beds.length } beds` );
+	assert.ok( beds.some( bed => /bloom/.test( bed.kind ) ) && beds.some( bed => ! /bloom/.test( bed.kind ) ) );
+	for ( const { kind, e, n, heading } of beds ) {
+
+		assert.ok( KIT[ kind ] && KIT[ `${ kind }-far` ], kind );
+		const near = trees.find( tree => Math.hypot( tree[ 0 ] - e, tree[ 1 ] - n ) < 0.01 );
+		assert.ok( near, 'round a tree' );
+		// (Its front to the road: the avenue's middle is that way.)
+		const west = trees.indexOf( near ) < 40, [ x, y ] = out( west ? 1 : - 1, 0 );
+		assert.ok( Math.sin( heading ) * x + Math.cos( heading ) * y > 0.99 );
+
+	}
+
+	for ( const fence of fences ) assert.ok( KIT[ fence.kind ] && beds.some( bed => bed.e === fence.e && bed.n === fence.n && bed.wide === fence.wide ), 'round a bed' );
+	assert.ok( fences.length && ! beds.some( ( { e, n } ) => Math.hypot( e - hydrant[ 0 ], n - hydrant[ 1 ] ) < 0.9 && beds.find( bed => bed.e === e && bed.n === n ).wide === 1 ) );
+	assert.equal( whole( planKerb( town( 'paris' ).city, { net, field, road, built, trees, sizes: { BAY, DEPTHS, CORNER, WELL }, rings: [] } ) ).things.filter( thing => /^treeb/.test( thing.kind ) ).length, 0 );
 
 } );
 
@@ -362,6 +392,31 @@ test( 'lit trees go right down the middle of the avenue at Christmas', () => {
 		// (The same trees whichever place they're seen from.)
 		const [ lat, lon ] = [ origin[ 0 ] + 0.002, origin[ 1 ] ], other = runSpots( run, [ lat, lon ], 480, eve );
 		assert.ok( other.filter( s => spots.some( t => Math.hypot( s.e - t.e, s.n + 0.002 * 111195 - t.n ) < 0.3 ) ).length > 50 );
+
+	}
+
+} );
+
+test( 'the long tables stand in rows down both sides of their street, with room for a car between', () => {
+
+	for ( const terrace of TERRACES ) {
+
+		const origin = terrace.along[ 1 ], spots = terraceSpots( terrace, origin, 480 ), across = 111195 * Math.cos( origin[ 0 ] * Math.PI / 180 );
+		const line = terrace.along.map( ( [ lat, lon ] ) => [ ( lon - origin[ 1 ] ) * across, ( lat - origin[ 0 ] ) * 111195 ] );
+		const off = ( { e, n } ) => Math.min( ...line.slice( 1 ).map( ( [ e1, n1 ], i ) => { const [ e0, n0 ] = line[ i ], u = e1 - e0, v = n1 - n0, t = Math.min( 1, Math.max( 0, ( ( e - e0 ) * u + ( n - n0 ) * v ) / ( u * u + v * v ) ) ); return Math.hypot( e - e0 - u * t, n - n0 - v * t ); } ) );
+		assert.ok( spots.length > 60 && spots.length < 120, `${ terrace.id }: ${ spots.length }` );
+		assert.ok( spots.some( s => s.kind === 'taverntable' ) && spots.filter( s => /brolly/.test( s.kind ) ).length > spots.length / 4 );
+		for ( const [ i, s ] of spots.entries() ) {
+
+			assert.ok( KIT[ s.kind ] && KIT[ `${ s.kind }-far` ] && SMASH[ `ny-${ s.kind.replace( /\d+$/, '' ) }` ], s.kind );
+			assert.ok( off( s ) > 2.4, `one ${ off( s ).toFixed( 2 ) } m from the middle` );
+			for ( const t of spots.slice( i + 1 ) ) assert.ok( Math.hypot( s.e - t.e, s.n - t.n ) > 1.6, 'two on one spot' );
+
+		}
+
+		const put = [];
+		planMarkets( { origin, half: 400 }, { put: ( ...a ) => put.push( a ), clear: () => false, taken: { free: () => true }, built: e => e > 0 } );
+		assert.ok( put.length > 0 && put.length < spots.length && put.every( ( [ , e, , , , more ] ) => e < 0 && more.on === 'road' ), 'none in a wall' );
 
 	}
 

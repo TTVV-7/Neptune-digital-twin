@@ -14,6 +14,7 @@ import { BESIDE, makeBeside } from './square-maker.js';
 import { slowly } from './slices.js';
 import { raiseParts } from './square-shapes.js';
 import { tileCity } from './tiles.js';
+import { lotTest } from './car-parks.js';
 
 const R = 6371008.8;
 // How far (m) past where a square is asked for it's kept, so turning round at its edge doesn't fetch it again.
@@ -200,7 +201,7 @@ export function createOutskirts( { data, scene, look = null, shared = {}, shadow
 			await arrivals?.ready( group, still( tile ) );
 			if ( gone || tile.dropped ) { scene.remove( group ); group.traverse( o => o.geometry?.dispose() ); return; }
 			// (Driven on from here: what's planted comes up along the streets a moment later.)
-			Object.assign( tile, { state: 'ready', group, airport: city.airport ?? null, roads: city.roads, lanes: city.lanes ?? null, names: city.names ?? city.street?.names ?? null, roadsNear, footprints: built.footprints, bytes: weightOf( group ), colliders: built.colliders, heightAt: built.heightAt, under: built.under, ground: city.ground, counts: { buildings: city.buildings.length, roads: city.roads.length }, since: performance.now() } );
+			Object.assign( tile, { state: 'ready', group, airport: city.airport ?? null, roads: city.roads, stairs: city.stairs, lanes: city.lanes ?? null, names: city.names ?? city.street?.names ?? null, roadsNear, onLot: lotTest( city.lots ), footprints: built.footprints, bytes: weightOf( group ), colliders: built.colliders, heightAt: built.heightAt, under: built.under, ground: city.ground, counts: { buildings: city.buildings.length, roads: city.roads.length }, since: performance.now() } );
 			known.set( tile.key, tile.bytes );
 			list();
 			const kit = dress?.();
@@ -264,8 +265,8 @@ export function createOutskirts( { data, scene, look = null, shared = {}, shadow
 			const made = await furnishSquare( tile.square, tile.planted, { ...kit, look, small, shadows, walk: shared.sidewalks, parent: hung, dx: tile.dx, dy: tile.dy, pause: still( tile ) } );
 			if ( ! made ) return;
 			tile.near = made;
-			// (What a car runs into: the steps up to the doors.)
-			if ( made.fronts?.solid ) { tile.colliders.add( made.fronts.solid ); made.fronts.solid.updateWorldMatrix( true, false ); useFastRaycast( made.fronts.solid ); }
+			// (What a car runs into, the steps up to the doors, and what it goes down: a street's stairs.)
+			for ( const solid of [ made.fronts?.solid, made.streetlife?.solid ] ) if ( solid ) { tile.colliders.add( solid ); solid.updateWorldMatrix( true, false ); useFastRaycast( solid ); }
 			tile.shopLit = kit.lights?.join( { shops: made.shops?.lights ?? [], at: tile.heightAt, dx: tile.dx, dy: tile.dy } ) ?? null;
 			tile.dressed = { bytes: weightOf( made.group ) + ( made.lawn?.bytes ?? 0 ) + ( made.shops?.bytes ?? 0 ), took: made.took };
 			tile.bytes += tile.dressed.bytes;
@@ -283,8 +284,7 @@ export function createOutskirts( { data, scene, look = null, shared = {}, shadow
 
 		if ( ! tile.near ) return;
 		tile.shopLit?.leave();
-		tile.near.fronts?.solid?.removeFromParent();
-		tile.near.fronts?.solid?.traverse( o => o.geometry?.dispose() );
+		for ( const solid of [ tile.near.fronts?.solid, tile.near.streetlife?.solid ] ) { solid?.removeFromParent(); solid?.traverse( o => o.geometry?.dispose() ); }
 		tile.near.dispose();
 		tile.hung.removeFromParent();
 		tile.bytes -= tile.dressed.bytes;
@@ -369,7 +369,7 @@ export function createOutskirts( { data, scene, look = null, shared = {}, shadow
 
 			const found = this.under( east, north );
 			if ( ! found ) return false;
-			return found.tile.roadsNear( found.east, found.north, reach );
+			return found.tile.roadsNear( found.east, found.north, reach ) || !! found.tile.onLot?.( found.east, found.north );
 
 		},
 		// Each frame: asks for the squares the ride is coming to (the nearest first, what's ahead

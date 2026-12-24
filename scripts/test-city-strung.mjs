@@ -36,9 +36,9 @@ test( 'the streets are where they should be, and nothing hangs low enough for a 
 	for ( const { id, along, every, high, tinsel, red } of STREETS ) {
 
 		assert.ok( every > 3 && along.length > 1, id );
-		for ( const [ lat, lon ] of along ) assert.ok( lat > 40.713 && lat < 40.721 && lon > - 74.001 && lon < - 73.996, id );
+		for ( const [ lat, lon ] of along ) assert.ok( lat > ( id === 'stone-street-lights' ? 40.704 : 40.713 ) && lat < 40.721 && lon > ( id === 'stone-street-lights' ? - 74.0105 : - 74.001 ) && lon < - 73.996, id );
 		// (The widest of them is 16 m from wall to wall.)
-		const wide = id === 'doyers-street' ? 10 : 16, low = tinsel ? high - 0.6 : high - 0.35 - wide * 0.035 - ( red ? 1.1 : 0.66 );
+		const wide = { 'doyers-street': 10, 'stone-street-lights': 11.5 }[ id ] ?? 16, low = tinsel ? high - 0.6 : high - 0.35 - wide * 0.035 - ( red ? 1.1 : 0.66 );
 		assert.ok( low > 4.4, `${ id }: ${ low }` );
 
 	}

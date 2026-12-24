@@ -6,6 +6,8 @@ import assert from 'node:assert/strict';
 import { existsSync, readFileSync } from 'node:fs';
 import { test } from 'node:test';
 import { drawn, faults, walled } from './bridge-holes.mjs';
+import { buildBridges } from '../src/drive-app/city/bridges.js';
+import { roadGrid } from '../src/drive-app/city/build.js';
 import { CLEAR, deckHeights } from '../src/drive-app/city/decks.js';
 import { deckGates, gateLining, wallAround, wallOpenings } from '../src/drive-app/city/deck-gates.js';
 import { ICON_PLACES, iconsIn, partOf } from '../src/drive-app/city/icon-places.js';
@@ -239,5 +241,25 @@ test( 'a street along the river that the map calls a bridge stays as low as its 
 	const river = ( x, y ) => y > 30, along = quay => { const ways = [ way( [ [ - 400, 0 ], [ - 210, 0 ] ] ), bridge( [ - 210, - 150, - 90, - 30, 30, 90, 150, 210 ].map( x => [ x, 0 ] ), { quay } ), way( [ [ 210, 0 ], [ 400, 0 ] ] ) ]; return wet => Math.max( ...deckHeights( ways, { ...flat, wet } ).heights[ 1 ]?.y ?? [ 5 ] ) - 5; };
 	assert.ok( along( true )( river ) < 1, `${ along( true )( river ) } m up` );
 	assert.ok( along( false )( river ) > 3 && Math.abs( along( true )( () => false ) - along( false )( () => false ) ) < 0.01 );
+
+} );
+
+test( 'nothing that holds a road up stands in a street under it', () => {
+
+	// (Thirty high roads in two pieces each, of every width and length, over streets where the pieces meet and further along; road lines in tenths of a metre.)
+	const streets = [ - 34, 0, 31, 62, 95 ].map( x => [ [ x * 10, - 600, x * 10, 31000 ], 10, 'minor', null, 0, 0, 0 ] );
+	const high = Array.from( { length: 30 }, ( _, k ) => { const y = k * 1000, w = [ 7, 12, 18 ][ k % 3 ], from = - 380 - k * 7; return [ [ [ from, y, 0, y ], w, 'major', [ 190, 190 ], 0, 0, 0 ], [ [ 0, y, 1200, y ], w, 'major', [ 190, 190 ], 0, 0, 0 ] ]; } ).flat();
+	const { group, count } = buildBridges( { roads: [ ...streets, ...high ] }, () => 1, { under: roadGrid( { roads: streets } ) } );
+	assert.ok( count.piers > 25 && count.abutments === 0, JSON.stringify( count ) );
+	let low = 0;
+	const inWay = new Set();
+	group.traverse( ( { geometry } ) => {
+
+		const at = geometry?.getAttribute( 'position' );
+		for ( let i = 0; at && i < at.count; i ++ ) if ( at.getY( i ) < 5 ) { low ++; const e = - at.getX( i ); if ( streets.some( ( [ line ] ) => Math.abs( e - line[ 0 ] / 10 ) < 5 ) ) inWay.add( `${ Math.round( e ) },${ Math.round( at.getZ( i ) ) }` ); }
+
+	} );
+	assert.ok( low > 200, `${ low } low corners` );
+	assert.deepEqual( [ ...inWay ], [] );
 
 } );

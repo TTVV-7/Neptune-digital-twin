@@ -99,9 +99,28 @@ export function* bridgeParts( city, at, { under = () => false, built = () => fal
 
 			const span = st.s1 - st.s0, seed = index * 13 + k, wetRun = st.wet * STEP;
 			if ( span < 8 ) continue;
-			const type = foot ? 'foot' : wetRun > 60 && width >= 7 ? ( hash( seed, 1 ) < 0.5 ? 'truss' : st.high > 7 ? 'arch' : 'piers' ) : st.high > 6 && st.high < 24 && span > 30 && span < 150 && hash( seed, 1 ) < 0.3 ? 'arch' : 'piers';
+			let type = foot ? 'foot' : wetRun > 60 && width >= 7 ? ( hash( seed, 1 ) < 0.5 ? 'truss' : st.high > 7 ? 'arch' : 'piers' ) : st.high > 6 && st.high < 24 && span > 30 && span < 150 && hash( seed, 1 ) < 0.3 ? 'arch' : 'piers';
 			// (Over a wide water, the truss or arch spans the water; piers carry the rest.)
 			const m0 = wetRun > 60 ? Math.max( st.s0, st.w0 - 10 ) : st.s0, m1 = wetRun > 60 ? Math.min( st.s1, st.w1 + 10 ) : st.s1, main = m1 - m0;
+			// An arch's rib a part of the way along it: a parabola from end to end, its crown just under the deck.
+			const rib = t => {
+
+				const w = where( m0 + main * t ), a = where( m0 ), b = where( m1 ), crown = where( ( m0 + m1 ) / 2 );
+				const spring0 = Math.max( a.ground, a.y - st.high ), spring1 = Math.max( b.ground, b.y - st.high );
+				const base = spring0 + ( spring1 - spring0 ) * t, rise = crown.y - 1.6 - ( spring0 + spring1 ) / 2;
+				return { w, y: Math.min( w.y - 1.5, base + rise * 4 * t * ( 1 - t ) ) };
+
+			};
+
+			const pieces = Math.max( 8, Math.round( main / 6 ) );
+			// (No arch whose ribs come down in a street, or low over one: columns, which keep out of it.)
+			if ( type === 'arch' ) for ( let i = 0; i <= pieces; i ++ ) {
+
+				const { w, y } = rib( i / pieces );
+				if ( ! w.wet && y - w.ground < 5.5 && [ - 0.7, 0.7 ].some( s => under( ...side( w, s * half ), 0.8 ) ) ) type = 'piers';
+
+			}
+
 			if ( span > 50 && spots.length < 40 ) { const w = where( ( m0 + m1 ) / 2 ); spots.push( [ type, Math.round( w.e + w.dir.y * 70 ), Math.round( w.n - w.dir.x * 70 ), Math.round( Math.atan2( - w.dir.y, w.dir.x ) * 100 ) / 100, Math.round( w.y ) ] ); }
 			count[ type ] ++;
 
@@ -109,7 +128,8 @@ export function* bridgeParts( city, at, { under = () => false, built = () => fal
 			if ( ! foot ) for ( const [ s, back ] of [ [ st.s0, - 1 ], [ st.s1, 1 ] ] ) {
 
 				const w = where( s );
-				if ( w.wet || s < 1 || s > length - 1 || city.drive && under( w.e, w.n, half ) ) continue;
+				// (Not where it only goes on into the next piece of the same deck: `s` counts in steps.)
+				if ( w.wet || s < 1 || s > length - STEP || ( city.drive || w.y - w.ground > 4 ) && under( w.e, w.n, half ) ) continue;
 				solid.box( w.e, w.n, w.ground - 0.5, w.y - 0.9, w.dir, 0.5, half + 0.3, CONCRETE );
 				for ( const sgn of [ - 1, 1 ] ) {
 
@@ -127,16 +147,21 @@ export function* bridgeParts( city, at, { under = () => false, built = () => fal
 				// (A truss carries a long span: its piers are few and heavy.)
 				const gap = foot ? 14 : 20 + hash( seed, 2 ) * 10;
 				const sets = Math.max( 0, Math.round( span / gap ) - 1 );
-				const form = foot ? 3 : width >= 12 ? 1 : Math.floor( hash( seed, 3 ) * 3 );
+				const usual = foot ? 3 : width >= 12 ? 1 : Math.floor( hash( seed, 3 ) * 3 );
+				// Where one's feet are across the deck, and how much room each takes: a single column, two or three, a wall, a foot bridge's post.
+				const columns = width >= 16 ? 3 : 2;
+				const FEET = [ [ [ 0, 1.5 ] ], Array.from( { length: columns }, ( _, c ) => [ ( c / ( columns - 1 ) - 0.5 ) * width * 0.66, 1 ] ), [ - 0.8, 0, 0.8 ].map( s => [ s * half, 0.8 ] ), [ [ 0, 1.5 ] ] ];
+				const free = ( w, feet ) => ! feet.some( ( [ s, room ] ) => { const [ e, n ] = side( w, s ); return under( e, n, room ) || built( e, n ) || others.below( e, n, w.y, index ); } );
 				for ( let i = 1; i <= sets; i ++ ) {
 
-					let s = st.s0 + span * i / ( sets + 1 ), w = where( s );
+					const s = st.s0 + span * i / ( sets + 1 );
+					let w = where( s ), form = usual;
 					if ( type === 'arch' && s > m0 - 4 && s < m1 + 4 ) continue;
-					// (Not in a street under it: along a little either way.)
-					for ( const shift of [ 0, 5, - 5, 9, - 9 ] ) {
+					// (Not in a street under it: along a little either way, or one column where there's no room for more.)
+					search: for ( form of usual === 0 || foot ? [ usual ] : [ usual, 0 ] ) for ( const shift of [ 0, 5, - 5, 9, - 9 ] ) {
 
 						w = where( s + shift );
-						if ( ! under( w.e, w.n, 1.5 ) && ! built( w.e, w.n ) && ! others.below( w.e, w.n, w.y, index ) ) break;
+						if ( free( w, FEET[ form ] ) ) break search;
 						w = null;
 
 					}
@@ -154,7 +179,6 @@ export function* bridgeParts( city, at, { under = () => false, built = () => fal
 					} else if ( form === 1 ) {
 
 						// Columns under a cap beam.
-						const columns = width >= 16 ? 3 : 2;
 						for ( let c = 0; c < columns; c ++ ) {
 
 							const [ e, n ] = side( w, ( c / ( columns - 1 ) - 0.5 ) * width * 0.66 );
@@ -175,17 +199,6 @@ export function* bridgeParts( city, at, { under = () => false, built = () => fal
 			if ( type === 'arch' ) {
 
 				// Two ribs, a parabola from end to end, its crown just under the deck; columns up from them.
-				const a = where( m0 ), b = where( m1 ), crown = where( ( m0 + m1 ) / 2 );
-				const spring0 = Math.max( a.ground, a.y - st.high ) , spring1 = Math.max( b.ground, b.y - st.high );
-				const pieces = Math.max( 8, Math.round( main / 6 ) );
-				const rib = t => {
-
-					const w = where( m0 + main * t );
-					const base = spring0 + ( spring1 - spring0 ) * t, rise = crown.y - 1.6 - ( spring0 + spring1 ) / 2;
-					return { w, y: Math.min( w.y - 1.5, base + rise * 4 * t * ( 1 - t ) ) };
-
-				};
-
 				for ( const sgn of [ - 1, 1 ] ) for ( let i = 0; i < pieces; i ++ ) {
 
 					const p = rib( i / pieces ), q = rib( ( i + 1 ) / pieces );

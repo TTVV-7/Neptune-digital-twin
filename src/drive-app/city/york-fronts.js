@@ -465,6 +465,7 @@ export function* yorkFronts( shops, footprints, { region, street, main, built, o
 
 	yield;
 
+	const MODERN = new Set( [ 'ribbon', 'piers_glass', 'mies', 'metal_panel', 'rockefeller', 'glass_fins', 'glass_dark', 'curtain' ] ); // (Nobody painted those.)
 	// Old painted adverts, high on the side wall of a building that stands over the one next door: the front at
 	// that end of it carries it. `painted`: { end (0 the wall's start, 1 its end), k (which), from, to (m, the scene's heights), deep (how far back it runs) }.
 	const boxes = footprints.map( f => { let x0 = Infinity, x1 = - Infinity, y0 = Infinity, y1 = - Infinity; for ( const { x, y } of f.p ) { x0 = Math.min( x0, x ); x1 = Math.max( x1, x ); y0 = Math.min( y0, y ); y1 = Math.max( y1, y ); } return [ x0, x1, y0, y1 ]; } );
@@ -475,7 +476,7 @@ export function* yorkFronts( shops, footprints, { region, street, main, built, o
 	for ( const wall of walls ) {
 
 		const { f, tall } = wall;
-		if ( ! wall.big || tall < 13 || tall > 70 || wall.part === 'square' || wall.part === 'fifth' || hash( wall.i * 11 + 7 ) > 0.45 ) continue;
+		if ( ! wall.big || tall < 13 || tall > 70 || wall.part === 'square' || wall.part === 'fifth' || MODERN.has( f.style ) || hash( wall.i * 11 + 7 ) > 0.45 ) continue;
 		if ( ++ looked % 6 === 0 ) yield;
 		for ( const end of [ 0, 1 ] ) {
 

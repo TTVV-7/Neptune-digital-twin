@@ -6,7 +6,7 @@ import { deckHeights } from '../src/drive-app/city/decks.js';
 import { newYorkBridge } from '../src/drive-app/city/new-york-bridges.js';
 import { OWN_BRIDGES, layBridge, layWay } from '../src/drive-app/city/own-bridges.js';
 
-const NAMES = [ 'brooklyn', 'manhattan', 'williamsburg', 'queensboro', 'george-washington', 'verrazzano', 'triborough', 'whitestone', 'throgs-neck' ];
+const NAMES = [ 'brooklyn', 'manhattan', 'williamsburg', 'queensboro', 'george-washington', 'verrazzano', 'triborough', 'whitestone', 'throgs-neck', 'bayonne', 'washington', 'high-bridge' ];
 // Its towers' own middle at the middle of the map.
 const laid = own => {
 
