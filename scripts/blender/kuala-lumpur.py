@@ -307,10 +307,10 @@ def abdul_samad():
             q = (z1 - z0) / 2 if ax else (x1 - x0) / 2
             n = max(1, round(2 * q / bay))
             horseshoe(k, brick, trim, dark, F, -q, q, 0, h * 0.5, n, 0.7, 0.55)
-            horseshoe(k, brick, trim, dark, F, -q, q, h * 0.5, h, 2 * n if bay > 3.9 else n, 0.6, 0.6)
+            horseshoe(k, brick, trim, dark, F, -q, q, h * 0.5, h, 2 * n if ax < 0 and x0 < -30 else n, 0.6, 0.6)
             for y, t in ((h * 0.5 - 0.3, 0.6), (h - 0.3, 0.6), (h * 0.2, 0.22), (h * 0.33, 0.22), (h * 0.7, 0.22)):
                 k.box(trim, (2 * q + 0.5, t, 0.4 if t > 0.5 else 0.08), (0, y, 0.12 if t > 0.5 else 0.03), F)
-            battlements(k, trim, F, -q, q, h + 0.3, 0.9, 1.0, 0.3)
+            battlements(k, trim, F, -q, q, h + 0.3, 1.5, 1.1, 0.3)
         k.poly(roof, (x0, h, z0), (x1, h, z0), (x1, h, z1), (x0, h, z1))
         a, b = (x1 - x0) / 2 - 1.6, (z1 - z0) / 2 - 1.6
         if min(a, b) > 3:

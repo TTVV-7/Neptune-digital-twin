@@ -20,7 +20,7 @@ from vancouver import block, glass, oblong  # noqa: E402
 from india import battlements, dome, solid  # noqa: E402
 from shanghai import metal, stone  # noqa: E402
 from towers import banded, ccw, fins, out_of, prism, rounded  # noqa: E402
-from southeast import arches, belfry, build, moved, octagon, pediment, person, pilasters, ringed, sides_of  # noqa: E402
+from southeast import arches, belfry, build, colonial, moved, octagon, pediment, person, pilasters, ringed, sides_of, tiled  # noqa: E402
 
 
 def monas():
@@ -315,52 +315,6 @@ def istana():
     k.grid(mat("fp_red", 0xC21F2B, 0.75), [[(46, 20.8 - v, 0.1 + u * 5) for u in (0, 0.5, 1)] for v in (0, 1.6)])
     k.grid(mat("fp_white", 0xF2F2EE, 0.75), [[(46, 20.8 - v, 0.1 + u * 5) for u in (0, 0.5, 1)] for v in (1.6, 3.2)])
     return k.node("istana-merdeka", 4.0, 0.45, 8)
-
-
-def tiled(k, tile, x0, x1, z0, z1, y, rise, over=0.7, dormers=0, wall=None, along=None):
-    """A hipped roof of red tile, small dormers along its long sides."""
-    x0, x1, z0, z1 = x0 - over, x1 + over, z0 - over, z1 + over
-    long_z = (z1 - z0) > (x1 - x0) if along is None else along
-    r = min(x1 - x0, z1 - z0) / 2
-    P = [(x0, y, z0), (x1, y, z0), (x1, y, z1), (x0, y, z1)]
-    cx, cz = (x0 + x1) / 2, (z0 + z1) / 2
-    if long_z:
-        a, b = (cx, y + rise, z0 + r), (cx, y + rise, z1 - r)
-        for f in ((P[0], P[1], a), (P[1], P[2], b, a), (P[2], P[3], b), (P[3], P[0], a, b)):
-            k.poly(tile, *f)
-    else:
-        a, b = (x0 + r, y + rise, cz), (x1 - r, y + rise, cz)
-        for f in ((P[0], P[1], b, a), (P[1], P[2], b), (P[2], P[3], a, b), (P[3], P[0], a)):
-            k.poly(tile, *f)
-    for i in range(dormers):
-        for s in (-1, 1):
-            t = (i + 0.5) / dormers
-            if long_z:
-                F = facing(cx + s * r * 0.62, mix(z0 + r, z1 - r, t), s, 0)
-            else:
-                F = facing(mix(x0 + r, x1 - r, t), cz + s * r * 0.62, 0, s)
-            y0 = y + rise * 0.36
-            k.box(wall, (1.3, 1.6, 1.6), (0, y0, -0.8), F)
-            k.box(stone("col_dark", 0x33413A), (0.8, 1.0, 0.1), (0, y0 + 0.3, 0.02), F)
-            pediment(k, wall, F, 0.8, y0 + 1.6, 0.7, 0.2)
-
-
-def colonial(k, wall, trim, shut, dark, F, h, floors, n, y0=0.8, door=(), tall=0.6, wide=0.42):
-    """Rows of tall sash windows with green shutters open beside them."""
-    for y, H in floors:
-        for i in range(n):
-            if (y, i) in door:
-                continue
-            s = mix(-h, h, (i + 0.5) / n)
-            w = 2 * h / n * wide
-            t = H * tall
-            k.box(trim, (w + 0.36, t + 0.36, 0.16), (s, y + H * 0.2 - 0.18, 0.04), F)
-            k.box(dark, (w, t, 0.12), (s, y + H * 0.2, 0.09), F)
-            k.box(trim, (0.1, t, 0.14), (s, y + H * 0.2, 0.12), F)
-            k.box(trim, (w, 0.1, 0.14), (s, y + H * 0.2 + t * 0.55, 0.12), F)
-            if shut:
-                for q in (-1, 1):
-                    k.box(shut, (w * 0.5, t, 0.1), (s + q * w * 0.8, y + H * 0.2, 0.14), F)
 
 
 def fatahillah():
