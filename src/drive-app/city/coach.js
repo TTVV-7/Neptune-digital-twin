@@ -93,6 +93,11 @@ export const HINTS = [
 		ready: s => s.still > STILL_FOR && ! s.police, keep: s => s.still > 0, done: s => s.walking,
 	},
 	{
+		id: 'runway', once: true, urgent: true, need: 0, stay: 12,
+		text: { keys: 'A runway! {T} for wings, then hold {W}', touch: 'A runway! {✈} for wings, then hold {GAS}', pad: 'A runway! Right on the {D-pad} for wings, then hold {RT}' },
+		ready: s => s.runway && s.air === 0 && ! s.police && ! s.plane, keep: s => s.runway && ! s.police, done: s => s.plane && s.runway,
+	},
+	{
 		id: 'plane', once: true, need: 0, stay: 10,
 		text: { keys: 'Press {T} to turn into a plane', touch: 'Tap {✈} to turn into a plane', pad: 'Press right on the {D-pad} to turn into a plane' },
 		ready: s => s.driven > PLANE_AFTER && s.air === 0 && ! s.police && ! s.plane, keep: s => ! s.police, done: s => s.plane,
@@ -328,6 +333,7 @@ export function createSenses( driver ) {
 		return {
 			...time, driving, walking, free, plane, police, speed, gas, steer, reset,
 			trick: tricked && time.air > 0,
+			runway: driving && ( driver.grounded || plane ) && !! driver.airfield?.at( driver.east, driver.north, driver.heading )?.runway?.over,
 			looked: Math.abs( driver.look?.yaw ?? 0 ) > 12 || Math.abs( driver.look?.pitch ?? 0 ) > 8,
 			boosting: !! driver.firing, drifting: !! driver.drifting, handbrake: !! driver.handbrake, gauge: driver.gauge ?? 1,
 		};
@@ -372,6 +378,7 @@ export const KEYS = [
 		[ '{B}', '{BOOST}', '{B}', 'boost' ],
 		[ '{Q} {E}', '{ROLL}', '{LB} {RB}', 'roll' ],
 		[ '{Z} {X}', null, null, 'loop' ],
+		[ '{Shift}', null, null, 'over a runway: down to land, let go for the last bit' ],
 	] ],
 	[ 'Submarine', [
 		[ '{P}', '{Dive}', '{D-pad up}', 'dive, from the boat (in Vancouver\'s harbour), and back up' ],

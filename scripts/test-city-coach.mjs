@@ -219,7 +219,20 @@ test( 'the police, a jump, standing still and the plane, each once when it comes
 	me.driver.aircraft.on = false;
 	me.driver.speed = 0;
 	assert.equal( me.run( 60 ), null );
-	assert.deepEqual( [ ...me.lessons.learnt ].sort(), HINTS.map( h => h.id ).filter( id => id !== 'stuck' ).sort() );
+	assert.deepEqual( [ ...me.lessons.learnt ].sort(), HINTS.map( h => h.id ).filter( id => id !== 'stuck' && id !== 'runway' ).sort() );
+
+} );
+
+test( 'on a runway it says how to take off, at once and once', () => {
+
+	const me = play();
+	me.driver.airfield = { at: () => ( { runway: { over: true } } ) };
+	assert.equal( me.run( 1 ), 'runway' );
+	me.driver.aircraft.on = true;
+	me.run( 0.1 );
+	assert.equal( me.hint.phase, 'done' );
+	me.driver.aircraft.on = false;
+	assert.notEqual( me.run( 3 ), 'runway' );
 
 } );
 

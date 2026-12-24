@@ -30,9 +30,10 @@ address, and the construction app is unchanged by it.
 2. **Pick a place**, any of these ways:
    - **Search** for a place or an address and press Enter (or **Go**). It only searches when you ask,
      never as you type. Typed coordinates (`46.57, 8.42`, or `46.57° N, 8.42° E`) need no search.
-   - **Start spots**: a dozen places worth a drive (Neptune Terminals, the Sea-to-Sky Highway, the Lions
-     Gate, Golden Gate and Sydney Harbour bridges, Times Square, Monaco, Shibuya, the Furka Pass, the
-     Grand Canyon, the Arc de Triomphe and the Las Vegas Strip).
+   - **Start spots**: sixteen places worth a drive (Neptune Terminals, the Sea-to-Sky Highway, the Lions
+     Gate, Golden Gate and Sydney Harbour bridges, Times Square, Monaco, Shibuya, the Furka and Stelvio
+     passes, Big Sur, the Nordschleife, Spa, the Grand Canyon, the Arc de Triomphe and the Las Vegas
+     Strip).
    - **Recent**: the last six places you drove (kept in this browser).
    - **Tap the globe** anywhere to drop a pin.
 
@@ -7728,6 +7729,42 @@ each is, where its drives start (a pick within 1.5 km of a start begins there), 
   wrong (Niagara's river levels, the pyramids' melted tops). A new one also needs a line in `ready-spots.js`
   and `node scripts/make-skylines.mjs <id>`.
 - Tests: `npm run test:city-wonders`.
+
+### Famous drives
+
+The Stelvio Pass, the coast road at Big Sur, the Nordschleife and Spa are wonders with a road of their own
+(`drive` in `wonders.js`: `pass`, `coast` or `race`), drawn whole however fast it's driven.
+
+- **The road** is `drive/public/cities/wonders/<id>-road.json`, made by `scripts/wonders/drives.py` from the open
+  map's line and the open heights: its width, slope, camber, level ground each side, bridges and bends' names.
+- `drive-roads.js` reads it and cuts and banks the land to it; `drive-build.js` draws and is what's driven on
+  (`road[ 6 ] === 4` marks its pieces in a square, which `build.js` and `pavement.js` leave alone). Steel rails
+  have a plain upright face, never drawn, that stops the car: their folds lean too far to.
+- Place names only: no event names, logos or sponsors' boards.
+- **Drive them by robot**: `ROAD=1 node scripts/soak-city.mjs spa 60` (`stelvio`, `bigsur`, `nordschleife`;
+  `PHONE=1` for a phone's page) says how far it got, and where it left the road or the surface was wrong.
+
+## City Drive's airports (since 2026-12-24)
+
+Any airport the open map knows is a real one in City Drive: runways, taxiways, aprons and gates where they
+are, on level ground, with parked planes, jet bridges, a control tower, a windsock, signs and lights, and you
+can take off and land there. The menu's "Or take off from an airport" list is `AIRPORTS` in `cities.js`; every
+other one is reached by picking it on the map or driving there. No airline's name, livery or logo is drawn.
+
+- **Reading the map**: `airfields.js` (plain, tested in node), called by `place.js`, makes `city.airport`. The map
+  has runways in pieces, so they're joined; a square past the first reads the same airport by itself and comes to
+  the same runway and ground. It also levels the ground, and says where trees, bushes and grass keep away.
+- **Drawing it**: `airfield-shapes.js` lays pavement, paint and lights; `airport.js` puts out planes, bridges,
+  tower and signs. `main.js` does so for the first square, `dress.js` and `outskirts.js` for the ones after: a change
+  to one goes in both. The gates' floodlights are lamps with `flood` (`lighting.js`).
+- **Taking off and landing**: `airfield-flight.js` holds every number and word (`FIELD_RULES`, `GRADES`), and
+  `src/plane.js` asks it through `driver.airfield`, which only City Drive sets. In the other worlds a plane lifts off
+  from a standstill as before. On pavement **T** unfolds the wings and stays on the wheels (the `rolling` phase); **W**
+  speeds up and **Space** lifts off once it's fast enough (130 km/h, less for slow rides). Coming down over a
+  runway the sink eases off; it's graded by how gently and how near the centreline, and a good one fills some of
+  the booster. No leaderboard points come from it.
+- **Left out of the list**: Lukla and Madeira, whose runways the free height map makes far too steep.
+- Tests: `npm run test:city-airports`, `test:drive-plane`, `test:city-coach`.
 
 ## Forgotten passwords
 

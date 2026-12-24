@@ -201,3 +201,43 @@ def yosemite_extras(at, heights_at):
         print('  %s: top %d, drop %d over %d m, score %.2f, heading %d' % (name, top, drop, reach, score, np.degrees(np.arctan2(*u))))
         falls.append({'path': path, 'wide': wide, 'thick': thick, 'mist': .6 if tall > 90 else .4, 'plume': .35})
     return {'falls': falls}
+
+# The land set to a famous road (drives.py): just under it as far as its verges, cut into the slope over it and banked up
+# from the slope below, each spot by the stretch nearest it; and under any other stretch that comes near. drives.js's
+# setLand does the same, finer, to the squares built near the car.
+def carve(name, h, half, step, level, under=.35):
+    from scipy.spatial import cKDTree
+    z = np.load(f'{CACHE}/{name}-line.npz'); X, Y, H, W, B, S = z['X'][::2], z['Y'][::2], z['H'][::2] + level, z['wide'][::2] / 2, np.abs(z['bank'][::2]), z['span'][::2]
+    n = len(h); x = np.arange(n) * step - half; y = half - np.arange(n) * step; gx, gy = np.meshgrid(x, y); FAR = 45 + step
+    i0 = np.where((gx > X.min() - FAR) & (gx < X.max() + FAR) & (gy > Y.min() - FAR) & (gy < Y.max() + FAR)); P = np.c_[gx[i0], gy[i0]]
+    tree = cKDTree(np.c_[X, Y]); d, k = tree.query(P, distance_upper_bound=FAR); ok = d < FAR; P, d, k = P[ok], d[ok], k[ok]; at = (i0[0][ok], i0[1][ok]); own = h[at].astype('f8')
+    ex, ey = np.gradient(X)[k], np.gradient(Y)[k]; side = np.where(ex * (P[:, 1] - Y[k]) - ey * (P[:, 0] - X[k]) > 0, z['left'][::2][k], z['right'][::2][k])
+    flat = W[k] + side + step * .72; bed = H[k] - under - B[k] * W[k]; off = np.maximum(d - flat, 0)
+    new = np.where(S[k], np.minimum(own, H[k] - 3), np.clip(own, bed - off * 1.05, bed + off * 1.25))
+    # (Whatever else of the road comes within a spot's reach isn't buried by it.)
+    near = tree.query_ball_point(P, W.max() + 1.2 + step * .9); new = np.array([min(v, min((H[j] - under - B[j] * W[j] for j in js), default=v)) for v, js in zip(new, near)])
+    out = h.copy(); out[at] = new; return out
+
+# The road itself in the picture from above, for as far off as it isn't drawn.
+def road_tint(name, c, half, step, colour):
+    from scipy.spatial import cKDTree
+    z = np.load(f'{CACHE}/{name}-line.npz'); n = len(c); x = (np.arange(n) + .5) * step - half; gx, gy = np.meshgrid(x, -x); d, k = cKDTree(np.c_[z['X'], z['Y']]).query(np.c_[gx.ravel(), gy.ravel()], distance_upper_bound=30)
+    a = np.where(d < 30, np.clip((np.r_[z['wide'], 0][np.minimum(k, len(z['wide']))] / 2 + step * .5 - d) / step, 0, 1), 0).reshape(n, n, 1); return c * (1 - a) + np.array(colour) * a
+
+def stelvio(h, half, step, at, level): return h if step > 60 else carve('stelvio', h, half, step, level)
+def nordschleife(h, half, step, at, level): return h if step > 60 else carve('nordschleife', h, half, step, level)
+def spa(h, half, step, at, level): return h if step > 60 else carve('spa', h, half, step, level)
+def big_sur(h, half, step, at, level):
+    # (The sea's floor, well under its waves; the tiles have the surf anywhere from 3 m down to 2 m up.)
+    sea = ndi.binary_opening(h < .6, iterations=2); parts, count = ndi.label(sea); big = np.bincount(parts.ravel()) * step * step > 3e5; big[0] = False; sea = big[parts]
+    out = np.where(sea, np.minimum(h, -8), np.maximum(h, 1.2)); return out if step > 60 else carve('big-sur', out, half, step, level)
+def stelvio_tint(c, half, step): return c if half > 9000 else road_tint('stelvio', c, half, step, (.16, .16, .16))
+def nordschleife_tint(c, half, step): return c if half > 9000 else road_tint('nordschleife', paved('nordschleife', c, half, step, 60), half, step, (.12, .12, .125))
+def paved(name, c, half, step, reach):
+    # (A track's painted run-off and paddocks, brown or red at 10 m a pixel: asphalt's grey.)
+    from scipy.spatial import cKDTree
+    z = np.load(f'{CACHE}/{name}-line.npz'); n = len(c); x = (np.arange(n) + .5) * step - half; gx, gy = np.meshgrid(x, -x); d, _ = cKDTree(np.c_[z['X'], z['Y']]).query(np.c_[gx.ravel(), gy.ravel()], distance_upper_bound=reach)
+    near = np.clip((reach - np.minimum(d, reach)) / (reach * .3), 0, 1).reshape(n, n, 1); bare = np.clip((c[..., :1] / np.maximum(c[..., 1:2], 1e-3) - .82) / .12, 0, 1); grey = c.mean(-1, keepdims=True) * np.array((.98, 1, 1.0))
+    return c + (grey - c) * near * bare
+def spa_tint(c, half, step): return c if half > 9000 else road_tint('spa', paved('spa', c, half, step, 260), half, step, (.12, .12, .125))
+def big_sur_tint(c, half, step): return c if half > 9000 else road_tint('big-sur', c, half, step, (.15, .15, .15))

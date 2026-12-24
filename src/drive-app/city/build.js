@@ -22,13 +22,15 @@ import { buildTunnels, cutOpenings, tunnelParts } from './tunnels.js';
 import { pondSurfaces, seaDistance, shoreline, toTheWall } from './shore.js';
 import { buildSea, pondMaterial, waterTime } from './water.js';
 import { buildLandmarks, loadLandmarks } from './landmarks.js';
-import { GROUND, laidMaterial, landMaterial, paintMaterial, pathMaterial, roadMaterial, plazaMaterial, walkMaterial, wonderMaterial } from './ground-materials.js';
+import { airfieldMaterial, GROUND, laidMaterial, landMaterial, paintMaterial, pathMaterial, roadMaterial, plazaMaterial, walkMaterial, wonderMaterial } from './ground-materials.js';
 import { linesOf, sectionOf } from './street-section.js';
 import { cycleway, lanePaint, layMarks } from './lane-marks.js';
 import { parkingSides } from './kerbside.js';
 import { drivesOn } from './driving-side.js';
 import { Sheet, buildPavement, builtUp, groundLook, keep, pavementTest, planCrossings, regionOf, streetField, overWalks, LIFTS } from './pavement.js';
 import { HIGHWAY, SLIP, besideHighway, highwayGrid, layout } from './highways.js';
+import { layAirfield } from './airfield-shapes.js';
+import { airfieldTest } from './airfields.js';
 import { layPlazas, plazaTest } from './plazas.js';
 import {
 	BufferAttribute,
@@ -402,6 +404,8 @@ const MATERIALS = {
 	'paint-yellow': () => paintMaterial( 'yellow' ), 'paint-white': () => paintMaterial( 'white' ), 'paint-red': () => paintMaterial( 'red' ), 'paint-green': () => paintMaterial( 'green' ), 'paint-blue': () => paintMaterial( 'blue' ), 'paint-brick': () => paintMaterial( 'brick' ), 'paint-tar': () => paintMaterial( 'tar' ), facade: () => facadeMaterial( currentKit() ), roof: roofMaterial, iron: ironMaterial, 'tokyo-signs': signsMaterial, 'miami-signs': miamiSigns, 'india-signs': indiaSigns, ...AMERICAS_SIGNS, ...ASIA_SIGNS, 'china-signs': chinaSigns, 'thai-signs': thaiSigns, 'cairo-signs': cairoSigns,
 };
 MATERIALS.plaza = plazaMaterial;
+// (An airport's, each drawn over the one before: airfield-shapes.js.)
+Object.assign( MATERIALS, { 'air-apron': () => airfieldMaterial( 4 ), 'air-taxi': () => airfieldMaterial( 8 ), 'air-runway': () => airfieldMaterial( 12 ), 'air-white': () => paintMaterial( 'white', 16 ), 'air-yellow': () => paintMaterial( 'yellow', 14 ) } );
 for ( const name of [ 'chicago', 'losangeles', 'vegas' ] ) MATERIALS[ `${ name }-signs` ] = usaSigns( name );
 for ( const k of [ 1, 2, 3 ] ) MATERIALS[ `laid-${ k }` ] = () => laidMaterial( k );
 // (4: red asphalt, as the Mall's.)
@@ -641,6 +645,10 @@ function buildGround( ground, city = null, look = null, close = null ) {
 		if ( q && ! q.s.deck && q.edge < - 0.5 ) position[ i * 3 + 1 ] -= Math.min( 0.35, ( - 0.5 - q.edge ) * 0.2 );
 
 	}
+
+	// (And under an airport's pavement.)
+	const field = close && airfieldTest( city?.airport );
+	if ( field ) for ( let i = 0; i < columns * rows; i ++ ) if ( field.on( - position[ i * 3 ], position[ i * 3 + 2 ], - 1 ) ) position[ i * 3 + 1 ] -= 0.25;
 
 	geometry.computeBoundingBox();
 	geometry.computeBoundingSphere();
@@ -1004,7 +1012,7 @@ function buildRoads( city, colliders, group, at, close = null ) {
 
 		roadNumber ++;
 		// (A tunnel's own road is laid with its walls: tunnels.js.)
-		if ( bored === 1 || bored === 3 ) continue;
+		if ( bored === 1 || bored >= 3 ) continue;
 		// This street's junctions: where, and how far from each its lines stop.
 		const junctions = [];
 		if ( kind !== 'path' && width >= ( region?.studs ? 5 : 7 ) && ! heights ) for ( let k = 0; k < line.length; k += 2 ) {
@@ -1551,6 +1559,14 @@ function buildRoads( city, colliders, group, at, close = null ) {
 			add( colliders, made.verges, 'land' );
 			onWalk = walksOf( city, made.test );
 			if ( city.street?.plazas?.length ) add( colliders, layPlazas( city.street.plazas, { field, at, keep, sheet: new Sheet( [ [ 'uv', 2 ], [ 'laid', 1 ] ] ) } ).mesh( materialOf( 'plaza' ) ), 'plazas' );
+			if ( city.airport ) {
+
+				const { apron, taxi, runway, white, yellow } = layAirfield( city.airport, { at, half: city.size[ 0 ] / 2 } );
+				for ( const [ part, sheet ] of Object.entries( { apron, taxi, runway } ) ) add( colliders, sheet.mesh( materialOf( `air-${ part }` ) ), 'airfield' );
+				add( group, yellow.mesh( materialOf( 'air-yellow' ) ), 'airfield lines' );
+				add( group, white.mesh( materialOf( 'air-white' ) ), 'airfield lines' );
+
+			}
 
 		} else add( colliders, walks.mesh( materialOf( 'deck-walk' ) ), 'sidewalks' );
 		if ( region && walks.position.length ) add( colliders, walks.mesh( materialOf( 'deck-walk' ) ), 'deck-walks' );
@@ -2111,6 +2127,8 @@ const TAR_ROOFS = [ [ 0.07, 0.07, 0.075, FELT ], [ 0.10, 0.10, 0.10, FELT ], [ 0
 const TERRACE_ROOFS = [ [ 0.40, 0.19, 0.12, PAVED ], [ 0.44, 0.25, 0.17, PAVED ], [ 0.42, 0.39, 0.34, PAVED ], [ 0.30, 0.28, 0.25, FELT ], [ 0.52, 0.49, 0.43, PAVED ], [ 0.36, 0.33, 0.28, GRAVEL ] ];
 // Paris's: zinc, a little gravel and lead.
 const ZINC_ROOFS = [ [ 0.31, 0.33, 0.35, METAL ], [ 0.38, 0.40, 0.42, METAL ], [ 0.25, 0.27, 0.30, METAL ], [ 0.34, 0.36, 0.38, METAL ], [ 0.42, 0.41, 0.38, GRAVEL ], [ 0.33, 0.32, 0.30, GRAVEL ], [ 0.20, 0.205, 0.21, FELT ] ];
+// An airport's terminals and hangars: pale sheets of metal and membrane.
+const HANGAR_ROOFS = [ [ 0.58, 0.58, 0.56, FELT ], [ 0.46, 0.47, 0.48, METAL ], [ 0.52, 0.53, 0.53, FELT ], [ 0.36, 0.37, 0.38, FELT ] ];
 const DUSTY_ROOFS = [ [ 0.47, 0.40, 0.29, DUST ], [ 0.42, 0.36, 0.27, PAVED ], [ 0.52, 0.45, 0.34, PAVED ], [ 0.36, 0.32, 0.26, DUST ], [ 0.56, 0.52, 0.45, DUST ] ];
 const ZINC = new Color( 0x868f95 ), SLATE = new Color( 0x5a626b );
 // Buildings standing over the water (boathouses, net lofts, wharf sheds): their looks and paint.
@@ -2191,6 +2209,7 @@ function buildBuildings( city, colliders, at, exclude, { parkades = [], wet = nu
 	// (A whole city's thousands of low roofs go without the parapet's inner side, seen only from the air: tens of MB.)
 	const rims = city.buildings.length < 20000;
 	const kit = currentKit();
+	const field = airfieldTest( city.airport );
 	// (What's in front of an old house's door: how far the street is, and whether it's a big one. front-walls.js.)
 	const inFront = FRONTS[ city.region ] ? frontRoom( city.roads ) : null;
 	const flats = part?.zinc ? ZINC_ROOFS : part?.dusty ? DUSTY_ROOFS : part?.terraces ? TERRACE_ROOFS : part?.setback ? TAR_ROOFS : FLAT_ROOFS;
@@ -2530,7 +2549,7 @@ function buildBuildings( city, colliders, at, exclude, { parkades = [], wet = nu
 
 			// Its finish picked per building, whatever the walls; a parkade's top deck is asphalt (and
 			// extras.js parks cars on it).
-			const [ red, green, blue, finish ] = parkade || carRoof ? [ 0.12, 0.12, 0.125, ROOFING.gravel ] : pick( flats, index * 1.37 + 0.11 );
+			const [ red, green, blue, finish ] = parkade || carRoof ? [ 0.12, 0.12, 0.125, ROOFING.gravel ] : pick( field && ! house && p.some( v => field.off( v.x, v.y ).apron < 12 ) ? HANGAR_ROOFS : flats, index * 1.37 + 0.11 );
 			roofs.flatRoof( [ p.flatMap( v => [ v.x * 10, v.y * 10 ] ) ], eave + ( house ? 0 : 0.15 ), roofTint.setRGB( red, green, blue ), finish );
 			if ( parkade || carRoof ) footprints.decks.push( { p, y: eave + 0.17, index } );
 			else if ( ! house && top - foot > 45 && p.length >= 4 && ! own?.n ) {

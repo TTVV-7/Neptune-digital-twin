@@ -85,6 +85,9 @@ import { compile, createArrivals } from './arrivals.js';
 import { sendPartsWith } from './part-send.js';
 import { makePlace, shapeCity, stopMaking, warmUp } from './square-maker.js';
 import { raiseSquare } from './square-shapes.js';
+import { buildAirport } from './airport.js';
+import { airfieldTest } from './airfields.js';
+import { createAirfields } from './airfield-flight.js';
 import { iconsIn, inYard } from './icon-places.js';
 import { drawnBeyond, floodLies, seaMoves } from './water.js';
 import { createFlood, wading } from './flood.js';
@@ -101,10 +104,11 @@ import { countedHere } from '../visit-counted.js';
 import { buildWires, planWires } from './wires.js';
 import { buildLandmarks, loadLandmarks } from './landmarks.js';
 import { turnThings } from './turning.js';
-import { CITIES } from './cities.js';
+import { AIRPORTS, CITIES } from './cities.js';
 import { lookOf, placeLook } from './looks.js';
 import { closing, hazeSun, heightHaze } from './haze.js';
 import { buildWonder, loadWonder } from './wonder-land.js';
+import { buildDrive } from './drive-build.js';
 import { buildSights } from './wonder-sights.js';
 import { buildWoods } from './wonder-woods.js';
 import { bestStart, heightIn, opened, wonderOf } from './wonders.js';
@@ -190,7 +194,7 @@ nightLights();
 longShade();
 const shade = startShade( { renderer, toward: facadeSun, near: () => nearShadows ? lights.sun.target.position : null, night: () => daytime.state.night, sunny: () => sky.dome.material.uniforms.sunShare.value } );
 // Meshes that cast: the buildings, their roofs, landmarks and street things; not the flat ground.
-const FLAT = new Set( [ 'land', 'ponds', 'roads', 'sidewalks', 'plazas', 'water', 'far', 'crossings', 'lines', 'gutters', 'pitches', 'beds', 'aprons', 'paths', 'tunnel-lining', 'tunnel-roof', 'tunnel-signs', 'tunnel-glare' ] );
+const FLAT = new Set( [ 'land', 'ponds', 'roads', 'sidewalks', 'plazas', 'airfield', 'airfield lines', 'water', 'far', 'crossings', 'lines', 'gutters', 'pitches', 'beds', 'aprons', 'paths', 'tunnel-lining', 'tunnel-roof', 'tunnel-signs', 'tunnel-glare' ] );
 if ( shadows ) {
 
 	renderer.shadowMap.enabled = lights.sun.castShadow = true;
@@ -364,7 +368,7 @@ function clearAir( on ) {
 // (A made-up flood, flood.js: further down.)
 let flood = null;
 let outskirts = null, outskirtProps = null, outskirtModels = null, outskirtCrowd = null, hillsFor = null;
-const grounds = () => city ? [ city.colliders, ...outskirts ? outskirts.colliders() : [], ...wonder?.sights ? [ wonder.sights.solid ] : [], ...flood?.on ? [ flood.floor ] : [] ] : [];
+const grounds = () => city ? [ city.colliders, ...outskirts ? outskirts.colliders() : [], ...wonder?.sights ? [ wonder.sights.solid ] : [], ...wonder?.drive ? [ wonder.drive.solid ] : [], ...flood?.on ? [ flood.floor ] : [] ] : [];
 const models = new ModelManager( { getGround: grounds, renderer } );
 // (The pickup's paint alone is 96 MB at full size, on a phone.)
 if ( touch ) models.loader.register( phoneModels );
@@ -431,6 +435,8 @@ driver.slopes = true;
 // Steering, coasting and the chase view made for city streets (drive-feel.js), with the streets' own
 // ways (road-help.js) for the steering help and for R, which puts the car back on the nearest one.
 driver.feel = CITY_FEEL;
+// Its runways: taken off from and landed on (airfield-flight.js).
+driver.airfield = createAirfields( { city: () => city, outskirts: () => outskirts, input: () => document.body.dataset.input ?? ( touch ? 'touch' : 'keys' ) } );
 // The streets of the square a spot's on, and the spot in that square's own metres.
 function streetsAt( east, north ) {
 
@@ -486,7 +492,7 @@ const game = createMainGame( {
 	dry( east, north, foot ) {
 
 		if ( foot ) return ! float.on;
-		return !! city && city.heightAt( east, north ) > 0.5 && !! ( outskirts?.under( east, north ) ? outskirts.roadsNear( east, north, - 1 ) : city.roadsNear?.( east, north, - 1 ) );
+		return !! city && city.heightAt( east, north ) > 0.5 && !! ( driver.airfield.at( east, north )?.paved || ( outskirts?.under( east, north ) ? outskirts.roadsNear( east, north, - 1 ) : city.roadsNear?.( east, north, - 1 ) ) );
 
 	},
 } );
@@ -736,6 +742,7 @@ function feelGround() {
 	// (Past the first square of a built place: the square the car is on, in its own metres.)
 	const out = outskirts?.under( driver.east, driver.north );
 	const ground = out?.tile.ground ?? city.data.ground, east = out?.east ?? driver.east, at = out?.north ?? driver.north;
+	if ( driver.airfield.at( driver.east, driver.north )?.paved ) return;
 	if ( out ? outskirts.roadsNear( driver.east, driver.north, 2.5 ) : city.roadsNear?.( driver.east, driver.north, 2.5 ) ) return;
 	const { columns, rows, spacing, west, north, kinds, kinds_names: names } = ground;
 	const kind = names[ kinds[ Math.min( rows - 1, Math.max( 0, Math.round( ( north - at ) / spacing ) ) ) * columns + Math.min( columns - 1, Math.max( 0, Math.round( ( east - west ) / spacing ) ) ) ] ];
@@ -937,7 +944,7 @@ const chase = startChase( {
 const coach = createCoach( {
 	driver, card: keysCard, walking: () => game.walking, police: () => chase.state.on,
 	diving: () => submarine.on,
-	onRoad: ( e, n ) => ! city || float.on || !! ( outskirts?.under( e, n ) ? outskirts.roadsNear( e, n, 4 ) : city.roadsNear?.( e, n, 4 ) ?? true ),
+	onRoad: ( e, n ) => ! city || float.on || !! ( driver.airfield.at( e, n )?.paved || ( outskirts?.under( e, n ) ? outskirts.roadsNear( e, n, 4 ) : city.roadsNear?.( e, n, 4 ) ?? true ) ),
 } );
 $( 'police' ).checked = chase.on;
 $( 'police' ).addEventListener( 'change', e => { chase.on = e.currentTarget.checked; } );
@@ -1133,6 +1140,7 @@ async function openCity( id, { hold = false } = {} ) {
 		outskirts = null;
 		skyline?.dispose();
 		skyline = farLand = null;
+		wonder?.drive?.dispose();
 		wonder?.dispose();
 		wonder = null;
 		clearAir( false );
@@ -1265,7 +1273,7 @@ async function openCity( id, { hold = false } = {} ) {
 		const onStream = streamTest( streams );
 		// (Nor over a ramp down to a tunnel.)
 		const onCut = openingTest( built.under.openings );
-		const claimed = ( e, n ) => onCut( e, n, 0.8 ) || !! built.sports?.on( e, n ) || onFeature( e, n ) || onStream( e, n );
+		const onField = airfieldTest( data.airport ), claimed = ( e, n ) => !! onField?.clear( e, n ) || onCut( e, n, 0.8 ) || !! built.sports?.on( e, n ) || onFeature( e, n ) || onStream( e, n );
 		if ( hero ) built.colliders.add( hero.scene );
 		if ( hero ) weatherHero( hero.scene, built.heightAt );
 		// What's knocked flying when it's driven into, and scores (smash.js): the files below hand
@@ -1314,6 +1322,7 @@ async function openCity( id, { hold = false } = {} ) {
 			skip = built.under.openings.length ? ( e, n ) => !! block?.( e, n ) || onCut( e, n, 1 ) : block;
 			// (Nor on the ground that's a landmark's own.)
 			if ( data.landmarks?.some( l => l.yard || l.bare ) ) { const other = skip; skip = ( e, n ) => !! other?.( e, n ) || inYard( data.landmarks, e, n ); }
+			if ( onField ) { const other = skip; skip = ( e, n ) => !! other?.( e, n ) || onField.on( e, n, 6 ); }
 			// (The ways up to the roofs cars park on come first: no cars where there's none.)
 			console.info( 'City Drive: roof car parks', JSON.stringify( roofWays( built.footprints, built.heightAt, { built: buildingTest( built.footprints ), roadsNear, skip } ) ) );
 			built.extras = buildExtras( extras, built.heightAt, built.footprints, { skip } );
@@ -1365,7 +1374,8 @@ async function openCity( id, { hold = false } = {} ) {
 		const crossings = built.crossings ?? await ( asked?.crossings ?? [] );
 		built.group.add( buildCrossings( crossings, built.heightAt, { onWalk: walkTest( walkData ), onStreet: roadGrid( { roads: data.roads.filter( road => road[ 2 ] !== 'path' ) } ) } ) );
 		// The streets as the traffic and the people walking use them.
-		const net = buildNet( data, crossings );
+		// (Nobody else is out on a race track.)
+		const net = buildNet( data.drive === 'race' ? { ...data, roads: data.roads.filter( road => road[ 6 ] !== 4 ) } : data, crossings );
 		// The mountains and shores round it, out to the horizon.
 		await stage( 0.66, 'Shaping the mountains' );
 		const far = await ( asked?.far ?? null );
@@ -1388,6 +1398,17 @@ async function openCity( id, { hold = false } = {} ) {
 			wonder.sights.group.updateMatrixWorld( true );
 			if ( which.woods && ! touch ) built.group.add( buildWoods( which, land, wonder ) );
 			useFastRaycast( wonder.sights.solid );
+			// (The famous road through it: drive-build.js.)
+			if ( land.road ) {
+
+				const { east, north, wide } = wonder.offset, inner = built.heightAt;
+				const drive = wonder.drive = buildDrive( land.road, which, { origin: data.origin, cos: data.cos, natural: ( e, n ) => heightIn( near, ( e + east ) / wide, n + north ) } );
+				built.group.add( drive.group );
+				drive.group.updateMatrixWorld( true );
+				useFastRaycast( drive.solid );
+				built.heightAt = ( e, n ) => drive.heightAt( e, n ) ?? inner( e, n );
+
+			}
 			clearAir( true );
 			drawnBeyond( true );
 
@@ -1524,7 +1545,7 @@ async function openCity( id, { hold = false } = {} ) {
 				const kindAt = ( e, n ) => names[ kinds[ Math.min( rows - 1, Math.max( 0, Math.round( ( north - n ) / spacing ) ) ) * columns + Math.min( columns - 1, Math.max( 0, Math.round( ( e - west ) / spacing ) ) ) ] ];
 				// (No bed across a car park's way in.)
 				const ways = extras?.entrances ?? [];
-				built.gardens = buildGardens( extras, built.heightAt, built.footprints, { dusty: indian( data.region ) || data.region === 'cairo', aloft: skyPlants( data.skyparks, data.size[ 0 ] / 2, touch ), built: buildingTest( built.footprints ), roadsNear, onWalk: walkTest( walkData ), kindAt, skip: ( e, n ) => skip?.( e, n ) || claimed( e, n ) || built.shops.before( e, n ) || !! built.fronts?.before( e, n ) || ways.some( ( [ x, y ] ) => Math.abs( x - e * 10 ) < 90 && Math.abs( y - n * 10 ) < 90 ) } );
+				built.gardens = buildGardens( extras, built.heightAt, built.footprints, { dusty: indian( data.region ) || data.region === 'cairo', aloft: skyPlants( data.skyparks, data.size[ 0 ] / 2, touch ), built: buildingTest( built.footprints ), roadsNear, onWalk: walkTest( walkData ), kindAt, skip: ( e, n ) => !! data.drive || skip?.( e, n ) || claimed( e, n ) || built.shops.before( e, n ) || !! built.fronts?.before( e, n ) || ways.some( ( [ x, y ] ) => Math.abs( x - e * 10 ) < 90 && Math.abs( y - n * 10 ) < 90 ) } );
 				built.group.add( built.gardens.group );
 				await breathe();
 				// (No car park shutter across a street that runs through the building.)
@@ -1607,6 +1628,19 @@ async function openCity( id, { hold = false } = {} ) {
 			console.warn( 'City Drive: no landmarks', err );
 
 		}
+		// An airport's planes, tower, signs and lights.
+		if ( data.airport ) try {
+
+			built.airport = await buildAirport( data.airport, built.heightAt, { half: data.size[ 0 ] / 2 } );
+			built.group.add( built.airport.group );
+			if ( built.airport.solid ) { built.colliders.add( built.airport.solid ); useFastRaycast( built.airport.solid ); }
+			console.info( 'City Drive: airport', data.airport.name, JSON.stringify( built.airport.count ) );
+
+		} catch ( err ) {
+
+			console.warn( 'City Drive: a bare airport', err );
+
+		}
 		// (Rays from the car ask only the squares they pass over.)
 		fileSquares( built.colliders );
 
@@ -1623,12 +1657,12 @@ async function openCity( id, { hold = false } = {} ) {
 		uncover.opened();
 		pipes.opened();
 		// Its lamps and shopfronts, for after dark.
-		city.lights = cityLights( { lamps: [ ...built.props?.lamps ?? [], ...built.bridges?.lamps ?? [], ...hero?.lamps ?? [] ], shops: built.shops?.lights ?? [], at: built.heightAt } );
+		city.lights = cityLights( { lamps: [ ...built.props?.lamps ?? [], ...built.bridges?.lamps ?? [], ...hero?.lamps ?? [], ...built.airport?.lamps ?? [] ], shops: built.shops?.lights ?? [], at: built.heightAt } );
 		if ( city.lights.heads ) built.group.add( city.lights.heads );
 		{
 
 			const ground = [];
-			built.group.traverse( o => o.isMesh && [ 'roads', 'sidewalks', 'plazas', 'land' ].includes( o.name ) && ground.push( o ) );
+			built.group.traverse( o => o.isMesh && [ 'roads', 'sidewalks', 'plazas', 'airfield', 'land' ].includes( o.name ) && ground.push( o ) );
 			weather.ground( ground );
 			// A built place carries on past its square: the next ones over load as the ride nears them.
 			if ( data.id === 'place' && data.ground.moved && new URLSearchParams( location.search ).get( 'outskirts' ) !== '0' && lastPage.kills < 3 ) {
@@ -1637,7 +1671,7 @@ async function openCity( id, { hold = false } = {} ) {
 				const shared = {};
 				for ( const mesh of ground ) if ( ! Array.isArray( mesh.material ) ) shared[ mesh.name ] ??= mesh.material;
 				const inner = built.heightAt;
-				city.heightAt = ( east, north ) => outskirts?.heightAt( east, north ) ?? inner( east, north );
+				city.heightAt = ( east, north ) => wonder?.drive?.heightAt( east, north ) ?? outskirts?.heightAt( east, north ) ?? inner( east, north );
 				outskirts = createOutskirts( { data, scene, look: lookOf( spec ), shared, shadows, flat: FLAT, arrivals, prepare: ( walls, shops ) => workshop.prepare( walls, shops ), onColumn: struckColumn, small: touch, tight: lastPage.kills > 0, decodeElevation: elevationPicture,
 					// (The streets' trees, lamps and yards, and near by the parked cars, shops and the rest, as in the first square: dress.js.)
 					dress: () => outskirtProps && city?.props ? { kinds: outskirtProps, trees, wild: { thin: city.props.thin, most: { tree: touch ? 5000 : 14000, shrub: 5000, grass: 4000, rock: 2000 } }, models: outskirtModels, crowd: outskirtCrowd, grass: city.grass, lights: city.lights, onHit: scoreHit } : null } );
@@ -2353,6 +2387,7 @@ renderer.setAnimationLoop( time => {
 	guard( 'wind', () => updateWind( dt, driver.wind ) );
 	guard( 'grass', () => { city?.grass?.over( outskirts?.lawn( - camera.position.x, camera.position.z ) ?? null ); city?.grass?.update( camera ); } );
 	guard( 'signs', () => city?.signs?.update( time / 1000 ) );
+	guard( 'airport', () => city?.airport?.update( camera.position, driver.wind ) );
 	if ( touch && city?.props ) city.props.reach.far = DRAW_RANGE * 0.73;
 	guard( 'props', () => city?.props?.update( camera, driver, dt, east, north ) );
 	guard( 'smash', () => city?.smash?.update( driver, dt, east, north ) );
@@ -2426,7 +2461,7 @@ renderer.setAnimationLoop( time => {
 	const here = game.here();
 	guard( 'arrivals', () => arrivals.tick( view.opening || !! window.cityLoad?.active ) );
 	guard( 'outskirts', () => outskirts?.update( { driving: !! here, east: ( here ?? driver ).east, north: ( here ?? driver ).north, heading: ( here ?? driver ).heading, speed: ( here ?? driver ).speed, flying: !! driver.aircraft?.on, camera, range: uncover.range || DRAW_RANGE, driver, dt, from: { east, north }, clock: city?.traffic?.clock ?? 0, reachFar: touch ? DRAW_RANGE * 0.73 : 0 } ) );
-	guard( 'wonder', () => { if ( wonder ) { camera.updateMatrixWorld(); wonder.update( camera, viewCone.setFromProjectionMatrix( viewWay.multiplyMatrices( camera.projectionMatrix, camera.matrixWorldInverse ) ) ); } } );
+	guard( 'wonder', () => { if ( wonder ) { camera.updateMatrixWorld(); wonder.drive?.update( camera ); wonder.update( camera, viewCone.setFromProjectionMatrix( viewWay.multiplyMatrices( camera.projectionMatrix, camera.matrixWorldInverse ) ) ); } } );
 	guard( 'skyline', () => { if ( ! skyline ) return; if ( ! skylineOff ) closing.y = skyline.reach / DRAW_RANGE; const at = here ?? driver; skyline.update( { east: at.east, north: at.north, heading: at.heading, camera, range: uncover.range || DRAW_RANGE } ); } );
 	guard( 'car park doors', () => { if ( ! city?.parking ) return; const { parkades } = city.parking; parkades.update( - camera.position.x, camera.position.z ); openNear( parkades.cuts, camera.position.x, camera.position.z ); } );
 	guard( 'trains', () => city?.trains?.update( camera.position, dt, driver, city.traffic, city.walkers ) );
@@ -2568,6 +2603,8 @@ const finding = placeSpec() ? '' : ( new URLSearchParams( location.search ).get(
 
 	const say = text => $( 'found' ).replaceChildren( Object.assign( document.createElement( 'p' ), { textContent: text } ) );
 	const goTo = ( lat, lon, name ) => { location.href = `/city/?place=${ lat.toFixed( 5 ) },${ lon.toFixed( 5 ) }&name=${ encodeURIComponent( name.slice( 0, 40 ) ) }&go=1`; };
+	AIRPORTS.forEach( ( [ name ], i ) => $( 'airport' ).append( new Option( name, i ) ) );
+	$( 'airport' ).addEventListener( 'change', () => { const [ name, lat, lon ] = AIRPORTS[ $( 'airport' ).value ] ?? []; if ( name ) goTo( lat, lon, `${ name.split( ',' )[ 0 ] } Airport` ); } );
 	// (Typing here isn't driving.)
 	for ( const type of [ 'keydown', 'keyup' ] ) $( 'where' ).addEventListener( type, e => e.stopPropagation() );
 	$( 'anywhere' ).addEventListener( 'submit', async e => {

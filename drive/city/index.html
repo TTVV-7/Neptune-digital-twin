@@ -301,6 +301,9 @@
 			body.touch #tray button { display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 3px; min-width: 0; height: 54px; padding: 0 4px; border: 0; border-radius: 12px; background: rgba( 255, 255, 255, 0.11 ); color: #fff; font: 700 13px/1.15 system-ui, sans-serif; letter-spacing: 0; text-transform: none; touch-action: manipulation; }
 			body.touch #tray span:not( .word, .hud-icon ) { font-size: 11px; font-weight: 600; color: #b9c6d2; }
 			body.touch #tray button[hidden] { display: none; }
+			/* (On its side a phone's too narrow for two rows of it, less so its notch: three, or four on the smallest.) */
+			@media ( orientation: landscape ) and ( max-width: 900px ) { body.touch #tray:not( [hidden] ) { grid-template-rows: repeat( 3, auto ); } }
+			@media ( orientation: landscape ) and ( max-width: 640px ) { body.touch #tray:not( [hidden] ) { grid-template-rows: repeat( 4, auto ); } }
 			body.touch #tray span::after { content: none; }
 			body.touch #tray button:active span { color: inherit; }
 			body.touch #tray svg { width: 24px; height: 24px; fill: none; stroke: currentColor; stroke-width: 2; stroke-linecap: round; stroke-linejoin: round; }
@@ -413,7 +416,7 @@
 			body.touch .for-ride { order: 1; }
 			body.touch .for-start { order: 2; }
 			body.touch .for-city { order: 3; }
-			body.touch #anywhere { order: 4; }
+			body.touch :is( #anywhere, .for-airport ) { order: 4; }
 			body.touch #menu .switch { order: 5; }
 			body.touch #settings { order: 6; }
 			body.touch #touch-help { order: 7; display: block; }
@@ -680,6 +683,10 @@
 				<div class="row"><input id="where" type="search" enterkeyhint="search" maxlength="120" autocomplete="off" placeholder="A city, a street, a landmark"><button type="submit">Find</button></div>
 				<div id="found" aria-live="polite"></div>
 			</form>
+			<div class="field for-airport">
+				<label for="airport">Or take off from an airport</label>
+				<select id="airport"><option value="">Pick a runway</option></select>
+			</div>
 			<div class="field for-start">
 				<label for="start">Start at</label>
 				<select id="start"></select>
