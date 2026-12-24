@@ -115,6 +115,8 @@ export const SMASH = {
 	'ny-winterbooth': [ 'Market stall', 90, 1.45, 0.04 ],
 	'ny-taverntable': [ 'Long table', 40, 0.95, 0.04 ],
 	'ny-tavernbrolly': [ 'Long table', 60, 0.95, 0.04 ],
+	// (Round a street tree, tree-kit.js.)
+	'ny-treefence': [ 'Iron fence', 20, 0.6, 0.03 ],
 	'ny-winterfir': [ 'Christmas tree', 50, 0.5, 0.03 ],
 	// (Dyker Heights' front yards at Christmas, yuletide-kit.js.)
 	'ny-yulesnowman': [ 'Snowman', 60, 0.55, 0.02 ],

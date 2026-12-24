@@ -113,7 +113,7 @@ export const ICON_PLACES = [
 	{ id: 'smallpox-hospital', lat: 40.751607, lon: - 73.959595, far: 130, reach: 24, heading: 307.3, size: [ 48, 58 ], clear: [ - 22, - 27, 15, 27 ], bare: [ - 22, - 28, 23, 29 ], stand: [ 29, 41, 4, 2 ], open: 16 },
 	{ id: 'whitehall-terminal', lat: 40.701431, lon: - 74.013106, far: 170, reach: 62, heading: 6, size: [ 125, 105 ], floods: [ [ 32, 0, 0.4 ] ], clear: [ - 96, - 34, 1, 72 ], bare: [ - 2, - 34, 22, 34 ], foot: [ 10, 0 ], stand: [ 58, - 6, 0, 0 ], open: 14 },
 	{ id: 'bedford-corner', lat: 40.732297, lon: - 74.00524, far: 140, reach: 22, heading: 337, size: [ 29, 9 ], clear: [ - 6, - 3, 6, 3 ], bare: [ 2, - 10, 20, 7 ], stand: [ 48, - 10.8, 12, - 3 ], open: 6 },
-	{ id: 'herald-square-store', lat: 40.750419, lon: - 73.988004, far: 220, reach: 80, heading: 98.1, size: [ 148, 62 ], clear: [ [ - 26, 18, 3, 45 ], [ - 4, - 2, 6, 10 ] ], bare: [ - 30, - 34, 6, 46 ], stand: [ 60, 0, 0, 0 ], open: 9 },
+	{ id: 'herald-square-store', lat: 40.750419, lon: - 73.988004, far: 220, reach: 80, heading: 98.1, size: [ 148, 62 ], clear: [ [ - 26, 18, 3, 45 ], [ - 4, - 2, 6, 10 ] ], bare: [ - 30, - 34, 6, 46 ], stand: [ 24, 82, - 4, 16 ], open: 9 },
 	{ id: 'herald-square-lights', lat: 40.750419, lon: - 73.988004, far: 220, reach: 80, heading: 98.1, size: [ 148, 62 ], clear: [ 0, 0, 0, 0 ], season: [ 1120, 106 ] },
 	{ id: 'bennett-clock', lat: 40.750396, lon: - 73.987598, far: 90, reach: 8, heading: 199, size: [ 6, 7 ], clear: [ - 5, - 5, 5, 5 ], most: 80, yard: [ - 5, - 6, 8, 6 ], floods: [ [ 9, 0, 0.12 ] ] },
 	{ id: 'firehouse', lat: 40.71956, lon: - 74.00665, far: 140, reach: 16, heading: 8, size: [ 27, 10 ], clear: [ - 9, 0, 9, 5 ], bare: [ - 14, - 8, 20, 7 ], stand: [ 52, - 18, 10, 0 ], open: 6 },

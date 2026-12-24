@@ -1555,7 +1555,7 @@ async function openCity( id, { hold = false } = {} ) {
 			// What's New York's own on its sidewalks (new-york-kerb.js), a part at a time; ?kerb=0 for none.
 			if ( params.get( 'kerb' ) !== '0' ) try {
 
-				built.kerb = await slowly( kerbParts( data, built.heightAt, { footprints: built.footprints, net, built: buildingTest( built.footprints ), roadsNear: roadGrid( { roads: data.roads.filter( road => road[ 2 ] !== 'path' ) } ), skip: ( e, n ) => skip?.( e, n ) || claimed( e, n ) || !! built.fronts?.before( e, n ) || !! built.models?.stands( e, n ), signals: built.props?.signals, lamps: built.props?.lamps, posts: built.elevated || built.overpasses ? [ ...built.elevated?.posts ?? [], ...built.overpasses?.posts ?? [] ] : undefined, life: built.streetlife?.stood, shop: built.shops?.before } ), { pause: async () => { await breathe(); return true; } } );
+				built.kerb = await slowly( kerbParts( data, built.heightAt, { footprints: built.footprints, net, built: buildingTest( built.footprints ), roadsNear: roadGrid( { roads: data.roads.filter( road => road[ 2 ] !== 'path' ) } ), skip: ( e, n ) => skip?.( e, n ) || claimed( e, n ) || !! built.fronts?.before( e, n ) || !! built.models?.stands( e, n ), signals: built.props?.signals, lamps: built.props?.lamps, trees: built.props?.kerbTrees, posts: built.elevated || built.overpasses ? [ ...built.elevated?.posts ?? [], ...built.overpasses?.posts ?? [] ] : undefined, life: built.streetlife?.stood, shop: built.shops?.before } ), { pause: async () => { await breathe(); return true; } } );
 				if ( built.kerb ) built.group.add( built.kerb.group );
 
 			} catch ( err ) {

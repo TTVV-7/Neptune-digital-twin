@@ -15,6 +15,7 @@ import './usa-kit.js';
 import './season-kit.js';
 import './flags-kit.js';
 import './table-kit.js';
+import './tree-kit.js';
 import './yuletide-kit.js';
 import { cables } from './wires.js';
 import './london-kit.js';
@@ -76,9 +77,10 @@ export const buildKerb = ( ...args ) => whole( kerbParts( ...args ) );
  * A place's, or a square's, a part at a time (slices.js). Null where there are none.
  * @param footprints build.js's; net roadnet.js's; signals props.js's; lamps its lamps; posts elevated.js's columns
  * @param life [ [ e, n, radius ] ] what streetlife.js has put down already; shop( e, n ): whether a spot's right before a shop
+ * @param trees props.js's street trees, where they stand
  * @param built district.js's buildingTest; roadsNear build.js's roadGrid; skip( e, n ): kept clear
  */
-export function* kerbParts( city, at, { footprints = [], net, built, roadsNear, skip = null, signals = [], lamps = [], posts = [], life = [], shop = null } ) {
+export function* kerbParts( city, at, { footprints = [], net, built, roadsNear, skip = null, signals = [], lamps = [], posts = [], life = [], trees = [], shop = null } ) {
 
 	if ( ! hasThings( city ) || ! net ) return null;
 	// (Streets proper: the kerb of an alley isn't one to stand a kiosk at. Those keep their places in the list, left empty.)
@@ -89,7 +91,7 @@ export function* kerbParts( city, at, { footprints = [], net, built, roadsNear, 
 	spots( city.street?.hydrants, 2, 10, 0.7 ); spots( city.trees, 4, 4, 0.45 ); spots( city.props?.stop, 2, 10, 0.5 ); spots( city.props?.bench, 2, 10, 1 );
 	const rings = footprints.filter( f => ! f.raised ).map( f => f.p.map( v => [ v.x, v.y ] ) );
 	yield;
-	const plan = yield* planKerb( city, { net, field, rings, built, road: roadsNear, skip, stood, sizes: { BAY, DEPTHS, CORNER, WELL }, small: TOUCH, shop } );
+	const plan = yield* planKerb( city, { net, field, rings, built, road: roadsNear, skip, stood, trees, sizes: { BAY, DEPTHS, CORNER, WELL }, small: TOUCH, shop } );
 	const floor = floorOf( city, field, at ), names = streetNames( city );
 	yield;
 

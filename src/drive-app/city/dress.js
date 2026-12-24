@@ -173,7 +173,7 @@ export async function furnishSquare( square, planted, { models, crowd, look, sma
 		// (Sheds, stairs down to the subway and the rest, in New York: a part at a time, it's a good deal.)
 		...hasThings( city ) ? [ [ 'kerb', function* () {
 
-			const kerb = yield* kerbParts( city, at, { footprints, net, built, roadsNear: roadGrid( { roads: city.roads.filter( road => road[ 2 ] !== 'path' ) } ), skip: ( e, n ) => skip?.( e, n ) || !! made.fronts?.before( e, n ) || !! made.models?.stands( e, n ), signals: planted.props.signals, lamps: planted.props.lamps, posts: planted.elevated?.posts, life: made.streetlife?.stood, shop: made.shops?.before } );
+			const kerb = yield* kerbParts( city, at, { footprints, net, built, roadsNear: roadGrid( { roads: city.roads.filter( road => road[ 2 ] !== 'path' ) } ), skip: ( e, n ) => skip?.( e, n ) || !! made.fronts?.before( e, n ) || !! made.models?.stands( e, n ), signals: planted.props.signals, lamps: planted.props.lamps, trees: planted.props.kerbTrees, posts: planted.elevated?.posts, life: made.streetlife?.stood, shop: made.shops?.before } );
 			if ( kerb ) put( 'kerb', kerb );
 
 		} ] ] : [],
