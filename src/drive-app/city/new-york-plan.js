@@ -259,7 +259,7 @@ export function* planKerb( city, { net, field, sizes, rings, built, road, skip =
 	// --- the holiday markets, in the weeks there are any ---------------------------------------
 	if ( rules.markets && city.origin ) {
 
-		planMarkets( { origin: city.origin, half }, { put, clear, taken } );
+		planMarkets( { origin: city.origin, half }, { put, clear, taken, built } );
 		yield;
 
 	}

@@ -14,7 +14,7 @@ import { streetField } from '../src/drive-app/city/pavement.js';
 import { buildNet } from '../src/drive-app/city/roadnet.js';
 import { kerbside, signalSpots } from '../src/drive-app/city/signals.js';
 import { whole } from '../src/drive-app/city/slices.js';
-import { MARKETS, RUNS, marketSpots, planMarkets, runSpots } from '../src/drive-app/city/season-plan.js';
+import { MARKETS, RUNS, TERRACES, marketSpots, planMarkets, runSpots, terraceSpots } from '../src/drive-app/city/season-plan.js';
 import { bulbsOf } from '../src/drive-app/city/yuletide.js';
 import { LIT, THEMES, YARD, litHouses, yardThings } from '../src/drive-app/city/yuletide-plan.js';
 import { SMASH, startSmash } from '../src/drive-app/city/smash.js';
@@ -362,6 +362,31 @@ test( 'lit trees go right down the middle of the avenue at Christmas', () => {
 		// (The same trees whichever place they're seen from.)
 		const [ lat, lon ] = [ origin[ 0 ] + 0.002, origin[ 1 ] ], other = runSpots( run, [ lat, lon ], 480, eve );
 		assert.ok( other.filter( s => spots.some( t => Math.hypot( s.e - t.e, s.n + 0.002 * 111195 - t.n ) < 0.3 ) ).length > 50 );
+
+	}
+
+} );
+
+test( 'the long tables stand in rows down both sides of their street, with room for a car between', () => {
+
+	for ( const terrace of TERRACES ) {
+
+		const origin = terrace.along[ 1 ], spots = terraceSpots( terrace, origin, 480 ), across = 111195 * Math.cos( origin[ 0 ] * Math.PI / 180 );
+		const line = terrace.along.map( ( [ lat, lon ] ) => [ ( lon - origin[ 1 ] ) * across, ( lat - origin[ 0 ] ) * 111195 ] );
+		const off = ( { e, n } ) => Math.min( ...line.slice( 1 ).map( ( [ e1, n1 ], i ) => { const [ e0, n0 ] = line[ i ], u = e1 - e0, v = n1 - n0, t = Math.min( 1, Math.max( 0, ( ( e - e0 ) * u + ( n - n0 ) * v ) / ( u * u + v * v ) ) ); return Math.hypot( e - e0 - u * t, n - n0 - v * t ); } ) );
+		assert.ok( spots.length > 60 && spots.length < 120, `${ terrace.id }: ${ spots.length }` );
+		assert.ok( spots.some( s => s.kind === 'taverntable' ) && spots.filter( s => /brolly/.test( s.kind ) ).length > spots.length / 4 );
+		for ( const [ i, s ] of spots.entries() ) {
+
+			assert.ok( KIT[ s.kind ] && KIT[ `${ s.kind }-far` ] && SMASH[ `ny-${ s.kind.replace( /\d+$/, '' ) }` ], s.kind );
+			assert.ok( off( s ) > 2.4, `one ${ off( s ).toFixed( 2 ) } m from the middle` );
+			for ( const t of spots.slice( i + 1 ) ) assert.ok( Math.hypot( s.e - t.e, s.n - t.n ) > 1.6, 'two on one spot' );
+
+		}
+
+		const put = [];
+		planMarkets( { origin, half: 400 }, { put: ( ...a ) => put.push( a ), clear: () => false, taken: { free: () => true }, built: e => e > 0 } );
+		assert.ok( put.length > 0 && put.length < spots.length && put.every( ( [ , e, , , , more ] ) => e < 0 && more.on === 'road' ), 'none in a wall' );
 
 	}
 
