@@ -97,7 +97,7 @@ export const DIVES = {
 			{ id: 'beaver', what: 'beaver', name: 'Steamer Beaver', about: 'She really sank here, off Prospect Point, in 1892', at: [ - 3105, 1375 ], heading: 62, near: 24 },
 			{ id: 'kelp', what: 'kelp', name: 'Kelp forest', about: 'Giant bull kelp, off Siwash Rock', at: [ - 4345, 800 ], heading: 0, near: 24 },
 			{ id: 'octopus', what: 'octopus', name: 'Giant octopus', about: 'The biggest kind there is lives on this coast', at: [ - 2440, 860 ], heading: 200, near: 17 },
-			{ id: 'plane', what: 'plane', name: 'Sunken seaplane', about: 'It missed its landing', at: [ - 1560, - 830 ], heading: 135, near: 18 },
+			{ id: 'plane', what: 'plane', name: 'Sunken plane', about: 'It missed its landing', at: [ - 1560, - 830 ], heading: 135, near: 18 },
 			{ id: 'car', what: 'car', name: 'A sunken car', about: 'This one didn\'t turn into a boat', at: [ - 1985, - 1040 ], heading: 20, near: 14 },
 			{ id: 'tug', what: 'tug', name: 'Sunken tugboat', about: 'Home to more fish than sailors now', at: [ - 640, 330 ], heading: 250, near: 24 },
 			{ id: 'freighter', what: 'freighter', name: 'Sunken freighter', about: 'Swim along her deck', at: [ - 60, - 420 ], heading: 78, near: 34 },

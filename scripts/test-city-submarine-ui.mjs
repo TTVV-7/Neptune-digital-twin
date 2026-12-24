@@ -133,7 +133,7 @@ test( 'each thing there is to find is there, and found once', async () => {
 
 			const { submarine, driver } = window.cityDrive, { sub, sea } = submarine, turn = ( heading + 65 ) * Math.PI / 180, off = near * 0.9;
 			const e = at[ 0 ] + Math.sin( turn ) * off, n = at[ 1 ] + Math.cos( turn ) * off;
-			Object.assign( sub, { east: e, north: n, y: Math.min( - 4, Math.max( sea.bed.floor( e, n ), sea.bed.floor( ...at ) ) + 6 ), heading: heading + 65 + 180, speed: 0, vy: 0 } );
+			Object.assign( sub, { east: e, north: n, y: Math.min( - 4, Math.max( sea.bed.floor( e, n ), sea.bed.floor( ...at ) ) + 4.5 ), heading: heading + 65 + 194, speed: 0, vy: 0 } );
 			driver.view = sub.heading;
 			driver.cameraCut = true;
 			sea.water.floorRound( e, n, true );
