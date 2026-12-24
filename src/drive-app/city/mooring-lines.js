@@ -320,6 +320,10 @@ export function createMooringLines( group, cells ) {
 				const mesh = new Mesh( mergeGeometries( ways ), material );
 				mesh.name = 'gangways';
 				mesh.castShadow = mesh.receiveShadow = true;
+				mesh.visible = false;
+				mesh.geometry.computeBoundingSphere();
+				const { center, radius } = mesh.geometry.boundingSphere;
+				cells.push( { mesh, range: BIG_TO, half: radius, x: center.x, z: center.z } );
 				group.add( mesh );
 
 			}
