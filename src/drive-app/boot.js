@@ -38,7 +38,7 @@ const webgl = hasWebGL();
 // takes things out of it as it uses them). A test's browser on the dev server is asked about only
 // there: a built page never reads navigator.webdriver.
 // The start test's half this load is in (orrery-first.js's startTestOf: half of plain loads open on
-// the orrery, half on the Earth's globe), or null outside it. Never a dev server test browser's.
+// the orrery, half on the Earth's globe), or null outside it or with the test off. Never a dev server test browser's.
 const startTest = startTestOf( location.search, {
 	path: location.pathname,
 	skip: import.meta.env.DEV && navigator.webdriver === true,

@@ -25,9 +25,10 @@ export const ORRERY_FIRST = false;
 // The start test (2026-12-17, the owner's pick): while ORRERY_FIRST is off, half of the browsers that
 // open a plain load get the orrery and half the Earth's globe, to see what each start does to Earth
 // drives (each a Google 3D tiles session), play time and pass sales. Each browser keeps its half
-// (START_ARM), so a returning player always gets the same start. False ends the test: every plain
-// load opens on the Earth's globe again (or as ORRERY_FIRST says).
-export const START_TEST = true;
+// (START_ARM), so a returning player always gets the same start. Ended 2026-12-24 by the owner: every
+// plain load opens on the Earth's globe again, whichever half its browser was in (or as ORRERY_FIRST
+// says). True runs the test again.
+export const START_TEST = false;
 // The start test's two halves.
 export const ARMS = [ 'globe', 'galaxy' ];
 // What earthUrl takes out of the address before putting its own target in: a place's link (places.js's
