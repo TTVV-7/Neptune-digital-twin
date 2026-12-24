@@ -2942,7 +2942,7 @@ export async function buildPlace( { lat, lon, half: asked, name = 'Somewhere', d
 		standing = standing.concat( pieces );
 		if ( names ) names.of.push( ...pieces.map( () => 0 ) );
 		for ( const [ line ] of pieces ) lanes[ line.slice( 0, 4 ).join() ] = [ 0, 0, 0, wonder.drive === 'race' ? 16 : 0 ];
-		for ( let i = buildings.length - 1; i >= 0; i -- ) { const [ ring ] = buildings[ i ]; for ( let k = 0; k < ring.length; k += 2 ) { const s = drive.near( ring[ k ] / 10, ring[ k + 1 ] / 10, 12 ); if ( s && s.d < drive.road.half[ s.i ] + 1.5 ) { buildings.splice( i, 1 ); break; } } }
+		for ( let i = buildings.length - 1; i >= 0; i -- ) { const [ ring ] = buildings[ i ]; for ( let k = 0; k < ring.length; k += 2 ) { const s = drive.near( ring[ k ] / 10, ring[ k + 1 ] / 10, 30 ); if ( s && s.d < drive.road.half[ s.i ] + ( s.left ? drive.road.left : drive.road.right )[ s.i ] + 1.5 ) { buildings.splice( i, 1 ); break; } } }
 
 	}
 
