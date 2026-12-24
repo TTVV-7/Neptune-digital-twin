@@ -2266,7 +2266,7 @@ function buildBuildings( city, colliders, at, exclude, { parkades = [], wet = nu
 
 	// (`own`: what a real building has of its own, real-looks.js: g its glass (walls.js's GLASSES), f and b
 	// its floors' height and its bays' width (dm), t the ring its walls lean in or out to at the top, m a finish in place of
-	// windows (walls.js's FINISH); r: the city's records say only how high its floors are, and the rest is as for any other; o: where its ground is, for a part with nothing under it; d: a road runs over it, on top.)
+	// windows (walls.js's FINISH); r: the city's records say only how high its floors are, and the rest is as for any other; o: where its ground is, for a part with nothing under it; d: a road runs over it, on top; w: a boat, river-boats.js.)
 	for ( const [ index, [ ring, base10, top10, colour, made = 0, roofOf = 0, facing = - 1, own = null, streets = null ] ] of city.buildings.entries() ) {
 
 		if ( exclude?.has( index ) ) continue;
@@ -2374,7 +2374,7 @@ function buildBuildings( city, colliders, at, exclude, { parkades = [], wet = nu
 			if ( ! raised ) for ( let i = 0; i < p.length; i ++ ) {
 
 				const a = p[ i ], b = p[ ( i + 1 ) % p.length ];
-				if ( a.distanceTo( b ) > 0.05 ) plain.quad( [ - a.x, a.y ], [ - b.x, b.y ], base, foot, null, null, [ [ 0, 0 ], [ 0, 0 ], [ 0, 0.5 ], [ 0, 0.5 ] ], PLAIN, edge.copy( tint ).lerp( FOUNDATION, 0.75 ) );
+				if ( a.distanceTo( b ) > 0.05 ) plain.quad( [ - a.x, a.y ], [ - b.x, b.y ], base, foot, null, null, [ [ 0, 0 ], [ 0, 0 ], [ 0, 0.5 ], [ 0, 0.5 ] ], PLAIN, edge.copy( tint ).lerp( FOUNDATION, own.w ? 0 : 0.75 ) );
 
 			}
 
