@@ -214,13 +214,13 @@ test( 'on a phone it opens from the tray, fits, and closes back to the drive', a
 	await phone.evaluate( () => { const { city, driveAt } = window.cityDrive, s = city.data.starts[ 0 ]; return driveAt( ...s.at, s.heading ); } );
 	await phone.tap( '#side [data-do="more"]' );
 	await shot( phone, 'phone-tray' );
-	for ( const size of [ { width: 750, height: 342 }, { width: 390, height: 664 } ] ) {
+	for ( const size of [ { width: 844, height: 390 }, { width: 667, height: 331 }, { width: 568, height: 320 }, { width: 750, height: 342 }, { width: 390, height: 664 } ] ) {
 
 		await phone.setViewportSize( size );
 		await phone.waitForTimeout( 300 );
 		const tight = await phone.evaluate( () => [ ...document.querySelectorAll( '#tray button' ) ].filter( b => { const box = b.getBoundingClientRect(); return b.scrollWidth > b.clientWidth || box.left < 0 || box.right > innerWidth || box.bottom > innerHeight; } ).map( b => b.textContent.trim() ) );
 		assert.deepEqual( tight, [], `the tray's buttons at ${ size.width } × ${ size.height }` );
-		if ( size.width > size.height ) await shot( phone, 'phone-tray-side' );
+		if ( size.width === 750 ) await shot( phone, 'phone-tray-side' );
 
 	}
 

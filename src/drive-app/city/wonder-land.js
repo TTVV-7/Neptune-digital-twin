@@ -1,3 +1,4 @@
+import { driveRoad } from './drive-roads.js';
 import { BufferAttribute, DataTexture, FloatType, Group, InstancedBufferAttribute, InstancedBufferGeometry, LinearFilter, LinearMipmapLinearFilter, Mesh, MeshLambertMaterial, NearestFilter, RedFormat, RGBAFormat, Vector2, Vector3, Vector4 } from 'three';
 import { fetchAgain } from '../fetch-again.js';
 import { NOISE, SHADE, setPicture, setWonder, shadeMap, WONDER, wonderLit, wonderUniforms } from './wonder-ground.js';
@@ -37,7 +38,8 @@ export async function loadWonder( wonder, { small = false } = {} ) {
 	if ( ! res.ok ) throw new Error( `${ wonder.id }: ${ res.status }` );
 	const meta = await res.json(), of = part => small ? { ...meta[ part ], side: ( meta[ part ].side + 1 ) / 2 } : meta[ part ];
 	const [ near, far, nearPicture, farPicture, faces ] = await Promise.all( [ readHeights( `${ file( wonder.id, 'near', small ) }.gz`, of( 'near' ) ), readHeights( `${ file( wonder.id, 'far', small ) }.gz`, of( 'far' ) ), readPicture( `${ file( wonder.id, 'near', small ) }.webp` ), readPicture( `${ file( wonder.id, 'far', small ) }.webp` ), small || ! meta.faces ? null : readPicture( `${ file( wonder.id, 'faces' ) }.webp` ) ] );
-	return { wonder, near, far, nearPicture, farPicture, small, more: meta, faces: faces && { image: faces, steepest: meta.faces.steepest } };
+	const road = wonder.drive ? await driveRoad( wonder, path => fetchAgain( path ).then( got => { if ( ! got.ok ) throw new Error( `${ path }: ${ got.status }` ); return got.arrayBuffer(); } ) ) : null;
+	return { wonder, near, far, nearPicture, farPicture, small, road, more: meta, faces: faces && { image: faces, steepest: meta.faces.steepest } };
 
 }
 
@@ -140,7 +142,7 @@ ${ ASIDE }` )
 		vec3 face = textureLod( wFaces, vec2( vSpot.x + wGrid.x, wGrid.x - vSpot.y ) * wFaceAt.x + wFaceAt.y, 0.0 ).rgb * 2.0 - 1.0;
 		vLedge = wLedges * nearBy * wonderLedge( high + wAt.w, length( face.xz ) / max( face.y, 0.05 ), vSpot );
 	}
-	transformed.y = max( high + vLedge, 0.5 );
+${ wonder.sea ? '	transformed.y = high < - 2.0 ? high * 1.6 - 6.0 : max( high + vLedge, 0.5 );' : '	transformed.y = max( high + vLedge, 0.5 );' }
 	transformed.y -= position.y * wGrid.y * 0.7;
 	transformed.y -= min( ${ SINK.toFixed( 1 ) }, underSquare( transformed.xz ) * 0.25 );
 	if ( wGrid.w > 0.0 ) transformed.y -= clamp( ( wGrid.w - max( abs( vSpot.x ), abs( vSpot.y ) ) ) * 0.2, 0.0, 90.0 );
@@ -177,7 +179,7 @@ ${ ASIDE }${ NOISE }${ WONDER }` )
 			wonderLit( shader );
 
 		};
-		material.customProgramCacheKey = () => 'wonder-land-5';
+		material.customProgramCacheKey = () => wonder.sea ? 'wonder-land-5-sea' : 'wonder-land-5';
 
 		// The chunks: where each is, its box's middle and how far it reaches.
 		const across = ( side - 1 ) / cells, chunks = [];

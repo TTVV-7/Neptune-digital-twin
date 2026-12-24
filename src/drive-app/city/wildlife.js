@@ -223,18 +223,29 @@ export function startWildlife( { place, land, small = false, onSpot = null, read
 
 	};
 
+	// With somebody in the water with them (submarine.js) the fish and whales go down off the top of it, each
+	// shoal to a depth of its own, clear of the floor. How far the going's got, 0 to 1, and how much lower one is.
+	let sunk = 0, bed = null;
+	function sinkOf( one, does, seed ) {
+
+		if ( sunk <= 0 || ! bed || does !== 'shoal' && does !== 'pod' ) return 0;
+		const want = does === 'pod' ? 6 * Math.min( 1, Math.max( 0, ( - 0.4 - one.y ) / 1.6 ) ) : 3 + 13 * seed;
+		return sunk * Math.min( want, Math.max( 0, - bed( one.e, one.n ) - 3 + Math.min( 0, one.y ) ) );
+
+	}
+
 	// Which animals are near and in view, a couple of times a second.
 	function spot( camera ) {
 
 		camera.getWorldDirection( ahead );
-		for ( const { kind, folk } of wild.groups ) {
+		for ( const { kind, folk, does } of wild.groups ) {
 
 			if ( found.includes( kind.name ) || ! herds.get( folk[ 0 ].id ) ) continue;
 			const far = 14 + kind.length * 9;
 			const seen = folk.some( one => {
 
-				const x = - one.e - camera.position.x, y = one.y - camera.position.y, z = one.n - camera.position.z, d = Math.hypot( x, y, z );
-				return d < far && one.y > - 1.4 && ( x * ahead.x + y * ahead.y + z * ahead.z ) / d > 0.86;
+				const x = - one.e - camera.position.x, y = one.y - sinkOf( one, does, folk[ 0 ].seed ) - camera.position.y, z = one.n - camera.position.z, d = Math.hypot( x, y, z );
+				return d < Math.min( far, sunk > 0.5 ? 45 : far ) && ( one.y > - 1.4 || sunk > 0.5 ) && ( x * ahead.x + y * ahead.y + z * ahead.z ) / d > 0.86;
 
 			} );
 			if ( ! seen ) continue;
@@ -251,8 +262,9 @@ export function startWildlife( { place, land, small = false, onSpot = null, read
 		group, wild, lives, herds,
 		get count() { return wild.groups.reduce( ( sum, { folk } ) => sum + folk.length, 0 ); },
 		// tide: the sea's height; night: 0 to 1; height: the picture's (px)
+		// under: { floor( east, north ) } while the camera's under the sea
 		// ( `here`: main-game.js's here(), the car or the walker; heading in degrees.)
-		update( dt, { camera, here, driver, afloat = false, tide = 0, night = 0, height = 800 } ) {
+		update( dt, { camera, here, driver, afloat = false, tide = 0, night = 0, height = 800, under = null } ) {
 
 			const player = here ? {
 				east: here.east, north: here.north, heading: here.heading * Math.PI / 180, speed: here.speed ?? 0, afloat, active: true,
@@ -260,6 +272,8 @@ export function startWildlife( { place, land, small = false, onSpot = null, read
 				long: driver.active ? driver.length || 4.5 : 0.6, wide: driver.active ? driver.width || 1.9 : 0.6,
 			} : { east: - camera.position.x, north: camera.position.z, heading: 0, speed: 0, afloat: false, active: false, low: false, long: 0, wide: 0 };
 			SEA.level.value = tide;
+			bed = under?.floor ?? bed;
+			sunk = Math.min( 1, Math.max( 0, sunk + ( under ? dt / 5 : - dt / 5 ) ) );
 			SEA.time.value += dt;
 			water.light.value = 1 - 0.86 * night;
 			wild.update( Math.min( dt, 0.1 ), player );
@@ -274,7 +288,7 @@ export function startWildlife( { place, land, small = false, onSpot = null, read
 				if ( ! herd ) continue;
 				const swims = does === 'shoal' || does === 'pod';
 				still = one.y;
-				if ( swims ) one.y += tide;
+				if ( swims ) one.y += tide - sinkOf( one, does, folk[ 0 ].seed );
 				else if ( does === 'flock' && ! flying && ! kind.flies ) { const was = one.phase; one.phase = 0; herd.put( one ); one.phase = was; continue; }
 				herd.put( one );
 				one.y = still;
