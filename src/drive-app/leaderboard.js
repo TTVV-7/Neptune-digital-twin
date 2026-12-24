@@ -37,8 +37,9 @@ const NO_VISIT = 'Names are picked on drives on the real 3D map.';
 // onPlayer(): a new player was made here (to link it to the account signed in, supporter.js, and
 // to claim the XP driven before, progress.js); onName(): a player made or renamed here (driving
 // with others says hello again with it, live.js); onOpen(): the boards opened (for the play stats);
+// onPosted(): a score went up (City Drive's board on the screen looks again, city/top-board.js);
 // world: the board shown first ('' for all the worlds' together).
-export function setUpLeaderboard( { dialog, card, vehicles, worker, getPlace, onPlayer = () => {}, onName = () => {}, onOpen = () => {}, world: firstWorld = '' } ) {
+export function setUpLeaderboard( { dialog, card, vehicles, worker, getPlace, onPlayer = () => {}, onName = () => {}, onOpen = () => {}, onPosted = () => {}, world: firstWorld = '' } ) {
 
 	const $ = selector => dialog.querySelector( selector );
 	const tabs = [ ...dialog.querySelectorAll( '.tabs button' ) ];
@@ -170,6 +171,7 @@ export function setUpLeaderboard( { dialog, card, vehicles, worker, getPlace, on
 			// Only when it's news: a best ever, or higher up today's board than before.
 			if ( isNewBest || day?.rank < ranks.today ) showCard( 'posted', isNewBest ? `New best! ${ points( score ) }` : `Today's best: ${ points( score ) }`, standing( answer.body ) );
 			ranks = { today: day?.rank ?? Infinity, all: rank ?? Infinity };
+			onPosted();
 			// Named with the board open: there it is on it.
 			if ( dialog.open ) load();
 
@@ -414,7 +416,12 @@ export function setUpLeaderboard( { dialog, card, vehicles, worker, getPlace, on
 
 	// --- the panel ---
 
-	function open() {
+	// first: { period, world } to show, or as it was left.
+	function open( first = {} ) {
+
+		period = first.period ?? period;
+		world = first.world ?? world;
+		if ( first.world ) onlyHere = false;
 
 		if ( ! dialog.open ) {
 
