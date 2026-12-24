@@ -43,6 +43,7 @@ import { buildRooftops } from './rooftops.js';
 import { buildSports } from './sports.js';
 import { frontParts } from './street-fronts.js';
 import { buildStreetLife } from './streetlife.js';
+import { stairsUnder, stairWatch } from './stairs-plan.js';
 import { buildGardens } from './gardens.js';
 import { indian, regionAt } from './regions.js';
 import { buildParking, roofWays } from './parking.js';
@@ -1438,6 +1439,7 @@ async function openCity( id, { hold = false } = {} ) {
 		useFastRaycast( built.colliders );
 		// (After the cut, or it'd be cut and shown: it's only there to run into.)
 		if ( built.fronts?.solid ) { built.colliders.add( built.fronts.solid ); useFastRaycast( built.fronts.solid ); }
+		if ( built.streetlife?.solid ) { built.colliders.add( built.streetlife.solid ); useFastRaycast( built.streetlife.solid ); }
 		built.group.add( flung );
 		scene.add( built.group );
 		// Trees, lamps, signals and the rest (Blender's models), once they've loaded.
@@ -2363,6 +2365,17 @@ you.start().catch( err => console.warn( 'City Drive: no account', err?.message ?
 const timer = new Timer();
 const ahead = new Vector3();
 // (A part that fails is left out of its frame, and the rest go on: hold-up.js.)
+// The stair under the car, in the first square or one further out: stairs-plan.js finds it in each square's own list.
+const stairFinders = new WeakMap(), onStairs = stairWatch();
+const stairAt = ( east, north ) => {
+
+	const out = outskirts?.under( east, north ), flights = out ? out.tile.stairs : city?.data.stairs;
+	if ( ! flights?.length ) return null;
+	if ( ! stairFinders.has( flights ) ) stairFinders.set( flights, stairsUnder( flights ) );
+	const on = stairFinders.get( flights )( out?.east ?? east, out?.north ?? north );
+	return on && { ...on, flight: flights[ on.flight ] };
+
+};
 const guard = createGuard( () => wentWrong( 'script_failed', { once: true } ) );
 renderer.setAnimationLoop( time => {
 
@@ -2480,6 +2493,7 @@ renderer.setAnimationLoop( time => {
 	guard( 'skyline', () => { if ( ! skyline ) return; if ( ! skylineOff ) closing.y = skyline.reach / DRAW_RANGE; const at = here ?? driver; skyline.update( { east: at.east, north: at.north, heading: at.heading, camera, range: uncover.range || DRAW_RANGE } ); } );
 	guard( 'car park doors', () => { if ( ! city?.parking ) return; const { parkades } = city.parking; parkades.update( - camera.position.x, camera.position.z ); openNear( parkades.cuts, camera.position.x, camera.position.z ); } );
 	guard( 'trains', () => city?.trains?.update( camera.position, dt, driver, city.traffic, city.walkers ) );
+	driver.rumble = 0;
 	guard( 'metro', () => {
 
 		if ( ! city?.metro ) return;
@@ -2502,6 +2516,15 @@ renderer.setAnimationLoop( time => {
 		if ( here && ! game.walking && ! driver.aircraft?.on ) struckColumn( city.overpasses.hold( driver ) );
 		city.overTrains?.update( camera.position, dt, { below: ! below.state.eye } );
 		driver.rumble = Math.max( driver.rumble, ( city.overTrains?.state.near ?? 0 ) * 0.7 );
+
+	} );
+	// Down a street's stairs: every step's felt, and the whole flight's a trick.
+	guard( 'stairs', () => {
+
+		const ridden = onStairs( here && ! game.walking && driver.grounded && ! driver.aircraft?.on ? stairAt( driver.east, driver.north ) : null, driver.speed );
+		Object.assign( driver.waveTilt, { pitch: ridden.pitch, roll: ridden.roll } );
+		driver.rumble = Math.max( driver.rumble, ridden.rumble );
+		if ( ridden.down ) driver.payTricks( [ { name: 'All the way down the stairs', points: 150 } ] );
 
 	} );
 	guard( 'walkers', () => city?.walkers?.update( camera.position, dt, driver, city.traffic, city.trains ) );

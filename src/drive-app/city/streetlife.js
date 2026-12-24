@@ -15,6 +15,7 @@ import { characterOf } from './street-character.js';
 import { regionOf } from './shop-fronts.js';
 import { smashing } from './smash.js';
 import { furnish, streetKit } from './street-things.js';
+import { buildStairs } from './stairs.js';
 import { buildStrung } from './strung.js';
 import { buildTrolleyWires } from './trolley-wires.js';
 import { buildYuletide } from './yuletide.js';
@@ -382,6 +383,8 @@ export function buildStreetLife( city, models, at, { nearestStreet, nearestRoad,
 	const names = named ? buildCornerNames( city, { posts: corners, signals: [ 'us', 'qc' ].includes( regionOf( city.origin ) ) && ! hasKerb( city ) ? signals : [], isDown: ( e, n ) => !! smash?.isDown( e, n ) } ) : null;
 	if ( names ) group.add( names.mesh ), count.names = names.count;
 	Object.assign( count, buildStrung( city, at, group, squares, built ), buildYuletide( city, at, group, squares ) );
+	const stairs = buildStairs( city, at, group, squares, { material, built } );
+	Object.assign( count, stairs.count );
 	const own = characterOf( city );
 	if ( own ) {
 
@@ -393,6 +396,7 @@ export function buildStreetLife( city, models, at, { nearestStreet, nearestRoad,
 	return {
 		// (corners: the name signs and what's on them, for looking at.)
 		group, count, spots, stood, corners,
+		solid: stairs.solid ?? null,
 		update( camera ) {
 
 			for ( const cell of squares ) cell.mesh.visible = Math.hypot( cell.x - camera.x, cell.z - camera.z ) < ( cell.range ?? LIFE_TO ) + cell.half;
