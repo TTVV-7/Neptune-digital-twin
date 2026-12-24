@@ -640,9 +640,12 @@ for ( const [ name, like, own ] of [
 	// Lucerne: tall plastered fronts with shutters and painted ones among them, brown tiles, stone quays along the lake and the river.
 	[ 'lucerne', 'central', { inTown: true, bank: 2.2, even: 50, lows: 0.3, clearance: 3.5, typical: 16, mid: [ 'shuttered', 'stucco_apartments', 'shuttered', 'wien' ], low: [ 'shuttered', 'stucco_apartments', 'shuttered', 'wien', 'shuttered' ], shop: [ 'wien', 'shuttered', 'stucco_apartments' ],
 		paint: { ...REGIONS.central.paint, shuttered: [ '#efe8d6', '#e9dcc0', '#f2eee2', '#dfcfae', '#e6d3c0' ], wien: [ '#ece4d0', '#dcd3c0', '#e8d6b4', '#f0ebde' ], '*': [ '#efe8d6', '#e4d6b8', '#f1ede2', '#d9cdb8', '#e2c9b0', '#d5d3c6' ] } } ],
-	// Bruges, Ghent and Antwerp's old middle: stepped brick gables, some of them whitewashed, red tiles, canals between.
+	// Bruges and Ghent: stepped brick gables, some of them whitewashed, red tiles, canals between.
 	[ 'flanders', 'northsea', { inTown: true, canals: true, bank: 1.7, even: 60, clearance: 3, hump: 0.9, footway: 1.7, houses: 10, typical: 11, mid: [ 'gracht', 'wien', 'gracht', 'loft' ], low: [ 'gracht', 'gracht', 'gracht', 'wien', 'gracht' ], shop: [ 'gracht', 'gracht', 'gracht', 'wien' ],
 		paint: { ...REGIONS.northsea.paint, gracht: [ '#a2573f', '#8f4a37', '#b06a4c', '#efe8da', '#c39a6c', '#9a5642', '#e6dcc6', '#7f4636', '#b98a62', '#f1ece0', '#a86248' ], wien: [ '#efe8da', '#f1ece0', '#e3d6bb', '#d9cbb0', '#e9dcc4', '#d8c3a0' ] }, accents: [ '#7c2a26', '#2e4a3c', '#8a2f2a', '#1f3f36', '#e6e3da', '#3a4a5a' ], roof: { house: [ 10, 'gabled', 1.05, [ ...CLAY, ...CLAY, ...CLAY_DARK, '#5f6266' ] ], low: [ 9, 'gabled', 1.05, [ ...CLAY, ...CLAY, ...CLAY_DARK, '#5f6266' ] ] } } ],
+	// Antwerp: whitewashed and brown brick with stepped gables round the Grote Markt, tall pale 19th century fronts beyond it, slate over them; the Scheldt between quay walls.
+	[ 'antwerp', 'brussels', { inTown: true, bank: 3.2, even: 60, lows: 0.3, typical: 15, houses: 12.5, mid: [ 'wien', 'haussmann', 'gracht', 'loft', 'wien' ], low: [ 'gracht', 'wien', 'gracht', 'wien', 'haussmann', 'gracht' ], shop: [ 'gracht', 'wien', 'gracht', 'haussmann' ],
+		paint: { ...REGIONS.france.paint, gracht: [ '#efe8da', '#8f4a37', '#e6dcc6', '#a2573f', '#f1ece0', '#cfc2a8', '#7f4636', '#efe8da', '#b98a62', '#9a5642' ], wien: [ '#efe8da', '#e6dcc6', '#f3efe4', '#dcd3c0', '#d5c9b0', '#e9dcc4' ] }, accents: [ '#2e4a3c', '#7c2a26', '#1f3f36', '#e6e3da', '#5a4632', '#3a4a5a' ] } ],
 	// Dubrovnik, Split, Kotor: pale stone from the ground to the eaves, green shutters, old clay over it.
 	[ 'dalmatia', 'med', { houses: 10.5, low: [ 'shuttered', 'shuttered', 'roma', 'shuttered' ], shop: [ 'shuttered', 'roma' ], house: [ 'shuttered' ], also: [ 'roma_trim' ], accents: [ '#3f5f48', '#4a6a52', '#5a6a4a', '#6b5a44', '#4f6b60' ],
 		paint: { ...REGIONS.med.paint, shuttered: [ '#e6dcc6', '#ddd0b5', '#e9e0cc', '#d6c8ac', '#e3d3b4', '#efe7d6' ], roma: [ '#e3d6bb', '#d9caab', '#e9dfc9' ], stucco_apartments: [ '#efe7d6', '#e6d9bd', '#e9cfa6', '#f0ebe0' ] } } ],
@@ -831,7 +834,8 @@ const CITIES = [
 	[ 'helsinki', [ [ 60.172, 24.94, 8 ] ] ],
 	[ 'oslo', [ [ 59.915, 10.745, 8 ] ] ],
 	[ 'reykjavik', [ [ 64.14, - 21.92, 9 ] ] ],
-	[ 'flanders', [ [ 51.2085, 3.226, 2.4 ], [ 51.0535, 3.7225, 2 ], [ 51.2205, 4.4, 1 ] ] ],
+	[ 'flanders', [ [ 51.2085, 3.226, 2.4 ], [ 51.0535, 3.7225, 2 ] ] ],
+	[ 'antwerp', [ [ 51.2140, 4.4100, 5 ] ] ],
 	[ 'dalmatia', [ [ 42.65, 18.095, 7 ], [ 43.508, 16.44, 6 ], [ 42.425, 18.77, 4 ], [ 44.115, 15.225, 4 ] ] ],
 	[ 'cyclades', [ [ 36.41, 25.42, 14 ], [ 37.445, 25.37, 12 ], [ 37.05, 25.4, 24 ], [ 36.72, 25.3, 14 ] ] ],
 	[ 'moscow', [ [ 55.752, 37.62, 14 ] ] ],
@@ -1077,7 +1081,7 @@ export function pullIn( ring, by ) {
 }
 
 // Europe's own, whose cars and roofs aren't America's (models.js, traffic.js, rooftops.js).
-const EUROPE = /^(paris|france|london|britain|northsea|central|alps|nordic|east|med|rome|aegean|iberia|italy|milan|turkey|riviera|amsterdam|prague|budapest|vienna|berlin|florence|venice|cologne|munich|hamburg|brussels|copenhagen|stockholm|edinburgh|dublin|krakow|warsaw|porto|seville|pisa|verona|bologna|naples|dresden|tallinn|riga|strasbourg|colmar|hallstatt|lyon|marseille|siena|turin|bucharest|sofia|zagreb|bern|zurich|gdansk|york|bath|carcassonne|avignon|rothenburg|valletta|mostar|granada|frankfurt|helsinki|oslo|reykjavik|valencia|oxford|liverpool|salzburg|lucerne|flanders|dalmatia|cyclades|moscow|petersburg)$/;
+const EUROPE = /^(paris|france|london|britain|northsea|central|alps|nordic|east|med|rome|aegean|iberia|italy|milan|turkey|riviera|amsterdam|prague|budapest|vienna|berlin|florence|venice|cologne|munich|hamburg|brussels|copenhagen|stockholm|edinburgh|dublin|krakow|warsaw|porto|seville|pisa|verona|bologna|naples|dresden|tallinn|riga|strasbourg|colmar|hallstatt|lyon|marseille|siena|turin|bucharest|sofia|zagreb|bern|zurich|gdansk|york|bath|carcassonne|avignon|rothenburg|valletta|mostar|granada|frankfurt|helsinki|oslo|reykjavik|valencia|oxford|liverpool|salzburg|lucerne|flanders|antwerp|dalmatia|cyclades|moscow|petersburg)$/;
 // Where nobody drives: no traffic, nothing parked, no meters or bollards.
 export const carless = region => !! REGIONS[ region ]?.carless;
 /** One of India's: the country's own look, or one of its cities'. */

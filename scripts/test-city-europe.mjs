@@ -90,6 +90,8 @@ const CITIES = {
 	Bucharest: [ 44.4450, 26.0870, 'bucharest', [ 'parliament-bucharest', 'athenaeum', 'arcul-de-triumf' ] ],
 	Turin: [ 45.0720, 7.7200, 'turin', [ 'mole', 'palazzo-madama', 'gran-madre', 'superga' ] ],
 	Siena: [ 43.3182, 11.3306, 'siena', [ 'torre-del-mangia', 'duomo-siena' ] ],
+	Antwerp: [ 51.2200, 4.4020, 'antwerp', [ 'antwerp-cathedral', 'antwerp-town-hall', 'grote-markt-antwerp', 'brabo', 'het-steen' ] ],
+	'Antwerp station': [ 51.2175, 4.4210, 'antwerp', [ 'antwerp-central', 'antwerp-train-shed' ] ],
 	Ghent: [ 51.0545, 3.7235, 'flanders', [ 'gravensteen', 'belfort-ghent', 'st-nicholas-ghent', 'st-bavo' ] ],
 	Riga: [ 56.9490, 24.1080, 'riga', [ 'blackheads', 'freedom-monument', 'nativity-riga', 'st-peters-riga', 'riga-dom' ] ],
 	Tallinn: [ 59.4375, 24.7450, 'tallinn', [ 'nevsky-tallinn', 'raekoda', 'oleviste', 'viru-gate', 'kiek-in-de-kok' ] ],
@@ -120,6 +122,9 @@ test( 'every landmark has its model, light enough to load, in its own city', () 
 			assert.equal( regionAt( place.lat, place.lon ), regionAt( lat, lon ), id );
 			assert.ok( Math.hypot( place.lat - lat, ( place.lon - lon ) * Math.cos( lat * Math.PI / 180 ) ) * 111195 < 6000, `${ id } isn't in ${ city }` );
 			assert.ok( existsSync( file ) && statSync( file ).size < ( WHOLE.has( id ) ? 1_100_000 : 700_000 ), file );
+			// (The game finds a model in its file by its name: one of another name is never drawn.)
+			const glb = readFileSync( file ), { nodes } = JSON.parse( glb.subarray( 20, 20 + glb.readUInt32LE( 12 ) ).toString() );
+			assert.ok( nodes.some( n => n.name === ( place.as ?? id ) ), `${ id }'s model has another name` );
 			// (Not to start inside it: but for a palace round three sides of its own parade ground, and one round its court.)
 			if ( place.stand && place.clear && ! place.deck && ! [ 'palacio-real', 'zwinger' ].includes( id ) ) assert.ok( place.stand[ 0 ] < place.clear[ 0 ] || place.stand[ 0 ] > place.clear[ 2 ] || place.stand[ 1 ] < place.clear[ 1 ] || place.stand[ 1 ] > place.clear[ 3 ], `${ id } starts inside` );
 

@@ -1890,6 +1890,7 @@ export async function buildPlace( { lat, lon, half: asked, name = 'Somewhere', d
 	if ( part_?.bank ) embank( part_.bank );
 	for ( const icon of icons ) if ( icon.flat ) level( icon );
 	for ( const icon of icons ) if ( icon.lift ) lift( icon );
+	for ( const icon of icons ) if ( icon.sink ) lift( icon, icon.sink, true );
 	if ( airfield && ! part_?.canals ) levelAirfield();
 	for ( const icon of landmarks ) if ( icon.isle ) for ( let i = 0; i < heights.length; i ++ ) {
 
@@ -1987,14 +1988,15 @@ export async function buildPlace( { lat, lon, half: asked, name = 'Somewhere', d
 	// of their lower parts (the height map takes a cathedral's roof for a hill, and slopes the square up to it).
 	// A hill the height map has worn down, put back by a landmark that stands on it (icon-places.js's `lift`). Its height is over the
 	// water there, or with `asl` over the sea (a town with no water stands on its own lowest spot, wherever its square happens to end).
-	function lift( icon ) {
+	// (down: the other way about, for a shore road at the foot of a cliff that the height map has smeared over it: icon-places.js's `sink`.)
+	function lift( icon, spots = icon.lift, down = false ) {
 
-		for ( const [ x, z, near, far, over ] of icon.lift ) for ( let i = 0; i < heights.length; i ++ ) {
+		for ( const [ x, z, near, far, over ] of spots ) for ( let i = 0; i < heights.length; i ++ ) {
 
 			if ( kinds[ i ] === SEA ) continue;
 			const high = over - ( icon.asl ? moved[ i ] : 0 );
 			const [ u, v ] = ownAxes( icon, - half + ( i % columns ) * spacing - icon.e, half - Math.floor( i / columns ) * spacing - icon.n ), off = Math.hypot( u - x, v - z );
-			if ( off > far || heights[ i ] > high ) continue;
+			if ( off > far || ( down ? heights[ i ] < high : heights[ i ] > high ) ) continue;
 			const t = Math.max( 0, ( off - near ) / ( far - near ) );
 			heights[ i ] += ( high - heights[ i ] ) * ( 1 - t * t * ( 3 - 2 * t ) );
 

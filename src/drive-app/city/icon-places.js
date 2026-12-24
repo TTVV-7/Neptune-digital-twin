@@ -20,6 +20,7 @@ import { NORTHERN_PLACES } from './icon-places-north.js';
 // and everything beside it is the model's (place.js's layAcross).
 // upper: [ from, to (m along), how high ], for one with a second road over the first: where that one runs, level (which is which is the map's own numbers).
 // lift: [ m along, m to the right, how far round it's whole, how far round it reaches, how high ], hills to put back where the height map has worn them down.
+// sink: the same, for ground to let down: a shore road under a cliff that the height map has smeared out over it.
 // asl: true: those heights are over the sea, not over the water there (for a town with none: rothenburg-rathaus).
 // grit: [ [ x0, z0, x1, z1 ], ... ], gravel or dust there, whatever park the map has: a palace garden's walks, a bare hilltop (its lawns stay).
 // way: the footpath over such a bridge is a road this wide (m), since you'd want to drive it.
@@ -447,6 +448,13 @@ export const ICON_PLACES = [
 	{ id: 'st-peters-riga', lat: 56.94751, lon: 24.109302, far: 900, reach: 36, heading: 264.8, size: [ 88, 38 ], clear: [ - 47, - 19, 42, 24 ], flat: true, stand: [ 279, - 63, 34, 0 ], open: 20 },
 	{ id: 'riga-dom', lat: 56.949095, lon: 24.104774, far: 800, reach: 36, heading: 101.3, size: [ 90, 46 ], clear: [ - 40, - 24, 50, 23 ], flat: true, stand: [ 60, - 70, 0, - 6 ], open: 30 },
 	// Ghent: the castle of the counts by its moat, the Belfry over the cloth hall, St Nicholas' and St Bavo's.
+	{ id: 'antwerp-cathedral', lat: 51.220295, lon: 4.401302, far: 1200, reach: 40, heading: 98.5, size: [ 126, 82 ], clear: [ - 60, - 24, 66, 24 ], flat: true, stand: [ 100, 200, - 40, 0 ], open: 20 },
+	{ id: 'antwerp-town-hall', lat: 51.221305, lon: 4.399159, far: 500, reach: 30, heading: 110.4, size: [ 29, 70 ], clear: [ - 13, - 34, 13, 34 ], flat: true, stand: [ 68, - 20, 0, 0 ], open: 30 },
+	{ id: 'grote-markt-antwerp', lat: 51.2213, lon: 4.3998, far: 400, reach: 30, heading: 90, size: [ 52, 40 ], clear: [ - 16, - 60, 34, - 24 ], flat: true, stand: [ 0, 40, 6, - 26 ], open: 20 },
+	{ id: 'brabo', lat: 51.221166, lon: 4.399550, far: 260, reach: 6, heading: 110.4, size: [ 17, 17 ], clear: [ - 8.5, - 8.5, 8.5, 8.5 ], stand: [ 42, - 8, 0, 0 ], open: 16 },
+	{ id: 'het-steen', lat: 51.222762, lon: 4.39738, far: 400, reach: 24, heading: 90, size: [ 54, 72 ], clear: [ - 26, - 26, 27, 22 ], flat: true, stand: [ - 4, 92, 4, 0 ], open: 20 },
+	{ id: 'antwerp-central', lat: 51.21722, lon: 4.42115, far: 900, reach: 36, heading: 2.5, size: [ 80, 80 ], clear: [ - 47, - 40, 33, 40 ], flat: true, stand: [ 120, - 6, 27, 0 ], open: 30 },
+	{ id: 'antwerp-train-shed', lat: 51.216017, lon: 4.421066, far: 600, reach: 60, heading: 2.5, size: [ 176, 76 ], clear: [ - 88, - 38, 88, 38 ], flat: true, stand: [ 40, 80, 0, 36 ], open: 10 },
 	{ id: 'gravensteen', lat: 51.057196, lon: 3.72066, far: 460, reach: 36, heading: 30, size: [ 86, 92 ], clear: [ - 44, - 31, 32, 58 ], flat: true, stand: [ - 64, - 4, - 20, 0 ], open: 40 },
 	{ id: 'belfort-ghent', lat: 51.053661, lon: 3.724791, far: 900, reach: 24, heading: 128.4, size: [ 32, 48 ], clear: [ - 9, - 37, 21, 11 ], flat: true, also: [ [ 66, - 43, 95, - 9 ], [ 36, - 14, 43, - 3 ] ], stand: [ 116, - 22, 8, - 6 ], open: 30 },
 	{ id: 'st-nicholas-ghent', lat: 51.053966, lon: 3.722902, far: 800, reach: 40, heading: 278.7, size: [ 96, 40 ], clear: [ - 52, - 20, 44, 20 ], flat: true, stand: [ 160, - 37, 20, - 4 ], open: 30 },
@@ -472,7 +480,7 @@ export const ICON_PLACES = [
 	{ id: 'alexander-nevsky', lat: 42.695802, lon: 23.332931, far: 2200, reach: 50, heading: 281.5, size: [ 72, 54 ], clear: [ - 25, - 28, 47, 28 ], flat: true, summit: 0.1, stand: [ 150, - 1, 0, 0 ], open: 24 },
 	{ id: 'vazov-theatre', lat: 42.694206, lon: 23.326513, far: 1600, reach: 50, heading: 309.4, size: [ 98, 48 ], clear: [ - 50, - 24, 46, 24 ], also: [ [ 68, - 26, 82, - 8 ] ], flat: true, summit: 0.1, stand: [ 139, - 1, 0, 0 ], open: 14 },
 	// Lyon (scripts/blender/europe_lyon.py): the basilica and the metal tower on their hill, St John's below, the law courts' columns on the Saône, the town hall, the king on Bellecour.
-	{ id: 'fourviere', lat: 45.762289, lon: 4.82256, far: 6000, reach: 45, heading: 95.9, size: [ 78, 52 ], clear: [ - 38, - 15, 41, 14 ], also: [ [ - 16, 14, 28, 36 ], [ - 47, - 5, - 41, 3 ], [ - 71, - 18, - 65, - 11 ], [ - 71, 9, - 65, 15 ] ], summit: 0.4, stand: [ 686, - 28, 0, 0 ], open: 5 },
+	{ id: 'fourviere', lat: 45.762289, lon: 4.82256, far: 6000, reach: 45, heading: 95.9, size: [ 78, 52 ], clear: [ - 38, - 15, 41, 14 ], also: [ [ - 16, 14, 28, 36 ], [ - 47, - 5, - 41, 3 ], [ - 71, - 18, - 65, - 11 ], [ - 71, 9, - 65, 15 ] ], summit: 0.4, stand: [ 686, - 28, 0, 0 ], open: 14 },
 	{ id: 'tour-metallique', lat: 45.763904, lon: 4.822347, far: 7000, reach: 12, heading: 9.5, size: [ 20, 20 ], clear: [ - 11, - 11, 11, 11 ], flat: true, summit: 0.1, stand: [ 60, 0, 0, 0 ], open: 8 },
 	{ id: 'saint-jean-lyon', lat: 45.76078, lon: 4.8273, far: 2500, reach: 45, heading: 113, size: [ 90, 50 ], clear: [ - 31, - 20, 59, 18 ], also: [ [ 21, - 26, 42, 26 ] ], summit: 0.1, stand: [ 244, - 24, 40, 0 ], open: 40 },
 	{ id: 'palais-justice-lyon', lat: 45.761904, lon: 4.827936, far: 1600, reach: 45, heading: 106, size: [ 74, 88 ], clear: [ - 36, - 44, 38, 44 ], summit: 0.1, stand: [ 238, 0, 0, 20 ], open: 34 },
@@ -485,14 +493,15 @@ export const ICON_PLACES = [
 	{ id: 'palais-longchamp', lat: 43.30433, lon: 5.39459, far: 1500, reach: 60, heading: 235.4, size: [ 112, 136 ], clear: [ - 7, - 69, 62, 69 ], also: [ [ 60, - 42, 110, 42 ] ], bare: [ - 8, - 42, 126, 42 ], summit: 0.1, stand: [ 134, 0, 0, 0 ], open: 10 },
 	{ id: 'louis-xiv-lyon', lat: 45.75775, lon: 4.83216, far: 700, reach: 9, heading: 18, size: [ 16, 13 ], clear: [ - 8, - 6, 8, 6 ], flat: true, summit: 0.1, stand: [ - 13, 43, 0, 0 ], open: 14 },
 	// Hallstatt (scripts/blender/europe_hallstatt.py): the needle spire by the lake, the parish church on its ledge, the boat sheds, the market's column.
-	{ id: 'christuskirche-hallstatt', lat: 47.562703, lon: 13.649541, far: 900, reach: 18, heading: 343.2, size: [ 26, 19 ], clear: [ - 13, - 9, 14, 11 ], summit: 0.1, stand: [ 63.5, 12.4, 0, - 1 ], open: 10 },
+	{ id: 'christuskirche-hallstatt', lat: 47.562703, lon: 13.649541, far: 900, reach: 18, heading: 343.2, size: [ 26, 19 ], clear: [ - 13, - 9, 14, 11 ], summit: 0.1, stand: [ 63.5, 12.4, 0, - 1 ], open: 10,
+		sink: [ [ 36, - 8, 14, 26, 3 ], [ 56, 0, 16, 30, 3 ], [ 78, 2, 11, 24, 3.2 ], [ 98, 10, 10, 24, 3.4 ], [ 118, 17, 10, 24, 3.6 ], [ 138, 24, 10, 24, 3.8 ], [ 156, 32, 10, 24, 4 ], [ 172, 44, 10, 24, 4.2 ], [ 184, 60, 10, 24, 4.4 ], [ 190, 78, 10, 24, 4.6 ], [ 198, 96, 10, 26, 5 ] ] },
 	{ id: 'maria-am-berg', lat: 47.563424, lon: 13.648822, far: 900, reach: 26, heading: 9.5, size: [ 34, 34 ], clear: [ - 15, - 17, 13, 16 ], also: [ [ 16, - 20, 28, - 8 ] ], flat: [ - 17, - 18, 30, 20, - 6 ], bare: [ - 18, - 18, 31, 21 ], summit: 0.1, stand: [ 146.6, 63.2, 0, 0 ], open: 8 },
 	{ id: 'boathouses-hallstatt', lat: 47.561068, lon: 13.648941, far: 300, reach: 26, heading: 180, size: [ 18, 47 ], clear: [ - 15, - 26, 10, 26 ], bare: [ - 12, - 25, 14, 25 ], stand: [ 8, - 41, 8, 10 ], open: 6 },
 	{ id: 'trinity-hallstatt', lat: 47.56238, lon: 13.64926, far: 120, reach: 6, heading: 0, size: [ 9, 9 ], clear: [ 0, 0, 0, 0 ], yard: [ - 5, - 5, 10, 5 ], flat: true, stand: [ - 4, - 19, 0, 0 ], open: 6 },
 	// (Colmar: St Martin's under its diamond-patterned roofs, the old customs house on its square, the Pfister house on its corner.)
 	{ id: 'st-martin-colmar', lat: 48.077319, lon: 7.358228, far: 3000, reach: 45, heading: 112, size: [ 80, 42 ], clear: [ - 38, - 20, 41, 19 ], summit: 0.1, stand: [ 60, - 54, - 6, 0 ], open: 10 },
 	{ id: 'koifhus', lat: 48.075847, lon: 7.35903, far: 900, reach: 28, heading: 123.7, size: [ 34, 44 ], clear: [ - 16.5, - 26.5, 17.5, 15.5 ], summit: 0.1, stand: [ 44, - 16, 5, - 6 ], open: 8 },
-	{ id: 'maison-pfister', lat: 48.076739, lon: 7.358147, far: 700, reach: 12, heading: 110, size: [ 10, 13 ], clear: [ - 5, - 6.3, 5, 7 ], summit: 0.1, stand: [ 24.4, 30.4, 3, 3 ], open: 6 },
+	{ id: 'maison-pfister', lat: 48.076739, lon: 7.358147, far: 700, reach: 12, heading: 110, size: [ 10, 13 ], clear: [ - 5, - 6.3, 5, 7 ], summit: 0.1, stand: [ 26, 31, 4, 9 ], open: 6 },
 	// (Strasbourg: the cathedral's one spire over its island of half-timbered houses; the four towers of the Ponts Couverts and the lock of arches behind them.)
 	{ id: 'strasbourg-cathedral', lat: 48.581873, lon: 7.751022, far: 9000, reach: 62, heading: 240.5, size: [ 122, 72 ], clear: [ - 51.5, - 37, 62, 37 ], flat: true, summit: 0.1, stand: [ 205, 2, 40, 4 ], open: 12 },
 	{ id: 'strasbourg-tower', lat: 48.580286, lon: 7.739053, far: 1400, reach: 6, heading: 65.5, size: [ 10, 10 ], clear: [ - 5.5, - 5.5, 5.5, 5.5 ], summit: 0.1, stand: [ - 60, 108, 0, 20 ], open: 14 },

@@ -339,7 +339,7 @@ def garde():
     b.solid(O, [(28.0, -7.0, -15.0), (33.6, -7.0, -15.0), (33.6, -7.0, -11.0), (28.0, -7.0, -11.0)], [(28.0, low, -15.0), (33.6, low, -15.0), (33.6, low, -11.0), (28.0, low, -11.0)], m["trim"])
     b.flight(m["trim"], (29.0, -7.0, -11.0), (29.0, -0.5, 9.0), 2.8, 26, low, (-1.5,))
     b.solid(O, [(27.4, -0.5, 9.0), (30.5, -0.5, 9.0), (30.5, -0.5, 13.0), (27.4, -0.5, 13.0)], [(27.4, low, 9.0), (30.5, low, 9.0), (30.5, low, 13.0), (27.4, low, 13.0)], m["trim"])
-    return b.node("NotreDameDeLaGarde", 14.0)
+    return b.node("notre-dame-de-la-garde", 14.0)
 
 
 # ------------------------------------------------------------------------ the cathedral of La Major
@@ -598,7 +598,7 @@ def major():
     k.turned(m["scale"], [(6.2, 13.4), (6.0, 15.6), (5.2, 18.0), (3.6, 20.0), (1.6, 21.0), (0.3, 21.4), (0.2, 23.4)], 20, (cx, 0, C), angle=40)
     k.box(P, (8.0, 11.0 - low, 8.0), (-67.0, low, C))
     k.box(m["slate"], (8.4, 0.5, 8.4), (-67.0, 11.0, C))
-    return b.node("LaMajor", 14.0)
+    return b.node("la-major", 14.0)
 
 
 # ------------------------------------------------------------------------ the fort of St John, at the harbour's mouth
@@ -736,7 +736,7 @@ def saint_jean():
     for x, z in ((-76.0, -61.0), (20.4, -98.0)):
         k.turned(O, [(0.3, TOP - 2.4), (1.1, TOP - 0.6), (1.1, TOP + 2.2), (1.3, TOP + 2.3), (0.1, TOP + 3.6)], 6, (x, 0, z), angle=20)
     k.pipe(m["iron"], [(-66.0, TOP, -45.0), (-66.0, TOP + 12, -45.0)], [0.11, 0.05], 6)
-    return b.node("FortSaintJean", 12.0)
+    return b.node("fort-saint-jean", 12.0)
 
 
 # ------------------------------------------------------------------------ the Palais Longchamp
@@ -1039,7 +1039,7 @@ def longchamp():
                 k.pipe(m["iron"], [(x, ye - 1.0, z), (x, ye + 4.0, z)], [0.05, 0.02], 4, caps=False)
             for y in (ye + 0.6, ye + 3.4):
                 k.pipe(m["iron"], [(mix(xa, xb, t0), y, A + mix(z0, z1, t0)), (mix(xa, xb, t1), y, A + mix(z0, z1, t1))], 0.06, 4)
-    return b.node("PalaisLongchamp", 12.0)
+    return b.node("palais-longchamp", 12.0)
 
 
 BUILD = {"notre-dame-de-la-garde": garde, "la-major": major, "fort-saint-jean": saint_jean, "palais-longchamp": longchamp}

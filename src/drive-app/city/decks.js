@@ -79,7 +79,10 @@ export function deckHeights( ways, { ground, wet = () => false, open = () => fal
 			if ( ! i ) continue;
 			const a = nodes[ i - 1 ], b = nodes[ i ], edge = { long: Math.hypot( X[ a ] - X[ b ], Y[ a ] - Y[ b ] ), grade: w.path ? FOOT_GRADE : GRADE, deck: w.deck, way: w };
 			// (Down a hillside steeper than that a street goes as the hill does: held to its grade it would leave it for good.)
-			if ( storey && ( ! w.deck || G[ a ] && G[ b ] ) ) edge.grade = Math.max( edge.grade, Math.abs( G[ a ] - G[ b ] ) / Math.max( 1, edge.long ) + 0.05 );
+			// (Everywhere where the hill is steeper than the street may be: one bridge high on the cliff over Hallstatt had
+			// taken the whole village up 75 m on walls.)
+			const slope = Math.abs( G[ a ] - G[ b ] ) / Math.max( 1, edge.long );
+			if ( storey ? ! w.deck || G[ a ] && G[ b ] : ! w.deck && slope > edge.grade ) edge.grade = Math.max( edge.grade, slope + 0.05 );
 			links[ a ].push( [ b, edge ] );
 			links[ b ].push( [ a, edge ] );
 
