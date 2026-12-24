@@ -75,6 +75,7 @@ const CITIES = {
 	Granada: [ 37.1775, - 3.5915, 'granada', [ 'alcazaba', 'carlos-v', 'alhambra' ] ],
 	Strasbourg: [ 48.5815, 7.7490, 'strasbourg', [ 'strasbourg-cathedral', 'strasbourg-tower', 'ponts-couverts-2', 'ponts-couverts-3', 'ponts-couverts-4', 'barrage-vauban' ] ],
 	Colmar: [ 48.0765, 7.3580, 'colmar', [ 'st-martin-colmar', 'koifhus', 'maison-pfister' ] ],
+	Bled: [ 46.3665, 14.0960, 'bled', [ 'bled-island', 'bled-castle', 'st-martin-bled' ] ],
 	Hallstatt: [ 47.5626, 13.6493, 'hallstatt', [ 'christuskirche-hallstatt', 'maria-am-berg', 'boathouses-hallstatt', 'trinity-hallstatt' ] ],
 	Lyon: [ 45.7620, 4.8290, 'lyon', [ 'fourviere', 'tour-metallique', 'saint-jean-lyon', 'palais-justice-lyon', 'hotel-de-ville-lyon', 'louis-xiv-lyon', 'bartholdi-lyon' ] ],
 	Marseille: [ 43.2950, 5.3720, 'marseille', [ 'notre-dame-de-la-garde', 'la-major', 'fort-saint-jean', 'palais-longchamp' ] ],

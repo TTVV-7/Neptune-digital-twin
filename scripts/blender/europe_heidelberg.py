@@ -11,7 +11,7 @@ from europe_flanders import ogive, wall  # noqa: E402
 from europe_mostar import level  # noqa: E402
 from europe_toledo import Toledo, shield, span  # noqa: E402
 from lib import export, mat, reset  # noqa: E402
-from london import ledge  # noqa: E402
+from london import ledge, lion  # noqa: E402
 from mason import TAU, Frame, mix  # noqa: E402
 from paris import disc, facing, statue  # noqa: E402
 
@@ -746,7 +746,7 @@ def heiliggeist():
     b.cross(m["gilt"], X, 78.2, Z, 2.4, "z")
     # the stair halls either side of it
     for sg in (-1, 1):
-        b.block(-33.0, -22.0, *sorted((C + sg * R, C + sg * (H + 0.8))), -3, 12.0, W, "slate", 4.0, "x", 0.4)
+        b.block(-33.0, -22.0, *sorted((C + sg * R, C + sg * (H + 0.8))), -3, 12.0, W, m["slate"], 4.0, "x", 0.4)
         F = facing(-33.0, C + sg * (R + H + 0.8) / 2, -1, 0)
         b.pointed(F, 0, 4.0, 9.6, 1.0, 0, 1)
     return k.node("heiliggeistkirche", 6.0, 0.42, 14)
@@ -782,8 +782,7 @@ def karlstor():
         b.string(F, -5.7, 5.7, 16.6, "ash2", 0.5, 0.4, -0.4)
         for e in (-1, 1):
             b.scroll(F, 0, e, 5.4, 2.6, 16.9, 18.6, -0.4, -1.2, "ash2")
-            # a lion lying at each end
-            k.pipe(m["statue"], [F(e * 6.3, 13.9, 0.2), F(e * 5.4, 14.0, 0.2), F(e * 4.7, 14.5, 0.25), F(e * 4.5, 14.9, 0.35)], [0.35, 0.5, 0.52, 0.42], 8)
+            lion(k, m["statue"], F(e * 5.6, 17.1, -1.0), math.atan2(F.t[1] * -e, F.t[0] * -e), 2.4)
         shield(b, F, 16.8, 1.2, 2.3, "statue", -0.2)
     for sg in (-1, 1):
         F = facing(0, sg * H, 0, sg)

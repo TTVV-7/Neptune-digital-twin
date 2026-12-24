@@ -702,6 +702,10 @@ for ( const [ name, like, own ] of [
 	[ 'lyon', 'riviera', { bank: 5, even: 60, lows: 0.6, clearance: 5.5, typical: 18, houses: 14, terraces: false, low: [ 'shuttered', 'stucco_apartments', 'roma_grand', 'shuttered', 'haussmann', 'shuttered' ], mid: [ 'haussmann', 'shuttered', 'stucco_apartments', 'roma_grand', 'haussmann' ], shop: [ 'shuttered', 'stucco_apartments', 'haussmann' ], house: [ 'shuttered', 'stucco_apartments' ], brick: [ 'shuttered' ],
 		paint: { ...REGIONS.riviera.paint, shuttered: [ '#ecdcb9', '#e3bd8f', '#d99f7e', '#f0e4cb', '#e6c9a0', '#d8ab8c', '#e9d3ae', '#cf9674', '#efe0c4' ], stucco_apartments: [ '#efe3cb', '#e4cba4', '#ddb294', '#ead9b8', '#e8c79c' ], roma_grand: [ '#eadabb', '#e1bf95', '#d9a784', '#eee2ca' ], haussmann: [ '#e6dac2', '#ddcdaf', '#ebe1cd', '#d9c8a9' ] },
 		accents: [ '#8d9a94', '#a9aca3', '#6f7f7a', '#7b6a58', '#8a9aa3', '#a88a6c', '#5f6f6a' ] } ],
+	// Lake Bled: villas and farmhouses in white and cream plaster with brown shutters, wide roofs of red and brown tile, wooded hills straight up behind.
+	[ 'bled', 'alps', { even: 30, typical: 7.5, houses: 7.5, house: [ 'house_stucco', 'shuttered', 'house_stucco', 'chalet' ], low: [ 'house_stucco', 'shuttered', 'stucco_apartments', 'shuttered' ], shop: [ 'shuttered', 'stucco_apartments' ], mid: [ 'stucco_apartments', 'shuttered', 'tower_white' ], eaves: 0.8,
+		paint: { ...REGIONS.central.paint, '*': [ '#f4f0e6', '#efe6d0', '#f1ead9', '#ead9b4', '#f3eee4', '#e6d2a6', '#e9e4da', '#efdcb8' ] }, accents: [ '#5a3e2a', '#6b4a32', '#4f5f48', '#7a4a34', '#5a4636' ],
+		roof: { house: [ 11, 'gabled', 0.8, [ '#9c5540', '#8a4a38', '#74493a', '#a8644a', '#5f4a42' ] ], low: [ 10, 'gabled', 0.75, [ '#9c5540', '#8a4a38', '#74493a', '#a8644a' ] ], mid: [ 6, 'gabled', 0.6, [ '#8a4a38', '#74493a', '#6a625c' ] ] } } ],
 	// Heidelberg: plaster in cream, ochre and rose with red sandstone round the windows, shutters, steep roofs of old red tile and slate, a few timbered; the Neckar's low quays.
 	[ 'heidelberg', 'strasbourg', { bank: 2.2, even: 40, typical: 13, houses: 10, low: [ 'shuttered', 'wien', 'shuttered', 'stucco_apartments', 'shuttered', 'wien', 'fachwerk' ], mid: [ 'wien', 'shuttered', 'stucco_apartments', 'wien' ], shop: [ 'shuttered', 'wien', 'stucco_apartments' ], house: [ 'shuttered', 'house_stucco', 'shuttered' ], fronts: [ 'wien', 'shuttered' ],
 		roof: { house: [ 10, 'gabled', 1, [ '#8a4f3c', '#9a5a44', '#7c4636', '#a0614a' ] ], low: [ 10, 'skirt', 1.1, [ '#8a4f3c', '#9a5a44', '#7c4636', '#a0614a', '#4a4e55' ] ], mid: [ 8, 'skirt', 1, [ '#8a4f3c', '#7c4636', ...SLATE ] ] },
@@ -850,7 +854,7 @@ const CITIES = [
 	[ 'dresden', [ [ 51.052, 13.74, 8 ] ] ],
 	[ 'tallinn', [ [ 59.4375, 24.745, 5 ] ] ],
 	[ 'riga', [ [ 56.9500, 24.1100, 8 ] ] ],
-	[ 'strasbourg', [ [ 48.5820, 7.7480, 6 ] ] ], [ 'heidelberg', [ [ 49.4110, 8.7050, 6 ] ] ],
+	[ 'strasbourg', [ [ 48.5820, 7.7480, 6 ] ] ], [ 'heidelberg', [ [ 49.4110, 8.7050, 6 ] ] ], [ 'bled', [ [ 46.3665, 14.0980, 5 ] ] ],
 	[ 'colmar', [ [ 48.0765, 7.3580, 4 ] ] ], [ 'hallstatt', [ [ 47.5626, 13.6493, 4 ] ] ], [ 'lyon', [ [ 45.7600, 4.8350, 9 ] ] ], [ 'marseille', [ [ 43.2960, 5.3850, 9 ] ] ],
 	[ 'frankfurt', [ [ 50.1120, 8.6720, 8 ] ] ],
 	[ 'helsinki', [ [ 60.172, 24.94, 8 ] ] ],
@@ -1104,7 +1108,7 @@ export function pullIn( ring, by ) {
 }
 
 // Europe's own, whose cars and roofs aren't America's (models.js, traffic.js, rooftops.js).
-const EUROPE = /^(paris|france|london|britain|northsea|central|alps|nordic|east|med|rome|aegean|iberia|italy|milan|turkey|riviera|amsterdam|prague|budapest|vienna|berlin|florence|venice|cologne|munich|hamburg|brussels|copenhagen|stockholm|edinburgh|dublin|krakow|warsaw|porto|seville|pisa|verona|bologna|naples|dresden|tallinn|riga|strasbourg|colmar|hallstatt|lyon|marseille|siena|turin|bucharest|sofia|zagreb|bern|zurich|geneva|rotterdam|amalfi|gdansk|york|bath|carcassonne|avignon|rothenburg|valletta|mostar|granada|segovia|toledo|heidelberg|frankfurt|helsinki|oslo|reykjavik|valencia|oxford|liverpool|salzburg|lucerne|flanders|antwerp|dalmatia|cyclades|moscow|petersburg)$/;
+const EUROPE = /^(paris|france|london|britain|northsea|central|alps|nordic|east|med|rome|aegean|iberia|italy|milan|turkey|riviera|amsterdam|prague|budapest|vienna|berlin|florence|venice|cologne|munich|hamburg|brussels|copenhagen|stockholm|edinburgh|dublin|krakow|warsaw|porto|seville|pisa|verona|bologna|naples|dresden|tallinn|riga|strasbourg|colmar|hallstatt|lyon|marseille|siena|turin|bucharest|sofia|zagreb|bern|zurich|geneva|rotterdam|amalfi|gdansk|york|bath|carcassonne|avignon|rothenburg|valletta|mostar|granada|segovia|toledo|heidelberg|bled|frankfurt|helsinki|oslo|reykjavik|valencia|oxford|liverpool|salzburg|lucerne|flanders|antwerp|dalmatia|cyclades|moscow|petersburg)$/;
 // Where nobody drives: no traffic, nothing parked, no meters or bollards.
 export const carless = region => !! REGIONS[ region ]?.carless;
 /** One of India's: the country's own look, or one of its cities'. */

@@ -341,10 +341,10 @@ def san_martin():
     span(b, -63.5, 63.5, [(-55.0, 3.4, 8.6, 3.4), (-41.2, 7.2, 3.6, 7.4), (0.0, 19.6, 0.6, 15.2), (39.0, 7.6, 3.6, 7.8), (54.6, 3.6, 8.6, 3.6)], at, 2.9, lambda x: -5.0 if abs(x) < 36 else -2.0, "ash", "ash2", 0, 6)
     refuge(b, 25.4, 5.4, 2.6, 2.4, at, 2.9, -5.0, "ash")
     refuge(b, -27.2, 3.6, 1.0, 0.0, at, 2.9, -5.0, "ash")
-    for x in (-48.6, -34.0, -20.6, 47.6, 33.0):                  # the flat ribs up its piers
+    for x in (-50.0, -33.0, 48.8, 30.4):                  # the flat ribs up its piers
         for sg in (-1, 1):
             F = facing(x, sg * 2.9, 0, sg)
-            for s in (-0.55, 0.55) if x != -20.6 else ():
+            for s in (-0.55, 0.55):
                 k.box(m["ash2"], (0.45, at(x) - 0.6 + 4, 0.36), (s, -4, 0.16), F)
                 k.box(m["ash2"], (0.7, 0.4, 0.5), (s, at(x) - 1.0, 0.2), F)
     # the far tower: all of one squared stone, a pointed window, teeth under caps
