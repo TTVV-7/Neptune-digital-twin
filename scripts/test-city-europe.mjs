@@ -54,6 +54,7 @@ const CITIES = {
 	Dubrovnik: [ 42.6410, 18.1095, 'dalmatia', [ 'dubrovnik', 'lovrijenac' ] ],
 	Bruges: [ 51.2085, 3.2262, 'flanders', [ 'bruges-belfry', 'bruges-court', 'bruges-town-hall' ] ],
 	Salzburg: [ 47.7985, 13.0465, 'salzburg', [ 'salzburg-cathedral', 'salzburg-fortress' ] ],
+	Naples: [ 40.8360, 14.2500, 'naples', [ 'castel-nuovo', 'san-francesco-di-paola', 'palazzo-reale-naples', 'castel-dell-ovo' ] ],
 	Oia: [ 36.4615, 25.3745, 'cyclades', [ 'oia' ] ],
 	Neuschwanstein: [ 47.5576, 10.7498, 'alps', [ 'neuschwanstein' ] ],
 	MontSaintMichel: [ 48.6361, - 1.5115, 'france', [ 'mont-saint-michel' ] ],

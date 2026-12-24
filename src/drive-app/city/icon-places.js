@@ -384,6 +384,11 @@ export const ICON_PLACES = [
 	{ id: 'versailles', lat: 48.80457, lon: 2.121167, far: 420, reach: 260, heading: 112, size: [ 270, 520 ], clear: [ - 78, - 55, 74, 54 ], also: [ [ 6, - 316, 73, - 52 ], [ 6, 52, 73, 215 ], [ 84, - 84, 186, - 56 ], [ 84, 63, 186, 88 ] ], yard: [ - 20, - 57, 186, 66 ], flat: [ - 78, - 315, 186, 215 ], stand: [ 152, 2, 40, 0 ] },
 	{ id: 'salzburg-cathedral', lat: 47.797865, lon: 13.046617, far: 320, reach: 50, heading: 275.5, size: [ 104, 70 ], clear: [ - 50, - 34, 50, 34 ], stand: [ 118, 12, 50, 3 ] },
 	{ id: 'salzburg-fortress', lat: 47.7950, lon: 13.0477, far: 900, reach: 115, heading: 90, size: [ 236, 144 ], clear: [ - 118, - 45, 118, 54 ], also: [ [ 70, - 95, 108, - 45 ] ], summit: true, stand: [ - 107, - 372, 0, 0 ] },
+	// Naples: the castle by the port, the great square with the king's church on one side and his palace on the other, the castle in the bay.
+	{ id: 'castel-nuovo', lat: 40.838294, lon: 14.253251, far: 260, reach: 62, heading: 286.25, size: [ 122, 112 ], clear: [ - 60, - 56, 62, 56 ], stand: [ 150, 30, 40, 0 ] },
+	{ id: 'san-francesco-di-paola', lat: 40.835336, lon: 14.247566, far: 260, reach: 75, heading: 58, size: [ 127, 154 ], clear: [ - 60, - 40, 12, 40 ], also: [ [ 6, - 80, 72, - 18 ], [ 6, 18, 72, 80 ] ], yard: [ 6, - 66, 160, 66 ], summit: 0.2, flat: [ 2, - 70, 130, 66 ], stand: [ 140, 14, 0, 0 ], open: 30 },
+	{ id: 'palazzo-reale-naples', lat: 40.836154, lon: 14.249390, far: 260, reach: 70, heading: 239, size: [ 232, 138 ], clear: [ - 232, - 70, 1, 70 ], summit: 0.2, flat: [ - 26, - 70, 14, 70 ], stand: [ 60, - 40, 0, 0 ], open: 20 },
+	{ id: 'castel-dell-ovo', lat: 40.827721, lon: 14.248038, far: 420, reach: 60, heading: 329, size: [ 214, 56 ], clear: [ - 108, - 28, 108, 28 ], stand: [ 276, 17, 20, 0 ], open: 20 },
 	{ id: 'bruges-belfry', lat: 51.207967, lon: 3.225075, far: 320, reach: 45, heading: 324.75, size: [ 87, 44 ], clear: [ - 43, - 21, 43, 21 ], stand: [ 100, 8, 34, 0 ] },
 	// (The Historium beside the court, and its tower.)
 	{ id: 'bruges-court', lat: 51.208928, lon: 3.225257, far: 200, reach: 40, heading: 256.25, size: [ 42, 72 ], clear: [ - 20, - 20, 21, 21 ], also: [ [ - 13, 23, 20, 49 ] ], stand: [ 66, 14, 18, 18 ] },
