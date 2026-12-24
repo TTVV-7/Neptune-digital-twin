@@ -14,6 +14,7 @@ import { GLTFLoader } from 'three/examples/jsm/loaders/GLTFLoader.js';
 import { MeshoptDecoder } from 'three/examples/jsm/libs/meshopt_decoder.module.js';
 import { buildCableways } from './cable-cars.js';
 import { buildFair, buildRide } from './fair.js';
+import { newYearsBall } from './new-year.js';
 import { skatersOn } from './skaters.js';
 import { dress } from './icon-art.js';
 import { AMERICAN_ICONS } from './icon-places-america.js';
@@ -136,7 +137,7 @@ export function buildLandmarks( city, models, { at } ) {
 
 		// (A famous one in a place built from the open map: its own file, or drawn in code, icons.js.)
 		const model = models[ landmark.code ? landmark.as ?? landmark.id : landmark.id.replace( /-/g, '_' ) ];
-		const copy = model?.clone() ?? ( landmark.code ? buildIcon( landmark.as ?? landmark.id ) : null );
+		const copy = model?.clone() ?? ( landmark.ball ? new Group() : landmark.code ? buildIcon( landmark.as ?? landmark.id ) : null );
 		if ( ! copy ) continue;
 		const [ east, north ] = landmark.at;
 		const heading = landmark.heading * Math.PI / 180;
@@ -161,6 +162,7 @@ export function buildLandmarks( city, models, { at } ) {
 		}
 		// (The people on its ice.)
 		if ( landmark.skaters ) group.add( skatersOn( landmark.skaters, { east, north, heading, y } ) );
+		if ( landmark.ball ) group.add( newYearsBall( { east, north, heading, y } ) );
 
 	}
 

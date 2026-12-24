@@ -3,12 +3,15 @@
 import assert from 'node:assert/strict';
 import { existsSync, readFileSync, statSync } from 'node:fs';
 import test from 'node:test';
+import { Matrix4, PerspectiveCamera, Scene } from 'three';
 import { ICON_PLACES, inPit, inYard, isleHeight, ownAxes, partOf, standOf, upNow } from '../src/drive-app/city/icon-places.js';
 import looks from '../src/drive-app/city/looks/new-york.js';
 import { ICONS } from '../src/drive-app/city/landmarks.js';
 import { TREES } from '../src/drive-app/city/street-records.js';
 import { buildTunnels, openingTest } from '../src/drive-app/city/tunnels.js';
+import { bulbsFor, dropAt, newYearsBall } from '../src/drive-app/city/new-year.js';
 import { skate, skatersOf } from '../src/drive-app/city/skaters.js';
+import { turnThings } from '../src/drive-app/city/turning.js';
 
 const IDS = [ 'yankee-stadium', 'citi-field', 'guggenheim', 'lincoln-center', 'grand-army-arch', 'saint-john', 'low-library', 'grants-tomb', 'natural-history', 'intrepid',
 	'vessel', 'the-shed', 'oculus', 'world-trade-memorial', 'brooklyn-arena', 'brooklyn-museum', 'red-lighthouse', 'chevron-house', 'chrysler', 'empire-state', 'plaza-hotel', 'helmsley', 'st-bartholomews-church', 'bryant-fountain', 'bryant-rink', 'bryant-tree', 'wollman-rink', 'wollman-ice', 'maine-monument', 'municipal-building', 'woolworth', 'cloisters', 'haupt-conservatory', 'greenwood-gate', 'castle-clinton', 'channel-gardens', 'music-hall', 'music-hall-tree', 'custom-house', 'flatiron', 'fifth-avenue-clock', 'jefferson-market', 'grace-church', 'federal-hall', 'rockefeller-tree', 'grand-central', 'new-york-city-hall', 'ny-public-library', 'st-patricks', 'stock-exchange', 'trinity-church', 'washington-square-arch', 'brooklyn-borough-hall', 'long-island-gantries', 'high-bridge-tower', 'seaport-ships', 'prospect-park-boathouse', 'soldiers-sailors-monument', 'sugar-refinery', 'ellis-island', 'little-island', 'tram-station', 'tram-station-uptown', 'carousel-house', 'flight-center', 'belvedere', 'state-pavilion', 'pavilion-towers', 'tennis-stadium', 'hell-gate' ];
@@ -136,5 +139,57 @@ test( 'whoever skates stays on the ice, all one way round, and looks where they 
 		}
 
 	}
+
+} );
+
+test( 'the New Year\'s ball comes down in the last minute of each hour of the last day, and the year turns', () => {
+
+	const at = ( ...when ) => dropAt( new Date( ...when ) );
+	assert.deepEqual( at( 2026, 6, 4, 23, 59, 30 ), { high: 1, left: 0, party: 0, said: '2026' } );
+	assert.equal( at( 2026, 11, 25, 12, 0, 0 ).said, '2026' );
+	assert.equal( at( 2026, 11, 26, 0, 0, 0 ).said, '2027', 'the new year\'s figures are up for its last week' );
+	assert.deepEqual( at( 2026, 11, 31, 23, 58, 59 ), { high: 1, left: 0, party: 0, said: '2027' } );
+	assert.equal( at( 2026, 11, 31, 23, 59, 0 ).said, '60' );
+	assert.deepEqual( [ at( 2026, 11, 31, 23, 59, 30 ).high, at( 2026, 11, 31, 23, 59, 51 ).said ], [ 0.5, '9' ] );
+	const now = at( 2027, 0, 1, 0, 0, 0 );
+	assert.deepEqual( now, { high: 0, left: 0, party: 1, said: '2027' } );
+	assert.equal( at( 2027, 0, 1, 0, 9, 0 ).party, 1 );
+	assert.deepEqual( [ at( 2027, 0, 1, 0, 10, 30 ).high, at( 2027, 0, 1, 0, 10, 30 ).party ], [ 0.5, 0 ] );
+	assert.deepEqual( at( 2027, 0, 1, 0, 11, 0 ), { high: 1, left: 0, party: 0, said: '2027' } );
+	// (Midnight somewhere, but not a minute into the day itself: that was the 30th's.)
+	assert.equal( at( 2026, 11, 31, 18, 1, 0 ).party, 1 );
+	assert.equal( at( 2026, 11, 31, 0, 1, 0 ).party, 0 );
+	// Never a jump: a fifth of a second is never more than that of its way.
+	for ( let t = new Date( 2026, 11, 31, 22, 58 ).getTime(), was = 1; t < new Date( 2027, 0, 1, 0, 13 ).getTime(); t += 200 ) { const { high } = dropAt( new Date( t ) ); assert.ok( Math.abs( high - was ) < 0.0045, new Date( t ).toString() ); was = high; }
+
+	const read = said => { const lit = bulbsFor( said ); return [ 0, 1, 2, 3 ].map( i => lit.slice( i * 35, i * 35 + 35 ).join( '' ) ); }, figures = [ ...'0123456789' ].map( c => read( `${ c }${ c }${ c }${ c }` )[ 0 ] );
+	assert.equal( new Set( figures ).size, 10, 'ten figures, none like another' );
+	assert.deepEqual( read( '2027' ), [ 2, 0, 2, 7 ].map( i => figures[ i ] ) );
+	assert.deepEqual( read( '10' ).map( f => figures.indexOf( f ) ), [ - 1, 1, 0, - 1 ] );
+
+} );
+
+test( 'it hangs over the tower in Times Square, and its fireworks are made only when they\'re wanted', () => {
+
+	const icon = placeOf( 'times-square-ball' ), tower = looks.shapes.find( s => Math.hypot( ...from( icon, s.at ) ) < 2 );
+	assert.ok( icon.ball && tower );
+	let now = new Date( 2026, 11, 24 );
+	const scene = new Scene(), it = newYearsBall( { east: 10, north: 20, heading: icon.heading * Math.PI / 180, y: 15 }, { now: () => now } );
+	scene.add( it );
+	const ball = it.children.find( o => o.material?.customProgramCacheKey?.() === 'new-year-ball' );
+	turnThings( 0.1, scene, new PerspectiveCamera() );
+	assert.ok( ball.position.y > 130 && ! it.getObjectByName( 'fireworks' ) );
+	now = new Date( 2026, 11, 31, 23, 59, 59, 900 );
+	turnThings( 0.1, scene, new PerspectiveCamera() );
+	assert.ok( ball.position.y > 118 && ball.position.y < 119.5 && ! it.getObjectByName( 'fireworks' ) );
+	now = new Date( 2027, 0, 1, 0, 0, 5 );
+	turnThings( 0.1, scene, new PerspectiveCamera() );
+	assert.ok( it.getObjectByName( 'fireworks' ).visible && it.getObjectByName( 'confetti' ).visible );
+	now = new Date( 2027, 0, 1, 0, 30 );
+	turnThings( 0.1, scene, new PerspectiveCamera() );
+	assert.ok( ! it.getObjectByName( 'fireworks' ).visible && ball.position.y > 130 );
+	// (The bulbs read the right way round for whoever looks down the square at them: from +x, the first figure's to +z.)
+	const bulbs = it.getObjectByName( 'bulbs' ), m = new Matrix4(), z = i => { bulbs.getMatrixAt( i, m ); return m.elements[ 14 ]; };
+	assert.ok( z( 0 ) > z( 105 ) && z( 140 ) < z( 245 ) );
 
 } );

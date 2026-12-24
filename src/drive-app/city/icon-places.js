@@ -26,6 +26,7 @@ import { NORTHERN_PLACES } from './icon-places-north.js';
 // for an island the open map has only as a pier (isleHeight below; scripts/blender/ has the same sum).
 // ride: [ kind, seed, x, z, size ] of a fairground ride (fair.js) turning in the middle of it (or at x, z of its own; size 1: the fair's own).
 // skaters: [ x, z (the ice's middle), half its size each way, how high it lies (m), how many ]: people skating on it in winter (skaters.js).
+// ball: New York's New Year's Eve ball on its pole, and the year in bulbs (new-year.js).
 // grove: [ kind, how tall (m), x0, z0, x1, z1, how far apart (m) ] of trees in rows on its square (only where the city lists its street trees).
 // flat: the ground in its `yard`, or its `clear`, is made level (a number: and that many metres round it); or in a box of its own (as `clear` is), where a pond or a garden is to stay as it is.
 // hollow: [ x0, z0, x1, z1, how deep ], ground that falls away beside it, below its own level (a ravine full of trees is a slope on the height map).
@@ -95,6 +96,8 @@ export const ICON_PLACES = [
 	// (The tops and doorways of two towers whose shafts are light shapes, scripts/new-york/shapes: nothing mapped is cleared for them.)
 	{ id: 'woolworth', lat: 40.712341, lon: - 74.008227, far: 220, reach: 44, heading: 31.4, size: [ 60, 60 ], clear: [ 0, 0, 0, 0 ], bare: [ - 18, 13.6, 30, 19 ], stand: [ 98, 31, 6, 15 ], open: 14 },
 	{ id: 'municipal-building', lat: 40.713033, lon: - 74.003589, far: 200, reach: 64, heading: 35.8, size: [ 122, 58 ], clear: [ 0, 0, 0, 0 ], bare: [ - 72, - 30, 54, - 12 ], stand: [ - 24, - 165, - 9, - 26 ], open: 16 },
+	// (Times Square's ball on its pole, new-year.js: drawn in code, on the roof of its tower's light shape.)
+	{ id: 'times-square-ball', lat: 40.756135, lon: - 73.986575, far: 500, reach: 12, heading: 14.4, size: [ 10, 14 ], clear: [ 0, 0, 0, 0 ], ball: true },
 	{ id: 'helmsley', lat: 40.754453, lon: - 73.97628, far: 300, reach: 56, heading: 29.6, size: [ 62, 106 ], clear: [ 0, 0, 0, 0 ], bare: [ 24, 0, 36, 49 ], stand: [ 170, 12, 28, 23 ], open: 14 },
 	{ id: 'chrysler', lat: 40.751577, lon: - 73.975402, far: 260, reach: 40, heading: 29.1, size: [ 63, 64 ], clear: [ 0, 0, 0, 0 ], bare: [ - 9, - 33, 18, - 27 ], stand: [ - 300, - 40.5, 0, - 10 ], open: 12 },
 	{ id: 'empire-state', lat: 40.748443, lon: - 73.985657, far: 300, reach: 66, heading: 29.1, size: [ 60, 130 ], clear: [ 0, 0, 0, 0 ], bare: [ - 9.5, 63, 9.5, 69 ], stand: [ 270, 80, 0, 20 ], open: 12 },
