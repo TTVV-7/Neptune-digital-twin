@@ -216,6 +216,7 @@
     "test:city-submarine-ui": "node --test scripts/test-city-submarine-ui.mjs",
     "test:city-mooring-lines": "node --test scripts/test-city-mooring-lines.mjs",
     "test:city-afloat": "node --test scripts/test-city-afloat.mjs",
+    "test:city-apron": "node --test scripts/test-city-apron.mjs",
     "test:city-airports": "node --test scripts/test-city-airports.mjs",
     "test:city-afloat-ui": "node --test scripts/test-city-afloat-ui.mjs",
     "test:city-top-board": "node --test scripts/test-city-top-board.mjs",
