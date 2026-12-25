@@ -453,12 +453,24 @@ describe( 'World Drive Worker', () => {
 
 	after( () => server?.stop() );
 
-	test( 'the place search key: the Maps key, to this site\'s own pages only', async () => {
+	test( 'the place search key: the Maps key, to a visit that passed the robot check, from this site\'s own pages only', async () => {
 
-		const res = await call( server, '/api/places-key' );
-		assert.equal( res.status, 200 );
-		assert.ok( res.json.key );
-		assert.equal( ( await call( server, '/api/places-key', { headers: { 'Sec-Fetch-Site': 'cross-site' } } ) ).status, 403 );
+		const ask = ( visit, headers = {} ) => call( server, '/api/places-key', { method: 'POST', headers: { Origin: server.base, 'Content-Type': 'application/json', ...headers }, body: JSON.stringify( { visit } ) } );
+		assert.equal( ( await call( server, '/api/places-key' ) ).status, 405, 'not to a bare GET' );
+		for ( const bad of [ undefined, '', 'v1.made.1.up' ] ) {
+
+			const res = await ask( bad );
+			assert.equal( res.status, 403, String( bad ) );
+			assert.ok( ! res.text.includes( MAPS_KEY ) );
+
+		}
+
+		const passed = await call( server, '/api/visit', { method: 'POST', headers: { Origin: server.base, 'Content-Type': 'application/json' }, body: JSON.stringify( { token: TOKEN, globe: true } ) } );
+		assert.equal( passed.status, 200, passed.text );
+		const res = await ask( passed.json.visit );
+		assert.equal( res.status, 200, res.text );
+		assert.equal( res.json.key, MAPS_KEY );
+		assert.equal( ( await ask( passed.json.visit, { 'Sec-Fetch-Site': 'cross-site' } ) ).status, 403 );
 
 	} );
 
@@ -5918,7 +5930,8 @@ describe( 'The key', () => {
 		assert.ok( withKey.length >= 5 );
 		for ( const answer of withKey ) {
 
-			assert.equal( answer.path, '/api/visit' );
+			// (And to such a visit again, asking for the place search's.)
+			assert.ok( [ '/api/visit', '/api/places-key' ].includes( answer.path ), answer.path );
 			assert.equal( answer.status, 200 );
 
 		}
@@ -6054,7 +6067,7 @@ describe( 'Play stats\' counts', () => {
 			arena: [ 'start:mars-drift', 'finish:mars-drift', 'start:moon-jump', 'finish:moon-jump', 'start:enceladus-ice', 'finish:enceladus-ice', 'go' ],
 			left: LEFT, left_drove: LEFT_DROVE.map( ( [ , name ] ) => name ),
 			crash: CRASHED_AT.flatMap( at => DEVICES.flatMap( device => CRASHES.map( crash => `${ at } ${ device } ${ crash }` ) ) ), earth_on: DEVICES,
-			no_ground_why: [ 'nothing', 'deep' ], dropin_slow: [ 'earth', 'look', 'street', 'ride' ], city: [ 'both_dropin', 'both_driving', 'both_drove_1m', 'both_drove_10m', 'both_drove_30m', 'again', 'open', 'driving', 'play', 'drove_1m', 'drove_10m', 'drove_30m', 'offer', 'offer_open', 'goal', 'board', 'you', 'globe', 'uncover', 'pipes', 'sights', 'sight_go', 'sight', 'route', 'route_go', 'route_done', 'workshop', 'fitting', 'ramp', 'drove_30s', 'drove_3m', 'first_hit', 'through', 'loan' ], city_load: DEVICES.flatMap( device => [ 'under 5 s', '5-10 s', '10-20 s', '20-40 s', 'over 40 s' ].map( name => `${ device } ${ name }` ) ), city_from: [ 'ready', 'built', 'listed' ], city_problem: CITY_PROBLEMS, city_problem_on: DEVICES.flatMap( device => CITY_PROBLEMS.map( problem => `${ device } ${ problem }` ) ), city_problem_in: CITY_PROBLEMS.map( problem => `${ problem } sanfrancisco` ), city_in: [ 'vancouver' ], city_asked: DEVICES, city_failed_why: CITY_WHY, city_killed_while: [ 'opening', 'driving' ], city_lost_while: [ 'away', 'opening', 'driving' ], city_failed_part: [ 'traffic', 'car park doors', 'pipes picture' ], city_left: CITY_LEFT, city_left_drove: LEFT_DROVE.map( ( [ , name ] ) => name ), quick: [ 'surprise', 'featured', 'surprise_away', 'surprise_earth_out' ],
+			no_ground_why: [ 'nothing', 'deep' ], dropin_slow: [ 'earth', 'look', 'street', 'ride' ], city: [ 'both_dropin', 'both_driving', 'both_drove_1m', 'both_drove_10m', 'both_drove_30m', 'again', 'open', 'driving', 'play', 'drove_1m', 'drove_10m', 'drove_30m', 'offer', 'offer_open', 'goal', 'board', 'you', 'globe', 'uncover', 'pipes', 'sights', 'sight_go', 'sight', 'route', 'route_go', 'route_done', 'workshop', 'fitting', 'ramp', 'drove_30s', 'drove_3m', 'first_hit', 'through', 'loan' ], city_load: DEVICES.flatMap( device => [ 'under 5 s', '5-10 s', '10-20 s', '20-40 s', 'over 40 s' ].map( name => `${ device } ${ name }` ) ), city_from: [ 'ready', 'built', 'listed' ], city_problem: CITY_PROBLEMS, city_problem_on: DEVICES.flatMap( device => CITY_PROBLEMS.map( problem => `${ device } ${ problem }` ) ), city_problem_in: CITY_PROBLEMS.map( problem => `${ problem } sanfrancisco` ), city_in: [ 'vancouver' ], city_asked: DEVICES, city_failed_why: CITY_WHY, city_killed_while: [ 'opening', 'driving', 'again' ], city_lost_while: [ 'away', 'opening', 'driving' ], city_failed_part: [ 'traffic', 'car park doors', 'pipes picture' ], city_left: CITY_LEFT, city_left_drove: LEFT_DROVE.map( ( [ , name ] ) => name ), quick: [ 'surprise', 'featured', 'surprise_away', 'surprise_earth_out' ],
 			colony: [ 'smash', 'full', 'unload', 'open', 'view', 'view_quarry', 'remove', 'go_colony', 'go_quarry', 'panel_go', 'panel_plan', 'build_solar', 'build_drill', 'build_smelter', 'build_depot', 'build_digger', 'build_reactor' ],
 			game_link: GAMES.map( game => game.id ), game_bubble: GAMES.map( game => game.id ), city_card: CITY_CARDS.map( card => card.id ),
 			start_test: START_ARMS, start_test_earth: START_ARMS, start_test_play: START_ARMS, start_test_buy: START_ARMS,

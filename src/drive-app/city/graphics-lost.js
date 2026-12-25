@@ -53,7 +53,7 @@ export function watchGraphics( canvas, { where, lost = () => {}, lighter = () =>
 
 // The page's address, back at the spot. (A listed city is put down at the spot in its own metres. A
 // built place is built round the spot, so driving on from its edge starts in its middle. `small`: a phone
-// that couldn't hold a listed city, many times a built place's size, gets a place built round the spot.)
+// short of memory gets a place built round the spot, not the square it had: smaller after a kill.)
 export function carryOn( url, here, { small = false } = {} ) {
 
 	if ( ! here ) return url.href.replace( /^([a-z]+:\/\/[^/]+)\/(?=[?#]|$)/, '$1/city/' );
@@ -61,7 +61,7 @@ export function carryOn( url, here, { small = false } = {} ) {
 	url.pathname = '/city/';
 	const heading = Math.round( ( ( here.heading % 360 ) + 360 ) % 360 );
 	if ( here.ride ) url.searchParams.set( 'ride', here.ride );
-	if ( here.place && here.inside ) {
+	if ( here.place && here.inside && ! small ) {
 
 		// (Still in the square it was built with: the same one again, quicker than another.)
 		url.searchParams.set( 'at', `${ Math.round( here.east ) },${ Math.round( here.north ) },${ heading }` );

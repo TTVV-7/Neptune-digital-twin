@@ -1,7 +1,7 @@
 // How much memory a City Drive place's ground, streets and walls take, and whether it can be built at all,
 // with no browser (6 to 30 s a place):
 //   node scripts/weigh-places.mjs <lat,lon> [<lat,lon> or a drop-in cell, row:column, ...]
-// A phone's by default; COMPUTER=1 for a computer's. PARTS=20 lists the heaviest parts too. It's the arrays'
+// A phone's by default; COMPUTER=1 for a computer's. PARTS=20 lists the heaviest parts too. HALF=800 weighs a smaller square. It's the arrays'
 // size, in MB: the graphics card holds as much again of what's near. What the page adds itself (trees, cars,
 // shops, signs) isn't in it: soak-city.mjs with PHONE=1 PARTS=1 has all of it.
 // A phone's page should stay under about 150 MB here, the middle of a big city under about 220.
@@ -38,7 +38,7 @@ for ( const place of process.argv.slice( 2 ) ) {
 	let doing = 'its map';
 	try {
 
-		const { city } = await buildPlace( { lat, lon, name: 'Here', decodeElevation, site } );
+		const { city } = await buildPlace( { lat, lon, half: Number( process.env.HALF ) || undefined, name: 'Here', decodeElevation, site } );
 		doing = 'its shapes';
 		openCityKit( city );
 		const { made, buffers } = packSquare( buildCity( city, { look: placeLook( lat, lon, city.raised, city.dry ), bare: true } ) );

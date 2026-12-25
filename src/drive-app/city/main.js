@@ -1005,6 +1005,11 @@ function payHits() {
 // A place built on the spot (place.js): /city/?place=<lat>,<lon>&name=<what to call it>. A trial of
 // building anywhere on demand: the map and the ground only, none of a listed city's side files.
 // (&half=500: a smaller square, for quicker pictures of one street.)
+// Half the side (m) of the square built after a kill: the usual one is 1,100 at least, and twice the memory or more.
+const SMALL_HALF = 800;
+// And the widest a phone's gets otherwise: a suburb's or a village's was 3,000, two or three times the memory,
+// and what's past it loads as it's driven to anyway.
+const PHONE_HALF = 1100;
 function placeSpec() {
 
 	const query = new URLSearchParams( location.search );
@@ -1028,7 +1033,10 @@ function placeSpec() {
 	}
 
 	const name = ( query.get( 'name' ) ?? '' ).slice( 0, 40 ) || `${ at[ 0 ].toFixed( 3 ) }, ${ at[ 1 ].toFixed( 3 ) }`;
-	return { id: 'place', name, blurb: 'Its real streets and buildings, from the open map.', file: 'about:blank#place.json', look: Math.abs( at[ 0 ] ) < 38 ? 'southern-california' : 'pacific-northwest', place: { lat: at[ 0 ], lon: at[ 1 ], ...( facing !== null && Number.isFinite( facing ) ? { facing } : {} ), ...( Number( query.get( 'half' ) ) >= 200 ? { half: Math.min( 3000, Number( query.get( 'half' ) ) ) } : {} ) } };
+	// (A phone or tablet whose browser has closed the page builds a smaller square from then on, or it came
+	// back to the very thing that didn't fit and was closed again.)
+	const half = Number( query.get( 'half' ) ) >= 200 ? Math.min( 3000, Number( query.get( 'half' ) ) ) : touch && lastPage.kills ? SMALL_HALF : null;
+	return { id: 'place', name, blurb: 'Its real streets and buildings, from the open map.', file: 'about:blank#place.json', look: Math.abs( at[ 0 ] ) < 38 ? 'southern-california' : 'pacific-northwest', place: { lat: at[ 0 ], lon: at[ 1 ], ...( facing !== null && Number.isFinite( facing ) ? { facing } : {} ), ...( half ? { half } : onWhat() === 'phone' ? { most: PHONE_HALF } : {} ) } };
 
 }
 
@@ -1119,7 +1127,8 @@ async function openCity( id, { hold = false } = {} ) {
 			// Its map, streets and buildings are made in the background (square-maker.js), so the page is free to
 			// get everything else ready and the loading game never stops; or on the page, where that can't be.
 			const place = { ...spec.place, name: spec.name }, progress = ( share, label ) => { waiting.heard(); load?.progress( 0.04 + share * 0.08, label ); };
-			let made = params.get( 'ready' ) !== '0' ? await loadReady( place ) : null;
+			// (A ready one is the usual size: not where a smaller square's asked for.)
+			let made = params.get( 'ready' ) !== '0' && ! place.half ? await loadReady( place ) : null;
 			if ( made ) shapes = shapeCity( { city: made.city, look: placeLook( place.lat, place.lon, made.city.raised, made.city.dry ) } );
 			else {
 
@@ -1719,7 +1728,7 @@ async function openCity( id, { hold = false } = {} ) {
 			built.group.traverse( o => o.isMesh && [ 'roads', 'sidewalks', 'plazas', 'lots', 'airfield', 'land' ].includes( o.name ) && ground.push( o ) );
 			weather.ground( ground );
 			// A built place carries on past its square: the next ones over load as the ride nears them.
-			if ( data.id === 'place' && data.ground.moved && new URLSearchParams( location.search ).get( 'outskirts' ) !== '0' && lastPage.kills < 3 ) {
+			if ( data.id === 'place' && data.ground.moved && new URLSearchParams( location.search ).get( 'outskirts' ) !== '0' && lastPage.kills < ( touch ? 2 : 3 ) ) {
 
 				// (lastPage: a page this browser has killed already holds less this time, and in the end only its square.)
 				const shared = {};
@@ -2309,6 +2318,8 @@ if ( lastPage.killed ) {
 
 	wentWrong( 'page_killed', { once: true } );
 	stats.once( 'city_killed_while', lastPage.opening ? 'opening' : 'driving' );
+	// (Closed a second time in the one tab: the smaller square didn't fit either.)
+	if ( lastPage.kills > 1 ) stats.once( 'city_killed_while', 'again' );
 	console.warn( 'City Drive: the last page here was closed by the browser', lastPage.kills );
 
 }
@@ -2462,7 +2473,7 @@ const workshop = createWorkshop( {
 // The real places round you, a look at them (I), and the way there (sights.js).
 const sights = createSights( { scene, camera, driver, hud, game, city: () => city, outskirts: () => outskirts, whereIs, spotOf, streetsAt, afloat: () => float.on, goTo, named, resume: () => resume(), stats, later: () => workshop.store.lent || trips.on, onGuide: () => trips.stop(), deeds: you.deeds } );
 // Directions from one place to another, anywhere (trips.js).
-const trips = createTrips( { scene, camera, driver, hud, game, city: () => city, outskirts: () => outskirts, streets: () => sights.ways, whereIs, spotOf, afloat: () => float.on, goTo, buildAt, map: () => world.map, openMap: open => toggleChart( open ), onStart: () => sights.stop(), stats } );
+const trips = createTrips( { scene, camera, driver, hud, game, city: () => city, outskirts: () => outskirts, streets: () => sights.ways, whereIs, spotOf, afloat: () => float.on, goTo, buildAt, map: () => world.map, openMap: open => toggleChart( open ), onStart: () => sights.stop(), stats, visit: () => you.visit } );
 you.start().catch( err => console.warn( 'City Drive: no account', err?.message ?? err ) );
 
 const timer = new Timer();

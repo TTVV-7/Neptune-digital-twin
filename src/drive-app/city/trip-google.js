@@ -14,10 +14,13 @@ const NEAR = 50000;
 
 let library = null;
 
-async function load() {
+async function load( visit ) {
 
-	const res = await fetch( '/api/places-key', { headers: { Accept: 'application/json' } } );
-	const key = res.ok ? ( await res.json() ).key : null;
+	// (The Worker hands the key to a visit that passed its robot check, you.js's. One turned away
+	// throws, so the next search asks again, with a visit by then perhaps.)
+	const res = await fetch( '/api/places-key', { method: 'POST', headers: { Accept: 'application/json', 'Content-Type': 'application/json' }, body: JSON.stringify( { visit: visit ?? '' } ) } );
+	if ( ! res.ok ) throw new Error( `no key (${ res.status })` );
+	const { key } = await res.json();
 	if ( ! key ) return null;
 	await new Promise( ( done, fail ) => {
 
@@ -36,16 +39,16 @@ async function load() {
 }
 
 /**
- * @param holder where the results go; text what was typed; near { lat, lon }
+ * @param holder where the results go; text what was typed; near { lat, lon }; visit the visit's token
  * @param pick ( lat, lon ) => void, one of them chosen
  * @param current () => false once a later search has taken its place
  * @returns whether Google showed anything (false: ask elsewhere)
  */
-export async function find( { holder, text, near, pick, current } ) {
+export async function find( { holder, text, near, pick, current, visit } ) {
 
 	try {
 
-		library ??= load();
+		library ??= load( visit );
 		const places = await library;
 		if ( ! places ) return false;
 		if ( ! current() ) return true;
