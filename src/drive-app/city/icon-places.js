@@ -643,6 +643,10 @@ export const ICON_PLACES = [
 	{ id: 'vancouver-sulphur', lat: 49.3115, lon: - 123.1130, far: 1500, reach: 9, heading: 90, size: [ 420, 660 ], clear: [ - 215, 95, - 95, 325 ], works: [ [ - 215, 95, - 95, 325 ] ] },
 	{ id: 'vancouver-shipyard', lat: 49.311501, lon: - 123.1130, far: 1500, reach: 9, heading: 90, size: [ 1400, 1000 ], clear: [ 600, - 470, 710, - 280 ] },
 	{ id: 'vancouver-sulphur-ship', lat: 49.311502, lon: - 123.1130, afloat: 0, far: 900, reach: 9, heading: 90, size: [ 700, 700 ], clear: [ 0, 0, 0, 0 ] },
+	// Stanley Park's shore (scripts/blender/stanley.py).
+	{ id: 'brockton-lighthouse', lat: 49.300894, lon: - 123.116995, afloat: 0, far: 500, reach: 4, heading: 160, size: [ 6, 6 ], clear: [ - 3, - 3, 3, 3 ] },
+	{ id: 'prospect-lighthouse', lat: 49.314003, lon: - 123.141448, afloat: 0, far: 500, reach: 4, heading: 0, size: [ 7, 7 ], clear: [ - 3, - 3, 3, 3 ] },
+	{ id: 'siwash-rock', lat: 49.308753, lon: - 123.156019, afloat: 0, far: 900, reach: 9, heading: 60, size: [ 20, 18 ], clear: [ - 6, - 6, 6, 6 ] },
 	// Steveston (scripts/blender/steveston.py): the Gulf of Georgia Cannery on its wharf, and the fishing fleet tied along the floats.
 	{ id: 'steveston-cannery', lat: 49.124617, lon: - 123.186789, reach: 40, far: 400, heading: 90, size: [ 75, 90 ], clear: [ - 40, - 57, 36, 33 ] },
 	{ id: 'steveston-boats', lat: 49.1234, lon: - 123.1855, afloat: 0, far: 600, reach: 9, heading: 90, size: [ 220, 160 ], clear: [ 0, 0, 0, 0 ] },
