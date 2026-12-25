@@ -29,7 +29,7 @@ const CACHE = process.env.CITY_TILE_CACHE ?? join( homedir(), '.cache', 'city-ti
 const PHONE = process.env.PHONE === '1';
 
 // cameras: chase (the game's own, behind the car at a start: `start` its number or at: [e, n, heading])
-// or free ones as [ east, north, metres above the ground there, heading, pitch down, zoom fov ].
+// or free ones as [ east, north, metres above the ground there, heading, pitch down, zoom fov ] (a seventh: above that height, not the ground).
 const SPOTS = {
 	gastown: { query: 'city=vancouver', start: 'Gastown' },
 	robson: { query: 'city=vancouver', start: 'Robson' },
@@ -214,7 +214,7 @@ for ( const given of ( list ?? Object.keys( SPOTS ).join() ).split( ',' ) ) {
 					if ( ! window.__pose ) return update( dt );
 					const [ e, n, up, heading, down, fov ] = window.__pose;
 					const r = heading * Math.PI / 180, p = down * Math.PI / 180;
-					const base = window.__pose.y ??= Math.max( d.city.heightAt( e, n ), up < 20 ? d.groundAt( e, n, d.city.heightAt( e, n ) + 3 )?.y ?? 0 : 0 );
+					const base = window.__pose.y ??= window.__pose[ 6 ] ?? Math.max( d.city.heightAt( e, n ), up < 20 ? d.groundAt( e, n, d.city.heightAt( e, n ) + 3 )?.y ?? 0 : 0 );
 					camera.position.set( - e, base + up, n );
 					camera.lookAt( - e - Math.sin( r ) * Math.cos( p ), base + up - Math.sin( p ), n + Math.cos( r ) * Math.cos( p ) );
 					camera.fov = fov; camera.updateProjectionMatrix(); camera.updateMatrixWorld();

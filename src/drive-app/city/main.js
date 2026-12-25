@@ -100,6 +100,7 @@ import { buildAirport } from './airport.js';
 import { airfieldTest } from './airfields.js';
 import { createAirfields } from './airfield-flight.js';
 import { iconsIn, inYard, squareLights } from './icon-places.js';
+import { lionYards } from './own-bridges.js';
 import { drawnBeyond, floodLies, seaMoves } from './water.js';
 import { createFlood, wading } from './flood.js';
 import { createFarms } from './farms.js';
@@ -1428,6 +1429,8 @@ async function openCity( id, { hold = false } = {} ) {
 			// (Nor on the ground that's a landmark's own.)
 			// (The tracks run on through a port's.)
 			laid = skip;
+			const lions = lionYards( data.bridges );
+			if ( lions.length ) { const other = skip; skip = ( e, n ) => !! other?.( e, n ) || inYard( lions, e, n ); }
 			if ( data.landmarks?.some( l => l.yard || l.bare || l.works ) ) { const other = skip; skip = ( e, n ) => !! other?.( e, n ) || inYard( data.landmarks, e, n ); laid = ( e, n ) => !! other?.( e, n ) || inYard( data.landmarks, e, n, false, true ); }
 			if ( onField ) { const other = skip, under = laid; skip = ( e, n ) => !! other?.( e, n ) || onField.on( e, n, 6 ); laid = ( e, n ) => !! under?.( e, n ) || onField.on( e, n, 6 ); }
 			// (The ways up to the roofs cars park on come first: no cars where there's none.)
