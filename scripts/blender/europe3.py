@@ -42,23 +42,6 @@ def atomium(k):
     k.turned(dark, [(8, 0.8), (8, 3.6), (8.6, 4.0), (0.1, 4.0)], 32)
 
 
-def mermaid(k):
-    rock, rock2 = mat("eu_rock", 0x8a867e, 0.98), mat("eu_rock2", 0x6b675f, 0.98)
-    skin = mat("eu_bronze", 0x55705c, 0.45, 0.65)
-    k.turned(rock2, [(2.0, -1.5), (1.8, 0.1), (1.2, 0.6), (0.1, 0.7)], 9, scale=(1.0, 0.8))
-    k.turned(rock, [(1.1, 0.4), (0.9, 1.1), (0.5, 1.45), (0.05, 1.5)], 7, at=(0.1, 0, 0), turn=0.6)
-    top = 1.45
-    k.ball(skin, 0.24, (0, top + 0.15, -0.05), (1.15, 0.8, 1.0))
-    k.pipe(skin, [(0, top + 0.18, -0.05), (0.08, top + 0.75, 0.04)], 0.16, 8, r1=0.18)
-    k.ball(skin, 0.14, (0.1, top + 1.05, 0.1), (1.0, 1.15, 1.0))
-    k.pipe(skin, [(0.1, top + 1.14, 0.0), (0.0, top + 0.72, -0.16)], 0.09, 6, r1=0.04)
-    k.pipe(skin, [(0.05, top + 0.15, 0.0), (-0.5, top + 0.25, 0.4), (-0.75, top - 0.15, 0.55)], 0.15, 8, r1=0.07)    # legs to one side
-    for s in (-1, 1):
-        k.poly(skin, (-0.75, top - 0.15, 0.55), (-1.05 + s * 0.05, top - 0.4, 0.6 + s * 0.3), (-0.98, top - 0.42, 0.6))   # the tail fin
-    for s in (-1, 1):
-        k.pipe(skin, [(s * 0.2 + 0.07, top + 0.7, 0.03), (s * 0.28, top + 0.38, 0.14), (0.12, top + 0.25, 0.28)], 0.045, 6)
-
-
 def angel(k):
     rust, rib = mat("eu_rust", 0x9a5434, 0.85, 0.3), mat("eu_rust2", 0x7c4028, 0.9, 0.3)
     # the body: feet together, chest out, a plain head
@@ -84,7 +67,7 @@ def angel(k):
             k.pipe(rib, [edge(i / n, y_in, y_out) for i in range(n + 1)], 0.24, 6)
 
 
-BUILD = {"atomium": atomium, "little-mermaid": mermaid, "angel-of-the-north": angel}
+BUILD = {"atomium": atomium, "angel-of-the-north": angel}
 
 if __name__ == "__main__":
     out, name = sys.argv[1], sys.argv[2]

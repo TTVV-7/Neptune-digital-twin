@@ -725,12 +725,25 @@ def housepost():
 
 
 def yelton():
-    """Rose Cole Yelton's memorial (Squamish): the moon's face, with a thunderbird's wings, legs and claws."""
-    p = Pole(7.6, 0.62, 0.52, 0xa2754a, 23)
-    person(p, 0.25, 2.25, 1.08, 0xa2754a, 0x7b2c20, BLACK, RED)
-    bear(p, 2.50, 1.95, 1.0, 0x8b5b38, None, RED, BLACK, None, None, "wolf")
-    bird(p, 4.45, 3.10, 1.04, 0xa2754a, 0xa2754a, 0x2b2320, "hook", None, BLACK, folded=0x8c2f22, breast=0x2b2320)
-    moon(p, 5.35, 0.52, 0.62, WHITE, 0xb98a55)
+    """Rose Cole Yelton's memorial (Squamish): bare cedar, a woman in her blanket at its foot, birds with folded wings
+    over her, and at its head the moon's face between a thunderbird's straight wings."""
+    cedar, dark, lip = 0x9a6340, 0x4e2f1c, 0x7a4526
+    p = Pole(9.3, 0.44, 0.36, cedar, 23)
+    kw = dict(lips=lip)
+    p.add(0.0, 0.95, lambda Q: limb(Q, (0, 0.0, 0), (0, 0.80, 0), 0.50, 0.49), 0.02)
+    p.add(0.95, 1.85, lambda Q: limb(Q, (0, 0.95, 0.03), (0, 1.75, 0.03), 0.42, 0.40), 0.04)
+    p.add(1.9, 2.1, lambda Q: limb(Q, (0, 1.95, 0.05), (0, 2.05, 0.05), 0.43, 0.43), 0.02)
+    person(p, 2.05, 1.75, 0.84, cedar, None, dark, lip)
+    bear(p, 3.80, 0.95, 0.72, cedar, None, lip, dark, None, None, "wolf")
+    person(p, 4.75, 0.85, 0.70, cedar, None, dark, lip)
+    bird(p, 5.60, 1.55, 0.72, cedar, None, dark, "hook", None, dark, folded=0x8a5430, **kw)
+    bird(p, 7.15, 1.55, 0.72, cedar, None, dark, "hook", None, dark, wings=dict(span=1.55, tall=0.55, lift=0.05, ground=0x8a5430, mark=dark, tip=cedar, bar=dark, two=0x9a6038), **kw)
+    moon(p, 7.75, 0.34, 0.42, cedar, cedar)
+    bear(p, 8.62, 0.72, 0.62, cedar, None, lip, dark, None, None, "wolf")
+    c = p.c
+    grey = c.c.mean(-1, keepdims=True)
+    c.c = rgb(cedar) * (0.45 + 0.75 * np.clip(grey / 0.42, 0, 1.2))
+    c.paint *= 0.25
     return p
 
 

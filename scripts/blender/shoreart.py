@@ -29,21 +29,6 @@ ORCA = [
 ]
 
 
-def digital_orca(k):
-    black, white = mat("sa_black", 0x17191d, 0.35), mat("sa_white", 0xf2f4f6, 0.4)
-    stone = mat("sa_plinth", 0x8b8b86, 0.95)
-    k.box(stone, (3.6, 0.5, 2.4), (-0.4, 0, 0))
-    s = 0.36
-    for r, row in enumerate(ORCA):
-        for c, ch in enumerate(row):
-            if ch == ".":
-                continue
-            x, y = (c - 10) * s, 1.0 + (len(ORCA) - 1 - r) * s + (c - 10) * s * 0.28
-            deep = 1.3 if 5 <= c <= 17 else 0.6
-            k.box(white if ch == "w" else black, (s * 0.99, s * 1.3, deep), (x, y, 0))
-    k.pipe(stone, [(-0.4, 0.4, 0), (-0.4, 2.4, 0)], 0.18, 8)
-
-
 def olympic_cauldron(k):
     ice, frame = mat("sa_ice", 0xd7ecf4, 0.15, 0.2), mat("sa_steel", 0x8f9aa3, 0.35, 0.8)
     stone, fire = mat("sa_plinth", 0x77777a, 0.9), mat("sa_fire", 0xff9a2e, 0.5)
@@ -75,28 +60,6 @@ def inukshuk(k):
     slab(0, 3.7, 4.6, 0.55, 0.8, 2)
     slab(0, 4.25, 1.3, 0.55, 0.75, 1)
     slab(0, 4.8, 0.95, 0.9, 0.7, 0)
-
-
-def laughter(k):
-    skin = mat("sa_bronze", 0xa8695a, 0.45, 0.7)
-    dark = mat("sa_bronze2", 0x6d4438, 0.6, 0.5)
-    rnd = random.Random(14)
-    for i in range(14):
-        x, z = (i % 5 - 2) * 3.3 + rnd.uniform(-0.8, 0.8), (i // 5 - 1) * 3.0 + rnd.uniform(-0.7, 0.7)
-        lean = rnd.uniform(-0.35, 0.55)
-        squat = rnd.choice((0.0, 0.35, 0.55))
-        hip = 1.45 - squat
-        for s in (-0.34, 0.34):
-            k.pipe(skin, [(x + s, 0, z), (x + s * 1.25, hip * 0.52, z + squat), (x + s * 0.55, hip, z)], 0.17, 7, r1=0.24)
-        top = (x, hip + 1.05, z + lean * 0.7)
-        k.pipe(skin, [(x, hip, z), top], 0.38, 8, r1=0.47)
-        head = (x, top[1] + 0.5, top[2] + lean * 0.2)
-        k.ball(skin, 0.42, head, (1.0, 1.08, 1.0))
-        k.box(dark, (0.46, 0.14, 0.06), (head[0], head[1] - 0.24, head[2] + 0.38))   # the wide grin
-        for s in (-1, 1):
-            hand = rnd.choice(((0.75, -0.2, 0.35), (0.3, -0.7, 0.45), (1.0, 0.45, 0.0)))
-            k.pipe(skin, [(x + s * 0.4, top[1] - 0.05, top[2]), (x + s * 0.85, top[1] - 0.45, top[2] + 0.1),
-                          (x + s * hand[0], top[1] + hand[1], top[2] + hand[2])], 0.13, 6)
 
 
 def peace_arch(k):
@@ -169,8 +132,8 @@ def hatley_castle(k):
 
 
 BUILD = {
-    "digital-orca": digital_orca, "olympic-cauldron": olympic_cauldron, "english-bay-inukshuk": inukshuk,
-    "laughing-men": laughter, "peace-arch": peace_arch, "hatley-castle": hatley_castle,
+    "olympic-cauldron": olympic_cauldron, "english-bay-inukshuk": inukshuk,
+    "peace-arch": peace_arch, "hatley-castle": hatley_castle,
 }
 
 if __name__ == "__main__":
