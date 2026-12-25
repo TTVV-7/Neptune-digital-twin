@@ -107,7 +107,7 @@ if __name__ == "__main__":
     build, turn, size, reach = PLACES[name]
     small = name == "teo-platform"
     k = Kit()
-    grey = Skin(rough("teo_rubble", 0x94897a, 0xaaa08e, 26, 1, 0.55), 13.0)
+    grey = Skin(rough("teo_fill", 0x94897a, 0xaaa08e, 26, 1, 0.55), 13.0)
     dark = Skin(rough("teo_basalt", 0x62584f, 0x8f8677, 20, 2, 0.5), 4.5)
     lip = Skin(rough("teo_edging", 0x7f756a, 0x9d9485, 20, 3, 0.4), 5.0)
     top = Skin(rough("teo_walks", 0x9a8f7e, 0xa59b88, 22, 4, 0.3, 0.35), 9.0)

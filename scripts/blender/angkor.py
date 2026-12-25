@@ -33,6 +33,16 @@ class Painted(Kit):
             m.poly(low[i], low[j], top[j], top[i])
         m.poly(*top)
 
+    def turned(self, m, profile, n=24, at=(0, 0, 0), **more):
+        if not isinstance(m, Skin):
+            return super().turned(m, profile, n, at, **more)
+        x, y, z = at
+        spot = lambda i, r, h: (x + r * math.cos(i * math.tau / n), y + h, z - r * math.sin(i * math.tau / n))
+        for (r0, h0), (r1, h1) in zip(profile, profile[1:]):
+            for i in range(n):
+                q = [spot(i, r0, h0), spot(i + 1, r0, h0), spot(i + 1, r1, h1), spot(i, r1, h1)]
+                m.poly(*(q[:3] if r1 < 0.12 else q))
+
 
 def vault():
     """Stone roofs carved like rows of round tiles, black with age."""

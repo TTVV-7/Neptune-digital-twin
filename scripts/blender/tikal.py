@@ -18,7 +18,7 @@ from painted import look, together  # noqa: E402
 def build(name):
     k = Kit()
     dark = Skin(blocks("tk_weathered", 0x86827a, 18, 1.0, 21, 0.45), 7.0)
-    pale = Skin(blocks("tk_limestone", 0xb5afa1, 16, 0.95, 22, 0.35), 6.0)
+    pale = Skin(blocks("tk_limes", 0xb5afa1, 16, 0.95, 22, 0.35), 6.0)
     white = Skin(blocks("tk_rooms", 0xcfcabd, 14, 0.6, 23, 0.2), 6.0)
     tread = Skin(blocks("tk_treads", 0x8f8b81, 22, 0.8, 24, 0.4), 5.5)
     shade, thatch, post = mat("tk_doorway", 0x1f1c19, 1.0), mat("tk_thatch", 0x8c7a5c, 1.0), mat("tk_post", 0x4c3b2a, 0.95)
