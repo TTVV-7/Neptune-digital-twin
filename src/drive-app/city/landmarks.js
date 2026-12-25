@@ -44,7 +44,7 @@ import { parkWorks } from './park-bridges.js';
 // (scripts/blender/icons.py), fetched only where they stand.
 const URLS = [ '/cities/kit/landmarks.glb', '/cities/kit/steam-clock.glb' ];
 export const ICONS = [
-	'arc-de-triomphe', 'christ-the-redeemer', 'cn-tower', 'colosseum', 'leaning-tower', 'space-needle', 'statue-of-liberty',
+	'arc-de-triomphe', 'christ-the-redeemer', 'cn-tower', 'colosseum', 'leaning-tower', 'kingman-powerhouse', 'kingman-shield', 'kingman-steam', 'space-needle', 'statue-of-liberty',
 	// Vancouver's (scripts/blender/vancouver.py; five more are in landmarks.glb).
 	'bloedel-conservatory', 'burrard-bridge', 'convention-centre', 'dominion-building', 'marine-building', 'planetarium', 'public-library', 'rogers-arena', 'sun-tower', 'vancouver-city-hall', 'vancouver-house',
 	// Neptune Terminals (scripts/blender/neptune.py).

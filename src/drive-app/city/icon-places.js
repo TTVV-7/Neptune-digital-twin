@@ -614,6 +614,10 @@ export const ICON_PLACES = [
 	{ id: 'holy-trinity-meteora', lat: 39.7133, lon: 21.6358, far: 3200, reach: 30, heading: 90, size: [ 34, 26 ], clear: [ - 24, - 14, 20, 16 ], stand: [ 190, 55, 0, 0 ], open: 20 },
 	{ id: 'st-stephen-meteora', lat: 39.70932, lon: 21.63861, far: 3200, reach: 36, heading: 90, size: [ 50, 30 ], clear: [ - 36, - 18, 30, 18 ], stand: [ 0, - 145, 0, 0 ], open: 24 },
 	{ id: 'spires-meteora', lat: 39.7184, lon: 21.6326, far: 3200, reach: 30, heading: 90, size: [ 70, 36 ], clear: [ - 40, - 30, 40, 22 ], stand: [ 62, - 128, 0, 0 ], open: 20 },
+	// Kingman, on Route 66: the locomotive in its park, the old powerhouse, and the shield a car drives through.
+	{ id: 'kingman-steam', lat: 35.189645, lon: - 114.05798, flat: true, reach: 24, heading: 15, size: [ 46, 8 ], clear: [ - 26, - 6, 24, 6 ], stand: [ - 41, - 26, 0, 0 ], open: 12 },
+	{ id: 'kingman-powerhouse', lat: 35.189103, lon: - 114.05893, reach: 30, heading: 102, size: [ 52, 36 ], clear: [ - 28, - 20, 30, 20 ] },
+	{ id: 'kingman-shield', lat: 35.188698, lon: - 114.058875, reach: 6, heading: 100, size: [ 10, 9 ], clear: [ - 6, - 6, 6, 6 ], stand: [ - 24, 0, 0, 0 ], open: 8 },
 	// Matera: the pale tufa churches of the Sassi, and the unfinished castle above the new town.
 	{ id: 'cathedral-matera', lat: 40.666807, lon: 16.611332, far: 1800, reach: 24, heading: 90, size: [ 46, 22 ], clear: [ - 23, - 11.5, 23, 11.5 ], stand: [ - 44, 16, - 10, 0 ], open: 10 },
 	{ id: 'san-francesco-matera', lat: 40.665516, lon: 16.609311, far: 1000, reach: 20, heading: 13.5, size: [ 36, 20 ], clear: [ - 19, - 11, 18, 11 ], stand: [ - 48, 0, - 18, 0 ], open: 12 },
