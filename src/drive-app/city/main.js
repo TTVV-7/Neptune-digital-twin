@@ -2462,7 +2462,7 @@ const workshop = createWorkshop( {
 // The real places round you, a look at them (I), and the way there (sights.js).
 const sights = createSights( { scene, camera, driver, hud, game, city: () => city, outskirts: () => outskirts, whereIs, spotOf, streetsAt, afloat: () => float.on, goTo, named, resume: () => resume(), stats, later: () => workshop.store.lent || trips.on, onGuide: () => trips.stop(), deeds: you.deeds } );
 // Directions from one place to another, anywhere (trips.js).
-const trips = createTrips( { scene, camera, driver, hud, game, city: () => city, outskirts: () => outskirts, streets: () => sights.ways, whereIs, spotOf, afloat: () => float.on, goTo, buildAt, map: () => world.map, openMap: open => toggleChart( open ), onStart: () => sights.stop(), stats } );
+const trips = createTrips( { scene, camera, driver, hud, game, city: () => city, outskirts: () => outskirts, streets: () => sights.ways, whereIs, spotOf, afloat: () => float.on, goTo, buildAt, map: () => world.map, openMap: open => toggleChart( open ), onStart: () => sights.stop(), stats, visit: () => you.visit } );
 you.start().catch( err => console.warn( 'City Drive: no account', err?.message ?? err ) );
 
 const timer = new Timer();

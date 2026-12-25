@@ -1,14 +1,14 @@
 import { HttpError, checkSameOrigin, errorResponse, isObject, json, readJson } from '../http.js';
 import { MAX_TOKEN, verifyTurnstile } from './turnstile.js';
 import { search } from './search.js';
-import { createPlayer, renamePlayer } from './players.js';
+import { createPlayer, renamePlayer, takeTurn } from './players.js';
 import { leaderboard, postScore } from './scores.js';
 import { arenaBoard, postArena } from './arenas.js';
 import { deedsBoard, postDeeds } from './deeds.js';
 import { loadingBoard, postLoadingBest } from './loading-bests.js';
 import { postProgress, progressPlaces, setTitle } from './progress.js';
 import { addressOf, adsense, clock, googleClientId, setting } from './settings.js';
-import { makeVisit } from './visits.js';
+import { makeVisit, readVisit } from './visits.js';
 import { hadTry, keepTry, tryOnce } from './earth-try.js';
 import { untilMidnight } from './limits.js';
 import { BONUS_A_DAY, giveBack, playerOf, takeBonus } from './find-bonus.js';
@@ -84,6 +84,7 @@ export { DriveRoom } from './live.js';
 //   ARENAS_PER_VISITOR_DAILY   planet courses' scores a day per visitor (300 if unset; arenas.js)
 //   DEEDS_PER_VISITOR_DAILY   City Drive's tasks and landmarks: posts a day per visitor (1000 if unset; deeds.js)
 //   LOADING_PER_VISITOR_DAILY   the loading games' scores a day per visitor (300 if unset; loading-bests.js)
+//   PLACES_KEY_PER_VISITOR_DAILY   askings for the place search's key a day per visitor (50 if unset)
 //   PER_VISITOR_DAILY_SUPPORTER   a supporter's visits a day (30 if unset), counted by account,
 //                                 and never turned away by DAILY_VISITS
 //   GOOGLE_CLIENT_ID, SUPPORTER_*, STRIPE_WEBHOOK_SECRET   the Supporter Pass (see supporter.js)
@@ -208,7 +209,7 @@ const ROUTES = [
 	{ method: 'GET', path: '/api/config', handler: getConfig },
 	{ method: 'POST', path: '/api/visit', handler: visit },
 	{ method: 'GET', path: '/api/search', handler: search },
-	{ method: 'GET', path: '/api/places-key', handler: getPlacesKey },
+	{ method: 'POST', path: '/api/places-key', handler: getPlacesKey },
 	{ method: 'GET', path: '/api/land', handler: getLand },
 	{ method: 'GET', path: '/api/ground', handler: getGround },
 	{ method: 'POST', path: '/api/player', handler: createPlayer },
@@ -442,8 +443,13 @@ function adsTxt( request, env ) {
 // The browser key for City Drive's Google place search (src/drive-app/city/trip-google.js), asked
 // for only when someone searches: GOOGLE_PLACES_UI_KEY if the owner set one, else the Maps key (which
 // every page driving on the Earth has too), with Places UI Kit and the Maps JavaScript API allowed it.
-async function getPlacesKey( { env } ) {
+// POST { visit }: only to a visit that passed the robot check, PLACES_KEY_PER_VISITOR_DAILY times a
+// day an address, so a script can't just ask for it.
+async function getPlacesKey( { request, env, limits, now } ) {
 
+	const body = await readJson( request, 1024 );
+	if ( ! await readVisit( env, isObject( body ) ? body.visit : null, now ) ) throw new HttpError( 403, 'Forbidden', { reason: 'visit' } );
+	await takeTurn( limits, request, 'places-key', now, setting( env.PLACES_KEY_PER_VISITOR_DAILY, 50 ) );
 	return json( { key: env.GOOGLE_PLACES_UI_KEY?.trim?.() || mapsKey( env ) || null }, 200, { 'Cache-Control': 'no-store' } );
 
 }
