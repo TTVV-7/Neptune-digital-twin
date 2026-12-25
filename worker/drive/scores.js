@@ -75,7 +75,7 @@ export const KEEP = 35 * 24 * 60 * 60 * 1000;
 const TOP = 20;
 
 // POST /api/score { id, secret, score, tricks, place, vehicle, airTime, runSeconds, visit }:
-// { best, rank, isNewBest } for the all-time board (City Drive's own, for a run there), and the same as `today` and `week`. (A run's XP
+// { best, rank, isNewBest } for the all-time board of all worlds, and the same as `today` and `week`. (A run's XP
 // comes with the page's reports, progress.js, whether the leaderboard takes it or not.)
 export async function postScore( { request, env, url, limits, now } ) {
 
@@ -130,12 +130,9 @@ export async function postScore( { request, env, url, limits, now } ) {
 	await checkRide( db, id, run.vehicle );
 
 	// The player's best on each board it's on: this period anywhere, at its place, and on its world
-	// ('@moon': no place's key starts with @, names.js's PLACE).
-	// City Drive's go on its own board and its place's only: smashing up a street is worth more than any
-	// stunt elsewhere, so on the board for anywhere they'd bury everyone else's.
+	// ('@moon': no place's key starts with @, names.js's PLACE), City Drive's among them.
 	const world = `@${ worldOfPlace( run.place ) }`;
-	const main = world === `@${ CITY }` ? world : '';
-	const boards = Object.values( PERIODS ).flatMap( period => [ ...main ? [] : [ [ period( now ), '' ] ], [ period( now ), run.placeKey ], [ period( now ), world ] ] );
+	const boards = Object.values( PERIODS ).flatMap( period => [ [ period( now ), '' ], [ period( now ), run.placeKey ], [ period( now ), world ] ] );
 	const results = await db.batch( [
 		...boards.map( ( [ period, place ] ) => db.prepare( `INSERT INTO best_scores ( player_id, period, place_key, score, tricks, place, vehicle, air_time, created_at ) VALUES ( ?, ?, ?, ?, ?, ?, ?, ?, ? )
 			ON CONFLICT ( player_id, period, place_key ) DO UPDATE SET score = excluded.score, tricks = excluded.tricks, place = excluded.place,
@@ -158,12 +155,12 @@ export async function postScore( { request, env, url, limits, now } ) {
 	}
 
 	const standing = await db.prepare( `SELECT b.period, b.score, ( SELECT COUNT(*) FROM best_scores o WHERE ${ ahead( 'o', 'b' ) } ) + 1 AS rank
-		FROM best_scores b WHERE b.player_id = ? AND b.place_key = ? AND b.period IN ( ?, ?, ? )` ).bind( id, main, ...boards.filter( ( [ , place ] ) => place === main ).map( ( [ period ] ) => period ) ).all();
+		FROM best_scores b WHERE b.player_id = ? AND b.place_key = '' AND b.period IN ( ?, ?, ? )` ).bind( id, ...boards.filter( ( [ , place ] ) => ! place ).map( ( [ period ] ) => period ) ).all();
 	const answer = {};
 	for ( const [ name, period ] of Object.entries( PERIODS ) ) {
 
 		const row = standing.results.find( r => r.period === period( now ) );
-		answer[ name ] = { best: row?.score ?? 0, rank: row?.rank ?? null, isNewBest: changed.some( ( [ p, place ] ) => p === period( now ) && place === main ) };
+		answer[ name ] = { best: row?.score ?? 0, rank: row?.rank ?? null, isNewBest: changed.some( ( [ p, place ] ) => p === period( now ) && ! place ) };
 
 	}
 

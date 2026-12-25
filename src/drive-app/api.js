@@ -307,6 +307,24 @@ export function getLoadingBoard( game, id = null ) {
 
 }
 
+// --- City Drive's tasks and landmarks (worker/drive/deeds.js) ---
+// As the leaderboard's: none of these throw.
+
+// What's been done at a place: { id, secret, visit, place, tasks, landmarks: [ [ page number, name ] ] }.
+// body { taken, tasks, landmarks }.
+export function postDeeds( deeds ) {
+
+	return send( 'POST', '/api/deeds', deeds );
+
+}
+
+// Their boards: kind 'tasks' or 'landmarks', the rest as getBoard's. body { total, rows, me }.
+export function getDeedsBoard( { kind, period, place = null, id = null } ) {
+
+	return send( 'GET', `/api/deeds?${ new URLSearchParams( { kind, period, ...place ? { place } : {}, ...id ? { id } : {} } ) }` );
+
+}
+
 // --- levels (worker/drive/progress.js) ---
 // As the leaderboard's: none of these throw.
 

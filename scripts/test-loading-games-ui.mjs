@@ -121,7 +121,7 @@ test( 'the Leaderboard has the loading games, a board for each', async () => {
 	await desk.click( '#warmup #enter' );
 	await desk.waitForSelector( '#menu:visible' );
 	await desk.click( '#menu .to-board' );
-	await desk.click( '#leaderboard [data-world="games"]' );
+	await desk.click( '#leaderboard [data-kind="games"]' );
 	await desk.click( '#leaderboard [data-game="stack"]' );
 	await desk.waitForSelector( '#leaderboard .rows li.me' );
 	assert.match( await desk.textContent( '#leaderboard .rows li' ), /Stacker.*floors/ );
@@ -130,7 +130,7 @@ test( 'the Leaderboard has the loading games, a board for each', async () => {
 	await shot( desk, '4-leaderboard' );
 	await desk.click( '#leaderboard [data-game="park"]' );
 	await desk.waitForFunction( () => /No one.s on Park it/.test( document.querySelector( '#leaderboard .status' ).textContent ) );
-	await desk.click( '#leaderboard [data-world="city"]' );
+	await desk.click( '#leaderboard [data-kind="runs"]' );
 	assert.equal( await desk.isVisible( '#leaderboard .tabs' ), true );
 	assert.equal( await desk.isVisible( '#leaderboard .games' ), false );
 	await desk.click( '#leaderboard .close' );

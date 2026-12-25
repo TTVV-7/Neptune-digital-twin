@@ -210,6 +210,8 @@ test( 'reached: a stamp, its fact, points, kept, and straight on to the next', a
 	assert.match( await text( desk, '#sight-card' ), /^Science World ?Seen.*Expo 86\. ?1 of 6 here/ );
 	assert.ok( await desk.evaluate( () => window.cityDrive.driver.score ) >= before + 500 );
 	assert.match( await desk.evaluate( () => localStorage.getItem( 'world-drive.sights' ) ), /^\[\[3,"Science World\|\d{4}-\d\d-\d\d"\]\]$/ );
+	// On its way to the landmarks' board (deeds.js), as its place is there.
+	assert.deepEqual( await desk.evaluate( () => Object.entries( JSON.parse( localStorage.getItem( 'world-drive.city-deeds' ) ).landmarks ).map( ( [ id, [ name, place ] ] ) => [ id, name, / \(City Drive\)$/.test( place ) ] ) ), [ [ '3', 'Science World', true ] ] );
 	const next = await desk.evaluate( () => window.cityDrive.sights.guide?.sight.name );
 	assert.ok( next && next !== 'Science World', next );
 	assert.ok( apart( await box( desk, '#sight-card' ), await box( desk, '#sight-way' ) ) );
