@@ -42,6 +42,7 @@ import { NORTHERN_PLACES } from './icon-places-north.js';
 // ball: New York's New Year's Eve ball on its pole, and the year in bulbs (new-year.js).
 // grove: [ kind, how tall (m), x0, z0, x1, z1, how far apart (m) ] of trees in rows on its square (only where the city lists its street trees).
 // flat: the ground in its `yard`, or its `clear`, is made level (a number: and that many metres round it); or in a box of its own (as `clear` is), where a pond or a garden is to stay as it is. (A fifth number: so much higher or lower than the middle of it, for a terrace cut into a hill.)
+// A list of boxes: all of them, at the level of the first ( ruins spread over a wide site, on one model ).
 // walls: it has the city walls of its own, so none of the map's (city-walls.js) are drawn within this many metres.
 // hollow: [ x0, z0, x1, z1, how deep ], ground that falls away beside it, below its own level (a ravine full of trees is a slope on the height map).
 // shut: the map takes streets through it, as tunnels: an avenue goes on through its model, on the ground, but a lane isn't there (no way in).
@@ -587,7 +588,7 @@ export const ICON_PLACES = [
 	{ id: 'quebec-chateau', lat: 46.81195, lon: - 71.2053, far: 3000, reach: 60, heading: 90, size: [ 148, 132 ], clear: [ - 88, - 53, 62, 82 ], stand: [ - 140, 40, - 30, 5 ], open: 16 },
 	{ id: 'banff-springs', lat: 51.1645, lon: - 115.562, far: 3200, reach: 60, heading: 90, size: [ 218, 260 ], clear: [ - 75, - 76, 150, 190 ], stand: [ 190, - 20, 70, 100 ], open: 16 },
 	{ id: 'nanaimo-bastion', lat: 49.167068, lon: - 123.935645, far: 800, reach: 9, heading: 90, size: [ 12, 12 ], clear: [ - 6, - 6, 6, 6 ], bare: [ - 14, - 14, 14, 14 ], stand: [ 24, 24, 0, 0 ] },
-	{ id: 'fisgard-light', lat: 48.430419, lon: - 123.447557, far: 900, reach: 12, heading: 90, size: [ 14, 16 ], clear: [ - 8, - 9, 8, 8 ], bare: [ - 14, - 14, 14, 14 ], stand: [ 30, 24, 0, 0 ] },
+	{ id: 'fisgard-light', lat: 48.430419, lon: - 123.447557, far: 900, reach: 12, heading: 90, size: [ 14, 16 ], clear: [ - 26, - 9, 8, 24 ], bare: [ - 18, - 18, 18, 18 ], summit: true, stand: [ 30, 24, 0, 0 ] },
 	{ id: 'craigdarroch-castle', lat: 48.422618, lon: - 123.343733, far: 1100, reach: 30, heading: 101, size: [ 38, 36 ], clear: [ - 21, - 18, 20, 20 ], bare: [ - 24, - 20, 22, 26 ], flat: [ - 20, - 17, 20, 20 ], summit: true, stand: [ - 12, 48, 0, 0 ] },
 	{ id: 'potala-palace', lat: 29.657981, lon: 91.11731, far: 2500, reach: 120, heading: 90, size: [ 320, 100 ], clear: [ - 160, - 60, 215, 70 ], bare: [ - 160, - 60, 215, 70 ], summit: true, stand: [ - 10, 260, 0, 0 ] },
 	{ id: 'teo-sun', lat: 19.69241, lon: - 98.843542, far: 2500, reach: 160, heading: 90, size: [ 300, 300 ], clear: [ [ - 160, - 150, 150, 150 ], [ - 480, - 900, 70, 560 ] ], bare: [ - 170, - 160, 160, 160 ], flat: [ - 185, - 185, 185, 185 ], stand: [ - 290, 60, 0, 0 ], open: 30 },
@@ -608,8 +609,8 @@ export const ICON_PLACES = [
 	{ id: 'teo-platform-14', lat: 19.690817, lon: - 98.846071, as: 'teo-platform', far: 900, reach: 0, heading: 285.5, size: [ 28, 28 ], clear: [ - 16, - 16, 16, 16 ], bare: [ - 18, - 18, 18, 18 ], summit: true },
 	{ id: 'teo-platform-15', lat: 19.689596, lon: - 98.846424, as: 'teo-platform', far: 900, reach: 0, heading: 285.5, size: [ 28, 28 ], clear: [ - 16, - 16, 16, 16 ], bare: [ - 18, - 18, 18, 18 ], summit: true },
 	{ id: 'teo-platform-16', lat: 19.688375, lon: - 98.846786, as: 'teo-platform', far: 900, reach: 0, heading: 285.5, size: [ 28, 28 ], clear: [ - 16, - 16, 16, 16 ], bare: [ - 18, - 18, 18, 18 ], summit: true },
-	{ id: 'tikal-temples', lat: 17.2223, lon: - 89.6235, far: 1200, reach: 60, heading: 90, size: [ 360, 400 ], clear: [ [ - 110, - 110, 170, 190 ], [ - 305, 0, - 235, 70 ], [ - 160, 220, - 90, 300 ], [ - 60, 250, 10, 320 ] ], bare: [ [ - 130, - 110, 130, 100 ], [ - 310, - 5, - 230, 75 ], [ - 70, 225, 20, 325 ] ], flat: true, stand: [ - 8, 48, 46, 27 ] },
-	{ id: 'golden-temple', lat: 31.61998, lon: 74.8765, far: 900, reach: 100, heading: 90, size: [ 280, 280 ], clear: [ [ - 125, - 112, 130, 118 ] ], bare: [ [ - 135, - 120, 140, 125 ] ], flat: true, stand: [ - 80, - 62, 3, 0 ] },
+	{ id: 'tikal-temples', lat: 17.2223, lon: - 89.6235, far: 1200, reach: 60, heading: 90, size: [ 360, 400 ], clear: [ [ - 110, - 110, 170, 190 ], [ - 305, 0, - 235, 70 ], [ - 160, 220, - 90, 300 ], [ - 60, 250, 10, 320 ] ], bare: [ [ - 130, - 110, 130, 100 ], [ - 310, - 5, - 230, 75 ], [ - 70, 225, 20, 325 ] ], flat: [ [ - 105, - 100, 120, 105 ], [ - 305, 0, - 235, 70 ], [ - 60, 250, 10, 325 ], [ 80, 112, 150, 140 ], [ - 145, 236, - 95, 285 ] ], stand: [ - 8, 48, 46, 27 ] },
+	{ id: 'golden-temple', lat: 31.61998, lon: 74.8765, far: 900, reach: 160, heading: 124.4, size: [ 270, 220 ], clear: [ - 146, - 118, 118, 112 ], yard: [ - 146, - 118, 118, 112 ], flat: [ - 148, - 118, 118, 112 ], low: [ 190, 11 ], summit: true, stand: [ - 34, 82, 0, 0 ] },
 	{ id: 'ahu-tongariki', lat: - 27.125791, lon: - 109.276981, far: 900, reach: 40, heading: 90, size: [ 70, 100 ], clear: [ - 35, - 55, 35, 55 ], bare: [ - 90, - 90, 60, 80 ], summit: true, flat: [ - 34, - 60, 34, 60 ], stand: [ - 60, - 40, 0, 0 ] },
 	{ id: 'abu-simbel', lat: 22.336891, lon: 31.62545, far: 1500, reach: 70, heading: 90, size: [ 200, 330 ], clear: [ - 170, - 240, 210, 100 ], summit: true, bare: [ - 165, - 240, 120, 100 ], flat: [ - 165, - 235, 100, 95 ], works: [ [ - 20, - 20, 38, 62 ], [ 0, - 70, 48, - 20 ], [ 18, - 125, 62, - 70 ], [ 38, - 205, 96, - 125 ] ], stand: [ 60, 17, 0, 0 ] },
 	{ id: 'digital-orca', lat: 49.289817, lon: - 123.116714, far: 300, reach: 6, heading: 90, size: [ 8, 3 ], clear: [ 0, 0, 0.1, 0.1 ], flat: [ - 5, - 4, 5, 4 ], summit: true, bare: [ - 6, - 4, 6, 12 ], stand: [ 0, 40, 0, 0 ] },
@@ -636,12 +637,12 @@ export const ICON_PLACES = [
 	{ id: 'shwedagon', lat: 16.79834, lon: 96.14965, far: 2500, reach: 64, heading: 90, size: [ 128, 128 ], clear: [ - 78, - 86, 64, 64 ], yard: [ - 105, - 112, 74, 82 ], flat: true, low: [ 180, 7 ], summit: true, stand: [ - 62, - 95, 0, 0 ], open: 24 },
 	// (The height map wears its cliff down to a slope: the ground is let down in front of it, and the model brings its own rock.)
 	{ id: 'tigers-nest', lat: 27.49195, lon: 89.36341, far: 3000, reach: 70, heading: 195, size: [ 110, 100 ], clear: [ - 78, - 60, 34, 40 ], bare: [ - 82, - 64, 40, 34 ], flat: [ - 34, - 24, 24, 34, - 27 ], summit: true, stand: [ - 4, 126, 0, 0 ], open: 24 },
-	{ id: 'borobudur', lat: - 7.607977, lon: 110.20385, far: 1500, reach: 40, heading: 90, size: [ 120, 120 ], clear: [ - 66, - 66, 66, 66 ], bare: [ - 90, - 90, 90, 90 ], flat: true, stand: [ - 100, 6, 0, 0 ] },
-	{ id: 'himeji-castle', lat: 34.839328, lon: 134.69402, far: 1800, reach: 40, heading: 90, size: [ 50, 40 ], clear: [ - 110, - 90, 100, 110 ], bare: [ - 34, - 30, 24, 20 ], stand: [ 10, 110, 0, 0 ] },
-	{ id: 'britannia-mill', lat: 49.622669, lon: - 123.203746, far: 1800, reach: 40, heading: 90, size: [ 110, 110 ], clear: [ - 52, - 52, 52, 52 ], stand: [ - 150, 110, 0, 0 ] },
+	{ id: 'borobudur', lat: - 7.607977, lon: 110.20385, far: 1500, reach: 40, heading: 90, size: [ 120, 120 ], clear: [ - 66, - 66, 66, 66 ], bare: [ - 135, - 120, 120, 120 ], flat: [ - 66, - 66, 66, 66, - 9 ], stand: [ - 100, 6, 0, 0 ] },
+	{ id: 'himeji-castle', lat: 34.839328, lon: 134.69402, far: 1800, reach: 90, heading: 95.3, size: [ 130, 150 ], clear: [ - 110, - 90, 100, 110 ], bare: [ [ - 40, - 34, 36, 16 ], [ - 64, 12, 34, 66 ] ], flat: [ - 38, - 31, 22, 14, - 0.3 ], summit: true, stand: [ - 40, 190, - 5, 0 ], open: 20 },
+	{ id: 'britannia-mill', lat: 49.622669, lon: - 123.203746, far: 1800, reach: 60, heading: 139.1, size: [ 90, 100 ], clear: [ - 44, - 52, 46, 47 ], bare: [ [ - 54, - 54, 48, 50 ], [ 32, - 88, 46, - 50 ] ], summit: true, stand: [ - 170, - 60, - 10, 5 ], open: 34 },
 	{ id: 'kinsol-trestle', lat: 48.66872, lon: - 123.69404, far: 1500, reach: 20, heading: 90, size: [ 60, 180 ], clear: [ 0, 0, 0.1, 0.1 ], bare: [ [ - 30, - 90, 40, 90 ] ], stand: [ - 2, - 115, 0, 0 ] },
-	{ id: 'angkor-wat', lat: 13.412452, lon: 103.86694, far: 2400, reach: 40, heading: 90, size: [ 1400, 820 ], clear: [ [ - 135, - 100, 100, 100 ], [ - 600, - 130, - 530, 130 ], [ - 30, - 430, 30, - 390 ], [ - 30, 390, 30, 430 ], [ 460, - 40, 520, 40 ] ], bare: [ [ - 910, - 65, - 122, 65 ], [ - 122, - 135, 130, 135 ] ], flat: true, stand: [ - 230, 3, - 4, 0 ], open: 14 },
-	{ id: 'chichen-itza', lat: 20.683, lon: - 88.5686, far: 1800, reach: 40, heading: 90, size: [ 600, 800 ], clear: [ [ - 41, - 37, 34, 40 ], [ 125, - 45, 182, 12 ], [ 45, - 54, 285, 134 ], [ - 207, - 265, - 96, - 88 ], [ - 192, - 221, - 112, - 128 ], [ - 268, 367, - 176, 468 ], [ - 249, 158, - 211, 196 ], [ - 100, - 178, - 60, - 122 ], [ - 83, - 124, - 68, - 108 ], [ 18, - 124, 42, - 98 ], [ - 318, 494, - 244, 568 ], [ - 164, - 250, - 100, - 226 ], [ - 202, - 104, - 160, - 79 ], [ 132, - 115, 180, - 53 ], [ 128, - 50, 190, 20 ] ], bare: [ [ - 50, - 50, 50, 50 ], [ 110, - 62, 260, 140 ], [ - 215, - 270, - 90, - 75 ], [ - 285, 360, - 175, 480 ] ], flat: true, stand: [ - 10, - 130, - 4, 0 ], open: 14 },
+	{ id: 'angkor-wat', lat: 13.412452, lon: 103.86694, far: 2400, reach: 40, heading: 90, size: [ 1400, 820 ], clear: [ [ - 135, - 100, 100, 100 ], [ - 240, - 30, - 135, 30 ], [ - 600, - 130, - 530, 130 ], [ - 30, - 430, 30, - 390 ], [ - 30, 390, 30, 430 ], [ 460, - 40, 520, 40 ] ], bare: [ [ - 910, - 65, - 122, 65 ], [ - 122, - 135, 130, 135 ] ], flat: [ [ - 135, - 100, 100, 100, - 1 ], [ - 620, - 20, - 135, 20 ], [ - 290, - 62, - 180, 62 ], [ - 575, - 130, - 545, 130 ], [ - 565, - 412, - 556, 412 ], [ 474, - 412, 482, 412 ], [ - 560, - 408, 480, - 400 ], [ - 560, 400, 480, 408 ] ], stand: [ - 230, 3, - 4, 0 ], open: 14 },
+	{ id: 'chichen-itza', lat: 20.683, lon: - 88.5686, far: 1800, reach: 40, heading: 90, size: [ 600, 800 ], clear: [ [ - 41, - 37, 34, 40 ], [ 125, - 45, 182, 12 ], [ 45, - 54, 285, 134 ], [ - 207, - 265, - 96, - 88 ], [ - 192, - 221, - 112, - 128 ], [ - 268, 367, - 176, 468 ], [ - 249, 158, - 211, 196 ], [ - 100, - 178, - 60, - 122 ], [ - 83, - 124, - 68, - 108 ], [ 18, - 124, 42, - 98 ], [ - 318, 494, - 244, 568 ], [ - 164, - 250, - 100, - 226 ], [ - 202, - 104, - 160, - 79 ], [ 132, - 115, 180, - 53 ], [ 128, - 50, 190, 20 ] ], bare: [ [ - 50, - 50, 50, 50 ], [ 110, - 62, 260, 140 ], [ - 215, - 270, - 90, - 75 ], [ - 285, 360, - 175, 480 ] ], flat: [ [ - 45, - 45, 45, 45 ], [ 45, - 54, 285, 134 ], [ - 207, - 265, - 96, - 88 ], [ - 268, 367, - 176, 468 ], [ - 255, 155, - 208, 200 ], [ - 100, - 178, - 60, - 108 ], [ 15, - 126, 45, - 95 ], [ - 318, 494, - 244, 568 ] ], stand: [ - 10, - 130, - 4, 0 ], open: 14 },
 	{ id: 'eye-of-the-wind', lat: 49.387497, lon: - 123.074036, far: 7000, reach: 12, heading: 90, size: [ 80, 80 ], clear: [ - 7, - 7, 7, 7 ], stand: [ 90, 90, 0, 0 ], open: 8 },
 	{ id: 'coal-floatplanes', lat: 49.2899, lon: - 123.118, afloat: true, floats: true, far: 2000, reach: 1, heading: 90, size: [ 200, 130 ], clear: [ 0, 0, 0.1, 0.1 ], stand: [ 60, 30, 40, - 100 ], open: 4 },
 	{ id: 'coal-fuel', lat: 49.289901, lon: - 123.118, afloat: true, floats: true, far: 1500, reach: 1, heading: 90, size: [ 60, 40 ], clear: [ 0, 0, 0.1, 0.1 ], stand: [ 30, - 520, - 20, - 520 ], open: 4 },
@@ -1675,7 +1676,8 @@ const LOWEST = 0.8; // m over the water: build.js's SHORE
 // and eased back to the lie of the land over 30 m; `out`: that many metres round it too, at the height of their lower parts.
 export function evenGround( icon, { heights, columns, rows, spacing, west, north }, isSea, out = 10 ) {
 
-	const a = icon.heading * Math.PI / 180, [ x0, z0, x1, z1 ] = Array.isArray( icon.flat ) ? icon.flat : Array.isArray( icon.yard ) ? icon.yard : icon.yard ? [ - icon.yard, - icon.yard, icon.yard, icon.yard ] : icon.clear, wide = Math.max( Math.hypot( x1 - x0, z1 - z0 ) + 50, Math.hypot( Math.max( - x0, x1 ), Math.max( - z0, z1 ) ) + 40 ) + out, under = [];
+	const a = icon.heading * Math.PI / 180, own = Array.isArray( icon.flat ) ? icon.flat : Array.isArray( icon.yard ) ? icon.yard : icon.yard ? [ - icon.yard, - icon.yard, icon.yard, icon.yard ] : icon.clear, boxes = Array.isArray( own[ 0 ] ) ? own : [ own ], under = [];
+	const wide = Math.max( ...boxes.map( ( [ x0, z0, x1, z1 ] ) => Math.max( Math.hypot( x1 - x0, z1 - z0 ) + 50, Math.hypot( Math.max( - x0, x1 ), Math.max( - z0, z1 ) ) + 40 ) ) ) + out;
 	const c0 = Math.max( 0, Math.floor( ( icon.e - wide - west ) / spacing ) ), c1 = Math.min( columns - 1, Math.ceil( ( icon.e + wide - west ) / spacing ) );
 	const r0 = Math.max( 0, Math.floor( ( north - icon.n - wide ) / spacing ) ), r1 = Math.min( rows - 1, Math.ceil( ( north - icon.n + wide ) / spacing ) );
 	const all = [];
@@ -1684,8 +1686,8 @@ export function evenGround( icon, { heights, columns, rows, spacing, west, north
 		const i = r * columns + c, dx = west + c * spacing - icon.e, dy = north - r * spacing - icon.n;
 		if ( isSea( i ) ) continue;
 		const x = dx * Math.sin( a ) + dy * Math.cos( a ), z = dx * Math.cos( a ) - dy * Math.sin( a );
-		const off = Math.hypot( Math.max( x0 - x, 0, x - x1 ), Math.max( z0 - z, 0, z - z1 ) );
-		if ( out > 10 ? off < out : off === 0 ) under.push( heights[ i ] );
+		const away = boxes.map( ( [ x0, z0, x1, z1 ] ) => Math.hypot( Math.max( x0 - x, 0, x - x1 ), Math.max( z0 - z, 0, z - z1 ) ) ), off = Math.min( ...away );
+		if ( out > 10 ? away[ 0 ] < out : away[ 0 ] === 0 ) under.push( heights[ i ] );
 		if ( off < out + 30 ) all.push( [ i, off ] );
 
 	}
@@ -1694,7 +1696,7 @@ export function evenGround( icon, { heights, columns, rows, spacing, west, north
 	if ( ! under.length ) for ( const [ i, off ] of all ) if ( off < out ) under.push( heights[ i ] );
 	if ( ! under.length ) return null;
 	// (Never lower than the streets and the models stand where it's all by the water, or beside a pond the ground's lowered to: build.js.)
-	const y = icon.level ?? Math.max( LOWEST, under.sort( ( p, q ) => p - q )[ under.length >> ( out > 10 ? 2 : 1 ) ] ) + ( icon.flat[ 4 ] ?? 0 );
+	const y = icon.level ?? Math.max( LOWEST, under.sort( ( p, q ) => p - q )[ under.length >> ( out > 10 ? 2 : 1 ) ] ) + ( Array.isArray( icon.flat ) && boxes[ 0 ][ 4 ] || 0 );
 	for ( const [ i, off ] of all ) { const k = Math.max( 0, Math.min( 1, ( off - out ) / 30 ) ); heights[ i ] = y + ( Math.max( heights[ i ], 0.4 ) - y ) * k * k * ( 3 - 2 * k ); }
 	return y;
 
