@@ -653,6 +653,11 @@ export const ICON_PLACES = [
 	{ id: 'moody-tanker', lat: 49.289353, lon: - 122.866967, afloat: 0, far: 1100, reach: 40, heading: 90, size: [ 140, 150 ], clear: [ 0, 0, 0, 0 ] },
 	{ id: 'westridge-tankers', lat: 49.2905, lon: - 122.955, afloat: 0, far: 1400, reach: 60, heading: 90, size: [ 280, 220 ], clear: [ 0, 0, 0, 0 ], works: [ [ - 210, - 230, 170, - 40 ] ] },
 	{ id: 'maritime-museum', lat: 49.277491, lon: - 123.147194, far: 800, reach: 10, heading: 90, size: [ 75, 42 ], clear: [ - 66, - 22, 11, 22 ], stand: [ 10, 45 ] },
+	// The Fraser's docks and Deep Cove (scripts/blender/fraser.py).
+	{ id: 'fraser-stacks', lat: 49.182, lon: - 122.915, far: 1100, reach: 20, heading: 90, size: [ 420, 440 ], clear: [ 0, 0, 0, 0 ], works: [ [ 130, - 660, 560, - 220 ] ] },
+	{ id: 'fraser-cranes', lat: 49.182001, lon: - 122.915, far: 1100, reach: 20, heading: 90, size: [ 320, 650 ], clear: [ 0, 0, 0, 0 ], works: [ [ - 20, - 920, 310, - 280 ] ], stand: [ 120, - 200 ] },
+	{ id: 'fraser-ship', lat: 49.182002, lon: - 122.915, afloat: 0, far: 1100, reach: 40, heading: 90, size: [ 120, 240 ], clear: [ 0, 0, 0, 0 ] },
+	{ id: 'cove-boats', lat: 49.3277, lon: - 122.9468, afloat: 0, far: 600, reach: 8, heading: 90, size: [ 200, 130 ], clear: [ 0, 0, 0, 0 ] },
 	// Steveston (scripts/blender/steveston.py): the Gulf of Georgia Cannery on its wharf, and the fishing fleet tied along the floats.
 	{ id: 'steveston-cannery', lat: 49.124617, lon: - 123.186789, reach: 40, far: 400, heading: 90, size: [ 75, 90 ], clear: [ - 40, - 57, 36, 33 ] },
 	{ id: 'steveston-boats', lat: 49.1234, lon: - 123.1855, afloat: 0, far: 600, reach: 9, heading: 90, size: [ 220, 160 ], clear: [ 0, 0, 0, 0 ] },

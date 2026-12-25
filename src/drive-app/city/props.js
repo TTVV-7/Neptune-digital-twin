@@ -360,14 +360,16 @@ export function* propsParts( city, kinds, { at, roadsNear, nearestRoad, nearestS
 	if ( woods ) {
 
 		const { columns, rows, spacing, west, north, kinds: grounds } = city.ground, forest = ( city.ground.kinds_names ?? city.ground.kinds_list ?? [] ).indexOf( 'forest' );
+		const names = city.ground.kinds_names ?? city.ground.kinds_list ?? [ 'land', 'sea', 'green', 'sand', 'lake' ], wet = [ names.indexOf( 'sea' ), names.indexOf( 'lake' ) ];
 		const ground = ( e, n ) => grounds[ Math.max( 0, Math.min( rows - 1, Math.round( ( north - n ) / spacing ) ) ) * columns + Math.max( 0, Math.min( columns - 1, Math.round( ( e - west ) / spacing ) ) ) ];
-		// (Nor on a bridge: to the lidar a deck stands as high over the water as a tree does.)
+		// (Nor on a bridge: to the lidar a deck stands as high over the water as a tree does. Nor on the water: a marina's masts do too.)
 		const decks = deckTest( city.roads );
 		for ( let i = 0; i + 3 < woods.trees.length; i += 4 ) {
 
 			if ( i % 160 === 156 ) yield;
 			const e = woods.trees[ i ] / 4, n = woods.trees[ i + 1 ] / 4, kind = TREES[ woods.trees[ i + 2 ] ];
-			if ( forest >= 0 && ground( e, n ) === forest || decks( e, n ) ) continue;
+			const on = ground( e, n );
+			if ( forest >= 0 && on === forest || on >= 0 && wet.includes( on ) || decks( e, n ) ) continue;
 			put( kind, e, n, random() * 6.28, Math.min( 42, woods.trees[ i + 3 ] / 10 ) * ( 0.92 + random() * 0.16 ) / TALL[ kind ], 1 );
 
 		}
