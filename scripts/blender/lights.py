@@ -350,7 +350,7 @@ def atkinson():
     from mason import shade
     o = join([wall, bluff(), k.node("lh-kit", 0.01, 1.0, 1, ground=False)], "point-atkinson")
     shade(o, 3.0, 0.45, 24, False)                                                   # no floor: the rock goes down past 0
-    lay = o.data.color_attributes[0].data                                             # weed and wet at the tide line, 16.7 m down
+    lay = o.data.color_attributes.active_color.data                                             # weed and wet at the tide line, 16.7 m down
     for f in o.data.polygons:
         for i in f.loop_indices:
             v = o.data.vertices[o.data.loops[i].vertex_index].co
