@@ -13,8 +13,8 @@ import { drawRatio } from './pixels.js';
 // Flown on the GPU so a phone keeps up: once a minute each satellite's orbit is set (swarm-rules.js:
 // its mean elements carried on to then with the Earth's J2 pull), and every frame the vertex shader
 // moves it along that orbit (Kepler's equation) and turns it with the Earth. Lit by the sun up there,
-// a soft white; in the Earth's shadow, a dim blue; behind the Earth, not drawn. Off with the pause
-// menu's "Live night sky" switch, as the bright ones are.
+// a soft white; in the Earth's shadow, a dim blue; behind the Earth, not drawn. Off with the
+// "Satellites" switch, as the bright ones are.
 
 // The elements are asked for again after this long (s), or after nothing came back, AGAIN_EMPTY.
 const ASK = 6 * 3600;
