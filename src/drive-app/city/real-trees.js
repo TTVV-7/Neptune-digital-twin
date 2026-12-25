@@ -22,6 +22,12 @@ const PLACES = {
 		ring: [ 49.2005, - 122.9600, 49.2230, - 122.9450, 49.2340, - 122.9200, 49.2305, - 122.8880, 49.2175, - 122.8800, 49.2065, - 122.8950, 49.1975, - 122.9150, 49.1800, - 122.9550, 49.1900, - 122.9650 ],
 		credit: ' · North Shore and New Westminster trees: from Natural Resources Canada\'s HRDEM lidar, Open Government Licence – Canada',
 	} ],
+	northwest: [ {
+		tiles: () => import( './looks/whiterock-trees.js' ), path: '/cities/trees/whiterock/',
+		// White Rock and the streets of South Surrey against it, down to the sea.
+		ring: [ 49.0080, - 122.8450, 49.0400, - 122.8450, 49.0400, - 122.7750, 49.0080, - 122.7750 ],
+		credit: ' · White Rock trees: from Natural Resources Canada\'s HRDEM lidar, Open Government Licence – Canada',
+	} ],
 };
 export const TREES_CREDIT = Object.fromEntries( Object.entries( PLACES ).map( ( [ region, [ { credit } ] ] ) => [ region, credit ] ) );
 

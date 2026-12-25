@@ -1,17 +1,21 @@
 // The North Shore's trees (trees.py) packed for the game: real-trees.js's files, one to a map tile, and which tiles there are.
 //   node scripts/vancouver/trees.mjs ~/.cache/vancouver-metro
 //   node scripts/vancouver/trees.mjs <folder of scripts/newwest/footprints.py> newwest
+//   node scripts/vancouver/trees.mjs <folder of scripts/overture/footprints.mjs> whiterock
 // A tree's kind by how it stands: a cone is a fir, a cedar or a spruce, a dome a maple, an oak, a birch or (low) a cherry.
 import { mkdirSync, readFileSync, readdirSync, rmSync, writeFileSync } from 'node:fs';
 import { join } from 'node:path';
 import { packStreets } from '../../src/drive-app/city/street-records.js';
 import { realRing, within } from '../../src/drive-app/city/real-trees.js';
 
-const WEST = process.argv[ 3 ] === 'newwest', area = WEST ? 'newwest' : 'vancouver';
-const Z = 14, STEP = 3, out = new URL( `../../drive/public/cities/trees/${ area }/`, import.meta.url ).pathname, ring = realRing( 'vancouver', WEST ? 1 : 0 );
+const area = process.argv[ 3 ] ?? 'vancouver', WEST = area === 'newwest', ROCK = area === 'whiterock';
+const Z = 14, STEP = 3, out = new URL( `../../drive/public/cities/trees/${ area }/`, import.meta.url ).pathname, ring = realRing( ROCK ? 'northwest' : 'vancouver', WEST ? 1 : 0 );
 const tiles = new Map(), count = {};
 // What the lidar has as tall as trees and isn't: the two bridges, and the port's trains, cranes, stacks and heaps. [ lat, lon, ... ] round each.
-const NOT = WEST ? [
+const NOT = ROCK ? [
+	// Semiahmoo Bay, seaward of the railway along the beach (the pier and its lamps).
+	[ 49.02475, - 122.85219, 49.02472, - 122.84253, 49.02539, - 122.83338, 49.02510, - 122.82324, 49.02359, - 122.81444, 49.02211, - 122.80945, 49.02013, - 122.80274, 49.01800, - 122.79553, 49.01647, - 122.79038, 49.01395, - 122.78184, 49.01144, - 122.77341, 49.00651, - 122.76331, 48.99000, - 122.76100, 48.99000, - 122.85700 ],
+] : WEST ? [
 	// The Fraser under the bridges (SkyBridge, Pattullo, the rail bridge).
 	[ 49.1990, - 122.9180, 49.2025, - 122.9040, 49.2075, - 122.8940, 49.2110, - 122.8890, 49.2060, - 122.8840, 49.1990, - 122.8950, 49.1930, - 122.9150, 49.1840, - 122.9400, 49.1880, - 122.9450, 49.1950, - 122.9250 ],
 ] : [
@@ -22,10 +26,10 @@ const NOT = WEST ? [
 ];
 const inside = ( ring, y, x ) => { let odd = false; for ( let i = 0, j = ring.length - 2; i < ring.length; j = i, i += 2 ) if ( ring[ i ] > y !== ring[ j ] > y && x < ( ring[ j + 1 ] - ring[ i + 1 ] ) * ( y - ring[ i ] ) / ( ring[ j ] - ring[ i ] ) + ring[ i + 1 ] ) odd = ! odd; return odd; };
 // And a tower's own edge, where its walls stand a little off its outline: nothing over 14 m within 3 m of a building.
-const R = 111195, [ LAT, LON ] = WEST ? [ 49.21, - 122.92 ] : [ 49.245, - 123.03 ], COS = Math.cos( LAT * Math.PI / 180 ), CELL = 60, towers = new Map();
+const R = 111195, [ LAT, LON ] = ROCK ? [ 49.025, - 122.81 ] : WEST ? [ 49.21, - 122.92 ] : [ 49.245, - 123.03 ], COS = Math.cos( LAT * Math.PI / 180 ), CELL = 60, towers = new Map();
 for ( const b of JSON.parse( readFileSync( join( process.argv[ 2 ], 'buildings.json' ), 'utf8' ) ) ) {
 
-	if ( ! WEST && ( b.lat < 49.294 || b.lon < - 123.3 ) ) continue;
+	if ( ! WEST && ! ROCK && ( b.lat < 49.294 || b.lon < - 123.3 ) ) continue;
 	const xs = b.ring.map( q => q[ 0 ] ), ys = b.ring.map( q => q[ 1 ] );
 	for ( let i = Math.floor( ( Math.min( ...xs ) - 3 ) / CELL ); i <= Math.floor( ( Math.max( ...xs ) + 3 ) / CELL ); i ++ ) for ( let j = Math.floor( ( Math.min( ...ys ) - 3 ) / CELL ); j <= Math.floor( ( Math.max( ...ys ) + 3 ) / CELL ); j ++ ) { const key = `${ i },${ j }`; if ( ! towers.has( key ) ) towers.set( key, [] ); towers.get( key ).push( b.ring.flat() ); }
 
