@@ -81,6 +81,7 @@ const CITIES = {
 	Bled: [ 46.3665, 14.0960, 'bled', [ 'bled-island', 'bled-castle', 'st-martin-bled' ] ],
 	Nuremberg: [ 49.4545, 11.0765, 'nuremberg', [ 'sinwellturm', 'kaiserburg-nurnberg', 'duerer-haus', 'tiergaertnertor', 'heilig-geist-spital', 'kaiserstallung-nurnberg', 'weinstadel', 'frauenkirche-nurnberg', 'schoener-brunnen', 'st-lorenz', 'st-sebald' ] ],
 	Trier: [ 49.7566, 6.6425, 'trier', [ 'porta-nigra', 'trierer-dom', 'liebfrauenkirche-trier', 'konstantin-basilika', 'kurfuerstliches-palais', 'steipe', 'petrusbrunnen' ] ],
+	Matera: [ 40.6655, 16.6105, 'matera', [ 'cathedral-matera', 'san-francesco-matera', 'idris-matera', 'caveoso-matera', 'tramontano-matera' ] ],
 	Kotor: [ 42.4246, 18.7712, 'kotor', [ 'cathedral-kotor', 'sea-gate-kotor', 'clock-tower-kotor', 'st-nicholas-kotor', 'st-luke-kotor', 'remedy-kotor' ] ],
 	Perast: [ 42.4867, 18.6945, 'kotor', [ 'rocks-perast', 'perast-tower' ] ],
 	Krumlov: [ 48.8115, 14.3150, 'krumlov', [ 'hradek-krumlov', 'horni-hrad-krumlov', 'svaty-jost-krumlov', 'svaty-vit-krumlov' ] ],

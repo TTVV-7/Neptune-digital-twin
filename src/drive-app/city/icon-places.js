@@ -607,6 +607,12 @@ export const ICON_PLACES = [
 	{ id: 'kurfuerstliches-palais', lat: 49.753075, lon: 6.643746, far: 2400, reach: 60, heading: 17, size: [ 84, 84 ], clear: [ - 16, - 40, 70, 44 ], stand: [ - 80, 0, - 8, - 12 ], open: 20 },
 	{ id: 'steipe', lat: 49.756814, lon: 6.64091, far: 700, reach: 14, heading: 30, size: [ 13, 19 ], clear: [ - 7, - 13, 7, 6 ], stand: [ - 40, - 12, 0, - 3 ], open: 8 },
 	{ id: 'petrusbrunnen', lat: 49.756625, lon: 6.641342, far: 600, reach: 6, heading: 30, size: [ 8, 8 ], clear: [ - 4, - 4, 4, 4 ], stand: [ - 22, 10, 0, 0 ], open: 6 },
+	// Matera: the pale tufa churches of the Sassi, and the unfinished castle above the new town.
+	{ id: 'cathedral-matera', lat: 40.666807, lon: 16.611332, far: 1800, reach: 24, heading: 90, size: [ 46, 22 ], clear: [ - 23, - 11.5, 23, 11.5 ], stand: [ - 44, 16, - 10, 0 ], open: 10 },
+	{ id: 'san-francesco-matera', lat: 40.665516, lon: 16.609311, far: 1000, reach: 20, heading: 13.5, size: [ 36, 20 ], clear: [ - 19, - 11, 18, 11 ], stand: [ - 48, 0, - 18, 0 ], open: 12 },
+	{ id: 'idris-matera', lat: 40.664079, lon: 16.61209, far: 1600, reach: 16, heading: 82, size: [ 13, 12 ], clear: [ - 13, - 12, 18, 12 ], stand: [ - 28, 0, 0, 0 ], open: 16, also: [ [ - 36, - 12, - 13, 12 ] ] },
+	{ id: 'caveoso-matera', lat: 40.664343, lon: 16.612696, far: 1200, reach: 18, heading: 107.5, size: [ 18, 16 ], clear: [ - 17, - 9, 17, 14 ], stand: [ - 40, 0, 0, 0 ], open: 14, flat: true, also: [ [ - 36, - 9, - 17, 9 ] ] },
+	{ id: 'tramontano-matera', lat: 40.66391, lon: 16.605907, far: 1600, reach: 32, heading: 154.5, size: [ 62, 18 ], clear: [ - 32, - 10, 32, 10 ], stand: [ 0, - 58, 0, 0 ], open: 16 },
 	// Kotor and Perast (models: scripts/blender/europe_kotor.py): the cathedral, the Sea Gate in the Rector's palace, the clock tower behind it, the two churches of St Luke's square, Our Lady of Health up the mountain; across the bay the island church and Perast's bell tower.
 	{ id: 'cathedral-kotor', lat: 42.424167, lon: 18.771559, far: 1400, reach: 22, heading: 104.5, size: [ 34, 18 ], clear: [ - 18, - 10, 18, 10 ], stand: [ - 42, 12, - 10, 0 ], open: 10 },
 	{ id: 'sea-gate-kotor', lat: 42.425044, lon: 18.769635, far: 1200, reach: 34, heading: 341.5, size: [ 64, 12 ], clear: [ - 32, - 6.5, 32, 6.5 ], stand: [ - 20, - 40, - 20, 0 ], open: 8, walls: 34, also: [ [ - 24, - 15, - 13, - 7 ], [ - 7, - 31, 5, - 20 ] ] },
