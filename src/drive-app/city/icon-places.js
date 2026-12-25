@@ -585,7 +585,7 @@ export const ICON_PLACES = [
 	{ id: 'victoria-empress', lat: 48.4217, lon: - 123.3674, far: 2400, reach: 60, heading: 99, size: [ 104, 154 ], clear: [ - 50, - 91, 54, 64 ], stand: [ - 120, 6, - 30, 4 ], open: 16 },
 	{ id: 'ubc-museum', lat: 49.2694, lon: - 123.2593, far: 1800, reach: 50, heading: 112, size: [ 100, 142 ], clear: [ - 64, - 84, 37, 61 ], flat: true, stand: [ - 60, - 110, - 18, - 45 ], open: 14 },
 	{ id: 'langley-fort', lat: 49.1678, lon: - 122.5718, far: 900, reach: 60, heading: 90, size: [ 170, 170 ], flat: true, clear: [ 0, 0, 0.1, 0.1 ], stand: [ 70, 45, 5, 5 ], open: 14 },
-	{ id: 'quebec-chateau', lat: 46.81195, lon: - 71.2053, far: 3000, reach: 60, heading: 90, size: [ 148, 132 ], clear: [ - 88, - 53, 62, 82 ], stand: [ - 140, 40, - 30, 5 ], open: 16 },
+	{ id: 'quebec-chateau', lat: 46.81195, lon: - 71.2053, far: 3000, reach: 60, heading: 90, size: [ 148, 132 ], summit: true, clear: [ - 88, - 53, 62, 82 ], stand: [ - 140, 40, - 30, 5 ], open: 16 },
 	{ id: 'banff-springs', lat: 51.1645, lon: - 115.562, far: 3200, reach: 60, heading: 90, size: [ 218, 260 ], clear: [ - 75, - 76, 150, 190 ], stand: [ 190, - 20, 70, 100 ], open: 16 },
 	{ id: 'nanaimo-bastion', lat: 49.167068, lon: - 123.935645, far: 800, reach: 9, heading: 90, size: [ 12, 12 ], clear: [ - 6, - 6, 6, 6 ], bare: [ - 14, - 14, 14, 14 ], summit: true, stand: [ 24, 24, 0, 0 ] },
 	{ id: 'fisgard-light', lat: 48.430419, lon: - 123.447557, far: 900, reach: 12, heading: 90, size: [ 14, 16 ], clear: [ - 26, - 9, 8, 24 ], bare: [ - 18, - 18, 18, 18 ], summit: true, stand: [ 30, 24, 0, 0 ] },
