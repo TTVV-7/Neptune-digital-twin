@@ -307,6 +307,22 @@ export function getLoadingBoard( game, id = null ) {
 
 }
 
+// --- the mini games' all-time boards (worker/drive/mini-boards.js) ---
+
+// A Ceres ball best: { id, secret, visit, game, score }. body { game, best, rank, total, isNewBest }.
+export function postMiniBest( run ) {
+
+	return send( 'POST', '/api/mini-board', run );
+
+}
+
+// One game's board: body { game, total, rows, me }.
+export function getMiniBoard( game, id = null ) {
+
+	return send( 'GET', `/api/mini-board?${ new URLSearchParams( { game, ...id ? { id } : {} } ) }` );
+
+}
+
 // --- City Drive's tasks and landmarks (worker/drive/deeds.js) ---
 // As the leaderboard's: none of these throw.
 

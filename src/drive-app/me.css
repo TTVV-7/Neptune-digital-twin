@@ -440,3 +440,17 @@ dialog#coin-shop .base-claim {
 	padding: 4px 10px;
 	white-space: nowrap;
 }
+
+/* A mini game's way to its all-time board. */
+#me .game .game-board {
+	display: block;
+	margin: 10px 0 0;
+}
+
+@media ( pointer: coarse ) {
+
+	#me .game .game-board {
+		min-height: 44px;
+	}
+
+}

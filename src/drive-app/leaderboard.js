@@ -1,10 +1,11 @@
 import './leaderboard.css';
-import { createPlayer, getBoard, getDeedsBoard, getLoadingBoard, postScore, renamePlayer } from './api.js';
+import { createPlayer, getBoard, getDeedsBoard, getLoadingBoard, getMiniBoard, postScore, renamePlayer } from './api.js';
 import { goldName } from './gold-name.js';
 import { LEVEL_MAX, levelLine } from './levels.js';
 import { storage } from './places.js';
 import { WORLDS, isWorld } from './worlds.js';
 import { CITY_BOARD, CITY_ENDING } from './city-board.js';
+import { MINI_GAMES, miniGame } from './mini-games.js';
 import { DEEDS, deedWords } from './city-deeds.js';
 import { LOADING_GAMES, loadingGame } from './loading-games.js';
 import { ORE_TRUCK } from './colony-rules.js';
@@ -81,7 +82,8 @@ export function setUpLeaderboard( { dialog, card, vehicles, worker, getPlace, on
 	// while the page is open.
 	let world = firstWorld;
 	// What's counted: 'runs' (the best run's points), City Drive's 'tasks' or 'landmarks' or 'streets'
-	// (city-deeds.js), or on its page 'games', its loading games, with a row to pick the game from.
+	// (city-deeds.js), on its page 'games', its loading games, or on the game's 'mini', the mini
+	// games (mini-games.js). Streets, games and mini each have a row to pick from.
 	const kindButtons = [ ...dialog.querySelectorAll( '.kinds button' ) ];
 	let kind = 'runs';
 	const onDeeds = () => Object.hasOwn( DEEDS, kind );
@@ -89,6 +91,9 @@ export function setUpLeaderboard( { dialog, card, vehicles, worker, getPlace, on
 	const note = $( '.note' ), noted = note?.textContent;
 	let game = LOADING_GAMES[ 0 ].id;
 	const onGames = () => !! gameRow && kind === 'games';
+	const miniRow = $( '.minis' );
+	let mini = MINI_GAMES[ 0 ].id;
+	const onMini = () => !! miniRow && kind === 'mini';
 	// The streets' boards to pick from: the whole world's, the town's and the area's being driven, and the
 	// one picked, { id, name } or null for the world's.
 	const streetRow = $( '.streets' );
@@ -97,7 +102,7 @@ export function setUpLeaderboard( { dialog, card, vehicles, worker, getPlace, on
 	// The place "only here" would show: tasks and landmarks are City Drive's alone.
 	const herePlace = () => {
 
-		const place = onGames() || onStreets() ? null : getPlace();
+		const place = onGames() || onStreets() || onMini() ? null : getPlace();
 		return onDeeds() && ! place?.endsWith( CITY_ENDING ) ? null : place;
 
 	};
@@ -442,6 +447,7 @@ export function setUpLeaderboard( { dialog, card, vehicles, worker, getPlace, on
 		world = first.world ?? world;
 		kind = first.kind ?? kind;
 		if ( first.area !== undefined ) area = first.area;
+		mini = first.mini ?? mini;
 		if ( first.world !== undefined ) onlyHere = false;
 
 		if ( ! dialog.open ) {
@@ -471,12 +477,19 @@ export function setUpLeaderboard( { dialog, card, vehicles, worker, getPlace, on
 		// A place is on one world already.
 		worlds.hidden = kind !== 'runs' || !! place;
 		here.hidden = ! herePlace();
-		$( '.tabs' ).hidden = onGames();
-		if ( note ) note.textContent = onGames() ? 'Each player\'s best ever at the games that come up while a city loads.' : onDeeds() ? DEEDS[ kind ].note : noted;
+		$( '.tabs' ).hidden = onGames() || onMini();
+		if ( note ) note.textContent = onMini() ? miniGame( mini ).note : onGames() ? 'Each player\'s best ever at the games that come up while a city loads.' : onDeeds() ? DEEDS[ kind ].note : noted;
 		if ( gameRow ) {
 
 			gameRow.hidden = ! onGames();
 			for ( const button of gameRow.children ) button.setAttribute( 'aria-pressed', String( button.dataset.game === game ) );
+
+		}
+
+		if ( miniRow ) {
+
+			miniRow.hidden = ! onMini();
+			for ( const button of miniRow.children ) button.setAttribute( 'aria-pressed', String( button.dataset.mini === mini ) );
 
 		}
 
@@ -507,6 +520,7 @@ export function setUpLeaderboard( { dialog, card, vehicles, worker, getPlace, on
 		say( 'Loading...' );
 		list.setAttribute( 'aria-busy', 'true' );
 		const answer = ! worker ? { ok: false, status: 0 }
+			: onMini() ? await getMiniBoard( mini, player?.id )
 			: onGames() ? await getLoadingBoard( game, player?.id )
 				: onDeeds() ? await getDeedsBoard( { kind, period, place, area: onStreets() ? area?.id : null, id: player?.id } )
 					: await getBoard( { period, place, world: place ? null : world || null, id: player?.id } );
@@ -527,13 +541,14 @@ export function setUpLeaderboard( { dialog, card, vehicles, worker, getPlace, on
 		mine.hidden = ! total;
 		if ( me && me.rank > rows.length ) mine.textContent = `You're #${ me.rank } of ${ total }, with ${ points( me.score, kind ) }`;
 		else if ( me ) mine.textContent = `You're #${ me.rank } of ${ total }`;
-		else mine.textContent = `${ total } ${ onGames() ? 'player' : 'driver' }${ total === 1 ? '' : 's' } on this board`;
+		else mine.textContent = `${ total } ${ onGames() || onMini() ? 'player' : 'driver' }${ total === 1 ? '' : 's' } on this board`;
 
 	}
 
 	// What an empty board says.
 	function empty() {
 
+		if ( onMini() ) return `No one's on the ${ miniGame( mini ).name } board yet. Be the first!`;
 		if ( onStreets() ) return `No one's driven ${ area ? `in ${ area.name }` : 'any streets' } ${ { today: 'today', week: 'this week', all: 'yet' }[ period ] }. Be the first!`;
 		if ( onDeeds() ) return kind === 'tasks' ? 'No one\'s done a task here yet. Be the first!' : 'No one\'s found a landmark here yet. Be the first!';
 		if ( onlyHere && ! onGames() ) return 'No scores here yet. Be the first!';
@@ -556,12 +571,12 @@ export function setUpLeaderboard( { dialog, card, vehicles, worker, getPlace, on
 		const li = document.createElement( 'li' );
 		li.classList.toggle( 'me', own );
 		const vehicle = [ ...vehicles, ORE_TRUCK ].find( v => v.id === row.vehicle )?.name;
-		const when = period === 'today' && ! onGames() ? '' : new Date( `${ row.date }T12:00:00Z` ).toLocaleDateString( 'en-CA', { month: 'short', day: 'numeric', timeZone: 'UTC' } );
+		const when = ( period === 'today' && ! onGames() && ! onMini() ) || ! row.date ? '' : new Date( `${ row.date }T12:00:00Z` ).toLocaleDateString( 'en-CA', { month: 'short', day: 'numeric', timeZone: 'UTC' } );
 		// The world the record was set on (the Worker's, from its place), so its place needn't say it
 		// again: "Tycho crater (Moon)" shows as "Tycho crater".
 		const on = boardName( row.world ), ending = ` (${ on ?? boardName( CITY_BOARD ) })`;
 		const place = typeof row.place === 'string' && row.place.endsWith( ending ) ? row.place.slice( 0, - ending.length ) : row.place;
-		const what = onDeeds() ? [ deedWords( kind, row.score ), `last: ${ [ row.latest, place ].filter( Boolean ).join( ', ' ) }`, when ].filter( Boolean ).join( ' · ' ) : [ onGames() ? loadingGame( game ).unit : row.tricks, place, vehicle, when ].filter( Boolean ).join( ' · ' );
+		const what = onMini() ? [ miniGame( mini ).unit, when ].filter( Boolean ).join( ' · ' ) : onDeeds() ? [ deedWords( kind, row.score ), `last: ${ [ row.latest, place ].filter( Boolean ).join( ', ' ) }`, when ].filter( Boolean ).join( ' · ' ) : [ onGames() ? loadingGame( game ).unit : row.tricks, place, vehicle, when ].filter( Boolean ).join( ' · ' );
 		const who = Object.assign( document.createElement( 'span' ), { className: 'who' } );
 		// A Supporter Pass holder's in gold (gold-name.js; supporter.js).
 		const name = goldName( row.name, row.supporter === true, { said: true } );
@@ -625,6 +640,20 @@ export function setUpLeaderboard( { dialog, card, vehicles, worker, getPlace, on
 			load();
 
 		} );
+
+	}
+
+	if ( miniRow ) for ( const { id, name } of MINI_GAMES ) {
+
+		const button = Object.assign( document.createElement( 'button' ), { type: 'button', textContent: name } );
+		button.dataset.mini = id;
+		button.addEventListener( 'click', () => {
+
+			mini = id;
+			load();
+
+		} );
+		miniRow.append( button );
 
 	}
 
