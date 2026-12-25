@@ -8434,6 +8434,29 @@ A removed player's browser is asked for a new name the next time it posts. There
 ban; a determined nuisance is limited by the visit caps, and an address can be blocked with a
 Cloudflare WAF rule if it comes to that.
 
+### The mini games' boards (since 2026-12-25)
+
+Tom asked for leaderboards for all the mini games. The loading games had theirs already (above); the
+rest are under **Mini games** in the Leaderboard, and behind a **Leaderboard** button on each game's
+card in Account & settings. All time only, a row an account (or a player not signed in), the top 20
+and your own.
+
+| Board | What counts | Where it comes from |
+| --- | --- | --- |
+| Moon base | coins spent on the base | `coin_buys`, so everyone who has built is on it |
+| Mars colony | the colony's worth (`spent`) | `colonies`; one left behind by signing in isn't on it |
+| Discoveries | how many are found | `players.tallies` |
+| Ball wins | matches won in a row on Ceres | posted by the page (`mini-scores.js`) |
+| Longest kick | metres, on Ceres | posted by the page |
+
+The last two start empty: matches and kicks from before weren't sent. They're kept in
+`loading_bests` (no migration), and a post needs a visit's token, is bound to one player, and can't
+pass what's possible (400 m; a win for each three minutes of the visit). A believable forged score
+is still possible, as the game runs in the browser. Hometown Heist (`/heist/`) has no board.
+
+`mini-games.js` is the list, `worker/drive/mini-boards.js` the Worker (`/api/mini-board`; a board's
+order is cached 2 minutes). Test: `npm run test:mini-boards`.
+
 ## The loading screen
 
 The splash while World Drive starts has a scene across its top, new each load (never the same as the

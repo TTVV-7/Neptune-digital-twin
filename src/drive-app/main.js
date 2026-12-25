@@ -67,6 +67,7 @@ import { setUpLeaderboard } from './leaderboard.js';
 import { BUILD_WHY, DAY_PRICE, buyArea, onPassOpen, openPass } from './pass.js';
 import { fillAccountArea, fillBuyArea, linkPlayer, onLinked, setUpSupporter } from './supporter.js';
 import { setUpMePanel } from './me-panel.js';
+import { createMiniScores } from './mini-scores.js';
 import { isPro, onProChange, seenPro } from './pro.js';
 import { applyLook } from './paint.js';
 import { groundGlow, liftGlow } from './underglow.js';
@@ -1152,16 +1153,25 @@ export async function start( { key, left = null, visit: token = null, earthVisit
 		// once linked, onLinked below has sent the claim already).
 		onPlayer: async () => {
 
+			miniScores.changed();
 			refreshCoins( board.player );
 			stats.add( 'board', 'named' );
 			await linkPlayer();
 			progress.report();
 
 		},
-		onName: () => live?.rehello(),
+		onName: () => {
+
+			live?.rehello();
+			miniScores.changed();
+
+		},
 		onOpen: () => stats.add( 'board', 'open' ),
 	} );
 	board.setVisit( visit );
+	// The Ceres ball's bests, up to their boards (mini-scores.js; ball-roll.js tells of them).
+	const miniScores = createMiniScores( { board, visit: () => visit } );
+	miniScores.changed();
 
 	// Levels (progress.js, profile.js): XP for what's driven, kept with the leaderboard player (or
 	// in this browser until there's one), the bar and pop-ups while driving, a level-up's burst, and
@@ -1306,6 +1316,7 @@ export async function start( { key, left = null, visit: token = null, earthVisit
 		toast: ( text, ms ) => screens.toast( text, ms ),
 		stats,
 		busy: () => !! challenges?.run && [ 'countdown', 'racing' ].includes( challenges.run.phase ),
+		onBest: ( game, score ) => miniScores.noted( game, score ),
 	} );
 	ballRoll.setWorld( offEarth() ? world : null );
 	// Its Collect button and "ready" chip while driving there.
@@ -2704,6 +2715,7 @@ export async function start( { key, left = null, visit: token = null, earthVisit
 		games: [
 			{
 				id: 'moon-base', icon: '🌕', name: 'Moon base tycoon', where: 'Moon',
+				board: () => board.open( { kind: 'mini', mini: 'moon-base' } ),
 				// base-panel.js: drawn now from what's known, again once the Worker answers.
 				render( root, close ) {
 
@@ -2733,6 +2745,7 @@ export async function start( { key, left = null, visit: token = null, earthVisit
 			},
 			{
 				id: 'mars-colony', icon: '🔴', name: 'Mars colony tycoon', where: 'Mars',
+				board: () => board.open( { kind: 'mini', mini: 'mars-colony' } ),
 				// colony-panel.js: drawn now from what's known, again once the Worker answers.
 				render( root, close ) {
 
@@ -2761,6 +2774,7 @@ export async function start( { key, left = null, visit: token = null, earthVisit
 			},
 			{
 				id: 'finds', icon: '🔭', name: 'Discoveries hunt', where: 'Every world',
+				board: () => board.open( { kind: 'mini', mini: 'finds' } ),
 				render( root, close ) {
 
 					const worlds = Object.keys( FINDS_ON ).map( id => finds.countOf( id ) );
@@ -3819,6 +3833,7 @@ export async function start( { key, left = null, visit: token = null, earthVisit
 		if ( typeof next !== 'string' || ! next || VISIT_TEST?.visit ) return;
 		visit = next;
 		board.setVisit( visit );
+		miniScores.changed();
 		if ( ! STATS_TEST?.visit ) stats.setVisit( visit );
 		if ( ! LIVE_TEST?.visit ) live?.setVisit( visit );
 

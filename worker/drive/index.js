@@ -6,6 +6,7 @@ import { leaderboard, postScore } from './scores.js';
 import { arenaBoard, postArena } from './arenas.js';
 import { deedsBoard, postDeeds } from './deeds.js';
 import { loadingBoard, postLoadingBest } from './loading-bests.js';
+import { miniBoard, postMini } from './mini-boards.js';
 import { postProgress, progressPlaces, setTitle } from './progress.js';
 import { addressOf, adsense, clock, googleClientId, setting } from './settings.js';
 import { makeVisit, readVisit } from './visits.js';
@@ -229,6 +230,8 @@ const ROUTES = [
 	{ method: 'GET', path: '/api/deeds', handler: deedsBoard },
 	{ method: 'POST', path: '/api/loading-best', handler: postLoadingBest },
 	{ method: 'GET', path: '/api/loading-best', handler: loadingBoard },
+	{ method: 'POST', path: '/api/mini-board', handler: postMini },
+	{ method: 'GET', path: '/api/mini-board', handler: miniBoard },
 	{ method: 'POST', path: '/api/session', handler: signIn },
 	{ method: 'DELETE', path: '/api/session', handler: signOut },
 	{ method: 'GET', path: '/api/me', handler: getMe },

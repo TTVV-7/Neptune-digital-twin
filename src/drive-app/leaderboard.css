@@ -477,3 +477,15 @@ dialog#leaderboard .note {
 	}
 
 }
+
+/* The mini games' row: all of them in view, on a phone too, as a game's card opens the board on any. */
+dialog#leaderboard .worlds.minis {
+	flex-wrap: wrap;
+	margin: 12px 0 10px;
+	padding: 0;
+	overflow: visible;
+}
+
+dialog#leaderboard .worlds.minis[hidden] {
+	display: none;
+}
