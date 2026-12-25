@@ -1,3 +1,4 @@
+import { FARMS } from './farm-plan.js';
 import { hasFront, raiseFront } from './fronts.js';
 import { LONDON, LONDON_DORMERS } from './fronts-london.js';
 import { AMERICA, AMERICA_DORMERS } from './fronts-america.js';
@@ -90,6 +91,7 @@ const KIND_COLOURS = {
 };
 // Fields' own colours, one to a field (a block some 150 m across, set a little askew).
 const CROPS = [ 0xbfb56c, 0xa7bd69, 0xd4c588, 0x8eac5f, 0xc9a964 ].map( hex => new Color( hex ) );
+const FARM_GROUND = FARMS.map( farm => farm && new Color( farm.ground ) );
 // Plain land away from the big buildings: grass, a little off the parks' green.
 const YARD = new Color( 0x86ab6c );
 const FLOOR = 3.2;
@@ -651,6 +653,8 @@ function buildGround( ground, city = null, look = null, close = null ) {
 			tint = CROPS[ Math.floor( pick * CROPS.length ) ];
 
 		}
+		// (A farm is its crop's own colour, from as far as it can be seen: farm-plan.js.)
+		if ( ground.farm?.[ i ] ) tint = FARM_GROUND[ ground.farm[ i ] ];
 		colour[ i * 3 ] = tint.r; colour[ i * 3 + 1 ] = tint.g; colour[ i * 3 + 2 ] = tint.b;
 
 	}
