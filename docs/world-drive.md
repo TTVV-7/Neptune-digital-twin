@@ -8470,6 +8470,10 @@ Ceres's from theirs, so their first periods show them rising from none, which th
 after, shows no false rise; the page says which have no ▲ or ▼, and why. The facts from the Worker's
 own tables are always compared. On it:
 
+- **New and returning**: each visit by how long since its browser last played (first time, the same
+  day, the next, within a week, longer), from 24 December 2026. The browser keeps only that day
+  (localStorage `world-drive.last-played`); only the bucket is counted (metric `seen`). Players from
+  before it began show as first time once.
 - **What to work on**, at the bottom of the page: advice read from the period's numbers, the most pressing first, each
   marked **Fix**, **Look at** or **Going well**, with what was seen and something to try. Plain rules
   with thresholds (shown once the period has about 20 visits): the funnel's biggest drop, slow loads

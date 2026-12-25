@@ -398,6 +398,7 @@
 	//   straight), and each other place gone to there.
 	const setOffs = count => count( 'dropin' ) + count( 'city', 'open' ) + count( 'visit_kind', 'city' ) + count( 'city', 'again' );
 	const DEVICES = [ [ 'phone', 'Phone' ], [ 'tablet', 'Tablet' ], [ 'computer', 'Computer' ] ];
+	const SEEN = [ [ 'new', 'First time' ], [ 'same_day', 'Back the same day' ], [ 'next_day', 'Back the next day' ], [ 'within_week', 'Back after 2 to 7 days' ], [ 'longer', 'Back after over a week' ] ];
 	// The worlds (src/drive-app/worlds.js, which this page, importing nothing, keeps its own copy of):
 	// each one's name as a label, in a sentence ("the Moon", but "Mars"), its radius (m, as
 	// src/drive-app/dropin-cells.js has it: how big a cell is on its map) and the picture its map is
@@ -723,6 +724,7 @@
 		more.innerHTML = `
 			<div class="grid">
 				<div class="card wide" id="funnel"><h2>How far visits get</h2>${ bars( new Map( funnelRows.map( ( [ name, n ] ) => [ name, n ] ) ), num, 8, false, new Map( funnelRows.map( ( [ name, , note ] ) => [ name, note ] ) ) ) }<p class="note">Each step's share of the visits, then of the step before. Each is counted once a visit, as it's reached, and the minutes are the visit's driving, not paused. City Drive counts as well as the rest of the game: opening it is a drop-in, and one opened straight, with no globe, counts as past the first two steps. A party's Join can drop in without a pin, so a step can be more than the one before. On 2026-12-22 City Drive counted a visit again at each place it drove at, so that day's driving steps are a little high.</p></div>
+				<div class="card" id="returning"><h2>New and returning</h2>${ bars( named( 'seen', SEEN ), num, 5, false, shares( named( 'seen', SEEN ) ) ) }<p class="note">Visits by how long since that browser last played. Counted from 24 December 2026 (Vancouver), so on the first days players from before show as first time. A browser that's cleared, or private, counts as first time.</p></div>
 				<div class="card"><h2>Devices</h2>${ bars( named( 'device', DEVICES ), num, 3, false, shares( named( 'device', DEVICES ) ) ) }<p class="note">A fine pointer (a mouse, a trackpad) is a computer; a touch screen is a tablet when its shorter side is 600 px or more, else a phone.</p></div>
 				<div class="card" id="worlds"><h2>The worlds</h2>${ facts( [
 					[ 'Play in City Drive (the free Earth)', hours( inCity ), percent( inCity, worldPlay ) ],
