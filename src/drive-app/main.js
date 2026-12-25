@@ -2497,7 +2497,8 @@ export async function start( { key, left = null, visit: token = null, earthVisit
 	} );
 	// The live night sky on the Earth, for everyone (satellites.js: the satellites and space stations
 	// really going over, lit by the sun up there in a dark sky; aurora.js: NOAA's forecast of the aurora,
-	// drawn in its real layer), and the pause menu's switch for both (kept in this browser).
+	// drawn in its real layer), and the pause menu's switch for the sky (kept in this browser). The
+	// satellites have their own switch: on the globe's corner and in the pause menu.
 	const skyBox = $( 'pause' ).querySelector( '.sky-toggle' );
 	let skyWanted = ( () => {
 
@@ -2531,6 +2532,54 @@ export async function start( { key, left = null, visit: token = null, earthVisit
 		} );
 
 	}
+
+	// The satellites' own switch. Never set: as the night sky's switch was left, which turned them off too.
+	const satButton = $( 'globe-ui' ).querySelector( '.satellites-switch' );
+	const satBox = $( 'pause' ).querySelector( '.satellites-toggle' );
+	const satRow = $( 'globe-ui' ).querySelector( '.live-legend .sat-row' );
+	let satellitesWanted = ( () => {
+
+		try {
+
+			const kept = localStorage.getItem( 'world-drive.satellites' );
+			return kept ? kept !== 'off' : skyWanted;
+
+		} catch {
+
+			return true;
+
+		}
+
+	} )();
+	function showSatelliteSwitch() {
+
+		satButton.setAttribute( 'aria-checked', String( satellitesWanted ) );
+		satButton.title = satellitesWanted ? 'Hide satellites' : 'Show satellites';
+		satBox.checked = satellitesWanted;
+		satRow.hidden = ! satellitesWanted;
+
+	}
+
+	function setSatellites( wanted ) {
+
+		satellitesWanted = wanted;
+		try {
+
+			localStorage.setItem( 'world-drive.satellites', wanted ? 'on' : 'off' );
+
+		} catch {
+
+			// (Kept for this visit only.)
+
+		}
+
+		showSatelliteSwitch();
+
+	}
+
+	showSatelliteSwitch();
+	satButton.addEventListener( 'click', () => setSatellites( ! satellitesWanted ) );
+	satBox.addEventListener( 'change', () => setSatellites( satBox.checked ) );
 
 	const satellites = createSatellites( { scene, earth, camera, chip: $( 'drive-ui' ).querySelector( '.sky-chip' ), labels: $( 'globe-ui' ).querySelector( '.event-marks' ) } );
 	// Every other working satellite, on the globe only (satellite-swarm.js: ~17,000 faint lights).
@@ -5530,13 +5579,14 @@ export async function start( { key, left = null, visit: token = null, earthVisit
 		{
 
 			const earthHere = ! offEarth() && skyWanted && daylight.on;
+			const satellitesHere = ! offEarth() && satellitesWanted && daylight.on;
 			const space = MathUtils.smoothstep( altitude, ...SKY_BELOW );
-			const dark = earthHere ? darkness( daylight.sun.day, space ) : 0;
+			const dark = satellitesHere ? darkness( daylight.sun.day, space ) : 0;
 			// The glow's night (screen-fx.js): the Earth's, or night on a world with no air to light its sky.
 			screenFx.dark = offEarth() ? 0.6 : daylight.on ? 1 - daylight.sun.day : 0;
 			const counting = !! onEarth && state.mode === 'driving';
-			satelliteSwarm.update( dt, { on: earthHere && state.mode === 'globe' } );
-			satellites.update( dt, { on: earthHere, dark, counting, globe: state.mode === 'globe', crowd: satelliteSwarm.drawn > 0 } );
+			satelliteSwarm.update( dt, { on: satellitesHere && state.mode === 'globe' } );
+			satellites.update( dt, { on: satellitesHere, dark, counting, globe: state.mode === 'globe', crowd: satelliteSwarm.drawn > 0 } );
 			orbiters.update( dt, { world, body: body(), globe: state.mode === 'globe' && offEarth() && skyWanted } );
 			aurora.update( dt, { on: earthHere, dark: earthHere ? darkness( daylight.sun.day, 0 ) : 0, space: earthHere ? space : 0, place: { lat: carto.lat * MathUtils.RAD2DEG, lon: carto.lon * MathUtils.RAD2DEG, height: carto.height }, counting } );
 			meteors.update( dt, { on: earthHere && state.mode !== 'globe', dark: earthHere ? darkness( daylight.sun.day, 0 ) : 0, space: earthHere ? space : 0, place: { lat: carto.lat * MathUtils.RAD2DEG, lon: carto.lon * MathUtils.RAD2DEG }, counting } );
