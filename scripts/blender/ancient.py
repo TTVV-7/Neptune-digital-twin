@@ -1,4 +1,4 @@
-"""Teotihuacan, Tikal and Amritsar's Golden Temple for City Drive.
+"""Teotihuacan and Tikal for City Drive.
   python ancient.py OUT id    ( one a run; x east, z south, metres from each one's own middle; heading 90 in
 icon-places.js ) Shapes from OpenStreetMap; photos looked at only."""
 import math
@@ -121,100 +121,7 @@ def tikal(k):
             f.quad(dark, (u - 1, high, v0 + 4.9), (u + 1, high, v0 + 4.9), (u + 1, high + 1.8, v0 + 5.2), (u - 1, high + 1.8, v0 + 5.2))
 
 
-def golden(k):
-    """(Built, then lifted half a metre clear of the ground.)"""
-    water = mat("an_water", 0x2f6b73, 0.12, 0.3)
-    marble = mat("an_marble", 0xf0ede6, 0.6)
-    white = mat("an_white", 0xf5f3ee, 0.85)
-    gold = mat("an_gold", 0xe0ab33, 0.28, 0.85)
-    dark = mat("an_arch", 0x4a4440, 0.8)
-    f = Block(k, 3, 0, 32)
-    half = 76
-
-    def dome(x, y, z, r, m=gold):
-        k.turned(m, [(r * 0.75, 0), (r * 1.05, r * 0.45), (r * 0.9, r * 0.95), (r * 0.45, r * 1.25), (r * 0.12, r * 1.4), (r * 0.18, r * 1.55), (0.04, r * 2.0)], 12, at=(x, y, z), angle=45)
-
-    def arches(u0, u1, v, y, step, w, h):
-        n = int((u1 - u0) / step)
-        for i in range(n):
-            u = u0 + (u1 - u0) * (i + 0.5) / n
-            f.quad(dark, (u - w, y, v), (u + w, y, v), (u + w, y + h * 0.7, v), (u, y + h, v), (u - w, y + h * 0.7, v))
-
-    f.quad(water, (-half, 0.25, -half), (half, 0.25, -half), (half, 0.25, half), (-half, 0.25, half))
-    # the marble walk round the water, and the white galleries round that
-    for u0, u1, v0, v1 in ((-half - 13, half + 13, -half - 13, -half), (-half - 13, half + 13, half, half + 13), (-half - 13, -half, -half, half), (half, half + 13, -half, half)):
-        f.walls(marble, u0, u1, v0, v1, -0.4, 0.55)
-        f.quad(marble, (u0, 0.55, v0), (u1, 0.55, v0), (u1, 0.55, v1), (u0, 0.55, v1))
-    outer, inner = half + 24, half + 13
-    for side in range(4):
-        def r(u, v, side=side):
-            for _ in range(side):
-                u, v = -v, u
-            return u, v
-        a, b = r(-outer, -outer), r(outer, -inner)
-        u0, u1, v0, v1 = min(a[0], b[0]), max(a[0], b[0]), min(a[1], b[1]), max(a[1], b[1])
-        f.walls(white, u0, u1, v0, v1, -0.4, 8.5)
-        f.quad(marble, (u0, 8.5, v0), (u1, 8.5, v0), (u1, 8.5, v1), (u0, 8.5, v1))
-        for y in (1.0, 5.0):
-            n = 34
-            for i in range(n):
-                t = -inner + 2 * inner * (i + 0.5) / n
-                pts = [(t - 1.5, y), (t + 1.5, y), (t + 1.5, y + 1.8), (t, y + 2.8), (t - 1.5, y + 1.8)]
-                f.quad(dark, *[(r(p, -inner + 0.08)[0], q, r(p, -inner + 0.08)[1]) for p, q in pts])
-        for t in (-outer + 6, 0):
-            p = f.at(*[r(t, -(outer + inner) / 2)[0], 0, r(t, -(outer + inner) / 2)[1]])
-            k.turned(white, [(6, 8.5), (6, 13 if t == 0 else 11.5), (0.1, 13 if t == 0 else 11.5)], 8, at=(p[0], 0, p[2]), angle=20)
-            dome(p[0], 13 if t == 0 else 11.5, p[2], 4.2 if t == 0 else 3.4, white if t else gold)
-    # the causeway from the north-west, with its lamp posts, and the island
-    g = Block(k, 3, 0, 32)
-    g.walls(marble, -half, -12, -4, 4, 0.0, 0.75)
-    g.quad(marble, (-half, 0.75, -4), (-12, 0.75, -4), (-12, 0.75, 4), (-half, 0.75, 4))
-    for u in range(-half + 2, -12, 6):
-        for v in (-3.7, 3.7):
-            k.pipe(gold, [g.at(u, 0.7, v), g.at(u, 3.2, v)], 0.14, 5)
-            k.ball(gold, 0.4, g.at(u, 3.4, v), segs=8, rings=5)
-    g.walls(marble, -14, 14, -14, 14, 0.0, 0.9)
-    g.quad(marble, (-14, 0.9, -14), (14, 0.9, -14), (14, 0.9, 14), (-14, 0.9, 14))
-    # the temple: marble below, gold above, a ribbed golden dome
-    g.walls(marble, -9, 9, -9, 9, 0.9, 6)
-    g.walls(gold, -9.1, 9.1, -9.1, 9.1, 6, 11.5)
-    g.walls(gold, -9.5, 9.5, -9.5, 9.5, 11.3, 11.9)
-    g.quad(gold, (-9, 11.9, -9), (9, 11.9, -9), (9, 11.9, 9), (-9, 11.9, 9))
-    for v in (-9.06, 9.06):
-        arches(-8, 8, v, 1.4, 3.2, 0.9, 3.6)
-    for u in (-9.06, 9.06):
-        for i in range(5):
-            c = -8 + 3.2 * i + 1.6
-            g.quad(dark, (u, 1.4, c - 0.9), (u, 1.4, c + 0.9), (u, 3.9, c + 0.9), (u, 5, c), (u, 3.9, c - 0.9))
-    for u in range(-8, 9, 2):
-        for v in (-9, 9):
-            p = g.at(u, 11.9, v)
-            dome(p[0], p[1], p[2], 0.55)
-            q = g.at(v, 11.9, u)
-            dome(q[0], q[1], q[2], 0.55)
-    for u in (-7.4, 7.4):
-        for v in (-7.4, 7.4):
-            p = g.at(u, 11.9, v)
-            k.turned(gold, [(1.6, 0), (1.6, 2.6)], 8, at=p, angle=20)
-            dome(p[0], 14.5, p[2], 1.8)
-    g.walls(gold, -4.5, 4.5, -4.5, 4.5, 11.9, 15)
-    g.quad(gold, (-4.5, 15, -4.5), (4.5, 15, -4.5), (4.5, 15, 4.5), (-4.5, 15, 4.5))
-    p = g.at(0, 15, 0)
-    dome(p[0], p[1], p[2], 4.6)
-    # the Akal Takht across the way: five white storeys under a golden dome
-    t = Block(k, -103, -86, 32)
-    t.walls(white, -15, 15, -12, 12, -0.4, 17)
-    t.quad(marble, (-15, 17, -12), (15, 17, -12), (15, 17, 12), (-15, 17, 12))
-    for y in (1.0, 5.0, 9.0, 13.0):
-        t.windows(dark, marble, -15, 15, -12, 12, (y,), 3.6, 1.6, 2.4)
-        t.walls(marble, -15.3, 15.3, -12.3, 12.3, y + 3.2, y + 3.5)
-    t.walls(gold, -7, 7, -6, 6, 17, 22)
-    t.quad(gold, (-7, 22, -6), (7, 22, -6), (7, 22, 6), (-7, 22, 6))
-    p = t.at(0, 22, 0)
-    dome(p[0], p[1], p[2], 5.5)
-
-
-PLACES = {"teo-sun": (teo_sun, 20), "teo-moon": (teo_moon, 16), "teo-platform": (teo_platform, 4), "tikal-temples": (tikal, 14), "golden-temple": (golden, 8)}
+PLACES = {"teo-sun": (teo_sun, 20), "teo-moon": (teo_moon, 16), "teo-platform": (teo_platform, 4), "tikal-temples": (tikal, 14)}
 
 if __name__ == "__main__":
     out, name = sys.argv[1], sys.argv[2]
@@ -222,7 +129,4 @@ if __name__ == "__main__":
     k = Kit()
     build, reach = PLACES[name]
     build(k)
-    if name == "golden-temple":
-        for _, verts, _ in k.parts.values():
-            verts[:] = [(x, y + 0.6, z) for x, y, z in verts]
     export(os.path.join(out, name + ".glb"), [k.node(name, reach, ground=False)])
