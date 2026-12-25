@@ -713,7 +713,7 @@ export const ICON_PLACES = [
 	{ id: 'tsawwassen-ferries', lat: 49.0068, lon: - 123.1315, afloat: 0, far: 1500, reach: 9, heading: 90, size: [ 500, 300 ], clear: [ 0, 0, 0, 0 ] },
 	{ id: 'tsawwassen-queue', lat: 49.006801, lon: - 123.1315, reach: 9, heading: 90, size: [ 700, 700 ], clear: [ 0, 0, 0, 0 ], flat: [ - 20, - 480, 360, 0 ] },
 	// West Vancouver (scripts/blender/westvan.py): Point Atkinson's lighthouse, and Horseshoe Bay's ferries and marina.
-	{ id: 'point-atkinson', lat: 49.330385, lon: - 123.264589, summit: true, far: 900, reach: 24, heading: 90, size: [ 88, 82 ], clear: [ - 8, - 8, 24, 8 ], bare: [ - 38, - 12, 40, 66 ], flat: [ - 6, - 7, 7, 5 ] },
+	{ id: 'point-atkinson', lat: 49.330385, lon: - 123.264589, summit: true, far: 900, reach: 24, heading: 90, size: [ 124, 180 ], clear: [ - 8, - 8, 24, 8 ], bare: [ - 58, - 12, 40, 92 ], flat: [ - 6, - 7, 7, 5 ] },
 	{ id: 'horseshoe-bay', lat: 49.3760, lon: - 123.2730, afloat: 0, far: 900, reach: 9, heading: 90, size: [ 420, 340 ], clear: [ 0, 0, 0, 0 ] },
 	// The North Shore's port (scripts/blender/northshore.py): the sulphur pile, a ship loading beside it, and the shipyard's gantry.
 	{ id: 'vancouver-sulphur', lat: 49.3115, lon: - 123.1130, far: 1500, reach: 9, heading: 90, size: [ 420, 660 ], clear: [ - 215, 95, - 95, 325 ], works: [ [ - 215, 95, - 95, 325 ] ] },
