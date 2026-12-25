@@ -658,6 +658,9 @@ export const ICON_PLACES = [
 	{ id: 'fraser-cranes', lat: 49.182001, lon: - 122.915, far: 1100, reach: 20, heading: 90, size: [ 320, 650 ], clear: [ 0, 0, 0, 0 ], works: [ [ - 20, - 920, 310, - 280 ] ], stand: [ 120, - 200 ] },
 	{ id: 'fraser-ship', lat: 49.182002, lon: - 122.915, afloat: 0, far: 1100, reach: 40, heading: 90, size: [ 120, 240 ], clear: [ 0, 0, 0, 0 ] },
 	{ id: 'cove-boats', lat: 49.3277, lon: - 122.9468, afloat: 0, far: 600, reach: 8, heading: 90, size: [ 200, 130 ], clear: [ 0, 0, 0, 0 ] },
+	// Buildings like nowhere else (scripts/blender/unique.py).
+	{ id: 'chinatown-gate', lat: 49.280675, lon: - 123.10531, far: 500, reach: 3, heading: 205, size: [ 23, 6 ], clear: [ 0, 0, 0, 0 ], stand: [ 4, 30 ] },
+	{ id: 'richmond-oval', lat: 49.174859, lon: - 123.151722, far: 1200, reach: 20, heading: 90, size: [ 230, 150 ], clear: [ - 108, - 55, 116, 92 ], stand: [ 0, 120 ] },
 	// Steveston (scripts/blender/steveston.py): the Gulf of Georgia Cannery on its wharf, and the fishing fleet tied along the floats.
 	{ id: 'steveston-cannery', lat: 49.124617, lon: - 123.186789, reach: 40, far: 400, heading: 90, size: [ 75, 90 ], clear: [ - 40, - 57, 36, 33 ] },
 	{ id: 'steveston-boats', lat: 49.1234, lon: - 123.1855, afloat: 0, far: 600, reach: 9, heading: 90, size: [ 220, 160 ], clear: [ 0, 0, 0, 0 ] },
