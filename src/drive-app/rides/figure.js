@@ -284,9 +284,13 @@ export function walker( art, { suit, helmet, visor, cap, head = cap ? 'cap' : 'h
 
 		for ( const [ b, q ] of bones ) b.quaternion.copy( q );
 		const run = Math.min( 1, speed / 4 );
-		// The stride's half-length and the foot's lift, longer and higher running.
+		// The stride's half-length and the foot's lift, longer and higher running (and then kicked up
+		// behind as it comes through).
 		const stride = gait ? gait.half : Math.min( 0.55, 0.08 + speed * 0.13 );
-		const lift = speed > 0.1 ? 0.04 + 0.16 * run : 0;
+		const fast = MathUtils.clamp( ( speed - 1.7 ) / 4.8, 0, 1 );
+		const lift = speed > 0.1 ? 0.06 + 0.16 * run + 0.14 * fast : 0;
+		// The shoulders turning against the hips.
+		const twist = speed > 0.1 && ! air && ! slide ? Math.sin( phase ) * ( 0.05 + 0.1 * run ) * ( 1 - fly ) : 0;
 		const down = slide ? 0.45 * slide : 0;
 		// A bob at each step, and a lean into the run (back on a slide, forward on a climb).
 		const bob = speed > 0.1 && ! air ? Math.abs( Math.cos( phase ) ) * 0.03 * ( 0.5 + run ) : 0;
@@ -298,6 +302,8 @@ export function walker( art, { suit, helmet, visor, cap, head = cap ? 'cap' : 'h
 		turn( bone( 'spine' ), body, 1, 0, 0, - lean * 0.55 );
 		turn( bone( 'chest' ), body, 1, 0, 0, - lean * 0.45 );
 		turn( bone( 'neck' ), body, 1, 0, 0, lean * 0.6 );
+		turn( bone( 'chest' ), body, 0, 1, 0, twist );
+		turn( bone( 'neck' ), body, 0, 1, 0, - twist );
 		for ( const [ s, n, offset ] of [ [ - 1, 'L', 0 ], [ 1, 'R', Math.PI ] ] ) {
 
 			const p = phase + offset;
@@ -318,7 +324,11 @@ export function walker( art, { suit, helmet, visor, cap, head = cap ? 'cap' : 'h
 
 				const foot = footAt( p, gait.stance );
 				z = foot.z * stride;
-				y += foot.up * lift + bob;
+				// (Off the ground, the heel comes up early and behind, the knee then forward.)
+				const through = Math.acos( MathUtils.clamp( foot.z, - 1, 1 ) ) / Math.PI;
+				const up = foot.up ? Math.sin( Math.PI * through ** 0.7 ) : 0;
+				y += up * lift + bob;
+				z += up * fast * 0.14;
 
 			} else {
 
@@ -347,12 +357,18 @@ export function walker( art, { suit, helmet, visor, cap, head = cap ? 'cap' : 'h
 			target[ 2 ] = z;
 			reach( body, bone( `thigh_${ n }` ), bone( `shin_${ n }` ), bone( `foot_${ n }` ), target, [ s * 0.1, 0, - 1 ] );
 			aim( bone( `foot_${ n }` ), body, [ target[ 0 ], target[ 1 ] - 0.07, target[ 2 ] - 0.16 ] );
-			// Arms: swinging against the legs, bent more running; out for balance in the air and up
-			// to a ledge climbing; on a jetpack, hands forward on its straps.
-			const swing = Math.sin( p ) * ( 0.12 + 0.3 * run ) * ( 1 - air );
-			let hx = s * ( Math.abs( shoulder.x ) + 0.04 + air * 0.3 + wall * s * 0.1 );
-			let hy = shoulder.y - arm * ( 0.95 - 0.35 * run ) + air * 0.35;
-			let hz = - swing;
+			// Arms: swung from the shoulder against the legs, the elbow bent in front (hanging at a
+			// stand, near square running); out for balance in the air and up to a ledge climbing; on a
+			// jetpack, hands forward on its straps.
+			const moving = Math.min( 1, speed / 1.2 ) * ( 1 - air );
+			const step = gait && ! slide && ! air ? footAt( p, gait.stance ).z : - Math.sin( p );
+			const swing = step * ( 0.34 + 0.5 * run ) * moving;
+			const bend = 0.18 + moving * ( 0.3 + 1.15 * MathUtils.clamp( ( speed - 1.2 ) / 2.2, 0, 1 ) );
+			const elbow = - Math.cos( swing ) * upper;
+			let hx = s * ( Math.abs( shoulder.x ) + 0.05 + air * 0.3 + wall * s * 0.1 );
+			let hy = shoulder.y + elbow - Math.cos( swing + bend ) * fore + air * 0.4;
+			let hz = - Math.sin( swing ) * upper - Math.sin( swing + bend ) * fore;
+
 			if ( jet ) {
 
 				hx = s * ( Math.abs( shoulder.x ) - 0.02 );
