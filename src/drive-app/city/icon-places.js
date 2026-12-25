@@ -589,6 +589,8 @@ export const ICON_PLACES = [
 	{ id: 'nanaimo-bastion', lat: 49.167068, lon: - 123.935645, far: 800, reach: 9, heading: 90, size: [ 12, 12 ], clear: [ - 6, - 6, 6, 6 ], bare: [ - 14, - 14, 14, 14 ], stand: [ 24, 24, 0, 0 ] },
 	{ id: 'fisgard-light', lat: 48.430419, lon: - 123.447557, far: 900, reach: 12, heading: 90, size: [ 14, 16 ], clear: [ - 8, - 9, 8, 8 ], bare: [ - 14, - 14, 14, 14 ], stand: [ 30, 24, 0, 0 ] },
 	{ id: 'craigdarroch-castle', lat: 48.422618, lon: - 123.343733, far: 1100, reach: 30, heading: 90, size: [ 36, 32 ], clear: [ - 20, - 16, 18, 14 ], stand: [ - 10, - 60, 0, 0 ] },
+	{ id: 'borobudur', lat: - 7.607977, lon: 110.20385, far: 1500, reach: 40, heading: 90, size: [ 120, 120 ], clear: [ - 66, - 66, 66, 66 ], bare: [ - 90, - 90, 90, 90 ], flat: true, stand: [ - 100, 6, 0, 0 ] },
+	{ id: 'himeji-castle', lat: 34.839328, lon: 134.69402, far: 1800, reach: 40, heading: 90, size: [ 50, 40 ], clear: [ - 110, - 90, 100, 110 ], bare: [ - 34, - 30, 24, 20 ], stand: [ 10, 110, 0, 0 ] },
 	{ id: 'britannia-mill', lat: 49.622669, lon: - 123.203746, far: 1800, reach: 40, heading: 90, size: [ 110, 110 ], clear: [ - 52, - 52, 52, 52 ], stand: [ - 150, 110, 0, 0 ] },
 	{ id: 'kinsol-trestle', lat: 48.66872, lon: - 123.69404, far: 1500, reach: 20, heading: 90, size: [ 60, 180 ], clear: [ 0, 0, 0.1, 0.1 ], bare: [ [ - 30, - 90, 40, 90 ] ], stand: [ - 2, - 115, 0, 0 ] },
 	{ id: 'angkor-wat', lat: 13.412452, lon: 103.86694, far: 2400, reach: 40, heading: 90, size: [ 1400, 820 ], clear: [ [ - 135, - 100, 100, 100 ], [ - 600, - 130, - 530, 130 ], [ - 30, - 430, 30, - 390 ], [ - 30, 390, 30, 430 ], [ 460, - 40, 520, 40 ] ], bare: [ [ - 910, - 65, - 122, 65 ], [ - 122, - 135, 130, 135 ] ], flat: true, stand: [ - 230, 3, - 4, 0 ], open: 14 },
