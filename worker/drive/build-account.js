@@ -125,7 +125,7 @@ export async function exportAccount( context ) {
 	const players = 'SELECT id FROM players WHERE account_id = ?1';
 	const [
 		[ row ], login, sessions, layouts, logo, views, calls, apps, purchases, subscriptions, invoices, comp,
-		playerRows, bestScores, times, achievements, discoveries, deeds, landmarks, requests, bugReports,
+		playerRows, bestScores, times, achievements, discoveries, deeds, landmarks, streets, requests, bugReports,
 	] = await Promise.all( [
 		all( 'SELECT id, email, name, google_sub NOT LIKE \'none:%\' AS google, contact_email, stripe_customer, created_at, last_login_at FROM accounts WHERE id = ?', id ),
 		all( 'SELECT username, created_at, changed_at FROM logins WHERE account_id = ?', id ),
@@ -150,6 +150,7 @@ export async function exportAccount( context ) {
 		all( `SELECT player_id, place, created_at FROM discoveries WHERE player_id IN ( ${ players } ) ORDER BY created_at`, id ),
 		all( `SELECT player_id, kind, period, place, n, updated_at FROM city_deeds WHERE player_id IN ( ${ players } ) ORDER BY updated_at`, id ),
 		all( `SELECT player_id, name, place, created_at FROM city_landmarks WHERE player_id IN ( ${ players } ) ORDER BY created_at`, id ),
+		all( `SELECT player_id, block, cells FROM city_streets WHERE player_id IN ( ${ players } )`, id ),
 		all( 'SELECT name, text, created_at, done_at FROM feature_requests WHERE account_id = ? ORDER BY created_at', id ),
 		all( 'SELECT page, note, state, created_at FROM bug_reports WHERE account_id = ? ORDER BY created_at', id ),
 	] );
@@ -213,6 +214,8 @@ export async function exportAccount( context ) {
 			cityDrive: {
 				counts: deeds.map( d => ( { player: d.player_id, kind: d.kind, period: d.period, place: d.place, count: d.n, updatedAt: d.updated_at } ) ),
 				landmarks: landmarks.map( l => ( { player: l.player_id, name: l.name, place: l.place, foundAt: l.created_at } ) ),
+				// (Squares of about 2.8 km on the Earth's grid, and which spots of each: uncover-rules.js.)
+				streetsDriven: streets.map( s => ( { player: s.player_id, block: s.block, cells: s.cells } ) ),
 			},
 			featureRequests: requests.map( r => ( { name: r.name, text: r.text, createdAt: r.created_at, doneAt: r.done_at } ) ),
 			// The editor's Report bug button (bug-report.js): without their screenshots.

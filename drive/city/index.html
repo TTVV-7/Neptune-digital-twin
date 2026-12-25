@@ -581,6 +581,7 @@
 				<button type="button" data-kind="runs" aria-pressed="true">Best runs</button>
 				<button type="button" data-kind="tasks" aria-pressed="false">Tasks</button>
 				<button type="button" data-kind="landmarks" aria-pressed="false">Landmarks</button>
+				<button type="button" data-kind="streets" aria-pressed="false">Streets</button>
 				<button type="button" data-kind="games" aria-pressed="false">Loading games</button>
 			</div>
 			<div class="tabs" role="tablist" aria-label="Which board">
@@ -596,6 +597,7 @@
 				<button type="button" data-world="mars" aria-pressed="false">Mars</button>
 			</div>
 			<div class="worlds games" role="group" aria-label="Which game" hidden></div>
+			<div class="worlds streets" role="group" aria-label="Whose streets" hidden></div>
 			<label class="here" hidden><input type="checkbox" /> <span>Only <span class="here-name"></span></span></label>
 			<p class="status" role="status"></p>
 			<ol class="rows"></ol>
@@ -629,6 +631,7 @@
 				<p class="km"></p>
 				<p class="world"></p>
 			</header>
+			<button type="button" class="board" hidden></button>
 			<ul class="areas"></ul>
 			<button type="button" class="close">Keep driving <kbd>U</kbd></button>
 		</div>

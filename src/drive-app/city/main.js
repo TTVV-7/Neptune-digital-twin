@@ -8,7 +8,7 @@ import { createDriveHud } from '../../drive-hud.js';
 import { CITY_FEEL } from '../../drive-feel.js';
 import { createSteerStick } from './steer-stick.js';
 import { drivesOn } from './driving-side.js';
-import { createAfloat } from './afloat.js';
+import { createAfloat, inPond } from './afloat.js';
 import { createSubmarine } from './submarine.js';
 import { DIVES } from './sub-rules.js';
 import { backOnStreet, streetLines, streetWay } from './road-help.js';
@@ -2403,6 +2403,26 @@ function resize( ratio ) {
 // afloat.js): its own model is hidden and a cruiser from the harbour's boats rides in its place, with
 // a wake by its speed.
 const float = Object.assign( createAfloat(), { boat: null, bob: 0 } );
+// The water the ride's over: { kind: 'lake' (a lake or pond up where its ground is) or 'sea', level (m), ground: that
+// square's, in the city's own metres }.
+const shifted = new WeakMap();
+function waterAt( east, north ) {
+
+	const out = outskirts?.under( east, north ), own = out ? out.tile.ground : city.data.ground;
+	const at = out ?? { east, north };
+	const pond = !! own?.kinds && inPond( own, at.east, at.north ) && ! ( out ? outskirts.roadsNear( east, north, - 1 ) : city.roadsNear?.( east, north, - 1 ) );
+	let ground = own;
+	if ( out && own ) {
+
+		if ( ! shifted.has( own ) ) shifted.set( own, { ...own, west: own.west + out.tile.dx, north: own.north + out.tile.dy } );
+		ground = shifted.get( own );
+
+	}
+
+	const land = ( out ? outskirts.heightAt( east, north ) : null ) ?? city.heightAt( east, north );
+	return { kind: pond ? 'lake' : 'sea', level: pond ? land : 0, land, ground };
+
+}
 function afloat( dt ) {
 
 	const entry = state.entry;
@@ -2411,8 +2431,8 @@ function afloat( dt ) {
 	const boat = float.boat;
 	if ( ! boat ) return;
 	// (Flooded, as high as the flood is: deep enough, and not up on a bridge over it.)
-	const land = city.heightAt( driver.east, driver.north ), flooded = flooding.depth > ( float.on ? 0.65 : 0.85 ) && driver.y < land + flooding.depth + 0.6;
-	if ( float.update( dt, { grounded: driver.grounded, y: driver.y, ground: land, flooded, under: !! below.state.zone } ) ) hud.flash?.( float.on ? 'Boat mode' : 'Back on land' );
+	const { kind, land } = waterAt( driver.east, driver.north ), flooded = flooding.depth > ( float.on ? 0.65 : 0.85 ) && driver.y < land + flooding.depth + 0.6;
+	if ( float.update( dt, { grounded: driver.grounded, y: driver.y, ground: land, flooded, under: !! below.state.zone, pond: kind === 'lake' } ) ) hud.flash?.( float.on ? 'Boat mode' : 'Back on land' );
 
 	if ( boat.mesh.parent !== entry.pivot ) {
 
@@ -2439,8 +2459,8 @@ function afloat( dt ) {
 
 }
 
-// Under the sea in it (submarine.js): P, or the Dive button, in the cities whose waters are ready for it.
-const submarine = createSubmarine( { scene, camera, driver, hud, sky, float, city: () => city, loader: models.loader, ready: them => arrivals.ready( them, breath ), small: touch, onDive: () => stats.once( 'city', 'dive' ) } );
+// Under the water in it (submarine.js): P, or the Dive button, wherever it's deep enough.
+const submarine = createSubmarine( { scene, camera, driver, hud, sky, float, city: () => city, here: () => waterAt( driver.east, driver.north ), loader: models.loader, ready: them => arrivals.ready( them, breath ), small: touch, onDive: () => stats.once( 'city', 'dive' ) } );
 game.dive = () => submarine.toggle();
 
 let placed = false, still = 0;
@@ -2483,11 +2503,11 @@ function showNear() {
 }
 // Your level, coins, name and account, City Drive's leaderboard, the way back to the globe and the
 // goals (you.js): the main game's own, and none of them in the way of driving.
-const you = createYou( { scene, camera, driver, hud, chase, game, ride: () => state, city: () => city, vehicles: () => everyRide, whereIs, streets: () => chart.of === city ? chart.points : null, stats, resume: () => resume(), quiet: () => sights.busy || trips.on, workshop: () => workshop } );
+const you = createYou( { scene, camera, driver, hud, chase, game, ride: () => state, city: () => city, vehicles: () => everyRide, whereIs, streets: () => chart.of === city ? chart.points : null, stats, resume: () => resume(), quiet: () => sights.busy || trips.on, workshop: () => workshop, areaNow: () => uncover.area } );
 you.onRides( refreshRides );
 // Uncover the Earth (uncover.js): the streets you've driven stay lit, on the road, on the small map and
 // in the city from above (U).
-const uncover = createUncover( { renderer, scene, camera, driver, hud, game, small: touch, city: () => city, outskirts: () => outskirts, whereIs, afloat: () => float.on, resume: () => resume(), stats } );
+const uncover = createUncover( { renderer, scene, camera, driver, hud, game, small: touch, city: () => city, outskirts: () => outskirts, whereIs, afloat: () => float.on, resume: () => resume(), stats, boards: you.streetBoards } );
 // The real pipes under the street, where a city's published them (pipes.js): J, or the Below chip.
 const pipes = createPipes( { renderer, scene, camera, driver, game, hud, small: touch, city: () => city, whereIs, spotOf, busy: () => uncover.on || sights.on || !! below.state.eye?.roofed, stats } );
 // The insides of the buildings the ram goes into (insides.js).

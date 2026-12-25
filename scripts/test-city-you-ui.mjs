@@ -186,6 +186,21 @@ test( 'the score goes up on the board for all worlds and City Drive\'s under a n
 	await desk.waitForSelector( '#leaderboard .rows li:has-text( "1 landmark found" ), #leaderboard .rows li:has-text( "Science World" )', { timeout: 30000 } );
 	await shot( desk, 'you-board-landmarks' );
 	await desk.click( '#leaderboard .here input' );
+	// Streets driven, as uncover.js tells them: the world's board, and their area's.
+	await desk.evaluate( () => {
+
+		const { driven, open } = window.cityDrive.you.streetBoards, area = { id: 'gas', name: 'Gastown', label: 'Gastown, Vancouver', town: { id: 'van', name: 'Vancouver' } };
+		driven.drove( area, Array.from( { length: 80 }, ( _, i ) => ( { block: '5441.1450', cell: i * 4, length: 15 } ) ) );
+		driven.changed();
+		open( area );
+
+	} );
+	await desk.waitForSelector( '#leaderboard .rows li:has-text( "City Tester" ):has-text( "1.2 km" ):has-text( "Gastown" )', { timeout: 40000 } );
+	assert.equal( await desk.textContent( '#leaderboard .streets [aria-pressed="true"]' ), 'Gastown' );
+	await shot( desk, 'you-board-streets' );
+	await desk.click( '#leaderboard .streets button:text-is( "Whole world" )' );
+	await desk.waitForSelector( '#leaderboard .rows li:has-text( "City Tester" )' );
+	assert.equal( await desk.isVisible( '#leaderboard .here' ), false );
 	await desk.click( '#leaderboard [data-kind="runs"]' );
 	await desk.click( '#leaderboard [data-world=""]' );
 	await desk.click( '#leaderboard .close' );
@@ -284,7 +299,7 @@ test( 'on a phone nothing lies over anything else, upright or on its side', asyn
 	for ( const width of [ 390, 340 ] ) {
 
 		await phone.setViewportSize( { width, height: 664 } );
-		assert.ok( await phone.evaluate( () => { const row = document.querySelector( '#leaderboard .kinds' ); return row.scrollWidth <= row.clientWidth; } ), `the four kinds fit at ${ width }` );
+		assert.ok( await phone.evaluate( () => { const row = document.querySelector( '#leaderboard .kinds' ); return row.scrollWidth <= row.clientWidth; } ), `the five kinds fit at ${ width }` );
 
 	}
 
