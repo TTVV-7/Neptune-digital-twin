@@ -223,6 +223,7 @@
 		z-index: 40;
 		width: auto;
 		max-height: 42vh;
+		padding-bottom: 80px; /* the eye and Controls buttons are over its foot */
 	}
 
 	body.ground-open #utilities {

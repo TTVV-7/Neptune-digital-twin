@@ -228,7 +228,7 @@ export function setUpGroundLayers( { tiles, scene, camera, canvas, controls, onU
 		} else rows.push( [ 'Soil', soil?.none ?? saying( states[ 0 ], 'not surveyed here' ) ] );
 		if ( well ) {
 
-			rows.push( [ 'Nearest drilled well', make( 'span', {}, /^https:/.test( well.url ?? '' ) ? make( 'a', { href: well.url, target: '_blank', rel: 'noopener', textContent: `No. ${ well.id }` } ) : `No. ${ well.id }`, `, ${ away( well.away ) } away` ) ] );
+			rows.push( [ 'Drilled well', make( 'span', {}, /^https:/.test( well.url ?? '' ) ? make( 'a', { href: well.url, target: '_blank', rel: 'noopener', textContent: `No. ${ well.id }` } ) : `No. ${ well.id }`, `, ${ away( well.away ) } away` ) ] );
 			if ( well.rock ) rows.push( [ 'Bedrock there', `${ long( well.rock ) } down` ] );
 
 		} else rows.push( [ 'Drilled wells', saying( states[ 1 ], `none logged within ${ away( WELL_MOST ) }` ) ] );
