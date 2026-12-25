@@ -633,6 +633,9 @@ export const ICON_PLACES = [
 	{ id: 'deltaport-stacks', lat: 49.021501, lon: - 123.1590, reach: 9, far: 2500, heading: 90, size: [ 1400, 1100 ], clear: [ 0, 0, 0, 0 ], flat: [ - 900, - 300, 780, 860 ], level: 4 },
 	{ id: 'deltaport-coal', lat: 49.021502, lon: - 123.1590, reach: 9, far: 2500, heading: 90, size: [ 900, 700 ], clear: [ 0, 0, 0, 0 ], flat: [ - 900, - 300, 780, 860 ], level: 4 },
 	{ id: 'deltaport-ships', lat: 49.021503, lon: - 123.1590, afloat: 0, reach: 9, far: 2500, heading: 90, size: [ 2000, 2200 ], clear: [ 0, 0, 0, 0 ] },
+	// Tsawwassen (scripts/blender/bcferries.py): the big car ferries at their berths, and the queue waiting in the lanes.
+	{ id: 'tsawwassen-ferries', lat: 49.0068, lon: - 123.1315, afloat: 0, far: 1500, reach: 9, heading: 90, size: [ 500, 300 ], clear: [ 0, 0, 0, 0 ] },
+	{ id: 'tsawwassen-queue', lat: 49.006801, lon: - 123.1315, reach: 9, heading: 90, size: [ 700, 700 ], clear: [ 0, 0, 0, 0 ], flat: [ - 20, - 480, 360, 0 ] },
 	// Steveston (scripts/blender/steveston.py): the Gulf of Georgia Cannery on its wharf, and the fishing fleet tied along the floats.
 	{ id: 'steveston-cannery', lat: 49.124617, lon: - 123.186789, reach: 40, far: 400, heading: 90, size: [ 75, 90 ], clear: [ - 40, - 57, 36, 33 ] },
 	{ id: 'steveston-boats', lat: 49.1234, lon: - 123.1855, afloat: 0, far: 600, reach: 9, heading: 90, size: [ 220, 160 ], clear: [ 0, 0, 0, 0 ] },
