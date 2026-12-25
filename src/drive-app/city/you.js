@@ -1,7 +1,7 @@
 import { Color, CylinderGeometry, DoubleSide, Group, Mesh, MeshBasicMaterial, RingGeometry, Vector3 } from 'three';
 import './you.css';
 import { ACHIEVEMENTS } from '../achievement-rules.js';
-import { getBoard, getConfig, postVisit, robotCheck } from '../api.js';
+import { getBoard, getConfig, getDeedsBoard, postVisit, robotCheck } from '../api.js';
 import { boardPlace, boardTricks } from '../city-board.js';
 import { deedWords } from '../city-deeds.js';
 import { balance, onCoinsChange, refreshCoins } from '../coins.js';
@@ -14,6 +14,8 @@ import { storage } from '../places.js';
 import { onProChange } from '../pro.js';
 import { createProgress, onLevelChange } from '../progress.js';
 import { createDeeds } from './deeds.js';
+import { createDriven } from './driven.js';
+import { kmText } from './uncover-rules.js';
 import { createLoadingBests } from './loading-bests.js';
 import { createGoals, KINDS, progressText } from './goals.js';
 import { createTopBoard } from './top-board.js';
@@ -23,7 +25,7 @@ import { createTargets, nearest, wantedBy } from './targets.js';
 // the main game's (its own files, kept under the same names, so what's earned here counts there and
 // the other way about), the leaderboard, the way back to the globe at the spot you're at, and
 // a goal to go for while you drive (goals.js). The scores posted from here go on the board for
-// all worlds and City Drive's own (city-board.js), and the goals done and landmarks reached on theirs (deeds.js). None of it may get in the way of driving: with no Worker, or a visit the
+// all worlds and City Drive's own (city-board.js), the goals done and landmarks reached on theirs (deeds.js), and the streets driven on theirs (driven.js). None of it may get in the way of driving: with no Worker, or a visit the
 // robot check wouldn't have, what's earned is kept in this browser and shown all the same.
 
 const GOALS_KEY = 'world-drive.city-goals', GOALS_ON_KEY = 'world-drive.city-goals-on';
@@ -47,9 +49,10 @@ const BLUE = 0x3ec1ff;
  * @param stats the play stats (../stats.js)
  * @param resume () => void, on with the drive
  * @param workshop () => the Workshop (workshop.js), or null
+ * @param areaNow () => the area being driven (uncover.js's), or null
  * @param quiet () => whether the goals wait: there's a sight being gone to (sights.js)
  */
-export function createYou( { scene, camera, driver, hud, chase, game, ride, city, vehicles, whereIs, streets, stats, resume, quiet = () => false, workshop = () => null } ) {
+export function createYou( { scene, camera, driver, hud, chase, game, ride, city, vehicles, whereIs, streets, stats, resume, quiet = () => false, workshop = () => null, areaNow = () => null } ) {
 
 	const $ = id => document.getElementById( id );
 	const pill = $( 'you' ), line = $( 'goal' ), gained = $( 'gained' ), sheet = $( 'you-sheet' );
@@ -57,6 +60,7 @@ export function createYou( { scene, camera, driver, hud, chase, game, ride, city
 	let board = null, ranks = null, loading = null, progress = null, accounts = null, config = null;
 	let gainedTimer = 0;
 	const deeds = createDeeds( { player: () => board?.player ?? null, visit: () => visit, place: () => boardPlace( city()?.spec.name ), onPosted: deedsPosted } );
+	const driven = createDriven( { player: () => board?.player ?? null, visit: () => visit, onPosted: streetsPosted } );
 
 	// --- the level, coins and name -----------------------------------------------------------------
 
@@ -109,6 +113,33 @@ export function createYou( { scene, camera, driver, hud, chase, game, ride, city
 		board.counted();
 
 	}
+
+	// Streets gone up: the same, in the area they're in, else in the world this week. (Not each time: a rank
+	// has to have got better.)
+	const streetRanks = new Map();
+	function streetsPosted( answer, { area } ) {
+
+		const better = ( key, rank ) => { const was = streetRanks.get( key ) ?? Infinity; if ( rank !== null ) streetRanks.set( key, rank ); return rank !== null && rank < was; };
+		const here = answer.area && better( area[ 0 ], answer.area.rank ), world = better( '', answer.week.rank );
+		if ( here ) say( `#${ answer.area.rank } for streets driven in ${ area[ 1 ].split( ',' )[ 0 ] }: ${ kmText( answer.area.n ) }`, 5000 );
+		else if ( world ) say( `#${ answer.week.rank } in the world this week: ${ kmText( answer.week.n ) } of streets`, 5000 );
+		board.counted();
+
+	}
+
+	// The streets' boards, for uncover.js.
+	const streetBoards = {
+		driven,
+		get on() { return !! config && !! board; },
+		// Your place on an area's, all time: { rank, total }, or null.
+		async standing( { id } ) {
+
+			const answer = board?.player ? await getDeedsBoard( { kind: 'streets', period: 'all', area: id, id: board.player.id } ) : null;
+			return answer?.ok && answer.body.me ? { rank: answer.body.me.rank, total: answer.body.total } : null;
+
+		},
+		open: ( { id, name } ) => openBoard( { kind: 'streets', period: 'all', area: { id, name } } ),
+	};
 
 	// --- the sheet, the board and the globe ---------------------------------------------------------
 
@@ -268,8 +299,9 @@ export function createYou( { scene, camera, driver, hud, chase, game, ride, city
 				progress.report();
 
 			},
-			onName: () => { render(); loading?.changed(); deeds.changed(); ranks?.refresh(); },
+			onName: () => { render(); loading?.changed(); deeds.changed(); driven.changed(); ranks?.refresh(); },
 			onPosted: () => ranks?.refresh(),
+			getAreas: areaNow,
 			onOpen: () => stats.add( 'city', 'board' ),
 		} );
 		// (With no Worker there's no board to be on.)
@@ -306,6 +338,7 @@ export function createYou( { scene, camera, driver, hud, chase, game, ride, city
 		board.setVisit( visit );
 		loading.changed();
 		deeds.changed();
+		driven.changed();
 		if ( visit ) stats.setVisit( visit );
 		progress.refresh();
 		if ( storage( () => localStorage.getItem( SIGNED_IN ) ) ) ( window.requestIdleCallback ?? ( fn => setTimeout( fn, 3000 ) ) )( loadAccounts, { timeout: 20000 } );
@@ -506,7 +539,7 @@ export function createYou( { scene, camera, driver, hud, chase, game, ride, city
 	};
 
 	return {
-		start, openSheet, openBoard, toGlobe, goals, deeds,
+		start, openSheet, openBoard, toGlobe, goals, deeds, streetBoards,
 		// Something hit, by its name (main.js's scoreHit); a stunt spot jumped.
 		hit: name => events.push( { kind: 'hit', name } ),
 		// (Told at once: it's done with the Workshop's sheet open, when nothing's driven and events are let go.)

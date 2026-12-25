@@ -229,6 +229,7 @@
     "test:city-flood": "node --test scripts/test-city-flood.mjs",
     "test:city-flood-ui": "node --test scripts/test-city-flood-ui.mjs",
     "test:city-pipes": "node --test scripts/test-city-pipes.mjs",
+    "test:city-street-boards": "node --test scripts/test-city-street-boards.mjs",
     "test:city-uncover": "node --test scripts/test-city-uncover.mjs",
     "test:city-sights": "node --test scripts/test-city-sights.mjs",
     "test:city-sights-ui": "node --test scripts/test-city-sights-ui.mjs",

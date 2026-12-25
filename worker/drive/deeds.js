@@ -1,5 +1,6 @@
 import { HttpError, isObject, json, readJson } from '../http.js';
 import { DEEDS, GAP, MOST, room } from '../../src/drive-app/city-deeds.js';
+import { areaKey, isArea } from '../../src/drive-app/city-streets.js';
 import { BOARD_CACHE, PERIODS, dateOf } from './boards.js';
 import { CITY, cleanPlace, placeKey, worldOfPlace } from './names.js';
 import { PLAYER_ID, authenticate, credentials, database, takeTurn } from './players.js';
@@ -9,7 +10,8 @@ import { setting } from './settings.js';
 import { hasPass, supporterEmails } from './supporter.js';
 import { readVisit } from './visits.js';
 
-// City Drive's task and landmark boards (docs/world-drive.md, "The leaderboard"): how many of each a
+// City Drive's task and landmark boards (docs/world-drive.md, "The leaderboard"; its board of streets
+// driven is served here too, posted to in streets.js): how many of each a
 // player's done today, this week and all time, everywhere and in each place, under the same nickname
 // as their scores. A landmark counts once a player, ever.
 //
@@ -20,7 +22,7 @@ import { readVisit } from './visits.js';
 
 const DAILY = 1000;
 const TOP = 20;
-const KINDS = Object.keys( DEEDS );
+const KINDS = [ 'tasks', 'landmarks' ];
 
 // POST /api/deeds { id, secret, visit, place, tasks, landmarks: [ [ page number, name ] ] }: { taken:
 // { tasks, landmarks: [ page number ] }, tasks: STANDING, landmarks: STANDING }, STANDING { week: { n,
@@ -85,22 +87,24 @@ export async function postDeeds( { request, env, url, now, limits } ) {
 
 }
 
-// GET /api/deeds?kind=tasks|landmarks&period=today|week|all&place=&id=: { kind, period, place, total,
+// GET /api/deeds?kind=tasks|landmarks|streets&period=today|week|all&place=&area=&id=: { kind, period, place, total,
 // rows: [ ROW ], me: ROW | null }, ROW { rank, name, score (how many), place, latest, date, level,
-// title, supporter? }. The board is kept in Cloudflare's cache for BOARD_CACHE s, as the
+// title, supporter? }. area: a neighbourhood's or a town's id, for the streets'. The board is kept in Cloudflare's cache for BOARD_CACHE s, as the
 // leaderboard's; `me` (with an id) is always read.
 export async function deedsBoard( { env, url, now } ) {
 
 	const db = database( env );
 	const { searchParams: params } = url;
 	const kind = params.get( 'kind' ), name = params.get( 'period' ) ?? 'all', id = params.get( 'id' );
-	if ( ! KINDS.includes( kind ) || ! Object.hasOwn( PERIODS, name ) ) throw bad();
+	if ( ! Object.hasOwn( DEEDS, kind ?? '' ) || ! Object.hasOwn( PERIODS, name ) ) throw bad();
 	if ( id !== null && ! PLAYER_ID.test( id ) ) throw bad();
+	const area = params.get( 'area' );
+	if ( area !== null && ( kind !== 'streets' || ! isArea( area ) ) ) throw bad();
 	const asked = params.get( 'place' );
 	const place = asked ? cleanPlace( asked ) : null;
 	if ( asked && ! place ) throw bad();
 
-	const period = PERIODS[ name ]( now ), where = place ? placeKey( place ) : '';
+	const period = PERIODS[ name ]( now ), where = area !== null ? areaKey( area ) : place ? placeKey( place ) : '';
 	const emails = supporterEmails( env, now );
 	const shown = `p.name, b.n, b.place, b.latest, b.updated_at, ${ hasPass( 'p.account_id', '?1' ) } AS supporter, ${ xpOf( 'p' ) } AS xp, p.title`;
 	const key = boardKey( url, kind, period, where );
@@ -131,7 +135,7 @@ export async function deedsBoard( { env, url, now } ) {
 
 }
 
-function boardKey( url, kind, period, place ) {
+export function boardKey( url, kind, period, place ) {
 
 	return new Request( `${ url.origin }/api/deeds/board?${ new URLSearchParams( { kind, period, place } ) }` );
 
@@ -144,7 +148,7 @@ function entry( row ) {
 }
 
 // SQL for row `b`'s place on its board: more is ahead, or as many, done sooner.
-function rankOf( b ) {
+export function rankOf( b ) {
 
 	return `( SELECT COUNT(*) FROM city_deeds o WHERE o.kind = ${ b }.kind AND o.period = ${ b }.period AND o.place_key = ${ b }.place_key AND ( o.n > ${ b }.n OR ( o.n = ${ b }.n
 		AND ( o.updated_at < ${ b }.updated_at OR ( o.updated_at = ${ b }.updated_at AND o.player_id < ${ b }.player_id ) ) ) ) ) + 1`;

@@ -2,7 +2,8 @@ import { CanvasTexture, DepthTexture, HalfFloatType, LinearFilter, MathUtils, Ma
 import './uncover.css';
 import { GRADE } from './grade.js';
 import { STRENGTH, litUniforms } from './lit-road.js';
-import { areasOf, createLit, createStreets, kmText, passed, percent, shareOf } from './uncover-rules.js';
+import { createAreas } from './areas.js';
+import { areasOf, createLit, createStreets, gridOf, kmText, passed, percent, shareOf } from './uncover-rules.js';
 import { isTyping } from '../../walk.js';
 
 // Uncover the Earth, in City Drive: every street you drive, jump or fly over turns gold and stays that way, in this
@@ -14,8 +15,13 @@ import { isTyping } from '../../walk.js';
 // - the city from above (U, or a tap on the percent): what you've driven in full colour, its streets
 //   gold, and everything else in the dark, with each neighbourhood's percent on it. The city's drawn as
 //   ever, then darkened as a picture, by where each spot lies: nothing in the city's own materials.
+//   It opens by itself when the last of a neighbourhood's streets is lit.
+//
+// The neighbourhoods are the open map's own, anywhere on Earth, and a percent is of all of one's streets,
+// not only those built round you (areas.js). Till they're read, or with no connection, it's what's built
+// that's counted, by city. The streets driven, not only flown over, go up to the boards (driven.js).
 
-const KEPT = 'world-drive.lit.', GOLD_KEPT = 'world-drive.gold-streets';
+const KEPT = 'world-drive.lit.', DRIVEN = 'world-drive.driven.', GOLD_KEPT = 'world-drive.gold-streets';
 // The picture round the car: its side (m), and in pixels; drawn afresh past this far from its middle.
 const PATCH = 720, MOVED = 130;
 // How far a street's edge is ramped in it, each way (m).
@@ -28,11 +34,17 @@ const WING = 30, FLOWN = 10;
 // The city from above: the nearest it's looked at from (m).
 const NEAREST = 450;
 const GOLD = '#ffc531';
+// Names are read this far round the car (m), again past half of it; an area's streets once it's been in
+// one this long (s): not every one that's flown over.
+const NAMED = 4000, STAY = 3;
+// A street driven before its area's name is known waits for it no longer than this (s).
+const NAMELESS = 40;
 
-const kept = {
-	get( key ) { try { return localStorage.getItem( KEPT + key ); } catch { return null; } },
-	set( key, text ) { try { localStorage.setItem( KEPT + key, text ); return true; } catch { return false; } },
-};
+const kept = prefix => ( {
+	get( key ) { try { return localStorage.getItem( prefix + key ); } catch { return null; } },
+	set( key, text ) { try { localStorage.setItem( prefix + key, text ); return true; } catch { return false; } },
+	clear() { try { for ( const key of Object.keys( localStorage ) ) if ( key.startsWith( prefix ) ) localStorage.removeItem( key ); } catch { /* private mode */ } },
+} );
 
 /**
  * @param renderer, scene, camera, driver, hud, game the page's
@@ -42,20 +54,35 @@ const kept = {
  * @param afloat () => the ride's a boat now
  * @param resume () => void, on with the drive
  * @param stats the play stats
+ * @param boards the streets' board: { driven: driven.js's, standing( area ) => a promise of { rank, total } or null, open( area ) }
  */
-export function createUncover( { renderer, scene, camera, driver, hud, game, small, city, outskirts, whereIs, afloat, resume, stats } ) {
+export function createUncover( { renderer, scene, camera, driver, hud, game, small, city, outskirts, whereIs, afloat, resume, stats, boards = null, areas = createAreas() } ) {
 
 	const $ = id => document.getElementById( id );
 	const pill = $( 'lit' ), view = $( 'uncover' ), map = $( 'map' );
-	const lit = createLit( kept );
+	const lit = createLit( kept( KEPT ) ), drove = createLit( kept( DRIVEN ) );
 	// The city's own streets, and by square those of the ones past it: { streets, dx, dy, version }.
 	let of = null, own = null;
 	const squares = new Map();
-	let unsaved = 0, fresh = 0, freshFor = 0, areaNow = '', paint = null;
+	let unsaved = 0, fresh = 0, freshFor = 0, paint = null;
+	// Where you are: { label, name, id, town } (area-rules.js's, or only a label and a name, the city's or its
+	// own part of it, till the map's are read), and for how long (s).
+	let areaNow = null, stayed = 0;
 
 	// --- what's lit ----------------------------------------------------------------------------------
 
-	const make = ( roads, dx, dy, areaOf ) => ( { dx, dy, streets: createStreets( { roads, lit, areaOf, whereIs: ( e, n ) => whereIs( e + dx, n + dy ) } ) } );
+	const make = ( roads, dx, dy, areaOf ) => {
+
+		const where = ( e, n ) => whereIs( e + dx, n + dy );
+		const streets = createStreets( { roads, lit, areaOf, whereIs: where, driven: drove, onDriven: pieces => {
+
+			for ( const p of pieces ) nameless.push( { ...where( ( p.ax + p.bx ) / 2, ( p.ay + p.by ) / 2 ), since: clock, piece: { block: p.block, cell: p.cell, length: p.length } } );
+
+		} } );
+		boards?.driven.want( streets.blocks );
+		return { dx, dy, streets };
+
+	};
 
 	// A city's been opened: its streets, with what was lit of them before.
 	function opened() {
@@ -63,7 +90,8 @@ export function createUncover( { renderer, scene, camera, driver, hud, game, sma
 		squares.clear();
 		of = city();
 		own = of?.data?.roads && of.data.origin ? make( of.data.roads, 0, 0, areasOf( of.data.id, of.spec.name ) ) : null;
-		areaNow = '';
+		areaNow = null;
+		naming.at = null;
 		patch.at = null;
 		whole.of = null;
 
@@ -77,6 +105,132 @@ export function createUncover( { renderer, scene, camera, driver, hud, game, sma
 		return squares.get( tile ) ?? null;
 
 	}
+
+	// --- the areas' names ----------------------------------------------------------------------------
+
+	// The map's areas come to so far, by label.
+	const named = new Map();
+	const naming = { at: null, busy: false, wait: 0, squares: 0 };
+	let clock = 0, nameless = [];
+	const breath = () => new Promise( done => setTimeout( done, 0 ) );
+
+	// The names round a spot, read; then each piece of street put in its area, a few ms at a time.
+	async function nameRound( east, north ) {
+
+		const ours = own, { lat, lon } = whereIs( east, north );
+		naming.busy = true;
+		Object.assign( naming, { at: { east, north }, squares: squares.size } );
+		try {
+
+			await areas.near( lat, lon, NAMED );
+			if ( own !== ours ) return;
+			const jobs = [];
+			for ( const one of [ own, ...squares.values() ] ) {
+
+				const names = [];
+				let since = performance.now();
+				for ( const p of one.streets.pieces ) {
+
+					const spot = whereIs( ( p.ax + p.bx ) / 2 + one.dx, ( p.ay + p.by ) / 2 + one.dy ), area = areas.at( spot.lat, spot.lon );
+					if ( area && ! named.has( area.label ) ) named.set( area.label, area );
+					names.push( area?.label ?? '' );
+					if ( performance.now() - since > 3 ) { await breath(); since = performance.now(); if ( own !== ours ) return; }
+
+				}
+
+				jobs.push( () => one.streets.again( names ) );
+
+			}
+
+			for ( const job of jobs ) job();
+			own.named = true;
+			// (The words on the small map are looked up afresh.)
+			placed = 0;
+
+		} catch ( err ) {
+
+			// (No connection: the city's own names do, and it's tried again further on.)
+			console.info( 'City Drive: no area names', err?.message ?? err );
+			naming.wait = 60;
+
+		} finally { naming.busy = false; }
+
+	}
+
+	function nameThem( dt, here ) {
+
+		clock += dt;
+		if ( nameless.length ) {
+
+			const by = new Map();
+			nameless = nameless.filter( one => {
+
+				if ( ! areas.knows( one.lat, one.lon ) && clock - one.since < NAMELESS ) return true;
+				const area = areas.at( one.lat, one.lon ), list = by.get( area?.id );
+				if ( list ) list.pieces.push( one.piece );
+				else by.set( area?.id, { area, pieces: [ one.piece ] } );
+				return false;
+
+			} );
+			for ( const { area, pieces } of by.values() ) boards?.driven.drove( area, pieces );
+
+		}
+
+		if ( naming.busy || ! here || ! own || ( naming.wait -= dt ) > 0 ) return;
+		const gone = naming.at ? Math.hypot( here.east - naming.at.east, here.north - naming.at.north ) : Infinity;
+		if ( gone < NAMED / 2 && naming.squares === squares.size ) return;
+		naming.wait = 4;
+		nameRound( here.east, here.north );
+
+	}
+
+	// Where a spot is, as areaNow has it.
+	function areaAt( lat, lon ) {
+
+		const area = own.named ? areas.at( lat, lon ) : null;
+		if ( area ) return area;
+		const name = own.named && of.data.id !== 'vancouver' ? of.spec.name : areasOf( of.data.id, of.spec.name )( lat, lon );
+		return { label: name, name, id: null };
+
+	}
+
+	// How much of an area's lit: { share, or null while it isn't known, lit, total (m) }. The whole of it if its
+	// streets are read; else what's built of it (all there is to go by with no map).
+	function litOf( area ) {
+
+		const read = area.id ? areas.whole( area )?.whole : null;
+		if ( read ) return { share: shareOf( read ), lit: read.lit, total: read.total };
+		if ( ! area.id ) { const one = own.streets.areas.get( area.label ) ?? own.streets.all; return { share: shareOf( one ), lit: one.lit, total: one.total }; }
+		let sum = 0;
+		for ( const { streets } of [ own, ...squares.values() ] ) sum += streets.areas.get( area.label )?.lit ?? 0;
+		return { share: null, lit: sum, total: 0 };
+
+	}
+
+	const figureOf = ( { share, lit: metres } ) => share === null ? kmText( metres ) : percent( share );
+
+	// Someone else is driving in this browser now; or more was driven, on another device.
+	boards?.driven.listen( {
+		forget: () => drove.clear(),
+		onDriven( found ) {
+
+			for ( const [ block, cells ] of found ) for ( const cell of cells ) { lit.add( { block, cell } ); drove.add( { block, cell } ); }
+			for ( const [ block, cells ] of found ) areas.light( [ ...cells ].map( cell => gridOf( { block, cell } ) ) );
+			for ( const one of own ? [ own, ...squares.values() ] : [] ) {
+
+				const lighted = one.streets.again();
+				if ( ! lighted.length ) continue;
+				lit.count( lighted.reduce( ( sum, piece ) => sum + piece.length, 0 ) );
+				patch.late ||= 0.4;
+				if ( one === own ) paint?.( lighted );
+				else one.fresh = true;
+
+			}
+
+			unsaved ||= 3;
+
+		},
+	} );
 
 	const last = { east: 0, north: 0, known: false };
 	function mark( dt ) {
@@ -96,7 +250,7 @@ export function createUncover( { renderer, scene, camera, driver, hud, game, sma
 			const e = last.east + ( east - last.east ) * k / steps, n = last.north + ( north - last.north ) * k / steps;
 			const here = under( e, n );
 			if ( ! here ) continue;
-			const area = here === own ? own.streets.areas : null, before = area && new Map( [ ...area.values() ].map( a => [ a.name, shareOf( a ) ] ) );
+			const before = here === own && ! own.named ? new Map( [ ...own.streets.areas.values() ].map( a => [ a.name, shareOf( a ) ] ) ) : null;
 			const floor = flying || jumping ? outskirts()?.heightAt( e, n ) ?? of.heightAt( e, n ) : null;
 			const lighted = flying ? here.streets.fly( e - here.dx, n - here.dy, WING, y, floor ) : here.streets.drive( e - here.dx, n - here.dy, way, y, floor );
 			if ( lighted.length ) light( here, lighted, before, flying ? 0.4 : 0.12 );
@@ -119,21 +273,31 @@ export function createUncover( { renderer, scene, camera, driver, hud, game, sma
 		patch.late ||= wait;
 		if ( here === own ) paint?.( lighted );
 		else here.fresh = true;
-		for ( const [ name, was ] of before ?? [] ) {
-
-			const area = own.streets.areas.get( name ), now = shareOf( area ), done = passed( was, now );
-			// (A square of a few streets has no quarters worth a word.)
-			if ( ! done || area.total < 2000 ) continue;
-			hud.flash?.( now >= 1 ? `${ name } uncovered!` : `${ name } ${ Math.round( done[ 0 ] * 100 ) }% uncovered` );
-			driver.payTricks( [ { name: 'Streets uncovered', points: done[ 1 ] } ], { boost: false } );
-
-		}
+		for ( const [ name, was ] of before ?? [] ) { const area = own.streets.areas.get( name ); reached( { name }, was, shareOf( area ), area.total ); }
+		const wholes = areas.held.map( ( { area, whole: one } ) => [ area, one, shareOf( one ) ] );
+		areas.light( lighted.map( gridOf ) );
+		for ( const [ area, one, was ] of wholes ) reached( area, was, shareOf( one ), one.total );
 
 	}
 
-	const save = () => lit.save();
-	addEventListener( 'pagehide', save );
-	document.addEventListener( 'visibilitychange', () => { if ( document.hidden ) save(); } );
+	// A quarter, a half, three quarters or all of an area's lit: a word, points, and for all of it the look
+	// from above. (A few streets have no quarters worth a word.)
+	let finished = null;
+	function reached( area, was, now, total ) {
+
+		const done = passed( was, now );
+		if ( ! done || total < 2000 ) return;
+		hud.flash?.( now >= 1 ? `${ area.name } uncovered!` : `${ area.name } ${ Math.round( done[ 0 ] * 100 ) }% uncovered` );
+		driver.payTricks( [ { name: 'Streets uncovered', points: done[ 1 ] } ], { boost: false } );
+		if ( now >= 1 && area.id ) finished = { area, wait: 1.6 };
+
+	}
+
+	const save = () => { lit.save(); drove.save(); };
+	// (Leaving: what's still waiting for its area's name goes without.)
+	const leave = () => { save(); for ( const one of nameless ) one.since = - Infinity; nameThem( 0, null ); boards?.driven.keep(); };
+	addEventListener( 'pagehide', leave );
+	document.addEventListener( 'visibilitychange', () => { if ( document.hidden ) leave(); } );
 
 	// Lit pieces as lines on a canvas whose corner is at ( x, y ), `scale` px to the metre.
 	function lines( g, pieces, x, y, scale ) {
@@ -240,13 +404,15 @@ export function createUncover( { renderer, scene, camera, driver, hud, game, sma
 			pill.style.width = `${ box.width }px`;
 			pill.style.top = `${ box.top }px`;
 			const { lat, lon } = whereIs( here.east, here.north );
-			areaNow = areasOf( of.data.id, of.spec.name )( lat, lon );
+			const area = areaAt( lat, lon );
+			stayed = area.label === areaNow?.label ? stayed + 0.5 : 0;
+			areaNow = area;
+			if ( area.id && stayed >= STAY ) areas.whole( area, lat, lon, lit );
 
 		}
 
-		const area = own.streets.areas.get( areaNow ) ?? own.streets.all;
 		if ( ( freshFor -= dt ) <= 0 ) fresh = 0;
-		const text = fresh >= 10 ? `+${ fresh < 1000 ? `${ Math.floor( fresh / 10 ) * 10 } m` : kmText( fresh ) }|new road` : `${ percent( shareOf( area ) ) }|${ areaNow }`;
+		const text = fresh >= 10 ? `+${ fresh < 1000 ? `${ Math.floor( fresh / 10 ) * 10 } m` : kmText( fresh ) }|new road` : `${ figureOf( litOf( areaNow ) ) }|${ areaNow.name }`;
 		if ( text === shown ) return;
 		shown = text;
 		const [ figure, words ] = text.split( '|' );
@@ -258,7 +424,7 @@ export function createUncover( { renderer, scene, camera, driver, hud, game, sma
 
 	// --- the city from above -------------------------------------------------------------------------
 
-	const above = { on: false, since: 0, yaw: 0, tilt: 34, far: 1500, still: 0, near: 1, from: new Vector3(), look: new Vector3(), ground: 0, east: 0, north: 0 };
+	const above = { on: false, area: null, done: false, read: 0, since: 0, yaw: 0, tilt: 34, far: 1500, still: 0, near: 1, from: new Vector3(), look: new Vector3(), ground: 0, east: 0, north: 0 };
 	// (A phone's graphics memory holds only what's been seen: not the whole city for one look.)
 	const reach = small ? 1900 : 5200;
 	const whole = { side: small ? 1536 : 3072, span: small ? 3600 : 6400, of: null, made: null, texture: null, x: 0, y: 0 };
@@ -378,6 +544,8 @@ export function createUncover( { renderer, scene, camera, driver, hud, game, sma
 		// Round slowly by itself, until it's turned by hand; and again after a while.
 		above.still -= dt;
 		if ( above.still <= 0 && ! above.held ) above.yaw += dt * 2.2;
+		// (An area's streets just read: its percent's known now.)
+		if ( above.read !== areas.held.length ) fill();
 		const yaw = above.yaw * Math.PI / 180, tilt = above.tilt * Math.PI / 180;
 		// Up and back from the car in a second or two, not all at once.
 		const up = MathUtils.smootherstep( above.since, 0, 2.2 );
@@ -402,42 +570,63 @@ export function createUncover( { renderer, scene, camera, driver, hud, game, sma
 
 	// Where the words, the list and the button are, so that no name on the city is drawn under them.
 	let words = [];
-	const measure = () => { words = [ 'header', '.areas', '.close' ].map( part => view.querySelector( part ).getBoundingClientRect() ).filter( box => box.width > 0 ); };
+	const measure = () => { words = [ 'header', '.areas', '.board', '.close' ].map( part => view.querySelector( part ).getBoundingClientRect() ).filter( box => box.width > 0 ); };
 	addEventListener( 'resize', () => above.on && measure() );
 
 	const at = new Vector3();
 	function fill() {
 
-		const { all, areas, pieces } = own.streets, list = [ ...areas.values() ].filter( area => area.total > 500 );
-		view.querySelector( '.place' ).textContent = of.spec.name;
-		view.querySelector( '.share' ).textContent = percent( shareOf( all ) );
-		view.querySelector( '.km' ).textContent = `${ kmText( all.lit ) } of ${ kmText( all.total ) } of streets`;
-		view.querySelector( '.world' ).textContent = `${ kmText( lit.metres ) } uncovered on Earth so far`;
-		// The one you're in first, then the furthest along.
-		const best = list.length > 1 ? [ ...list ].sort( ( a, b ) => ( b.name === areaNow ) - ( a.name === areaNow ) || shareOf( b ) - shareOf( a ) ).slice( 0, 4 ) : [];
-		view.querySelector( '.areas' ).replaceChildren( ...best.map( area => {
+		// Every area with streets built round here, those with enough of them, and the middle of what's built.
+		const found = new Map();
+		for ( const { streets, dx, dy } of [ own, ...squares.values() ] ) for ( const p of streets.pieces ) if ( p.area ) {
 
-			const row = document.createElement( 'li' ), bar = document.createElement( 'i' );
-			row.append( Object.assign( document.createElement( 'span' ), { textContent: area.name } ), Object.assign( document.createElement( 'b' ), { textContent: percent( shareOf( area ) ) } ), bar );
-			bar.style.setProperty( '--share', shareOf( area ) );
-			return row;
-
-		} ) );
-		// Each neighbourhood's percent over the middle of its streets, and where you are.
-		const middles = new Map( list.map( area => [ area.name, { east: 0, north: 0, n: 0 } ] ) );
-		if ( list.length > 1 ) for ( const p of pieces ) {
-
-			const middle = middles.get( p.area );
-			if ( middle ) { middle.east += p.ax; middle.north += p.ay; middle.n ++; }
+			let one = found.get( p.area );
+			if ( ! one ) found.set( p.area, one = { area: ( own.named && named.get( p.area ) ) || { label: p.area, name: p.area, id: null }, length: 0, east: 0, north: 0, n: 0 } );
+			one.length += p.length;
+			one.east += p.ax + dx;
+			one.north += p.ay + dy;
+			one.n ++;
 
 		}
 
-		labels = list.length > 1 ? list.map( area => {
+		const list = [ ...found.values() ].filter( one => one.length > 500 ).map( one => ( { ...one, east: one.east / one.n, north: one.north / one.n, mine: one.area.label === areaNow?.label, ...litOf( one.area ) } ) );
+		// The words: the area you're in, or with no map, the city's.
+		const area = above.area, told = area ? litOf( area ) : { share: shareOf( own.streets.all ), lit: own.streets.all.lit, total: own.streets.all.total };
+		view.classList.toggle( 'done', above.done );
+		view.querySelector( '.place' ).textContent = above.done ? `${ area.name } finished!` : area?.label ?? of.spec.name;
+		view.querySelector( '.share' ).textContent = figureOf( told );
+		view.querySelector( '.km' ).textContent = above.done ? `Every street of it: ${ kmText( told.total ) }` : told.share === null ? 'of its streets so far' : `${ kmText( told.lit ) } of ${ kmText( told.total ) } of streets`;
+		view.querySelector( '.world' ).textContent = `${ kmText( lit.metres ) } uncovered on Earth so far`;
+		// The one you're in first, then the furthest along.
+		const best = list.length > 1 ? [ ...list ].sort( ( a, b ) => b.mine - a.mine || ( b.share ?? 0 ) - ( a.share ?? 0 ) || b.lit - a.lit ).slice( 0, 4 ) : [];
+		view.querySelector( '.areas' ).replaceChildren( ...best.map( one => {
 
-			const { east, north, n } = middles.get( area.name ), box = document.createElement( 'p' );
-			box.append( Object.assign( document.createElement( 'span' ), { textContent: area.name } ), Object.assign( document.createElement( 'b' ), { textContent: percent( shareOf( area ) ) } ) );
-			box.classList.toggle( 'some', area.lit > 0 );
-			return { box, east: east / n, north: north / n, y: Math.max( 0, of.heightAt( east / n, north / n ) ) + 60 };
+			const row = document.createElement( 'li' ), bar = document.createElement( 'i' );
+			row.append( Object.assign( document.createElement( 'span' ), { textContent: one.area.name } ), Object.assign( document.createElement( 'b' ), { textContent: figureOf( one ) } ), bar );
+			bar.style.setProperty( '--share', one.share ?? 0 );
+			return row;
+
+		} ) );
+		// The list's own streets are read for their percents. (On a phone there's no list, and less memory.)
+		if ( ! small ) for ( const { area: one } of best ) if ( one.id && ! areas.whole( one ) ) {
+
+			const p = own.streets.pieces.find( piece => piece.area === one.label );
+			if ( ! p ) continue;
+			const { lat, lon } = whereIs( ( p.ax + p.bx ) / 2, ( p.ay + p.by ) / 2 );
+			areas.whole( one, lat, lon, lit );
+
+		}
+
+		above.read = areas.held.length;
+		// Each neighbourhood's percent over the middle of its streets, and where you are.
+		labels = list.length > 1 ? list.map( one => {
+
+			const { east, north } = one, box = document.createElement( 'p' );
+			box.append( Object.assign( document.createElement( 'span' ), { textContent: one.area.name } ) );
+			// (One whose streets aren't read says how far you've driven in it, if you have.)
+			if ( one.share !== null || one.lit > 0 ) box.append( Object.assign( document.createElement( 'b' ), { textContent: figureOf( one ) } ) );
+			box.classList.toggle( 'some', one.lit > 0 );
+			return { box, east, north, y: Math.max( 0, outskirts()?.heightAt( east, north ) ?? of.heightAt( east, north ) ) + 60 };
 
 		} ) : [];
 		const you = Object.assign( document.createElement( 'p' ), { className: 'you', textContent: 'You' } );
@@ -448,12 +637,40 @@ export function createUncover( { renderer, scene, camera, driver, hud, game, sma
 
 	}
 
-	function open() {
+	// The board of the area looked at: a button that says where you are on it.
+	const boardButton = view.querySelector( '.board' );
+	function standing() {
+
+		const { area } = above;
+		boardButton.hidden = ! area || ! boards?.on;
+		if ( boardButton.hidden ) return;
+		boardButton.textContent = `Who's driven the most of ${ area.name }`;
+		measure();
+		boards.standing( area ).then( me => {
+
+			if ( above.area !== area || ! me ) return;
+			boardButton.textContent = `You're #${ me.rank } of ${ me.total } in ${ area.name }`;
+			measure();
+
+		} );
+
+	}
+
+	boardButton.addEventListener( 'click', () => {
+
+		const { area } = above;
+		close();
+		boards.open( area );
+
+	} );
+
+	// done: the area just finished, if it's opened for that.
+	function open( done = null ) {
 
 		const here = game.here();
 		if ( above.on || ! here || ! own ) return;
 		save();
-		Object.assign( above, { on: true, since: 0, still: 0, held: false, yaw: here.heading, tilt: 34, far: small ? 1150 : 1500, east: here.east, north: here.north, ground: here.y ?? of.heightAt( here.east, here.north ), near: camera.near } );
+		Object.assign( above, { area: done ?? ( areaNow?.id ? areaNow : null ), done: !! done, on: true, since: 0, still: 0, held: false, yaw: here.heading, tilt: 34, far: small ? 1150 : 1500, east: here.east, north: here.north, ground: here.y ?? of.heightAt( here.east, here.north ), near: camera.near } );
 		above.from.copy( camera.position );
 		game.pause();
 		$( 'menu' ).hidden = true;
@@ -463,6 +680,7 @@ export function createUncover( { renderer, scene, camera, driver, hud, game, sma
 		camera.updateProjectionMatrix();
 		pictureWhole();
 		fill();
+		standing();
 		stats.add( 'city', 'uncover' );
 
 	}
@@ -530,11 +748,14 @@ export function createUncover( { renderer, scene, camera, driver, hud, game, sma
 	view.addEventListener( 'wheel', e => { e.preventDefault(); zoom( Math.exp( MathUtils.clamp( e.deltaY, - 120, 120 ) * 0.0015 ) ); }, { passive: false } );
 
 	return {
-		opened, open, close, lit,
+		opened, open: () => open(), close, lit,
 		get on() { return above.on; },
 		// How far the city's drawn while it's looked at from above.
 		get range() { return above.on ? reach : 0; },
 		get streets() { return own?.streets ?? null; },
+		// The area you're in, once the map's name for it is known: { id, name, label, town }.
+		get area() { return areaNow?.id ? areaNow : null; },
+		areas,
 		view: above,
 		// The small map's picture of the city, just painted: its lit streets on it, and each new one as
 		// it's driven. painter( g, west, north, scale ): the canvas and where in it the city lies.
@@ -580,7 +801,10 @@ export function createUncover( { renderer, scene, camera, driver, hud, game, sma
 			const next = out?.ready.find( tile => ! squares.has( tile ) );
 			if ( next ) { squares.set( next, make( next.roads, next.dx, next.dy, () => '' ) ); patch.at = null; }
 			for ( const tile of squares.keys() ) if ( ! out?.ready.includes( tile ) ) squares.delete( tile );
+			nameThem( dt, here );
 			mark( dt );
+			// The last street of an area's lit: a moment to see it, then all of it from above.
+			if ( finished && ( finished.wait -= dt ) <= 0 && here ) { const { area } = finished; finished = null; if ( ! document.querySelector( 'dialog[open]' ) ) open( area ); }
 			if ( unsaved > 0 && ( unsaved -= dt ) <= 0 ) { unsaved = 0; save(); }
 			goldRoad( dt, here );
 			percentLine( dt, here );
