@@ -19,6 +19,7 @@ import { characterOf } from './street-character.js';
 import { swaying } from './wind.js';
 import { whole } from './slices.js';
 import { kerbKinds, lampsOf } from './new-york-kerb.js';
+import { mirrored } from './signals.js';
 import { ownStops } from './new-york-plan.js';
 import { european } from './regions.js';
 import { lotTest, postsIn } from './car-parks.js';
@@ -152,6 +153,9 @@ export function loadProps() {
 			if ( /^(red|amber|green)$/.test( material.name ) ) material.color.multiplyScalar( 0.22 );
 
 		}
+
+		// And one with its arm the other way, for where they drive on the left.
+		if ( kinds.signal ) kinds.signalleft = kinds.signal.map( ( { geometry, material } ) => ( { geometry: mirrored( geometry ), material } ) );
 
 		// The trees other regions have (looks.js): a fan palm made in code, and a jacaranda (the
 		// cherry's shape in its own purple).

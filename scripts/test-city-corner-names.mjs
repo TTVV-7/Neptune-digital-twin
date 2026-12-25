@@ -5,10 +5,13 @@
 import assert from 'node:assert/strict';
 import { readFileSync } from 'node:fs';
 import { test } from 'node:test';
-import { crossingOf, nameWriter, shortName } from '../src/drive-app/city/corner-rules.js';
+import { BoxGeometry, Matrix4 } from 'three';
+import { GROWS, PERCHES, crossingOf, grownBy, nameWriter, namesOf, shortName } from '../src/drive-app/city/corner-rules.js';
 import { bladesFit, nameSpot } from '../src/drive-app/city/kerb-kit.js';
 import { buildNet } from '../src/drive-app/city/roadnet.js';
 import { buildCornerNames } from '../src/drive-app/city/corner-names.js';
+import { lampsOf, perchOf } from '../src/drive-app/city/new-york-kerb.js';
+import { mirrored } from '../src/drive-app/city/signals.js';
 import { letUnder } from '../src/drive-app/city/underground.js';
 
 const read = file => JSON.parse( readFileSync( new URL( `../drive/public/cities/${ file }`, import.meta.url ) ) );
@@ -46,6 +49,54 @@ test( 'a corner names the street beside it and the one across it', () => {
 	// (A city with no names: none, and nothing thrown.)
 	assert.equal( nameWriter( {} )( 3 ), '' );
 	assert.equal( buildCornerNames( city, { posts: [ { e: 0, n: 0, y: 0, heading: 0, own: '', cross: '', hex: 0 } ] } ), null );
+
+} );
+
+test( "every light with a street across it has its name on top, whichever way its arm goes", () => {
+
+	const roads = [ [ [ 0, - 1000, 0, 0 ], 10, 'major' ], [ [ 0, 0, 0, 1000 ], 10, 'major' ], [ [ - 1000, 0, 0, 0 ], 10, 'major' ], [ [ 0, 0, 1000, 0 ], 10, 'major' ] ];
+	const said = { streets: [ 'Unter den Linden', 'Friedrichstraße' ], of: [ 1, 1, 2, 2 ] };
+	// (New York and London keep theirs with their streets' things.)
+	const city = { origin: [ 52.5, 13.4 ], roads, props: {}, street: { names: { subway: [], ...said } } };
+	assert.equal( namesOf( city ).streets, said.streets );
+	assert.equal( namesOf( { street: { names: { subway: [ 'Mitte' ] } } } ), null );
+	assert.equal( nameWriter( city )( 2 ), 'Friedrichstraße' );
+	const net = buildNet( city, [] ), junction = net.junctions.find( j => Math.hypot( j.e, j.n ) < 2 ), mesh = { instanceMatrix: { array: new Float32Array( 16 ).fill( 1 ) } };
+	const signals = junction.approaches.map( ( approach, i ) => ( { matrix: new Matrix4(), mesh, i: 0, approach, left: i % 2 === 1 } ) );
+	for ( const perch of Object.keys( PERCHES ) ) assert.equal( buildCornerNames( city, { posts: [], signals, perch } ).count, 4 );
+	// (A light with no way in, mid-street, has none.)
+	assert.equal( buildCornerNames( city, { posts: [], signals: [ { matrix: new Matrix4(), mesh, i: 0, approach: null } ] } ), null );
+
+} );
+
+test( "where they drive on the left the lights' arms, faces and lamps are the other way round", () => {
+
+	const shape = new BoxGeometry( 2, 1, 1 ).translate( 3, 0, 0 ), other = mirrored( shape );
+	other.computeBoundingBox();
+	assert.ok( other.boundingBox.min.x === - 4 && other.boundingBox.max.x === - 2 );
+	assert.equal( shape.attributes.position.getX( 0 ), 4, 'the first is left as it was' );
+	// (Each face still turned out: the way its points go round agrees with its normal.)
+	const { position: p, normal } = other.attributes, i = other.index.array;
+	for ( let k = 0; k < i.length; k += 3 ) {
+
+		const [ a, b, c ] = [ 0, 1, 2 ].map( j => [ p.getX( i[ k + j ] ), p.getY( i[ k + j ] ), p.getZ( i[ k + j ] ) ] ), u = b.map( ( v, j ) => v - a[ j ] ), w = c.map( ( v, j ) => v - a[ j ] );
+		assert.ok( ( u[ 1 ] * w[ 2 ] - u[ 2 ] * w[ 1 ] ) * normal.getX( i[ k ] ) + ( u[ 2 ] * w[ 0 ] - u[ 0 ] * w[ 2 ] ) * normal.getY( i[ k ] ) + ( u[ 0 ] * w[ 1 ] - u[ 1 ] * w[ 0 ] ) * normal.getZ( i[ k ] ) > 0 );
+
+	}
+
+	const melbourne = { origin: [ - 37.81, 144.96 ], region: 'melbourne' };
+	assert.deepEqual( lampsOf( melbourne, false ), {} );
+	assert.deepEqual( [ melbourne, { origin: [ 40.7, - 74 ], region: 'nyc' }, { origin: [ 34.69, 135.5 ], region: 'osaka' }, { origin: [ 48.86, 2.35 ], region: 'paris' } ].map( perchOf ), [ 'arm', 'york', 'tokyo', 'post' ] );
+	assert.ok( lampsOf( melbourne, true ).heads.every( x => x < 0 ) );
+
+} );
+
+test( "a light's board looks the same size from the junction to well before it", () => {
+
+	assert.equal( grownBy( 0 ), 1 );
+	assert.equal( grownBy( GROWS.near ), 1 );
+	assert.equal( grownBy( 26 ) / 26, grownBy( 32 ) / 32 );
+	assert.equal( grownBy( 500 ), GROWS.most );
 
 } );
 

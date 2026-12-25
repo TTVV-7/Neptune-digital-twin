@@ -313,16 +313,6 @@ function signal( far = false ) {
 
 }
 
-/** The street names' green boards: hung on a signal's arm, near its pole (seen from both sides). */
-export const armSign = name => made( m => {
-
-	const across = m.words( name, [ 0, 0, 0 ], [ - 1, 0, 0 ], 0.46, 0x00603a, { wide: 1.2, both: 0.03 } );
-	m.box( 0, 0.245, 0, across, 0.03, 0.07, PALE, 'Yz Z' );
-	m.box( 0, - 0.245, 0, across, 0.03, 0.07, PALE, 'yzZ' );
-	for ( const x of [ - across * 0.3, across * 0.3 ] ) m.box( x, 0.33, 0, 0.05, 0.16, 0.05, STEEL );
-
-} );
-
 /** A street's name on a corner's own post (no lights there): along x, its middle over the post. */
 export const blade = name => made( m => { const across = m.words( name, [ 0, 0, 0 ], [ 1, 0, 0 ], 0.27, 0x0b5c3d, { wide: 0.8, both: 0.022 } ); m.box( 0, 0.14, 0, across, 0.014, 0.05, PALE, 'Yz' ); } );
 const post = () => made( m => { m.pipe( [ 0, - 0.3, 0 ], [ 0, 3.3, 0 ], 0.035, 0x8f979b, 6 ); m.turned( 0, 0, [ [ - 0.05, 0.07 ], [ 0.05, 0.07 ], [ 0.08, 0.04 ] ], 0x6d7478, 6 ); } );
@@ -700,7 +690,7 @@ function mirrored( shape ) {
 
 const shapes = new Map();
 /** Those with words on them, by the first part of their name: another city's kit adds its own (paris-kit.js). */
-export const WORDED = { station: ( steel, name ) => stationSign( name, { steel: steel === '1' } ), blade, arm: armSign };
+export const WORDED = { station: ( steel, name ) => stationSign( name, { steel: steel === '1' } ), blade };
 /** One of them as a geometry (made as it's first asked for, and kept): a kit's name, or one with words on it: 'blade:7 Av'. */
 export function shapeOf( name ) {
 

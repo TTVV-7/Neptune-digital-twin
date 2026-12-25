@@ -2,7 +2,7 @@ import { BatchedMesh, Color, DoubleSide, Group, InstancedBufferAttribute, Instan
 import { NIGHT } from './lighting.js';
 import { BAY, CORNER, DEPTHS, SIGNAL, WELL, KIT, shapeOf } from './new-york-kit.js';
 import { kerbPaint } from './new-york-paint.js';
-import { hasKerb, hasThings, planKerb, streetNames } from './new-york-plan.js';
+import { hasKerb, hasThings, planKerb } from './new-york-plan.js';
 import { POST_LAMPS } from './paris-kit.js';
 import { BUNDLES, HANGS, LAMPS } from './tokyo-kit.js';
 import './miami-kit.js';
@@ -27,13 +27,13 @@ import { streetField, WALK } from './pavement.js';
 import { plazaTest } from './plazas.js';
 import { japanese } from './regions.js';
 import { lightOf } from './roadnet.js';
-import { NOW, kerbside } from './signals.js';
+import { HEADS, NOW, kerbside } from './signals.js';
 import { whole } from './slices.js';
 import { smashing } from './smash.js';
 
 // What stands on New York's sidewalks (new-york-plan.js says where, new-york-kit.js what it looks like): the green
-// sheds over them, the subway's stairs, kiosks, newsstands, shelters, carts, baskets, bags, the names on the
-// corners and on the traffic lights' arms. Everything's one mesh (three.js's BatchedMesh: many shapes, one draw), of which only
+// sheds over them, the subway's stairs, kiosks, newsstands, shelters, carts, baskets, bags, the names on the posts at the
+// corners. Everything's one mesh (three.js's BatchedMesh: many shapes, one draw), of which only
 // what's near is shown, the plainer shapes further off. The stairs' holes and the chimneys' steam are two more.
 // Nothing moves but what's knocked over (smash.js), and nothing's worked out in a frame but when the camera has gone a few metres.
 
@@ -42,14 +42,17 @@ const TOUCH = typeof navigator !== 'undefined' && navigator.maxTouchPoints > 0;
 const FAR = TOUCH ? 120 : 300, SMALL = TOUCH ? 62 : 160, FINE = TOUCH ? 26 : 85, SQUARE = 32;
 // What people walk round.
 const ROUND = /^(taverntable|tavernbrolly|yule[a-z]+|winterhut|winterbooth|winterfir|nationflag|nasone|motorini|edicola|kiosk|stand|stop|iron|steel|halal|hotdogs|sausages|papers|mailbox|basket|bags|rack|citybench|guimard|dervaux|wallace|morris|presse|poubelle|davioud|bacs|chari|chika|hei|hachi|parasol|racks|vespas|valet|thela|chai|paan|bikerow|kerbblocks|barricade|matka|redbox|postbox|tubest|litter|busflag|fingerpost|mapslab|hirebikes|parkbench|binsout|bistro|dockbikes|chalkboard|hkstall|hkbin|sgbin|kopi|sgtrough|dxbtrough|pocha|bunsik|dxbstop|coco|banca|diarios|laranja|puesto|bolero|flores|anilla|sharebikes|escooters|jianbing|hulan|denglong|mendun|noodlecart|fruitcart|spirithouse|breadracks|coffeechairs|canejuice|waterjars|kerbstripes|flowerbed|dockbikes|sunbins|adbench|fruitcart|parkpole|kickscoots|steelposts|cactusbed|palmpot|plastik|mamak|bungarampai|duriancart|kakilima|onthel|potbunga|sorbetes|ihawan|bukocart)/;
-const BIG = /^(hoopstand|scoretable|courtseats|ballrack|popcorn|taverntable|tavernbrolly|yule[a-z]+|winterhut|winterbooth|winterfir|nationflag|edicola|shed|kiosk|stand|stop|iron|steel|station|halal|hotdogs|sausages|chimney|arm|guimard|dervaux|morris|presse|denchu|chika|hei|parasol|thela|chai|paan|bikerow|redbox|tubest|belisha|hirebikes|bistro|dockbikes|hkstall|pocha|bunsik|dxbstop|sgtrough|dxbtrough|coco|banca|diarios|puesto|flores|jianbing|noodlecart|fruitcart|spirithouse|saofai|canejuice|sharebikes|escooters|hulan|denglong|breadracks|flowerbed|dockbikes|sunbins|adbench|fruitcart|parkpole|steelposts|cactusbed|palmpot|plastik|mamak|bungarampai|duriancart|kakilima|onthel|sorbetes|ihawan|bukocart)/;
+const BIG = /^(hoopstand|scoretable|courtseats|ballrack|popcorn|taverntable|tavernbrolly|yule[a-z]+|winterhut|winterbooth|winterfir|nationflag|edicola|shed|kiosk|stand|stop|iron|steel|station|halal|hotdogs|sausages|chimney|guimard|dervaux|morris|presse|denchu|chika|hei|parasol|thela|chai|paan|bikerow|redbox|tubest|belisha|hirebikes|bistro|dockbikes|hkstall|pocha|bunsik|dxbstop|sgtrough|dxbtrough|coco|banca|diarios|puesto|flores|jianbing|noodlecart|fruitcart|spirithouse|saofai|canejuice|sharebikes|escooters|hulan|denglong|breadracks|flowerbed|dockbikes|sunbins|adbench|fruitcart|parkpole|steelposts|cactusbed|palmpot|plastik|mamak|bungarampai|duriancart|kakilima|onthel|sorbetes|ihawan|bukocart)/;
 
 /** props.js's shapes for a New York street, in place of its own: the lights on their long arm (signalleft's reaches the other way, from an avenue's left), the city's hydrant. A city of Europe's has its lights on low posts at the kerb. ({} elsewhere.) */
 export const kerbKinds = city => Object.fromEntries( ( hasKerb( city ) ? [ [ 'signal' ], [ 'signalleft' ], [ 'hydrant' ] ] : japanese( city?.region ) ? [ [ 'signal', 'shingo' ], [ 'signalleft', 'shingoleft' ] ] : kerbside( city ) ? [ [ 'signal', 'feu' ], [ 'signalleft', 'feuleft' ] ] : [] )
 	.map( ( [ name, shape = name ] ) => [ name, [ { geometry: shapeOf( shape ), material: kerbPaint() } ] ] ) );
 /** Where those lights' lamps are, for signals.js ({}: where props.js's own have them). */
 export const lampsOf = ( city, left ) => hasKerb( city ) ? { heads: left ? SIGNAL.heads.map( x => - x ) : SIGNAL.heads, front: SIGNAL.front } : japanese( city?.region ) ? { lamps: left ? LAMPS.map( ( [ x, ...rest ] ) => [ { red: - x.red, amber: - x.amber, green: - x.green }, ...rest ] ) : LAMPS }
-	: kerbside( city ) ? { lamps: POST_LAMPS.map( ( [ x, ...rest ] ) => [ left ? - x : x, ...rest ] ) } : {};
+	: kerbside( city ) ? { lamps: POST_LAMPS.map( ( [ x, ...rest ] ) => [ left ? - x : x, ...rest ] ) } : left ? { heads: HEADS.map( x => - x ) } : {};
+
+/** Which of corner-rules.js's PERCHES those lights are, for the street's name on top. */
+export const perchOf = city => hasKerb( city ) ? 'york' : japanese( city?.region ) ? 'tokyo' : kerbside( city ) ? 'post' : 'arm';
 
 // How high the ground is where a thing stands: on the sidewalk's raised strip, down its back edge to the ground beyond, on a
 // square paved a kerb's height up, or on the road.
@@ -95,17 +98,15 @@ export function* kerbParts( city, at, { footprints = [], net, built, roadsNear, 
 	const rings = footprints.filter( f => ! f.raised ).map( f => f.p.map( v => [ v.x, v.y ] ) );
 	yield;
 	const plan = yield* planKerb( city, { net, field, rings, built, road: roadsNear, skip, stood, trees, sizes: { BAY, DEPTHS, CORNER, WELL }, small: TOUCH, shop } );
-	const floor = floorOf( city, field, at ), names = streetNames( city );
+	const floor = floorOf( city, field, at );
 	yield;
 
-	// --- the lights' own: the crossing street's name on each arm, and the walking man or the hand -----------------
+	// --- the lights' own: the walking man or the hand (the crossing street's name on top: corner-names.js) -----------
 	const things = plan.things, lights = [], m = new Matrix4(), q = new Quaternion(), v = new Vector3(), s = new Vector3(), up = new Vector3( 0, 1, 0 ), side = new Vector3( 0, 0, 1 ), tilt = new Quaternion();
 	if ( hasKerb( city ) ) for ( const signal of signals ) {
 
 		const { approach, matrix } = signal, light = { signal, at: things.length, count: 0, now: '' };
-		const other = approach?.junction.approaches.find( a => a.group !== approach.group && names( a.edge.road ) ) ?? null, name = other ? names( other.edge.road ) : '';
 		const add = ( kind, x, y ) => { things.push( { kind, e: - matrix.elements[ 12 ], n: matrix.elements[ 14 ], matrix: new Matrix4().makeTranslation( x, y, 0 ).premultiply( matrix ), with: true } ); light.count ++; };
-		if ( name ) add( `arm:${ name }`, signal.left ? - 1.95 : 1.95, 5.97 );
 		if ( approach && ! TOUCH ) { light.walk = things.length; add( 'walk', 0, 0 ); light.hand = things.length; add( 'hand', 0, 0 ); }
 		if ( light.count ) lights.push( light );
 

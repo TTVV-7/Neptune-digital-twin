@@ -21,13 +21,23 @@ export function shortName( name, most = 30 ) {
 
 }
 
+/** A city's street names, { streets, of }: its own, or among its street's things in New York, London and the like (null if it has none). */
+export const namesOf = city => city.names?.streets?.length ? city.names : city.street?.names?.streets?.length ? city.street.names : null;
+
 /** A road's name as its signs have it, by its number in the city's roads ('' if it has none). */
 export function nameWriter( city ) {
 
-	const names = city.names, list = ( names?.streets ?? [] ).map( name => shortName( name ) );
+	const names = namesOf( city ), list = ( names?.streets ?? [] ).map( name => shortName( name ) );
 	return road => list[ ( names?.of?.[ road ] ?? 0 ) - 1 ] ?? '';
 
 }
+
+// Where the name goes on each kind of traffic light: m along its arm (+x) from the post to the board's near end, and up to its foot.
+// It stands on top of the arm, or of the post where there's no arm, clear of the lamps however big it's drawn.
+export const PERCHES = { arm: [ 0.35, 6.2 ], york: [ 0.35, 6.68 ], tokyo: [ 0.35, 5.84 ], post: [ - 0.25, 3.5 ] };
+// Up to `near` m away it's its true size; past that it's drawn bigger, to look the same size, up to `most` times.
+export const GROWS = { near: 13, most: 3.4 };
+export const grownBy = distance => Math.min( GROWS.most, Math.max( 1, distance / GROWS.near ) );
 
 // The way a way in runs, whichever way along it: 0 the same, 1 square across.
 const across = ( a, b ) => Math.abs( Math.sin( a - b ) );
