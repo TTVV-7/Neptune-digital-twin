@@ -192,7 +192,7 @@ export const METRICS = {
 	// Places set off for, by device, whether or not they opened: what its page_killed is out of.
 	city_asked: { key: oneOf( DEVICES ), most: 10 },
 	city_failed_why: { key: oneOf( CITY_WHY ), most: 10 },
-	city_killed_while: { key: oneOf( [ 'opening', 'driving' ] ), most: 2 },
+	city_killed_while: { key: oneOf( [ 'opening', 'driving', 'again' ] ), most: 3 },
 	// Whether the 3D was lost with the page out of sight (or just back), opening its place, or driving; and the
 	// part of the frame that failed in the script, by the name hold-up.js's guard has for it.
 	city_lost_while: { key: oneOf( [ 'away', 'opening', 'driving' ] ), most: 2 },

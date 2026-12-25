@@ -465,7 +465,7 @@ export async function release( fetcher ) {
 
 }
 
-// lat, lon: the middle; half: the square's half side (m); decodeElevation( url ) -> { width, height,
+// lat, lon: the middle; half: the square's half side (m), or with none asked, `most` at the widest; decodeElevation( url ) -> { width, height,
 // data } (RGBA bytes); progress( share, label ). Answers the city as loadCity gives it (the ground
 // read: heights in m and each spot's kind), and how long each part took.
 // For an area joined to one already built (the next square over, main.js's outskirts): `cos`, the
@@ -475,7 +475,7 @@ export async function release( fetcher ) {
 // `facing`: the drive begins in the very middle, looking this way (degrees from north): famous-views.js.
 // `region`: which part of the world its buildings are like (regions.js); null, as the first cities' are.
 // `asItLies`: the ground keeps its own slopes, for work that's measured on it.
-export async function buildPlace( { lat, lon, half: asked, name = 'Somewhere', facing = null, decodeElevation, progress = () => {}, fetcher = fetch, cos = null, shift = null, region = PLAIN ? null : regionAt( lat, lon ), mapped = null, looks = null, site = readSite, asItLies = false } ) {
+export async function buildPlace( { lat, lon, half: asked, most = Infinity, name = 'Somewhere', facing = null, decodeElevation, progress = () => {}, fetcher = fetch, cos = null, shift = null, region = PLAIN ? null : regionAt( lat, lon ), mapped = null, looks = null, site = readSite, asItLies = false } ) {
 
 	const began = Date.now();
 	const cos0 = cos ?? Math.cos( lat * Math.PI / 180 );
@@ -533,7 +533,7 @@ export async function buildPlace( { lat, lon, half: asked, name = 'Somewhere', f
 		} ) ) );
 		const side = 2 * Math.PI * R * cos0 / 2 ** z / 1000;
 		const density = Math.max( 1, Math.max( ...counts ) / ( side * side ) );
-		half = Math.round( Math.max( 1100, Math.min( REGIONS[ region ]?.square ?? 3000, Math.sqrt( 11000 / density ) * 500 ) ) / 100 ) * 100;
+		half = Math.min( most, Math.round( Math.max( 1100, Math.min( REGIONS[ region ]?.square ?? 3000, Math.sqrt( 11000 / density ) * 500 ) ) / 100 ) * 100 );
 		frame();
 
 	} catch { /* the usual size */ }
