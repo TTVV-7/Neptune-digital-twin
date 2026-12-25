@@ -19,6 +19,9 @@ const PLACES = [
 	// (The Embarcadero's and Dolores Street's palms are Canary Island dates; gums and cypresses in the parks; magnolias and glossy figs on the hills.)
 	[ 'san francisco', 37.76, - 122.44, 12, { swap: { palm: 'date', maple: [ [ 'ficus', 0.35 ], [ 'magnolia', 0.25 ], [ 'maple', 0.4 ] ], umbrella: [ [ 'umbrella', 0.55 ], [ 'gum', 0.45 ] ] }, bushes: [ [ 'shrub', 0.5 ], [ 'lavender', 0.2 ], [ 'agave', 0.1 ], [ 'bougainvillea', 0.2 ] ] } ],
 	[ 'paris', 48.86, 2.34, 20, { bushes: GARDEN } ],
+	// (BC's rainforest and mountain towns: firs and cedars, no blossom avenues.)
+	[ 'tofino', 49.153, - 125.906, 30, { swap: { cherry: 'fir', maple: [ [ 'fir', 0.4 ], [ 'cedar', 0.4 ], [ 'maple', 0.2 ] ], oak: 'cedar' } } ],
+	[ 'whistler', 50.116, - 122.955, 20, { swap: { cherry: 'fir', maple: [ [ 'fir', 0.45 ], [ 'cedar', 0.25 ], [ 'maple', 0.3 ] ], oak: 'fir' } } ],
 	// (Camphors in the parks and round the shrines, clipped azaleas along every other sidewalk, hydrangeas.)
 	[ 'tokyo', 35.68, 139.75, 40, { swap: { olive: 'camphor', oak: 'camphor' }, bushes: EASTERN } ],
 	// (Its own flower is an orchid tree's, purple-pink; flame trees; camphors and figs.)
