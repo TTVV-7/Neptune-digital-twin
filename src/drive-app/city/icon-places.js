@@ -625,6 +625,8 @@ export const ICON_PLACES = [
 	{ id: 'atomium', lat: 50.894941, lon: 4.341547, far: 2500, reach: 55, heading: 90, size: [ 90, 90 ], clear: [ - 85, - 85, 85, 85 ], bare: [ - 52, - 52, 52, 60 ], stand: [ 0, 150, 0, 0 ], open: 20 },
 	{ id: 'little-mermaid', lat: 55.69287, lon: 12.599282, far: 200, reach: 3, heading: 270, size: [ 5, 4 ], clear: [ 0, 0, 0.1, 0.1 ], bare: [ - 4, - 4, 4, 10 ], stand: [ 0, 40, 0, 0 ] },
 	{ id: 'angel-of-the-north', lat: 54.914118, lon: - 1.589523, far: 1500, reach: 30, heading: 90, size: [ 56, 6 ], clear: [ 0, 0, 0.1, 0.1 ], bare: [ - 30, - 12, 30, 50 ], stand: [ 0, 75, 0, 0 ], open: 12 },
+	{ id: 'petra-treasury', lat: 30.322085, lon: 35.451536, far: 700, reach: 45, heading: 0, size: [ 76, 70 ], clear: [ - 40, - 36, 40, 45 ], bare: [ - 40, - 36, 40, 60 ], flat: [ - 45, - 45, 45, 60 ], stand: [ 0, 55, 0, 0 ] },
+	{ id: 'mount-rushmore', lat: 43.878939, lon: - 103.458943, far: 2500, reach: 70, heading: 10, size: [ 120, 90 ], clear: [ - 65, - 55, 65, 40 ], bare: [ - 62, - 55, 60, 40 ], flat: [ - 75, - 70, 75, 110 ], stand: [ 0, 130, 0, 0 ], open: 20 },
 	{ id: 'borobudur', lat: - 7.607977, lon: 110.20385, far: 1500, reach: 40, heading: 90, size: [ 120, 120 ], clear: [ - 66, - 66, 66, 66 ], bare: [ - 90, - 90, 90, 90 ], flat: true, stand: [ - 100, 6, 0, 0 ] },
 	{ id: 'himeji-castle', lat: 34.839328, lon: 134.69402, far: 1800, reach: 40, heading: 90, size: [ 50, 40 ], clear: [ - 110, - 90, 100, 110 ], bare: [ - 34, - 30, 24, 20 ], stand: [ 10, 110, 0, 0 ] },
 	{ id: 'britannia-mill', lat: 49.622669, lon: - 123.203746, far: 1800, reach: 40, heading: 90, size: [ 110, 110 ], clear: [ - 52, - 52, 52, 52 ], stand: [ - 150, 110, 0, 0 ] },
