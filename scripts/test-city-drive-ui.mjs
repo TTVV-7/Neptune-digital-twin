@@ -42,8 +42,9 @@ before( async () => {
 	browser = await chromium.launch( { args: [ '--use-gl=angle', '--use-angle=swiftshader', '--enable-unsafe-swiftshader' ] } );
 	page = await browser.newPage( { viewport: { width: 1280, height: 760 } } );
 	page.on( 'pageerror', e => errors.push( String( e ) ) );
-	// (No Worker here: its /api/config isn't there, nor Wikipedia for the sights, and the page does without.)
-	page.on( 'console', m => m.type() === 'error' && ! /\/api\/|wikipedia\.org/.test( m.location().url ) && errors.push( m.text() ) );
+	// (No Worker here: its /api/config isn't there, nor Wikipedia for the sights, nor Overture's tiles of
+	// the names of areas (areas.js), and the page does without.)
+	page.on( 'console', m => m.type() === 'error' && ! /\/api\/|wikipedia\.org|overturemaps-extras/.test( m.location().url ) && errors.push( m.text() ) );
 	await page.route( '**/*', route => {
 
 		const url = route.request().url();
