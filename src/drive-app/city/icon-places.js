@@ -628,6 +628,9 @@ export const ICON_PLACES = [
 	{ id: 'surrey-library', lat: 49.190655, lon: - 122.849395, flat: true, reach: 45, heading: 90, size: [ 56, 84 ], clear: [ - 16, - 26, 16, 26 ], stand: [ - 55, 25, 0, 0 ] },
 	{ id: 'surrey-hall', lat: 49.19124, lon: - 122.849282, flat: true, reach: 65, heading: 90, size: [ 124, 68 ], clear: [ - 45, - 22, 45, 16 ] },
 	{ id: 'surrey-tower', lat: 49.187827, lon: - 122.849676, flat: true, reach: 45, far: 500, heading: 90, size: [ 50, 80 ], clear: [ - 16, - 22, 16, 22 ] },
+	// Steveston (scripts/blender/steveston.py): the Gulf of Georgia Cannery on its wharf, and the fishing fleet tied along the floats.
+	{ id: 'steveston-cannery', lat: 49.124617, lon: - 123.186789, reach: 40, far: 400, heading: 90, size: [ 75, 90 ], clear: [ - 40, - 57, 36, 33 ] },
+	{ id: 'steveston-boats', lat: 49.1234, lon: - 123.1855, afloat: 0, far: 600, reach: 9, heading: 90, size: [ 220, 160 ], clear: [ 0, 0, 0, 0 ] },
 	// Kingman, on Route 66: the locomotive in its park, the old powerhouse, and the shield a car drives through.
 	{ id: 'kingman-steam', lat: 35.189645, lon: - 114.05798, flat: true, reach: 24, heading: 15, size: [ 46, 8 ], clear: [ - 26, - 6, 24, 6 ], stand: [ - 41, - 26, 0, 0 ], open: 12 },
 	{ id: 'kingman-powerhouse', lat: 35.189103, lon: - 114.05893, reach: 30, heading: 102, size: [ 52, 36 ], clear: [ - 28, - 20, 30, 20 ] },
