@@ -75,6 +75,17 @@ function regionLook( lat, lon, raised, dry ) {
 		each: { park: 260, forest: 220, shrub: 90 }, forests: [], gap: 12, bare: 0.45, small: 0.7, under: 0.15,
 		ground: { yard: 0xc9b48c, green: 0x6f9a48, dry: 0.75 },
 	};
+	// The Mojave along old Route 66 (Kingman, Oatman, Seligman): creosote and cactus, a juniper here and there, tan hills. No palms.
+	if ( lat > 34.2 && lat < 36.6 && lon > - 115 && lon < - 112.5 && regionAt( lat, lon ) === 'sunbelt' ) return {
+		name: 'Mojave',
+		street: [ [ 'juniper', 0.45 ], [ 'olive', 0.3 ], [ 'cactus', 0.25 ] ],
+		park: [ [ 'olive', 0.45 ], [ 'juniper', 0.35 ], [ 'maple', 0.2 ] ],
+		forest: [ [ 'juniper', 1 ] ],
+		bushes: [ [ 'shrub', 0.55 ], [ 'agave', 0.45 ] ],
+		wild: { scrub: { trees: [ [ 'cactus', 0.4 ], [ 'juniper', 0.6 ] ], each: 900, sparse: true } },
+		each: { park: 500, forest: 600, shrub: 120 }, forests: [], gap: 28, bare: 0.6, small: 0.8, under: 0.3,
+		ground: { yard: 0xc2a77e, green: 0x96955f, forest: 0x8a7a54, scrub: 0xa88f66, meadow: 0xbfa374, dry: 1 },
+	};
 	// Mostly bare ground round it (place.js, from the land cover): a desert town, whatever its
 	// latitude. Few trees, and yards of dust and dry grass, not lawn.
 	if ( dry > 0.45 && ! [ 'vegas', 'losangeles', 'sandiego', 'honolulu' ].includes( regionAt( lat, lon ) ) ) return {

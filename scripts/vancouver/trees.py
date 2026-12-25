@@ -26,6 +26,8 @@ from measure import BASE, BLOCK, ENV, MARGIN, R
 
 # Further than this from any building it's a wood's: only its tallest, a tree to some 11 m.
 NEAR, WOOD = 38, 5
+# Whose roofs are left out of the wood: south, west, north, east (the North Shore's, unless BOUNDS says).
+SOUTH, WEST, NORTH, EAST = map( float, os.environ.get( 'BOUNDS', '49.294,-123.30,49.39,-122.92' ).split( ',' ) )
 
 
 def block( job ):
@@ -84,7 +86,7 @@ if __name__ == '__main__':
 	lat0, lon0 = map( float, sys.argv[ 2 ].split( ',' ) )
 	cos = math.cos( math.radians( lat0 ) )
 	os.makedirs( f'{ folder }/trees', exist_ok = True )
-	all_ = [ b for b in json.load( open( f'{ folder }/buildings.json' ) ) if not b.get( 'under' ) and -123.30 < b[ 'lon' ] < -122.92 and 49.294 < b[ 'lat' ] < 49.39 ]
+	all_ = [ b for b in json.load( open( f'{ folder }/buildings.json' ) ) if not b.get( 'under' ) and WEST < b[ 'lon' ] < EAST and SOUTH < b[ 'lat' ] < NORTH ]
 	flat = np.array( [ q for b in all_ for q in b[ 'ring' ] ] )
 	xs, ys = transform( 'EPSG:4326', 'EPSG:3979', ( lon0 + np.degrees( flat[ :, 0 ] / ( R * cos ) ) ).tolist(), ( lat0 + np.degrees( flat[ :, 1 ] / R ) ).tolist() )
 	xy, jobs, k = np.column_stack( [ xs, ys ] ), {}, 0
