@@ -64,28 +64,126 @@ class Block:
                 self.k.poly(end, self.at(u0, eave, v), self.at(m, eave + rise, v), self.at(u1, eave, v))
 
 
+def logs():
+    """Squared logs under old white paint, their joints open here and there. 4.2 m by 4.2 m, twelve courses."""
+    N, rows = 768, 12
+    rnd = np.random.default_rng(1853)
+    y, x = np.mgrid[0:N, 0:N]
+    wave = 2.5 * noise((N, N), 40, 160, rnd)
+    v = ((y + wave) * rows / N) % 1
+    row = ((y + wave) * rows // N).astype(int) % rows
+    near = np.minimum(v, 1 - v) * N / rows
+    grain = noise((N, N), 2, 60, rnd)
+    c = np.ones((N, N, 3)) * rgb(0xecebe4) * (1 + 0.03 * rnd.uniform(-1, 1, rows)[row] + 0.045 * grain + 0.03 * noise((N, N), 50, 90, rnd))[..., None]
+    gap = np.clip(1 - near / (2.4 + 1.6 * np.clip(noise((N, N), 30, 90, rnd), 0, 1)), 0, 1)
+    c *= (1 - 0.62 * gap)[..., None]
+    split = (np.abs(noise((N, N), 9, 120, rnd)) < 0.012) & (near > 8)
+    c[split] *= 0.62
+    return picture("vi_hewn_logs", np.clip(c, 0, 1), 0.9)
+
+
+def shingles():
+    N, rows = 512, 14
+    rnd = np.random.default_rng(14)
+    y, x = np.mgrid[0:N, 0:N]
+    row = y * rows // N
+    at = (x * 18 / N + rnd.uniform(0, 1, rows)[row]) % 18
+    v = (y * rows / N) % 1
+    c = np.ones((N, N, 3)) * rgb(0x4d453c) * (1 + 0.22 * rnd.uniform(-1, 1, (rows, 18))[row, at.astype(int)] + 0.12 * noise((N, N), 12, 3, rnd))[..., None]
+    c *= (1 - 0.55 * (v > 0.88) - 0.3 * ((at % 1) < 0.07))[..., None]
+    return picture("vi_cedar_shakes", np.clip(c, 0, 1), 0.95)
+
+
 def bastion(k):
-    white = mat("vi_white", 0xeeeae0, 0.85)
-    dark = mat("vi_dark", 0x3a3330, 0.8)
-    roof = mat("vi_shingle", 0x7a3a30, 0.8)
-    stone = mat("vi_stone", 0x8d857a, 0.95)
-    eight = dict(n=8, turn=TAU / 16, angle=20)
-    k.turned(stone, [(5.6, 0), (5.5, 0.9), (0.1, 0.9)], **eight)
-    k.turned(white, [(4.5, 0.9), (4.5, 6.4)], **eight)
-    k.turned(dark, [(4.55, 3.6), (4.55, 3.85)], **eight)
-    k.turned(dark, [(4.5, 6.4), (5.35, 6.7)], **eight)
-    k.turned(white, [(5.35, 6.7), (5.35, 9.9)], **eight)
-    k.turned(dark, [(5.4, 9.9), (6.1, 10.2)], **eight)
-    k.turned(roof, [(6.1, 10.2), (0.15, 14.2)], **eight)
-    k.pipe(dark, [(0, 14, 0), (0, 18.5, 0)], 0.09, 5)
-    k.poly(mat("vi_flag", 0xc33a32, 0.8), (0.1, 18.4, 0), (2.2, 18.2, 0), (2.2, 17.0, 0), (0.1, 17.2, 0))
-    for i in range(8):
+    """The Hudson's Bay Company's blockhouse of 1853: eight sides of squared logs, the top storey standing out over the lower."""
+    wood, roof, paint = Skin(logs(), 4.2), Skin(shingles(), 3.2), mat("vi_white", 0xe9e7df, 0.85)
+    black, tin, red = mat("vi_black", 0x1d1c1c, 0.75), mat("vi_tin", 0xa9adaf, 0.5, 0.12), mat("vi_ensign", 0xb52a2c, 0.8)
+    navy, iron = mat("vi_navy", 0x25305c, 0.8), mat("vi_iron", 0x2a2a2c, 0.6)
+    corner = lambda i, r, y: (r * math.cos(TAU * (i + 0.5) / 8), y, r * math.sin(TAU * (i + 0.5) / 8))
+
+    def ring(m, r0, y0, r1, y1):
+        for i in range(8):
+            q = (corner(i + 1, r0, y0), corner(i, r0, y0), corner(i, r1, y1), corner(i + 1, r1, y1))
+            m.poly(*q) if isinstance(m, Skin) else k.poly(m, *q)
+
+    def side(i, r):
+        """Working on one side: along it, up, out."""
         a = TAU * i / 8
-        for y, r, w, h in ((2.0, 4.5, 0.35, 0.9), (4.8, 4.5, 0.35, 0.9), (7.9, 5.35, 0.45, 0.8)):
-            d = r * math.cos(TAU / 16) + 0.05
-            cx, cz = math.cos(a) * d, math.sin(a) * d
-            ux, uz = -math.sin(a) * w, math.cos(a) * w
-            k.poly(dark, (cx - ux, y, cz - uz), (cx + ux, y, cz + uz), (cx + ux, y + h, cz + uz), (cx - ux, y + h, cz - uz))
+        c, s, d = math.cos(a), math.sin(a), r * math.cos(TAU / 16)
+        return lambda u, y, o: (c * (d + o) - s * u, y, s * (d + o) + c * u)
+
+    R, T = 3.8, 4.75
+    ring(wood, R + 0.22, -2.5, R + 0.22, 1.5)
+    ring(paint, R + 0.34, 1.4, R + 0.30, 1.52)
+    ring(paint, R + 0.30, 1.52, R, 1.66)
+    ring(wood, R, 1.5, R, 6.8)
+    ring(wood, R, 6.8, T, 8.4)
+    ring(paint, T + 0.07, 8.3, T + 0.07, 8.72)
+    ring(paint, T + 0.07, 8.72, T, 8.74)
+    ring(wood, T, 8.6, T, 11.6)
+    for i in range(8):                                                                                 # boards down every corner
+        for r, y0, y1 in ((R, 1.6, 6.8), (T, 8.7, 11.5)):
+            for e in (-1, 1):
+                F = side(i, r)
+                half = r * math.sin(TAU / 16)
+                k.box(paint, (0.2, y1 - y0, 0.05), (e * (half - 0.09), y0, 0.02), F)
+    # the roof: shakes, ribs down its hips, a tin cap and the flagpole
+    apex = 14.9
+    E = 5.65
+    ring(roof, E, 11.05, 0.32, apex)
+    ring(paint, E, 10.93, E, 11.05)
+    ring(paint, T - 0.1, 11.45, E, 10.93)
+    for i in range(8):
+        k.pipe(mat("vi_hip", 0x3d3730, 0.95) if i == 0 else bpy.data.materials["vi_hip"], [corner(i, E, 11.07), corner(i, 0.3, apex + 0.02)], 0.09, 4)
+    k.turned(tin, [(0.62, apex - 0.35), (0.22, apex + 0.45), (0.13, apex + 0.5)], 8)
+    k.turned(tin, [(0.12, apex), (0.075, 20.4), (0.17, 20.4), (0.17, 20.55), (0.02, 20.6)], 8)
+    wave = lambda x: 0.16 * math.sin(x * 3.2)
+    for j in range(6):
+        x0, x1 = 0.12 + j * 0.38, 0.12 + (j + 1) * 0.38
+        for y0, y1 in ((18.7, 19.35), (19.35, 20.0)):
+            m = navy if j < 2 and y0 > 19 else red
+            sag = 0.05
+            k.poly(m, (x0, y0 - x0 * sag, wave(x0)), (x1, y0 - x1 * sag, wave(x1)), (x1, y1 - x1 * sag, wave(x1)), (x0, y1 - x0 * sag, wave(x0)))
+
+    def shutter(F, u, y, w, h):
+        k.box(black, (w, h, 0.07), (u, y, 0.05), F)
+        for e in (-1, 1):
+            k.box(iron, (w - 0.1, 0.06, 0.03), (u, y + h * (0.5 + e * 0.32), 0.10), F)
+        k.box(paint, (w + 0.22, 0.09, 0.12), (u, y - 0.09, 0.05), F)
+
+    for i in range(8):
+        F, G = side(i, R), side(i, T)
+        shutter(G, 0, 9.0, 0.95, 1.0)                                                                  # gun ports above, slits for muskets
+        k.box(black, (1.05, 0.07, 0.03), (0, 10.55, 0.03), G)
+        if i != 4:
+            shutter(F, 0, 5.0, 1.15, 1.5)
+            k.box(black, (0.95, 0.07, 0.03), (0, 3.5, 0.03), F)
+    F = side(4, R)                                                                                     # the west side: two doors one over the other, a landing, a bell
+    k.box(black, (0.95, 2.05, 0.07), (0, 1.75, 0.04), F)
+    k.box(black, (0.95, 2.5, 0.07), (0, 5.0, 0.04), F)
+    for y, h in ((1.75, 2.05), (5.0, 1.9)):
+        for e in (-1, 1):
+            k.box(paint, (0.12, h, 0.1), (e * 0.54, y, 0.05), F)
+    k.pipe(iron, [F(0.75, 7.0, 0.5), F(0.75, 8.3, 0.75), F(0.75, 8.3, 1.45), F(0.75, 7.1, 1.45)], 0.04, 5)
+    x, y, z = F(0.75, 6.75, 1.45)
+    k.turned(iron, [(0.27, 0), (0.2, 0.12), (0.15, 0.36), (0.05, 0.46)], 10, at=(x, y, z))
+    k.box(paint, (1.9, 0.12, 1.5), (0, 1.6, 1.05), F)
+    for u in (-0.9, 0.9):
+        for o in (0.4, 1.72):
+            k.box(paint, (0.12, 4.4, 0.12), (u, -1.5, o), F)
+    k.pipe(paint, [F(-0.9, 0.0, 1.75), F(0.9, 1.5, 1.75)], 0.045, 4)
+    k.pipe(paint, [F(0.9, 0.0, 1.75), F(-0.9, 1.5, 1.75)], 0.045, 4)
+    for h in (2.25, 2.85):
+        k.box(paint, (1.9, 0.08, 0.06), (0, h, 1.72), F)
+        k.box(paint, (0.06, 0.08, 1.4), (0.9, h, 1.05), F)
+    for i in range(12):                                                                                # steps down beside the wall
+        k.box(paint, (0.3, 0.07, 1.1), (-1.1 - i * 0.29, 1.42 - i * 0.2, 1.05), F)
+    for o in (0.45, 1.65):
+        k.pipe(paint, [F(-0.95, 1.45, o), F(-4.4, -0.95, o)], 0.09, 4)
+        k.pipe(paint, [F(-0.95, 2.85, o), F(-4.4, 0.45, o)], 0.05, 4)
+        for i in (1.5, 3.4):
+            k.box(paint, (0.1, 2.6, 0.1), (-0.9 - i, 1.5 - i * 0.69 - 1.2, o), F)
+    return [wood.solid("logs"), roof.solid("roof")]
 
 
 def brickwork():
@@ -232,5 +330,5 @@ if __name__ == "__main__":
     skins = PLACES[name](k)
     node = together(name, skins + [k.node("solid", ground=False)], 4.0, 0.5)
     if len(sys.argv) > 3:
-        look("/tmp/sf/prev/is", (0, 7, 0), 13, [(330, 6), (50, 12)], 1100)
+        look("/tmp/sf/prev/is", (0, 9, 0), 17, [(330, 6), (270, 4)], 1100)
     export(os.path.join(out, name + ".glb"), [node])

@@ -1,191 +1,255 @@
-"""The big railway hotel on Victoria's Inner Harbour for City Drive: brick wings, steep slate roofs, stone
-pavilions and turrets, the arcaded porch and ivy. The map already draws the Parliament Buildings.
-  python victoria.py OUT id    ( x out from the back, z south, metres; heading 99 in icon-places.js ) Shape from
-OpenStreetMap; photos looked at only. No lettering."""
+"""The Empress, Victoria ( Francis Rattenbury 1908, north wing 1929 ) for City Drive: mauve brick over a stone foot, a
+recessed middle with five stone gables over a porch, two tall pavilions under steep slate points, green domes in the
+corners between, and the wings behind. As it stands now, its ivy taken off.
+  python victoria.py OUT id [preview]    ( x out from the back, z south, metres; heading 99 in icon-places.js; its front looks toward -x )
+The outline is OpenStreetMap's, heights measured from photos looked at only; everything is painted ( painted.py ). No lettering."""
 import math
 import os
 import sys
 
 sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
 import bpy  # noqa: E402,F401
+import numpy as np  # noqa: E402
+from angkor import Painted  # noqa: E402
+from chichen import blocks  # noqa: E402
+from grand import copper, fronts, grand, slates  # noqa: E402
+from hatley import Skin  # noqa: E402
 from lib import export, mat, reset  # noqa: E402
-from mason import TAU, Kit  # noqa: E402
+from painted import look, together  # noqa: E402
 
-# the footprint, ( east, north ) turned square to the building
+# the footprint, ( east, north ) turned square to the building, the open side on the left going along
 RING = [(19.6, 36.7), (16.3, 37.0), (16.0, 50.0), (-8.2, 49.7), (-17.0, 44.0), (-17.1, 50.5), (-40.7, 50.1), (-40.6, 43.6), (-42.9, 43.6),
         (-42.7, 33.8), (-40.5, 33.9), (-40.4, 27.4), (-16.9, 27.8), (-17.0, 35.4), (-7.1, 35.5), (-6.9, 18.3), (-10.2, 18.2), (-10.2, 16.3),
-        (-24.5, 16.1), (-24.6, 19.8), (-39.8, 19.6), (-39.8, 15.7), (-44.9, 15.7), (-44.9, -38.2), (-39.3, -38.2), (-39.3, -42.2),
-        (-34.3, -42.2), (-34.3, -51.0), (-29.0, -51.0), (-29.0, -42.2), (-24.2, -42.2), (-24.2, -37.9), (-10.1, -37.9), (-10.1, -63.0),
-        (6.4, -63.0), (6.3, -24.3), (12.6, -24.3), (12.5, -18.5), (19.8, -18.4)]
+        (-24.5, 16.1), (-24.6, 19.8), (-39.8, 19.6), (-39.8, 15.7), (-44.9, 15.7), (-44.9, 0.5), (-41.0, 0.5), (-41.0, -23.0), (-44.9, -23.0),
+        (-44.9, -38.2), (-39.3, -38.2), (-39.3, -42.2), (-34.3, -42.2), (-34.3, -51.0), (-29.0, -51.0), (-29.0, -42.2), (-24.2, -42.2),
+        (-24.2, -37.9), (-10.1, -37.9), (-10.1, -63.0), (6.4, -63.0), (6.3, -24.3), (12.6, -24.3), (12.5, -18.5), (19.8, -18.4)]
 # the conference hall built on at the north end
 HALL = [(-16.0, 50.0), (-8.2, 50.0), (16.0, 59.9), (46.8, 51.5), (53.1, 71.8), (-6.8, 90.3), (-12.7, 71.9), (-19.8, 71.8), (-19.7, 64.3), (-16.4, 64.0)]
-WALL = 23.0
+FOOT, EAVE, TALL = 5.4, 21.7, 23.0
 
 
-def walls(k, p, ring, top, floors, brick, spacing=3.1):
-    pts = [(x, -n) for x, n in ring]
-    area = sum(pts[i][0] * pts[i - 1][1] - pts[i - 1][0] * pts[i][1] for i in range(len(pts)))
-    sign = 1.0 if area < 0 else -1.0
-    for i, (ax, az) in enumerate(pts):
-        bx, bz = pts[(i + 1) % len(pts)]
-        L = math.hypot(bx - ax, bz - az)
-        if L < 0.5:
-            continue
-        tx, tz = (bx - ax) / L, (bz - az) / L
-        nx, nz = sign * tz, -sign * tx
+def build(name):
+    k = Painted()
+    clay, pale = (0x8f7369, 0x735b55), 0xc9c2b2
+    side = (Skin(fronts("ev_side", (1, 2, 2, 1), 4, False, seed=8, clay=clay), 1), 4, 4, 3.7)
+    pairs = (Skin(fronts("ev_pairs", (2, 2), 2, False, seed=21, clay=clay), 1), 2, 2, 4.6)
+    attic = (Skin(fronts("ev_attic", (1, 1), 1, False, "ashlar", seed=5, pale=pale), 1), 2, 1, 3.7)
+    foot = (Skin(fronts("ev_foot", (1, 1), 1, True, "ashlar", seed=6, pale=0xb5ab9b), 1), 2, 1, 4.0)
+    stone = Skin(blocks("ev_ashlar", pale, 10, 0.25, 2, 0.24, 512), 5.0)
+    slate, green = Skin(slates("ev_slates", 0x6d747d, 3), 4.4), Skin(copper("ev_patina", 0x79ab99, 0x9cc4b4, 4), 4.6)
+    trim, void = mat("ev_dressed", 0xd3ccbc, 0.88), mat("ev_void", 0x2a2b2c, 0.9)
+    glass, bar = mat("ev_glass", 0x3c4a57, 0.15, 0.1), mat("ev_bar", 0xb4b0a4, 0.7)
+    iron, lead, chim = mat("ev_iron", 0x46494c, 0.6, 0.3), mat("ev_lead", 0x7b7d7e, 0.9), mat("ev_chimney", 0xa58a78, 0.92)
+    dome, red, white = mat("ev_dome", 0x7fb3a1, 0.6, 0.1), mat("ev_red", 0xb8322c, 0.8), mat("ev_white", 0xe8e6e0, 0.8)
+    G = grand(k, stone, trim, void, glass, bar, iron, chim, lambda skin: dome if skin is green else iron)
+    edge, windows, corbels, Roof, gable, row = G.edge, G.windows, G.corbels, G.Roof, G.gable, G.row
 
-        def at(s, y, d, ax=ax, az=az, tx=tx, tz=tz, nx=nx, nz=nz):
-            return (ax + tx * s + nx * d, y, az + tz * s + nz * d)
+    def wall(a, b, eave, kind=side, bays=None, frieze=True):
+        a, b = (a[0], -a[1]), (b[0], -b[1])
+        F, long = edge(a, b), math.dist(a, b)
+        stone.poly(F(-long / 2, -3, 0), F(long / 2, -3, 0), F(long / 2, 0.6, 0), F(-long / 2, 0.6, 0))
+        windows(foot, F, long, 0.6, FOOT, 1)
+        top = eave - 1.9 if frieze else eave
+        windows(kind, F, long, FOOT, top, 4 if eave < TALL else 5, bays)
+        k.box(trim, (long + 0.2, 0.4, 0.45), (0, FOOT - 0.2, 0.08), F)
+        if frieze:
+            stone.poly(F(-long / 2, top, 0.12), F(long / 2, top, 0.12), F(long / 2, eave, 0.12), F(-long / 2, eave, 0.12))
+            corbels(F, long, eave - 0.9, step=1.0, tall=0.6)
+        k.box(trim, (long + 0.5, 0.35, 0.85), (0, eave - 0.2, 0.2), F)
+        # pale stones up the corners
+        if long > 6:
+            for e in (-1, 1):
+                for i in range(int((top - FOOT) / 1.5)):
+                    k.box(trim, (0.9 if i % 2 else 0.55, 0.55, 0.12), (e * (long / 2 - (0.45 if i % 2 else 0.28)), FOOT + 0.3 + i * 1.5, 0.02), F)
+        return F, long
 
-        def panel(m, s0, s1, y0, y1, d):
-            k.poly(p[m], at(s0, y0, d), at(s1, y0, d), at(s1, y1, d), at(s0, y1, d))
+    for i, a in enumerate(RING):
+        b = RING[(i + 1) % len(RING)]
+        x, n = (a[0] + b[0]) / 2, (a[1] + b[1]) / 2
+        tall = x < -40.9 and (0.4 < n < 15.8 or -38.3 < n < -22.9)
+        middle = x == -41.0 and -23 < n < 0
+        wall(a, b, TALL if tall else EAVE, pairs if middle else side, 5 if middle else None, not tall)
+    k.poly(lead, *[(x, EAVE - 0.3, -n) for x, n in RING])
 
-        panel(brick, 0, L, 0, top, 0)
-        panel("stone", 0, L, 0, 4.6, 0.05)
-        for y, h in ((4.6, 0.6), (top - 4.0, 0.35), (top - 0.7, 0.9)):
-            k.box(p["stone"], (L + 0.3, h, 0.5), (L / 2, y, 0.05), at)
-        count = int(L / spacing)
-        for j in range(count):
-            s = L * (j + 0.5) / count
-            panel("glass", s - 0.75, s + 0.75, 1.0, 3.7, 0.09)
-            for f in range(floors):
-                y = 5.9 + f * (top - 6.2) / floors
-                panel("stone", s - 0.78, s + 0.78, y - 0.2, y + 2.15, 0.06)
-                panel("glass", s - 0.55, s + 0.55, y, y + 1.9, 0.1)
-        # pale stone at the corners
-        for s in (0.35, L - 0.35):
-            panel("stone", s - 0.35, s + 0.35, 4.6, top, 0.07)
+    # ---- the two pavilions: a stone storey over the brick, a gable on each face, a slate point with two finials
+    for n0, n1, e in ((0.5, 15.7, 1), (-38.2, -23.0, -1)):
+        x0, x1, mid = -44.9, -29.4, (n0 + n1) / 2
+        ring = [(x0, n1), (x0, n0), (x1, n0), (x1, n1)]
+        for i, a in enumerate(ring):
+            b = ring[(i + 1) % 4]
+            F, long = edge((a[0], -a[1]), (b[0], -b[1])), math.dist(a, b)
+            if i:
+                windows(side, F, long, FOOT, TALL, 5, d=0.02)
+            windows(attic, F, long, TALL, 26.6, 1, 4)
+            stone.poly(F(-3.35, FOOT, 0.14), F(3.35, FOOT, 0.14), F(3.35, TALL - 0.4, 0.14), F(-3.35, TALL - 0.4, 0.14))
+            for f in range(5):                                                     # its three lights to a floor, in stone
+                y = FOOT + 0.75 + f * (TALL - FOOT) / 5
+                for t, w in ((-2.05, 1.15), (0, 1.9), (2.05, 1.15)):
+                    k.box(glass, (w, 2.05, 0.08), (t, y, 0.15), F)
+                    k.box(bar, (w, 0.08, 0.1), (t, y + 1.05, 0.17), F)
+                k.box(trim, (6.9, 0.22, 0.42), (0, y - 0.24, 0.16), F)
+                k.box(trim, (6.9, 0.2, 0.36), (0, y + 2.1, 0.16), F)
+            k.box(trim, (long + 0.7, 0.45, 0.9), (0, TALL - 0.3, 0.2), F)
+            k.box(trim, (long + 0.7, 0.4, 0.8), (0, 26.4, 0.15), F)
+            corbels(F, long - 0.3, TALL - 0.72, step=1.0, tall=0.6)
+        R = Roof(x0 / 2 + x1 / 2, mid, 0, 15.5, 15.2, 26.7, 44.0, slate, (0.82, 0.82), spikes=2.6)
+        for face in (-2, -1, 1, 2):
+            gable(R, face, 0, 4.8, 4.0, 1, TALL + 0.1, plain=True)
+            row(R, face, (-5.0, 5.0), 27.4, w=1.3, h=1.4, point=1.6)
+    # the green domes where the middle steps back, and the tall chimneys by them
+    for n, e in ((-0.9, 1), (-21.6, -1)):
+        x, z = -41.0, -n
+        G.drum(foot, x, z, 2.2, 0.6, FOOT, 1, 4, 12)
+        G.drum(side, x, z, 2.1, FOOT, 20.6, 4, 4, 12)
+        G.drum(attic, x, z, 2.1, 20.6, 26.2, 2, 5, 12)
+        G.ledge(x, z, 2.1, 20.5, 0.35, 0.3, 12)
+        G.ledge(x, z, 2.1, 25.9, 0.4, 0.35, 12)
+        k.turned(dome, [(2.4, 26.2), (2.3, 27.0), (1.95, 27.8), (1.3, 28.5), (0.5, 28.9), (0.35, 29.4), (0.0, 30.2)], 12, at=(x, 0, z))
+        G.chimney(-34.5, -(n + e * 0.2), 24, 38.5, 1.7, 3.2)
 
+    # ---- the middle: a parapet with crosses cut in it, five gables, four copper-capped dormers and a cresting
+    F, long = edge((-41.0, -0.5), (-41.0, 23.0)), 23.5
+    stone.poly(F(-9.6, EAVE, 0.3), F(9.6, EAVE, 0.3), F(9.6, EAVE + 1.3, 0.3), F(-9.6, EAVE + 1.3, 0.3))
+    k.box(trim, (19.2, 0.25, 0.7), (0, EAVE + 1.3, 0.05), F)
+    for i in range(16):
+        s = -9.0 + i * 1.2
+        k.box(void, (0.6, 0.16, 0.04), (s, EAVE + 0.6, 0.31), F)
+        k.box(void, (0.16, 0.6, 0.04), (s, EAVE + 0.38, 0.32), F)
+    C = Roof(-33.4, -11.2, 90, 25.0, 14.6, EAVE + 0.9, 34.5, slate, (0.55, 0.55), spikes=1.6)
+    for i in range(5):
+        gable(C, -1, -8.0 + i * 4.0, 3.5, 3.3, 1, EAVE + 1.3, d=0.0, plain=True)
+    row(C, -1, (-6.6, -2.2, 2.2, 6.6), 29.0, w=1.5, h=1.5, point=1.7, cap=green)
+    row(C, 1, (-8, -4, 0, 4, 8), 23.4)
+    a, b = -11.2 - 8.0, -11.2 + 8.0
+    for i in range(28):
+        n = a + (b - a) * i / 27
+        k.box(iron, (0.06, 1.0, 0.06), (-33.4, 34.5, -n))
+    for y in (35.0, 35.4):
+        k.pipe(iron, [(-33.4, y, -a), (-33.4, y, -b)], 0.06, 4)
+    k.pipe(white, [(-33.4, 34.0, 11.2), (-33.4, 46.0, 11.2)], 0.11, 5)
+    for z0, z1, m in ((11.3, 12.4, red), (12.4, 14.6, white), (14.6, 15.7, red)):
+        for t in (1, -1):
+            k.poly(m, *[(-33.4 + 0.01 * t, 43.6, z0), (-33.4 + 0.01 * t, 43.6, z1), (-33.4 + 0.01 * t, 45.8, z1), (-33.4 + 0.01 * t, 45.8, z0)][::t])
+    # the porch: wide arched lights between piers, a balustrade on top, steps up its middle
+    P = edge((-46.4, 0.4), (-46.4, 22.1))
+    k.box(void, (21.4, 4.6, 0.2), (0, 0.6, -1.2), P)
+    for i in range(6):
+        k.box(trim, (1.0, 5.2, 1.0), (-10.4 + i * 4.16, 0, -0.4), P)
+    for i in range(5):
+        s = -8.32 + i * 4.16
+        if i != 2:
+            stone.poly(P(s - 1.6, 0, -0.5), P(s + 1.6, 0, -0.5), P(s + 1.6, 1.3, -0.5), P(s - 1.6, 1.3, -0.5))
+            k.box(glass, (3.0, 3.0, 0.1), (s, 1.3, -0.7), P)
+            for t in (-0.75, 0, 0.75):
+                k.box(bar, (0.1, 3.0, 0.14), (s + t, 1.3, -0.65), P)
+            k.box(bar, (3.0, 0.1, 0.14), (s, 3.3, -0.65), P)
+        n = 8
+        arc = [(s + 1.6 * math.cos(math.pi * j / n), 3.9 + 0.9 * math.sin(math.pi * j / n)) for j in range(n + 1)]
+        for j in range(n):
+            (p, q), (u, v) = arc[j], arc[j + 1]
+            stone.poly(P(u, v, 0.0), P(p, q, 0.0), P(p, 5.2, 0.0), P(u, 5.2, 0.0))
+    k.box(trim, (22.4, 0.9, 6.4), (0, 5.2, -2.6), P)
+    k.box(trim, (22.8, 0.25, 6.8), (0, 6.0, -2.6), P)
+    for i in range(40):
+        k.box(trim, (0.18, 0.8, 0.18), (-10.9 + i * 21.8 / 39, 6.2, 0.3), P)
+    k.box(trim, (22.4, 0.2, 0.4), (0, 7.0, 0.3), P)
+    for i in range(6):
+        k.box(trim, (4.6, 0.16, 0.45), (0, 0.8 - i * 0.16, 0.3 + i * 0.4), P)
+    k.box(red, (2.2, 0.03, 2.4), (0, 0.17, 1.4), P)
+    # a little stone balcony over it
+    k.box(trim, (4.4, 0.3, 1.3), (0, 9.3, 0.6), F)
+    k.box(trim, (4.4, 0.9, 0.16), (0, 9.6, 1.15), F)
 
-def hip(k, m, x0, x1, n0, n1, y0, y1):
-    """A steep roof over a wing, its ridge along the longer side."""
-    z0, z1 = -n1, -n0
-    w, d = x1 - x0, z1 - z0
-    inset = min(w, d) * 0.36
-    if w >= d:
-        r0, r1 = (x0 + inset, y1, (z0 + z1) / 2), (x1 - inset, y1, (z0 + z1) / 2)
-        k.poly(m, (x0, y0, z0), (x1, y0, z0), r1, r0)
-        k.poly(m, (x1, y0, z1), (x0, y0, z1), r0, r1)
-        k.poly(m, (x0, y0, z1), (x0, y0, z0), r0)
-        k.poly(m, (x1, y0, z0), (x1, y0, z1), r1)
-    else:
-        r0, r1 = ((x0 + x1) / 2, y1, z0 + inset), ((x0 + x1) / 2, y1, z1 - inset)
-        k.poly(m, (x0, y0, z1), (x0, y0, z0), r0, r1)
-        k.poly(m, (x1, y0, z0), (x1, y0, z1), r1, r0)
-        k.poly(m, (x0, y0, z0), (x1, y0, z0), r0)
-        k.poly(m, (x1, y0, z1), (x0, y0, z1), r1)
-    return r0, r1
+    # ---- the bays at each end of the front block, their stone fronts looking north and south
+    for x, n0, n1, e in ((-32.2, 6.0, 19.8, 1), (-31.8, -42.2, -29.0, -1)):
+        R = Roof(x, (n0 + n1) / 2, 90, abs(n1 - n0), 15.0, EAVE, 34.0, slate, (0.0, 0.62) if e > 0 else (0.62, 0.0), spikes=1.8)
+        gable(R, 2 * e, 0, 5.4, 3.6, 1, EAVE + 0.1, plain=True)
+        row(R, 2 * e, (-5.0, 5.0), EAVE + 0.8, w=1.3)
+        z = -(n1 if e > 0 else n0)
+        B = edge((x + 7.6, z), (x - 7.6, z)) if e > 0 else edge((x - 7.6, z), (x + 7.6, z))
+        for f in range(4):
+            y = FOOT + f * 3.6
+            for s in (-1.5, 0, 1.5):
+                k.box(glass, (1.2, 2.3, 0.1), (s, y + 0.8, 0.12), B)
+                k.box(bar, (1.2, 0.09, 0.12), (s, y + 1.9, 0.14), B)
+            for s in (-2.35, -0.75, 0.75, 2.35):
+                k.box(trim, (0.36, 3.6, 0.5), (s, y, 0.1), B)
+            k.box(trim, (5.2, 0.85, 0.4), (0, y, 0.12), B)
+            k.box(trim, (5.4, 0.3, 0.6), (0, y + 3.2, 0.1), B)
+    R = Roof(-31.6, -46.6, 90, 9.0, 5.3, EAVE, 28.0, slate, (0.0, 0.8), spikes=1.5)
 
+    # ---- the wings behind
+    def wing(cx, cn, angle, length, width, top, ends, faces, chimneys=(), step=4.6, spikes=1.6):
+        R = Roof(cx, cn, angle, length, width, EAVE, top, slate, ends, spikes=spikes)
+        for e in faces:
+            half = length / 2 if abs(e) == 1 else width / 2
+            n = max(1, int((half * 2 - 3) / step))
+            for i in range(n):
+                s = (i - (n - 1) / 2) * step
+                if i % 2 == (n // 2) % 2:
+                    gable(R, e, s, 3.3, 3.2, 1, EAVE + 0.1, plain=True)
+                else:
+                    row(R, e, (s,), EAVE + 0.8)
+        for s in chimneys:
+            p = R.at(s, 1.0, 0)
+            G.chimney(p[0], p[2], top - 4, top + 3.6, 1.6, 2.8, math.radians(90 - angle))
+        return R
 
-def dormer(k, p, x, n, y, face):
-    """A gabled stone dormer, facing ( dx, dn )."""
-    dx, dn = face
-    fx, fz, sx, sz = dx, -dn, dn, dx
+    wing(-2.0, 8.0, 0, 46.0, 16.6, 32.5, (0.0, 0.6), (-1, 2), (-14.0, 4.0))
+    wing(-2.0, -9.5, 0, 44.0, 17.6, 32.5, (0.0, 0.6), (1, 2), (-6.0,))
+    wing(-17.6, -28.0, 90, 20.0, 14.0, 31.0, (0.55, 0.0), (-2,))
+    wing(-1.9, -41.0, 90, 44.0, 16.4, 33.0, (0.6, 0.0), (1, -1, -2), (-9.0, 8.0))
+    wing(6.4, 27.0, 90, 20.0, 26.0, 33.0, (0.0, 0.0), (1, -1), spikes=0)
+    wing(4.4, 43.0, 0, 23.0, 13.6, 31.0, (0.0, 0.6), (-1, 2), (0.0,))
+    wing(-20.0, 42.4, 0, 28.0, 15.4, 31.5, (0.0, 0.0), (1, -1), (4.0,), spikes=0)
+    # the pavilion at the end of the north wing
+    ring = [(-40.4, 50.2), (-40.6, 27.4), (-26.0, 27.4), (-26.0, 50.2)]
+    R = Roof(-33.4, 38.8, 90, 22.8, 14.4, EAVE + 1.5, 39.0, slate, (0.95, 0.95), spikes=2.4)
+    for i, a in enumerate(ring):
+        b = ring[(i + 1) % 4]
+        F, long = edge((a[0], -a[1]), (b[0], -b[1])), math.dist(a, b)
+        stone.poly(F(-long / 2, EAVE, 0.15), F(long / 2, EAVE, 0.15), F(long / 2, EAVE + 1.6, 0.15), F(-long / 2, EAVE + 1.6, 0.15))
+        k.box(trim, (long + 0.6, 0.35, 0.8), (0, EAVE + 1.35, 0.15), F)
+    for e in (-1, 1):
+        for s in (-6.4, 0, 6.4):
+            gable(R, e, s, 4.0, 3.6, 1, EAVE + 0.4, plain=True)
+        row(R, e, (-3.2, 3.2), EAVE + 2.4, w=1.3)
+        row(R, e, (-2.6, 2.6), 30.5, w=1.2, h=1.1, point=1.4)
+    for e in (2, -2):
+        gable(R, e, 0, 4.0, 3.6, 1, EAVE + 0.4, plain=True)
 
-    def at(s, h, d):
-        return (x + sx * s + fx * d, y + h, -n + sz * s + fz * d)
+    # ---- the low hall at the north end and the glazed entrance in front of it
+    k.poly(lead, *[(x, 9.7, -n) for x, n in HALL])
+    for i, a in enumerate(HALL):
+        b = HALL[(i + 1) % len(HALL)]
+        F, long = edge((b[0], -b[1]), (a[0], -a[1])), math.dist(a, b)
+        stone.poly(F(-long / 2, -3, 0), F(long / 2, -3, 0), F(long / 2, 0.5, 0), F(-long / 2, 0.5, 0))
+        windows(foot, F, long, 0.5, 5.6, 1, max(1, round(long / 4.6)))
+        stone.poly(F(-long / 2, 5.6, 0), F(long / 2, 5.6, 0), F(long / 2, 10.4, 0), F(-long / 2, 10.4, 0))
+        for y, d in ((5.5, 0.4), (10.3, 0.6)):
+            k.box(trim, (long + 0.2, 0.35, d), (0, y, 0.05), F)
+    e = [(-57.0, 47.0), (-57.0, 34.0), (-45.4, 34.0), (-45.4, 47.0)]
+    for i, a in enumerate(e):
+        b = e[(i + 1) % 4]
+        F, long = edge((a[0], -a[1]), (b[0], -b[1])), math.dist(a, b)
+        windows(foot, F, long, 0, 4.8, 1, 3)
+        k.box(trim, (long + 0.4, 0.35, 0.6), (0, 4.6, 0.05), F)
+    Roof(-51.2, 40.5, 90, 13.0, 11.6, 4.9, 8.4, green, (0.7, 0.7), spikes=0.8)
+    for x0, x1, n0, n1 in ((-45.4, -40.4, 38.0, 43.0),):
+        k.box(stone, (x1 - x0, 4.6, n1 - n0), ((x0 + x1) / 2, 0, -(n0 + n1) / 2))
 
-    k.box(p["stone"], (2.2, 2.4, 1.4), (0, 0, -0.5), at)
-    k.poly(p["glass"], at(-0.6, 0.5, 0.25), at(0.6, 0.5, 0.25), at(0.6, 2.0, 0.25), at(-0.6, 2.0, 0.25))
-    k.poly(p["stone"], at(-1.1, 2.4, 0.2), at(1.1, 2.4, 0.2), at(0, 4.4, 0.2))
-    k.poly(p["roof"], at(-1.3, 2.3, 0.3), at(0, 4.6, 0.3), at(0, 4.6, -2.4), at(-1.3, 2.3, -2.4))
-    k.poly(p["roof"], at(1.3, 2.3, 0.3), at(0, 4.6, 0.3), at(0, 4.6, -2.4), at(1.3, 2.3, -2.4))
-
-
-def turret(k, p, x, n, r, base, top, tip):
-    k.turned(p["stone"], [(r * 0.55, base - 3.0), (r, base), (r, top), (r * 1.18, top), (r * 1.18, top + 0.6)], 10, (x, 0, -n), angle=25)
-    for i in range(10):
-        a = TAU * i / 10
-        for y in (top - 2.6, top - 6.0):
-            if y > base:
-                k.box(p["glass"], (0.5, 1.6, 0.5), (x + math.cos(a) * r * 0.96, y, -n + math.sin(a) * r * 0.96))
-    k.turned(p["roof"], [(r * 1.15, top + 0.6), (r * 0.5, top + (tip - top) * 0.55), (0.06, tip)], 10, (x, 0, -n), angle=25)
-    k.pipe(p["iron"], [(x, tip - 0.2, -n), (x, tip + 1.6, -n)], 0.08, 3)
-
-
-def hotel():
-    k = Kit()
-    p = {"brick": mat("ev_brick", 0x9D5C47, 0.93), "stone": mat("ev_stone", 0xC6BAA4, 0.9), "glass": mat("ev_glass", 0x34404C, 0.3, 0.3),
-         "roof": mat("ev_slate", 0x485560, 0.6, 0.2), "green": mat("ev_copper", 0x6F9E8B, 0.55, 0.3), "iron": mat("ev_iron", 0x3E4245, 0.5, 0.6),
-         "ivy": mat("ev_ivy", 0x4E6A35, 0.98), "pale": mat("ev_hall", 0xB9B1A2, 0.9), "flag": mat("ev_flag", 0xB8322C, 0.8), "white": mat("ev_white", 0xE8E6E0, 0.8)}
-    walls(k, p, RING, WALL, 6, "brick")
-    walls(k, p, HALL, 10.0, 1, "pale", 5.0)
-    k.poly(p["roof"], *[(x, 10.0, -n) for x, n in HALL])
-    k.poly(p["roof"], *[(x, WALL - 0.05, -n) for x, n in RING])
-    wings = [(-44.9, -24.0, -38.2, 15.7, 36.0), (-24.0, 19.8, -18.5, 16.2, 34.0), (-10.1, 6.4, -63.0, -18.5, 33.0),
-             (-7.0, 19.8, 16.2, 37.0, 33.0), (-42.8, -7.0, 33.8, 50.0, 31.0), (-7.0, 16.0, 36.0, 49.8, 29.0), (-34.3, -29.0, -51.0, -38.0, 28.0)]
-    for x0, x1, n0, n1, top in wings:
-        r0, r1 = hip(k, p["roof"], x0, x1, n0, n1, WALL + 0.1, top)
-        k.pipe(p["green"], [r0, r1], 0.22, 4)
-        for end in (r0, r1):
-            k.pipe(p["iron"], [end, (end[0], end[1] + 2.2, end[2])], 0.09, 3)
-        # chimneys beside the ridge
-        for t in (0.25, 0.75):
-            cx, cz = r0[0] + (r1[0] - r0[0]) * t, r0[2] + (r1[2] - r0[2]) * t
-            k.box(p["brick"], (1.6, 3.6, 1.0), (cx + 1.6, top - 2.0, cz))
-            k.box(p["stone"], (1.9, 0.4, 1.3), (cx + 1.6, top + 1.6, cz))
-    # dormers along the front and the ends
-    for n in (-19.0, -14.0, -9.0, -4.0):
-        dormer(k, p, -43.6, n, WALL, (-1, 0))
-    for n in (-33.0, 8.0):
-        dormer(k, p, -25.0, n, WALL, (1, 0))
-    for n in (-58.0, -50.0, -42.0, -33.0):
-        dormer(k, p, -9.0, n, WALL, (-1, 0))
-        dormer(k, p, 5.3, n, WALL, (1, 0))
-    for x in (-2.0, 6.0, 14.0):
-        dormer(k, p, x, -17.2, WALL, (0, -1))
-    for x in (-36.0, -29.0, -22.0, -15.0):
-        dormer(k, p, x, 49.0, WALL, (0, 1))
-    # the two tall pavilions that frame the harbour front, a turret on each outer corner
-    for n0, n1 in ((-38.6, -24.0), (1.5, 16.1)):
-        ring = [(-46.8, n0), (-46.8, n1), (-31.0, n1), (-31.0, n0)]
-        walls(k, p, ring, 27.0, 7, "brick", 2.9)
-        r0, r1 = hip(k, p["roof"], -47.4, -30.4, n0 - 0.6, n1 + 0.6, 27.1, 43.0)
-        k.pipe(p["green"], [r0, r1], 0.25, 4)
-        for end in (r0, r1):
-            k.pipe(p["iron"], [end, (end[0], end[1] + 3.0, end[2])], 0.1, 3)
-        # a tall stone gable over the middle of each
-        mid = (n0 + n1) / 2
-        k.poly(p["stone"], (-47.0, 27.0, -(mid - 3.6)), (-47.0, 27.0, -(mid + 3.6)), (-47.0, 36.5, -mid))
-        k.poly(p["glass"], (-47.15, 28.4, -(mid - 1.0)), (-47.15, 28.4, -(mid + 1.0)), (-47.15, 31.6, -(mid + 1.0)), (-47.15, 31.6, -(mid - 1.0)))
-        for side in (-1, 1):
-            edge = mid + side * 3.6
-            k.poly(p["roof"], (-47.1, 27.0, -edge), (-47.1, 36.9, -mid), (-41.0, 36.9, -mid), (-41.0, 27.0, -edge))
-        for n in (n0, n1):
-            turret(k, p, -46.6, n, 1.7, 15.0, 28.5, 37.5)
-    turret(k, p, -40.4, 47.0, 2.4, 0.5, 27.0, 36.0)
-    turret(k, p, -9.6, -62.4, 1.6, 14.0, 26.5, 34.0)
-    turret(k, p, 5.9, -62.4, 1.6, 14.0, 26.5, 34.0)
-    # the porch: stone arches across the middle of the front, a terrace on top
-    n0, n1 = -23.0, 0.5
-    for i in range(8):
-        n = n0 + (n1 - n0) * i / 7
-        k.box(p["stone"], (1.1, 4.6, 0.9), (-49.6, 0, -n))
-        if i < 7:
-            step = (n1 - n0) / 7
-            arch = [(-49.7, 4.6, -(n + 0.45))] + [(-49.7, 3.0 + math.sin(math.pi * t / 6) * 1.4, -(n + 0.45 + (step - 0.9) * t / 6)) for t in range(7)] + [(-49.7, 4.6, -(n + step - 0.45))]
-            k.poly(p["stone"], *arch)
-    k.box(p["stone"], (5.6, 0.9, n1 - n0 + 1.4), (-47.4, 4.6, -(n0 + n1) / 2))
-    for i in range(24):
-        k.box(p["stone"], (0.25, 1.0, 0.25), (-50.0, 5.5, -(n0 + (n1 - n0) * i / 23)))
-    k.box(p["stone"], (0.4, 0.2, n1 - n0 + 1.4), (-50.0, 6.5, -(n0 + n1) / 2))
-    # ivy climbing the north half of the front
-    for i in range(130):
-        n = 18.0 + (i * 7.31) % 1.0 * 0 + (i % 13) * 1.55
-        y = (i // 13) * 1.5 + (i * 3 % 7) * 0.18
-        if y < 4 + 9 * abs(math.sin(i % 13 * 0.55)):
-            x = -40.55 if 19.6 < n < 27.4 else -42.95 if 33.8 < n < 43.6 else None
-            if x is not None:
-                k.poly(p["ivy"], (x, y, -n - 0.9), (x, y, -n + 0.9), (x, y + 1.7, -n + 0.7), (x, y + 1.9, -n - 0.5))
-    # the flag on the middle of the roof
-    k.pipe(p["iron"], [(-34.4, 36.0, 11.0), (-34.4, 45.0, 11.0)], 0.12, 4)
-    for z0, z1, m in ((11.0, 12.0, "flag"), (12.0, 14.0, "white"), (14.0, 15.0, "flag")):
-        k.poly(p[m], (-34.4, 42.6, z0), (-34.4, 42.6, z1), (-34.4, 44.8, z1), (-34.4, 44.8, z0))
-    return k.node("victoria-empress", 3.0, ground=False)
+    skins = [s[0] for s in (side, pairs, attic, foot)] + [stone, slate, green]
+    parts = [s.solid("ev-%d" % i) for i, s in enumerate(skins) if s.faces]
+    parts.append(k.node("ev-kit", 0.01, 1.0, 1, ground=False))
+    return together(name, parts, 6.0, 0.45, 24)
 
 
 if __name__ == "__main__":
-    out = sys.argv[1]
-    for name in sys.argv[2:]:
-        reset()
-        export(os.path.join(out, name + ".glb"), [hotel()])
+    out, name = sys.argv[1:3]
+    reset()
+    o = build(name)
+    export(os.path.join(out, name + ".glb"), [o])
+    if len(sys.argv) > 3:
+        look("/tmp/sf/prev/" + name, (-20, 18, 0), 105, [(275, 6), (315, 10), (235, 22)], 1000)
+        look("/tmp/sf/prev/" + name + "-b", (-40, 20, 5), 48, [(272, 4)], 1000)
+        look("/tmp/sf/prev/" + name + "-c", (0, 18, 0), 120, [(60, 35)], 1000)
