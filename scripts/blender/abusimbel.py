@@ -21,19 +21,65 @@ def frustum(f, m, u0, u1, v0, v1, y0, y1, du=0.0, dv=0.0):
     f.quad(m, *[(u, y1, v) for u, v in high])
 
 
-def hill(f, m, half, deep, high, front, seed):
-    """The rock over a temple: rounded, sheer at its face."""
-    n, rows = 24, []
-    for j in range(8):
-        t = j / 7
+# The cliff line both temples are cut into, south to north ( z, x ), and how tall the rock stands along it
+# ( z, at the face, at the crest behind ). Behind is west: toward -x.
+LINE = [(95, -30), (40, -12), (18.3, -5.5), (-18.3, 4.7), (-70, 22), (-120, 34), (-138, 44.5), (-162, 58.5), (-195, 70), (-235, 66)]
+TALL = [(95, 0, 0), (60, 14, 22), (26, 30.2, 37), (-22, 30.2, 37), (-45, 19, 30), (-90, 14, 27), (-128, 13.8, 24), (-168, 13.8, 22), (-200, 10, 17), (-235, 0, 0)]
+
+
+def along(rows, z, k):
+    if z >= rows[0][0]:
+        return rows[0][k]
+    for a, b in zip(rows, rows[1:]):
+        if z >= b[0]:
+            return a[k] + (b[k] - a[k]) * (a[0] - z) / (a[0] - b[0])
+    return rows[-1][k]
+
+
+def ridge(k, m, band):
+    """One closed mountain of rock: sheer at the temples' fronts, rounding away to the desert behind."""
+    zs = sorted({95 - i * 6 for i in range(56)} | {z for z, _ in LINE} | {z for z, _, _ in TALL}, reverse=True)
+    # ( how far behind the face, how much of the way from the face's height to the crest's, what's left of it )
+    deep = [(0.3, 0.0, 1.0), (3, 0.45, 1.0), (9, 0.8, 1.0), (18, 1.0, 1.0), (30, 1.0, 0.97), (46, 1.0, 0.84), (64, 1.0, 0.62), (84, 1.0, 0.36), (104, 1.0, 0.14), (122, 1.0, 0.0)]
+    rows = []
+    for i, z in enumerate(zs):
+        face, crest, x = along(TALL, z, 1), along(TALL, z, 2), along(LINE, z, 1)
+        temple = -20 < z < 20 or -166 < z < -136
         row = []
-        for i in range(n + 1):
-            a = math.pi * i / n
-            jag = 1 + 0.07 * math.sin(i * 2.3 + j * 1.7 + seed) + 0.05 * math.sin(i * 5.1 + seed * 3)
-            wide = math.cos(t * math.pi / 2 * 0.94)
-            row.append(f.at(-math.cos(a) * half * wide * jag, -1 + (high + 1) * math.sin(t * math.pi / 2) * (1 if 0 < i < n else 0.9), front + math.sin(a) * deep * wide * jag + t * 3))
+        for j, (d, t, left) in enumerate(deep):
+            jag = math.sin(i * 1.9 + j * 2.3) * 0.6 + math.sin(i * 0.53 - j * 1.1) * 0.8
+            y = (face + (crest - face) * t) * left + jag * (0 if j == 0 else 1.2) * min(1, crest / 10) * (left > 0)
+            off = 0 if temple and j < 2 else math.sin(i * 2.7 + j) * 1.1
+            row.append((x - d - off * (j > 0), max(-1.0, y) if left > 0 else -1.0, z))
         rows.append(row)
-    f.k.grid(m, rows, angle=25)
+    for i in range(len(rows) - 1):
+        a, b = rows[i], rows[i + 1]
+        for j in range(len(deep) - 1):
+            k.poly(m, a[j], b[j], b[j + 1])
+            k.poly(m, a[j], b[j + 1], a[j + 1])
+    # the face itself: sheer where a temple is cut in it, a broken slope of fallen rock between them
+    faces = []
+    for i, z in enumerate(zs):
+        top = rows[i][0]
+        out = min(1.0, max(0.0, min(abs(z) - 20, abs(z + 151) - 15) / 16))
+        levels = []
+        for n, t in enumerate((0.0, 0.3, 0.55, 0.8)):
+            jag = math.sin(i * 2.1 + n * 1.7) * 1.3 + math.sin(i * 0.7 - n) * 0.9
+            x = top[0] + out * ((1 - t) * (1 - t) * along(TALL, z, 1) * 0.6 + jag)
+            levels.append((x, -1.0 if n == 0 else top[1] * t, z))
+        faces.append(levels + [top])
+    for i in range(len(faces) - 1):
+        a, b = faces[i], faces[i + 1]
+        for n in range(4):
+            stone = m if n % 2 else band
+            k.poly(stone, a[n], b[n], b[n + 1])
+            k.poly(stone, a[n], b[n + 1], a[n + 1])
+    for levels, row in ((faces[0], rows[0]), (faces[-1], rows[-1])):
+        for p, q in zip(levels, levels[1:]):
+            k.poly(m, (p[0], -1, p[2]), (q[0], -1, q[2]), q, p)
+    for row in (rows[0], rows[-1]):
+        for p, q in zip(row, row[1:]):
+            k.poly(m, (p[0], -1, p[2]), (q[0], -1, q[2]), q, p)
 
 
 def build(name):
@@ -72,7 +118,7 @@ def build(name):
 
     # the Great Temple, facing east-north-east over the lake
     f = Block(k, 0, 0, 105.7)
-    hill(f, rock, 34, 46, 33, 0.4, 1.0)
+    ridge(k, rock, mat("ab_band", 0x9d7a50, 0.98))
     frustum(f, sand, -19, 19, -1.2, 0.6, -1, 29, 2.4, 0.3)
     frustum(f, pale, -17.2, 17.2, -2.0, -0.4, 29, 30.6, -0.5, -0.2)
     for i in range(20):
@@ -85,7 +131,6 @@ def build(name):
         colossus(f, u, broken=i == 1)
     # Nefertari's smaller temple, a hundred and more metres north: six standing figures between buttresses
     g = Block(k, 52, -150, 120)
-    hill(g, rock, 22, 30, 17, 0.4, 4.0)
     frustum(g, sand, -14, 14, -0.8, 0.6, -1, 13, 1.4, 0.2)
     frustum(g, pale, -13, 13, -1.4, -0.2, 13, 14, -0.3, -0.1)
     g.quad(dark, (-1.2, 0, -0.9), (1.2, 0, -0.9), (1.1, 5.5, -0.8), (-1.1, 5.5, -0.8))
