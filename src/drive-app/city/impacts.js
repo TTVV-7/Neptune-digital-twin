@@ -54,6 +54,9 @@ function splash( spray, age ) {
 
 }
 
+// The trees brought down: those that fall into a building aren't drawn from inside it (insides.js).
+export const felled = new Set();
+
 function release( piece ) {
 
 	if ( piece.spray ) {
@@ -68,6 +71,7 @@ function release( piece ) {
 	if ( piece.body ) {
 
 		piece.body.removeFromParent();
+		felled.delete( piece.body );
 		for ( const mesh of piece.body.children ) mesh.material.dispose();
 		piece.body = null;
 
@@ -139,6 +143,7 @@ export function streetImpacts( group, at, onHit = null ) {
 		const angle = car.course * Math.PI / 180;
 		const direction = new Vector3( - Math.sin( angle ), 0, Math.cos( angle ) ).multiplyScalar( Math.sign( car.speed ) || 1 );
 		car.speed *= kept( car, grown ? 0.55 : 0.34 );
+		felled.add( body );
 		broken.add( { prop, original, body, fall: grown ? 2.4 : 1.1, axis: new Vector3( direction.z, 0, - direction.x ), age: 0 } );
 		prop.down = true;
 		onHit?.( grown ? 'treeFelled' : 'sapling' );
