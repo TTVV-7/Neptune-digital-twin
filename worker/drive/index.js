@@ -207,6 +207,7 @@ const ROUTES = [
 	{ method: 'GET', path: '/api/config', handler: getConfig },
 	{ method: 'POST', path: '/api/visit', handler: visit },
 	{ method: 'GET', path: '/api/search', handler: search },
+	{ method: 'GET', path: '/api/places-key', handler: getPlacesKey },
 	{ method: 'GET', path: '/api/land', handler: getLand },
 	{ method: 'POST', path: '/api/player', handler: createPlayer },
 	{ method: 'POST', path: '/api/player/rename', handler: renamePlayer },
@@ -436,6 +437,15 @@ function adsTxt( request, env ) {
 
 }
 
+// The browser key for City Drive's Google place search (src/drive-app/city/trip-google.js), asked
+// for only when someone searches: GOOGLE_PLACES_UI_KEY if the owner set one, else the Maps key (which
+// every page driving on the Earth has too), with Places UI Kit and the Maps JavaScript API allowed it.
+async function getPlacesKey( { env } ) {
+
+	return json( { key: env.GOOGLE_PLACES_UI_KEY?.trim?.() || mapsKey( env ) || null }, 200, { 'Cache-Control': 'no-store' } );
+
+}
+
 // What the page needs before it starts: the Turnstile site key, whether there are maps today
 // (without a key it shows a "back soon" screen instead of the globe), the sign-in button's client
 // id ('' when there's no signing in with Google, see accounts.js), whether there are usernames and
@@ -458,8 +468,6 @@ async function getConfig( { env, limits, now } ) {
 	return json( {
 		turnstileSiteKey: env.TURNSTILE_SITE_KEY ?? '', mapsOn: !! mapsKey( env ), googleClientId: googleClientId( env ), passwords: passwordsOn( env ), live: today.open, liveMoon: today.moon.open,
 		...( ads ? { adsense: ads } : {} ),
-		// City Drive's Google place search (src/drive-app/city/trip-google.js): a browser key of its own.
-		...( env.GOOGLE_PLACES_UI_KEY?.trim?.() ? { placesKey: env.GOOGLE_PLACES_UI_KEY.trim() } : {} ),
 		...( today.reason === BUDGET_SPENT || today.reason === 'unknown' ? { liveReason: today.reason } : {} ),
 		...( today.moon.reason === BUDGET_SPENT || today.moon.reason === 'unknown' ? { liveMoonReason: today.moon.reason } : {} ),
 		liveWorlds: Object.fromEntries( LIVE_WORLD_IDS.map( world => {

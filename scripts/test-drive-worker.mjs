@@ -453,6 +453,15 @@ describe( 'World Drive Worker', () => {
 
 	after( () => server?.stop() );
 
+	test( 'the place search key: the Maps key, to this site\'s own pages only', async () => {
+
+		const res = await call( server, '/api/places-key' );
+		assert.equal( res.status, 200 );
+		assert.ok( res.json.key );
+		assert.equal( ( await call( server, '/api/places-key', { headers: { 'Sec-Fetch-Site': 'cross-site' } } ) ).status, 403 );
+
+	} );
+
 	test( 'config gives the Turnstile site key and says maps are on, but never the key', async () => {
 
 		const { status, json, text } = await call( server, '/api/config' );
