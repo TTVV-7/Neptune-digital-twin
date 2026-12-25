@@ -10,6 +10,7 @@ import { LEAVES } from './foliage.js';
 import { taken } from './lists.js';
 import { flowerbeds } from './flowerbeds.js';
 import { whole } from './slices.js';
+import { apronSlabs } from './apron.js';
 
 // What makes a port a port and a street of houses a neighbourhood. None of it is mapped building by
 // building: it's made up from what OpenStreetMap does say (scripts/make-extras.py), the same way
@@ -323,11 +324,12 @@ function makeBuildingTest( footprints ) {
  * @param roadsNear (east, north) => true on or by a road (build.js's roadGrid)
  * @param nearestRoad build.js's roadIndex
  * @param shop (east, north) => true right before a shop (shops.js's `before`)
+ * @param ground the city's ground, for the port's concrete to be laid on
  */
 export const buildDistrict = ( ...args ) => whole( districtParts( ...args ) );
 
 // The same, a part at a time (slices.js).
-export function* districtParts( extras, at, footprints, { crooked = null, skip = null, laid = skip, roadsNear = () => false, nearestRoad = () => null, nearestStreet = nearestRoad, shop = null } = {} ) {
+export function* districtParts( extras, at, footprints, { crooked = null, skip = null, laid = skip, roadsNear = () => false, nearestRoad = () => null, nearestStreet = nearestRoad, shop = null, ground = null } = {} ) {
 
 	const colliders = new Group();
 	colliders.name = 'district';
@@ -419,28 +421,16 @@ export function* districtParts( extras, at, footprints, { crooked = null, skip =
 
 	}
 
-	// The yard's ground: concrete, in 10 m slabs that follow the ground.
+	// The yard's ground: concrete (apron.js).
 	const apron = new Solid();
 	for ( const [ ring, kind ] of extras?.industrial ?? [] ) {
 
-		if ( kind !== 'containers' && kind !== 'port' ) continue;
-		const p = points( ring );
-		let x0 = Infinity, y0 = Infinity, x1 = - Infinity, y1 = - Infinity;
-		for ( const v of p ) {
+		if ( ! ground || kind !== 'containers' && kind !== 'port' ) continue;
+		for ( const { corners, x, y } of apronSlabs( points( ring ), ground, skip ) ) {
 
-			x0 = Math.min( x0, v.x ); y0 = Math.min( y0, v.y ); x1 = Math.max( x1, v.x ); y1 = Math.max( y1, v.y );
-
-		}
-
-		if ( ( x1 - x0 ) * ( y1 - y0 ) > 4e6 ) continue;
-		const S = 10;
-		for ( let x = Math.floor( x0 / S ) * S; x < x1; x += S ) for ( let y = Math.floor( y0 / S ) * S; y < y1; y += S ) {
-
-			if ( ! inside( p, x + S / 2, y + S / 2 ) || skip?.( x + S / 2, y + S / 2 ) ) continue;
-			const corner = ( a, b ) => [ - a, at( a, b ) + 0.07, b ];
-			const c = [ corner( x, y ), corner( x + S, y ), corner( x + S, y + S ), corner( x, y + S ) ];
-			if ( c.some( q => q[ 1 ] < 0.9 ) ) continue;
-			apron.quad( c[ 0 ], c[ 1 ], c[ 2 ], c[ 3 ], [ 0, 1, 0 ], 0x9d9c97, 0.9 + hash( x, y ) * 0.14 );
+			// (A triangle is a quad with its last corner twice.)
+			const [ a, b, c, d = c ] = corners.map( ( [ e, h, n ] ) => [ - e, h, n ] );
+			apron.quad( a, b, c, d, [ 0, 1, 0 ], 0x9d9c97, 0.9 + hash( x, y ) * 0.14 );
 
 		}
 
