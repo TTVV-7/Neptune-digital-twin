@@ -133,6 +133,17 @@ function publishFromLibrary() {
 				res.end( bytes ? Buffer.from( bytes ) : undefined );
 
 			} );
+			// (And of what's sown in the US's and Canada's fields, worker/drive/crops.js.)
+			if ( ! process.env.DRIVE_API ) server.middlewares.use( '/api/crops', async ( req, res ) => {
+
+				const { cropAsk, cropTile } = await import( './worker/drive/crops.js' );
+				const ask = cropAsk( new URL( req.url, 'http://localhost' ).searchParams );
+				const bytes = ask && await cropTile( ask ).catch( () => null );
+				res.statusCode = bytes ? 200 : ask ? 204 : 400;
+				res.setHeader( 'Content-Type', 'application/octet-stream' );
+				res.end( bytes ? Buffer.from( bytes ) : undefined );
+
+			} );
 			// (And of what BC's ground is made of, worker/drive/ground.js.)
 			if ( ! process.env.DRIVE_API ) answerGround( server );
 			const published = files();

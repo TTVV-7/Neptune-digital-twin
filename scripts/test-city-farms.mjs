@@ -2,7 +2,9 @@
 import assert from 'node:assert/strict';
 import { test } from 'node:test';
 import { Scene } from 'three';
-import { FARMS, farmId, farmOf, rowsIn, turnOf } from '../src/drive-app/city/farm-plan.js';
+import { cropAsk, cropTile, SIDE } from '../worker/drive/crops.js';
+import { CLASSES, cropMap, cropMaps, cropSpot } from '../src/drive-app/city/crop-map.js';
+import { FARMS, farmId, farmOf, rowsIn, sow, turnOf } from '../src/drive-app/city/farm-plan.js';
 import { createFarms } from '../src/drive-app/city/farms.js';
 
 const use = ( cls, tags, subtype = 'agriculture' ) => ( { class: cls, subtype, ...tags && { source_tags: JSON.stringify( tags ) } } );
@@ -69,5 +71,64 @@ test( 'every kind has shapes, set out near the camera and let go of behind it', 
 		assert.equal( scene.children.length, 0 );
 
 	}
+
+} );
+
+const ask = at => cropAsk( new URLSearchParams( { at } ) );
+const tileOf = ( lat, lon ) => cropSpot( lat, lon )[ 0 ];
+
+test( 'only tiles on a government\'s own map are asked of it', () => {
+
+	const iowa = ask( `us/${ tileOf( 42.03, - 93.62 ) }` );
+	assert.match( iowa.url, /scinet\.usda\.gov.*Year/ );
+	assert.match( ask( `ca/${ tileOf( 50.45, - 104 ) }` ).url, /annual_crop_inventory\/2025/ );
+	for ( const at of [ `us/${ tileOf( 48.85, 2.35 ) }`, `ca/${ tileOf( 19.4, - 99.1 ) }`, 'us/12/1/1', 'us/13/9000/1', 'fr/13/1/1', '' ] ) assert.equal( ask( at ), null, at );
+	assert.deepEqual( cropMaps( 48.9, - 122.4, 49.1, - 122.2 ), [ 'us', 'ca' ] );
+	assert.deepEqual( cropMaps( 48.8, 2.3, 48.9, 2.4 ), [] );
+
+} );
+
+// A server's answer: the classes, then a bit a point for being on the map.
+const picture = ( cls, on = () => true ) => {
+
+	const all = new Uint8Array( SIDE * SIDE * 9 / 8 ).fill( cls, 0, SIDE * SIDE );
+	for ( let i = 0; i < SIDE * SIDE; i ++ ) if ( on( i ) ) all[ SIDE * SIDE + ( i >> 3 ) ] |= 128 >> ( i & 7 );
+	return async () => new Response( all );
+
+};
+
+test( 'a tile off the map, or all nothing, is none; a broken answer is an error', async () => {
+
+	const iowa = ask( `us/${ tileOf( 42.03, - 93.62 ) }` );
+	assert.ok( await cropTile( iowa, { fetcher: picture( 1 ) } ) );
+	assert.equal( await cropTile( iowa, { fetcher: picture( 1, () => false ) } ), null );
+	assert.equal( await cropTile( iowa, { fetcher: picture( 0 ) } ), null );
+	await assert.rejects( cropTile( iowa, { fetcher: async () => new Response( '{"error":{}}' ) } ) );
+	await assert.rejects( cropTile( iowa, { fetcher: async () => new Response( '', { status: 500 } ) } ) );
+
+} );
+
+test( 'the maps\' class numbers come out as farms, over the border too', async () => {
+
+	for ( const map of Object.values( CLASSES ) ) for ( const id of Object.values( map ) ) assert.ok( FARMS[ id ] );
+	const grid = { columns: 11, rows: 11, latAt: r => 49.001 - r * 0.0002, lonAt: c => - 122.3 + c * 0.0002 };
+	// The US says raspberries everywhere; Canada has nothing south of the border and corn north of it.
+	const read = async path => cropTile( cropAsk( new URL( path, 'http://site' ).searchParams ), { fetcher: picture( path.includes( 'ca/' ) ? 147 : 55 ) } );
+	const got = await cropMap( grid, { read } );
+	assert.equal( got.farm[ 0 ], farmId( 'berries' ) );
+	assert.match( got.credit, /USDA/ );
+	assert.doesNotMatch( got.credit, /Canada,/ );
+	assert.equal( await cropMap( grid, { read: async () => null } ), null );
+
+} );
+
+test( 'a crop map names plain fields and tilled ground, and leaves the open map\'s farms', () => {
+
+	const corn = farmId( 'corn' ), field = farmId( 'field' ), vines = farmId( 'vineyard' ), pasture = farmId( 'pasture' );
+	const farm = Uint8Array.from( [ field, vines, 0, 0, 0, 0 ] ), turn = new Uint8Array( 6 );
+	const n = sow( farm, turn, Uint8Array.from( [ corn, corn, corn, corn, pasture, pasture ] ), i => [ 2, 2, 2, 0, 1, 2 ][ i ] );
+	assert.deepEqual( [ ...farm ], [ corn, vines, corn, 0, 0, pasture ] );
+	assert.equal( n, 3 );
+	assert.equal( turn[ 2 ], 45 );
 
 } );

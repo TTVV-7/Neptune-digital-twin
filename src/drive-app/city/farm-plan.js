@@ -37,6 +37,11 @@ export const FARMS = [ null,
 	{ id: 'sugarcane', name: 'Sugar cane', ground: 0x8f8c4a, gap: 2.2, step: 2.4, shape: 'corn', tint: 0x86a83a, flower: 0x9fb656 },
 	{ id: 'cotton', name: 'Cotton field', ground: 0xa3855c, gap: 2.4, step: 2, shape: 'bush', tint: 0xd9dccb },
 	{ id: 'soybeans', name: 'Soybean field', ground: 0x93834f, gap: 2.2, step: 5, shape: 'furrow', tint: 0x5a8c34 },
+	{ id: 'potatoes', name: 'Potato field', ground: 0x8e7350, gap: 2.2, step: 1.8, shape: 'bush', tint: 0x4f7f3a },
+	{ id: 'pulses', name: 'Pea, bean and lentil field', ground: 0x9a8552, gap: 2.2, step: 5, shape: 'furrow', tint: 0x86a24a },
+	{ id: 'mustard', name: 'Mustard field', ground: 0xc4b23c, gap: 2.2, step: 4, shape: 'crop', tint: 0x87982f, flower: 0xe8c814 },
+	{ id: 'flax', name: 'Flax field', ground: 0x8796a8, gap: 2.2, step: 4, shape: 'crop', tint: 0x6f8f45, flower: 0x7f9fe0 },
+	{ id: 'hay', name: 'Hay field', ground: 0xa9ad5e, gap: 20, step: 18, shape: 'bale', tint: 0xc4a956, sparse: 0.4 },
 ];
 
 const AT = Object.fromEntries( FARMS.map( ( f, i ) => [ f?.id, i ] ) );
@@ -152,5 +157,35 @@ export function rowsIn( ground, [ e0, n0, e1, n1 ], { loose = 1 } = {} ) {
 	}
 
 	return out;
+
+}
+
+// A government's crop map ( crop-map.js ) on a ground's farms: it names the crop of a plain field, and of tilled ground
+// the open map draws no farm on. A farm the open map names stands as it is. `tilled( i )`: whether the ground there is
+// bare of anything else ( 2: field or bare earth, 1: grass, 0: not to be sown ).
+export function sow( farm, farmTurn, crops, tilled ) {
+
+	const field = AT.field, pasture = AT.pasture;
+	let n = 0;
+	for ( let i = 0; i < farm.length; i ++ ) {
+
+		const id = crops[ i ];
+		if ( ! id || farm[ i ] && farm[ i ] !== field ) continue;
+		if ( ! farm[ i ] ) {
+
+			// (Grass that's only grass to look at isn't made a pasture, in a town's parks and verges.)
+			const open = tilled( i );
+			if ( ! open || id === pasture && open < 2 ) continue;
+			// (North and south, as the land's survey lies.)
+			farmTurn[ i ] = 45;
+
+		}
+
+		farm[ i ] = id;
+		n ++;
+
+	}
+
+	return n;
 
 }
