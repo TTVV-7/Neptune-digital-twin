@@ -25,6 +25,7 @@ import { NORTHERN_PLACES } from './icon-places-north.js';
 // grit: [ [ x0, z0, x1, z1 ], ... ], gravel or dust there, whatever park the map has: a palace garden's walks, a bare hilltop (its lawns stay).
 // way: the footpath over such a bridge is a road this wide (m), since you'd want to drive it.
 // yard: the box (as `clear` is; or a list of them), or how far round it, of paved ground that's its own: no lawn, trees or street things there.
+// placed: only in a place built on demand, not a listed city (which draws it itself).
 // works: boxes (as `clear` is) of a port's or a works' own ground: paved, with no trees, street things, parked cars, containers or moored
 // boats, but with the railway's tracks as the map has them; `reach` says how far they go, for a place whose edge runs through it.
 // level: how high (m over the water) the ground in its `flat` box lies, where models side by side stand on it.
@@ -661,6 +662,11 @@ export const ICON_PLACES = [
 	// Buildings like nowhere else (scripts/blender/unique.py).
 	{ id: 'chinatown-gate', lat: 49.280675, lon: - 123.10531, far: 500, reach: 3, heading: 205, size: [ 23, 6 ], clear: [ 0, 0, 0, 0 ], stand: [ 0, 44 ] },
 	{ id: 'richmond-oval', lat: 49.174859, lon: - 123.151722, far: 1200, reach: 20, heading: 90, size: [ 230, 150 ], clear: [ - 108, - 55, 116, 92 ], stand: [ 0, 120 ] },
+	// Downtown's two container terminals (scripts/blender/terminals.py). `placed`: only in a place built on demand, as the listed city draws its own.
+	{ id: 'centerm-yard', placed: true, lat: 49.2885, lon: - 123.0935, far: 1200, reach: 20, heading: 90, size: [ 1000, 500 ], clear: [ 0, 0, 0, 0 ] },
+	{ id: 'centerm-quay', placed: true, lat: 49.288501, lon: - 123.0935, far: 1400, reach: 20, heading: 90, size: [ 900, 450 ], clear: [ 0, 0, 0, 0 ], stand: [ 0, 250 ] },
+	{ id: 'vanterm-yard', placed: true, lat: 49.288, lon: - 123.0715, far: 1200, reach: 20, heading: 90, size: [ 500, 300 ], clear: [ 0, 0, 0, 0 ] },
+	{ id: 'vanterm-quay', placed: true, lat: 49.288001, lon: - 123.0715, far: 1400, reach: 20, heading: 90, size: [ 700, 250 ], clear: [ 0, 0, 0, 0 ], stand: [ -150, 200 ] },
 	// Steveston (scripts/blender/steveston.py): the Gulf of Georgia Cannery on its wharf, and the fishing fleet tied along the floats.
 	{ id: 'steveston-cannery', lat: 49.124617, lon: - 123.186789, reach: 40, far: 400, heading: 90, size: [ 75, 90 ], clear: [ - 40, - 57, 36, 33 ] },
 	{ id: 'steveston-boats', lat: 49.1234, lon: - 123.1855, afloat: 0, far: 600, reach: 9, heading: 90, size: [ 220, 160 ], clear: [ 0, 0, 0, 0 ] },
@@ -1629,7 +1635,7 @@ export function iconsIn( city ) {
 	for ( const icon of ICON_PLACES ) {
 
 		const e = ( icon.lon - lon0 ) * Math.PI / 180 * 6371008.8 * cos, n = ( icon.lat - lat0 ) * Math.PI / 180 * 6371008.8;
-		if ( had.has( icon.id ) || icon.kit || ! upNow( icon ) || Math.abs( e ) > w / 2 - icon.reach || Math.abs( n ) > h / 2 - icon.reach ) continue;
+		if ( had.has( icon.id ) || icon.kit || icon.placed || ! upNow( icon ) || Math.abs( e ) > w / 2 - icon.reach || Math.abs( n ) > h / 2 - icon.reach ) continue;
 		landmarks.push( { id: icon.id, ...( icon.as ? { as: icon.as } : {} ), code: true, at: [ + e.toFixed( 1 ), + n.toFixed( 1 ) ], heading: icon.heading, size: icon.size ?? [ icon.reach * 2, icon.reach * 2 ], summit: icon.summit, ...( icon.afloat ? { afloat: true } : {} ), ...( icon.deck ? { deck: true } : {} ), ...( icon.yard ? { yard: icon.yard } : {} ), ...( icon.bare ? { bare: icon.bare } : {} ), ...( icon.works ? { works: icon.works } : {} ), view: viewOf( icon, e, n ) ?? undefined } );
 		city.buildings.forEach( ( [ ring ], index ) => {
 
