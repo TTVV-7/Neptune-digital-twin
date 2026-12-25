@@ -8,8 +8,8 @@ import { OFF_EARTH, WORLD_IDS } from './worlds.js';
 // adds up a day (worker/drive/stats.js) for the owner's admin page. Plain data and small functions,
 // so the Worker imports it too.
 //
-// Only counts, never who: no cookie, nothing kept in the browser for it, no id of the visitor or
-// their player, no address. A drop-in at somewhere other than a start spot is 'other' (or, on
+// Only counts, never who: no cookie, no id of the visitor or their player, no address. The one thing
+// kept in the browser for it is the day it last played (SEEN_KEY), so a visit counts as new or back. A drop-in at somewhere other than a start spot is 'other' (or, on
 // another world, its id: 'moon', 'mars') here; where it was goes beside the counts only as its cell
 // of a grid about a kilometre each way (dropin-cells.js), counted apart from everything else and
 // never with who, so a street searched for isn't told from its neighbours. A search is only which
@@ -96,6 +96,17 @@ const REGION = /^[a-z]{2,16}$/, inRegion = key => typeof key === 'string' && REG
 const PART = /^[a-z][a-z ]{1,23}$/;
 export const CITY_LEFT = [ 'loading', 'menu', 'driving', 'walking', 'idle', 'back' ];
 export const PROBLEMS = [ 'no_ground', 'ride_failed', ...OFF_EARTH.map( world => `${ world }_failed` ), 'map_failed', 'map_session_ended', 'drop_abandoned' ];
+// How long since this browser last played, for the `seen` count: 'new' when it hasn't (or was
+// cleared), else by the whole UTC days between `last` and `today` (each 'YYYY-MM-DD').
+export const SEEN_KEY = 'world-drive.last-played';
+export const SEEN = [ 'new', 'same_day', 'next_day', 'within_week', 'longer' ];
+export function seenBucket( last, today ) {
+
+	const days = Math.round( ( Date.parse( today ) - Date.parse( last ) ) / 86400000 );
+	if ( ! ( days >= 0 ) ) return 'new';
+	return days === 0 ? 'same_day' : days === 1 ? 'next_day' : days <= 7 ? 'within_week' : 'longer';
+
+}
 // A touch screen whose shorter side is at least this (CSS px) is a tablet's (deviceOf).
 const TABLET = 600;
 
@@ -142,6 +153,8 @@ export const METRICS = {
 	// How far the visit got (FUNNEL), each step once; and what it's on (deviceOf), once.
 	funnel: { key: oneOf( FUNNEL ), most: FUNNEL.length },
 	device: { key: oneOf( DEVICES ), most: 1 },
+	// Whether this browser has played before, and how long ago (seenBucket), once a visit.
+	seen: { key: oneOf( SEEN ), most: 1 },
 	// The globe turned to another world (the Moon, Mars); and seconds driven on each world, as play's.
 	world: { key: oneOf( OFF_EARTH ), most: 20 },
 	play_world: { key: oneOf( WORLD_IDS ), most: 600 },

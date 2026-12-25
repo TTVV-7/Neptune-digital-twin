@@ -4,6 +4,8 @@ const CELL = 12;
 const tile = x => Math.floor( x / CELL );
 const hidden = new Matrix4().makeScale( 0, 0, 0 );
 const loss = { signal: 0.16, lamp: 0.13, bench: 0.04, stop: 0.08, hydrant: 0.07 };
+// How thick (m, from its middle) each is to someone walking into it; a tree goes by its height.
+const THICK = { signal: 0.18, lamp: 0.16, bench: 0.55, stop: 0.1, hydrant: 0.22 };
 // How fast (m/s) a car has to be going to bring a grown tree down.
 const FELL = 25;
 // (What's on the front of the car changes that, and what a hit costs it: workshop-rules.js's power.)
@@ -52,6 +54,9 @@ function splash( spray, age ) {
 
 }
 
+// The trees brought down: those that fall into a building aren't drawn from inside it (insides.js).
+export const felled = new Set();
+
 function release( piece ) {
 
 	if ( piece.spray ) {
@@ -66,6 +71,7 @@ function release( piece ) {
 	if ( piece.body ) {
 
 		piece.body.removeFromParent();
+		felled.delete( piece.body );
 		for ( const mesh of piece.body.children ) mesh.material.dispose();
 		piece.body = null;
 
@@ -85,6 +91,18 @@ export function streetImpacts( group, at, onHit = null ) {
 		const thing = { e, n, kind, meshes, i, parts, tall };
 		grid.get( key ).push( thing );
 		return thing;
+
+	}
+
+	// What stands within `reach` m of a spot, for someone on foot to walk round: hears ( e, n, radius ).
+	function near( e, n, reach, hear ) {
+
+		for ( let x = tile( e - reach ); x <= tile( e + reach ); x ++ ) for ( let z = tile( n - reach ); z <= tile( n + reach ); z ++ ) for ( const prop of grid.get( `${ x },${ z }` ) ?? [] ) {
+
+			if ( prop.down || Math.abs( prop.e - e ) > reach || Math.abs( prop.n - n ) > reach ) continue;
+			hear( prop.e, prop.n, prop.tall ? 0.18 + prop.tall * 0.012 : THICK[ prop.kind ] ?? 0.18 );
+
+		}
 
 	}
 
@@ -125,6 +143,7 @@ export function streetImpacts( group, at, onHit = null ) {
 		const angle = car.course * Math.PI / 180;
 		const direction = new Vector3( - Math.sin( angle ), 0, Math.cos( angle ) ).multiplyScalar( Math.sign( car.speed ) || 1 );
 		car.speed *= kept( car, grown ? 0.55 : 0.34 );
+		felled.add( body );
 		broken.add( { prop, original, body, fall: grown ? 2.4 : 1.1, axis: new Vector3( direction.z, 0, - direction.x ), age: 0 } );
 		prop.down = true;
 		onHit?.( grown ? 'treeFelled' : 'sapling' );
@@ -305,6 +324,6 @@ export function streetImpacts( group, at, onHit = null ) {
 
 	}
 
-	return { add, update, dispose: () => broken.forEach( release ) };
+	return { add, update, near, dispose: () => broken.forEach( release ) };
 
 }

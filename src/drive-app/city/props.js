@@ -698,7 +698,7 @@ export function* propsParts( city, kinds, { at, roadsNear, nearestRoad, nearestS
 
 	// (kerbTrees: the street trees a city lists, where they came to stand, for the earth round their feet: new-york-plan.js.)
 	const kerbTrees = city.trees ? Object.entries( placed ).flatMap( ( [ kind, spots ] ) => ( WOOD.has( kind ) ? spots.filter( ( [ e, n, , , park ] ) => ! park && ( ! onWalk || onWalk( e, n ) ) ).map( ( [ e, n ] ) => [ e, n ] ) : [] ) ) : [];
-	return { group, postsBy, update, reach, lamps, kerbTrees, signals: signals.filter( signal => signal.matrix ), thin: thinned, dispose: impacts.dispose, count: Object.fromEntries( Object.entries( placed ).map( ( [ k, v ] ) => [ k, v.length ] ) ) };
+	return { group, postsBy, update, near: impacts.near, reach, lamps, kerbTrees, signals: signals.filter( signal => signal.matrix ), thin: thinned, dispose: impacts.dispose, count: Object.fromEntries( Object.entries( placed ).map( ( [ k, v ] ) => [ k, v.length ] ) ) };
 
 }
 

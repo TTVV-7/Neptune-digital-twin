@@ -27,6 +27,11 @@ give( 'stone', 4, [ 'Wall smashed' ] );
 give( 'stone', 2, [ 'Stone bench' ] );
 give( 'stone', 1, [ 'Urn of flowers', 'Priceless vase', 'Blue hippo', 'Planter', 'Bollard', 'Flower tub', 'Stone block', 'Garden wall', 'Flower pots', 'Kerb blocks', 'Water pots', 'Flower bed', 'Cactus bed', 'Potted palm' ] );
 
+// (Inside buildings.)
+give( 'wood', 1, [ 'Sofa', 'Armchair', 'Coffee table', 'Bookshelf', 'Dining table', 'Chair', 'Bed', 'Nightstand', 'Wardrobe', 'Kitchen counter', 'Desk', 'Meeting table', 'Checkout', 'Crates' ] );
+give( 'metal', 1, [ 'Television', 'Fridge', 'Stove', 'Filing cabinet', 'Copier', 'Water cooler', 'Shop shelves', 'Clothes rack', 'Drinks fridge', 'Storage rack', 'Barrels' ] );
+give( 'stone', 1, [ 'Pillar', 'Bathtub', 'Toilet', 'Bathroom sink' ] );
+
 export const givenBy = name => GIVES[ name ] ?? null;
 
 // The fittings for the front of the car, each needing the one before and taking its place. Its

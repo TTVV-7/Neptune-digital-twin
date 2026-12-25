@@ -173,7 +173,7 @@ void main() {
 
 }
 
-function glows( most, size ) {
+export function glows( most, size ) {
 
 	const geometry = new BufferGeometry();
 	geometry.setAttribute( 'position', new BufferAttribute( new Float32Array( most * 3 ), 3 ) );

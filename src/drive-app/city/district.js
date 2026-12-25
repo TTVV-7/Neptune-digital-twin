@@ -291,7 +291,7 @@ function makeBuildingTest( footprints ) {
 
 	}
 
-	return ( x, y, but = null, margin = 0 ) => {
+	const test = ( x, y, but = null, margin = 0 ) => {
 
 		const list = grid.get( Math.floor( x / 40 ) * 65536 + Math.floor( y / 40 ) );
 		if ( ! list ) return false;
@@ -306,6 +306,10 @@ function makeBuildingTest( footprints ) {
 		return false;
 
 	};
+
+	// (All the buildings a spot's in.)
+	test.of = ( x, y ) => ( grid.get( Math.floor( x / 40 ) * 65536 + Math.floor( y / 40 ) ) ?? [] ).filter( f => x >= f.box[ 0 ] && x <= f.box[ 2 ] && y >= f.box[ 1 ] && y <= f.box[ 3 ] && inside( f.p, x, y ) );
+	return test;
 
 }
 
