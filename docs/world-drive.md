@@ -7931,7 +7931,7 @@ Supporter Pass (or a bonus drive earned or bought with coins, one a day).
   or the pass unlocks can be driven. City Drive's runs are on the leaderboard for
   all worlds with everyone else's (since 2026-12-24; Tom), and on City Drive's own (`world=city`,
   city-board.js) and their place's, not the Earth's: one there is posted as "Vancouver (City Drive)".
-  [Tasks and landmarks](#the-leaderboard) have boards of their own. While driving, this week's top three of all worlds, your own place and the points to
+  [Tasks, landmarks and streets driven](#the-leaderboard) have boards of their own. While driving, this week's top three of all worlds, your own place and the points to
   the next driver up are at the right (city/top-board.js; all time's while the week has fewer than
   three), a chip with your place on a phone; a press opens the board. **Globe** goes back to the
   globe at the spot you're at. A goal at a time comes up while driving (city/goals.js: smash, jump,
@@ -7948,11 +7948,20 @@ Supporter Pass (or a bonus drive earned or bought with coins, one a day).
   driven" takes it off), on the small map, and in the city from above (U, or a tap on the percent on the
   small map), where all the rest is dark. Kept in the browser (`world-drive.lit.*`) by where on Earth the
   street is (`uncover-rules.js`), so it holds in any built square. The percent counts streets 6 m wide and
-  up, not back lanes; Vancouver's is by neighbourhood, any other place is one. A quarter, a half, three
-  quarters and all of one pay points. A jump
+  up, not back lanes. A quarter, a half, three quarters and all of an area pay points, and when the last
+  of one's streets is lit the city opens from above by itself: "Gastown finished!".
+- **Areas have real names, anywhere on Earth** (since 2026-12-25, `city/area-rules.js`, `city/areas.js`): the
+  open map's own neighbourhoods (Overture's `divisions`), "Kitsilano, Vancouver", else the town, and past
+  1.5 km from the middle of a big one, a side of it: "Newton (north)". An area comes from the spot alone, so
+  everyone on a street is in the same one. Its percent is of **all** its streets, not only the squares built
+  round you: they're read once you've been in it 3 s, from OpenFreeMap's zoom 13 tiles (the same streets, a
+  tenth of the weight), flood-filled outward; one over 12 tiles (`TILES`) has no percent, only how
+  far you've driven there. With no connection it's as before: Vancouver by a list of its own, any other place
+  as one, of what's built. Going past 25% to 100% works off the same number.
+- **What lights a street.** A jump
   counts as driving, along the street under it; from a plane or a flying car it's every street within
   30 m of the spot below (`WING`), at any height. Not sailing, walking or tunnels under what's flown over.
-  Tests: `npm run test:city-uncover`, `npm run test:city-uncover-ui`.
+  Tests: `npm run test:city-uncover`, `npm run test:city-street-boards`, `npm run test:city-uncover-ui`.
 - **The Workshop** (since 2026-12-22, `src/drive-app/city/workshop.js`; O, or its button, in the tray on a
   phone): what's smashed gives wood, metal or stone (`workshop-rules.js`: `GIVES`, by the name a hit scores
   under), and that builds fittings for the front of any ride, each after the one before: a bull bar, a
@@ -8320,6 +8329,20 @@ see. There's no sign-up: a nickname is all it takes.
   (`room` in `city-deeds.js`), `DEEDS_PER_VISITOR_DAILY` (1,000) posts a day. To take a cheat's off:
   `DELETE FROM city_deeds WHERE player_id = 'PLAYER_ID'; DELETE FROM city_landmarks WHERE player_id = 'PLAYER_ID';`.
   Tested by `npm run test:city-deeds`.
+- **Streets** (since 2026-12-25), a board of City Drive's: how many km of different street each driver has
+  driven, in the **whole world**, in the **town** or in the **area** being driven (`city/area-rules.js`'s names),
+  today, this week and all time. Each piece of street counts once a player, ever, on whichever device.
+  Jumped over counts; flown over doesn't (it still turns gold), as a jet would light a town a minute. It
+  started empty: which of the streets lit before were driven, and which flown over, wasn't kept. The
+  view from above (U) has a button to the area's board, with your place on it. Driven streets wait in the
+  browser (`world-drive.city-streets`, `city/driven.js`) and go up every 30 s: `POST /api/streets`
+  (`worker/drive/streets.js`, table `city_streets`, migration 0040; the boards are `city_deeds` rows of kind
+  `streets`, in metres, place_key `@area:<id>`), a visit's token, a post every 10 s, no further than 120 m/s
+  since the last (`room` in `city-streets.js`), `STREETS_PER_VISITOR_DAILY` (3,000) posts a day.
+  `POST /api/streets/driven` gives them back on another device, where they turn gold too. Signing in adds a
+  browser's own to the account's, none twice. To take a cheat's off:
+  `DELETE FROM city_deeds WHERE player_id = 'PLAYER_ID' AND kind = 'streets'; DELETE FROM city_streets WHERE player_id = 'PLAYER_ID';`.
+  Tested by `npm run test:city-street-boards`.
 - **Records from before.** Every record set before the boards by world (2026-12-01) is still on the
   boards, sorted into its world. The database marks them (`legacy`, below) but the board shows no
   tag for it.
@@ -8433,6 +8456,29 @@ DELETE FROM players WHERE id = 'PLAYER_ID';
 A removed player's browser is asked for a new name the next time it posts. There are no accounts to
 ban; a determined nuisance is limited by the visit caps, and an address can be blocked with a
 Cloudflare WAF rule if it comes to that.
+
+### The mini games' boards (since 2026-12-25)
+
+Tom asked for leaderboards for all the mini games. The loading games had theirs already (above); the
+rest are under **Mini games** in the Leaderboard, and behind a **Leaderboard** button on each game's
+card in Account & settings. All time only, a row an account (or a player not signed in), the top 20
+and your own.
+
+| Board | What counts | Where it comes from |
+| --- | --- | --- |
+| Moon base | coins spent on the base | `coin_buys`, so everyone who has built is on it |
+| Mars colony | the colony's worth (`spent`) | `colonies`; one left behind by signing in isn't on it |
+| Discoveries | how many are found | `players.tallies` |
+| Ball wins | matches won in a row on Ceres | posted by the page (`mini-scores.js`) |
+| Longest kick | metres, on Ceres | posted by the page |
+
+The last two start empty: matches and kicks from before weren't sent. They're kept in
+`loading_bests` (no migration), and a post needs a visit's token, is bound to one player, and can't
+pass what's possible (400 m; a win for each three minutes of the visit). A believable forged score
+is still possible, as the game runs in the browser. Hometown Heist (`/heist/`) has no board.
+
+`mini-games.js` is the list, `worker/drive/mini-boards.js` the Worker (`/api/mini-board`; a board's
+order is cached 2 minutes). Test: `npm run test:mini-boards`.
 
 ## The loading screen
 

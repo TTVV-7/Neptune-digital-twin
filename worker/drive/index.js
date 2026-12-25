@@ -6,6 +6,7 @@ import { leaderboard, postScore } from './scores.js';
 import { arenaBoard, postArena } from './arenas.js';
 import { deedsBoard, postDeeds } from './deeds.js';
 import { loadingBoard, postLoadingBest } from './loading-bests.js';
+import { miniBoard, postMini } from './mini-boards.js';
 import { postProgress, progressPlaces, setTitle } from './progress.js';
 import { addressOf, adsense, clock, googleClientId, setting } from './settings.js';
 import { makeVisit, readVisit } from './visits.js';
@@ -28,6 +29,7 @@ import { getWeather } from './weather.js';
 import { getPlanes, getWaves } from './live-feeds.js';
 import { getSeaIce } from './sea-feeds.js';
 import { getAurora, getSatellites, getSwarm } from './sky-feeds.js';
+import { drivenStreets, postStreets } from './streets.js';
 import { getShips } from './ships.js';
 import { getEvents, getFires } from './earth-events.js';
 import { getGround } from './ground.js';
@@ -84,6 +86,7 @@ export { DriveRoom } from './live.js';
 //                         (20 if unset) and scores (1500) a day per visitor
 //   ARENAS_PER_VISITOR_DAILY   planet courses' scores a day per visitor (300 if unset; arenas.js)
 //   DEEDS_PER_VISITOR_DAILY   City Drive's tasks and landmarks: posts a day per visitor (1000 if unset; deeds.js)
+//   STREETS_PER_VISITOR_DAILY City Drive's streets driven: posts a day per visitor (3000 if unset; streets.js)
 //   LOADING_PER_VISITOR_DAILY   the loading games' scores a day per visitor (300 if unset; loading-bests.js)
 //   PLACES_KEY_PER_VISITOR_DAILY   askings for the place search's key a day per visitor (50 if unset)
 //   PER_VISITOR_DAILY_SUPPORTER   a supporter's visits a day (30 if unset), counted by account,
@@ -227,8 +230,12 @@ const ROUTES = [
 	{ method: 'GET', path: '/api/arena', handler: arenaBoard },
 	{ method: 'POST', path: '/api/deeds', handler: postDeeds },
 	{ method: 'GET', path: '/api/deeds', handler: deedsBoard },
+	{ method: 'POST', path: '/api/streets', handler: postStreets },
+	{ method: 'POST', path: '/api/streets/driven', handler: drivenStreets },
 	{ method: 'POST', path: '/api/loading-best', handler: postLoadingBest },
 	{ method: 'GET', path: '/api/loading-best', handler: loadingBoard },
+	{ method: 'POST', path: '/api/mini-board', handler: postMini },
+	{ method: 'GET', path: '/api/mini-board', handler: miniBoard },
 	{ method: 'POST', path: '/api/session', handler: signIn },
 	{ method: 'DELETE', path: '/api/session', handler: signOut },
 	{ method: 'GET', path: '/api/me', handler: getMe },

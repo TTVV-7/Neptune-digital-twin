@@ -1,6 +1,6 @@
 /* Uncover the Earth (uncover.js): the percent on the small map, and the words over the city from above. */
 
-:is( #lit, #uncover, #uncover p )[hidden] {
+:is( #lit, #uncover, #uncover p, #uncover .board )[hidden] {
 	display: none !important;
 }
 
@@ -97,7 +97,7 @@ body.uncovering :is( #hud, #top, #side, #tray, #map, #lit, #chips, #menu, #damag
 	cursor: grabbing;
 }
 
-#uncover > :is( header, .areas, .close ) {
+#uncover > :is( header, .areas, .board, .close ) {
 	position: relative;
 	z-index: 1;
 }
@@ -159,6 +159,30 @@ body.uncovering :is( #hud, #top, #side, #tray, #map, #lit, #chips, #menu, #damag
 	height: 5px;
 	border-radius: 3px;
 	background: linear-gradient( #ffc531, #ffc531 ) 0 / calc( var( --share ) * 100% ) 100% no-repeat rgba( 255, 255, 255, 0.2 );
+}
+
+#uncover .board {
+	min-height: 40px;
+	margin-top: 14px;
+	padding: 0 14px;
+	border: 1px solid rgba( 255, 197, 49, 0.7 );
+	border-radius: 11px;
+	background: rgba( 9, 14, 23, 0.72 );
+	font: 700 14px/1.2 system-ui, sans-serif;
+	color: #ffc531;
+	cursor: pointer;
+	touch-action: manipulation;
+}
+
+#uncover .board:hover {
+	background: rgba( 40, 36, 20, 0.9 );
+}
+
+/* An area's last street just driven. */
+#uncover.done .place {
+	font-size: 30px;
+	font-weight: 900;
+	line-height: 1.1;
 }
 
 #uncover .tags {

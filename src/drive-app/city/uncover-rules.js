@@ -19,14 +19,25 @@ export const MILESTONES = [ [ 0.25, 500 ], [ 0.5, 1000 ], [ 0.75, 1500 ], [ 1, 5
 
 const BLOCK = 256; // cells along a block's side
 
-// The cell a spot's in: { block: its block's name, cell: its number in it }.
-export function cellAt( lat, lon, heading ) {
+// The cell a spot's in by its row and column on Earth, and which way (0 to 3) it runs.
+export function gridAt( lat, lon, heading ) {
 
-	const y = Math.floor( ( lat + 90 ) * 1e4 );
-	// (A cell as wide as it's tall: degrees of longitude shrink toward the poles, a degree's band at a time.)
-	const x = Math.floor( ( lon + 180 ) * 1e4 * Math.cos( ( Math.floor( lat ) + 0.5 ) * RAD ) );
-	const way = Math.round( ( ( heading % 180 ) + 180 ) % 180 / 45 ) % 4;
-	return { block: `${ Math.floor( y / BLOCK ) }.${ Math.floor( x / BLOCK ) }`, cell: ( ( y % BLOCK ) * BLOCK + x % BLOCK ) * 4 + way };
+	return {
+		y: Math.floor( ( lat + 90 ) * 1e4 ),
+		// (A cell as wide as it's tall: degrees of longitude shrink toward the poles, a degree's band at a time.)
+		x: Math.floor( ( lon + 180 ) * 1e4 * Math.cos( ( Math.floor( lat ) + 0.5 ) * RAD ) ),
+		way: Math.round( ( ( heading % 180 ) + 180 ) % 180 / 45 ) % 4,
+	};
+
+}
+
+// The same as { block: its block's name, cell: its number in it }; and back.
+const inBlock = ( { y, x, way } ) => ( { block: `${ Math.floor( y / BLOCK ) }.${ Math.floor( x / BLOCK ) }`, cell: ( ( y % BLOCK ) * BLOCK + x % BLOCK ) * 4 + way } );
+export const cellAt = ( lat, lon, heading ) => inBlock( gridAt( lat, lon, heading ) );
+export function gridOf( { block, cell } ) {
+
+	const [ row, column ] = block.split( '.' ).map( Number ), at = Math.floor( cell / 4 );
+	return { y: row * BLOCK + Math.floor( at / BLOCK ), x: column * BLOCK + at % BLOCK, way: cell % 4 };
 
 }
 
@@ -58,6 +69,7 @@ export const unpack = text => {
 export function createLit( store ) {
 
 	const blocks = new Map(), changed = new Set();
+	let recent = {};
 	let metres = Number( store.get( 'm' ) ) || 0, counted = 0;
 	const block = name => {
 
@@ -68,6 +80,14 @@ export function createLit( store ) {
 	};
 	return {
 		has: ( { block: name, cell } ) => block( name ).has( cell ),
+		hasAt: ( y, x, way ) => {
+
+			const row = Math.floor( y / BLOCK ), column = Math.floor( x / BLOCK );
+			// (Asked thousands of times running for one block: its name's made once.)
+			if ( row !== recent.row || column !== recent.column ) recent = { row, column, cells: block( `${ row }.${ column }` ) };
+			return recent.cells.has( ( ( y % BLOCK ) * BLOCK + x % BLOCK ) * 4 + way );
+
+		},
 		add( { block: name, cell } ) {
 
 			const cells = block( name );
@@ -75,6 +95,16 @@ export function createLit( store ) {
 			cells.add( cell );
 			changed.add( name );
 			return true;
+
+		},
+		// Everything, forgotten, here and in the store.
+		clear() {
+
+			blocks.clear();
+			changed.clear();
+			recent = {};
+			metres = counted = 0;
+			store.clear?.();
 
 		},
 		count( length ) { metres += length; counted += length; },
@@ -104,8 +134,10 @@ export function createLit( store ) {
 // --- the streets ---------------------------------------------------------------------------------
 
 // roads: a square's ([ flat points in 0.1 m, width, kind, heights? ]); whereIs( east, north ): { lat,
-// lon }; lit: createLit's; areaOf( lat, lon ): the neighbourhood's name.
-export function createStreets( { roads, whereIs, lit, areaOf } ) {
+// lon }; lit: createLit's; areaOf( lat, lon ): the neighbourhood's name. driven: another of createLit's,
+// for the ones driven, not only flown over; onDriven( pieces ): some are, for the first time (back lanes left out,
+// as they are of a percent).
+export function createStreets( { roads, whereIs, lit, areaOf, driven = null, onDriven = () => {} } ) {
 
 	const pieces = [], grid = new Map(), areas = new Map(), byCell = new Map(), blocks = new Map();
 	const key = ( i, j ) => ( i + 32768 ) * 65536 + j + 32768;
@@ -148,15 +180,23 @@ export function createStreets( { roads, whereIs, lit, areaOf } ) {
 
 	const counts = pieces.some( piece => piece.width >= STREET ) ? piece => piece.width >= STREET : () => true;
 	const all = { name: '', lit: 0, total: 0 };
-	for ( const piece of pieces ) if ( counts( piece ) ) {
+	function tally() {
 
-		let area = areas.get( piece.area );
-		if ( ! area ) areas.set( piece.area, area = { name: piece.area, lit: 0, total: 0 } );
-		area.total += piece.length;
-		all.total += piece.length;
-		if ( piece.on ) { area.lit += piece.length; all.lit += piece.length; }
+		areas.clear();
+		all.lit = all.total = 0;
+		for ( const piece of pieces ) if ( counts( piece ) ) {
+
+			let area = areas.get( piece.area );
+			if ( ! area ) areas.set( piece.area, area = { name: piece.area, lit: 0, total: 0 } );
+			area.total += piece.length;
+			all.total += piece.length;
+			if ( piece.on ) { area.lit += piece.length; all.lit += piece.length; }
+
+		}
 
 	}
+
+	tally();
 
 	// The pieces in the grid's squares round a spot, `r` of them each way.
 	function round( east, north, r ) {
@@ -200,6 +240,23 @@ export function createStreets( { roads, whereIs, lit, areaOf } ) {
 
 	return {
 		pieces, areas, all,
+		// The areas' names are known now (names: each piece's, in their order), or more is lit (on another
+		// device, and read just now): the newly lit pieces.
+		again( names = null ) {
+
+			const lighted = [];
+			for ( const [ i, piece ] of pieces.entries() ) {
+
+				if ( names ) piece.area = names[ i ];
+				if ( ! piece.on && lit.has( piece ) ) { piece.on = true; lighted.push( piece ); }
+
+			}
+
+			tally();
+			return lighted;
+
+		},
+		get blocks() { return [ ...blocks.keys() ]; },
 		// Driven over ( east, north ) facing `heading` (°) at height y (m, or null), or jumped over with
 		// the ground at `floor`: the pieces that lights, new ones only.
 		drive( east, north, heading, y = null, floor = null ) {
@@ -213,6 +270,13 @@ export function createStreets( { roads, whereIs, lit, areaOf } ) {
 				const off = Math.abs( ( ( heading - piece.heading ) % 180 + 270 ) % 180 - 90 );
 				if ( off > 50 ) continue;
 				if ( awayFrom( piece, east, north ) <= piece.width / 2 + 2 ) under.push( piece );
+
+			}
+
+			if ( driven ) {
+
+				const first = under.filter( piece => driven.add( piece ) ).flatMap( piece => byCell.get( cellKey( piece ) ) ).filter( counts );
+				if ( first.length ) onDriven( first );
 
 			}
 
@@ -256,7 +320,7 @@ export const kmText = metres => metres < 10000 ? `${ ( metres / 1000 ).toFixed( 
 
 // --- neighbourhoods ------------------------------------------------------------------------------
 
-// Vancouver's, by the middle of each: a street's in the one it's nearest to.
+// Vancouver's middle and the North Shore's, by the middle of each: a street's in the one it's nearest to.
 const VANCOUVER = [
 	[ 'Gastown', 49.2835, - 123.1065 ], [ 'Coal Harbour', 49.2885, - 123.1235 ], [ 'West End', 49.2850, - 123.1350 ], [ 'Yaletown', 49.2745, - 123.1205 ],
 	[ 'Chinatown', 49.2797, - 123.0990 ], [ 'Downtown', 49.2825, - 123.1180 ], [ 'Stanley Park', 49.3020, - 123.1420 ], [ 'Olympic Village', 49.2715, - 123.1060 ],
@@ -265,7 +329,8 @@ const VANCOUVER = [
 	[ 'Hastings-Sunrise', 49.2810, - 123.0400 ],
 ];
 
-// Which area a spot's in, for a city: Vancouver's neighbourhoods, and any other place all of itself.
+// Which area a spot's in while the map's own names aren't read: Vancouver's neighbourhoods, and any other
+// place all of itself.
 export function areasOf( id, name ) {
 
 	if ( id !== 'vancouver' ) return () => name;

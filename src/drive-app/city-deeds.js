@@ -1,10 +1,13 @@
-// City Drive's other two boards (docs/world-drive.md, "The leaderboard"): how many of its tasks
-// (city/goals.js) and of its landmarks (city/sights.js, each once) a player's done. Shared by the page
+// City Drive's other boards (docs/world-drive.md, "The leaderboard"): how many of its tasks
+// (city/goals.js) and of its landmarks (city/sights.js, each once) a player's done, and how much of
+// its streets. Shared by the page
 // (city/deeds.js, leaderboard.js) and the Worker (worker/drive/deeds.js); nothing is imported.
 
 export const DEEDS = {
 	tasks: { one: 'task done', many: 'tasks done', note: 'How many City Drive tasks each driver has done. One comes up at a time while you drive, in every city.' },
 	landmarks: { one: 'landmark found', many: 'landmarks found', note: 'How many different landmarks each driver has reached in City Drive. Press Sights to find the ones near you.' },
+	// (Counted in metres; posted by itself: city-streets.js.)
+	streets: { one: 'streets driven', many: 'streets driven', note: 'How much of the world\'s streets each driver has driven in City Drive. Each street counts once, and flying over it doesn\'t.' },
 };
 // The most in one post, and the least time (s) between posts.
 export const MOST = { tasks: 50, landmarks: 20 };

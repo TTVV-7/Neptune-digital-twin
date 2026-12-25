@@ -133,7 +133,7 @@ const fromGroup = v => [ v.x, - v.z, v.y ];
 
 // app: bodyOf( id ), driver, root (#drive-ui), toast( text, ms ), stats, busy() (a challenge's run:
 // no arena then).
-export function createBallRoll( { bodyOf, driver, root, toast = () => {}, stats = null, busy = () => false } ) {
+export function createBallRoll( { bodyOf, driver, root, toast = () => {}, stats = null, busy = () => false, onBest = () => {} } ) {
 
 	let world = null;
 	let body = null;
@@ -331,6 +331,7 @@ export function createBallRoll( { bodyOf, driver, root, toast = () => {}, stats 
 
 		const won = match.winner === 'you';
 		streak = won ? streak + 1 : 0;
+		if ( won ) onBest( 'ball-streak', streak );
 		hud.banner( won ? 'YOU WIN!' : 'RIVAL WINS', `${ match.you } – ${ match.rival }${ streak > 1 ? ` · ${ streak } in a row` : '' }${ won ? ` · +${ MATCH.win.toLocaleString( 'en' ) }` : '' } · rematch coming`, GOAL_COLOURS[ won ? 0 : 1 ] );
 		bannerOff = tally.time + MATCH.over - 0.4;
 		if ( won ) {
@@ -522,6 +523,7 @@ export function createBallRoll( { bodyOf, driver, root, toast = () => {}, stats 
 		if ( kicked != null && kicked >= tally.longest && kicked > 20 ) {
 
 			save( tally.longest );
+			onBest( 'ball-kick', Math.round( tally.longest ) );
 			// (Not over a save's or a shot's word, said this moment.)
 			if ( tally.time - said > 1.5 ) hud.flash( `Longest kick: ${ Math.round( kicked ) } m!` );
 

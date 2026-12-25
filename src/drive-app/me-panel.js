@@ -148,6 +148,19 @@ export function setUpMePanel( { buttons, pause, accounts, openPass, openAchievem
 			card.querySelector( '.game-name' ).textContent = game.name;
 			card.querySelector( '.game-where' ).textContent = game.where;
 			game.render( card.querySelector( '.game-body' ), close );
+			// Its all-time board (mini-games.js), under what render draws (which it redraws).
+			if ( game.board ) {
+
+				const board = Object.assign( document.createElement( 'button' ), { type: 'button', className: 'link game-board', textContent: '🏆 Leaderboard' } );
+				board.addEventListener( 'click', () => {
+
+					close();
+					game.board();
+
+				} );
+				card.append( board );
+
+			}
 			return card;
 
 		} ) );
