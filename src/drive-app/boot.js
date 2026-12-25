@@ -6,6 +6,8 @@ import { seenPro } from './pro.js';
 import { EARTH, FALLBACK, freeWorlds, OFF_EARTH, onWorld, spotWorld, WORLDS } from './worlds.js';
 import { playLink } from './play-links.js';
 import { askEarly } from './early.js';
+import { lastPage } from './last-page.js';
+import { addressAt } from './lost-3d.js';
 
 // (Which loads open on the orrery, and the Earth's address from one: orrery-first.js's, kept apart from
 // this script, which starts the page as it's imported, so the tests can load them in node.)
@@ -31,6 +33,9 @@ const NOT_LOADED = /dynamically imported module|Importing a module script failed
 const LINK_WAIT = 4000;
 
 const $ = id => document.getElementById( id );
+// The last page here was closed by the browser mid-drive (last-page.js), which has opened it again: with
+// where it was pinned, as if by a link there. (A challenge's link opens its card, as it did.)
+if ( lastPage.killed && lastPage.here && ! new URLSearchParams( location.search ).has( 'challenge' ) ) history.replaceState( history.state, '', addressAt( location.href, lastPage.here ) );
 // Without WebGL 2 (which three.js needs) there's no game to load, nor a visit to spend on it.
 const webgl = hasWebGL();
 // Whether this load opens on the orrery to pick a world (orrery-first.js): a plain load does, a link
