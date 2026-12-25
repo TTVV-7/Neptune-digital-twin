@@ -632,7 +632,6 @@ export const ICON_PLACES = [
 	{ id: 'ogopogo', lat: 49.886518, lon: - 119.499003, far: 250, reach: 6, heading: 90, size: [ 10, 5 ], clear: [ 0, 0, 0.1, 0.1 ], summit: true, flat: [ - 6, - 2.5, 6, 2.5 ], bare: [ - 10, - 14, 10, 14 ], stand: [ 0, 40, 0, 0 ] },
 	{ id: 'kelowna-sails', lat: 49.886319, lon: - 119.499365, far: 400, reach: 7, heading: 90, size: [ 10, 10 ], clear: [ 0, 0, 0.1, 0.1 ], bare: [ - 6, - 6, 6, 14 ], stand: [ 0, 40, 0, 0 ] },
 	{ id: 'houston-fly-rod', lat: 54.400027, lon: - 126.649707, far: 500, reach: 10, heading: 90, size: [ 18, 4 ], clear: [ 0, 0, 0.1, 0.1 ], bare: [ - 10, - 4, 12, 16 ], stand: [ 0, 40, 0, 0 ] },
-	{ id: 'gate-of-harmonious-interest', as: 'chinatown-gate', lat: 48.429371, lon: - 123.367335, far: 500, reach: 3, heading: 90, size: [ 23, 6 ], clear: [ 0, 0, 0.1, 0.1 ], stand: [ 0, 44, 0, 0 ] },
 	{ id: 'borobudur', lat: - 7.607977, lon: 110.20385, far: 1500, reach: 40, heading: 90, size: [ 120, 120 ], clear: [ - 66, - 66, 66, 66 ], bare: [ - 90, - 90, 90, 90 ], flat: true, stand: [ - 100, 6, 0, 0 ] },
 	{ id: 'himeji-castle', lat: 34.839328, lon: 134.69402, far: 1800, reach: 40, heading: 90, size: [ 50, 40 ], clear: [ - 110, - 90, 100, 110 ], bare: [ - 34, - 30, 24, 20 ], stand: [ 10, 110, 0, 0 ] },
 	{ id: 'britannia-mill', lat: 49.622669, lon: - 123.203746, far: 1800, reach: 40, heading: 90, size: [ 110, 110 ], clear: [ - 52, - 52, 52, 52 ], stand: [ - 150, 110, 0, 0 ] },
