@@ -637,6 +637,18 @@ for ( const [ name, like, own ] of [
 	// Segovia: ochre and rose plaster in scratched patterns, iron balconies, old tiles, on a rock behind its walls.
 	[ 'segovia', 'iberia', { ramparts: { high: 8, stone: 0xc2a67c, stout: true }, even: 40, lows: 0.4, typical: 11.5, houses: 9, low: [ 'eixample', 'shuttered', 'eixample', 'shuttered' ], mid: [ 'eixample', 'eixample', 'shuttered' ], shop: [ 'eixample', 'shuttered' ], roof: { house: [ 10, 'hipped', 0.4, [ ...CLAY_OLD, '#a5836a', '#b08a6c' ] ], low: [ 9, 'skirt', 0.38, [ ...CLAY_OLD, '#a5836a' ] ], mid: [ 8, 'skirt', 0.36, [ ...CLAY_OLD, '#a5836a' ] ] }, paint: { ...REGIONS.iberia.paint, eixample: [ '#e3c79a', '#d9b27c', '#e8d6b4', '#cfa67c', '#dcb994', '#d3bd96', '#c98f68', '#e6cba6', '#d6a886' ], shuttered: [ '#e2c190', '#d7a878', '#ead9ba', '#cf9a72', '#e0c9a2', '#dcb488' ] }, accents: [ '#4a3a2c', '#5b4436', '#3a3f3c', '#6f5a42', '#54463a' ] } ],
 	// Toledo: rough brown stone in boxes of brick, ochre and rust plaster, few windows, small balconies, old tiles, over the Tagus's gorge.
+	[ 'avila', 'segovia', { ramparts: { high: 12, stone: 0xbca88c, stout: true }, typical: 10.5, houses: 8.5 } ],
+	[ 'salamanca', 'segovia', { ramparts: undefined, typical: 13, houses: 9, paint: { ...REGIONS.iberia.paint, eixample: [ '#e8c688', '#dfb670', '#efd4a0', '#d9a864', '#e6c07e', '#f0dab0', '#cf9a5c', '#e2b976' ], shuttered: [ '#e8c688', '#dfb670', '#efd4a0', '#d9a864', '#e6c07e', '#f0dab0', '#cf9a5c', '#e2b976' ] } } ],
+	// Sana'a's old town: tall houses of brown brick, their windows edged in white, flat roofs, no shop signs.
+	[ 'sanaa', 'cairo', { signs: false, mid: [ 'gracht', 'gracht', 'wien' ], low: [ 'gracht', 'gracht', 'bos_row' ], shop: [ 'gracht' ], house: [ 'gracht' ], brick: [ 'gracht' ], stone: [ 'gracht' ], paint: { gracht: [ '#a06c4a', '#93603f', '#ae7a55', '#8a5a40', '#b4845c', '#9b6a4e', '#c09068' ], wien: [ '#a06c4a', '#93603f', '#ae7a55', '#8a5a40', '#b4845c', '#9b6a4e', '#c09068' ], bos_row: [ '#a06c4a', '#93603f', '#ae7a55', '#8a5a40', '#b4845c', '#9b6a4e', '#c09068' ], '*': [ '#a06c4a', '#93603f', '#ae7a55', '#8a5a40', '#b4845c', '#9b6a4e', '#c09068' ] }, accents: [ '#e8e2d4', '#d9d0bc', '#5a4a3a' ], roof: {}, typical: 16, houses: 14, bank: 3, even: 40, lows: 0.1, fronts: [ 'gracht', 'bos_row', 'wien' ], also: [] } ],
+	// Whistler: a mountain village of stone and timber lodges under steep dark green, grey and rust roofs.
+	[ 'whistler', 'alps', { lodges: true, even: 25, typical: 11, houses: 8.5, towers: [ 'chalet' ], mid: [ 'chalet', 'house_timber', 'chalet' ], low: [ 'chalet', 'house_timber', 'chalet', 'chalet' ], shop: [ 'chalet' ], house: [ 'chalet', 'house_timber', 'chalet' ], brick: [ 'chalet' ], stone: [ 'chalet' ], eaves: 1.1,
+		paint: { house_timber: [ '#8a6244', '#a67c52', '#6f5a48', '#b5946a', '#79806c' ], '*': [ '#d9c8a8', '#c9b18a', '#b99c78', '#e6dcc4', '#a8b09a', '#c4a98a' ] }, accents: [ '#5a3a26', '#3c5a48', '#4a3a2e', '#7a3a2a' ],
+		roof: { house: [ 11, 'gabled', 0.85, [ '#35594a', '#4a5258', '#7a4636', '#3f4a44' ] ], low: [ 30, 'skirt', 1, [ '#35594a', '#4a5258', '#7a4636', '#3f4a44', '#566a5c' ] ], mid: [ 30, 'skirt', 1, [ '#35594a', '#4a5258', '#7a4636', '#566a5c' ] ] } } ],
+	// Tofino: low cedar-shingled and board houses among the firs, under grey, green and rust roofs.
+	[ 'tofino', 'whistler', { typical: 7, houses: 6.5, low: [ 'house_timber', 'chalet', 'house_timber' ], shop: [ 'house_timber', 'chalet' ], mid: [ 'chalet', 'house_timber' ], house: [ 'house_timber', 'chalet' ], brick: [ 'house_timber' ], stone: [ 'house_timber' ],
+		paint: { house_timber: [ '#8a6244', '#9a7a5a', '#6f7f78', '#7d868a', '#a67c52', '#5f6f62' ], '*': [ '#c9b18a', '#b99c78', '#a8b09a', '#d9d4c4' ] } } ],
+	[ 'banff', 'whistler', {} ],
 	[ 'toledo', 'iberia', { ramparts: { high: 9, stone: 0xa58a68, stout: true }, crag: 0.5, typical: 9.5, houses: 8, low: [ 'shuttered', 'eixample', 'shuttered', 'shuttered' ], mid: [ 'eixample', 'shuttered', 'eixample' ], shop: [ 'eixample', 'shuttered' ], roof: { house: [ 10, 'hipped', 0.36, [ ...CLAY_OLD, '#a5836a', '#b39178' ] ], low: [ 10, 'skirt', 0.34, [ ...CLAY_OLD, '#a5836a', '#b39178' ] ], mid: [ 9, 'skirt', 0.32, [ ...CLAY_OLD, '#a5836a' ] ] }, paint: { ...REGIONS.iberia.paint, eixample: [ '#d9b58a', '#cf9d6c', '#e2cba4', '#c08a5e', '#d8a878', '#cbb08c', '#b98056', '#e6d6b8', '#c79a74' ], shuttered: [ '#c9a27a', '#b88c66', '#d9c09a', '#c4875a', '#e4d4b6', '#b4906e', '#cfae86' ] }, accents: [ '#4a3a2c', '#5b4436', '#3a3a38', '#6f5a42', '#4f4238' ] } ],
 	[ 'granada', 'iberia', { ramparts: { high: 6.5, stone: 0xb08763 }, even: 60, typical: 9, low: [ 'shuttered', 'eixample', 'shuttered', 'shuttered', 'eixample' ], shop: [ 'eixample', 'shuttered' ], paint: { ...REGIONS.iberia.paint, eixample: [ '#f6f2ea', '#f1e8d8', '#f4efe6', '#ead3a6', '#f6f3ec', '#efe4cf', '#e6c793' ], shuttered: [ '#f7f4ee', '#f5f1ea', '#f8f5f0', '#f2eadc', '#f6f2ea', '#eed9b2' ] } } ],
 	[ 'seville', 'iberia', { bank: 5, even: 60, clearance: 8, typical: 12, low: [ 'eixample', 'shuttered', 'eixample', 'shuttered', 'eixample' ], shop: [ 'eixample', 'shuttered' ], paint: { ...REGIONS.iberia.paint, eixample: [ '#f4efe4', '#efe6d2', '#e9c987', '#f2ede2', '#e0b064', '#f4f0e8', '#d9a06a', '#efe2c4', '#e9d5a6' ], shuttered: [ '#f4f0e8', '#f1e9da', '#e6bf74', '#f4efe4', '#e9d3a2' ] } } ],
@@ -853,7 +865,7 @@ const CITIES = [
 	[ 'krakow', [ [ 50.06, 19.94, 7 ] ] ],
 	[ 'warsaw', [ [ 52.235, 21.01, 9 ] ] ],
 	[ 'porto', [ [ 41.147, - 8.615, 6 ] ] ],
-	[ 'granada', [ [ 37.177, - 3.595, 6 ] ] ], [ 'segovia', [ [ 40.9490, - 4.1200, 5 ] ] ], [ 'toledo', [ [ 39.8590, - 4.0240, 5 ] ] ],
+	[ 'granada', [ [ 37.177, - 3.595, 6 ] ] ], [ 'segovia', [ [ 40.9490, - 4.1200, 5 ] ] ], [ 'toledo', [ [ 39.8590, - 4.0240, 5 ] ] ], [ 'avila', [ [ 40.6565, - 4.7000, 5 ] ] ], [ 'salamanca', [ [ 40.9640, - 5.6650, 5 ] ] ], [ 'sanaa', [ [ 15.3547, 44.2090, 3 ] ] ],
 	[ 'seville', [ [ 37.385, - 5.99, 7 ] ] ],
 	[ 'valencia', [ [ 39.468, - 0.37, 7 ] ] ],
 	[ 'liverpool', [ [ 53.405, - 2.98, 7 ] ] ],
@@ -925,6 +937,9 @@ const CITIES = [
 	[ 'kualalumpur', [ [ 3.145, 101.695, 14 ] ] ],
 	[ 'jakarta', [ [ - 6.19, 106.83, 15 ] ] ],
 	[ 'manila', [ [ 14.58, 121.01, 13 ] ] ],
+	[ 'whistler', [ [ 50.1160, - 122.9550, 5 ] ] ],
+	[ 'banff', [ [ 51.1780, - 115.5710, 6 ] ] ],
+	[ 'tofino', [ [ 49.1525, - 125.9050, 5 ] ] ],
 ];
 
 // Boxes of [ south, north, west, east ], the first that holds the spot; `under` a line drawn between
@@ -1137,7 +1152,7 @@ export function pullIn( ring, by ) {
 }
 
 // Europe's own, whose cars and roofs aren't America's (models.js, traffic.js, rooftops.js).
-const EUROPE = /^(paris|france|london|britain|northsea|central|alps|nordic|east|med|rome|aegean|iberia|italy|milan|turkey|riviera|amsterdam|prague|budapest|vienna|berlin|florence|venice|cologne|munich|hamburg|brussels|copenhagen|stockholm|edinburgh|dublin|krakow|warsaw|porto|seville|pisa|verona|bologna|naples|dresden|tallinn|riga|strasbourg|colmar|krumlov|nuremberg|hallstatt|lyon|marseille|siena|turin|bucharest|sofia|zagreb|bern|zurich|geneva|rotterdam|amalfi|gdansk|york|bath|carcassonne|avignon|rothenburg|valletta|mostar|granada|segovia|toledo|heidelberg|trier|kotor|matera|meteora|bled|liguria|frankfurt|helsinki|oslo|reykjavik|valencia|oxford|liverpool|salzburg|lucerne|flanders|antwerp|dalmatia|cyclades|moscow|petersburg)$/;
+const EUROPE = /^(paris|france|london|britain|northsea|central|alps|nordic|east|med|rome|aegean|iberia|italy|milan|turkey|riviera|amsterdam|prague|budapest|vienna|berlin|florence|venice|cologne|munich|hamburg|brussels|copenhagen|stockholm|edinburgh|dublin|krakow|warsaw|porto|seville|pisa|verona|bologna|naples|dresden|tallinn|riga|strasbourg|colmar|krumlov|nuremberg|hallstatt|lyon|marseille|siena|turin|bucharest|sofia|zagreb|bern|zurich|geneva|rotterdam|amalfi|gdansk|york|bath|carcassonne|avignon|rothenburg|valletta|mostar|granada|segovia|toledo|avila|salamanca|heidelberg|trier|kotor|matera|meteora|bled|liguria|frankfurt|helsinki|oslo|reykjavik|valencia|oxford|liverpool|salzburg|lucerne|flanders|antwerp|dalmatia|cyclades|moscow|petersburg)$/;
 // Where nobody drives: no traffic, nothing parked, no meters or bollards.
 export const carless = region => !! REGIONS[ region ]?.carless;
 /** One of India's: the country's own look, or one of its cities'. */

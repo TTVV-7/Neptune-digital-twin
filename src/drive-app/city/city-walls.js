@@ -187,7 +187,7 @@ export function cityWalls( features, { inFrame = () => true, icons = [], roads =
 		for ( const b of buildings ) {
 
 			const p = facts.get( b )?.p, flat = b[ 0 ];
-			if ( ! p || p.class || p.subtype || b[ 1 ] || flat.length > 160 ) continue;
+			if ( ! p || p.class || p.subtype || b[ 1 ] || flat.length > ( town ? 1600 : 160 ) ) continue;
 			const ring = [];
 			for ( let i = 0; i < flat.length; i += 2 ) ring.push( [ flat[ i ] / 10, flat[ i + 1 ] / 10 ] );
 			const size = Math.abs( area( ring ) ), round = ring.reduce( ( sum, q, i ) => { const o = ring[ ( i + 1 ) % ring.length ]; return sum + Math.hypot( o[ 0 ] - q[ 0 ], o[ 1 ] - q[ 1 ] ); }, 0 );

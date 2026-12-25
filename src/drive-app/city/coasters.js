@@ -11,6 +11,8 @@ const KNOWN = [
 	{ test: /big apple|roller coaster at new york/i, tall: 62, rail: 0xb5302c, frame: 0xb5302c },
 	{ test: /millennium force/i, tall: 94, rail: 0x2f66b0, frame: 0x2f66b0 }, { test: /top thrill/i, tall: 128, rail: 0xc8302c, frame: 0xf0eee8 },
 	{ test: /space mountain|big thunder/i, tall: 15 },
+	// a sled on a low rail that follows the hillside
+	{ test: /(alpine|mountain|gravity) coaster|sommerrodel|rodelbahn/i, tall: 2.4, rail: 0x8d969c, frame: 0x6d747a },
 ];
 const PAINTS = [ [ 0xd8433a, 0xf0ece2 ], [ 0x2f7fc4, 0xeceae4 ], [ 0xe0a52a, 0x3f6fa8 ], [ 0x3f9a6a, 0xf0ece2 ], [ 0x8a55b0, 0xe6e4ee ] ];
 const ease = t => { t = Math.min( 1, Math.max( 0, t ) ); return t * t * ( 3 - 2 * t ); };
