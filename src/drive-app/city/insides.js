@@ -3,7 +3,7 @@ import { blocks } from '../../walk.js';
 import { breakable } from './holes.js';
 import { felled } from './impacts.js';
 import { shapeOf, STRETCHED } from './inside-kit.js';
-import { insideRing, KINDS, MOST, planInside } from './inside-plan.js';
+import { DECK, inDoorway, insideRing, KINDS, kindOf, MOST, planInside, storeyAt } from './inside-plan.js';
 import { NIGHT } from './lighting.js';
 import { startSmash, smashWith } from './smash.js';
 
@@ -12,7 +12,9 @@ import { startSmash, smashWith } from './smash.js';
 // through. A building has none until the car's nearly at it: it's made then, a few milliseconds a frame, and let
 // go of once it's far behind, so there's never more than a few of them.
 //
-// None of it is solid (the ground under it is what's driven on, as ever). It's lit by its own lamps, day or
+// Over the ground floor each storey's one of its own, made when that's the one that's broken into. Its floor
+// holds a car up (under()); on the ground floor the ground does, as ever. The walls and the furniture only hold
+// somebody on foot (shells(), near()): a car goes through the lot. It's lit by its own lamps, day or
 // night, with the light painted in, so it costs the graphics card next to nothing.
 
 // How many are kept, and how far off (m) one's let go of.
@@ -141,16 +143,21 @@ function within( ring, x0, y0, x1, y1 ) {
 
 }
 
-/** How high its ceiling is: under its first floor's, where there's room to drive in under that. */
+/** How high its ceiling is: under the floor above, where that leaves room to drive in, or so high that there is. */
 export function ceilingOf( f, floor ) {
 
 	const first = f.front ? f.front.base + f.front.first : f.foot + f.storey, most = ( f.eave ?? f.top ) - 0.15;
-	return Math.min( most, Math.max( first, floor + 3.6 ) );
+	return Math.min( most, first - DECK > floor + 2.5 ? first - DECK : Math.max( first, floor + 3.6 ) );
 
 }
 
 /** Whether there's anything to be found in it: not a bridge's pier, a part high up on another, or one over the water. */
 export const hasInside = f => ! f.raised && ! f.wet && ! f.leans && ! f.finish && f.style !== 'plain' && f.area > 14 && ( f.eave ?? f.top ) - f.foot > 2.4;
+
+// And over its ground floor.
+const hasStoreys = f => ! f.wet && ! f.leans && ! f.finish && ! f.parkade && f.style !== 'plain' && f.area > 14;
+// Not in anybody's way on foot.
+const SLIGHT = new Set( [ 'in-chair', 'in-officechair', 'in-houseplant', 'in-floorlamp' ] );
 
 /**
  * @param scene, small (a phone)
@@ -158,10 +165,11 @@ export const hasInside = f => ! f.raised && ! f.wet && ! f.leans && ! f.finish &
  * @param heightAt ( east, north ) => the ground's height
  * @param colliders () => what's driven on, the sidewalks in it (they're over the ground)
  * @param onStreet ( east, north ) => on a street (one that runs through a building)
+ * @param trades ( a footprint, dx, dy ) => whether there are shopfronts along it
  * @param onHit ( name, points ) => void
  * @param ready ( meshes ) => void, has their shaders made before they're needed
  */
-export function createInsides( { scene, small = false, of, heightAt, colliders = () => [], onStreet = () => false, onHit, ready = () => {} } ) {
+export function createInsides( { scene, small = false, of, heightAt, colliders = () => [], onStreet = () => false, trades = () => false, onHit, ready = () => {} } ) {
 
 	const group = new Group(), flung = new Group();
 	group.name = 'insides';
@@ -174,20 +182,22 @@ export function createInsides( { scene, small = false, of, heightAt, colliders =
 	smashWith( null, () => { smash = startSmash( flung, heightAt, onHit ); } );
 
 	// One building's, a part at a time.
-	function* build( f, dx, dy ) {
+	function* build( place ) {
+
+		const { f, dx, dy, k } = place;
 
 		// (In the city's metres, whichever square it's of.)
 		const p = f.p.map( v => new Vector2( v.x + dx, v.y + dy ) );
 		if ( ShapeUtils.area( p ) < 0 ) p.reverse();
 		const mine = { ...f, p }, own = new Group(), things = [];
-		const inside = { f, p, own, things, floor: 0, ceiling: 0, box: null };
-		const free = ( e, n ) => ! onStreet( e, n ) && ( of( e, n )?.all ?? [] ).every( other => other === f || other.raised || smaller( f, other ) < 0 );
+		const inside = { place, f, p, own, things, storey: k, floor: place.floor, ceiling: place.ceiling, box: null, shell: null, solid: null };
+		const free = k ? () => true : ( e, n ) => ! onStreet( e, n ) && ( of( e, n )?.all ?? [] ).every( other => other === f || other.raised || smaller( f, other ) < 0 );
 		// (One in another's lies a little over it, floor and ceiling.)
-		const { over } = study( f, { dx, dy } ), deep = over.filter( other => smaller( f, other ) < 0 ).length;
+		const over = k ? [] : study( f, { dx, dy } ).over, deep = over.filter( other => smaller( f, other ) < 0 ).length;
 		// (Over whatever of a sidewalk or a yard runs in under the walls, too.)
 		const felt = new Map(), walks = [], down = new Raycaster(), from = new Vector3();
 		down.far = 3;
-		const floorAt = ( e, n ) => {
+		const floorAt = k ? () => place.floor : ( e, n ) => {
 
 			const key = Math.round( e * 10 ) * 1e7 + Math.round( n * 10 );
 			if ( felt.has( key ) ) return felt.get( key );
@@ -199,10 +209,10 @@ export function createInsides( { scene, small = false, of, heightAt, colliders =
 			return y;
 
 		};
-		let e0 = Infinity, n0 = Infinity, e1 = - Infinity, n1 = - Infinity, sum = 0;
-		for ( const v of p ) { e0 = Math.min( e0, v.x ); n0 = Math.min( n0, v.y ); e1 = Math.max( e1, v.x ); n1 = Math.max( n1, v.y ); sum += ( heightAt( v.x, v.y ) + LIFT ) / p.length; }
+		let e0 = Infinity, n0 = Infinity, e1 = - Infinity, n1 = - Infinity;
+		for ( const v of p ) { e0 = Math.min( e0, v.x ); n0 = Math.min( n0, v.y ); e1 = Math.max( e1, v.x ); n1 = Math.max( n1, v.y ); }
 		const box = new Box3(), all = new Box3( new Vector3( - e1, - 1e4, n0 ), new Vector3( - e0, 1e4, n1 ) );
-		for ( const one of colliders() ) one.traverse( o => {
+		if ( ! k ) for ( const one of colliders() ) one.traverse( o => {
 
 			if ( ! o.isMesh || ! WALKS.test( o.name ) ) return;
 			if ( ! o.geometry.boundingBox ) o.geometry.computeBoundingBox();
@@ -211,15 +221,30 @@ export function createInsides( { scene, small = false, of, heightAt, colliders =
 		} );
 		yield;
 		inside.box = [ e0, n0, e1, n1 ];
-		inside.floor = sum;
-		const ceiling = inside.ceiling = Math.min( ...[ f, ...over ].map( one => ceilingOf( one, sum ) ) ) - deep * 0.03;
-		const plan = planInside( mine, { free, most: MOST[ small ? 'small' : 'large' ] } ), how = KINDS[ plan.kind ], [ ax, ay ] = plan.axis;
+		const ceiling = inside.ceiling = k ? place.ceiling : Math.min( ...[ f, ...over ].map( one => ceilingOf( one, place.floor ) ) ) - deep * 0.03;
+		// (The edge of the floor over it: no higher than the next one's floor.)
+		const over1 = storeyAt( f, ceiling, ceiling + 0.5 ), slab = Math.min( SLAB, over1 && over1.floor > ceiling ? over1.floor - ceiling : SLAB );
+		// (Behind a shopfront there's a shop.)
+		const sort = ! k && ! f.house && [ 'home', 'office' ].includes( kindOf( f ) ) && trades( f, dx, dy ) ? 'shop' : null;
+		const plan = planInside( mine, { free, most: MOST[ small ? 'small' : 'large' ], storey: k, sort, doors: k ? [] : place.doors } ), how = KINDS[ plan.kind ], [ ax, ay ] = plan.axis;
 		inside.kind = plan.kind;
 		yield;
 
 		const position = [], colour = [], stuff = [], hue = new Color();
 		const point = ( e, y, n, u, v, kind, hex, tall = 0 ) => { position.push( - e, y, n ); hue.setHex( hex ); colour.push( hue.r * 255, hue.g * 255, hue.b * 255 ); stuff.push( u, v, kind, tall ); };
-		// The floor, laid over the ground in squares.
+		// Upstairs it's flat, and what holds the car up.
+		if ( k ) {
+
+			const flat = [];
+			for ( const face of ShapeUtils.triangulateShape( p, [] ) ) for ( const i of face ) { const v = p[ i ]; point( v.x, place.floor, v.y, v.x * ax + v.y * ay, - v.x * ay + v.y * ax, STUFF[ plan.floor ], FLOORS[ plan.floor ] ); flat.push( - v.x, place.floor, v.y ); }
+			const geometry = new BufferGeometry();
+			geometry.setAttribute( 'position', new BufferAttribute( new Float32Array( flat ), 3 ) );
+			inside.solid = new Mesh( geometry, shell );
+			inside.solid.name = 'inside-floor';
+
+		}
+
+		// Downstairs, laid over the ground in squares.
 		const step = Math.max( 2.5, Math.sqrt( ( e1 - e0 ) * ( n1 - n0 ) / ( small ? 300 : 700 ) ) );
 		// (Cut smaller where a sidewalk's edge crosses one.)
 		const lay = ( x, y, size ) => {
@@ -238,7 +263,7 @@ export function createInsides( { scene, small = false, of, heightAt, colliders =
 
 		};
 		let laid = 0;
-		for ( let x = e0; x < e1; x += step ) for ( let y = n0; y < n1; y += step ) {
+		if ( ! k ) for ( let x = e0; x < e1; x += step ) for ( let y = n0; y < n1; y += step ) {
 
 			lay( x, y, step );
 			if ( ++ laid % 6 === 0 ) yield;
@@ -258,7 +283,7 @@ export function createInsides( { scene, small = false, of, heightAt, colliders =
 			const kind = ! how.windows || ! wide ? STUFF.wall : how.windows === 1 ? STUFF.house : STUFF.office;
 			const face = ( y0, y1, y2, y3, sort, hex ) => { for ( const [ q, h, u, base ] of [ [ c, y0, 0, fa ], [ d, y1, 1, fb ], [ d, y2, 1, fb ], [ c, y0, 0, fa ], [ d, y2, 1, fb ], [ c, y3, 0, fa ] ] ) point( q[ 0 ], h, q[ 1 ], u * ( wide || long ), h - base - 0.3, sort, hex, ceiling - base - 0.3 ); };
 			face( fa, fb, ceiling, ceiling, kind, plan.paint );
-			face( ceiling, ceiling, ceiling + SLAB, ceiling + SLAB, STUFF.slab, 0x8f8c86 );
+			face( ceiling, ceiling, ceiling + slab, ceiling + slab, STUFF.slab, 0x8f8c86 );
 
 		}
 
@@ -268,6 +293,7 @@ export function createInsides( { scene, small = false, of, heightAt, colliders =
 		room.setAttribute( 'stuff', new BufferAttribute( new Float32Array( stuff ), 4 ) );
 		const walls = new Mesh( room, shell );
 		walls.name = 'inside-shell';
+		inside.shell = walls;
 		own.add( walls );
 		yield;
 
@@ -278,14 +304,17 @@ export function createInsides( { scene, small = false, of, heightAt, colliders =
 		const m = new Matrix4(), q = new Quaternion(), s = new Vector3(), v = new Vector3(), euler = new Euler();
 		for ( const [ name, list ] of sorts ) {
 
-			const mesh = new InstancedMesh( shapeOf( name ), thing, list.length ), source = { mesh, geometry: mesh.geometry, material: thing };
+			const shape = shapeOf( name );
+			if ( ! shape.boundingBox ) shape.computeBoundingBox();
+			const { min, max } = shape.boundingBox;
+			const mesh = new InstancedMesh( shape, thing, list.length ), source = { mesh, geometry: mesh.geometry, material: thing };
 			mesh.name = `in-${ name }`;
 			for ( const [ i, { e, n, heading, wide, hex } ] of list.entries() ) {
 
 				const y = floorAt( e, n ), tall = STRETCHED.has( name ) ? ceiling - y : Math.min( 1, ( ceiling - y - 0.1 ) / 2.95 );
 				mesh.setMatrixAt( i, m.compose( v.set( - e, y, n ), q.setFromEuler( euler.set( 0, - heading, 0 ) ), s.set( wide, tall, 1 ) ) );
 				mesh.setColorAt( i, hue.setHex( hex ) );
-				things.push( { e, n, y, name: `in-${ name }`, source, i, indoors: true } );
+				things.push( { e, n, y, name: `in-${ name }`, source, i, indoors: true, heading, wide: ( max.x - min.x ) * wide, deep: max.z - min.z, tall: max.y * tall } );
 
 			}
 
@@ -306,8 +335,9 @@ export function createInsides( { scene, small = false, of, heightAt, colliders =
 
 		smash.forget( inside.things );
 		inside.own.removeFromParent();
+		inside.solid?.geometry.dispose();
 		inside.own.traverse( o => { if ( o.isInstancedMesh ) o.dispose(); else if ( o.isMesh ) o.geometry.dispose(); } );
-		made.delete( inside.f );
+		made.delete( inside.place );
 
 	}
 
@@ -335,20 +365,53 @@ export function createInsides( { scene, small = false, of, heightAt, colliders =
 
 	}
 
-	// The buildings a spot's in, those there's an inside to: the smallest first.
-	function found( e, n ) {
+	// Each of a building's floors as it's known by here: { f, dx, dy, k (0 the ground's), floor, ceiling }, the same one each time.
+	const places = new WeakMap();
+	function placeOf( f, { dx, dy }, y = null ) {
+
+		let all = places.get( f );
+		if ( ! all ) {
+
+			let floor = 0;
+			for ( const v of f.p ) floor += ( heightAt( v.x + dx, v.y + dy ) + LIFT ) / f.p.length;
+			places.set( f, all = new Map( [ [ 0, { f, dx, dy, k: 0, floor, ceiling: ceilingOf( f, floor ) } ] ] ) );
+
+		}
+
+		const ground = all.get( 0 );
+		if ( y === null ) return ground;
+		const on = storeyAt( f, f.raised ? f.low : ground.ceiling, y );
+		if ( on && ! all.has( on.k ) ) all.set( on.k, { f, dx, dy, ...on } );
+		return on && all.get( on.k );
+
+	}
+
+	// What there's an inside to at a spot, at a height (m) or, without one, on the ground: the smallest building first.
+	// (Upstairs there's one: the widest of them that goes up that far, its floor there for all of them.)
+	function found( e, n, y = null ) {
 
 		const here = of( e, n );
-		return ( here?.all ?? [] ).filter( f => hasInside( f ) && ! study( f, here ).passage ).sort( smaller ).slice( 0, 2 ).map( f => ( { f, dx: here.dx, dy: here.dy } ) );
+		if ( ! here?.all?.length ) return [];
+		const ground = here.all.filter( f => hasInside( f ) && ! study( f, here ).passage ).sort( smaller ).slice( 0, 2 ).map( f => placeOf( f, here ) );
+		if ( y === null || y < heightAt( e, n ) + 1.5 || ground.length && y < Math.min( ...ground.map( one => one.ceiling ) ) - 0.8 ) return ground;
+		for ( const f of here.all.filter( hasStoreys ).sort( ( a, b ) => smaller( b, a ) ) ) {
+
+			if ( y < ( f.raised ? f.low : placeOf( f, here ).ceiling ) - 1 ) continue;
+			const up = placeOf( f, here, y );
+			if ( up ) return [ up ];
+
+		}
+
+		return ground.filter( one => y < one.ceiling );
 
 	}
 
 	const smaller = ( a, b ) => a.area - b.area || a.index - b.index;
-	const away = ( { box: [ e0, n0, e1, n1 ] }, e, n ) => Math.hypot( Math.max( e0 - e, 0, e - e1 ), Math.max( n0 - n, 0, n - n1 ) );
-	function begin( { f, dx, dy } ) {
+	const away = ( { box: [ e0, n0, e1, n1 ], storey, floor, ceiling }, e, n, y ) => Math.hypot( Math.max( e0 - e, 0, e - e1 ), Math.max( n0 - n, 0, n - n1 ), storey ? Math.max( floor - y - 1, 0, y - ceiling ) : Math.max( 0, y - ceiling ) );
+	function begin( place ) {
 
-		if ( made.has( f ) || work?.f === f ) return;
-		work = { f, parts: build( f, dx, dy ) };
+		if ( made.has( place ) || work?.place === place ) return;
+		work = { place, parts: build( place ) };
 
 	}
 
@@ -365,7 +428,7 @@ export function createInsides( { scene, small = false, of, heightAt, colliders =
 
 	function settle( inside ) {
 
-		made.set( work.f, inside );
+		made.set( work.place, inside );
 		work = null;
 		return inside;
 
@@ -389,31 +452,61 @@ export function createInsides( { scene, small = false, of, heightAt, colliders =
 
 		},
 		// A wall's gone through at a spot of the scene, going ( ux, uz ): what's behind it is there now, if it wasn't ready.
-		// Gives its ceiling's height, or null.
-		open( { x, z }, ux, uz ) {
+		// Gives it (its floor's and ceiling's heights...), or null.
+		open( { x, y, z }, ux, uz ) {
 
 			for ( const on of [ 0.8, 2, - 0.8, - 2 ] ) {
 
-				const here = found( - x - ux * on, z + uz * on );
+				const here = found( - x - ux * on, z + uz * on, y );
 				if ( ! here.length ) continue;
-				for ( const one of here ) if ( ! made.has( one.f ) ) {
+				for ( const one of here ) if ( ! made.has( one ) ) {
 
-					if ( work?.f !== one.f ) begin( one );
+					if ( work?.place !== one ) begin( one );
 					finish();
 
 				}
 
-				return made.get( here[ 0 ].f ).ceiling;
+				return made.get( here[ 0 ] );
 
 			}
 
 			return null;
 
 		},
-		// Each frame. ram: whether what's driven goes through walls; from: where it was the frame before.
-		update( dt, driver, from, ram ) {
+		placeOf, heightAt,
+		// One of placeOf's, made ready a few milliseconds a frame.
+		begin( place ) { if ( ! work ) begin( place ); },
+		hasDoor: ( f, here ) => hasInside( f ) && ! f.parkade && ! study( f, here ).passage,
+		// The floors that hold a car at this height up. (Not those over its head: the ground's looked for from up there.)
+		under( y ) {
 
-			if ( ram && ! readied ) {
+			const floors = [];
+			for ( const { solid, floor } of made.values() ) if ( solid && floor < y + 1.2 ) floors.push( solid );
+			return floors;
+
+		},
+		// Floors, walls and ceilings, for somebody on foot.
+		shells: () => [ ...made.values() ].map( inside => inside.shell ),
+		// The inside walls' panels: what the camera looks round on foot.
+		panels: () => state.inside ? state.inside.own.children.filter( o => o.name === 'in-panel' ) : [],
+		// What stands within `reach` m of a spot, as boxes: fn( { e, n, y, heading, wide, deep, tall } ).
+		near( e, n, reach, fn ) {
+
+			for ( const inside of made.values() ) {
+
+				const [ e0, n0, e1, n1 ] = inside.box;
+				if ( e < e0 || e > e1 || n < n0 || n > n1 ) continue;
+				// (One from before the door was thought of is walked through.)
+				for ( const one of inside.things ) if ( ! one.down && Math.abs( one.e - e ) < reach && Math.abs( one.n - n ) < reach && ! SLIGHT.has( one.name ) && ! inside.place.doors?.some( door => inDoorway( door, one.e, one.n, 0.3 ) ) ) fn( one );
+
+			}
+
+		},
+		// Each frame. ram: whether what's driven goes right through walls; from: where it was the frame before;
+		// walker: { east, north, y } of whoever's on foot, or null.
+		update( dt, driver, from, { ram = false, walker = null } = {} ) {
+
+			if ( ( driver.active || walker ) && ! readied ) {
 
 				readied = true;
 				ready( this.samples() );
@@ -422,10 +515,10 @@ export function createInsides( { scene, small = false, of, heightAt, colliders =
 
 			LIGHT.value = 1 - 0.22 * NIGHT.value;
 			thing.color.setScalar( LIGHT.value );
-			const { east, north, speed } = driver;
+			const { speed } = driver, { east, north, y } = walker ?? driver, here = driver.active || !! walker;
 			if ( made.size ) smash.update( driver, dt, from.east, from.north );
 			state.inside = null;
-			for ( const inside of made.values() ) if ( driver.active && away( inside, east, north ) === 0 && driver.y < inside.ceiling && ! ( state.inside?.f.area < inside.f.area ) && insideRing( inside.p, east, north ) ) state.inside = inside;
+			for ( const inside of made.values() ) if ( here && y < inside.ceiling && ( ! inside.storey || y > inside.floor - 1 ) && away( inside, east, north, y ) === 0 && ! ( state.inside?.f.area < inside.f.area ) && insideRing( inside.p, east, north ) ) state.inside = inside;
 			state.eye = MathUtils.damp( state.eye, state.inside ? 1 : 0, 6, dt );
 			for ( const tree of felled ) tree.visible = ! state.inside;
 			if ( work ) {
@@ -440,16 +533,19 @@ export function createInsides( { scene, small = false, of, heightAt, colliders =
 			if ( looked < 0.12 ) return;
 			looked = 0;
 			// (The furthest go first, once there are too many.)
-			const all = [ ...made.values() ].sort( ( a, b ) => away( b, east, north ) - away( a, east, north ) );
-			for ( const [ i, inside ] of all.entries() ) if ( away( inside, east, north ) > GONE || i < all.length - KEPT[ small ? 'small' : 'large' ] ) drop( inside );
-			if ( ! ram || ! driver.active || work ) return;
-			const angle = ( driver.course ?? driver.heading ) * Math.PI / 180, way = Math.sign( speed ) || 1, far = Math.max( NEAR, Math.abs( speed ) * SOON );
+			const all = [ ...made.values() ].sort( ( a, b ) => away( b, east, north, y ) - away( a, east, north, y ) );
+			for ( const [ i, inside ] of all.entries() ) if ( away( inside, east, north, y ) > GONE || i < all.length - KEPT[ small ? 'small' : 'large' ] ) drop( inside );
+			// (Without the ram a wall has to be met fast to give at all.)
+			if ( ! driver.active || driver.aircraft?.on || work || ! ram && Math.abs( speed ) < 7 ) return;
+			const angle = ( driver.course ?? driver.heading ) * Math.PI / 180, way = Math.sign( speed ) || 1, far = Math.max( NEAR, Math.abs( speed ) * ( ram ? SOON : 0.8 ) );
+			// (In the air, how high it'll be by then.)
+			const highAt = d => { if ( driver.grounded ) return y; const t = d / Math.max( 1, Math.abs( speed ) ); return y + ( driver.vy ?? 0 ) * t - 4.9 * t * t; };
 			for ( let d = 0; d <= far; d += 2.5 ) {
 
-				const next = found( east + Math.sin( angle ) * way * d, north + Math.cos( angle ) * way * d ).find( one => ! made.has( one.f ) );
+				const next = found( east + Math.sin( angle ) * way * d, north + Math.cos( angle ) * way * d, highAt( d ) ).find( one => ! made.has( one ) );
 				if ( ! next ) continue;
 				// (Not for one it'd be let go of again.)
-				if ( made.size < KEPT[ small ? 'small' : 'large' ] || away( all[ 0 ], east, north ) > d + 5 ) begin( next );
+				if ( made.size < KEPT[ small ? 'small' : 'large' ] || away( all[ 0 ], east, north, y ) > d + 5 ) begin( next );
 				break;
 
 			}
@@ -463,6 +559,7 @@ export function createInsides( { scene, small = false, of, heightAt, colliders =
 			const { position } = camera, e = - position.x, n = position.z;
 			const out = insideRing( inside.p, e, n ) ? 0 : Math.min( ...inside.p.map( ( a, i ) => { const b = inside.p[ ( i + 1 ) % inside.p.length ], x = b.x - a.x, y = b.y - a.y, t = Math.max( 0, Math.min( 1, ( ( e - a.x ) * x + ( n - a.y ) * y ) / ( x * x + y * y || 1 ) ) ); return Math.hypot( e - a.x - x * t, n - a.y - y * t ); } ) );
 			position.y = Math.min( position.y, inside.ceiling - 0.5 + out * 0.4 );
+			if ( inside.storey ) position.y = Math.max( position.y, inside.floor + 0.6 );
 
 		},
 		// After the clock's light for the frame: the ride's in the lamps' light too, not the night's (as in halls.js).

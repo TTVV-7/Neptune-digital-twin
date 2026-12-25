@@ -106,6 +106,7 @@ const UP = new Vector3( 0, 1, 0 );
 const _a = new Vector3();
 const _b = new Vector3();
 const _c = new Vector3();
+const _d = new Vector3();
 const _dir = new Vector3();
 const _move = new Vector3();
 const _normal = new Vector3();
@@ -127,8 +128,9 @@ const _push = new Vector3();
 // as a share of the Earth's; fuel(): the jetpack's seconds (JET.free or JET.pass); onGetIn(): G by
 // the ride; onPause(): Esc or the pause button; onMove( kind ): a move made ('jet', 'vault', 'ledge',
 // 'wall', 'slide'); toast( text ); follow: walked as a third-person game (above), and with it calm():
-// whether to cut the camera to the walker rather than glide it there (reduced motion).
-export function createOnFoot( { scene, camera, canvas, root, getColliders, gravity = () => 1, fuel = () => JET.free, onGetIn, onPause, onMove = () => {}, toast = () => {}, follow = false, calm = () => false, solids = null } ) {
+// whether to cut the camera to the walker rather than glide it there (reduced motion); open( point ): whether there's
+// a hole there in what's a wall otherwise; veils(): what only the camera keeps in front of.
+export function createOnFoot( { scene, camera, canvas, root, getColliders, gravity = () => 1, fuel = () => JET.free, onGetIn, onPause, onMove = () => {}, toast = () => {}, follow = false, calm = () => false, solids = null, open = null, veils = null } ) {
 
 	const raycaster = new Raycaster();
 	const keys = new Set();
@@ -1207,6 +1209,8 @@ export function createOnFoot( { scene, camera, canvas, root, getColliders, gravi
 
 					const distance = triangle.closestPointToSegment( _local, _tri, _a );
 					if ( distance >= RADIUS || distance < 1e-6 ) return;
+					// (_tri: where it's nearest.)
+					if ( open?.( _d.copy( _tri ).applyMatrix4( object.matrixWorld ) ) ) return;
 					// (Only what faces the body: a wall seen from behind is skipped.)
 					triangle.getNormal( _b );
 					_c.copy( _a ).sub( _tri );
@@ -1380,11 +1384,13 @@ export function createOnFoot( { scene, camera, canvas, root, getColliders, gravi
 			_look.copy( _dir ).negate();
 			const hit = cast( head, _look, back + FOLLOW_CAM.clear * 2 );
 			let room = back;
+			const veil = veils && raycaster.intersectObjects( veils(), false )[ 0 ];
+			if ( veil ) room = Math.min( back, Math.max( 0.2, veil.distance - FOLLOW_CAM.clear ) );
 			if ( hit ) {
 
 				// (As far off the wall itself, however slantwise it's looked along.)
 				normalOf( hit, _normal );
-				room = Math.min( back, Math.max( 0.2, hit.distance - FOLLOW_CAM.clear / Math.max( 0.4, Math.abs( _normal.dot( _look ) ) ) ) );
+				room = Math.min( room, Math.max( 0.2, hit.distance - FOLLOW_CAM.clear / Math.max( 0.4, Math.abs( _normal.dot( _look ) ) ) ) );
 
 			}
 

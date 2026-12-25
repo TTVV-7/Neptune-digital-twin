@@ -1,8 +1,8 @@
 // npm run test:city-workshop-ui: the Workshop in City Drive (src/drive-app/city/workshop.js), in a real
-// browser against World Drive's dev server: what's smashed is counted and shown, the sheet builds each
-// fitting and puts it on the car, a blade goes through a grown tree that stops a plain car, a ram goes
-// into a building and out again, a ramp is solid, and it's all there after a reload; and the sheet
-// fits a phone.
+// browser against World Drive's dev server: a plain car breaks part of the way into a building, what's
+// smashed is counted and shown, the sheet builds each fitting and puts it on the car, a blade goes through
+// a grown tree that stops a plain car, a ram goes into a building and out again, a ramp is solid, and it's
+// all there after a reload; and the sheet fits a phone.
 //
 // The scene isn't drawn but where it says (a city takes a software renderer seconds a frame). Needs
 // Playwright with Chromium. TEST_VITE_PORT picks the port; TEST_SCREENSHOTS=<folder> saves pictures.
@@ -89,7 +89,7 @@ after( async () => {
 
 let run = null;
 
-test( 'a plain car stops at a wall, and what it breaks is counted and shown', async () => {
+test( 'a plain car breaks part of the way into a building, and what it breaks is counted and shown', async () => {
 
 	run = await wallAhead( desk );
 	assert.ok( run, 'a building to drive at' );
@@ -101,8 +101,12 @@ test( 'a plain car stops at a wall, and what it breaks is counted and shown', as
 	await desk.waitForFunction( () => window.cityDrive.workshop.store.have.stone >= 4, null, { timeout: 60000 } );
 	await told;
 	await desk.keyboard.up( 'KeyW' );
-	assert.ok( await along( desk, run ) < run[ 3 ], 'still outside' );
-	assert.equal( await desk.evaluate( () => window.cityDrive.workshop.holes ), 0 );
+	// Its front's in, and that's as far as it goes.
+	await desk.waitForFunction( () => Math.abs( window.cityDrive.driver.speed ) < 0.3, null, { timeout: 60000 } );
+	const { front, rear, holes, held } = await desk.evaluate( () => { const { driver, workshop } = window.cityDrive; return { front: driver.front, rear: driver.rear, holes: workshop.holes, held: workshop.held().length }; } );
+	assert.deepEqual( [ holes, held ], [ 1, 1 ], 'a hole, and rubble it stopped at' );
+	const middle = await along( desk, run );
+	assert.ok( middle + front > run[ 3 ] + 0.3 && middle - rear < run[ 3 ], `part of the way in: ${ middle }, the wall at ${ run[ 3 ] }` );
 
 } );
 
