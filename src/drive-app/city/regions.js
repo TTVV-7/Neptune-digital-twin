@@ -668,6 +668,8 @@ for ( const [ name, like, own ] of [
 	// Dubrovnik, Split, Kotor: pale stone from the ground to the eaves, green shutters, old clay over it.
 	[ 'dalmatia', 'med', { houses: 10.5, low: [ 'shuttered', 'shuttered', 'roma', 'shuttered' ], shop: [ 'shuttered', 'roma' ], house: [ 'shuttered' ], also: [ 'roma_trim' ], accents: [ '#3f5f48', '#4a6a52', '#5a6a4a', '#6b5a44', '#4f6b60' ],
 		paint: { ...REGIONS.med.paint, shuttered: [ '#e6dcc6', '#ddd0b5', '#e9e0cc', '#d6c8ac', '#e3d3b4', '#efe7d6' ], roma: [ '#e3d6bb', '#d9caab', '#e9dfc9' ], stucco_apartments: [ '#efe7d6', '#e6d9bd', '#e9cfa6', '#f0ebe0' ] } } ],
+	// Kalambaka under Meteora: a mainland town's red tile and cream plaster, not the islands' whitewash.
+	[ 'meteora', 'med', { inTown: true, houses: 7.5, typical: 8 } ],
 	// Matera: houses of pale tufa stacked up the sides of the ravine, their roofs the same stone's colour.
 	[ 'matera', 'med', { inTown: true, terraces: true, even: 40, typical: 8, houses: 6.5, low: [ 'pale', 'shuttered', 'roma', 'pale', 'shuttered' ], mid: [ 'stucco_apartments', 'shuttered', 'roma' ], shop: [ 'shuttered', 'pale' ], house: [ 'pale', 'shuttered' ], also: [ 'roma_trim' ], accents: [ '#5a4636', '#4f6048', '#6b5a48', '#3f5a48' ],
 		paint: { ...REGIONS.med.paint, shuttered: [ '#d8c49a', '#cfba90', '#e2d0a8', '#c4ae84', '#d9c7a0' ], pale: [ '#ddcaa2', '#d3bd92', '#e5d4ae' ], roma: [ '#dcc79e', '#cdb488' ], stucco_apartments: [ '#e4d4b0', '#d8c59e' ] } } ],
@@ -873,6 +875,7 @@ const CITIES = [
 	[ 'carcassonne', [ [ 43.2085, 2.358, 4 ] ] ], [ 'avignon', [ [ 43.9495, 4.808, 5 ] ] ], [ 'rothenburg', [ [ 49.3775, 10.179, 4 ] ] ], [ 'valletta', [ [ 35.8965, 14.511, 3.4 ] ] ],
 	[ 'mostar', [ [ 43.341, 17.812, 5 ] ] ],
 	[ 'matera', [ [ 40.666, 16.61, 3 ] ] ],
+	[ 'meteora', [ [ 39.716, 21.632, 5 ] ] ],
 	[ 'kotor', [ [ 42.425, 18.771, 4 ], [ 42.4868, 18.695, 3 ] ] ],
 	[ 'salzburg', [ [ 47.8, 13.045, 6 ] ] ],
 	[ 'lucerne', [ [ 47.052, 8.308, 5 ] ] ],
@@ -1134,7 +1137,7 @@ export function pullIn( ring, by ) {
 }
 
 // Europe's own, whose cars and roofs aren't America's (models.js, traffic.js, rooftops.js).
-const EUROPE = /^(paris|france|london|britain|northsea|central|alps|nordic|east|med|rome|aegean|iberia|italy|milan|turkey|riviera|amsterdam|prague|budapest|vienna|berlin|florence|venice|cologne|munich|hamburg|brussels|copenhagen|stockholm|edinburgh|dublin|krakow|warsaw|porto|seville|pisa|verona|bologna|naples|dresden|tallinn|riga|strasbourg|colmar|krumlov|nuremberg|hallstatt|lyon|marseille|siena|turin|bucharest|sofia|zagreb|bern|zurich|geneva|rotterdam|amalfi|gdansk|york|bath|carcassonne|avignon|rothenburg|valletta|mostar|granada|segovia|toledo|heidelberg|trier|kotor|matera|bled|liguria|frankfurt|helsinki|oslo|reykjavik|valencia|oxford|liverpool|salzburg|lucerne|flanders|antwerp|dalmatia|cyclades|moscow|petersburg)$/;
+const EUROPE = /^(paris|france|london|britain|northsea|central|alps|nordic|east|med|rome|aegean|iberia|italy|milan|turkey|riviera|amsterdam|prague|budapest|vienna|berlin|florence|venice|cologne|munich|hamburg|brussels|copenhagen|stockholm|edinburgh|dublin|krakow|warsaw|porto|seville|pisa|verona|bologna|naples|dresden|tallinn|riga|strasbourg|colmar|krumlov|nuremberg|hallstatt|lyon|marseille|siena|turin|bucharest|sofia|zagreb|bern|zurich|geneva|rotterdam|amalfi|gdansk|york|bath|carcassonne|avignon|rothenburg|valletta|mostar|granada|segovia|toledo|heidelberg|trier|kotor|matera|meteora|bled|liguria|frankfurt|helsinki|oslo|reykjavik|valencia|oxford|liverpool|salzburg|lucerne|flanders|antwerp|dalmatia|cyclades|moscow|petersburg)$/;
 // Where nobody drives: no traffic, nothing parked, no meters or bollards.
 export const carless = region => !! REGIONS[ region ]?.carless;
 /** One of India's: the country's own look, or one of its cities'. */

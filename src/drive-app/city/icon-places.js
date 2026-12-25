@@ -607,6 +607,13 @@ export const ICON_PLACES = [
 	{ id: 'kurfuerstliches-palais', lat: 49.753075, lon: 6.643746, far: 2400, reach: 60, heading: 17, size: [ 84, 84 ], clear: [ - 16, - 40, 70, 44 ], stand: [ - 80, 0, - 8, - 12 ], open: 20 },
 	{ id: 'steipe', lat: 49.756814, lon: 6.64091, far: 700, reach: 14, heading: 30, size: [ 13, 19 ], clear: [ - 7, - 13, 7, 6 ], stand: [ - 40, - 12, 0, - 3 ], open: 8 },
 	{ id: 'petrusbrunnen', lat: 49.756625, lon: 6.641342, far: 600, reach: 6, heading: 30, size: [ 8, 8 ], clear: [ - 4, - 4, 4, 4 ], stand: [ - 22, 10, 0, 0 ], open: 6 },
+	// Meteora: the monasteries on their pillars of rock over Kalambaka, and a stand of bare pillars between them.
+	{ id: 'great-meteoron', lat: 39.72636, lon: 21.6266, far: 3200, reach: 40, heading: 90, size: [ 60, 40 ], clear: [ - 36, - 24, 32, 26 ], stand: [ 100, - 37, 0, 0 ], open: 24 },
+	{ id: 'varlaam-meteora', lat: 39.7251, lon: 21.63, far: 3200, reach: 34, heading: 90, size: [ 44, 30 ], clear: [ - 30, - 16, 30, 20 ], stand: [ 8, - 135, 0, 0 ], open: 24 },
+	{ id: 'roussanou-meteora', lat: 39.72155, lon: 21.632, far: 3200, reach: 26, heading: 90, size: [ 30, 24 ], clear: [ - 20, - 14, 30, 18 ], stand: [ 128, - 82, 0, 0 ], open: 20 },
+	{ id: 'holy-trinity-meteora', lat: 39.7133, lon: 21.6358, far: 3200, reach: 30, heading: 90, size: [ 34, 26 ], clear: [ - 24, - 14, 20, 16 ], stand: [ 190, 55, 0, 0 ], open: 20 },
+	{ id: 'st-stephen-meteora', lat: 39.70932, lon: 21.63861, far: 3200, reach: 36, heading: 90, size: [ 50, 30 ], clear: [ - 36, - 18, 30, 18 ], stand: [ 0, - 145, 0, 0 ], open: 24 },
+	{ id: 'spires-meteora', lat: 39.7184, lon: 21.6326, far: 3200, reach: 30, heading: 90, size: [ 70, 36 ], clear: [ - 40, - 30, 40, 22 ], stand: [ 62, - 128, 0, 0 ], open: 20 },
 	// Matera: the pale tufa churches of the Sassi, and the unfinished castle above the new town.
 	{ id: 'cathedral-matera', lat: 40.666807, lon: 16.611332, far: 1800, reach: 24, heading: 90, size: [ 46, 22 ], clear: [ - 23, - 11.5, 23, 11.5 ], stand: [ - 44, 16, - 10, 0 ], open: 10 },
 	{ id: 'san-francesco-matera', lat: 40.665516, lon: 16.609311, far: 1000, reach: 20, heading: 13.5, size: [ 36, 20 ], clear: [ - 19, - 11, 18, 11 ], stand: [ - 48, 0, - 18, 0 ], open: 12 },
