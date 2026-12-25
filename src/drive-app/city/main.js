@@ -97,6 +97,9 @@ import { createAirfields } from './airfield-flight.js';
 import { iconsIn, inYard, squareLights } from './icon-places.js';
 import { drawnBeyond, floodLies, seaMoves } from './water.js';
 import { createFlood, wading } from './flood.js';
+import { createFarms } from './farms.js';
+import { FARMS } from './farm-plan.js';
+import { groundHeight as farmHeight } from './build.js';
 import { carShadows } from './car-shadows.js';
 import { startShine } from './ride-shine.js';
 import { buildStunts } from './stunts.js';
@@ -824,6 +827,42 @@ const flooding = { depth: 0, deep: false, tide: 0, said: '', asked: Number( para
 
 		},
 		ready: mesh => arrivals.ready( mesh, breath ) } );
+
+}
+
+// The farms round the ride (farms.js): their rows set out close by, each kind named as it's first come to.
+let farms = null, farmLooked = 0;
+const farmSaid = new Map();
+{
+
+	const tests = new WeakMap(), inBuilding = of => tests.get( of ) ?? tests.set( of, buildingTest( of ) ).get( of );
+	farms = createFarms( { scene, small: touch, heightIn: farmHeight,
+		squares: () => city?.data?.ground?.farm || outskirts?.ready.some( tile => tile.ground?.farm ) ? [ { ground: city.data.ground, key: `own ${ city.data.origin }` }, ...( outskirts?.ready ?? [] ).filter( tile => tile.ground ).map( ( { ground, dx, dy } ) => ( { ground, dx, dy, key: `${ city.data.origin } ${ dx },${ dy }` } ) ) ] : [],
+		// (Nothing's sown on a street or through a house.)
+		clear( east, north, by ) {
+
+			const out = outskirts?.under( east, north );
+			if ( out ) return ! inBuilding( out.tile.footprints )( out.east, out.north ) && ! outskirts.roadsNear( east, north, by );
+			return ! inBuilding( city.footprints )( east, north ) && ! city.roadsNear?.( east, north, by );
+
+		} } );
+
+}
+
+function farming( dt, here ) {
+
+	if ( ! city?.roadsNear ) return;
+	farms.update( - camera.position.x, camera.position.z );
+	if ( ! here || ( farmLooked += dt ) < 0.5 ) return;
+	farmLooked = 0;
+	// (Beside the road as much as on it: a little to each side of the way ahead.)
+	const h = here.heading * Math.PI / 180, ahead = [ Math.sin( h ), Math.cos( h ) ];
+	const kind = [ [ 0, 0 ], [ 22, 18 ], [ - 22, 18 ] ].map( ( [ side, on ] ) => farms.at( here.east + ahead[ 0 ] * on + ahead[ 1 ] * side, here.north + ahead[ 1 ] * on - ahead[ 0 ] * side ) ).find( id => id > 1 );
+	const now = performance.now();
+	// (A plain field's no news; the rest once in a few minutes each, and not on each other's heels.)
+	if ( ! kind || now - ( farmSaid.get( kind ) ?? - Infinity ) < 240000 || now - Math.max( 0, ...farmSaid.values() ) < 12000 ) return;
+	farmSaid.set( kind, now );
+	game.toast( FARMS[ kind ].name );
 
 }
 
@@ -2592,6 +2631,7 @@ renderer.setAnimationLoop( time => {
 	}
 
 	guard( 'flood', () => floods( dt, tide, game.here() ) );
+	guard( 'farms', () => farming( dt, game.here() ) );
 	guard( 'harbour', () => city?.harbour?.update( camera.position, dt, flood.sea ) );
 	guard( 'ferries', () => city?.ferries?.update( dt, flood.sea ) );
 	guard( 'boat', () => afloat( dt ) );

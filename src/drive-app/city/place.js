@@ -13,6 +13,7 @@ import { riverSpans, spanHeight } from './river-bridges.js';
 import { PARK_BRIDGES, parkSpan, walkLine } from './park-bridges.js';
 import { ICON_PLACES, deckLevel, evenGround, inPit, inYard, isleGround, isleHeight, ownAxes, partOf, standOf, throughArch, throughShut, upNow, viewOf, yardOf } from './icon-places.js';
 import { PMTiles } from 'pmtiles';
+import { FARMS, farmOf, turnOf } from './farm-plan.js';
 import { VectorTile } from '@mapbox/vector-tile';
 import Pbf from 'pbf';
 import { deckGrid } from './deck-joints.js';
@@ -1659,6 +1660,8 @@ export async function buildPlace( { lat, lon, half: asked, most = Infinity, name
 
 	const counts = {};
 	const wood = new Uint8Array( columns * rows ), tended = new Uint8Array( columns * rows );
+	// (Farms by what's grown, and which way each one's rows run: farm-plan.js.)
+	const farm = new Uint8Array( columns * rows ), farmTurn = new Uint8Array( columns * rows );
 	const paint = ( ring, kind, into = kinds, holes = [] ) => {
 
 		let y0 = Infinity, y1 = - Infinity;
@@ -1760,6 +1763,13 @@ export async function buildPlace( { lat, lon, half: asked, most = Infinity, name
 	for ( const [ , ring ] of polygons( 'land_use', p => p.class === 'forest' ) ) paint( ring, 1, wood );
 	const works = new Uint8Array( columns * rows );
 	for ( const [ , ring ] of polygons( 'land_use', isWorks ) ) paint( ring, 1, works );
+	// (The plain fields first, so a vineyard or a yard drawn inside one shows.)
+	for ( const [ , ring, p, holes ] of polygons( 'land_use', p => farmOf( p ) ).sort( ( a, b ) => Math.abs( area2( b[ 1 ] ) ) - Math.abs( area2( a[ 1 ] ) ) ) ) {
+
+		paint( ring, farmOf( p ), farm, holes );
+		paint( ring, turnOf( ring ), farmTurn, holes );
+
+	}
 	// What covers the ground nobody mapped (the big patches first, so a clearing in a forest stays).
 	const cover = new Uint8Array( columns * rows );
 	{
@@ -3157,6 +3167,21 @@ export async function buildPlace( { lat, lon, half: asked, most = Infinity, name
 			if ( kinds[ i ] !== was ) tally[ KINDS[ kinds[ i ] ] ] = ( tally[ KINDS[ kinds[ i ] ] ] ?? 0 ) + 1;
 
 		}
+		// A farm's ground is tilled (a pasture's is grass), whatever it looked like from space; water, sand, rock and snow stay
+		// themselves. No trees stand among its rows but its own (farms.js), except at its edges and on a pasture.
+		for ( let i = 0; i < farm.length; i ++ ) {
+
+			if ( ! farm[ i ] ) continue;
+			const kind = kinds[ i ];
+			if ( kind === SEA || kind === LAKE || kind === SAND || kind === ROCK || kind === SNOW || kind === FROST || works[ i ] ) { farm[ i ] = 0; continue; }
+			const x = - half + i % columns * spacing, y = half - Math.floor( i / columns ) * spacing;
+			if ( kind !== LAND || clear( x, y ) >= CELL ) kinds[ i ] = FARMS[ farm[ i ] ].meadow ? MEADOW : CROP;
+			const inside = i >= columns && i < farm.length - columns && farm[ i - 1 ] === farm[ i ] && farm[ i + 1 ] === farm[ i ] && farm[ i - columns ] === farm[ i ] && farm[ i + columns ] === farm[ i ];
+			if ( canopy && inside && ! FARMS[ farm[ i ] ].meadow ) canopy[ i ] = 0;
+			counts.farms = ( counts.farms ?? 0 ) + 1;
+
+		}
+
 
 		// A small river nobody's drawn the banks of (the map has it as a line) runs as a pond's water does, between its own banks; under a
 		// street on the ground it's piped, and not where it'd run by a house. (Streams narrower still are the trees along them. A city
@@ -3383,7 +3408,7 @@ export async function buildPlace( { lat, lon, half: asked, most = Infinity, name
 	const city = {
 		id: 'place', name, credit: PLACE_CREDIT + ( recorded?.length ? RECORDS_CREDIT[ region ] ?? '' : '' ) + ( photographed?.facts?.length ? LOOKS_CREDIT[ region ] ?? '' : '' ) + ( kept ? STREETS_CREDIT[ region ] ?? '' : trees ? listed.credit : '' ) + ( woods ? TREES_CREDIT[ region ] ?? '' : '' ) + ( land ? SPACE.LAND_CREDIT : '' ) + groundCredit( region, lat, lon ), origin: [ lat, lon ], size: [ 2 * half, 2 * half ], raised: Math.round( raised ), dry: counts.dry ?? 0, cos: cos0,
 		starts: [ { name, at: start.at, heading: start.heading } ],
-		ground: { columns, rows, spacing, west: - half, north: half, kinds_names: KINDS, heights, kinds, moved, ...( basins.length ? { basins: basins.map( b => [ ...b ] ) } : {} ), ...( land?.canopy ? { canopy: land.canopy } : {} ), shores: narrows ? withNarrows( shoreFromRings( outlines, { columns, rows, spacing, half } ), narrows, i => kinds[ i ] === SEA || kinds[ i ] === LAKE, dug ) : shoreFromRings( outlines, { columns, rows, spacing, half } ), ...part_?.bank ? { walled: true } : {} },
+		ground: { columns, rows, spacing, west: - half, north: half, kinds_names: KINDS, heights, kinds, moved, ...( basins.length ? { basins: basins.map( b => [ ...b ] ) } : {} ), ...( land?.canopy ? { canopy: land.canopy } : {} ), ...( counts.farms ? { farm, farmTurn } : {} ), shores: narrows ? withNarrows( shoreFromRings( outlines, { columns, rows, spacing, half } ), narrows, i => kinds[ i ] === SEA || kinds[ i ] === LAKE, dug ) : shoreFromRings( outlines, { columns, rows, spacing, half } ), ...part_?.bank ? { walled: true } : {} },
 		graded: true, ...( ramparts.length ? { ramparts } : {} ), ...( airfield ? { airport: airfield.record } : {} ), ...parks_, ...wonder && { wonder: wonder.id, ...wonder.water && { water: wonder.water }, ...wonder.drive && { drive: wonder.drive }, calm: !! wonder.calm, views: viewsOf( wonder, [ lat, lon ], cos0 ) }, region, styles, buildings: notHere.size ? buildings.filter( b => ! notHere.has( b ) ) : buildings, roads: standing, lanes, crosswalks, ...( names ? { names } : {} ), ...( el ? { el } : {} ), ...( over ? { over } : {} ), ...( lifted.length ? { viaducts: lifted } : {} ), ...( skyparks ? { skyparks } : {} ), ...( cableways ? { cableways } : {} ), ...( ferries.length ? { ferries } : {} ), rails: rails.filter( ( _, i ) => ! paved[ i ] ), trams, ...crooked.length && { crooked: { lines: crooked, width: part_.crooked.width, deep: part_.crooked.deep } }, landmarks: icons.map( icon => ( { id: icon.id, ...( icon.as ? { as: icon.as } : {} ), ...( icon.kit ? {} : { code: true } ), at: [ + icon.e.toFixed( 1 ), + icon.n.toFixed( 1 ) ], heading: icon.heading, summit: icon.summit, ...icon.foot && { foot: icon.foot }, ...icon.yard && { yard: icon.yard }, ...icon.bare && { bare: icon.bare }, ...icon.works && { works: icon.works }, ...icon.pits && { pits: icon.pits }, ...icon.deck && { deck: true }, ...icon.floats && { afloat: true }, ...icon.ride && { ride: icon.ride }, ...icon.skaters && { skaters: icon.skaters }, ...icon.ball && { ball: true }, size: icon.size ?? [ icon.reach * 2, icon.reach * 2 ], view: viewOf( icon, icon.e, icon.n ) ?? undefined } ) ).concat( ports.filter( icon => ! icons.includes( icon ) ).map( icon => ( { id: icon.id, off: true, at: [ + icon.e.toFixed( 1 ), + icon.n.toFixed( 1 ) ], heading: icon.heading, works: icon.works, size: icon.size } ) ) ), props, named_roads: {}, bridges: suspended, ...crossings.length && { spans: crossings }, ...parkbridges.length && { parkbridges }, under, passages, entrances, ...trees && { trees, ...! kept && { listed: true } }, ...street && { street }, ...woods && { woods }, ...fair && { fair }, ...hard.length && { hard }, ...tracked && { tracked }, ...pools.length && { pools }, ...stairs.length && { stairs },
 	};
 	progress( 0.9, 'Nearly there' );
