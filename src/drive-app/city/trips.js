@@ -1,4 +1,5 @@
 import './trips.css';
+import { find as findOnGoogle } from './trip-google.js';
 import { BESIDE, along, stretch } from './sight-rules.js';
 import { makeBeam, makeTrail } from './sights.js';
 import { FURTHEST, longText, metresApart, timeText, tripIn, turnText, turnsOn } from './trip-rules.js';
@@ -158,8 +159,13 @@ export function createTrips( { scene, camera, driver, hud, game, city, outskirts
 		const pair = text.match( /^(-?\d+(?:\.\d+)?)\s*[, ]\s*(-?\d+(?:\.\d+)?)$/ );
 		if ( pair && Math.abs( + pair[ 1 ] ) <= 85 && Math.abs( + pair[ 2 ] ) <= 180 ) return set( which, { lat: + pair[ 1 ], lon: + pair[ 2 ], name: text } );
 		const note = words => found.replaceChildren( Object.assign( document.createElement( 'p' ), { textContent: words } ) );
-		// (OpenStreetMap's own answers: Google's may not be shown on a map that isn't Google's. Those near here first.)
+		// Google's own search box first (trip-google.js); where it can't be had, OpenStreetMap's answers.
+		// (Not Google's from /api/search: those may not be used with a map that isn't Google's.)
 		const near = hereNow();
+		note( 'Looking…' );
+		// (Named by what was typed: nothing of Google's is copied out but where it is.)
+		const google = await findOnGoogle( { holder: found, text, near, current: () => mine === looked, pick: ( lat, lon ) => set( which, { lat, lon, name: text.slice( 0, 60 ) } ) } );
+		if ( google || mine !== looked ) return;
 		note( 'Looking…' );
 		const res = await fetch( `/api/search?${ new URLSearchParams( { q: text, open: '1', near: `${ near.lat.toFixed( 1 ) },${ near.lon.toFixed( 1 ) }` } ) }`, { headers: { Accept: 'application/json' } } ).catch( () => null );
 		const body = res && /json/.test( res.headers.get( 'Content-Type' ) ?? '' ) ? await res.json().catch( () => null ) : null;
