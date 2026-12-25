@@ -133,6 +133,7 @@ export async function loadLandmarks( city ) {
 	const urls = ! city || landmarks.some( l => ! l.code ) || city.bridges?.some( b => ! b.code ) ? [ ...URLS ] : [];
 	for ( const id of new Set( landmarks.filter( l => l.code && ! l.off ).map( l => l.as ?? l.id ) ) ) if ( ICONS.includes( id ) ) urls.push( `/cities/kit/icons/${ id }.glb` );
 	if ( city?.bridges?.some( b => b.own === 'brooklyn' && b.towers.some( t => t >= b.part[ 0 ] && t < b.part[ 1 ] ) ) ) urls.push( '/cities/kit/icons/brooklyn-tower.glb' );
+	if ( city?.bridges?.some( b => b.own === 'lions-gate' && b.part[ 0 ] < 1 ) ) urls.push( '/cities/kit/icons/lions-gate-lion.glb' );
 	const lists = await Promise.all( urls.map( url => loading[ url ] ??= new GLTFLoader().setMeshoptDecoder( MeshoptDecoder ).loadAsync( url ).then( gltf => gltf.scene.children.map( dress ), err => {
 
 		console.warn( 'City Drive: no', url, err );
@@ -193,7 +194,7 @@ export function buildLandmarks( city, models, { at } ) {
 
 	}
 
-	for ( const bridge of city.bridges ?? [] ) group.add( bridge.stayed ? stayedBridge( bridge, { at } ) : bridge.own === 'golden-gate' ? goldenGate( bridge, { at } ) : bridge.own ? newYorkBridge( bridge, models, { at } ) : suspensionBridge( bridge, models, at ) );
+	for ( const bridge of city.bridges ?? [] ) group.add( bridge.stayed ? stayedBridge( bridge, { at } ) : bridge.own === 'golden-gate' ? goldenGate( bridge, { at } ) : bridge.own === 'lions-gate' ? lionsGate( bridge, models, { at } ) : bridge.own ? newYorkBridge( bridge, models, { at } ) : suspensionBridge( bridge, models, at ) );
 	for ( const v of city.viaducts ?? [] ) group.add( viaduct( v, { at, half: city.size[ 0 ] / 2 } ) );
 	if ( city.skyparks ) group.add( buildSkyParks( city.skyparks, { at, half: city.size[ 0 ] / 2 } ) );
 	if ( city.fair ) group.add( buildFair( city, { at } ) );
@@ -240,8 +241,7 @@ export function buildLandmarks( city, models, { at } ) {
 
 function suspensionBridge( bridge, models, at ) {
 
-	// (A bridge found on the open map is drawn here, in its own paint; the Lions Gate has a file of its own.)
-	if ( ! bridge.code ) return lionsGate( bridge, models.lions_gate_tower, { at } );
+	// (A bridge found on the open map, in its own paint.)
 	const group = new Group();
 	group.name = bridge.id;
 	const [ e0, n0, e1, n1 ] = bridge.line;

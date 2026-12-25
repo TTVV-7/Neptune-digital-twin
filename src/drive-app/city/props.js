@@ -1,6 +1,7 @@
 import { airfieldTest } from './airfields.js';
 import { UNKNOWN, canopyTrees } from './land-cover.js';
 import { atStart, inView, inYard } from './icon-places.js';
+import { lionYards } from './own-bridges.js';
 import { streetImpacts } from './impacts.js';
 import { smashing } from './smash.js';
 import { besideRoads } from './build.js';
@@ -263,11 +264,13 @@ export function* propsParts( city, kinds, { at, roadsNear, nearestRoad, nearestS
 	const BUSHES = new Set( [ 'shrub', 'rock', 'sage', look.bush ] ), WOOD = new Set( WOODS ), verge = deckTest( city.roads, road => road[ 7 ] && ! road[ 6 ] ? road[ 7 ] === 1 ? 7 : 4 : null );
 	// (Nor on an airport's pavement, nor any tree near its runways.)
 	const field = airfieldTest( city.airport );
+	// (Nor before the lions at the way onto a bridge that has them, lions-gate.js.)
+	const gates = lionYards( city.bridges );
 	const put = ( kind, east, north, heading, scale = 1, park = false ) => {
 
 		if ( field && ( WOOD.has( kind ) || BUSHES.has( kind ) ? field.clear( east, north ) : field.on( east, north, 5 ) ) ) return;
 		// (Nor anything on a landmark's own ground.)
-		if ( inYard( city.landmarks, east, north ) ) return;
+		if ( inYard( city.landmarks, east, north ) || inYard( gates, east, north ) ) return;
 		if ( WOOD.has( kind ) && ( clear?.( east, north ) || inView( views, east, north ) || verge( east, north ) ) ) return;
 		// (Nor a lamp in the middle of the picture a drive to a landmark begins with.)
 		if ( kind.startsWith( 'lamp' ) && atStart( views, east, north ) ) return;
