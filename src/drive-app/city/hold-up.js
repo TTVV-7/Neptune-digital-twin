@@ -31,13 +31,15 @@ export function createGuard( told = () => {} ) {
 // usual way. Still there as the page opens: the last one didn't leave, it was killed. An iPhone's Safari
 // does that when a page takes too much memory, and opens it again by itself. (With nothing driven yet,
 // `where` says only { waiting: the city's id }: opening a big one is when most memory's taken.)
-const SPOT = 'world-drive.city-spot', KILLS = 'world-drive.city-killed';
+// (`name`: whose page it is, City Drive's or the game's: last-page.js.)
+const spotKey = name => `world-drive.${ name }-spot`, killsKey = name => `world-drive.${ name }-killed`;
 // Older than this (ms), it's a tab come back to much later: from the start, as asked for.
 const FRESH = 30 * 60000;
 const parse = text => { try { return JSON.parse( text ); } catch { return null; } };
 
-export function lastSpot( { storage, href, now = Date.now() } ) {
+export function lastSpot( { storage, href, now = Date.now(), name = 'city' } ) {
 
+	const SPOT = spotKey( name ), KILLS = killsKey( name );
 	let kept = null, kills = 0;
 	try {
 
@@ -54,8 +56,16 @@ export function lastSpot( { storage, href, now = Date.now() } ) {
 
 }
 
-export function keepSpot( { storage, where, every = 4000, now = Date.now, page = window, doc = document } ) {
+// Crashed some other way (its 3D graphics lost): the next page here is to go as lightly as after a kill.
+export function countKill( { storage, name = 'city' } ) {
 
+	try { storage.setItem( killsKey( name ), ( Number( storage.getItem( killsKey( name ) ) ) || 0 ) + 1 ); } catch { /* private mode */ }
+
+}
+
+export function keepSpot( { storage, where, every = 4000, now = Date.now, page = window, doc = document, name = 'city' } ) {
+
+	const SPOT = spotKey( name );
 	const keep = () => {
 
 		const here = where();

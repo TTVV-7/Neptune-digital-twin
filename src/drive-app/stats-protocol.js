@@ -70,6 +70,10 @@ export const leftDrove = seconds => LEFT_DROVE.find( ( [ under ] ) => seconds < 
 // City Drive's: the place not opening, the ride not loading, the 3D graphics lost (a phone out of
 // memory), its page killed by the browser (heard of as it opens again) and a part of its frames
 // failing in the script (once a visit); and what it was doing as its page went out of sight.
+// The game's own page (not City Drive's) closed by the browser or its 3D graphics lost (since 2026-12-25),
+// and where it was: the 3D Earth, another world, or a globe with nothing driven.
+export const CRASHES = [ 'page_killed', 'graphics_lost' ];
+export const CRASHED_AT = [ 'earth', 'world', 'globe' ];
 export const CITY_PROBLEMS = [ 'place_failed', 'ride_failed', 'graphics_lost', 'page_killed', 'script_failed', 'load_stuck' ];
 // Why a place didn't open (whyFailed): no connection, the map's servers too slow, a file that wouldn't come or
 // was answered with an error, no memory left for it, another place asked for meanwhile, or something else in the page itself.
@@ -191,6 +195,10 @@ export const METRICS = {
 	// How long each drop-in took, from Drive here to driving, in buckets; and what went wrong.
 	dropin_time: { key: oneOf( names( DROPIN_BUCKETS ) ), most: 20 },
 	problem: { key: oneOf( PROBLEMS ), most: 20 },
+	// The game's crashes, by where it was and by device ('earth phone page_killed'), once a visit each; and
+	// the 3D Earth opened, by device: what its crashes are out of.
+	crash: { key: oneOf( CRASHED_AT.flatMap( at => DEVICES.flatMap( device => CRASHES.map( crash => `${ at } ${ device } ${ crash }` ) ) ) ), most: 4 },
+	earth_on: { key: oneOf( DEVICES ), most: 1 },
 	// How the visit ended (LEFT), and how long it had driven by then (LEFT_DROVE).
 	left: { key: oneOf( LEFT ), most: 10 },
 	left_drove: { key: oneOf( LEFT_DROVE.map( ( [ , name ] ) => name ) ), most: 10 },
