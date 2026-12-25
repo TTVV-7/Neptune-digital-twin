@@ -11,7 +11,16 @@ const TOUCH = typeof navigator !== 'undefined' && navigator.maxTouchPoints > 0;
 const REACH = TOUCH ? 170 : 300;
 // The model's heads (scripts/blender/city-props.py's signal, its front turned to -z): m along its
 // arm, and the red, amber and green lamps' heights and front.
-const HEADS = [ 4, 6.6 ], TALL = { red: 5.65, amber: 5.31, green: 4.97 }, FRONT = - 0.21;
+export const HEADS = [ 4, 6.6 ], TALL = { red: 5.65, amber: 5.31, green: 4.97 }, FRONT = - 0.21;
+/** A shape the other way round, left to right (its faces still facing out). */
+export function mirrored( from ) {
+
+	const geometry = from.clone().scale( - 1, 1, 1 ), index = geometry.index.array;
+	for ( let i = 0; i < index.length; i += 3 ) [ index[ i ], index[ i + 1 ] ] = [ index[ i + 1 ], index[ i ] ];
+	return geometry;
+
+}
+
 // The traffic's clock as it was last heard: for whoever else goes by the lights (new-york-kerb.js).
 export const NOW = { clock: 0 };
 /** Whether a city's signals are low posts at the line where the traffic stops (Europe's), not arms over the road beyond the junction. */

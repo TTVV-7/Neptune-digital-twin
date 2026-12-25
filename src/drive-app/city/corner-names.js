@@ -1,11 +1,13 @@
 import { BoxGeometry, CanvasTexture, Color, InstancedBufferAttribute, InstancedMesh, Matrix4, MeshLambertMaterial, SRGBColorSpace } from 'three';
 import { NIGHT } from './lighting.js';
 import { sendParts } from './part-send.js';
-import { crossingOf, nameWriter } from './corner-rules.js';
+import { GROWS, PERCHES, crossingOf, nameWriter } from './corner-rules.js';
 
-// The streets' own names on the signs at the corners (kerb-kit.js's posts) and, in North America, on a big board
-// under each traffic light's arm: the name of the street you're coming to. (New York's, London's and the like are
-// new-york-kerb.js's.) Which names: corner-rules.js.
+// The streets' own names on the signs at the corners (kerb-kit.js's posts) and, everywhere, on a big board on top of
+// each traffic light: the name of the street you're coming to. (New York's corners, and the plates on the walls of
+// London and the like, are new-york-kerb.js's.) Which names, and where on a light: corner-rules.js.
+//
+// A light's board is drawn bigger the further off it is, so it can be read from the car before the junction.
 //
 // A board is one copy of a flat box, all of a square's in one draw. The names are drawn into one small sheet that
 // every square shares, only those near the camera, each sent to the graphics card by itself (part-send.js).
@@ -15,8 +17,8 @@ const TOUCH = typeof navigator !== 'undefined' && navigator.maxTouchPoints > 0;
 const CORNER = TOUCH ? 55 : 90, ARM = TOUCH ? 110 : 180, MOST = TOUCH ? 48 : 110;
 // The sheet: a name's place in it (px), and how many there are.
 const WIDE = TOUCH ? 256 : 384, TALL = WIDE / 8, COLUMNS = 2, SLOTS = TOUCH ? 40 : 64;
-// The boards (m): a post's blades stand 2.84 and 3.1 m up (kerb-kit.js), an arm hangs its own between the post and the first light.
-const BLADE = { wide: 1.1, tall: 0.24, thick: 0.045 }, BOARD = { tall: 0.46, thick: 0.05, least: 1.3, most: 2.5, middle: 2.1, up: 5.74 };
+// The boards (m): a post's blades stand 2.84 and 3.1 m up (kerb-kit.js), a light has its own on top (PERCHES).
+const BLADE = { wide: 1.1, tall: 0.24, thick: 0.045 }, BOARD = { tall: 0.46, thick: 0.05, least: 1.3, most: 2.5 };
 export const GREEN = 0x14603a, BLUE = 0x23508c;
 
 let sheet = null;
@@ -76,8 +78,16 @@ function paintOf() {
 		shader.uniforms.nameSheet = { value: sheetOf().texture };
 		shader.uniforms.nameDark = NIGHT;
 		shader.vertexShader = shader.vertexShader
-			.replace( '#include <common>', '#include <common>\nattribute vec4 bit;\nvarying vec2 vName;\nvarying float vFace;' )
-			.replace( '#include <begin_vertex>', '#include <begin_vertex>\nvName = bit.xy + uv * bit.zw;\nvFace = abs( normal.z );' );
+			.replace( '#include <common>', '#include <common>\nattribute vec4 bit;\nattribute float side;\nvarying vec2 vName;\nvarying float vFace;' )
+			.replace( '#include <begin_vertex>', `#include <begin_vertex>
+				vName = bit.xy + uv * bit.zw;
+				vFace = abs( normal.z );
+				// (side: which end stays by the post as a light's board grows; 0 for a corner's, which doesn't.)
+				if ( side != 0.0 ) {
+					vec3 foot = vec3( - 0.5 * side, - 0.5, 0.0 );
+					float far = distance( cameraPosition, ( modelMatrix * instanceMatrix * vec4( foot, 1.0 ) ).xyz );
+					transformed.xy = foot.xy + ( transformed.xy - foot.xy ) * clamp( far / ${ GROWS.near.toFixed( 1 ) }, 1.0, ${ GROWS.most.toFixed( 1 ) } );
+				}` );
 		shader.fragmentShader = shader.fragmentShader
 			.replace( '#include <common>', '#include <common>\nvarying vec2 vName;\nvarying float vFace;\nuniform sampler2D nameSheet;\nuniform float nameDark;' )
 			.replace( '#include <color_fragment>', '#include <color_fragment>\ndiffuseColor.rgb = mix( diffuseColor.rgb, vec3( 0.9 ), texture2D( nameSheet, vName ).r * step( 0.5, vFace ) );' )
@@ -93,10 +103,12 @@ function paintOf() {
 /**
  * @param city the city's file; its names are its own (place.js, make-street-names.py)
  * @param posts [ { e, n, y (its foot), heading, own, cross (the names along it and across it), hex } ]: the corners' signs
- * @param signals props.js's, for the boards on their arms ([] for none)
+ * @param signals props.js's, for the boards on top of them ([] for none)
+ * @param perch which of PERCHES this city's lights are; hex the boards' colour
+ * @param written( road ) a road's name as the lights' boards have it
  * @param isDown( e, n ) whether a corner's sign has been knocked over
  */
-export function buildCornerNames( city, { posts, signals = [], isDown = () => false } ) {
+export function buildCornerNames( city, { posts, signals = [], perch = 'arm', hex: painted = GREEN, written = nameWriter( city ), isDown = () => false } ) {
 
 	const boards = [], turn = new Matrix4(), m = new Matrix4();
 	const add = ( name, matrix, x, y, z, reach, rest ) => boards.push( { id: boards.length, name, matrix, x, y, z, reach, ...rest } );
@@ -108,20 +120,21 @@ export function buildCornerNames( city, { posts, signals = [], isDown = () => fa
 
 	}
 
-	const written = nameWriter( city );
+	const [ edge, foot ] = PERCHES[ perch ];
 	for ( const { matrix, mesh, i, approach, left } of signals ) {
 
 		const name = approach ? crossingOf( approach, written ) : '';
 		if ( ! name ) continue;
-		const at = new Matrix4().makeTranslation( left ? - BOARD.middle : BOARD.middle, BOARD.up, 0 ).premultiply( matrix ), { elements: o } = at;
+		const at = new Matrix4().makeTranslation( left ? - edge : edge, foot, 0 ).premultiply( matrix ), { elements: o } = at;
 		// (Knocked down, its copy's scaled to nothing: impacts.js.)
-		add( name, at, o[ 12 ], o[ 13 ], o[ 14 ], ARM, { hex: GREEN, wide: 0, tall: BOARD.tall, thick: BOARD.thick, down: () => { const now = mesh.instanceMatrix.array; return ! now[ i * 16 ] && ! now[ i * 16 + 2 ]; } } );
+		add( name, at, o[ 12 ], o[ 13 ], o[ 14 ], ARM, { hex: painted, side: left ? - 1 : 1, wide: 0, tall: BOARD.tall, thick: BOARD.thick, down: () => { const now = mesh.instanceMatrix.array; return ! now[ i * 16 ] && ! now[ i * 16 + 2 ]; } } );
 
 	}
 
 	if ( ! boards.length ) return null;
-	const most = Math.min( MOST, boards.length ), geometry = new BoxGeometry( 1, 1, 1 ), bits = new InstancedBufferAttribute( new Float32Array( most * 4 ), 4 );
+	const most = Math.min( MOST, boards.length ), geometry = new BoxGeometry( 1, 1, 1 ), bits = new InstancedBufferAttribute( new Float32Array( most * 4 ), 4 ), sides = new InstancedBufferAttribute( new Float32Array( most ), 1 );
 	geometry.setAttribute( 'bit', bits );
+	geometry.setAttribute( 'side', sides );
 	const mesh = new InstancedMesh( geometry, paintOf(), most ), colour = new Color();
 	mesh.name = 'street-names';
 	mesh.frustumCulled = false;
@@ -161,18 +174,19 @@ export function buildCornerNames( city, { posts, signals = [], isDown = () => fa
 			shown = key;
 			for ( const [ board, { slot, wide: px } ] of list ) {
 
-				// An arm's board is as long as its name; a post's is always the one length, a long name squeezed on to it.
+				// A light's board is as long as its name; a post's is always the one length, a long name squeezed on to it.
 				const wide = board.wide || Math.min( BOARD.most, Math.max( BOARD.least, ( px + TALL * 0.6 ) / TALL * board.tall ) );
 				const across = Math.min( WIDE, Math.max( wide / board.tall * TALL, px + TALL * 0.3 ) ), x = slot % COLUMNS * WIDE + ( WIDE - across ) / 2, y = Math.floor( slot / COLUMNS ) * TALL;
 				bits.setXYZW( count, x / ( WIDE * COLUMNS ), 1 - ( y + TALL ) / ( TALL * SLOTS / COLUMNS ), across / ( WIDE * COLUMNS ), COLUMNS / SLOTS );
-				mesh.setMatrixAt( count, m.multiplyMatrices( board.matrix, turn.makeScale( wide, board.tall, board.thick ) ) );
+				mesh.setMatrixAt( count, m.multiplyMatrices( board.matrix, turn.makeScale( wide, board.tall, board.thick ).setPosition( ( board.side ?? 0 ) * wide / 2, board.side ? board.tall / 2 : 0, 0 ) ) );
+				sides.setX( count, board.side ?? 0 );
 				mesh.setColorAt( count ++, colour.setHex( board.hex ) );
 
 			}
 
 			mesh.count = count;
 			mesh.visible = count > 0;
-			bits.needsUpdate = mesh.instanceMatrix.needsUpdate = mesh.instanceColor.needsUpdate = true;
+			bits.needsUpdate = sides.needsUpdate = mesh.instanceMatrix.needsUpdate = mesh.instanceColor.needsUpdate = true;
 
 		},
 	};

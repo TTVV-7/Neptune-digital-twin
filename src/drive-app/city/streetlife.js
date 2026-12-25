@@ -4,9 +4,10 @@ import { paintedMaterial } from './bushes.js';
 import { buildCanopies } from './canopies.js';
 import { Copies } from './district.js';
 import { BLUE, GREEN, buildCornerNames } from './corner-names.js';
-import { crossingOf, nameWriter } from './corner-rules.js';
+import { crossingOf, nameWriter, namesOf } from './corner-rules.js';
 import { CABINETS, NAME_SIGNS, bladesFit, kerbKit, nameSpot } from './kerb-kit.js';
-import { hasKerb, hasThings } from './new-york-plan.js';
+import { perchOf } from './new-york-kerb.js';
+import { hasKerb, hasThings, streetNames } from './new-york-plan.js';
 import { paint } from './models.js';
 import { planPlazas, plazaKit } from './plazas.js';
 import { asian, eastern, indian } from './regions.js';
@@ -381,8 +382,8 @@ export function buildStreetLife( city, models, at, { nearestStreet, nearestRoad,
 
 	const squares = [];
 	for ( const list of Object.values( copies ) ) list.build( group, squares, false, LIFE_TO );
-	// (New York's lights have names of their own on them: new-york-kerb.js.)
-	const names = named ? buildCornerNames( city, { posts: corners, signals: [ 'us', 'qc' ].includes( regionOf( city.origin ) ) && ! hasKerb( city ) ? signals : [], isDown: ( e, n ) => !! smash?.isDown( e, n ) } ) : null;
+	// (New York's are written its own way: 'W 46 St'. Green in North America, blue everywhere else.)
+	const names = namesOf( city ) ? buildCornerNames( city, { posts: named ? corners : [], signals, perch: perchOf( city ), hex: [ 'us', 'qc' ].includes( regionOf( city.origin ) ) ? GREEN : BLUE, ...hasKerb( city ) && { written: streetNames( city ) }, isDown: ( e, n ) => !! smash?.isDown( e, n ) } ) : null;
 	if ( names ) group.add( names.mesh ), count.names = names.count;
 	Object.assign( count, buildStrung( city, at, group, squares, built ), buildYuletide( city, at, group, squares ), buildHungSigns( city, at, group, squares, { built } ), buildPaintedWalls( city, at, group, squares ) );
 	const stairs = buildStairs( city, at, group, squares, { material, built } );

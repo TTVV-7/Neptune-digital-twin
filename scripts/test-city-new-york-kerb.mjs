@@ -229,7 +229,7 @@ test( 'each street tree grows out of its earth, along its kerb, clear of what st
 test( 'its shapes are sound and light', () => {
 
 	let all = 0;
-	for ( const name of [ ...Object.keys( KIT ), 'signalleft', 'station:0:Times Sq-42 St', 'station:1:Times Sq-42 St', 'arm:W 46 St', 'blade:7 Av', 'metro:0:Châtelet', 'metro:1:Opéra' ] ) {
+	for ( const name of [ ...Object.keys( KIT ), 'signalleft', 'station:0:Times Sq-42 St', 'station:1:Times Sq-42 St', 'blade:7 Av', 'metro:0:Châtelet', 'metro:1:Opéra' ] ) {
 
 		const { position, normal, color, pic } = shapeOf( name ).attributes, triangles = position.count / 3;
 		all += triangles;
