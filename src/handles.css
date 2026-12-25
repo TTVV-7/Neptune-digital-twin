@@ -732,6 +732,15 @@ body.edit-bar-shown #hint {
 
 }
 
+/* The library closed: by the left edge, not where the library was. */
+@media ( min-width: 701px ) {
+
+	body:not( .library-open ) .tool-bar {
+		left: 12px;
+	}
+
+}
+
 /* On a phone the library is a sheet along the bottom: the bar goes at the left edge. */
 @media ( max-width: 700px ) {
 
