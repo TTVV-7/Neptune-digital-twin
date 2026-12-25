@@ -1,6 +1,6 @@
 import { Box3, BufferAttribute, BufferGeometry, Color, DoubleSide, Euler, Group, InstancedMesh, Matrix4, Mesh, MathUtils, MeshBasicMaterial, Quaternion, Raycaster, ShapeUtils, Vector2, Vector3 } from 'three';
 import { blocks } from '../../walk.js';
-import { breakable } from './holes.js';
+import { breakable, placesBehind } from './holes.js';
 import { felled } from './impacts.js';
 import { shapeOf, STRETCHED } from './inside-kit.js';
 import { DECK, inDoorway, insideRing, KINDS, kindOf, MOST, planInside, storeyAt } from './inside-plan.js';
@@ -21,6 +21,10 @@ import { startSmash, smashWith } from './smash.js';
 const KEPT = { small: 3, large: 6 }, GONE = 220;
 // How far ahead a building's looked for: this many seconds, and at least this many metres.
 const SOON = 1.3, NEAR = 10;
+// How near (m) a hole's come back to for what's behind it to be there again.
+const BACK = 70;
+// A street that comes no further (m) than this into a building only runs along it, its outline a little out.
+const EDGE = 3;
 // Work a frame (ms).
 const SLICE = 3;
 // How far in from the outer wall its plaster is, how far the floor is over the ground, and how thick the floor above is (m).
@@ -349,17 +353,23 @@ export function createInsides( { scene, small = false, of, heightAt, colliders =
 		if ( known.has( f ) ) return known.get( f );
 		const xs = f.p.map( v => v.x ), ys = f.p.map( v => v.y ), x0 = Math.min( ...xs ), y0 = Math.min( ...ys ), w = Math.max( ...xs ) - x0, h = Math.max( ...ys ) - y0;
 		const step = Math.max( 2, Math.sqrt( w * h ) / 9 ), over = new Set();
-		let on = 0, all = 0;
+		let on = 0, deep = 0, all = 0;
 		for ( let x = x0 + step / 2; x < x0 + w; x += step ) for ( let y = y0 + step / 2; y < y0 + h; y += step ) {
 
 			if ( ! insideRing( f.p, x, y ) ) continue;
 			all ++;
-			if ( onStreet( x + dx, y + dy ) ) on ++;
+			if ( onStreet( x + dx, y + dy ) ) {
+
+				on ++;
+				if ( insideRing( f.p, x - EDGE, y ) && insideRing( f.p, x + EDGE, y ) && insideRing( f.p, x, y - EDGE ) && insideRing( f.p, x, y + EDGE ) ) deep ++;
+
+			}
+
 			for ( const other of of( x + dx, y + dy )?.all ?? [] ) if ( other !== f && hasInside( other ) ) over.add( other );
 
 		}
 
-		const facts = { passage: on > all * 0.06, over: [ ...over ] };
+		const facts = { passage: deep > all * 0.06 || on > all * 0.35, over: [ ...over ] };
 		known.set( f, facts );
 		return facts;
 
@@ -535,6 +545,9 @@ export function createInsides( { scene, small = false, of, heightAt, colliders =
 			// (The furthest go first, once there are too many.)
 			const all = [ ...made.values() ].sort( ( a, b ) => away( b, east, north, y ) - away( a, east, north, y ) );
 			for ( const [ i, inside ] of all.entries() ) if ( away( inside, east, north, y ) > GONE || i < all.length - KEPT[ small ? 'small' : 'large' ] ) drop( inside );
+			// (What was let go of is there again behind the holes left in walls, seen from the street.)
+			const lost = work || driver.aircraft?.on ? null : placesBehind( - east, y, north, BACK ).slice( 0, KEPT[ small ? 'small' : 'large' ] - 1 ).find( place => ! made.has( place ) );
+			if ( lost && ( ! all.length || made.size < KEPT[ small ? 'small' : 'large' ] || away( all[ 0 ], east, north, y ) > BACK ) ) begin( lost );
 			// (Without the ram a wall has to be met fast to give at all.)
 			if ( ! driver.active || driver.aircraft?.on || work || ! ram && Math.abs( speed ) < 7 ) return;
 			const angle = ( driver.course ?? driver.heading ) * Math.PI / 180, way = Math.sign( speed ) || 1, far = Math.max( NEAR, Math.abs( speed ) * ( ram ? SOON : 0.8 ) );
