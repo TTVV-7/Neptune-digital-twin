@@ -137,6 +137,9 @@ test( 'the ram goes into a building and out of the other side', async () => {
 	if ( SHOTS ) await shot( desk, 'desk-going-in' );
 	await desk.waitForFunction( ( [ e, n, h, far ] ) => { const { driver } = window.cityDrive; return ( driver.east - e ) * Math.sin( h ) + ( driver.north - n ) * Math.cos( h ) > far; }, [ run[ 0 ], run[ 1 ], run[ 2 ] * Math.PI / 180, run[ 3 ] + run[ 4 ] + 5 ], { timeout: 90000 } );
 	await desk.keyboard.up( 'KeyW' );
+	const inside = await desk.evaluate( () => [ ...window.cityDrive.insides.made.values() ].map( one => ( { kind: one.kind, things: one.things.length, room: one.ceiling - one.floor } ) ) );
+	assert.ok( inside.length >= 1 && inside.every( one => one.things > 0 && one.room > 2 ), `floors, rooms and things in it: ${ JSON.stringify( inside ) }` );
+	assert.equal( await desk.evaluate( () => window.cityDrive.insides.state.inside ), null, 'and out of it again' );
 	const now = await desk.evaluate( () => ( { holes: window.cityDrive.workshop.holes, y: window.cityDrive.driver.y, wrecked: window.cityDrive.damage.state.wrecked } ) );
 	assert.ok( now.holes >= 2, `a way in and a way out: ${ now.holes }` );
 	assert.equal( now.wrecked, 0 );

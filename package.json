@@ -221,6 +221,7 @@
     "test:city-wonders": "node --test scripts/test-city-wonders.mjs",
     "test:city-first-ui": "node --test scripts/test-city-first-ui.mjs",
     "test:city-workshop": "node --test scripts/test-city-workshop.mjs",
+    "test:city-insides": "node --test scripts/test-city-insides.mjs",
     "test:city-workshop-ui": "node --test scripts/test-city-workshop-ui.mjs",
     "test:city-map": "node --test scripts/test-city-map.mjs",
     "test:city-flood": "node --test scripts/test-city-flood.mjs",

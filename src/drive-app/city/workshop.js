@@ -34,9 +34,10 @@ const SHOWN = 2600;
  * @param afloat () => it's a boat now
  * @param onWall ( into ) => void, a wall gone through
  * @param onBuilt () => void, a fitting built
+ * @param insides what's in the buildings gone into (insides.js)
  * @param resume () => void, on with the drive
  */
-export function createWorkshop( { driver, hud, damage, game, stats, ride, city, colliders, outskirts, groundAt, built, afloat, onWall, onBuilt = () => {}, resume } ) {
+export function createWorkshop( { driver, hud, damage, game, stats, ride, city, colliders, outskirts, groundAt, built, afloat, onWall, onBuilt = () => {}, insides = null, resume } ) {
 
 	const $ = id => document.getElementById( id );
 	const sheet = $( 'workshop' ), line = $( 'haul' ), loanLine = $( 'loan' );
@@ -141,7 +142,10 @@ export function createWorkshop( { driver, hud, damage, game, stats, ride, city, 
 		const half = driver.width / 2 + 0.55, slant = Math.min( 2.5, Math.sqrt( Math.max( 0, speed * speed - into * into ) ) / Math.max( 0.5, into ) );
 		middle.set( - driver.east, driver.y, driver.north );
 		middle.addScaledVector( way, from.copy( hit.point ).sub( middle ).dot( way ) );
-		openHole( { at: middle, ux: way.x, uz: way.z, long: 1.4 + half * slant * 2, half, top: driver.y + Math.max( 3.3, driver.height + 1.5 ) } );
+		// (No higher than the ceiling inside, where the car's lower than that: the floor above stays shut.)
+		const ceiling = insides?.open( middle, way.x, way.z ) ?? Infinity;
+		const top = Math.max( driver.y + driver.height + 0.4, Math.min( driver.y + Math.max( 3.3, driver.height + 1.5 ), ceiling + 0.15 ) );
+		openHole( { at: middle, ux: way.x, uz: way.z, long: 1.4 + half * slant * 2, half, top } );
 		if ( ! again ) {
 
 			damage.through( hit.point, way, into );
@@ -437,6 +441,7 @@ export function createWorkshop( { driver, hud, damage, game, stats, ride, city, 
 
 				of = city();
 				clearHoles();
+				insides?.clear();
 				ramps.splice( 0 ).forEach( clearRamp );
 
 			}

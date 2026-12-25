@@ -19,6 +19,7 @@ import { phoneModels } from '../phone-models.js';
 import { loadVehicle, loadVehicles, plainGlass, rideLocked, specOf } from '../vehicles.js';
 import { loadHero, replacedBy } from './hero.js';
 import { weatherHero } from './surface.js';
+import { createInsides } from './insides.js';
 import { buildDistrict, buildingTest, squareTest } from './district.js';
 import { roomFor } from './under-roof.js';
 import { buildHarbour } from './harbour.js';
@@ -738,6 +739,7 @@ function light( dt ) {
 	moving.end();
 	below.light( { lights, scene, base: weather.base, night: daytime.state.night, glare: undergrounds().flatMap( u => u.under?.glare ?? [] ), ride: driver.active ? driver : null } );
 	hallsLight( { lights, scene, night: daytime.state.night } );
+	insides.light( { lights, scene, night } );
 
 }
 
@@ -753,7 +755,7 @@ let underTyres = null;
 function feelGround() {
 
 	underTyres = null;
-	if ( ! city?.data?.ground || ! driver.active || ! driver.grounded || below.state.zone ) return;
+	if ( ! city?.data?.ground || ! driver.active || ! driver.grounded || below.state.zone || insides.state.inside ) return;
 	// (Past the first square of a built place: the square the car is on, in its own metres.)
 	const out = outskirts?.under( driver.east, driver.north );
 	const ground = out?.tile.ground ?? city.data.ground, east = out?.east ?? driver.east, at = out?.north ?? driver.north;
@@ -2427,6 +2429,21 @@ you.onRides( refreshRides );
 const uncover = createUncover( { renderer, scene, camera, driver, hud, game, small: touch, city: () => city, outskirts: () => outskirts, whereIs, afloat: () => float.on, resume: () => resume(), stats } );
 // The real pipes under the street, where a city's published them (pipes.js): J, or the Below chip.
 const pipes = createPipes( { renderer, scene, camera, driver, game, hud, small: touch, city: () => city, whereIs, spotOf, busy: () => uncover.on || sights.on || !! below.state.eye?.roofed, stats } );
+// The insides of the buildings the ram goes into (insides.js).
+const insideTests = new WeakMap(), footprintsAt = of => insideTests.get( of ) ?? insideTests.set( of, buildingTest( of ) ).get( of );
+const insides = createInsides( { scene, small: touch,
+	of( east, north ) {
+
+		const out = outskirts?.under( east, north ), list = out ? out.tile.footprints : city?.footprints;
+		return list ? { all: footprintsAt( list ).of( out?.east ?? east, out?.north ?? north ), dx: out?.tile.dx ?? 0, dy: out?.tile.dy ?? 0 } : null;
+
+	},
+	heightAt: ( east, north ) => outskirts?.heightAt( east, north ) ?? city.heightAt( east, north ),
+	colliders: grounds,
+	onStreet: ( east, north ) => outskirts?.under( east, north ) ? outskirts.roadsNear( east, north, 0 ) : !! city.roadsNear?.( east, north, 0 ),
+	onHit: scoreHit,
+	ready: meshes => arrivals.ready( { traverse: fn => meshes.forEach( fn ) }, breath, { shadersOnly: true } ).catch( err => console.warn( 'City Drive: shaders not readied', err?.message ?? err ) ),
+} );
 // The Workshop (workshop.js): what's smashed builds a bull bar, a bulldozer blade, a ram that goes
 // through buildings, and ramps.
 const workshop = createWorkshop( {
@@ -2434,9 +2451,10 @@ const workshop = createWorkshop( {
 	built( east, north ) {
 
 		const out = outskirts?.under( east, north );
-		return out ? buildingTest( out.tile.footprints )( out.east, out.north ) : buildingTest( city.footprints )( east, north );
+		return out ? footprintsAt( out.tile.footprints )( out.east, out.north ) : footprintsAt( city.footprints )( east, north );
 
 	},
+	insides,
 	onBuilt: () => you.built(),
 	onWall: () => { stats.once( 'city', 'through' ); scoreHit( 'Through a building', 150 ); },
 } );
@@ -2489,6 +2507,7 @@ renderer.setAnimationLoop( time => {
 	}
 
 	guard( 'workshop', () => workshop.update( camera, dt ) );
+	guard( 'insides', () => { if ( ! city ) return; insides.update( dt, driver, { east, north }, !! driver.power?.through ); insides.look( camera ); } );
 	guard( 'models', () => models.update( dt ) );
 	guard( 'halls', () => { const call = updateHalls( dt, { scene, camera, ride: driver.active ? driver : null } ); if ( call ) hud.flash?.( call ); } );
 	guard( 'rides', () => turnThings( dt, scene, camera ) );
@@ -2640,7 +2659,7 @@ renderer.setAnimationLoop( time => {
 	guard( 'late tiles', () => city?.lateTiles?.update( camera.position, uncover.range || range ) );
 	guard( 'weather', () => {
 
-		weather.shelter( !! ( below.state.eye?.roofed || below.state.zone?.roofed || submarine.under || halls.eye > 0.3 || halls.glazed ) );
+		weather.shelter( !! ( below.state.eye?.roofed || below.state.zone?.roofed || submarine.under || halls.eye > 0.3 || halls.glazed || insides.state.inside ) );
 		weather.update( dt );
 
 	} );
@@ -2699,7 +2718,7 @@ renderer.setAnimationLoop( time => {
 } );
 
 // For the tests, and poking around from the console.
-window.cityDrive = { guard, submarine, flood, flooding, below, game, gamepad, coach, you, chase, damage, uncover, pipes, sights, trips, workshop, styles, weather, daytime, scene, camera, driver, models, renderer, get city() {
+window.cityDrive = { guard, submarine, flood, flooding, below, game, gamepad, coach, you, chase, damage, uncover, pipes, sights, trips, workshop, insides, styles, weather, daytime, scene, camera, driver, models, renderer, get city() {
 
 	return city;
 
