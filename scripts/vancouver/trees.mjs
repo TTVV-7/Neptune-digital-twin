@@ -1,6 +1,6 @@
 // The North Shore's trees (trees.py) packed for the game: real-trees.js's files, one to a map tile, and which tiles there are.
 //   node scripts/vancouver/trees.mjs ~/.cache/vancouver-metro
-//   node scripts/vancouver/trees.mjs <folder of scripts/newwest/footprints.py> newwest
+//   node scripts/vancouver/trees.mjs <folder of scripts/burnaby/footprints.py> burnaby      (New Westminster too)
 //   node scripts/vancouver/trees.mjs <folder of scripts/overture/footprints.mjs> whiterock
 // A tree's kind by how it stands: a cone is a fir, a cedar or a spruce, a dome a maple, an oak, a birch or (low) a cherry.
 import { mkdirSync, readFileSync, readdirSync, rmSync, writeFileSync } from 'node:fs';
@@ -8,7 +8,7 @@ import { join } from 'node:path';
 import { packStreets } from '../../src/drive-app/city/street-records.js';
 import { realRing, within } from '../../src/drive-app/city/real-trees.js';
 
-const area = process.argv[ 3 ] ?? 'vancouver', WEST = area === 'newwest', ROCK = area === 'whiterock';
+const area = process.argv[ 3 ] ?? 'vancouver', WEST = area === 'burnaby', ROCK = area === 'whiterock';
 const Z = 14, STEP = 3, out = new URL( `../../drive/public/cities/trees/${ area }/`, import.meta.url ).pathname, ring = realRing( ROCK ? 'northwest' : 'vancouver', WEST ? 1 : 0 );
 const tiles = new Map(), count = {};
 // What the lidar has as tall as trees and isn't: the two bridges, and the port's trains, cranes, stacks and heaps. [ lat, lon, ... ] round each.
@@ -18,6 +18,9 @@ const NOT = ROCK ? [
 ] : WEST ? [
 	// The Fraser under the bridges (SkyBridge, Pattullo, the rail bridge).
 	[ 49.1990, - 122.9180, 49.2025, - 122.9040, 49.2075, - 122.8940, 49.2110, - 122.8890, 49.2060, - 122.8840, 49.1990, - 122.8950, 49.1930, - 122.9150, 49.1840, - 122.9400, 49.1880, - 122.9450, 49.1950, - 122.9250 ],
+	// Burnaby's refinery and the tank farm on the mountain's south side.
+	[ 49.2830, - 123.0050, 49.2945, - 123.0050, 49.2945, - 122.9860, 49.2830, - 122.9860 ],
+	[ 49.2615, - 122.9460, 49.2700, - 122.9460, 49.2700, - 122.9280, 49.2615, - 122.9280 ],
 ] : [
 	[ 49.3146, - 123.1396, 49.3180, - 123.1368, 49.3212, - 123.1336, 49.3208, - 123.1329, 49.3176, - 123.1361, 49.3142, - 123.1388 ],
 	[ 49.2922, - 123.0274, 49.3018, - 123.0274, 49.3018, - 123.0254, 49.2988, - 123.0236, 49.2922, - 123.0236 ],
@@ -26,7 +29,7 @@ const NOT = ROCK ? [
 ];
 const inside = ( ring, y, x ) => { let odd = false; for ( let i = 0, j = ring.length - 2; i < ring.length; j = i, i += 2 ) if ( ring[ i ] > y !== ring[ j ] > y && x < ( ring[ j + 1 ] - ring[ i + 1 ] ) * ( y - ring[ i ] ) / ( ring[ j ] - ring[ i ] ) + ring[ i + 1 ] ) odd = ! odd; return odd; };
 // And a tower's own edge, where its walls stand a little off its outline: nothing over 14 m within 3 m of a building.
-const R = 111195, [ LAT, LON ] = ROCK ? [ 49.025, - 122.81 ] : WEST ? [ 49.21, - 122.92 ] : [ 49.245, - 123.03 ], COS = Math.cos( LAT * Math.PI / 180 ), CELL = 60, towers = new Map();
+const R = 111195, [ LAT, LON ] = ROCK ? [ 49.025, - 122.81 ] : WEST ? [ 49.25, - 122.95 ] : [ 49.245, - 123.03 ], COS = Math.cos( LAT * Math.PI / 180 ), CELL = 60, towers = new Map();
 for ( const b of JSON.parse( readFileSync( join( process.argv[ 2 ], 'buildings.json' ), 'utf8' ) ) ) {
 
 	if ( ! WEST && ! ROCK && ( b.lat < 49.294 || b.lon < - 123.3 ) ) continue;
@@ -49,7 +52,7 @@ for ( const line of readFileSync( join( process.argv[ 2 ], 'trees.jsonl' ), 'utf
 	if ( onBuilding( lat, lon, height > 14 ? 3 : 0.1 ) ) { left[ 1 ] ++; continue; }
 	const r = roll( lat, lon, 1 );
 	// (Over 24 m here nearly everything is a conifer, however its crown reads at a metre a dot.)
-	const town = height < 20 && ( WEST || TOWN.some( ( [ a, b, c, d ] ) => lat > a && lat < c && lon > b && lon < d ) );
+	const town = height < 20 && ( TOWN.some( ( [ a, b, c, d ] ) => lat > a && lat < c && lon > b && lon < d ) );
 	const conifer = town ? height > 15 && cone > 0.6 : height > 26 ? true : height > 24 ? r < 0.94 : height > 15 ? cone > 0.22 || r < 0.45 : cone > 0.45 || r < 0.12, s = roll( lat, lon, 2 );
 	const kind = conifer ? s < 0.5 ? 'fir' : s < 0.88 ? 'cedar' : 'spruce' : height < 8 && s < 0.35 ? 'cherry' : s < 0.72 ? 'maple' : s < 0.86 ? 'oak' : 'birch';
 	const x = ( lon + 180 ) / 360 * 2 ** Z, y = ( 1 - Math.asinh( Math.tan( lat * Math.PI / 180 ) ) / Math.PI ) / 2 * 2 ** Z, key = `${ Math.floor( x ) }-${ Math.floor( y ) }`;

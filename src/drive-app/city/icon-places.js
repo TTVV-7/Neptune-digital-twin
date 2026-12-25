@@ -622,6 +622,8 @@ export const ICON_PLACES = [
 	{ id: 'whiterock-sign', lat: 49.020557, lon: - 122.805701, reach: 3, heading: 180, afloat: true, size: [ 1, 5 ], clear: [ - 1, - 2, 1, 2 ] },
 	{ id: 'whiterock-rock', lat: 49.019894, lon: - 122.80249, reach: 8, heading: 100, size: [ 7, 7 ], clear: [ - 4, - 4, 4, 4 ] },
 	{ id: 'whiterock-station', lat: 49.021706, lon: - 122.807434, flat: true, reach: 30, heading: 114, size: [ 46, 12 ], clear: [ - 24, - 7, 24, 9 ] },
+	// Burnaby Mountain: SFU's Academic Quadrangle, on the open map's own corners.
+	{ id: 'sfu-quadrangle', lat: 49.278927, lon: - 122.916537, flat: true, reach: 95, heading: 90, size: [ 162, 162 ], clear: [ - 45, - 45, 45, 45 ], stand: [ 20, 38, - 20, - 40 ] },
 	// Kingman, on Route 66: the locomotive in its park, the old powerhouse, and the shield a car drives through.
 	{ id: 'kingman-steam', lat: 35.189645, lon: - 114.05798, flat: true, reach: 24, heading: 15, size: [ 46, 8 ], clear: [ - 26, - 6, 24, 6 ], stand: [ - 41, - 26, 0, 0 ], open: 12 },
 	{ id: 'kingman-powerhouse', lat: 35.189103, lon: - 114.05893, reach: 30, heading: 102, size: [ 52, 36 ], clear: [ - 28, - 20, 30, 20 ] },
