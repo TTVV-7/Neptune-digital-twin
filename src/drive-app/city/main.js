@@ -20,6 +20,9 @@ import { loadVehicle, loadVehicles, plainGlass, rideLocked, specOf } from '../ve
 import { loadHero, replacedBy } from './hero.js';
 import { weatherHero } from './surface.js';
 import { createInsides } from './insides.js';
+import { createDoors } from './doors.js';
+import { insideRing } from './inside-plan.js';
+import { inHole } from './holes.js';
 import { buildDistrict, buildingTest, squareTest } from './district.js';
 import { roomFor } from './under-roof.js';
 import { buildHarbour } from './harbour.js';
@@ -382,6 +385,11 @@ function clearAir( on ) {
 let flood = null;
 let outskirts = null, outskirtProps = null, outskirtModels = null, outskirtCrowd = null, hillsFor = null;
 const grounds = () => city ? [ city.colliders, ...outskirts ? outskirts.colliders() : [], ...wonder?.sights ? [ wonder.sights.solid ] : [], ...wonder?.drive ? [ wonder.drive.solid ] : [], ...flood?.on ? [ flood.floor ] : [] ] : [];
+// And what's only there for some: for a car the floors upstairs in buildings and the rubble it stops at in them; on foot
+// their floors, walls and ceilings. (Both are made further down.)
+let indoors = null;
+const carGrounds = () => indoors ? [ ...grounds(), ...indoors.insides.under( driver.y ), ...indoors.workshop.held() ] : grounds();
+const footGrounds = () => indoors ? [ ...grounds(), ...indoors.insides.shells() ] : grounds();
 const models = new ModelManager( { getGround: grounds, renderer } );
 // (The pickup's paint alone is 96 MB at full size, on a phone.)
 if ( touch ) models.loader.register( phoneModels );
@@ -394,7 +402,7 @@ const walker = { keys: new Set(), enabled: false, yaw: 0, pitch: 0, setPose() {}
 // (All the keys, on ?. Before the Driver, whose Esc pauses: the Esc that closes the card is only its own.)
 const keysCard = createKeysCard( { keyOpens: () => ! driver.aircraft?.on, handbrake: () => driver.handbrake } );
 const driver = new Driver( {
-	camera, models, controls: walker, getColliders: grounds, hud, onStop: () => { you.stopped(); if ( ! game.stopped() ) showMenu( true ); },
+	camera, models, controls: walker, getColliders: carGrounds, hud, onStop: () => { you.stopped(); if ( ! game.stopped() ) showMenu( true ); },
 	onScore: run => you.scored( run ),
 	fly: false, booster: true, drift: true, crash: 'launch', walls: 'slide', plane: true, effects: { detail: 1, calm: false },
 } );
@@ -489,7 +497,8 @@ const state = { vehicle: null, entry: null, start: null };
 // The main game's own things (main-game.js): looking round, sounds, music, the horn, getting out to
 // walk, boost pads and the switches for them in the menu, kept with the main game's in this browser.
 const game = createMainGame( {
-	renderer, scene, camera, canvas: renderer.domElement, driver, hud, walker, grounds, showMenu, resumeDrive: () => resume(), solids: createFootSolids( { city: () => city, outskirts: () => outskirts } ),
+	renderer, scene, camera, canvas: renderer.domElement, driver, hud, walker, grounds: footGrounds, showMenu, resumeDrive: () => resume(), solids: createFootSolids( { city: () => city, outskirts: () => outskirts, insides: () => insides } ),
+	open: inHole, veils: () => insides.panels(),
 	ride: () => state,
 	onPad: () => you.pad(),
 	echo: () => Math.max( below.state.share, halls.ride * 0.8 ),
@@ -936,13 +945,14 @@ driver.onWall = ( into, wall ) => {
 	// (A building's wall has windows to break; a tunnel's, a bridge's or a landmark's hasn't.)
 	let glass = true;
 	for ( let o = hit?.object; o; o = o.parent ) if ( PLAIN_WALLS.has( o.name ) ) glass = false;
-	damage.wall( hit ? hit.point : point, wallNormal, into, glass );
+	// (Broken into: workshop.js's opened a hole there.)
+	if ( ! wall.brokeIn ) damage.wall( hit ? hit.point : point, wallNormal, into, glass );
 	if ( glass && into >= GLASS ) scoreHit( 'Window smashed', 50 );
 	if ( into >= SMASH ) {
 
 		scoreHit( 'Wall smashed', Math.round( into * 4 / 10 ) * 10 );
 		// Thrown back off it, if it's met square on and stopped (a glancing hit slides on).
-		thrownBack = { east: wall.east, north: wall.north, speed: Math.min( 8, 2 + into * 0.3 ) };
+		if ( ! wall.brokeIn ) thrownBack = { east: wall.east, north: wall.north, speed: Math.min( 8, 2 + into * 0.3 ) };
 
 	}
 
@@ -2453,13 +2463,19 @@ const insides = createInsides( { scene, small: touch,
 	heightAt: ( east, north ) => outskirts?.heightAt( east, north ) ?? city.heightAt( east, north ),
 	colliders: grounds,
 	onStreet: ( east, north ) => outskirts?.under( east, north ) ? outskirts.roadsNear( east, north, 0 ) : !! city.roadsNear?.( east, north, 0 ),
+	trades( f, dx, dy ) {
+
+		const [ { x, y } ] = f.p, out = outskirts?.under( x + dx, y + dy ), { fronts = [] } = ( out ? out.tile.near?.shops : city.shops ) ?? {};
+		return fronts.some( ( { at: [ e, n ], out: [ oe, on ] } ) => Math.abs( e - x ) < 200 && Math.abs( n - y ) < 200 && insideRing( f.p, e - oe * 0.6, n - on * 0.6 ) );
+
+	},
 	onHit: scoreHit,
 	ready: meshes => arrivals.ready( { traverse: fn => meshes.forEach( fn ) }, breath, { shadersOnly: true } ).catch( err => console.warn( 'City Drive: shaders not readied', err?.message ?? err ) ),
 } );
 // The Workshop (workshop.js): what's smashed builds a bull bar, a bulldozer blade, a ram that goes
 // through buildings, and ramps.
 const workshop = createWorkshop( {
-	driver, hud, damage, game, stats, ride: () => state, city: () => city, colliders: grounds, outskirts: () => outskirts, groundAt, afloat: () => float.on, resume: () => resume(),
+	driver, hud, damage, game, stats, scene, ride: () => state, city: () => city, colliders: grounds, outskirts: () => outskirts, groundAt, afloat: () => float.on, resume: () => resume(),
 	built( east, north ) {
 
 		const out = outskirts?.under( east, north );
@@ -2469,6 +2485,18 @@ const workshop = createWorkshop( {
 	insides,
 	onBuilt: () => you.built(),
 	onWall: () => { stats.once( 'city', 'through' ); scoreHit( 'Through a building', 150 ); },
+} );
+indoors = { insides, workshop };
+// The doors somebody on foot goes in by (doors.js).
+const doors = createDoors( { scene, insides, colliders: grounds, small: touch, groundAt: ( e, n, from ) => groundAt( e, n, from )?.y ?? null, toast: text => game.toast( text, 3500 ),
+	square( east, north ) {
+
+		const out = outskirts?.under( east, north ), list = out ? out.tile.footprints : city?.footprints;
+		return list ? { list, dx: out?.tile.dx ?? 0, dy: out?.tile.dy ?? 0, shops: ( out ? out.tile.near?.shops : city.shops )?.fronts ?? [] } : null;
+
+	},
+	blocked: ( east, north ) => { const out = outskirts?.under( east, north ), list = out ? out.tile.footprints : city?.footprints; return !! list && footprintsAt( list )( out?.east ?? east, out?.north ?? north ); },
+	road: ( east, north, within ) => outskirts?.under( east, north ) ? outskirts.roadsNear( east, north, within ) : !! city.roadsNear?.( east, north, within ),
 } );
 // The real places round you, a look at them (I), and the way there (sights.js).
 const sights = createSights( { scene, camera, driver, hud, game, city: () => city, outskirts: () => outskirts, whereIs, spotOf, streetsAt, afloat: () => float.on, goTo, named, resume: () => resume(), stats, later: () => workshop.store.lent || trips.on, onGuide: () => trips.stop(), deeds: you.deeds } );
@@ -2489,6 +2517,7 @@ const stairAt = ( east, north ) => {
 	return on && { ...on, flight: flights[ on.flight ] };
 
 };
+const onFootAt = () => { const { onFoot } = game; return onFoot.active ? { east: - onFoot.position.x, north: onFoot.position.z, y: onFoot.position.y } : null; };
 // (A part that fails is left out of its frame, and the rest go on: hold-up.js.)
 const guard = createGuard( name => { wentWrong( 'script_failed', { once: true } ); stats.once( 'city_failed_part', name ); } );
 renderer.setAnimationLoop( time => {
@@ -2519,7 +2548,7 @@ renderer.setAnimationLoop( time => {
 	}
 
 	guard( 'workshop', () => workshop.update( camera, dt ) );
-	guard( 'insides', () => { if ( ! city ) return; insides.update( dt, driver, { east, north }, !! driver.power?.through ); insides.look( camera ); } );
+	guard( 'insides', () => { if ( ! city ) return; insides.update( dt, driver, { east, north }, { ram: !! driver.power?.through, walker: onFootAt() } ); if ( driver.active ) insides.look( camera ); doors.update( dt, onFootAt() ); } );
 	guard( 'models', () => models.update( dt ) );
 	guard( 'halls', () => { const call = updateHalls( dt, { scene, camera, ride: driver.active ? driver : null } ); if ( call ) hud.flash?.( call ); } );
 	guard( 'rides', () => turnThings( dt, scene, camera ) );
@@ -2730,7 +2759,7 @@ renderer.setAnimationLoop( time => {
 } );
 
 // For the tests, and poking around from the console.
-window.cityDrive = { guard, submarine, flood, flooding, below, game, gamepad, coach, you, chase, damage, uncover, pipes, sights, trips, workshop, insides, styles, weather, daytime, scene, camera, driver, models, renderer, get city() {
+window.cityDrive = { guard, submarine, flood, flooding, below, game, gamepad, coach, you, chase, damage, uncover, pipes, sights, trips, workshop, insides, doors, styles, weather, daytime, scene, camera, driver, models, renderer, get city() {
 
 	return city;
 

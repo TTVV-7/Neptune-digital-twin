@@ -17,6 +17,9 @@ const dice = seed => () => ( seed = seed * 16807 % 2147483647 ) / 2147483647;
 const WORKS = /^(industrial|shed|metal_panel)$/, SHOPS = /^(shopfront|shophouse|sg_shophouse|thai_shop|la_strip|lv_casino|cast_iron|theatre)$/;
 const OFFICES = /^(glass_|concrete_office|civic|mies|piers_glass|ribbon|granite|gothic|eggcrate|rockefeller|tokyo_office|japan_office|heritage_stone|masonry_cream|portland|chi_school|bombay_stone|cp_white|white_brick)/;
 
+// What's over a shop is a home, or an office if it's a big one.
+const upstairs = ( kind, storey, area ) => ! storey || kind !== 'shop' && kind !== 'store' ? kind : area > 500 ? 'office' : 'home';
+
 /** What sort of place a building (one of build.js's footprints) is inside. */
 export function kindOf( { style = '', house, parkade, area = 0, carRoof, top = 9, foot = 0 } ) {
 
@@ -45,14 +48,42 @@ export const MOST = { small: 260, large: 620 };
 const PANEL = 1.25;
 const CLOTH = [ 0x4f6d8a, 0x8a4f4a, 0x6b7a4f, 0x7c7468, 0xb08d57, 0x3f4a57 ], WOODS = [ 0xffffff, 0xe6d2b8, 0xc9b59c ];
 
+// The least room (m) between an upper floor and its ceiling, and what's between that ceiling and the next floor.
+export const DECK = 0.3;
+const ROOM = 2.2;
+/** Which of a building's floors over `from` (m, its ground floor's ceiling, or a raised part's underside) something at
+ * a height of `y` is on: { k (1, 2, 3...), floor, ceiling }, or null if it's too high for any. */
+export function storeyAt( f, from, y ) {
+
+	const { front } = f, eave = f.eave ?? f.top, first = f.raised ? from : front ? front.base + front.first : f.foot + f.storey;
+	let up = ( front ? front.up : f.storey ) || 3;
+	// (Two of its own to one of these, if they're that low.)
+	up *= Math.max( 1, Math.ceil( ( ROOM + DECK ) / up ) );
+	const start = first + Math.max( 0, Math.ceil( ( from + 0.12 - first ) / up - ( f.raised ? 1 : 0 ) ) ) * up, last = Math.floor( ( eave - 0.15 - ROOM - start ) / up );
+	if ( ! ( last >= 0 ) || y > eave - 0.5 ) return null;
+	const k = Math.max( 0, Math.min( last, Math.floor( ( y + 0.7 - start ) / up ) ) ), floor = start + k * up;
+	return { k: k + 1, floor: floor + 0.02, ceiling: Math.min( floor + up - DECK, eave - 0.15 ) };
+
+}
+
+/** Whether something this big round its middle (m) stands in the way in from a door ({ e, n, oe, on (the way out of it) }). */
+export function inDoorway( { e, n, oe, on }, x, y, room = 0 ) {
+
+	const deep = ( e - x ) * oe + ( n - y ) * on, side = ( x - e ) * on - ( y - n ) * oe;
+	return deep > - 1 && deep < 1.9 + room && Math.abs( side ) < 0.85 + room;
+
+}
+
 /**
+ * @param doors those somebody might walk in at, kept clear
+ * @param storey which floor it's of: 0 the ground's
  * @param f a footprint: { p (its corners { x east, y north }), index, area, style, house... }
  * @param free ( east, north ) => whether something may stand there (not on a street that runs through, nor in another building's walls)
  * @returns { kind, floor, paint, axis: [ x, y ], walls: [ east, north, heading, wide, paint ], things: [ name, east, north, heading, hex ] }
  */
-export function planInside( f, { free = () => true, most = MOST.large } = {} ) {
+export function planInside( f, { free = () => true, most = MOST.large, storey = 0, sort = null, doors = [] } = {} ) {
 
-	const { p } = f, kind = kindOf( f ), how = KINDS[ kind ], roll = dice( ( f.index ?? 0 ) * 7919 % 2147483646 + 77 );
+	const { p } = f, kind = sort ?? upstairs( kindOf( f ), storey, f.area ), how = KINDS[ kind ], roll = dice( ( ( f.index ?? 0 ) * 7919 + storey * 104729 ) % 2147483646 + 77 );
 	for ( let i = 0; i < 3; i ++ ) roll();
 	const pick = list => list[ Math.floor( roll() * list.length ) ];
 	// Square to its longest wall.
@@ -73,7 +104,7 @@ export function planInside( f, { free = () => true, most = MOST.large } = {} ) {
 	const clear = ( u, v, room ) => {
 
 		const [ x, y ] = spot( u, v );
-		if ( ! insideRing( p, x, y ) || ! free( x, y ) ) return false;
+		if ( ! insideRing( p, x, y ) || ! free( x, y ) || doors.some( door => inDoorway( door, x, y, room ) ) ) return false;
 		for ( let i = 0; i < p.length; i ++ ) {
 
 			const a = p[ i ], b = p[ ( i + 1 ) % p.length ], dx = b.x - a.x, dy = b.y - a.y, t = Math.max( 0, Math.min( 1, ( ( x - a.x ) * dx + ( y - a.y ) * dy ) / ( dx * dx + dy * dy || 1 ) ) );
