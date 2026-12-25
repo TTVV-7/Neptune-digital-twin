@@ -8536,6 +8536,7 @@ share), a day, as `metric:key`:
 | `city_lost_while`, `city_failed_part` | `away`, `opening`, `driving`; `traffic` | Whether the 3D graphics were lost with the page out of sight (or just back in it), opening its place, or driving; and which part of the frame failed in the script, by its name in `main.js` (since 2026-12-24) |
 | `city_left` | `loading`, `menu`, `driving`, `walking`, `idle`, `back` | What City Drive was doing as its page went out of sight, as `left` is for the game |
 | `city_left_drove` | as `left_drove` | How long City Drive had been driven by then, `back` left out (since 2026-12-22) |
+| `crash`, `earth_on` | `earth phone page_killed`, `globe computer graphics_lost`...; `phone`, `tablet`, `computer` | The main game's page (not City Drive's) closed by the browser (heard of as it opens again: `src/drive-app/last-page.js`) or its 3D graphics lost, by where it was (the 3D `earth`, another `world`, a `globe`) and device, each once a visit; and the visits that opened the 3D Earth, by device, to go by (since 2026-12-25) |
 | `funnel` | `globe`, `pin`, `dropin`, `driving`, `drove_1m`, `drove_10m`, `drove_30m` | How far a visit gets, each step once a visit as it's reached: the globe shown, a place first pinned (a spot, a search result, a recent place, a link, a tap, an area of people driving), a drop-in first started, the first drive, and the visit's driving (not paused) passing 1, 10 and 30 minutes. A party's Join drops in without a pin, so a step can be more than the one before |
 | `device` | `phone`, `tablet`, `computer` | What the visit's on (once): a fine main pointer (a mouse, a trackpad) is a computer's, whatever its screen; a coarse one (a finger, `pointer: coarse`) is a tablet's when the screen's shorter side is 600 CSS px or more, else a phone's. A laptop with a touch screen is a computer, and so is a tablet with a trackpad |
 | `dropin`, `ride` | a start spot's id, `other`, or a world's id off the Earth (`moon`, `mars`, `vesta`, `ceres`); a ride | Where drop-ins are and in what: this key never says where off a start spot; the drop-in's cell, to about a kilometre, goes to [where people drop in](#where-people-drop-in) |
@@ -12658,6 +12659,20 @@ parachute) and `src/plane-tricks.js` (its tricks' rules, which node can test wit
 Shared modules take World Drive's place as a parameter, with the terminal as the default:
 `createGoogleTiles( { site } )` and `recentreTiles` in `src/world.js`, and the `site` argument of
 `localToLatLon` / `latLonToEnu` in `src/geo.js`.
+
+## Memory on the real Earth
+
+Google's tiles are the main game's heaviest part, and a page that takes too much memory is closed by
+the browser (phones first). Two things keep it down (`src/drive-app/tile-memory.js`, from main.js's
+`load-model`): a tile lets go of its downloaded file once it's read, and its picture's copy in the
+page is swapped for one 64 px across once the graphics card has the full one. The small copy is
+what `water.js` reads the ground's colours from. A page that comes back after being closed keeps
+fewer tiles (`AFTER_CRASH` in main.js) and opens with the pin where the player was
+(`src/drive-app/last-page.js`); an ordinary reload does neither.
+
+`node scripts/soak-earth.mjs "<lat, lon>" [seconds]` drives a bot there and prints the memory as it
+goes (`PHONE=1`, `FLY=1`, `HOPS=n`). It needs a Maps key in `google_api`, and each run is one Google
+session. Measured in desktop Chromium, not on a phone: flying over Manhattan settled at 836 MB, 1,160 MB before.
 
 ## Known limits
 

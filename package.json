@@ -160,6 +160,7 @@
     "test:city-corner-names": "node --test scripts/test-city-corner-names.mjs",
     "test:city-streets-own": "node --test scripts/test-city-streets-own.mjs",
     "test:city-underground": "node --test scripts/test-city-underground.mjs",
+    "test:drive-tile-memory": "node --test scripts/test-drive-tile-memory.mjs",
     "test:city-hold-up": "node --test scripts/test-city-hold-up.mjs",
     "test:city-phone-opening": "node --test scripts/test-city-phone-opening.mjs",
     "test:city-graphics-lost": "node --test scripts/test-city-graphics-lost.mjs",
