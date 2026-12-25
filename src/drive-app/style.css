@@ -2546,6 +2546,83 @@ body[data-world]:not( [data-world='earth'] ) #globe-ui .live-legend {
 	display: none;
 }
 
+#globe-ui .live-legend .sat-row[hidden] {
+	display: none;
+}
+
+/* The satellites' switch: in the top corner, left of the account's button (and the leaderboard's). */
+#globe-ui .satellites-switch {
+	position: fixed;
+	top: calc( 16px + env( safe-area-inset-top, 0px ) );
+	right: calc( var( --side-right ) + 54px );
+	z-index: 3;
+	display: flex;
+	gap: 8px;
+	align-items: center;
+	height: 44px;
+	padding: 0 10px 0 12px;
+	border: 1px solid rgba( 255, 255, 255, 0.14 );
+	border-radius: 12px;
+	background: var( --panel );
+	color: #fff;
+	font: 700 12px/1 var( --font );
+	cursor: pointer;
+}
+
+#globe-ui:has( .board-open:not( [hidden] ) ) .satellites-switch {
+	right: calc( var( --side-right ) + 108px );
+}
+
+#globe-ui .satellites-switch:hover {
+	background: var( --panel-solid );
+}
+
+#globe-ui .satellites-switch .knob {
+	position: relative;
+	width: 26px;
+	height: 15px;
+	border-radius: 8px;
+	background: #3fbf6f;
+}
+
+#globe-ui .satellites-switch .knob::after {
+	content: '';
+	position: absolute;
+	top: 2px;
+	left: 13px;
+	width: 11px;
+	height: 11px;
+	border-radius: 50%;
+	background: #fff;
+	transition: left 0.15s;
+}
+
+#globe-ui .satellites-switch[aria-checked='false'] .knob {
+	background: rgba( 255, 255, 255, 0.25 );
+}
+
+#globe-ui .satellites-switch[aria-checked='false'] .knob::after {
+	left: 2px;
+}
+
+body[data-world]:not( [data-world='earth'] ) #globe-ui .satellites-switch {
+	display: none;
+}
+
+/* (A phone held upright: under the account's button, clear of the name; the picture and the
+   switch say it.) */
+@media ( max-width: 520px ) {
+	#globe-ui .satellites-switch,
+	#globe-ui:has( .board-open:not( [hidden] ) ) .satellites-switch {
+		top: calc( 68px + env( safe-area-inset-top, 0px ) );
+		right: var( --side-right );
+	}
+
+	#globe-ui .satellites-switch .label {
+		display: none;
+	}
+}
+
 @media ( max-width: 760px ) {
 	#globe-ui .live-legend {
 		display: none;
