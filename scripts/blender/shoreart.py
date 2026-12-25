@@ -3,30 +3,12 @@
 Places and footprints from OpenStreetMap; photos looked at only."""
 import math
 import os
-import random
 import sys
 
 sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
 import bpy  # noqa: E402,F401
-from island import Block  # noqa: E402
 from lib import export, mat, reset  # noqa: E402
 from mason import TAU, Kit  # noqa: E402
-
-# the orca's side, one letter a block, nose to the right: k black, w white
-ORCA = [
-    "..........kk........",
-    "..........kkk.......",
-    ".........kkkk.......",
-    "k.......kkkkkkkk....",
-    "kk....kkkkkkkkkkkk..",
-    ".kk.kkkkkkkkkkkwwkk.",
-    ".kkkkkkkkkkkkkkkkkkk",
-    "..kkkkkwwkkwwwwwwww.",
-    ".kk...wwwwwwwwwwww..",
-    "kk.........kkww.....",
-    "............kk......",
-]
-
 
 def peace_arch(k):
     white, trim = mat("sa_arch", 0xeeeadf, 0.8), mat("sa_arch_trim", 0xd8d2c2, 0.85)
