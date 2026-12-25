@@ -13,7 +13,8 @@ import { riverSpans, spanHeight } from './river-bridges.js';
 import { PARK_BRIDGES, parkSpan, walkLine } from './park-bridges.js';
 import { ICON_PLACES, deckLevel, evenGround, inPit, inYard, isleGround, isleHeight, ownAxes, partOf, standOf, throughArch, throughShut, upNow, viewOf, yardOf } from './icon-places.js';
 import { PMTiles } from 'pmtiles';
-import { FARMS, farmOf, turnOf } from './farm-plan.js';
+import { FARMS, farmOf, sow, turnOf } from './farm-plan.js';
+import { cropMap } from './crop-map.js';
 import { VectorTile } from '@mapbox/vector-tile';
 import Pbf from 'pbf';
 import { deckGrid } from './deck-joints.js';
@@ -612,7 +613,7 @@ export async function buildPlace( { lat, lon, half: asked, most = Infinity, name
 
 	progress( 0.06, 'Reading the map' );
 	const t0 = Date.now();
-	const [ built, ways, base, elevation, photographed, recorded, kept, woods, laneOf, land, listed ] = await Promise.all( [ read( 'buildings', 14 ), read( 'transportation', 14 ), read( 'base', 13 ), readElevation(), region ? realLooks( region, { south, north, west, east }, looks, site ) : null, region ? cityRecords( region, tilesOver( 14 ), site ) : null, region ? cityStreets( region, tilesOver( 14 ), site ) : null, region ? realTrees( region, { origin: [ lat, lon ], cos: cos0, size: [ 2 * half, 2 * half ] }, site ) : null, streetLanes( tilesOver( 14 ), site ), NO_LAND || mapped || wonder ? null : landHere(), wonder ? null : listedTrees( lat, lon, tilesOver( 14 ), site ) ] );
+	const [ built, ways, base, elevation, photographed, recorded, kept, woods, laneOf, land, listed, crops ] = await Promise.all( [ read( 'buildings', 14 ), read( 'transportation', 14 ), read( 'base', 13 ), readElevation(), region ? realLooks( region, { south, north, west, east }, looks, site ) : null, region ? cityRecords( region, tilesOver( 14 ), site ) : null, region ? cityStreets( region, tilesOver( 14 ), site ) : null, region ? realTrees( region, { origin: [ lat, lon ], cos: cos0, size: [ 2 * half, 2 * half ] }, site ) : null, streetLanes( tilesOver( 14 ), site ), NO_LAND || mapped || wonder ? null : landHere(), wonder ? null : listedTrees( lat, lon, tilesOver( 14 ), site ), NO_LAND || mapped || wonder ? null : cropsHere() ] );
 	const fetched = Date.now() - t0;
 	if ( wonder?.own ) { const own = await wonderHeights( wonder, site ); elevation.at = own.at; }
 	// (The famous road through it, drawn whole by drive-build.js: drive-roads.js.)
@@ -3167,6 +3168,8 @@ export async function buildPlace( { lat, lon, half: asked, most = Infinity, name
 			if ( kinds[ i ] !== was ) tally[ KINDS[ kinds[ i ] ] ] = ( tally[ KINDS[ kinds[ i ] ] ] ?? 0 ) + 1;
 
 		}
+		// (What the US's and Canada's own maps say is sown: crop-map.js.)
+		if ( crops ) sow( farm, farmTurn, crops.farm, i => kinds[ i ] === CROP || kinds[ i ] === BARE ? 2 : kinds[ i ] === MEADOW ? 1 : 0 );
 		// A farm's ground is tilled (a pasture's is grass), whatever it looked like from space; water, sand, rock and snow stay
 		// themselves. No trees stand among its rows but its own (farms.js), except at its edges and on a pasture.
 		for ( let i = 0; i < farm.length; i ++ ) {
@@ -3406,13 +3409,13 @@ export async function buildPlace( { lat, lon, half: asked, most = Infinity, name
 	// (Old walls: city-walls.js.)
 	const ramparts = wonder ? [] : cityWalls( base.layers.infrastructure ?? [], { inFrame, icons: landmarks, roads: standing, buildings: notHere.size ? buildings.filter( b => ! notHere.has( b ) ) : buildings, high: part_?.ramparts?.high, facts: records, roofed: !! part_?.ramparts?.roof, town: !! part_?.ramparts, gone: notHere } );
 	const city = {
-		id: 'place', name, credit: PLACE_CREDIT + ( recorded?.length ? RECORDS_CREDIT[ region ] ?? '' : '' ) + ( photographed?.facts?.length ? LOOKS_CREDIT[ region ] ?? '' : '' ) + ( kept ? STREETS_CREDIT[ region ] ?? '' : trees ? listed.credit : '' ) + ( woods ? TREES_CREDIT[ region ] ?? '' : '' ) + ( land ? SPACE.LAND_CREDIT : '' ) + groundCredit( region, lat, lon ), origin: [ lat, lon ], size: [ 2 * half, 2 * half ], raised: Math.round( raised ), dry: counts.dry ?? 0, cos: cos0,
+		id: 'place', name, credit: PLACE_CREDIT + ( recorded?.length ? RECORDS_CREDIT[ region ] ?? '' : '' ) + ( photographed?.facts?.length ? LOOKS_CREDIT[ region ] ?? '' : '' ) + ( kept ? STREETS_CREDIT[ region ] ?? '' : trees ? listed.credit : '' ) + ( woods ? TREES_CREDIT[ region ] ?? '' : '' ) + ( land ? SPACE.LAND_CREDIT : '' ) + ( crops && counts.farms ? crops.credit : '' ) + groundCredit( region, lat, lon ), origin: [ lat, lon ], size: [ 2 * half, 2 * half ], raised: Math.round( raised ), dry: counts.dry ?? 0, cos: cos0,
 		starts: [ { name, at: start.at, heading: start.heading } ],
 		ground: { columns, rows, spacing, west: - half, north: half, kinds_names: KINDS, heights, kinds, moved, ...( basins.length ? { basins: basins.map( b => [ ...b ] ) } : {} ), ...( land?.canopy ? { canopy: land.canopy } : {} ), ...( counts.farms ? { farm, farmTurn } : {} ), shores: narrows ? withNarrows( shoreFromRings( outlines, { columns, rows, spacing, half } ), narrows, i => kinds[ i ] === SEA || kinds[ i ] === LAKE, dug ) : shoreFromRings( outlines, { columns, rows, spacing, half } ), ...part_?.bank ? { walled: true } : {} },
 		graded: true, ...( ramparts.length ? { ramparts } : {} ), ...( airfield ? { airport: airfield.record } : {} ), ...parks_, ...wonder && { wonder: wonder.id, ...wonder.water && { water: wonder.water }, ...wonder.drive && { drive: wonder.drive }, calm: !! wonder.calm, views: viewsOf( wonder, [ lat, lon ], cos0 ) }, region, styles, buildings: notHere.size ? buildings.filter( b => ! notHere.has( b ) ) : buildings, roads: standing, lanes, crosswalks, ...( names ? { names } : {} ), ...( el ? { el } : {} ), ...( over ? { over } : {} ), ...( lifted.length ? { viaducts: lifted } : {} ), ...( skyparks ? { skyparks } : {} ), ...( cableways ? { cableways } : {} ), ...( ferries.length ? { ferries } : {} ), rails: rails.filter( ( _, i ) => ! paved[ i ] ), trams, ...crooked.length && { crooked: { lines: crooked, width: part_.crooked.width, deep: part_.crooked.deep } }, landmarks: icons.map( icon => ( { id: icon.id, ...( icon.as ? { as: icon.as } : {} ), ...( icon.kit ? {} : { code: true } ), at: [ + icon.e.toFixed( 1 ), + icon.n.toFixed( 1 ) ], heading: icon.heading, summit: icon.summit, ...icon.foot && { foot: icon.foot }, ...icon.yard && { yard: icon.yard }, ...icon.bare && { bare: icon.bare }, ...icon.works && { works: icon.works }, ...icon.pits && { pits: icon.pits }, ...icon.deck && { deck: true }, ...icon.floats && { afloat: true }, ...icon.ride && { ride: icon.ride }, ...icon.skaters && { skaters: icon.skaters }, ...icon.ball && { ball: true }, size: icon.size ?? [ icon.reach * 2, icon.reach * 2 ], view: viewOf( icon, icon.e, icon.n ) ?? undefined } ) ).concat( ports.filter( icon => ! icons.includes( icon ) ).map( icon => ( { id: icon.id, off: true, at: [ + icon.e.toFixed( 1 ), + icon.n.toFixed( 1 ) ], heading: icon.heading, works: icon.works, size: icon.size } ) ) ), props, named_roads: {}, bridges: suspended, ...crossings.length && { spans: crossings }, ...parkbridges.length && { parkbridges }, under, passages, entrances, ...trees && { trees, ...! kept && { listed: true } }, ...street && { street }, ...woods && { woods }, ...fair && { fair }, ...hard.length && { hard }, ...tracked && { tracked }, ...pools.length && { pools }, ...stairs.length && { stairs },
 	};
 	progress( 0.9, 'Nearly there' );
-	return { city, took: { all: Date.now() - began, fetched }, counts: { ...counts, buildings: buildings.length, roads: roads.length, trees: props.tree.length / 2, bytes: built.bytes + ways.bytes + base.bytes + elevation.bytes + ( land?.bytes ?? 0 ), land: land?.bytes ?? 0, release: version } };
+	return { city, took: { all: Date.now() - began, fetched }, counts: { ...counts, buildings: buildings.length, roads: roads.length, trees: props.tree.length / 2, bytes: built.bytes + ways.bytes + base.bytes + elevation.bytes + ( land?.bytes ?? 0 ) + ( crops?.bytes ?? 0 ), land: land?.bytes ?? 0, release: version } };
 
 	// What the map has along a famous road gives way to it: its own ways there, and where others would cross its surface.
 	function giveWay() {
@@ -3754,6 +3757,14 @@ export async function buildPlace( { lat, lon, half: asked, most = Infinity, name
 
 		const spacing = 10, n = Math.round( 2 * half / spacing ) + 1;
 		return SPACE.landCover( { columns: n, rows: n, latAt: r => unproject( 0, half - r * spacing )[ 0 ], lonAt: c => unproject( c * spacing - half, 0 )[ 1 ] }, { read: site } ).catch( () => null );
+
+	}
+
+	// What's sown there, where a government's map says (crop-map.js; the same grid).
+	async function cropsHere() {
+
+		const spacing = 10, n = Math.round( 2 * half / spacing ) + 1;
+		return cropMap( { columns: n, rows: n, latAt: r => unproject( 0, half - r * spacing )[ 0 ], lonAt: c => unproject( c * spacing - half, 0 )[ 1 ] }, { read: site } ).catch( () => null );
 
 	}
 
