@@ -3,7 +3,7 @@
 
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import { createAfloat } from '../src/drive-app/city/afloat.js';
+import { createAfloat, inPond } from '../src/drive-app/city/afloat.js';
 
 const WATER = { grounded: true, y: 0, ground: - 3 }, AIR = { grounded: false, y: 4, ground: - 3 };
 const STREET = { grounded: true, y: 5, ground: 5 }, DOCK = { grounded: true, y: 0.78, ground: - 2 };
@@ -95,5 +95,28 @@ test( 'on a flooded street it\'s a boat, through a hop too, till the water\'s go
 	assert.deepEqual( run( float, flood, 1 ), [] );
 	assert.deepEqual( run( float, STREET, 1 ), [ false ] );
 	assert.deepEqual( run( float, { ...flood, under: true }, 1 ), [] );
+
+} );
+
+test( 'on a lake or a pond up in the hills it\'s a boat, and the ride again once it\'s off it', () => {
+
+	const float = createAfloat(), pond = { grounded: true, y: 9.5, ground: 9.5, pond: true };
+	assert.deepEqual( run( float, pond, 1 ), [ true ] );
+	assert.deepEqual( run( float, { grounded: true, y: 9.6, ground: 9.6 }, 1 ), [ false ] );
+	// (A bridge's deck over one is no water.)
+	assert.deepEqual( run( float, { ...pond, y: 11 }, 1 ), [] );
+
+} );
+
+test( 'a ground\'s ponds are found by their outlines', () => {
+
+	const columns = 9, rows = 9, kinds = new Uint8Array( columns * rows );
+	for ( let r = 3; r <= 5; r ++ ) for ( let c = 3; c <= 5; c ++ ) kinds[ r * columns + c ] = 4;
+	const ground = { columns, rows, spacing: 10, west: - 40, north: 40, kinds };
+	assert.ok( inPond( ground, 0, 0 ) );
+	assert.ok( inPond( ground, 12, - 8 ) );
+	assert.ok( ! inPond( ground, 30, 0 ) );
+	assert.ok( ! inPond( ground, 500, 0 ) );
+	assert.ok( ! inPond( { ...ground, kinds: new Uint8Array( columns * rows ) }, 0, 0 ) );
 
 } );

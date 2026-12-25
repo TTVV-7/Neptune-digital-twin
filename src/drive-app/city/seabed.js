@@ -29,7 +29,7 @@ export function rolling( x, y, seed = 1 ) {
 }
 
 // How deep (m) the open floor gets where nobody's said, and how far out (m) most of that is reached.
-const DEEP = 42, OUT = 210;
+const SEA = { deepest: 42, reach: 210, bumps: 1 }, LAKE = { deepest: 16, reach: 40, bumps: 0.35 };
 // Past the shore's line the bank goes on up out of the water, so nothing swims inland.
 const BANK = 0.7, BANK_TOP = 5;
 
@@ -37,9 +37,11 @@ const BANK = 0.7, BANK_TOP = 5;
  * @param ground a listed city's ground: { columns, rows, spacing, west, north, kinds, kinds_names }
  * @param depths { columns, rows, spacing, west, north, metres: the floor's depth at each, 0 or less: not known }
  */
-export function createSeabed( ground, depths = null ) {
+export function createSeabed( ground, depths = null, { kind = 'sea' } = {} ) {
 
-	const { columns, rows, spacing, west, north } = ground, away = seaDistance( ground );
+	const { columns, rows, spacing, west, north } = ground, away = seaDistance( ground, kind );
+	// (A lake or a pond is shallower, its bank steeper and its bed smoother. Its heights are under its own surface.)
+	const { deepest, reach, bumps } = kind === 'lake' ? LAKE : SEA;
 	const across = ( grid, wide, tall, e, n ) => {
 
 		const x = clamp( e, 0, wide - 1.001 ), y = clamp( n, 0, tall - 1.001 ), c = Math.floor( x ), r = Math.floor( y ), u = x - c, v = y - r, i = r * wide + c;
@@ -59,10 +61,10 @@ export function createSeabed( ground, depths = null ) {
 
 			const out = inWater( e, n );
 			if ( out <= 0 ) return Math.min( BANK_TOP, - out * BANK ) - 0.4;
-			const real = sounded( e, n ), open = real > 1 ? real : DEEP * ( 0.8 + 0.28 * rolling( e / 620, n / 620, 3 ) );
+			const real = sounded( e, n ), open = real > 1 ? real : deepest * ( 0.8 + 0.28 * rolling( e / 620, n / 620, 3 ) );
 			// (The bank at the shore goes down quickly, then ever more gently.)
-			const deep = open * ( 1 - Math.exp( - out / ( real > 1 ? 90 : OUT ) ) ) + Math.min( 3, out * 0.22 );
-			const rough = clamp( deep / 14, 0, 1 );
+			const deep = open * ( 1 - Math.exp( - out / ( real > 1 ? 90 : reach ) ) ) + Math.min( 3, out * 0.22 );
+			const rough = clamp( deep / 14, 0, 1 ) * bumps;
 			const ridge = 1 - Math.abs( rolling( e / 95, n / 70, 5 ) );
 			return - 0.4 - deep + rough * ( 2.6 * rolling( e / 58, n / 58, 7 ) + 3.4 * ridge * ridge * ridge - 1 + 0.55 * rolling( e / 13, n / 13, 11 ) );
 
