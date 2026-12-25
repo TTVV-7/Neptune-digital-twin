@@ -1,5 +1,5 @@
 """Vancouver's waterfront sculptures, sculpted: Digital Orca (Douglas Coupland) and A-maze-ing Laughter (Yue Minjun).
-  python figures.py OUT digital-orca|laughing-men|girl-in-a-wetsuit|english-bay-inukshuk|olympic-cauldron [preview]
+  python figures.py OUT digital-orca|laughing-men|girl-in-a-wetsuit|english-bay-inukshuk|olympic-cauldron|ogopogo [preview]
 Metres, feet on the ground. Drawn from numbers; photos looked at only."""
 import math
 import os
@@ -8,6 +8,7 @@ import sys
 sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
 import numpy as np  # noqa: E402
 from lib import export, reset  # noqa: E402
+from mountains import cut  # noqa: E402
 from painted import blur, look, noise, picture, rgb, solid, together  # noqa: E402
 from sculpt import cutdown, egg, limb, melt, net  # noqa: E402
 
@@ -533,7 +534,96 @@ def cauldron():
     return together("olympic-cauldron", [solid("ice", pts, faces, ice, lambda _: V(at), 20), k.node("bowl")], 2.5, 0.5)
 
 
-BUILD = {"english-bay-inukshuk": inukshuk, "olympic-cauldron": cauldron, "digital-orca": digital_orca, "laughing-men": laughing_men, "girl-in-a-wetsuit": wetsuit_girl}
+# ---- Ogopogo in Kerry Park, Kelowna (Peter Soelin, 1960): a glossy green serpent swimming through blue-painted paving, tongue out.
+def serpent(P):
+    x, y, z = P[..., 0], P[..., 1], P[..., 2]
+    S = np.stack([x, y, np.abs(z)], -1)
+    neck = limb(S, (-3.10, -0.1, 0), (-3.16, 1.45, 0), 0.34, 0.27) + 0.006 * np.sin(y * 48)
+    d = melt(neck, egg(S, (-3.22, 1.78, 0), (0.44, 0.38, 0.36)), 0.12)
+    d = melt(d, limb(S, (-3.45, 1.74, 0), (-4.02, 1.50, 0), 0.27, 0.22), 0.12)
+    d = melt(d, egg(S, (-4.12, 1.46, 0), (0.27, 0.20, 0.34)), 0.10)                                       # the broad muzzle
+    d = melt(d, egg(S, (-4.13, 1.61, 0.17), (0.13, 0.10, 0.11)), 0.06)
+    d = cut(d, egg(S, (-4.21, 1.655, 0.20), (0.055, 0.045, 0.045)), 0.03)
+    d = cut(d, egg(S, (-3.95, 1.235, 0), (0.62, 0.055, 0.60)), 0.03)                                      # the open mouth, turned up at its corners
+    jaw = melt(limb(S, (-3.25, 1.40, 0), (-3.92, 1.06, 0), 0.20, 0.15), limb(S, (-3.32, 1.42, 0.20), (-3.92, 1.06, 0.13), 0.13, 0.13), 0.08)
+    d = np.minimum(d, np.maximum(jaw, -egg(S, (-3.98, 1.24, 0), (0.55, 0.13, 0.17))))
+    d = melt(d, limb(S, (-3.36, 1.40, 0.31), (-3.42, 1.47, 0.27), 0.055, 0.05), 0.05)
+    d = melt(d, limb(S, (-3.60, 2.03, 0.12), (-3.44, 2.03, 0.30), 0.065, 0.075), 0.06)                    # the brow, and the eye's hollow under it
+    d = cut(d, egg(S, (-3.63, 1.90, 0.235), (0.10, 0.085, 0.09)), 0.04)
+    ear = np.minimum(limb(S, (-3.12, 1.94, 0.27), (-3.06, 2.12, 0.48), 0.075, 0.150), limb(S, (-3.06, 2.12, 0.48), (-3.02, 2.40, 0.72), 0.150, 0.055))
+    bent = S[..., 0] + 3.12 - 0.25 * (S[..., 2] - 0.27)
+    ear = melt(np.maximum(ear, np.abs(bent) - 0.050), limb(S, (-3.14, 1.92, 0.24), (-3.10, 2.08, 0.42), 0.085, 0.055), 0.05)   # leaf-shaped, hollow in front
+    ear = cut(ear, egg(S, (-3.17, 2.16, 0.52), (0.055, 0.13, 0.15)), 0.03)
+    d = melt(d, ear, 0.05)
+    d = melt(d, limb(S, (-3.22, 2.05, 0.15), (-3.18, 2.38, 0.20), 0.085, 0.062), 0.06)                    # little horns with a knob each
+    d = melt(d, egg(S, (-3.18, 2.40, 0.20), (0.078, 0.09, 0.078)), 0.03)
+    for cx, r in ((-1.35, 0.78), (0.85, 0.72)):
+        d = np.minimum(d, np.hypot(np.hypot(x - cx, y + 0.02) - r, z) - 0.255 - 0.006 * np.sin(np.arctan2(y, x - cx) * 34))
+    tail = melt(limb(S, (2.55, -0.1, 0), (2.72, 0.62, 0), 0.22, 0.17), limb(S, (2.72, 0.62, 0), (3.18, 1.06, 0), 0.17, 0.10), 0.12)
+    tail = melt(tail, np.maximum(limb(S, (3.12, 1.0, 0), (3.66, 1.30, 0), 0.24, 0.02), np.abs(z) - 0.05), 0.08)
+    return np.minimum(d, tail)
+
+
+def crest(P):
+    """The brown fin along his back, its edge in points."""
+    x, y, z = P[..., 0], P[..., 1], P[..., 2]
+    d = np.full(x.shape, 9.0)
+    for cx, r in ((-1.35, 0.78), (0.85, 0.72)):
+        a = np.arctan2(y, x - cx)
+        d = np.minimum(d, np.maximum(np.maximum(np.hypot(x - cx, y) - r - 0.40 - 0.075 * np.abs(np.sin(a * 6.5)), r - np.hypot(x - cx, y)), np.abs(z) - 0.045))
+    return np.maximum(np.maximum(d, -0.05 - y), -9)
+
+
+def ogopogo():
+    from lib import mat
+    from mason import Kit
+    N = 256
+    rnd = np.random.default_rng(1960)
+    c = np.ones((N, N, 3)) * rgb(0x1f7a4d)
+    c *= (1 + 0.10 * noise((N, N), 40, 40, rnd) + 0.05 * noise((N, N), 3, 3, rnd))[..., None]
+    c += (rgb(0x2f9a66) - c) * (0.35 * np.clip(noise((N, N), 22, 60, rnd), 0, 1))[..., None]
+    green = picture("ogo_green", c, 0.22)
+    c = np.ones((N, N, 3)) * rgb(0x4a2c20)
+    c *= (1 + 0.18 * noise((N, N), 5, 40, rnd) + 0.08 * noise((N, N), 2, 2, rnd))[..., None]
+    brown = picture("ogo_brown", c, 0.4)
+    c = np.ones((N, N, 3)) * rgb(0x3f86d6)
+    c += (rgb(0x7fb4ea) - c) * (0.5 * np.clip(noise((N, N), 10, 26, rnd) * 1.4, 0, 1))[..., None]
+    c *= (1 + 0.05 * noise((N, N), 1.5, 1.5, rnd))[..., None]
+    blue = picture("ogo_blue", c, 0.7)
+    side = lambda q: np.stack([q[:, 0] / 9 + 0.5 + q[:, 2] * 0.05, q[:, 1] / 3 + 0.1 + q[:, 2] * 0.08], -1).clip(0.01, 0.99)  # noqa: E731
+    out = []
+    pts, f = cutdown(*net(lambda P: np.maximum(serpent(P), P[..., 0] + 2.6), (-4.6, -0.12, -0.9), (-2.5, 2.8, 0.9), 0.030), 7500)
+    out.append(solid("head", V(pts), f, green, side, 60))
+    pts, f = cutdown(*net(lambda P: np.maximum(serpent(P), -2.6 - P[..., 0]), (-2.6, -0.12, -0.4), (3.9, 1.7, 0.4), 0.045), 3200)
+    out.append(solid("coils", V(pts), f, green, side, 60))
+    pts, f = cutdown(*net(crest, (-2.8, -0.12, -0.1), (2.3, 1.35, 0.1), 0.03), 1500)
+    out.append(solid("fin", V(pts), f, brown, side, 40))
+    patch = lambda P: np.maximum(np.maximum(serpent(P) - 0.012, P[..., 0] + 3.2), np.hypot(P[..., 2] / 0.20, (P[..., 1] + 0.05) / 0.98) - 1)  # noqa: E731
+    pts, f = cutdown(*net(patch, (-3.6, -0.12, -0.3), (-3.1, 1.0, 0.3), 0.025), 500)
+    out.append(solid("belly", V(pts), f, mat("ogo_cream", 0xe9e3c8, 0.35), None, 50))
+    lick = lambda P: cut(melt(limb(P * V((1, 1, 0.52)), (-3.55, 1.27, 0), (-4.02, 1.22, 0), 0.10, 0.11), limb(P * V((1, 1, 0.52)), (-4.02, 1.22, 0), (-4.36, 0.90, 0), 0.11, 0.10), 0.05), limb(P, (-4.10, 1.26, 0), (-4.55, 0.86, 0), 0.02, 0.055), 0.04)  # noqa: E731
+    pts, f = cutdown(*net(lick, (-4.6, 0.7, -0.3), (-3.4, 1.5, 0.3), 0.028), 900)
+    out.append(solid("tongue", V(pts), f, mat("ogo_red", 0xc4221f, 0.3), None, 60))
+    k = Kit()
+    white, black = mat("ogo_white", 0xf4f2ea, 0.2), mat("ogo_black", 0x0d0d0d, 0.2)
+    for e in (-1, 1):
+        k.ball(white, 0.085, (-3.585, 1.89, e * 0.225))
+        k.ball(black, 0.042, (-3.640, 1.885, e * 0.215))
+    out.append(k.node("eyes"))
+    edge = [(x, w + 0.18 * math.sin(x * 1.7 + 1)) for x, w in [(-5.3, 0.3), (-4.9, 1.0), (-4, 1.35), (-3, 1.35), (-2, 1.0), (-1, 0.95), (0, 1.0), (1, 0.9), (2, 0.9), (3, 0.95), (3.8, 0.8), (4.3, 0.3)]]
+    ring = [(x, 0.05, w) for x, w in edge] + [(x + 0.1, 0.05, -w) for x, w in edge[::-1]]
+    skirt = [(x, -0.4, z) for x, _, z in ring]
+    n = len(ring)
+    faces = [tuple(range(n))] + [(i, i + n, (i + 1) % n + n, (i + 1) % n) for i in range(n)]
+    out.append(solid("paint", ring + skirt, faces, blue, lambda q: (q[:, [0, 2]] / 11 + 0.5).clip(0, 1), 30))
+    grey = mat("ogo_boulder", 0x8b8983, 0.95)
+    for x, z, r in ((-2.3, 1.75, 0.36), (-0.7, 1.55, 0.27), (1.6, 1.6, 0.33), (0.2, -1.6, 0.30)):
+        pts, f = cutdown(*net(lambda P: egg(P, (x, 0.05, z), (r * 1.3, r * 0.8, r)) + 0.03 * np.sin(P[..., 0] * 11 + x) * np.sin(P[..., 2] * 9 + P[..., 1] * 8), (x - 0.7, -0.4, z - 0.6), (x + 0.7, 0.6, z + 0.6), 0.08), 220)
+        out.append(solid("rock", V(pts), f, grey, None, 50))
+    return together("ogopogo", out, 0.8, 0.45)
+
+
+BUILD = {"ogopogo": ogopogo, "english-bay-inukshuk": inukshuk, "olympic-cauldron": cauldron, "digital-orca": digital_orca, "laughing-men": laughing_men, "girl-in-a-wetsuit": wetsuit_girl}
 
 if __name__ == "__main__":
     folder, which = sys.argv[1:3]
@@ -543,6 +633,10 @@ if __name__ == "__main__":
         if which == "digital-orca":
             digital_orca()
             look("/tmp/sf/prev/orca", (0, 3.8, 0), 9, [(-90, 5), (-35, 5), (0, 5), (60, 5), (140, 5)], 420)
+        elif which == "ogopogo":
+            BUILD[which]()
+            look("/tmp/sf/prev/" + which, (-0.4, 0.9, 0), 5, [(-20, 12), (200, 14)], 800)
+            look("/tmp/sf/prev/ogohead", (-3.6, 1.6, 0), 1.9, [(-55, 14), (-88, 12)], 640)
         elif which in ("english-bay-inukshuk", "olympic-cauldron"):
             BUILD[which]()
             look("/tmp/sf/prev/" + which, (0, 3 if "inuk" in which else 5, 0), 7 if "inuk" in which else 14, [(20, 4), (115, 6)], 640)

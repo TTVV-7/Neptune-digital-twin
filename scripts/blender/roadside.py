@@ -1,6 +1,6 @@
-"""BC's roadside giants and waterfront art for City Drive: Mr. PG, Kelowna's Ogopogo and Sails, Houston's fly rod.
+"""BC's roadside giants and waterfront art for City Drive: Kelowna's Sails, Houston's fly rod.
   python roadside.py OUT id     ( one a run; metres from each one's own middle; +z its front )
-Places from OpenStreetMap (Mr. PG's from travel listings); photos looked at only."""
+Places from OpenStreetMap; photos looked at only."""
 import math
 import os
 import sys
@@ -9,68 +9,6 @@ sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
 import bpy  # noqa: E402,F401
 from lib import export, mat, reset  # noqa: E402
 from mason import TAU, Kit  # noqa: E402
-
-
-def mr_pg(k):
-    wood, end = mat("rs_log", 0xb98a4e, 0.85), mat("rs_logend", 0xdcb97c, 0.9)
-    red, white = mat("rs_red", 0xc0392b, 0.6), mat("rs_white", 0xf0ece2, 0.7)
-    black, stone = mat("rs_black", 0x1f1c19, 0.7), mat("rs_plinth", 0x8f8a80, 0.95)
-
-    def log(a, b, r, r1=None):
-        k.pipe(wood, [a, b], r, 14, r1=r1)
-        for p, q, rad in ((a, b, r), (b, a, r1 or r)):
-            d = [p[i] - q[i] for i in range(3)]
-            n = math.sqrt(sum(v * v for v in d))
-            k.pipe(end, [p, tuple(p[i] + d[i] / n * 0.06 for i in range(3))], rad * 0.86, 14)
-
-    k.turned(stone, [(2.6, -0.2), (2.4, 0.6), (0.1, 0.6)], 24)
-    for s in (-1, 1):
-        k.box(wood, (1.0, 0.5, 1.5), (s * 0.75, 0.6, 0.25))
-        log((s * 0.75, 1.1, 0), (s * 0.55, 3.4, 0), 0.42)
-        log((s * 1.15, 5.7, 0), (s * 2.45, 4.0, 0.2), 0.34)
-        k.ball(wood, 0.42, (s * 2.5, 3.85, 0.25))
-    log((0, 3.3, 0), (0, 6.1, 0), 1.15)
-    log((0, 6.1, 0), (0, 6.45, 0), 0.45)
-    log((0, 6.45, 0), (0, 8.2, 0), 0.98)
-    for s in (-1, 1):
-        k.ball(white, 0.24, (s * 0.38, 7.6, 0.92), (1, 1, 0.5))
-        k.ball(black, 0.1, (s * 0.38, 7.6, 1.06))
-    k.pipe(end, [(0, 7.4, 0.95), (0, 7.2, 1.45)], 0.17, 8, r1=0.06)
-    k.pipe(red, [(-0.45, 6.95, 0.9), (0, 6.8, 1.0), (0.45, 6.95, 0.9)], 0.08, 6)
-    k.turned(red, [(1.3, 8.15), (1.28, 8.3), (0.9, 8.4), (0.8, 8.95), (0.4, 9.2), (0.05, 9.25)], 20)
-    k.box(white, (1.5, 0.75, 0.1), (0, 4.6, 1.14))
-    k.pipe(black, [(-0.45, 4.8, 1.22), (-0.45, 5.2, 1.22), (-0.1, 5.2, 1.22), (-0.1, 5.0, 1.22), (-0.45, 5.0, 1.22)], 0.05, 4)
-    k.pipe(black, [(0.5, 5.2, 1.22), (0.15, 5.2, 1.22), (0.15, 4.8, 1.22), (0.5, 4.8, 1.22), (0.5, 5.0, 1.22), (0.33, 5.0, 1.22)], 0.05, 4)
-
-
-def ogopogo(k):
-    skin, belly = mat("rs_serpent", 0x4f8f4a, 0.45), mat("rs_serpent2", 0xc9c06a, 0.55)
-    black, red = mat("rs_black", 0x1f1c19, 0.7), mat("rs_red", 0xc0392b, 0.6)
-    water, stone = mat("rs_pool", 0x3f7f9a, 0.15, 0.2), mat("rs_plinth", 0x8f8a80, 0.95)
-    k.turned(stone, [(4.6, -0.2), (4.5, 0.35), (0.1, 0.35)], 32, scale=(1.0, 0.45))
-    k.turned(water, [(4.2, 0.36), (0.1, 0.37)], 32, scale=(1.0, 0.45))
-
-    def arc(x0, x1, high, r0, r1):
-        pts = [(x0 + (x1 - x0) * i / 12, 0.2 + math.sin(math.pi * i / 12) * high, 0) for i in range(13)]
-        k.pipe(skin, pts, r0, 10, r1=r1)
-        for i in range(2, 11, 2):
-            x, y, z = pts[i]
-            k.pipe(belly, [(x, y + r0 * 0.75, z), (x, y + r0 + 0.3, z)], 0.14, 5, r1=0.01)
-
-    arc(-2.0, 0.0, 1.35, 0.34, 0.32)
-    arc(0.3, 2.0, 1.0, 0.3, 0.26)
-    neck = [(-2.4, 0.3, 0), (-2.9, 1.2, 0), (-2.8, 2.0, 0), (-3.2, 2.55, 0)]
-    k.pipe(skin, neck, 0.42, 10, r1=0.3)
-    k.ball(skin, 0.42, (-3.45, 2.65, 0), (1.45, 0.85, 0.9))
-    k.ball(belly, 0.3, (-3.6, 2.48, 0), (1.5, 0.6, 0.85))
-    k.pipe(red, [(-4.0, 2.52, 0), (-4.35, 2.42, 0)], 0.07, 5, r1=0.01)
-    for s in (-1, 1):
-        k.ball(black, 0.09, (-3.5, 2.82, s * 0.3))
-        k.pipe(belly, [(-3.2, 2.95, s * 0.2), (-2.95, 3.35, s * 0.32)], 0.08, 5, r1=0.01)
-    tail = [(2.3, 0.2, 0), (3.0, 0.8, 0), (3.4, 1.6, 0), (3.1, 2.0, 0)]
-    k.pipe(skin, tail, 0.26, 8, r1=0.08)
-    for s in (-1, 1):
-        k.poly(belly, (3.1, 2.0, 0), (2.6, 2.3 + s * 0.3, s * 0.4), (2.9, 1.8, s * 0.15))
 
 
 def sails(k):
@@ -115,7 +53,7 @@ def fly_rod(k):
         k.poly(line, (x, y - 0.2, 0), (x - 0.7, y - 1.1, s * 0.5), (x + 0.2, y - 0.7, s * 0.1))
 
 
-BUILD = {"mr-pg": mr_pg, "ogopogo": ogopogo, "kelowna-sails": sails, "houston-fly-rod": fly_rod}
+BUILD = {"kelowna-sails": sails, "houston-fly-rod": fly_rod}
 
 if __name__ == "__main__":
     out, name = sys.argv[1], sys.argv[2]
