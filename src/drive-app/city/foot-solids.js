@@ -51,8 +51,8 @@ export function outOfRound( pe, pn, radius, e, n, size ) {
 
 }
 
-// city(): the built place (its traffic, models, props and smash), outskirts(): what's past it.
-export function createFootSolids( { city, outskirts = () => null } ) {
+// insides(): what's in the buildings gone into (insides.js). city(): the built place (its traffic, models, props and smash), outskirts(): what's past it.
+export function createFootSolids( { city, outskirts = () => null, insides = () => null } ) {
 
 	return function solids( pos, radius, hear ) {
 
@@ -92,6 +92,8 @@ export function createFootSolids( { city, outskirts = () => null } ) {
 
 		}
 
+		// Indoors: the rooms' walls and the furniture, as boxes, clear over what's jumped onto.
+		insides()?.near( - pos.x, pos.z, 3, ( { e, y, n, heading, wide, deep, tall } ) => { if ( pos.y < y + tall - 0.25 && pos.y > y - 1.8 ) move( outOfBox( - pos.x, pos.z, radius, e, n, heading, deep, wide ) ); } );
 		built.props?.near( - pos.x, pos.z, 2, ( e, n, size ) => move( outOfRound( - pos.x, pos.z, radius, e, n, size ) ) );
 		for ( const thing of built.smash?.near( - pos.x, pos.z, 2 ) ?? [] ) {
 

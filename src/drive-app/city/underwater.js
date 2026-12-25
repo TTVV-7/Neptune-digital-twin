@@ -200,6 +200,8 @@ function shapes( small ) {
 
 }
 
+// (What only grows in the sea.)
+const SALT = [ 'kelp', 'anemone', 'pen', 'star' ];
 const MOST = { fish: 360, rock: 460, kelp: 520, grass: 1300, anemone: 700, pen: 320, star: 220 };
 const SWAYS = { fish: 'fish', kelp: 'kelp', grass: 'grass', anemone: 'soft', pen: 'soft' };
 const COLOURS = { fish: [ 0xffffff ], anemone: [ 0xfffaf0, 0xf6f1e6, 0xff9a58, 0xffc68a ], star: [ 0x7a3f8f, 0xd9742c, 0xb23a3a ], rock: [ 0xffffff, 0xd8d2c0, 0xb9c0b4 ], kelp: [ 0xffffff, 0xd6c97a ], grass: [ 0xffffff, 0xc9d690 ], pen: [ 0xffffff ] };
@@ -216,7 +218,7 @@ const dice = ( a, b ) => {
  * @param bed seabed.js's; places: where something grows thick or nothing should: { e, n, r, what: 'kelp' | 'garden' | 'clear' }
  * @param scene, camera; sky: the city's sky; small: a phone
  */
-export function createUnderwater( { bed, places = [], scene, camera, sky, small = false } ) {
+export function createUnderwater( { bed, places = [], scene, camera, sky, small = false, fresh = false } ) {
 
 	wet.uwWeb.value = waterPicture().value;
 	const group = new Group();
@@ -277,7 +279,7 @@ export function createUnderwater( { bed, places = [], scene, camera, sky, small 
 		const roll = dice( cx, cn ), life = { fish: [], rock: [], kelp: [], grass: [], anemone: [], pen: [], star: [] }, thin = small ? 0.55 : 1;
 		const spot = () => { const e = ( cx + roll() ) * CHUNK, n = ( cn + roll() ) * CHUNK; return { e, n, y: bed.floor( e, n ), out: bed.inWater( e, n ) }; };
 		const near = ( what, e, n ) => places.some( p => p.what === what && Math.hypot( p.e - e, p.n - n ) < p.r );
-		const add = ( kind, s, scale, tall = scale, sink = 0 ) => { if ( s.out > 6 && s.y < - 2.6 && ! near( 'clear', s.e, s.n ) ) life[ kind ].push( [ - s.e, s.y - sink, s.n, roll() * 6.283, scale, tall, COLOURS[ kind ][ Math.floor( roll() * COLOURS[ kind ].length ) ] ] ); };
+		const add = ( kind, s, scale, tall = scale, sink = 0 ) => { if ( s.out > 6 && s.y < - 2.6 && ! near( 'clear', s.e, s.n ) && ! ( fresh && SALT.includes( kind ) ) ) life[ kind ].push( [ - s.e, s.y - sink, s.n, roll() * 6.283, scale, tall, COLOURS[ kind ][ Math.floor( roll() * COLOURS[ kind ].length ) ] ] ); };
 		const middle = [ ( cx + 0.5 ) * CHUNK, ( cn + 0.5 ) * CHUNK ], stony = rolling( middle[ 0 ] / 130, middle[ 1 ] / 130, 41 );
 		const garden = near( 'garden', ...middle ) || places.some( p => p.what === 'garden' && Math.hypot( p.e - middle[ 0 ], p.n - middle[ 1 ] ) < p.r + CHUNK * 0.7 );
 		for ( let i = 0, most = ( 5 + 9 * clamp( stony + 0.3, 0, 1 ) + ( garden ? 16 : 0 ) ) * thin; i < most; i ++ ) {
@@ -469,7 +471,7 @@ void main() {
 	const specks = dots( SPECKS, `uniform float uwTime;\nuniform float tall;\nattribute float size;\nvarying float vShow;\nvoid main() {\n\tvec3 at = position + vec3( sin( uwTime * 0.21 + position.y ) * 0.6, - uwTime * 0.12 * size, cos( uwTime * 0.17 + position.x ) * 0.6 );\n\tvec3 off = mod( at - cameraPosition + ${ ( BOX / 2 ).toFixed( 1 ) }, ${ BOX.toFixed( 1 ) } ) - ${ ( BOX / 2 ).toFixed( 1 ) };\n\tvec4 v = viewMatrix * vec4( cameraPosition + off, 1.0 );\n\tgl_Position = projectionMatrix * v;\n\tgl_PointSize = clamp( size * 0.03 * tall / - v.z, 1.0, 9.0 );\n\tfloat r = length( off );\n\tvShow = smoothstep( 1.0, 3.0, r ) * ( 1.0 - smoothstep( 9.0, ${ ( BOX / 2 ).toFixed( 1 ) }, r ) );\n}`, {
 		fragmentShader: `uniform vec3 uwWater;\nuniform float uwSun;\nvarying float vShow;\nvoid main() {\n\tfloat r = length( gl_PointCoord - 0.5 );\n\tgl_FragColor = vec4( uwWater * 1.6 + vec3( 0.25, 0.3, 0.27 ) * ( 0.25 + 0.75 * uwSun ), vShow * 0.5 * smoothstep( 0.5, 0.1, r ) );\n\t${ FINISH }\n}` } );
 	for ( let i = 0; i < SPECKS; i ++ ) { specks.geometry.attributes.position.setXYZ( i, deal() * BOX, deal() * BOX, deal() * BOX ); specks.geometry.attributes.size.setX( i, 0.5 + deal() ); }
-	const bubbles = dots( BUBBLES, 'uniform float tall;\nattribute float size;\nvoid main() {\n\tvec4 v = viewMatrix * vec4( position, 1.0 );\n\tgl_Position = projectionMatrix * v;\n\tgl_PointSize = min( size * tall / max( - v.z, 0.1 ), 90.0 );\n}', {
+	const bubbles = dots( BUBBLES, 'uniform float tall;\nattribute float size;\nvoid main() {\n\tvec4 v = modelViewMatrix * vec4( position, 1.0 );\n\tgl_Position = projectionMatrix * v;\n\tgl_PointSize = min( size * tall / max( - v.z, 0.1 ), 90.0 );\n}', {
 		fragmentShader: `uniform vec3 uwWater;\nuniform float uwSun;\nvoid main() {\n\tvec2 p = gl_PointCoord - 0.5;\n\tfloat r = length( p ) * 2.0;\n\tif ( r > 1.0 ) discard;\n\tfloat rim = smoothstep( 0.55, 0.95, r ) * ( 1.0 - smoothstep( 0.93, 1.0, r ) );\n\tfloat glint = smoothstep( 0.24, 0.1, length( p + vec2( 0.16, 0.2 ) ) );\n\tgl_FragColor = vec4( uwWater * 1.4 + vec3( 0.6, 0.75, 0.72 ) * ( 0.3 + 0.7 * uwSun ), 0.1 + 0.6 * rim + 0.75 * glint );\n\t${ FINISH }\n}` } );
 	const blown = Array.from( { length: BUBBLES }, () => ( { left: 0, x: 0, y: - 999, z: 0, vx: 0, vy: 0, vz: 0, size: 0, seed: 0 } ) );
 	let nextBubble = 0;
@@ -517,13 +519,13 @@ void main() {
 		 * Each frame the camera's under, after the weather has set the air's fog. deep: how far down (m) the sub is;
 		 * day: 0 at night to 1; toSun: toward the sun; tide: the sea's height; tall: the picture's height (px).
 		 */
-		update( dt, { deep, day, toSun, tide, tall } ) {
+		update( dt, { deep, day, toSun, tide, tall, level = 0 } ) {
 
 			const { x, z } = camera.position;
 			floorRound( - x, z );
 			const bright = 0.14 + 0.86 * day, down = clamp( deep / 42, 0, 1 );
 			wet.uwWater.value.copy( GREEN ).lerp( BLUE, Math.sqrt( down ) ).multiplyScalar( bright * ( 1.05 - 0.55 * down ) );
-			wet.uwTop.value = tide;
+			wet.uwTop.value = level + tide;
 			wet.uwSun.value = day * clamp( toSun.y * 3, 0.15, 1 );
 			waters.sunWay.value.copy( toSun );
 			waters.skyNow.value.copy( sunny.set( 0xcfeef5 ) ).multiplyScalar( 0.06 + 1.05 * day );
@@ -532,7 +534,7 @@ void main() {
 			scene.fog.far = see;
 			closing.set( 1, 1 );
 			sky.dome.visible = false;
-			dome.position.copy( camera.position );
+			dome.position.copy( camera.position ).y -= level;
 			surface.position.set( x, tide, z );
 			specks.material.uniforms.tall.value = bubbles.material.uniforms.tall.value = tall;
 			const { position, size } = bubbles.geometry.attributes;

@@ -5,7 +5,8 @@
 
 import assert from 'node:assert/strict';
 import { test } from 'node:test';
-import { insideRing, KINDS, kindOf, MOST, planInside } from '../src/drive-app/city/inside-plan.js';
+import { inDoorway, insideRing, KINDS, kindOf, MOST, planInside, storeyAt } from '../src/drive-app/city/inside-plan.js';
+import { doorSpots } from '../src/drive-app/city/doors.js';
 import { shapeOf, STRETCHED, THINGS } from '../src/drive-app/city/inside-kit.js';
 import { SMASH } from '../src/drive-app/city/smash.js';
 import { MATERIALS, givenBy } from '../src/drive-app/city/workshop-rules.js';
@@ -43,6 +44,50 @@ test( 'it all stands inside the walls, off the street, and is the same each time
 		for ( const [ x, y ] of [ ...plan.walls, ...plan.things.map( t => t.slice( 1 ) ) ] ) assert.ok( insideRing( p, x, y ) && free( x, y ), `${ style } ${ x },${ y }` );
 		assert.deepEqual( planInside( f, { free } ), plan );
 		for ( const size of [ 'small', 'large' ] ) { const { walls, things } = planInside( f, { most: MOST[ size ] } ); assert.ok( walls.length + things.length > 2, `${ style } ${ size }: something` ); assert.ok( walls.length + things.length <= MOST[ size ], `${ style } ${ size }: ${ walls.length } + ${ things.length }` ); }
+
+	}
+
+} );
+
+test( 'every floor up has its own rooms, level with the ones outside, and none over the roof', () => {
+
+	const f = { index: 9, foot: 10, storey: 3.2, top: 30, area: 900, style: 'shopfront', p: box( 30, 30 ) };
+	const floors = new Map();
+	for ( let y = 13; y < 32; y += 0.25 ) { const on = storeyAt( f, 12.9, y ); if ( on ) floors.set( on.k, on ); }
+	const list = [ ...floors.values() ];
+	assert.ok( list.length === 5, `${ list.length } floors` );
+	for ( const [ i, { floor, ceiling } ] of list.entries() ) {
+
+		assert.ok( ceiling - floor >= 2.2 && ceiling < 30, `${ floor } to ${ ceiling }` );
+		assert.ok( ! i || floor > list[ i - 1 ].ceiling, 'over the one below' );
+
+	}
+
+	assert.equal( storeyAt( f, 12.9, 29.8 ), null, 'over the top one' );
+	assert.equal( storeyAt( { ...f, top: 13.5 }, 12.9, 13 ), null, 'none in a bungalow' );
+	const plans = [ 0, 1, 2 ].map( storey => planInside( f, { storey } ) );
+	assert.equal( plans[ 0 ].kind, 'shop' );
+	assert.ok( plans.slice( 1 ).every( plan => [ 'home', 'office' ].includes( plan.kind ) && plan.things.length > 3 ) );
+	assert.notDeepEqual( plans[ 1 ].things, plans[ 2 ].things, 'each its own' );
+	assert.equal( planInside( { ...f, style: 'brick' }, { sort: 'shop' } ).kind, 'shop', 'a shop behind a shopfront' );
+
+} );
+
+test( 'doors go where the shops have theirs, then in the walls by a street', () => {
+
+	const f = { index: 3, p: box( 30, 20 ) }, shop = { at: [ 10, 0 ], out: [ 0, - 1 ], right: [ 1, 0 ], width: 6, door: 5 };
+	const [ first ] = doorSpots( f, [ shop ] );
+	assert.ok( first.shop && first.e === 12 && first.n === 0 && first.on === - 1, JSON.stringify( first ) );
+	assert.ok( ! doorSpots( f, [ { ...shop, shut: true } ] ).some( one => one.shop ), 'not in a shut one' );
+	const [ side ] = doorSpots( f, [], ( e, n ) => e > 30 );
+	assert.ok( side.e === 30 && side.n === 10 && side.oe === 1, JSON.stringify( side ) );
+	for ( const p of [ f.p, [ ...f.p ].reverse(), turned( el, 0.7 ) ] ) for ( const { e, n, oe, on } of doorSpots( { p } ) ) assert.ok( insideRing( p, e - oe * 0.3, n - on * 0.3 ) && ! insideRing( p, e + oe * 0.3, n + on * 0.3 ), 'it opens outward' );
+	// Nothing in the way in.
+	for ( const style of [ 'brick', 'glass_blue', 'shopfront', 'industrial' ] ) for ( const p of [ box( 30, 20 ), turned( box( 14, 12 ), 0.4 ) ] ) {
+
+		const doors = doorSpots( { p } ).slice( 0, 2 ), plan = planInside( { index: 5, foot: 0, top: 20, area: 500, style, p }, { doors } );
+		assert.ok( plan.things.length > 3 );
+		for ( const [ x, y ] of [ ...plan.walls, ...plan.things.map( t => t.slice( 1 ) ) ] ) assert.ok( ! doors.some( door => inDoorway( door, x, y ) ), style );
 
 	}
 

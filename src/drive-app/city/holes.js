@@ -1,4 +1,4 @@
-import { Vector3, Vector4 } from 'three';
+import { Vector4 } from 'three';
 import { addHitFilter } from '../../walk.js';
 
 // Holes knocked right through buildings' walls (the Workshop's wrecking ram): not drawn there (a test
@@ -10,11 +10,13 @@ const MAX = 8;
 const KEPT = 60;
 // What there is of a building to be holed. The ground under it never is.
 const PARTS = new Set( [ 'buildings', 'parapets', 'roofs' ] );
+// (What's felt on foot inside, insides.js: its walls are holed, its floors and ceilings aren't.)
+const INNER = 'inside-shell';
 let holes = [];
 
 const within = ( hole, x, y, z, more = 0 ) => {
 
-	if ( y > hole.top + more ) return false;
+	if ( y > hole.top + more || y < hole.low - more ) return false;
 	const dx = x - hole.x, dz = z - hole.z;
 	return Math.abs( dx * hole.ux + dz * hole.uz ) < hole.long + more && Math.abs( dx * hole.uz - dz * hole.ux ) < hole.half + more;
 
@@ -22,7 +24,7 @@ const within = ( hole, x, y, z, more = 0 ) => {
 
 addHitFilter( hit => {
 
-	if ( holes.length === 0 || ! PARTS.has( hit.object.name ) ) return true;
+	if ( holes.length === 0 || ! PARTS.has( hit.object.name ) && ( hit.object.name !== INNER || Math.abs( hit.face.normal.y ) > 0.5 ) ) return true;
 	const { x, y, z } = hit.point;
 	return ! holes.some( hole => within( hole, x, y, z ) );
 
@@ -31,11 +33,21 @@ addHitFilter( hit => {
 export const isBuilding = name => PARTS.has( name );
 
 // A hole with its middle at `at` (the scene's), `long` each way along ( ux, uz ), `half` each side of
-// it and up to `top`. The oldest is made good once there are more than KEPT.
-export function openHole( { at, ux, uz, long, half, top } ) {
+// it, up to `top` and (over the ground floor) down to `low`. neat: straight edged, as a doorway is.
+// The oldest is made good once there are more than KEPT.
+export function openHole( { at, ux, uz, long, half, top, low = - 1e5, neat = false } ) {
 
-	holes.push( { x: at.x, z: at.z, ux, uz, long, half, top } );
+	const hole = { x: at.x, z: at.z, ux, uz, long, half, top, low, neat };
+	holes.push( hole );
 	if ( holes.length > KEPT ) holes.shift();
+	looked = null;
+	return hole;
+
+}
+
+export function shutHole( hole ) {
+
+	holes = holes.filter( one => one !== hole );
 	looked = null;
 
 }
@@ -53,7 +65,7 @@ export function clearHoles() {
 export const holeCount = () => holes.length;
 
 // The holes the shaders look at: the MAX nearest the camera.
-const held = { a: Array.from( { length: MAX }, () => new Vector4() ), b: Array.from( { length: MAX }, () => new Vector3() ), count: { value: 0 } };
+const held = { a: Array.from( { length: MAX }, () => new Vector4() ), b: Array.from( { length: MAX }, () => new Vector4() ), count: { value: 0 } };
 let looked = null;
 export function showHoles( { x, z } ) {
 
@@ -65,7 +77,8 @@ export function showHoles( { x, z } ) {
 
 		const hole = near[ i ];
 		held.a[ i ].set( hole.x, hole.z, hole.ux, hole.uz );
-		held.b[ i ].set( hole.long, hole.half, hole.top );
+		// (A neat one's half is given as less than nothing.)
+		held.b[ i ].set( hole.long, hole.neat ? - hole.half : hole.half, hole.top, hole.low );
 
 	}
 
@@ -90,7 +103,7 @@ export function breakable( material ) {
 			.replace( '#include <common>', `#include <common>
 varying vec3 vBrokenAt;
 uniform vec4 brokenA[ ${ MAX } ];
-uniform vec3 brokenB[ ${ MAX } ];
+uniform vec4 brokenB[ ${ MAX } ];
 uniform int brokenCount;
 ` )
 			// (Its edge in steps, as broken brick and block is.)
@@ -99,10 +112,12 @@ for ( int i = 0; i < ${ MAX }; i ++ ) {
 	if ( i >= brokenCount ) break;
 	vec2 brokenD = vBrokenAt.xz - brokenA[ i ].xy;
 	float brokenL = dot( brokenD, brokenA[ i ].zw ), brokenW = brokenD.x * brokenA[ i ].w - brokenD.y * brokenA[ i ].z;
-	if ( abs( brokenL ) > brokenB[ i ].x || abs( brokenW ) > brokenB[ i ].y + 0.4 || vBrokenAt.y > brokenB[ i ].z + 0.4 ) continue;
+	float brokenH = abs( brokenB[ i ].y );
+	if ( abs( brokenL ) > brokenB[ i ].x || abs( brokenW ) > brokenH + 0.4 || vBrokenAt.y > brokenB[ i ].z + 0.4 || vBrokenAt.y < brokenB[ i ].w - 0.4 ) continue;
 	vec2 brokenCell = floor( vec2( brokenW * 2.6, vBrokenAt.y * 4.2 ) );
 	float brokenBit = fract( sin( dot( brokenCell, vec2( 12.9898, 78.233 ) ) ) * 43758.5453 ) * 0.7 - 0.3;
-	if ( abs( brokenW ) < brokenB[ i ].y + brokenBit && vBrokenAt.y < brokenB[ i ].z + brokenBit ) discard;
+	if ( brokenB[ i ].y < 0.0 ) brokenBit = 0.0;
+	if ( abs( brokenW ) < brokenH + brokenBit && vBrokenAt.y < brokenB[ i ].z + brokenBit && vBrokenAt.y > brokenB[ i ].w - brokenBit ) discard;
 }
 ` );
 

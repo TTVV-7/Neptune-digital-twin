@@ -40,9 +40,11 @@ export const givenBy = name => GIVES[ name ] ?? null;
 //   fell: the speed (m/s) that brings a grown tree down (25 with none)
 //   hurt: the share of the damage a hit usually does the car that it still does
 //   through: goes through buildings' walls
+//   into: without that, how far a hard crash breaks into one, in lengths of the car (BREAK_IN with none on)
+export const BREAK_IN = 0.5;
 export const FITTINGS = [
-	{ id: 'bar', name: 'Bull bar', does: 'Knock small things flying without slowing down, and bring trees down at 50 km/h.', cost: { wood: 10, metal: 20 }, power: { loss: 0.5, fell: 13, hurt: 0.5, through: false } },
-	{ id: 'blade', name: 'Bulldozer blade', does: 'Plow through trees, parked cars and traffic at almost any speed.', cost: { wood: 40, metal: 50 }, power: { loss: 0.12, fell: 2.5, hurt: 0.2, through: false } },
+	{ id: 'bar', name: 'Bull bar', does: 'Knock small things flying without slowing down, and bring trees down at 50 km/h. You break further into buildings.', cost: { wood: 10, metal: 20 }, power: { loss: 0.5, fell: 13, hurt: 0.5, through: false, into: 0.75 } },
+	{ id: 'blade', name: 'Bulldozer blade', does: 'Plow through trees, parked cars and traffic at almost any speed, and a whole car\'s length into buildings.', cost: { wood: 40, metal: 50 }, power: { loss: 0.12, fell: 2.5, hurt: 0.2, through: false, into: 1.2 } },
 	{ id: 'ram', name: 'Wrecking ram', does: 'Drive right through buildings and out the other side.', cost: { wood: 40, metal: 80, stone: 40 }, power: { loss: 0.08, fell: 2, hurt: 0.1, through: true } },
 ];
 // What's put down in the street, as often as there's the stuff for it.

@@ -8,7 +8,7 @@ import { createDriveHud } from '../../drive-hud.js';
 import { CITY_FEEL } from '../../drive-feel.js';
 import { createSteerStick } from './steer-stick.js';
 import { drivesOn } from './driving-side.js';
-import { createAfloat } from './afloat.js';
+import { createAfloat, inPond } from './afloat.js';
 import { createSubmarine } from './submarine.js';
 import { DIVES } from './sub-rules.js';
 import { backOnStreet, streetLines, streetWay } from './road-help.js';
@@ -20,6 +20,9 @@ import { loadVehicle, loadVehicles, plainGlass, rideLocked, specOf } from '../ve
 import { loadHero, replacedBy } from './hero.js';
 import { weatherHero } from './surface.js';
 import { createInsides } from './insides.js';
+import { createDoors } from './doors.js';
+import { insideRing } from './inside-plan.js';
+import { inHole } from './holes.js';
 import { buildDistrict, buildingTest, squareTest } from './district.js';
 import { roomFor } from './under-roof.js';
 import { buildHarbour } from './harbour.js';
@@ -97,6 +100,9 @@ import { createAirfields } from './airfield-flight.js';
 import { iconsIn, inYard, squareLights } from './icon-places.js';
 import { drawnBeyond, floodLies, seaMoves } from './water.js';
 import { createFlood, wading } from './flood.js';
+import { createFarms } from './farms.js';
+import { FARMS } from './farm-plan.js';
+import { groundHeight as farmHeight } from './build.js';
 import { carShadows } from './car-shadows.js';
 import { startShine } from './ride-shine.js';
 import { buildStunts } from './stunts.js';
@@ -382,6 +388,11 @@ function clearAir( on ) {
 let flood = null;
 let outskirts = null, outskirtProps = null, outskirtModels = null, outskirtCrowd = null, hillsFor = null;
 const grounds = () => city ? [ city.colliders, ...outskirts ? outskirts.colliders() : [], ...wonder?.sights ? [ wonder.sights.solid ] : [], ...wonder?.drive ? [ wonder.drive.solid ] : [], ...flood?.on ? [ flood.floor ] : [] ] : [];
+// And what's only there for some: for a car the floors upstairs in buildings and the rubble it stops at in them; on foot
+// their floors, walls and ceilings. (Both are made further down.)
+let indoors = null;
+const carGrounds = () => indoors ? [ ...grounds(), ...indoors.insides.under( driver.y ), ...indoors.workshop.held() ] : grounds();
+const footGrounds = () => indoors ? [ ...grounds(), ...indoors.insides.shells() ] : grounds();
 const models = new ModelManager( { getGround: grounds, renderer } );
 // (The pickup's paint alone is 96 MB at full size, on a phone.)
 if ( touch ) models.loader.register( phoneModels );
@@ -394,7 +405,7 @@ const walker = { keys: new Set(), enabled: false, yaw: 0, pitch: 0, setPose() {}
 // (All the keys, on ?. Before the Driver, whose Esc pauses: the Esc that closes the card is only its own.)
 const keysCard = createKeysCard( { keyOpens: () => ! driver.aircraft?.on, handbrake: () => driver.handbrake } );
 const driver = new Driver( {
-	camera, models, controls: walker, getColliders: grounds, hud, onStop: () => { you.stopped(); if ( ! game.stopped() ) showMenu( true ); },
+	camera, models, controls: walker, getColliders: carGrounds, hud, onStop: () => { you.stopped(); if ( ! game.stopped() ) showMenu( true ); },
 	onScore: run => you.scored( run ),
 	fly: false, booster: true, drift: true, crash: 'launch', walls: 'slide', plane: true, effects: { detail: 1, calm: false },
 } );
@@ -489,7 +500,8 @@ const state = { vehicle: null, entry: null, start: null };
 // The main game's own things (main-game.js): looking round, sounds, music, the horn, getting out to
 // walk, boost pads and the switches for them in the menu, kept with the main game's in this browser.
 const game = createMainGame( {
-	renderer, scene, camera, canvas: renderer.domElement, driver, hud, walker, grounds, showMenu, resumeDrive: () => resume(), solids: createFootSolids( { city: () => city, outskirts: () => outskirts } ),
+	renderer, scene, camera, canvas: renderer.domElement, driver, hud, walker, grounds: footGrounds, showMenu, resumeDrive: () => resume(), solids: createFootSolids( { city: () => city, outskirts: () => outskirts, insides: () => insides } ),
+	open: inHole, veils: () => insides.panels(),
 	ride: () => state,
 	onPad: () => you.pad(),
 	echo: () => Math.max( below.state.share, halls.ride * 0.8 ),
@@ -827,6 +839,42 @@ const flooding = { depth: 0, deep: false, tide: 0, said: '', asked: Number( para
 
 }
 
+// The farms round the ride (farms.js): their rows set out close by, each kind named as it's first come to.
+let farms = null, farmLooked = 0;
+const farmSaid = new Map();
+{
+
+	const tests = new WeakMap(), inBuilding = of => tests.get( of ) ?? tests.set( of, buildingTest( of ) ).get( of );
+	farms = createFarms( { scene, small: touch, heightIn: farmHeight,
+		squares: () => city?.data?.ground?.farm || outskirts?.ready.some( tile => tile.ground?.farm ) ? [ { ground: city.data.ground, key: `own ${ city.data.origin }` }, ...( outskirts?.ready ?? [] ).filter( tile => tile.ground ).map( ( { ground, dx, dy } ) => ( { ground, dx, dy, key: `${ city.data.origin } ${ dx },${ dy }` } ) ) ] : [],
+		// (Nothing's sown on a street or through a house.)
+		clear( east, north, by ) {
+
+			const out = outskirts?.under( east, north );
+			if ( out ) return ! inBuilding( out.tile.footprints )( out.east, out.north ) && ! outskirts.roadsNear( east, north, by );
+			return ! inBuilding( city.footprints )( east, north ) && ! city.roadsNear?.( east, north, by );
+
+		} } );
+
+}
+
+function farming( dt, here ) {
+
+	if ( ! city?.roadsNear ) return;
+	farms.update( - camera.position.x, camera.position.z );
+	if ( ! here || ( farmLooked += dt ) < 0.5 ) return;
+	farmLooked = 0;
+	// (Beside the road as much as on it: a little to each side of the way ahead.)
+	const h = here.heading * Math.PI / 180, ahead = [ Math.sin( h ), Math.cos( h ) ];
+	const kind = [ [ 0, 0 ], [ 22, 18 ], [ - 22, 18 ] ].map( ( [ side, on ] ) => farms.at( here.east + ahead[ 0 ] * on + ahead[ 1 ] * side, here.north + ahead[ 1 ] * on - ahead[ 0 ] * side ) ).find( id => id > 1 );
+	const now = performance.now();
+	// (A plain field's no news; the rest once in a few minutes each, and not on each other's heels.)
+	if ( ! kind || now - ( farmSaid.get( kind ) ?? - Infinity ) < 240000 || now - Math.max( 0, ...farmSaid.values() ) < 12000 ) return;
+	farmSaid.set( kind, now );
+	game.toast( FARMS[ kind ].name );
+
+}
+
 function showFlood() {
 
 	$( 'flood' ).replaceChildren( Object.assign( document.createElement( 'span' ), { textContent: 'Flood' } ), flood.target ? `+${ flood.target } m` : 'Off' );
@@ -936,13 +984,14 @@ driver.onWall = ( into, wall ) => {
 	// (A building's wall has windows to break; a tunnel's, a bridge's or a landmark's hasn't.)
 	let glass = true;
 	for ( let o = hit?.object; o; o = o.parent ) if ( PLAIN_WALLS.has( o.name ) ) glass = false;
-	damage.wall( hit ? hit.point : point, wallNormal, into, glass );
+	// (Broken into: workshop.js's opened a hole there.)
+	if ( ! wall.brokeIn ) damage.wall( hit ? hit.point : point, wallNormal, into, glass );
 	if ( glass && into >= GLASS ) scoreHit( 'Window smashed', 50 );
 	if ( into >= SMASH ) {
 
 		scoreHit( 'Wall smashed', Math.round( into * 4 / 10 ) * 10 );
 		// Thrown back off it, if it's met square on and stopped (a glancing hit slides on).
-		thrownBack = { east: wall.east, north: wall.north, speed: Math.min( 8, 2 + into * 0.3 ) };
+		if ( ! wall.brokeIn ) thrownBack = { east: wall.east, north: wall.north, speed: Math.min( 8, 2 + into * 0.3 ) };
 
 	}
 
@@ -2354,6 +2403,26 @@ function resize( ratio ) {
 // afloat.js): its own model is hidden and a cruiser from the harbour's boats rides in its place, with
 // a wake by its speed.
 const float = Object.assign( createAfloat(), { boat: null, bob: 0 } );
+// The water the ride's over: { kind: 'lake' (a lake or pond up where its ground is) or 'sea', level (m), ground: that
+// square's, in the city's own metres }.
+const shifted = new WeakMap();
+function waterAt( east, north ) {
+
+	const out = outskirts?.under( east, north ), own = out ? out.tile.ground : city.data.ground;
+	const at = out ?? { east, north };
+	const pond = !! own?.kinds && inPond( own, at.east, at.north ) && ! ( out ? outskirts.roadsNear( east, north, - 1 ) : city.roadsNear?.( east, north, - 1 ) );
+	let ground = own;
+	if ( out && own ) {
+
+		if ( ! shifted.has( own ) ) shifted.set( own, { ...own, west: own.west + out.tile.dx, north: own.north + out.tile.dy } );
+		ground = shifted.get( own );
+
+	}
+
+	const land = ( out ? outskirts.heightAt( east, north ) : null ) ?? city.heightAt( east, north );
+	return { kind: pond ? 'lake' : 'sea', level: pond ? land : 0, land, ground };
+
+}
 function afloat( dt ) {
 
 	const entry = state.entry;
@@ -2362,8 +2431,8 @@ function afloat( dt ) {
 	const boat = float.boat;
 	if ( ! boat ) return;
 	// (Flooded, as high as the flood is: deep enough, and not up on a bridge over it.)
-	const land = city.heightAt( driver.east, driver.north ), flooded = flooding.depth > ( float.on ? 0.65 : 0.85 ) && driver.y < land + flooding.depth + 0.6;
-	if ( float.update( dt, { grounded: driver.grounded, y: driver.y, ground: land, flooded, under: !! below.state.zone } ) ) hud.flash?.( float.on ? 'Boat mode' : 'Back on land' );
+	const { kind, land } = waterAt( driver.east, driver.north ), flooded = flooding.depth > ( float.on ? 0.65 : 0.85 ) && driver.y < land + flooding.depth + 0.6;
+	if ( float.update( dt, { grounded: driver.grounded, y: driver.y, ground: land, flooded, under: !! below.state.zone, pond: kind === 'lake' } ) ) hud.flash?.( float.on ? 'Boat mode' : 'Back on land' );
 
 	if ( boat.mesh.parent !== entry.pivot ) {
 
@@ -2390,8 +2459,8 @@ function afloat( dt ) {
 
 }
 
-// Under the sea in it (submarine.js): P, or the Dive button, in the cities whose waters are ready for it.
-const submarine = createSubmarine( { scene, camera, driver, hud, sky, float, city: () => city, loader: models.loader, ready: them => arrivals.ready( them, breath ), small: touch, onDive: () => stats.once( 'city', 'dive' ) } );
+// Under the water in it (submarine.js): P, or the Dive button, wherever it's deep enough.
+const submarine = createSubmarine( { scene, camera, driver, hud, sky, float, city: () => city, here: () => waterAt( driver.east, driver.north ), loader: models.loader, ready: them => arrivals.ready( them, breath ), small: touch, onDive: () => stats.once( 'city', 'dive' ) } );
 game.dive = () => submarine.toggle();
 
 let placed = false, still = 0;
@@ -2453,13 +2522,19 @@ const insides = createInsides( { scene, small: touch,
 	heightAt: ( east, north ) => outskirts?.heightAt( east, north ) ?? city.heightAt( east, north ),
 	colliders: grounds,
 	onStreet: ( east, north ) => outskirts?.under( east, north ) ? outskirts.roadsNear( east, north, 0 ) : !! city.roadsNear?.( east, north, 0 ),
+	trades( f, dx, dy ) {
+
+		const [ { x, y } ] = f.p, out = outskirts?.under( x + dx, y + dy ), { fronts = [] } = ( out ? out.tile.near?.shops : city.shops ) ?? {};
+		return fronts.some( ( { at: [ e, n ], out: [ oe, on ] } ) => Math.abs( e - x ) < 200 && Math.abs( n - y ) < 200 && insideRing( f.p, e - oe * 0.6, n - on * 0.6 ) );
+
+	},
 	onHit: scoreHit,
 	ready: meshes => arrivals.ready( { traverse: fn => meshes.forEach( fn ) }, breath, { shadersOnly: true } ).catch( err => console.warn( 'City Drive: shaders not readied', err?.message ?? err ) ),
 } );
 // The Workshop (workshop.js): what's smashed builds a bull bar, a bulldozer blade, a ram that goes
 // through buildings, and ramps.
 const workshop = createWorkshop( {
-	driver, hud, damage, game, stats, ride: () => state, city: () => city, colliders: grounds, outskirts: () => outskirts, groundAt, afloat: () => float.on, resume: () => resume(),
+	driver, hud, damage, game, stats, scene, ride: () => state, city: () => city, colliders: grounds, outskirts: () => outskirts, groundAt, afloat: () => float.on, resume: () => resume(),
 	built( east, north ) {
 
 		const out = outskirts?.under( east, north );
@@ -2469,6 +2544,18 @@ const workshop = createWorkshop( {
 	insides,
 	onBuilt: () => you.built(),
 	onWall: () => { stats.once( 'city', 'through' ); scoreHit( 'Through a building', 150 ); },
+} );
+indoors = { insides, workshop };
+// The doors somebody on foot goes in by (doors.js).
+const doors = createDoors( { scene, insides, colliders: grounds, small: touch, groundAt: ( e, n, from ) => groundAt( e, n, from )?.y ?? null, toast: text => game.toast( text, 3500 ),
+	square( east, north ) {
+
+		const out = outskirts?.under( east, north ), list = out ? out.tile.footprints : city?.footprints;
+		return list ? { list, dx: out?.tile.dx ?? 0, dy: out?.tile.dy ?? 0, shops: ( out ? out.tile.near?.shops : city.shops )?.fronts ?? [] } : null;
+
+	},
+	blocked: ( east, north ) => { const out = outskirts?.under( east, north ), list = out ? out.tile.footprints : city?.footprints; return !! list && footprintsAt( list )( out?.east ?? east, out?.north ?? north ); },
+	road: ( east, north, within ) => outskirts?.under( east, north ) ? outskirts.roadsNear( east, north, within ) : !! city.roadsNear?.( east, north, within ),
 } );
 // The real places round you, a look at them (I), and the way there (sights.js).
 const sights = createSights( { scene, camera, driver, hud, game, city: () => city, outskirts: () => outskirts, whereIs, spotOf, streetsAt, afloat: () => float.on, goTo, named, resume: () => resume(), stats, later: () => workshop.store.lent || trips.on, onGuide: () => trips.stop(), deeds: you.deeds } );
@@ -2489,6 +2576,7 @@ const stairAt = ( east, north ) => {
 	return on && { ...on, flight: flights[ on.flight ] };
 
 };
+const onFootAt = () => { const { onFoot } = game; return onFoot.active ? { east: - onFoot.position.x, north: onFoot.position.z, y: onFoot.position.y } : null; };
 // (A part that fails is left out of its frame, and the rest go on: hold-up.js.)
 const guard = createGuard( name => { wentWrong( 'script_failed', { once: true } ); stats.once( 'city_failed_part', name ); } );
 renderer.setAnimationLoop( time => {
@@ -2519,7 +2607,7 @@ renderer.setAnimationLoop( time => {
 	}
 
 	guard( 'workshop', () => workshop.update( camera, dt ) );
-	guard( 'insides', () => { if ( ! city ) return; insides.update( dt, driver, { east, north }, !! driver.power?.through ); insides.look( camera ); } );
+	guard( 'insides', () => { if ( ! city ) return; insides.update( dt, driver, { east, north }, { ram: !! driver.power?.through, walker: onFootAt() } ); if ( driver.active ) insides.look( camera ); doors.update( dt, onFootAt() ); } );
 	guard( 'models', () => models.update( dt ) );
 	guard( 'halls', () => { const call = updateHalls( dt, { scene, camera, ride: driver.active ? driver : null } ); if ( call ) hud.flash?.( call ); } );
 	guard( 'rides', () => turnThings( dt, scene, camera ) );
@@ -2592,6 +2680,7 @@ renderer.setAnimationLoop( time => {
 	}
 
 	guard( 'flood', () => floods( dt, tide, game.here() ) );
+	guard( 'farms', () => farming( dt, game.here() ) );
 	guard( 'harbour', () => city?.harbour?.update( camera.position, dt, flood.sea ) );
 	guard( 'ferries', () => city?.ferries?.update( dt, flood.sea ) );
 	guard( 'boat', () => afloat( dt ) );
@@ -2730,7 +2819,7 @@ renderer.setAnimationLoop( time => {
 } );
 
 // For the tests, and poking around from the console.
-window.cityDrive = { guard, submarine, flood, flooding, below, game, gamepad, coach, you, chase, damage, uncover, pipes, sights, trips, workshop, insides, styles, weather, daytime, scene, camera, driver, models, renderer, get city() {
+window.cityDrive = { guard, submarine, flood, flooding, below, game, gamepad, coach, you, chase, damage, uncover, pipes, sights, trips, workshop, insides, doors, styles, weather, daytime, scene, camera, driver, models, renderer, get city() {
 
 	return city;
 
