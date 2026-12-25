@@ -109,7 +109,8 @@ export function heightHaze( { sun, base = 0, falloff = 70, thickness = 0.75, war
 		float fromY = max( cameraPosition.y - ${ f( base ) }, - 40.0 ) * k;
 		float dy = vFogRel.y * k;
 		float start = exp( - fromY );
-		float mean = abs( dy ) > 0.01 ? start * ( 1.0 - exp( - dy ) ) / dy : start;
+		// (Each end by itself: from 6 km up, e^(-dy) alone is past what a number holds, and the sea came out black.)
+		float mean = abs( dy ) > 0.01 ? ( start - exp( - fromY - dy ) ) / dy : start;
 		// (Past the fog's far distance it's thinner, where towers stand there; and it closes less on what's high up.)
 		float haze = 1.0 - exp( - ${ f( thickness ) } * ( dist - 0.65 * aloft.x * max( 0.0, dist - fogFar ) ) / hazeReach * mean );
 		fogFactor *= 1.0 - aloft.x * smoothstep( 60.0, 190.0, cameraPosition.y + vFogRel.y );

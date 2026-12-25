@@ -8052,6 +8052,14 @@ the browser builds from a pick on the globe (`src/drive-app/city/place.js`). A f
 - **The country beyond** (`far.js`'s `placeFar`): real hills and shores 30 km round, from the Terrarium
   elevation pictures (a few hundred KB, after the city has opened). It stands aside wherever a finer square
   is drawn. `?far=0` turns it off.
+- **Flown high up, the ground is made simple** (`wide-land.js`). Over about three quarters of the draw range
+  (1,650 m on a computer, 825 m on a phone) the haze has closed over the streets, so the squares are neither
+  fetched, built nor drawn. `createSoaring` says when: they're asked for again on the way down, before they
+  show, and not at all while flying over 900 km/h more than 400 m up. In their place is the country beyond,
+  clear of haze, and past its 30 km more of the same in 20 km pieces round the plane (a point every 500 m). One
+  elevation picture and one cover tile, about 100 km across, serve several pieces. Where no ground is built
+  yet, the plane goes by the simple land's height (`driver.landUnder`), and a ride that lands there waits for
+  its square. Test: `npm run test:city-wide-land`.
 - **`panes`** in `regions.js`: the colours of a region's glass, where its towers are paler than most.
 - **Buildings read from photos** (New York; `scripts/new-york/`, `real-looks.js`): photos on Wikimedia Commons are
   lined up with the open map, and what each building in them is made of, its colour, its shape and its

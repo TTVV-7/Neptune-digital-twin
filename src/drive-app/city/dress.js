@@ -24,6 +24,7 @@ import { kerbParts } from './new-york-kerb.js';
 import { buildAirport } from './airport.js';
 import { airfieldTest } from './airfields.js';
 import { inYard, squareLights } from './icon-places.js';
+import { lionYards } from './own-bridges.js';
 import { propsParts } from './props.js';
 import { indian } from './regions.js';
 import { buildNet } from './roadnet.js';
@@ -75,12 +76,12 @@ function* groundwork( { city, footprints, onWalk, crossings, under, roadsNear } 
 	const nearestRoad = roadIndex( city );
 	yield;
 	const nearestStreet = roadIndex( { roads: streets.filter( road => ! road[ 7 ] ) } );
-	const field = airfieldTest( city.airport ), onLot = lotTest( city.lots );
+	const field = airfieldTest( city.airport ), onLot = lotTest( city.lots ), lions = lionYards( city.bridges );
 	yield;
 	return {
 		built, onWalk: walkTest( onWalk ), roadsNear, nearestRoad, nearestStreet,
 		// (Nothing stands over a ramp down to a tunnel.)
-		cut, skip: field || onLot || under?.openings?.length || city.landmarks?.some( l => l.yard || l.bare || l.works ) ? ( e, n ) => !! field?.on( e, n, 6 ) || !! onLot?.( e, n ) || !! under?.openings?.length && cut( e, n, 1 ) || inYard( city.landmarks, e, n ) : null,
+		cut, skip: field || onLot || under?.openings?.length || lions.length || city.landmarks?.some( l => l.yard || l.bare || l.works ) ? ( e, n ) => !! field?.on( e, n, 6 ) || !! onLot?.( e, n ) || !! under?.openings?.length && cut( e, n, 1 ) || inYard( city.landmarks, e, n ) || inYard( lions, e, n ) : null,
 		net: buildNet( city, crossings ?? [] ),
 	};
 

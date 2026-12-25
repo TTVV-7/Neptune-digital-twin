@@ -1,5 +1,5 @@
 import { CLEAR, deckHeights, dense } from './decks.js';
-import { OWN_BRIDGES, layBridge, layWay, walksOn } from './own-bridges.js';
+import { OWN_BRIDGES, layBridge, layWay, sectionOn, walksOn } from './own-bridges.js';
 import { infill, keepsOff } from './city-infill.js';
 import { cityWalls } from './city-walls.js';
 import { VIADUCTS, layViaduct, raiseViaduct } from './viaducts.js';
@@ -90,9 +90,8 @@ export const isPaved = ( p, region ) => p.class === 'theme_park' || p.class === 
 export const isWorks = p => /^(industrial|port|railway|depot|construction|landfill|quarry|brownfield)$/.test( p.class ) || p.subtype === 'resource_extraction';
 export const riseOf = name => RISES.find( ( [ test ] ) => test.test( name ) )?.[ 1 ] ?? 0;
 // Hung bridges whose towers' places, height over the water and model we know.
-const TOWERS = [ { test: /lions gate/i, at: [ [ 49.313249, - 123.140577 ], [ 49.316898, - 123.137222 ] ], top: 111, model: 'lions_gate_tower' },
-	// (`own`: drawn by a file of its own, in every square that has some of it.)
-	...OWN_BRIDGES ];
+// (`own`: drawn by a file of its own, in every square that has some of it.)
+const TOWERS = OWN_BRIDGES;
 const colourOf = name => PAINT.find( ( [ test ] ) => test.test( name ) )?.[ 1 ] ?? 0x8f9a9e;
 
 // How high the snow starts (m above the sea) at a latitude, today: the year-round snow line (about
@@ -1557,6 +1556,9 @@ export async function buildPlace( { lat, lon, half: asked, most = Infinity, name
 			if ( said && ! bridge ) wide = widthFor( said, mapped, !! onlyOneWay( p ) );
 			if ( survey ) { wide = Math.round( Math.min( 34, Math.max( 6, survey.line.width ) ) * 2 ) / 2; if ( Math.abs( wide - last ) < 1.1 ) wide = last; last = wide; }
 			width = own?.wide ?? boards?.wide ?? fits( { mapped, wide, free: room( piece ), path, bridge, highway } );
+			// (A street on to a bridge with lanes of its own has the same ones.)
+			const leads = path || own || onlyOneWay( p ) ? null : ours.find( b => b.approach?.test( nameOf( p ) ) );
+			if ( leads ) width = leads.wide( {}, 0 );
 			if ( boards ) { piece.forEach( ( q, i ) => { piece[ i ] = [ q[ 0 ] + boards.shift[ 0 ], q[ 1 ] + boards.shift[ 1 ] ]; } ); walks.push( { line: piece, wide: boards.wide, shift: boards.shift } ); }
 
 			let length = 0;
@@ -1577,7 +1579,7 @@ export async function buildPlace( { lat, lon, half: asked, most = Infinity, name
 			// (Its name, for the signs at the corners: corner-names.js, new-york-kerb.js.)
 			if ( ! path && kind !== 'service' ) { const said = nameOf( p ); if ( said ) streetNames.set( roads[ roads.length - 1 ], said ); }
 			// (What runs along it: street-section.js. Its line's been turned round to run with a one-way street's traffic.)
-			const section = survey && width >= 6 ? sectionFor( survey.line, width, { along: oneway < 0 ? ! survey.along : survey.along, oneway: !! oneway } ) : said && width >= 6 ? sectionFor( said, width, { along: oneway >= 0, oneway: !! oneway, hand: drivesOn( [ lat, lon ] ) } ) : null;
+			const section = own?.section ? own.section( piece ) : leads ? sectionOn( leads, piece ) : survey && width >= 6 ? sectionFor( survey.line, width, { along: oneway < 0 ? ! survey.along : survey.along, oneway: !! oneway } ) : said && width >= 6 ? sectionFor( said, width, { along: oneway >= 0, oneway: !! oneway, hand: drivesOn( [ lat, lon ] ) } ) : null;
 			// (Nothing painted on a dirt road, or on a small street of stone.)
 			const surface = path ? 0 : surfaceOf( p );
 			// (32: a cycleway, lane-marks.js and cyclists.js.)
@@ -2935,7 +2937,7 @@ export async function buildPlace( { lat, lon, half: asked, most = Infinity, name
 				if ( kinds[ i ] === SEA ) continue;
 				const [ d, across ] = spot( i % columns * spacing - half, half - Math.floor( i / columns ) * spacing );
 				if ( d < lead || d > long || Math.abs( across ) > 60 ) continue;
-				heights[ i ] = Math.max( 0.4, Math.min( heights[ i ], level( d ) - ( b.under ?? 0 ) - 7 * Math.min( 1, Math.min( d - lead, long - d ) / 25 ) + Math.max( 0, Math.abs( across ) - 17 ) * 1.1 ) );
+				heights[ i ] = Math.max( 0.4, Math.min( heights[ i ], level( d ) - ( b.under ?? 0 ) - ( b.lies ? 0.35 : 0 ) - 7 * Math.min( 1, Math.max( 0, Math.min( d - lead - ( b.lies ?? 0 ), long - d ) / 25 ) ) + Math.max( 0, Math.abs( across ) - 17 ) * 1.1 ) );
 
 			}
 
@@ -2957,6 +2959,8 @@ export async function buildPlace( { lat, lon, half: asked, most = Infinity, name
 
 			// The way into town, far enough back to see the first tower whole.
 			const [ here, off ] = spot( 0, 0 ), [ back, lane ] = b.start ?? [ 270, 4.5 ], d = Math.min( long - 40, to - 20, t1 + back );
+			// (Or on to it from its other end, where the best way to come to it is that one.)
+			if ( b.begin && from < 1 && Math.abs( off ) < 60 && here > lead && here < long ) { startSpots.push( { d: - 1, at: place( b.begin[ 0 ], b.begin[ 1 ] * hand ).map( v => + v.toFixed( 1 ) ), heading: Math.round( Math.atan2( b.ux, b.uy ) * 180 / Math.PI ) } ); continue; }
 			if ( Math.abs( off ) < 60 && here > lead && here < long ) startSpots.push( { d: - 1, at: place( d, lane * hand ).map( v => + v.toFixed( 1 ) ), heading: Math.round( Math.atan2( - b.ux, - b.uy ) * 180 / Math.PI ) } );
 
 		}

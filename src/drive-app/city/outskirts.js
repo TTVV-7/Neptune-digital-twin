@@ -115,7 +115,7 @@ export function createOutskirts( { data, scene, look = null, shared = {}, shadow
 	const g = data.ground;
 	const shift = { columns: g.columns, rows: g.rows, spacing: g.spacing, half: H, values: g.moved };
 	const tiles = new Map(); // 'i,j' -> { i, j, dx, dy, state: 'making' | 'ready' | 'failed', ... }
-	let ready = [], colliders = [], making = 0, dressing = false, gone = false, last = - Infinity, coming = null;
+	let hidden = false, ready = [], colliders = [], making = 0, dressing = false, gone = false, last = - Infinity, coming = null;
 	// What each square made so far came to (bytes), and what the first would be if it were one of them.
 	const known = new Map(), guess = Math.min( 6e7, ( data.buildings?.length ?? 1000 ) * A_BUILDING * S * S / ( 4 * H * H ) );
 	const reckon = key => known.get( key ) ?? ( known.size ? [ ...known.values() ].reduce( ( a, b ) => a + b, 0 ) / known.size : guess );
@@ -343,7 +343,7 @@ export function createOutskirts( { data, scene, look = null, shared = {}, shadow
 		side: S,
 		get ready() { return ready; },
 		// Those in view, or coming into it.
-		get shown() { return ready.filter( tile => tile.shown ); },
+		get shown() { return hidden ? [] : ready.filter( tile => tile.shown ); },
 		// What the car's rays may hit past the first square.
 		colliders: () => colliders,
 		// The square under a spot, if it's built: its ground, and the spot in its own metres.
@@ -374,15 +374,17 @@ export function createOutskirts( { data, scene, look = null, shared = {}, shadow
 		},
 		// Each frame: asks for the squares the ride is coming to (the nearest first, what's ahead
 		// before what's behind, one or two at a time), lets go of those left far behind, and hides what's out of sight.
-		update( { east, north, heading = 0, speed = 0, flying = false, driving = true, camera, range = 2200, driver = null, dt = 0, from = { east, north }, clock = 0, reachFar = 0 } ) {
+		// high: none of them are drawn, asking: whether more are asked for (wide-land.js).
+		update( { east, north, heading = 0, speed = 0, flying = false, driving = true, camera, range = 2200, driver = null, dt = 0, from = { east, north }, clock = 0, reachFar = 0, high = false, asking = true } ) {
 
+			hidden = high;
 			camera0.copy( camera.position );
 			turn = ( turn + 1 ) % NEAR_THINGS.length;
 			for ( const tile of ready ) {
 
 				local.set( camera.position.x + tile.dx, camera.position.y, camera.position.z - tile.dy );
 				reveal( tile, away( tile, east, north ), performance.now(), dt );
-				tile.group.visible = !! tile.shown && away( tile, - camera.position.x, camera.position.z ) < range + 200;
+				tile.group.visible = ! high && !! tile.shown && away( tile, - camera.position.x, camera.position.z ) < range + 200;
 				if ( ! tile.group.visible ) continue;
 				tile.cull.update( local, range );
 				if ( driver ) tend( tile, { ...from, dt, clock, driver, reachFar } );
@@ -405,14 +407,14 @@ export function createOutskirts( { data, scene, look = null, shared = {}, shadow
 			// (Not flown over at speed: they'd be behind before they're out.)
 			const out = small ? FURNISH.small : FURNISH.large;
 			for ( const tile of ready ) if ( away( tile, east, north ) > out + UNFURNISH ) unfurnish( tile );
-			if ( ! dressing && ! ( flying && Math.abs( speed ) > 70 ) && dress?.()?.models ) {
+			if ( ! high && ! dressing && ! ( flying && Math.abs( speed ) > 70 ) && dress?.()?.models ) {
 
 				const next = ready.filter( tile => tile.planted && ! tile.dressing && away( tile, east, north ) < out ).sort( ( a, b ) => away( a, east, north ) - away( b, east, north ) )[ 0 ];
 				if ( next ) furnish( next );
 
 			}
 
-			if ( making >= BESIDE ) return;
+			if ( ! asking || making >= BESIDE ) return;
 			const [ i0, j0 ] = indexOf( east, north ), span = Math.ceil( reach / S ) + 1;
 			let best = null, bestD = Infinity, next = null;
 			for ( let i = i0 - span; i <= i0 + span; i ++ ) for ( let j = j0 - span; j <= j0 + span; j ++ ) {

@@ -8,6 +8,10 @@
 // the middle it's on ), `d` m along: how far from the middle it runs and how high over the road, or null for one that isn't drawn;
 // `foot`: how far past its ends its anchorages reach; `walks`: from and to how far out the map has its walks, where they've no name; `under`: how far below its road its lower floor's underside is; `piers`: its other towers, from the first; `start`: a drive that begins on it does so far past
 // its last tower, in that lane. `wide( way )`: how wide; `lost( way, d, s )`: whether one off its ends isn't drawn either;
+// `profile`: its road's height every `step` m, for one that isn't an even curve; `lies`: how much of its start lies on the ground; `settles`: how soon its ways are where it
+// has them (60 m); `sections( along )`: its lanes, as street-section.js writes them, on a line going its way or back; `begin`: a drive that
+// begins on it starts so far along instead, in that lane, going on over it;
+// `approach`: the streets on from it with the same lanes, if they go both ways.
 // `dug( way, d )`: whether one off them goes in a tunnel there (which begins or ends at one of its `cuts`), its `floor( d, ground )` so high.
 const ease = t => { t = Math.min( 1, Math.max( 0, t ) ); return t * t * ( 3 - 2 * t ); };
 const sign = v => v < 0 ? - 1 : 1;
@@ -21,7 +25,17 @@ export const climbing = ease;
 // The Triborough's walks: how far from the middle, out round its towers' legs.
 export const roundLeg = ( d, b ) => 16.55 + 1.9 * ease( ( 15 - Math.min( Math.abs( d - b.t0 ), Math.abs( d - b.t1 ) ) ) / 9 );
 
+// The Lions Gate's walks: outside its cables, and round its towers' legs.
+export const LIONS_WALK = { out: 7.7, round: 1.55, wide: 2.4 };
+export const roundLions = ( d, b ) => LIONS_WALK.out + LIONS_WALK.round * ease( ( 13 - Math.min( Math.abs( d - b.t0 ), Math.abs( d - b.t1 ) ) ) / 9 );
+
 export const OWN_BRIDGES = [
+	// (lions-gate.js) From the bluff in Stanley Park to the end of its viaduct on the North Shore, its road's height every 40 m by the city's lidar: up to
+	// 67 m over the water and all the way down again. Three lanes, the middle one either way; a walk outside each cable.
+	{ own: 'lions-gate', called: 'Lions Gate Bridge', test: /^([ns]b )?(lions gate bridge|stanley park causeway bike route)/i, approach: /^(lions gate bridge|stanley park causeway)$/i, at: [ [ 49.313249, - 123.140577 ], [ 49.316898, - 123.137222 ] ], top: 111, side: [ 187, 894 ], high: 67.2, ends: [ 51.4, 19.2 ], half: 9.1, foot: [ 0, 0 ], start: [ 300, 3.6 ], begin: [ - 46, - 3.6 ], walks: [ 5, 10 ], lies: 32, settles: 24, sections: along => along ? 'L36- S36 L36' : 'L36- S36- L36',
+		profile: { step: 40, high: [ 51.41, 51.86, 53.64, 55.38, 57.19, 58.98, 60.68, 62.32, 63.86, 65.3, 66.51, 67.12, 67.12, 66.52, 65.25, 63.79, 62.28, 60.68, 59.02, 57.21, 55.41, 53.62, 51.81, 49.96, 48.05, 46.06, 44.15, 42.21, 40.26, 38.36, 36.4, 34.45, 32.51, 30.61, 28.65, 26.71, 24.76, 22.85, 20.91, 18.95 ] },
+		lanes: ( { path, side }, d, b ) => path ? [ sign( side ) * roundLions( d, b ), 0.15 ] : [ 0, 0 ],
+		wide: ( { path } ) => path ? LIONS_WALK.wide : 10.8 },
 	{ own: 'golden-gate', test: /golden gate/i, at: [ [ 37.814013, - 122.477892 ], [ 37.825503, - 122.479235 ] ], top: 227, side: 343, high: 72, ends: [ 67, 50 ], lead: 100, half: 13.7 },
 	// Two roads with the promenade up between them, which goes round the towers' middle piers. (The bicycle path: on the map it's
 	// where the inner lane was until 2021. It's part of the road here.)
@@ -102,15 +116,24 @@ export function walksOn( b, line ) {
 
 }
 
+/** The lanes of one that says what they are, on a line along it. */
+export const sectionOn = ( b, line ) => { const [ x0, y0 ] = line[ 0 ], [ x1, y1 ] = line[ line.length - 1 ]; return b.sections( ( x1 - x0 ) * b.ux + ( y1 - y0 ) * b.uy > 0 ); };
+
 /** One of them laid on a map: `project( lat, lon )` its metres east and north. */
 export function layBridge( entry, project ) {
 
 	const { at, side, lead = 0, high, ends } = entry, [ before, after ] = Array.isArray( side ) ? side : [ side, side ];
 	const [ [ px, py ], [ qx, qy ] ] = at.map( spot => project( ...spot ) ), apart = Math.hypot( qx - px, qy - py ), ux = ( qx - px ) / apart, uy = ( qy - py ) / apart;
+	const curve = entry.profile && ( d => {
+
+		const { step, high: h } = entry.profile, i = Math.min( Math.max( d / step, 0 ), h.length - 1.001 ), k = Math.floor( i ), t = i - k, p = n => h[ Math.min( h.length - 1, Math.max( 0, n ) ) ];
+		return p( k ) + 0.5 * t * ( p( k + 1 ) - p( k - 1 ) + t * ( 2 * p( k - 1 ) - 5 * p( k ) + 4 * p( k + 1 ) - p( k + 2 ) + t * ( 3 * ( p( k ) - p( k + 1 ) ) + p( k + 2 ) - p( k - 1 ) ) ) );
+
+	} );
 	const t0 = before + lead, t1 = t0 + apart, long = t1 + after, ax = px - ux * t0, ay = py - uy * t0, mid = ( t0 + t1 ) / 2;
 	return { ...entry, t0, t1, long, lead, ax, ay, ux, uy, piers: [ t0, ...( entry.piers ?? [] ).map( d => t0 + d ), t1 ],
 		// How high its road is, `d` m along it.
-		road: d => d <= lead ? ends[ 0 ] : d >= long ? ends[ 1 ] : d < mid ? high - ( high - ends[ 0 ] ) * ( ( mid - d ) / ( mid - lead ) ) ** 2 : high - ( high - ends[ 1 ] ) * ( ( d - mid ) / ( long - mid ) ) ** 2,
+		road: curve ? d => curve( Math.min( long, d ) ) : d => d <= lead ? ends[ 0 ] : d >= long ? ends[ 1 ] : d < mid ? high - ( high - ends[ 0 ] ) * ( ( mid - d ) / ( mid - lead ) ) ** 2 : high - ( high - ends[ 1 ] ) * ( ( d - mid ) / ( long - mid ) ) ** 2,
 		// How far along it a spot is and how far to its left, and the other way.
 		spot: ( x, y ) => [ ( x - ax ) * ux + ( y - ay ) * uy, - ( x - ax ) * uy + ( y - ay ) * ux ],
 		place: ( d, s ) => [ ax + ux * d - uy * s, ay + uy * d + ux * s ],
@@ -182,13 +205,16 @@ export function layWay( b, line, way ) {
 			if ( ! to ) return null;
 			across = Math.max( across, Math.abs( to[ 0 ] ) );
 			// (Over its first and last metres, from where the map has it.)
-			const t = ease( Math.min( d, b.long - d ) / 60 );
+			const t = ease( Math.min( d, b.long - d ) / ( b.settles ?? 60 ) );
 			return b.place( d, s + ( to[ 0 ] - s ) * t );
 
 		} );
 		if ( laid.includes( null ) ) return [];
-		return [ { line: laid, on: { bridge: b.own, path: way.path, wide: b.wide( { ...way, side }, across ), rise: ( x, y ) => { const [ d ] = b.spot( x, y ); return b.road( d ) + b.lanes( { ...way, side }, Math.min( b.long, Math.max( 0, d ) ), b )[ 1 ]; } } } ];
+		return [ { line: laid, on: { bridge: b.own, path: way.path, ...! way.path && b.sections && { section: q => sectionOn( b, q ) }, wide: b.wide( { ...way, side }, across ), rise: ( x, y ) => { const [ d ] = b.spot( x, y ); return b.road( d ) + b.lanes( { ...way, side }, Math.min( b.long, Math.max( 0, d ) ), b )[ 1 ]; } } } ];
 
 	} );
 
 }
+
+/** The ground kept clear at the way onto a bridge that lions guard, as inYard() has one: no tree before them, and none of the map's own marks for them ( the two are on it as works of art ). */
+export const lionYards = bridges => ( bridges ?? [] ).filter( b => b.own === 'lions-gate' ).map( ( { line: [ x0, y0, x1, y1 ] } ) => ( { at: [ x0, y0 ], heading: Math.atan2( x1 - x0, y1 - y0 ) * 180 / Math.PI, yard: [ - 30, - 15.5, 20, 15.5 ] } ) );

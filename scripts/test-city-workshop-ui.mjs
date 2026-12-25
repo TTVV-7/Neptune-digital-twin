@@ -1,5 +1,5 @@
 // npm run test:city-workshop-ui: the Workshop in City Drive (src/drive-app/city/workshop.js), in a real
-// browser against World Drive's dev server: a plain car breaks part of the way into a building, what's
+// browser against World Drive's dev server: a plain car breaks into a building (on the ground and higher up), what's
 // smashed is counted and shown, the sheet builds each fitting and puts it on the car, a blade goes through
 // a grown tree that stops a plain car, a ram goes into a building and out again, a ramp is solid, and it's
 // all there after a reload; and the sheet fits a phone.
@@ -101,12 +101,23 @@ test( 'a plain car breaks part of the way into a building, and what it breaks is
 	await desk.waitForFunction( () => window.cityDrive.workshop.store.have.stone >= 4, null, { timeout: 60000 } );
 	await told;
 	await desk.keyboard.up( 'KeyW' );
-	// Its front's in, and that's as far as it goes.
+	// All of it's in, the room round it, and that's as far as it goes.
 	await desk.waitForFunction( () => Math.abs( window.cityDrive.driver.speed ) < 0.3, null, { timeout: 60000 } );
-	const { front, rear, holes, held } = await desk.evaluate( () => { const { driver, workshop } = window.cityDrive; return { front: driver.front, rear: driver.rear, holes: workshop.holes, held: workshop.held().length }; } );
+	const { rear, long, holes, held, room } = await desk.evaluate( () => { const { driver, workshop, insides } = window.cityDrive; return { rear: driver.rear, long: driver.front + driver.rear, holes: workshop.holes, held: workshop.held().length, room: insides.state.inside?.things.length }; } );
 	assert.deepEqual( [ holes, held ], [ 1, 1 ], 'a hole, and rubble it stopped at' );
 	const middle = await along( desk, run );
-	assert.ok( middle + front > run[ 3 ] + 0.3 && middle - rear < run[ 3 ], `part of the way in: ${ middle }, the wall at ${ run[ 3 ] }` );
+	assert.ok( middle - rear > run[ 3 ] - 0.5 && middle - rear < run[ 3 ] + long, `in, and part of the way: ${ middle }, the wall at ${ run[ 3 ] }` );
+	assert.ok( room > 3, `things in the room it's in: ${ room }` );
+
+} );
+
+test( 'flown at an upper floor, a plain car is in on that floor', async () => {
+
+	const [ east, north, heading, wall ] = run, near = wall - 9, turn = heading * Math.PI / 180;
+	await put( desk, [ east + Math.sin( turn ) * near, north + Math.cos( turn ) * near, heading ], 0 );
+	await desk.evaluate( () => { const { driver } = window.cityDrive; driver.y += 5; driver.vy = 3; driver.speed = 17; } );
+	await desk.waitForFunction( () => window.cityDrive.insides.state.inside?.storey > 0 && Math.abs( window.cityDrive.driver.speed ) < 0.3, null, { timeout: 60000 } );
+	assert.ok( await desk.evaluate( () => window.cityDrive.insides.state.inside.things.length ) > 3, 'things on that floor' );
 
 } );
 

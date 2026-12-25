@@ -4,8 +4,9 @@
 //
 // A section: [ { kind, x0, x1 (m right of the middle), way (1 along the line, -1 back) } ... ]. Kinds: 'park', 'lane', 'bus', 'bike', 'gap' (a painted
 // buffer).
+// (`swing`: a lane whose way's changed with the traffic, over a bridge. It's read back as a 'lane' with `swing`.)
 // (`track`: a bike lane ridden both ways. It's read back as a 'bike' with `both`.)
-const LETTERS = { park: 'P', lane: 'L', bus: 'B', bike: 'K', gap: 'G', track: 'T' }, KINDS = { ...Object.fromEntries( Object.entries( LETTERS ).map( ( [ kind, letter ] ) => [ letter, kind ] ) ), T: 'bike' };
+const LETTERS = { park: 'P', lane: 'L', bus: 'B', bike: 'K', gap: 'G', track: 'T', swing: 'S' }, KINDS = { ...Object.fromEntries( Object.entries( LETTERS ).map( ( [ kind, letter ] ) => [ letter, kind ] ) ), T: 'bike', S: 'lane' };
 const PARK = 2.3, BIKE = 1.6, TRACK = 2.6, GAP = 0.9, BUS = 3.2, LEAST = 2.7;
 // A bus lane that's the one nearest the middle of the street (else it's at the kerb, or outside the cars parked there).
 const MIDDLE = 3;
@@ -97,7 +98,7 @@ export function sectionOf( lanes ) {
 	let section = read.get( text );
 	if ( ! section ) {
 
-		section = [ ...text.matchAll( /([A-Z])(\d+)(-?)/g ) ].map( ( [ , letter, wide, back ] ) => ( { kind: KINDS[ letter ], wide: wide / 10, way: back ? - 1 : 1, ...letter === 'T' && { both: true } } ) );
+		section = [ ...text.matchAll( /([A-Z])(\d+)(-?)/g ) ].map( ( [ , letter, wide, back ] ) => ( { kind: KINDS[ letter ], wide: wide / 10, way: back ? - 1 : 1, ...letter === 'T' && { both: true }, ...letter === 'S' && { swing: true } } ) );
 		let x = - section.reduce( ( sum, strip ) => sum + strip.wide, 0 ) / 2;
 		for ( const strip of section ) { strip.x0 = x; strip.x1 = x += strip.wide; }
 		read.set( text, section );
@@ -134,6 +135,8 @@ export function linesOf( section, between = 'yellow' ) {
 	for ( let i = 1; i < section.length; i ++ ) {
 
 		const a = section[ i - 1 ], b = section[ i ], x = b.x0;
+		// (Either side of a lane that changes its way: two dashed lines.)
+		if ( a.swing || b.swing ) { add( between, x + 0.13, 3 ); add( between, x - 0.13, 3 ); continue; }
 		if ( a.way !== b.way && a.kind !== 'park' && b.kind !== 'park' ) { add( between, x + 0.13 ); add( between, x - 0.13 ); continue; }
 		// (Where parked cars start: only on the streets with lanes to tell them from.)
 		if ( a.kind === 'park' || b.kind === 'park' ) { if ( marked ) add( 'white', x ); continue; }

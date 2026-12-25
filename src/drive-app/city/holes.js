@@ -35,9 +35,9 @@ export const isBuilding = name => PARTS.has( name );
 // A hole with its middle at `at` (the scene's), `long` each way along ( ux, uz ), `half` each side of
 // it, up to `top` and (over the ground floor) down to `low`. neat: straight edged, as a doorway is.
 // The oldest is made good once there are more than KEPT.
-export function openHole( { at, ux, uz, long, half, top, low = - 1e5, neat = false } ) {
+export function openHole( { at, ux, uz, long, half, top, low = - 1e5, neat = false, place = null } ) {
 
-	const hole = { x: at.x, z: at.z, ux, uz, long, half, top, low, neat };
+	const hole = { x: at.x, z: at.z, ux, uz, long, half, top, low, neat, place };
 	holes.push( hole );
 	if ( holes.length > KEPT ) holes.shift();
 	looked = null;
@@ -62,6 +62,8 @@ export function clearHoles() {
 
 }
 
+/** What's behind the holes near a spot of the scene (insides.js's places), the nearest first. */
+export const placesBehind = ( x, y, z, reach ) => holes.map( hole => [ hole.place && Math.hypot( hole.x - x, hole.top - 2 - y, hole.z - z ), hole.place ] ).filter( ( [ off, place ] ) => place && off < reach ).sort( ( a, b ) => a[ 0 ] - b[ 0 ] ).map( ( [ , place ] ) => place );
 export const holeCount = () => holes.length;
 
 // The holes the shaders look at: the MAX nearest the camera.
