@@ -453,12 +453,24 @@ describe( 'World Drive Worker', () => {
 
 	after( () => server?.stop() );
 
-	test( 'the place search key: the Maps key, to this site\'s own pages only', async () => {
+	test( 'the place search key: the Maps key, to a visit that passed the robot check, from this site\'s own pages only', async () => {
 
-		const res = await call( server, '/api/places-key' );
-		assert.equal( res.status, 200 );
-		assert.ok( res.json.key );
-		assert.equal( ( await call( server, '/api/places-key', { headers: { 'Sec-Fetch-Site': 'cross-site' } } ) ).status, 403 );
+		const ask = ( visit, headers = {} ) => call( server, '/api/places-key', { method: 'POST', headers: { Origin: server.base, 'Content-Type': 'application/json', ...headers }, body: JSON.stringify( { visit } ) } );
+		assert.equal( ( await call( server, '/api/places-key' ) ).status, 405, 'not to a bare GET' );
+		for ( const bad of [ undefined, '', 'v1.made.1.up' ] ) {
+
+			const res = await ask( bad );
+			assert.equal( res.status, 403, String( bad ) );
+			assert.ok( ! res.text.includes( MAPS_KEY ) );
+
+		}
+
+		const passed = await call( server, '/api/visit', { method: 'POST', headers: { Origin: server.base, 'Content-Type': 'application/json' }, body: JSON.stringify( { token: TOKEN, globe: true } ) } );
+		assert.equal( passed.status, 200, passed.text );
+		const res = await ask( passed.json.visit );
+		assert.equal( res.status, 200, res.text );
+		assert.equal( res.json.key, MAPS_KEY );
+		assert.equal( ( await ask( passed.json.visit, { 'Sec-Fetch-Site': 'cross-site' } ) ).status, 403 );
 
 	} );
 
@@ -5918,7 +5930,8 @@ describe( 'The key', () => {
 		assert.ok( withKey.length >= 5 );
 		for ( const answer of withKey ) {
 
-			assert.equal( answer.path, '/api/visit' );
+			// (And to such a visit again, asking for the place search's.)
+			assert.ok( [ '/api/visit', '/api/places-key' ].includes( answer.path ), answer.path );
 			assert.equal( answer.status, 200 );
 
 		}

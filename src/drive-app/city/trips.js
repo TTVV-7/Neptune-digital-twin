@@ -43,7 +43,7 @@ const BEAM_FAR = 5000;
  * @param onStart () => void: a trip's begun
  * @param stats the play stats
  */
-export function createTrips( { scene, camera, driver, hud, game, city, outskirts, streets, whereIs, spotOf, afloat, goTo, buildAt, map, openMap, onStart = () => {}, stats } ) {
+export function createTrips( { scene, camera, driver, hud, game, city, outskirts, streets, whereIs, spotOf, afloat, goTo, buildAt, map, openMap, onStart = () => {}, stats, visit = () => null } ) {
 
 	const $ = id => document.getElementById( id );
 	const panel = $( 'trip' ), line = $( 'trip-way' ), sum = panel.querySelector( '.sum' ), found = panel.querySelector( '.found' ), begin = panel.querySelector( '.begin' ), jump = panel.querySelector( '.jump' );
@@ -164,7 +164,7 @@ export function createTrips( { scene, camera, driver, hud, game, city, outskirts
 		const near = hereNow();
 		note( 'Looking…' );
 		// (Named by what was typed: nothing of Google's is copied out but where it is.)
-		const google = await findOnGoogle( { holder: found, text, near, current: () => mine === looked, pick: ( lat, lon ) => set( which, { lat, lon, name: text.slice( 0, 60 ) } ) } );
+		const google = await findOnGoogle( { holder: found, text, near, visit: visit(), current: () => mine === looked, pick: ( lat, lon ) => set( which, { lat, lon, name: text.slice( 0, 60 ) } ) } );
 		if ( google || mine !== looked ) return;
 		note( 'Looking…' );
 		const res = await fetch( `/api/search?${ new URLSearchParams( { q: text, open: '1', near: `${ near.lat.toFixed( 1 ) },${ near.lon.toFixed( 1 ) }` } ) }`, { headers: { Accept: 'application/json' } } ).catch( () => null );
