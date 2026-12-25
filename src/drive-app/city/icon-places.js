@@ -632,7 +632,8 @@ export const ICON_PLACES = [
 	{ id: 'ogopogo', lat: 49.886518, lon: - 119.499003, far: 250, reach: 6, heading: 90, size: [ 10, 5 ], clear: [ 0, 0, 0.1, 0.1 ], summit: true, flat: [ - 6, - 2.5, 6, 2.5 ], bare: [ - 10, - 14, 10, 14 ], stand: [ 0, 40, 0, 0 ] },
 	{ id: 'kelowna-sails', lat: 49.886319, lon: - 119.499365, far: 400, reach: 7, heading: 90, size: [ 10, 10 ], clear: [ 0, 0, 0.1, 0.1 ], bare: [ - 6, - 6, 6, 14 ], stand: [ 0, 40, 0, 0 ] },
 	{ id: 'houston-fly-rod', lat: 54.400027, lon: - 126.649707, far: 500, reach: 10, heading: 90, size: [ 18, 4 ], clear: [ 0, 0, 0.1, 0.1 ], bare: [ - 10, - 4, 12, 16 ], stand: [ 0, 40, 0, 0 ] },
-	{ id: 'shwedagon', lat: 16.79834, lon: 96.14962, far: 2500, reach: 60, heading: 90, size: [ 122, 122 ], clear: [ - 64, - 64, 64, 64 ], bare: [ - 64, - 64, 64, 64 ], flat: [ - 64, - 64, 64, 64 ], stand: [ 0, 250, 0, 0 ], open: 20 },
+	// (Seen from the open corner of its platform where pilgrims gather; the halls round it are low.)
+	{ id: 'shwedagon', lat: 16.79834, lon: 96.14965, far: 2500, reach: 64, heading: 90, size: [ 128, 128 ], clear: [ - 78, - 86, 64, 64 ], yard: [ - 105, - 112, 74, 82 ], flat: true, low: [ 180, 7 ], summit: true, stand: [ - 62, - 95, 0, 0 ], open: 24 },
 	// (The height map wears its cliff down to a slope: the ground is let down in front of it, and the model brings its own rock.)
 	{ id: 'tigers-nest', lat: 27.49195, lon: 89.36341, far: 3000, reach: 70, heading: 195, size: [ 110, 100 ], clear: [ - 78, - 60, 34, 40 ], bare: [ - 82, - 64, 40, 34 ], flat: [ - 34, - 24, 24, 34, - 27 ], summit: true, stand: [ - 4, 126, 0, 0 ], open: 24 },
 	{ id: 'borobudur', lat: - 7.607977, lon: 110.20385, far: 1500, reach: 40, heading: 90, size: [ 120, 120 ], clear: [ - 66, - 66, 66, 66 ], bare: [ - 90, - 90, 90, 90 ], flat: true, stand: [ - 100, 6, 0, 0 ] },
