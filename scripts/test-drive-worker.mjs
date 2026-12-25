@@ -87,7 +87,7 @@ import { purchaseFor, purchaseSettings } from '../worker/drive/supporter.js';
 import { VISIT_HOURS, makeVisit } from '../worker/drive/visits.js';
 import { CITY_CARDS } from '../src/drive-app/city-cards.js';
 import { GAMES } from '../src/drive-app/play-links.js';
-import { CRASHED_AT, CRASHES, CITY_LEFT, CITY_PROBLEMS, CITY_WHY, DEVICES, FUNNEL, LEFT, LEFT_DROVE, MAX_COUNTS, METRICS, PROBLEMS, SEARCHES, START_ARMS, cameFrom, checkCounts, deviceOf, dropinBucket, droveSteps, loadBucket, referrerOf, sourceOf } from '../src/drive-app/stats-protocol.js';
+import { CRASHED_AT, CRASHES, CITY_LEFT, CITY_PROBLEMS, CITY_WHY, DEVICES, FUNNEL, LEFT, LEFT_DROVE, MAX_COUNTS, METRICS, PROBLEMS, SEARCHES, START_ARMS, cameFrom, checkCounts, deviceOf, dropinBucket, droveSteps, loadBucket, referrerOf, seenBucket, sourceOf } from '../src/drive-app/stats-protocol.js';
 import { LOOK_PARTS, checkLook } from '../src/drive-app/live-protocol.js';
 import { SPOTS } from '../src/drive-app/places.js';
 import { CELL, PLACES_PER_POST, cellMiddle, cellOf, checkCell, checkPlaces, metresOn } from '../src/drive-app/dropin-cells.js';
@@ -6023,6 +6023,13 @@ describe( 'Play stats\' counts', () => {
 		assert.equal( deviceOf( { coarse: true, width: 820, height: 1180 } ), 'tablet' );
 		assert.equal( deviceOf( { coarse: true, width: 1366, height: 1024 } ), 'tablet' );
 		for ( const device of [ 'computer', 'phone', 'tablet' ] ) assert.equal( METRICS.device.key( device ), device );
+		for ( const [ last, bucket ] of [ [ null, 'new' ], [ '2026-12-24', 'same_day' ], [ '2026-12-23', 'next_day' ], [ '2026-12-17', 'within_week' ], [ '2026-12-16', 'longer' ] ] ) {
+
+			assert.equal( seenBucket( last, '2026-12-24' ), bucket );
+			assert.equal( METRICS.seen.key( bucket ), bucket );
+
+		}
+
 
 	} );
 
