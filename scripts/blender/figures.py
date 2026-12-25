@@ -1,5 +1,5 @@
 """Vancouver's waterfront sculptures, sculpted: Digital Orca (Douglas Coupland) and A-maze-ing Laughter (Yue Minjun).
-  python figures.py OUT digital-orca|laughing-men|girl-in-a-wetsuit [preview]
+  python figures.py OUT digital-orca|laughing-men|girl-in-a-wetsuit|english-bay-inukshuk|olympic-cauldron [preview]
 Metres, feet on the ground. Drawn from numbers; photos looked at only."""
 import math
 import os
@@ -433,7 +433,107 @@ def wetsuit_girl():
     return together("girl-in-a-wetsuit", out, 0.5, 0.4)
 
 
-BUILD = {"digital-orca": digital_orca, "laughing-men": laughing_men, "girl-in-a-wetsuit": wetsuit_girl}
+# ---- The Inukshuk at English Bay (Alvin Kanak): 6 m of balanced grey granite.
+STONES = [  # middle, half size, turned about the way it faces, seed
+    ((-1.12, 1.02, 0.00), (0.62, 0.82, 0.60), 0.03, 1), ((1.10, 0.98, 0.02), (0.66, 0.78, 0.62), -0.04, 2),
+    ((-1.02, 2.20, 0.03), (0.56, 0.42, 0.56), -0.05, 3), ((1.02, 2.14, -0.03), (0.52, 0.44, 0.58), 0.06, 4),
+    ((0.02, 2.92, 0.00), (1.72, 0.34, 0.66), -0.015, 5), ((0.04, 3.70, 0.02), (0.90, 0.47, 0.58), 0.02, 6),
+    ((-0.06, 4.46, 0.00), (2.42, 0.32, 0.54), 0.02, 7), ((0.02, 5.03, 0.02), (0.62, 0.28, 0.48), -0.03, 8),
+    ((0.00, 5.74, 0.00), (0.50, 0.46, 0.44), 0.05, 9)]
+
+
+def inukshuk():
+    N = 512
+    rnd = np.random.default_rng(86)
+    c = np.ones((N, N, 3)) * rgb(0x9b9891)
+    grain = noise((N, N), 1.3, 1.3, rnd)
+    c *= (1 + 0.09 * noise((N, N), 70, 70, rnd) + 0.08 * noise((N, N), 14, 14, rnd) + 0.15 * grain)[..., None]
+    c += (rgb(0x3f3e3c) - c) * (0.55 * np.clip(noise((N, N), 1.6, 1.6, rnd) - 0.5, 0, 1) * 2)[..., None]
+    c += (rgb(0xc9ab8c) - c) * (0.35 * np.clip(noise((N, N), 45, 45, rnd) - 0.2, 0, 1))[..., None]
+    c += (rgb(0x565b4c) - c) * (0.5 * np.clip(noise((N, N), 9, 9, rnd) * 0.6 + noise((N, N), 40, 40, rnd) - 0.45, 0, 1))[..., None]
+    skin = picture("inuk_boulder", c, 0.95)
+    out = []
+    for at, half, turn, seed in STONES:
+        h, r = V(half, float), 0.17
+        p = np.random.default_rng(seed).uniform(0, 6, 9)
+
+        def field(P, h=h, p=p):
+            x, y, z = P[..., 0], P[..., 1], P[..., 2]
+            g = P * (1 + 0.10 * np.stack([np.sin(y * 2 / h[1] * 0.6 + p[0]), np.sin(x / h[0] * 1.3 + p[1]) * 0.8, np.sin(x / h[0] * 1.6 + p[2])], -1))
+            q = np.abs(g) - (h - r)
+            d = np.linalg.norm(np.clip(q, 0, None), axis=-1) + np.minimum(q.max(-1), 0) - r
+            for i in range(3):                                   # a corner or two knocked flat
+                n = V((math.cos(p[3 + i] * 2), math.sin(p[4 + i]), math.sin(p[5 + i] * 3)))
+                n = n / np.linalg.norm(n)
+                d = -melt(-d, -(P @ n - 0.84 * np.abs(n) @ h), 0.05)
+            return d + 0.018 * np.sin(x * 6 + p[6] + 2 * np.sin(y * 5)) * np.sin(z * 7 + p[7]) + 0.010 * np.sin(x * 17 + y * 13) * np.sin(z * 15 + y * 9 + p[8])
+        pts, f = cutdown(*net(field, -h - 0.25, h + 0.25, 0.055), 900)
+        pts = V(pts)
+        a = np.abs(pts) / h
+        uv = np.where((a[:, 0] > np.maximum(a[:, 1], a[:, 2]))[:, None], pts[:, [2, 1]], pts[:, [0, 1]]) + pts[:, [2, 2]] * 0.35
+        uv = (uv / 6.5 + 0.5 + 0.08 * math.sin(seed * 4)).clip(0.01, 0.99)
+        k, q = math.cos(turn), math.sin(turn)
+        pts = np.stack([pts[:, 0] * k - pts[:, 1] * q, pts[:, 0] * q + pts[:, 1] * k, pts[:, 2]], -1) + V(at)
+        out.append(solid("stone", pts, f, skin, lambda _, uv=uv: uv, 38))
+    pts, f = cutdown(*net(lambda P: egg(P, (0, -0.55, 0), (3.6, 0.85, 2.6)) + 0.05 * np.sin(P[..., 0] * 3 + 1) * np.sin(P[..., 2] * 3.4), (-3.9, -0.5, -2.9), (3.9, 0.5, 2.9), 0.16), 900)
+    out.append(solid("base", V(pts), f, skin, lambda q: (q[:, [0, 2]] / 8 + 0.5).clip(0.01, 0.99), 50))
+    return together("english-bay-inukshuk", out, 1.2, 0.35)
+
+
+# ---- The Olympic Cauldron: four great shafts of ice leaning past one another round the bowl in their midst.
+def cauldron():
+    from lib import mat
+    from mason import TAU, Kit
+    W = 256
+    rnd = np.random.default_rng(2010)
+    u = np.tile((np.arange(W) + 0.5) / W, (W, 1))
+    v = 1 - u.T
+    c = np.ones((W, W, 3)) * rgb(0xc3dde8)
+    c += (rgb(0xf4fafc) - c) * np.clip(0.45 + 0.7 * noise((W, W), 60, 25, rnd) + 0.25 * noise((W, W), 9, 5, rnd), 0, 1)[..., None]
+    c += (rgb(0x86b4c9) - c) * (0.5 * np.clip(noise((W, W), 40, 18, rnd) - 0.1, 0, 1))[..., None]
+    seam = np.maximum(np.exp(-((((v * 7) % 1) - 0.5) / 0.022) ** 2), np.maximum(u < 0.045, u > 0.955))
+    c += (rgb(0x9aa5ab) - c) * (0.8 * seam)[..., None]
+    ice = picture("ice_shaft", c, 0.18)
+    pts, faces, at = [], [], []
+    for i in range(4):
+        a = TAU * i / 4 + TAU / 8
+        out, side, up = V((math.cos(a), 0, math.sin(a))), V((-math.sin(a), 0, math.cos(a))), V((0, 1, 0))
+        foot, top = out * 5.6 + side * 1.05, -out * 2.6 + side * 1.05 + up * (10.0 + 0.35 * (i % 2))
+        d = (top - foot) / np.linalg.norm(top - foot)
+        e = np.cross(side, d)
+        for (p0, r0), (p1, r1) in (((foot, 0.52), (foot + (top - foot) * 0.72, 0.78)), ((foot + (top - foot) * 0.72, 0.78), (top, 0.60))):
+            ring = [(side * x + e * y) for x, y in ((-1, -0.7), (0.55, -1), (1, 0.1), (0.4, 0.95), (-0.8, 0.8))]
+            for j in range(5):
+                A, B = ring[j], ring[(j + 1) % 5]
+                n = len(pts)
+                lo, hi = (0.0, 0.72) if r0 < r1 else (0.72, 1.0)
+                pts += [p0 + A * r0, p0 + B * r0, p1 + B * r1, p1 + A * r1]
+                at += [(0.02, lo), (0.98, lo), (0.98, hi), (0.02, hi)]
+                faces.append((n, n + 1, n + 2, n + 3))
+        n = len(pts)                                             # its slanted end
+        pts += [top + r * 0.60 + d * (0.5 if j in (1, 2) else 0) for j, r in enumerate(ring)]
+        at += [(0.2, 0.4), (0.8, 0.4), (0.8, 0.6), (0.5, 0.65), (0.2, 0.6)]
+        faces.append(tuple(range(n, n + 5)))
+        for j in range(5):
+            m = len(pts)
+            pts += [top + ring[j] * 0.60, top + ring[(j + 1) % 5] * 0.60, pts[n + (j + 1) % 5], pts[n + j]]
+            at += [(0.3, 0.5), (0.7, 0.5), (0.7, 0.55), (0.3, 0.55)]
+            faces.append((m, m + 1, m + 2, m + 3))
+    k = Kit()
+    steel, dark = mat("oc_steel", 0xb9c0c4, 0.4), mat("oc_dark", 0x33383b, 0.6)
+    pool, edge = mat("oc_pool", 0x4d7586, 0.12), mat("oc_edge", 0x8d8f8f, 0.9)
+    k.turned(edge, [(8.0, -0.3), (8.0, 0.35), (7.5, 0.35), (7.5, 0.12)], 36)
+    k.turned(pool, [(7.5, 0.16), (0.02, 0.16)], 36)
+    k.turned(steel, [(0.55, 0.1), (0.42, 5.2), (0.5, 6.9), (1.0, 7.5), (1.75, 8.3), (1.85, 8.75), (1.7, 8.75), (1.3, 8.3)], 20)
+    k.turned(dark, [(1.35, 8.35), (0.02, 8.3)], 20)
+    for i in range(4):
+        a = TAU * i / 4 + TAU / 8
+        k.turned(edge, [(1.0, 0), (0.95, 0.45), (0.02, 0.5)], 12, at=(math.cos(a) * 5.7 - math.sin(a) * 1.05, 0, math.sin(a) * 5.7 + math.cos(a) * 1.05))
+    os.environ["AO"] = "0"
+    return together("olympic-cauldron", [solid("ice", pts, faces, ice, lambda _: V(at), 20), k.node("bowl")], 2.5, 0.5)
+
+
+BUILD = {"english-bay-inukshuk": inukshuk, "olympic-cauldron": cauldron, "digital-orca": digital_orca, "laughing-men": laughing_men, "girl-in-a-wetsuit": wetsuit_girl}
 
 if __name__ == "__main__":
     folder, which = sys.argv[1:3]
@@ -443,6 +543,9 @@ if __name__ == "__main__":
         if which == "digital-orca":
             digital_orca()
             look("/tmp/sf/prev/orca", (0, 3.8, 0), 9, [(-90, 5), (-35, 5), (0, 5), (60, 5), (140, 5)], 420)
+        elif which in ("english-bay-inukshuk", "olympic-cauldron"):
+            BUILD[which]()
+            look("/tmp/sf/prev/" + which, (0, 3 if "inuk" in which else 5, 0), 7 if "inuk" in which else 14, [(20, 4), (115, 6)], 640)
         elif which == "girl-in-a-wetsuit":
             wetsuit_girl()
             look("/tmp/sf/prev/girl", (0.1, 2.05, 0.15), 1.5, [(0, 8), (50, 8), (180, 8), (-60, 8)], 560)
