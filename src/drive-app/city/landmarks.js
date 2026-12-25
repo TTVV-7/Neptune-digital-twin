@@ -23,6 +23,7 @@ import { AMERICAN_ICONS } from './icon-places-america.js';
 import { NORTHERN_ICONS } from './icon-places-north.js';
 import { Solid } from './district.js';
 import { goldenGate } from './golden-gate.js';
+import { lionsGate } from './lions-gate.js';
 import { buildIcon } from './icons.js';
 import { stayedBridge } from './stayed-bridges.js';
 import { newYorkBridge } from './new-york-bridges.js';
@@ -44,7 +45,7 @@ import { parkWorks } from './park-bridges.js';
 // (scripts/blender/icons.py), fetched only where they stand.
 const URLS = [ '/cities/kit/landmarks.glb', '/cities/kit/steam-clock.glb' ];
 export const ICONS = [
-	'arc-de-triomphe', 'christ-the-redeemer', 'cn-tower', 'colosseum', 'leaning-tower', 'space-needle', 'statue-of-liberty',
+	'arc-de-triomphe', 'christ-the-redeemer', 'cn-tower', 'colosseum', 'leaning-tower', 'newwest-samson', 'newwest-soldier', 'sfu-quadrangle', 'surrey-hall', 'surrey-library', 'surrey-tower', 'whiterock-pier', 'whiterock-sign', 'whiterock-rock', 'whiterock-station', 'kingman-powerhouse', 'kingman-shield', 'kingman-steam', 'space-needle', 'statue-of-liberty',
 	// Vancouver's (scripts/blender/vancouver.py; five more are in landmarks.glb).
 	'bloedel-conservatory', 'burrard-bridge', 'convention-centre', 'dominion-building', 'marine-building', 'planetarium', 'public-library', 'rogers-arena', 'sun-tower', 'vancouver-city-hall', 'vancouver-house',
 	// Neptune Terminals (scripts/blender/neptune.py).
@@ -237,11 +238,10 @@ export function buildLandmarks( city, models, { at } ) {
 
 }
 
-const GREEN = new MeshStandardMaterial( { color: 0x4f7f62, roughness: 0.55, metalness: 0.3, side: DoubleSide } );
-const CABLE = new MeshStandardMaterial( { color: 0x5d8a6c, roughness: 0.5, metalness: 0.4, side: DoubleSide } );
-
 function suspensionBridge( bridge, models, at ) {
 
+	// (A bridge found on the open map is drawn here, in its own paint; the Lions Gate has a file of its own.)
+	if ( ! bridge.code ) return lionsGate( bridge, models.lions_gate_tower, { at } );
 	const group = new Group();
 	group.name = bridge.id;
 	const [ e0, n0, e1, n1 ] = bridge.line;
@@ -267,10 +267,9 @@ function suspensionBridge( bridge, models, at ) {
 
 	const [ t0, t1 ] = bridge.towers;
 	const top = bridge.tower_top;
-	// (A bridge found on the open map has towers drawn here, in its own paint; the Lions Gate has its model.)
-	const paint = bridge.code ? new MeshStandardMaterial( { color: bridge.colour ?? 0x8f9a9e, roughness: 0.6, metalness: 0.25, side: DoubleSide } ) : null;
-	const wide = bridge.code ? bridge.wide ?? 8.5 : 8.5;
-	if ( bridge.code ) for ( const d of bridge.towers ) {
+	const paint = new MeshStandardMaterial( { color: bridge.colour ?? 0x8f9a9e, roughness: 0.6, metalness: 0.25, side: DoubleSide } );
+	const wide = bridge.wide ?? 8.5;
+	for ( const d of bridge.towers ) {
 
 		// Two legs a little outside the deck, from below the water to the top, tapering, joined by
 		// portal beams above the deck and one under it.
@@ -280,18 +279,6 @@ function suspensionBridge( bridge, models, at ) {
 		group.add( new Mesh( rods( legs, 2.6 ), paint ) );
 		for ( const y of [ deck( d ) - 4, deck( d ) + ( top - deck( d ) ) * 0.45, deck( d ) + ( top - deck( d ) ) * 0.72, top - 4 ] ) beams.push( [ scene( d, - wide - 2, y ), scene( d, wide + 2, y ) ] );
 		group.add( new Mesh( panels( beams.map( ( [ p, q ] ) => [ p.setY( p.y + 2 ), q.setY( q.y + 2 ) ] ), 4 ), paint ) );
-
-	}
-
-	const tower = bridge.code ? null : models.lions_gate_tower;
-	for ( const d of bridge.towers ) {
-
-		if ( ! tower ) break;
-		const copy = tower.clone();
-		const [ e, n ] = spot( d, 0 );
-		copy.position.set( - e, Math.max( 0, at( e, n ) ) - 2, n );
-		copy.rotation.y = turnToward( dir[ 0 ], dir[ 1 ] );
-		group.add( copy );
 
 	}
 
@@ -315,7 +302,7 @@ function suspensionBridge( bridge, models, at ) {
 
 		const points = [];
 		for ( let d = 0; d <= end; d += 6 ) points.push( scene( d, side, sag( d ) ) );
-		group.add( new Mesh( new TubeGeometry( new CatmullRomCurve3( points ), points.length * 2, bridge.code ? 0.6 : 0.45, 6 ), paint ?? CABLE ) );
+		group.add( new Mesh( new TubeGeometry( new CatmullRomCurve3( points ), points.length * 2, 0.6, 6 ), paint ) );
 		for ( let d = 10; d < end - 5; d += 10 ) {
 
 			if ( Math.abs( d - t0 ) < 6 || Math.abs( d - t1 ) < 6 ) continue;
@@ -325,7 +312,7 @@ function suspensionBridge( bridge, models, at ) {
 
 	}
 
-	group.add( new Mesh( rods( hangers, 0.12 ), paint ?? CABLE ) );
+	group.add( new Mesh( rods( hangers, 0.12 ), paint ) );
 	// The stiffening girders along each side of the suspended deck, 3 m deep.
 	const girders = [];
 	for ( const side of [ - wide + 1, wide - 1 ] ) {
@@ -334,7 +321,7 @@ function suspensionBridge( bridge, models, at ) {
 
 	}
 
-	group.add( new Mesh( panels( girders, bridge.code ? 6 : 3 ), paint ?? GREEN ) );
+	group.add( new Mesh( panels( girders, 6 ), paint ) );
 	return group;
 
 }

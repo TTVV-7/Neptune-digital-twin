@@ -159,6 +159,9 @@ test( 'paused under water, it is still under water', async () => {
 	const before = await state();
 	await page.evaluate( () => window.cityDrive.game.pause() );
 	await waitFor( () => ! window.cityDrive.driver.active );
+	// (Behind the menu there's the submarine alone, not the boat it was as well.)
+	await page.evaluate( () => new Promise( done => requestAnimationFrame( () => requestAnimationFrame( done ) ) ) );
+	assert.equal( await page.evaluate( () => window.cityDrive.driver.entry.pivot.visible ), false );
 	await page.evaluate( () => document.getElementById( 'resume' ).click() );
 	await waitFor( () => window.cityDrive.driver.active && window.cityDrive.driver.machine );
 	const now = await state();

@@ -614,6 +614,24 @@ export const ICON_PLACES = [
 	{ id: 'holy-trinity-meteora', lat: 39.7133, lon: 21.6358, far: 3200, reach: 30, heading: 90, size: [ 34, 26 ], clear: [ - 24, - 14, 20, 16 ], stand: [ 190, 55, 0, 0 ], open: 20 },
 	{ id: 'st-stephen-meteora', lat: 39.70932, lon: 21.63861, far: 3200, reach: 36, heading: 90, size: [ 50, 30 ], clear: [ - 36, - 18, 30, 18 ], stand: [ 0, - 145, 0, 0 ], open: 24 },
 	{ id: 'spires-meteora', lat: 39.7184, lon: 21.6326, far: 3200, reach: 30, heading: 90, size: [ 70, 36 ], clear: [ - 40, - 30, 40, 22 ], stand: [ 62, - 128, 0, 0 ], open: 20 },
+	// New Westminster's quay: the tin soldier facing the river, and the sternwheeler at her berth.
+	{ id: 'newwest-soldier', lat: 49.200312, lon: - 122.910618, reach: 4, heading: 200, size: [ 4, 4 ], clear: [ - 3, - 3, 3, 3 ], stand: [ 24, 6, 0, 0 ], open: 6 },
+	{ id: 'newwest-samson', lat: 49.19957, lon: - 122.91176, reach: 18, heading: 331, afloat: true, size: [ 36, 10 ], clear: [ - 19, - 5, 17, 5 ] },
+	// White Rock's waterfront: the pier's arches and bents along its mapped walk, the rock, and the old station.
+	{ id: 'whiterock-pier', lat: 49.018803, lon: - 122.805701, reach: 8, heading: 180, afloat: true, size: [ 400, 5 ], clear: [ - 2, - 2, 2, 2 ], stand: [ - 206, 0, 0, 0 ] },
+	{ id: 'whiterock-sign', lat: 49.020557, lon: - 122.805701, reach: 3, heading: 180, afloat: true, size: [ 1, 5 ], clear: [ - 1, - 2, 1, 2 ] },
+	{ id: 'whiterock-rock', lat: 49.019894, lon: - 122.80249, reach: 8, heading: 100, size: [ 7, 7 ], clear: [ - 4, - 4, 4, 4 ] },
+	{ id: 'whiterock-station', lat: 49.021706, lon: - 122.807434, flat: true, reach: 30, heading: 114, size: [ 46, 12 ], clear: [ - 24, - 7, 24, 9 ] },
+	// Burnaby Mountain: SFU's Academic Quadrangle, on the open map's own corners.
+	{ id: 'sfu-quadrangle', lat: 49.278927, lon: - 122.916537, flat: true, reach: 95, heading: 90, size: [ 162, 162 ], clear: [ - 45, - 45, 45, 45 ], stand: [ 20, 38, - 20, - 40 ] },
+	// Surrey City Centre: the library, City Hall and Central City's tower, on their mapped corners.
+	{ id: 'surrey-library', lat: 49.190655, lon: - 122.849395, flat: true, reach: 45, heading: 90, size: [ 56, 84 ], clear: [ - 16, - 26, 16, 26 ], stand: [ - 55, 25, 0, 0 ] },
+	{ id: 'surrey-hall', lat: 49.19124, lon: - 122.849282, flat: true, reach: 65, heading: 90, size: [ 124, 68 ], clear: [ - 45, - 22, 45, 16 ] },
+	{ id: 'surrey-tower', lat: 49.187827, lon: - 122.849676, flat: true, reach: 45, far: 500, heading: 90, size: [ 50, 80 ], clear: [ - 16, - 22, 16, 22 ] },
+	// Kingman, on Route 66: the locomotive in its park, the old powerhouse, and the shield a car drives through.
+	{ id: 'kingman-steam', lat: 35.189645, lon: - 114.05798, flat: true, reach: 24, heading: 15, size: [ 46, 8 ], clear: [ - 26, - 6, 24, 6 ], stand: [ - 41, - 26, 0, 0 ], open: 12 },
+	{ id: 'kingman-powerhouse', lat: 35.189103, lon: - 114.05893, reach: 30, heading: 102, size: [ 52, 36 ], clear: [ - 28, - 20, 30, 20 ] },
+	{ id: 'kingman-shield', lat: 35.188698, lon: - 114.058875, reach: 6, heading: 100, size: [ 10, 9 ], clear: [ - 6, - 6, 6, 6 ], stand: [ - 24, 0, 0, 0 ], open: 8 },
 	// Matera: the pale tufa churches of the Sassi, and the unfinished castle above the new town.
 	{ id: 'cathedral-matera', lat: 40.666807, lon: 16.611332, far: 1800, reach: 24, heading: 90, size: [ 46, 22 ], clear: [ - 23, - 11.5, 23, 11.5 ], stand: [ - 44, 16, - 10, 0 ], open: 10 },
 	{ id: 'san-francesco-matera', lat: 40.665516, lon: 16.609311, far: 1000, reach: 20, heading: 13.5, size: [ 36, 20 ], clear: [ - 19, - 11, 18, 11 ], stand: [ - 48, 0, - 18, 0 ], open: 12 },

@@ -457,7 +457,7 @@ describe( 'Skid marks on the Earth', () => {
 		root.add( pivot );
 		Object.assign( d, {
 			models: { group: pivot }, entry: { pivot }, width: 2, length: 4, rear: 2, scale: 1, height: 1.5,
-			wheelspin: 0, spin: 0, sliding: 0, effects: { detail: 1 },
+			wheelspin: 0, spin: 0, sliding: 0, arenaScrub: 0, effects: { detail: 1 },
 		} );
 		d.skidsOf = () => frame;
 		d.setUpTracks();
