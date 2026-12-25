@@ -22,6 +22,7 @@ const PLACES = [
 	// (BC's rainforest and mountain towns: firs and cedars, no blossom avenues.)
 	[ 'tofino', 49.153, - 125.906, 30, { swap: { cherry: 'fir', maple: [ [ 'fir', 0.4 ], [ 'cedar', 0.4 ], [ 'maple', 0.2 ] ], oak: 'cedar' } } ],
 	[ 'whistler', 50.116, - 122.955, 20, { swap: { cherry: 'fir', maple: [ [ 'fir', 0.45 ], [ 'cedar', 0.25 ], [ 'maple', 0.3 ] ], oak: 'fir' } } ],
+	[ 'banff', 51.178, - 115.571, 25, { swap: { cherry: 'fir', maple: [ [ 'fir', 0.6 ], [ 'cedar', 0.25 ], [ 'maple', 0.15 ] ], oak: 'fir' } } ],
 	// (Camphors in the parks and round the shrines, clipped azaleas along every other sidewalk, hydrangeas.)
 	[ 'tokyo', 35.68, 139.75, 40, { swap: { olive: 'camphor', oak: 'camphor' }, bushes: EASTERN } ],
 	// (Its own flower is an orchid tree's, purple-pink; flame trees; camphors and figs.)

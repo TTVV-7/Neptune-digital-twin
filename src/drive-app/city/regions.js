@@ -648,6 +648,7 @@ for ( const [ name, like, own ] of [
 	// Tofino: low cedar-shingled and board houses among the firs, under grey, green and rust roofs.
 	[ 'tofino', 'whistler', { typical: 7, houses: 6.5, low: [ 'house_timber', 'chalet', 'house_timber' ], shop: [ 'house_timber', 'chalet' ], mid: [ 'chalet', 'house_timber' ], house: [ 'house_timber', 'chalet' ], brick: [ 'house_timber' ], stone: [ 'house_timber' ],
 		paint: { house_timber: [ '#8a6244', '#9a7a5a', '#6f7f78', '#7d868a', '#a67c52', '#5f6f62' ], '*': [ '#c9b18a', '#b99c78', '#a8b09a', '#d9d4c4' ] } } ],
+	[ 'banff', 'whistler', {} ],
 	[ 'toledo', 'iberia', { ramparts: { high: 9, stone: 0xa58a68, stout: true }, crag: 0.5, typical: 9.5, houses: 8, low: [ 'shuttered', 'eixample', 'shuttered', 'shuttered' ], mid: [ 'eixample', 'shuttered', 'eixample' ], shop: [ 'eixample', 'shuttered' ], roof: { house: [ 10, 'hipped', 0.36, [ ...CLAY_OLD, '#a5836a', '#b39178' ] ], low: [ 10, 'skirt', 0.34, [ ...CLAY_OLD, '#a5836a', '#b39178' ] ], mid: [ 9, 'skirt', 0.32, [ ...CLAY_OLD, '#a5836a' ] ] }, paint: { ...REGIONS.iberia.paint, eixample: [ '#d9b58a', '#cf9d6c', '#e2cba4', '#c08a5e', '#d8a878', '#cbb08c', '#b98056', '#e6d6b8', '#c79a74' ], shuttered: [ '#c9a27a', '#b88c66', '#d9c09a', '#c4875a', '#e4d4b6', '#b4906e', '#cfae86' ] }, accents: [ '#4a3a2c', '#5b4436', '#3a3a38', '#6f5a42', '#4f4238' ] } ],
 	[ 'granada', 'iberia', { ramparts: { high: 6.5, stone: 0xb08763 }, even: 60, typical: 9, low: [ 'shuttered', 'eixample', 'shuttered', 'shuttered', 'eixample' ], shop: [ 'eixample', 'shuttered' ], paint: { ...REGIONS.iberia.paint, eixample: [ '#f6f2ea', '#f1e8d8', '#f4efe6', '#ead3a6', '#f6f3ec', '#efe4cf', '#e6c793' ], shuttered: [ '#f7f4ee', '#f5f1ea', '#f8f5f0', '#f2eadc', '#f6f2ea', '#eed9b2' ] } } ],
 	[ 'seville', 'iberia', { bank: 5, even: 60, clearance: 8, typical: 12, low: [ 'eixample', 'shuttered', 'eixample', 'shuttered', 'eixample' ], shop: [ 'eixample', 'shuttered' ], paint: { ...REGIONS.iberia.paint, eixample: [ '#f4efe4', '#efe6d2', '#e9c987', '#f2ede2', '#e0b064', '#f4f0e8', '#d9a06a', '#efe2c4', '#e9d5a6' ], shuttered: [ '#f4f0e8', '#f1e9da', '#e6bf74', '#f4efe4', '#e9d3a2' ] } } ],
@@ -937,6 +938,7 @@ const CITIES = [
 	[ 'jakarta', [ [ - 6.19, 106.83, 15 ] ] ],
 	[ 'manila', [ [ 14.58, 121.01, 13 ] ] ],
 	[ 'whistler', [ [ 50.1160, - 122.9550, 5 ] ] ],
+	[ 'banff', [ [ 51.1780, - 115.5710, 6 ] ] ],
 	[ 'tofino', [ [ 49.1525, - 125.9050, 5 ] ] ],
 ];
 
