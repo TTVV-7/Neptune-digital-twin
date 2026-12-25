@@ -12,7 +12,7 @@ are also painted on the ground, by what most of their depth is, and the drilled 
 with **See through the ground** (I). On Google's map there's the card alone: nothing is drawn from or over Google's ground.
 
 It is **a guide and never a site investigation**, and the card always says so, with BC 1 Call's number: keep that. A soil area is
-a broad survey (1:20,000 to 1:100,000), and cities are mostly "built over, so not surveyed" (all of Vancouver is). A well's place
+a broad survey (1:20,000 to 1:100,000), and cities are mostly "built over, so not surveyed" (the middle of Vancouver is). A well's place
 can be hundreds of metres out, and its log is in the driller's own words.
 
 ## Where it comes from
