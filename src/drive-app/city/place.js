@@ -653,7 +653,7 @@ export async function buildPlace( { lat, lon, half: asked, most = Infinity, name
 	// (The houses the map hasn't got, in a town where whole blocks come empty: city-infill.js.)
 	if ( REGIONS[ region ]?.infill ) {
 
-		const own = icons_ => icons_.flatMap( icon => { const h = icon.heading * Math.PI / 180, to = ( x, z ) => [ icon.e + x * Math.sin( h ) + z * Math.cos( h ), icon.n + x * Math.cos( h ) - z * Math.sin( h ) ]; return [ icon.clear, ...icon.also ?? [], ...Array.isArray( icon.bare?.[ 0 ] ) ? icon.bare : [ icon.bare ] ].filter( Array.isArray ).map( ( [ x0, z0, x1, z1 ] ) => [ to( x0, z0 ), to( x1, z0 ), to( x1, z1 ), to( x0, z1 ) ] ); } );
+		const own = icons_ => icons_.flatMap( icon => { const h = icon.heading * Math.PI / 180, to = ( x, z ) => [ icon.e + x * Math.sin( h ) + z * Math.cos( h ), icon.n + x * Math.cos( h ) - z * Math.sin( h ) ]; return [ ...Array.isArray( icon.clear?.[ 0 ] ) ? icon.clear : [ icon.clear ], ...icon.also ?? [], ...Array.isArray( icon.bare?.[ 0 ] ) ? icon.bare : [ icon.bare ] ].filter( Array.isArray ).map( ( [ x0, z0, x1, z1 ] ) => [ to( x0, z0 ), to( x1, z0 ), to( x1, z1 ), to( x0, z1 ) ] ); } );
 		const sheets = layer => ( base.layers[ layer ] ?? [] ).filter( ( [ type, , p ] ) => type === 3 && ( layer === 'water' || keepsOff( p ) ) ).map( ( [ , ring ] ) => ring );
 		const made = infill( {
 			half, buildings: ( built.layers.building ?? [] ).map( ( [ , ring ] ) => ring ), open: [ ...sheets( 'land_use' ), ...sheets( 'water' ), ...sheets( 'infrastructure' ), ...own( landmarks ) ],
@@ -3113,7 +3113,8 @@ export async function buildPlace( { lat, lon, half: asked, most = Infinity, name
 		};
 		// (A rebuilt city's streets are swept: no odd white patch on a square in Stockholm or St Petersburg for being so far north in December. The hills round it keep their snow.)
 		const swept = part_?.even && european( region );
-		const snowLine = Math.max( part_?.even ? 500 : - Infinity, snowLineAt( lat ) );
+		// (`snow` in regions.js: a high, dry country's winter brings it no snow: Lhasa.)
+		const snowLine = part_?.snow ?? Math.max( part_?.even ? 500 : - Infinity, snowLineAt( lat ) );
 		counts.snowLine = Math.round( snowLine );
 		for ( let r = 0; r < rows; r ++ ) for ( let c = 0; c < columns; c ++ ) {
 
