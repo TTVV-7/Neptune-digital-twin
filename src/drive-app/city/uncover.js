@@ -56,7 +56,7 @@ const kept = prefix => ( {
  * @param stats the play stats
  * @param boards the streets' board: { driven: driven.js's, standing( area ) => a promise of { rank, total } or null, open( area ) }
  */
-export function createUncover( { renderer, scene, camera, driver, hud, game, small, city, outskirts, whereIs, afloat, resume, stats, boards = null, areas = createAreas() } ) {
+export function createUncover( { renderer, scene, camera, driver, hud, game, small, city, outskirts, whereIs, afloat, resume, stats, boards = null, high = () => false, areas = createAreas() } ) {
 
 	const $ = id => document.getElementById( id );
 	const pill = $( 'lit' ), view = $( 'uncover' ), map = $( 'map' );
@@ -176,7 +176,8 @@ export function createUncover( { renderer, scene, camera, driver, hud, game, sma
 
 		}
 
-		if ( naming.busy || ! here || ! own || ( naming.wait -= dt ) > 0 ) return;
+		// (Flown high up there are no streets to put a name to.)
+		if ( naming.busy || ! here || ! own || high() || ( naming.wait -= dt ) > 0 ) return;
 		const gone = naming.at ? Math.hypot( here.east - naming.at.east, here.north - naming.at.north ) : Infinity;
 		if ( gone < NAMED / 2 && naming.squares === squares.size ) return;
 		naming.wait = 4;

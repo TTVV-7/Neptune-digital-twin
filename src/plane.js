@@ -1453,13 +1453,13 @@ export class PlaneMode {
 	}
 
 	// The ground's height under ( east, north ), looked for from just over y as far down as it
-	// could be: null if none is found.
+	// could be: null if none is found. (Where a drive has none so high up, its simple land's: `landUnder`.)
 	groundUnder( east, north, y ) {
 
 		const d = this.driver;
 		enuToLocal( east, north, y + 2, _a );
 		const hit = d.cast( _a, DOWN, Math.max( 400, this.height + 3000 ) );
-		return hit ? hit.point.y : null;
+		return hit ? hit.point.y : d.landUnder?.( east, north ) ?? null;
 
 	}
 
