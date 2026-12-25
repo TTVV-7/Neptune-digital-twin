@@ -589,6 +589,7 @@ export const ICON_PLACES = [
 	{ id: 'nanaimo-bastion', lat: 49.167068, lon: - 123.935645, far: 800, reach: 9, heading: 90, size: [ 12, 12 ], clear: [ - 6, - 6, 6, 6 ], bare: [ - 14, - 14, 14, 14 ], stand: [ 24, 24, 0, 0 ] },
 	{ id: 'fisgard-light', lat: 48.430419, lon: - 123.447557, far: 900, reach: 12, heading: 90, size: [ 14, 16 ], clear: [ - 8, - 9, 8, 8 ], bare: [ - 14, - 14, 14, 14 ], stand: [ 30, 24, 0, 0 ] },
 	{ id: 'craigdarroch-castle', lat: 48.422618, lon: - 123.343733, far: 1100, reach: 30, heading: 90, size: [ 36, 32 ], clear: [ - 20, - 16, 18, 14 ], stand: [ - 10, - 60, 0, 0 ] },
+	{ id: 'potala-palace', lat: 29.657981, lon: 91.11731, far: 2500, reach: 120, heading: 90, size: [ 320, 100 ], clear: [ - 160, - 60, 215, 70 ], bare: [ - 160, - 60, 215, 70 ], summit: true, stand: [ - 10, 260, 0, 0 ] },
 	{ id: 'borobudur', lat: - 7.607977, lon: 110.20385, far: 1500, reach: 40, heading: 90, size: [ 120, 120 ], clear: [ - 66, - 66, 66, 66 ], bare: [ - 90, - 90, 90, 90 ], flat: true, stand: [ - 100, 6, 0, 0 ] },
 	{ id: 'himeji-castle', lat: 34.839328, lon: 134.69402, far: 1800, reach: 40, heading: 90, size: [ 50, 40 ], clear: [ - 110, - 90, 100, 110 ], bare: [ - 34, - 30, 24, 20 ], stand: [ 10, 110, 0, 0 ] },
 	{ id: 'britannia-mill', lat: 49.622669, lon: - 123.203746, far: 1800, reach: 40, heading: 90, size: [ 110, 110 ], clear: [ - 52, - 52, 52, 52 ], stand: [ - 150, 110, 0, 0 ] },
