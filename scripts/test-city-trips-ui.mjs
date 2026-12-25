@@ -56,7 +56,7 @@ async function answer( route ) {
 
 	}
 
-	if ( url === `${ BASE }/api/config` ) return route.fulfill( { json: net.google ? { placesKey: 'test' } : {} } );
+	if ( url === `${ BASE }/api/places-key` ) return route.fulfill( { json: { key: net.google ? 'test' : null } } );
 	if ( url.startsWith( 'https://maps.googleapis.com/maps/api/js' ) ) return route.fulfill( { contentType: 'text/javascript', body: GOOGLE } );
 	if ( url.startsWith( BASE ) ) return route.continue();
 	if ( ! net.up || ! url.startsWith( 'https://tiles.openfreemap.org/planet' ) ) return route.abort();

@@ -175,9 +175,9 @@
 	},
 	// Secrets, set by the owner and never in a file (the dashboard, or
 	// npx wrangler secret put GOOGLE_MAPS_API_KEY -c wrangler.drive.jsonc): GOOGLE_MAPS_API_KEY (a
-	// secret named Google_maps_api, in any case, is taken too), GOOGLE_PLACES_UI_KEY (City Drive's
-	// directions search, Google's Places UI Kit: a second browser key, restricted to worlddrive.app,
-	// the Maps JavaScript API and Places UI Kit), TURNSTILE_SECRET, and for the
+	// secret named Google_maps_api, in any case, is taken too; City Drive's directions search uses it
+	// too, so allow it the Maps JavaScript API and Places UI Kit, or set GOOGLE_PLACES_UI_KEY, a second
+	// browser key for that alone), TURNSTILE_SECRET, and for the
 	// Supporter Pass STRIPE_WEBHOOK_SECRET (the live webhook endpoint's whsec_... signing secret;
 	// buying stays off without it) and, if wanted, SUPPORTER_EMAILS (comma-separated: the pass
 	// without paying), and for finding street addresses GOOGLE_GEOCODING_KEY (a server-only Google

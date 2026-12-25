@@ -4,9 +4,9 @@
 // answers may not be. Only where the chosen place is (lat, lon) is read from it: nothing of what it
 // shows is copied out, kept or restyled.
 //
-// Needs GOOGLE_PLACES_UI_KEY on the Worker: a browser key of its own (not the Maps key, which buys
-// the 3D tiles), restricted to worlddrive.app, the Maps JavaScript API and Places UI Kit. Without
-// it, or if Google won't answer, find() gives false and the directions use OpenStreetMap as before.
+// Uses the Worker's Maps key (or GOOGLE_PLACES_UI_KEY, a second one, if set), which Google Cloud must
+// allow the Maps JavaScript API and Places UI Kit. Without that, or if Google won't answer, find()
+// gives false and the directions use OpenStreetMap as before.
 
 const SLOW = 8000;
 // How far round where you are Google looks first (m).
@@ -16,8 +16,8 @@ let library = null;
 
 async function load() {
 
-	const res = await fetch( '/api/config', { headers: { Accept: 'application/json' } } );
-	const key = res.ok ? ( await res.json() ).placesKey : null;
+	const res = await fetch( '/api/places-key', { headers: { Accept: 'application/json' } } );
+	const key = res.ok ? ( await res.json() ).key : null;
 	if ( ! key ) return null;
 	await new Promise( ( done, fail ) => {
 
