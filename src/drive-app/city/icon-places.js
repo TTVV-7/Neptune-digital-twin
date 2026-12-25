@@ -588,7 +588,7 @@ export const ICON_PLACES = [
 	{ id: 'quebec-chateau', lat: 46.81195, lon: - 71.2053, far: 3000, reach: 60, heading: 90, size: [ 148, 132 ], clear: [ - 88, - 53, 62, 82 ], stand: [ - 140, 40, - 30, 5 ], open: 16 },
 	{ id: 'banff-springs', lat: 51.1645, lon: - 115.562, far: 3200, reach: 60, heading: 90, size: [ 218, 260 ], clear: [ - 75, - 76, 150, 190 ], stand: [ 190, - 20, 70, 100 ], open: 16 },
 	{ id: 'nanaimo-bastion', lat: 49.167068, lon: - 123.935645, far: 800, reach: 9, heading: 90, size: [ 12, 12 ], clear: [ - 6, - 6, 6, 6 ], bare: [ - 14, - 14, 14, 14 ], stand: [ 24, 24, 0, 0 ] },
-	{ id: 'fisgard-light', lat: 48.430419, lon: - 123.447557, far: 900, reach: 12, heading: 90, size: [ 14, 16 ], clear: [ - 8, - 9, 8, 8 ], bare: [ - 14, - 14, 14, 14 ], stand: [ 30, 24, 0, 0 ] },
+	{ id: 'fisgard-light', lat: 48.430419, lon: - 123.447557, far: 900, reach: 12, heading: 90, size: [ 14, 16 ], clear: [ - 26, - 9, 8, 24 ], bare: [ - 18, - 18, 18, 18 ], summit: true, stand: [ 30, 24, 0, 0 ] },
 	{ id: 'craigdarroch-castle', lat: 48.422618, lon: - 123.343733, far: 1100, reach: 30, heading: 101, size: [ 38, 36 ], clear: [ - 21, - 18, 20, 20 ], bare: [ - 24, - 20, 22, 26 ], flat: [ - 20, - 17, 20, 20 ], summit: true, stand: [ - 12, 48, 0, 0 ] },
 	{ id: 'potala-palace', lat: 29.657981, lon: 91.11731, far: 2500, reach: 120, heading: 90, size: [ 320, 100 ], clear: [ - 160, - 60, 215, 70 ], bare: [ - 160, - 60, 215, 70 ], summit: true, stand: [ - 10, 260, 0, 0 ] },
 	{ id: 'teo-sun', lat: 19.69241, lon: - 98.843542, far: 2500, reach: 160, heading: 90, size: [ 300, 300 ], clear: [ [ - 160, - 150, 150, 150 ], [ - 480, - 900, 70, 560 ] ], bare: [ - 170, - 160, 160, 160 ], flat: [ - 185, - 185, 185, 185 ], stand: [ - 290, 60, 0, 0 ], open: 30 },
