@@ -1,4 +1,4 @@
-"""Vancouver Island's old landmarks for City Drive: Nanaimo's Bastion, Fisgard Lighthouse, Craigdarroch Castle.
+"""Vancouver Island's old landmarks for City Drive: Nanaimo's Bastion and Fisgard Lighthouse.
   python island.py OUT id       ( one a run )   ( x east, z south, metres from each one's own middle; heading 90 in icon-places.js )
 Footprints from OpenStreetMap; photos looked at only."""
 import math
@@ -115,62 +115,7 @@ def fisgard(k):
         k.poly(glass, (-0.35, y, 3.6 + r), (0.35, y, 3.6 + r), (0.35, y + 0.9, 3.6 + r), (-0.35, y + 0.9, 3.6 + r))
 
 
-def craigdarroch(k):
-    stone = mat("vi_sandstone", 0xa89b86, 0.95)
-    pale = mat("vi_pale", 0xcbbfa6, 0.9)
-    roof = mat("vi_tile", 0x97452f, 0.75)
-    glass = mat("vi_glass", 0x2b3940, 0.3)
-    dark = mat("vi_dark", 0x3a3330, 0.8)
-    main = Block(k, -1, 0, 12)
-    main.walls(stone, -12, 12, -9, 9, -0.5, 13)
-    main.windows(glass, pale, -12, 12, -9, 9, (1.6, 5.6, 9.6), 3.4, 1.3, 2.2)
-    for y in (4.6, 8.6, 12.6):
-        main.walls(pale, -12.15, 12.15, -9.15, 9.15, y, y + 0.4)
-    # the great hipped roof
-    eave, top = 13.0, 20.5
-    low = [(-12.6, -9.6), (12.6, -9.6), (12.6, 9.6), (-12.6, 9.6)]
-    high = [(-5, -1.5), (5, -1.5), (5, 1.5), (-5, 1.5)]
-    for i in range(4):
-        j = (i + 1) % 4
-        main.quad(roof, (low[i][0], eave, low[i][1]), (low[j][0], eave, low[j][1]), (high[j][0], top, high[j][1]), (high[i][0], top, high[i][1]))
-    main.quad(roof, *[(u, top, v) for u, v in high])
-    # the front and side gables
-    for u0, u1, v0, v1, axis in ((-9, -2, -11.5, -3, "v"), (3, 10, -10.6, -3, "v"), (6, 14.5, -2, 5, "u"), (-4, 4, 3, 11, "v")):
-        main.walls(stone, u0, u1, v0, v1, -0.5, 14.5)
-        main.windows(glass, pale, u0, u1, v0, v1, (1.6, 5.6, 9.6), 2.6, 1.2, 2.2)
-        main.gable(roof, pale, u0, u1, v0, v1, 14.5, 4.8, axis)
-    # turrets with witch's-hat roofs, and the square tower
-    for u, v, r, h in ((-12, -9, 2.9, 16), (12, 8.5, 2.3, 17), (-12, 8, 1.9, 15)):
-        p = main.at(u, 0, v)
-        k.turned(stone, [(r, -0.5), (r, h)], 14, at=(p[0], 0, p[2]))
-        k.turned(pale, [(r + 0.25, h - 0.5), (r + 0.3, h)], 14, at=(p[0], 0, p[2]))
-        k.turned(roof, [(r + 0.5, h), (0.12, h + r * 2.3)], 14, at=(p[0], 0, p[2]))
-        k.pipe(dark, [(p[0], h + r * 2.3 - 0.2, p[2]), (p[0], h + r * 2.3 + 1.6, p[2])], 0.07, 4)
-        for y in (2.0, 6.0, 10.0):
-            for i in range(14):
-                if i % 2:
-                    continue
-                a = TAU * (i + 0.5) / 14
-                d = r * math.cos(TAU / 28) + 0.05
-                cx, cz = p[0] + math.cos(a) * d, p[2] + math.sin(a) * d
-                ux, uz = -math.sin(a) * 0.35, math.cos(a) * 0.35
-                k.poly(glass, (cx - ux, y, cz - uz), (cx + ux, y, cz + uz), (cx + ux, y + 1.7, cz + uz), (cx - ux, y + 1.7, cz - uz))
-    main.walls(stone, -16, -11, -3, 2.5, -0.5, 21)
-    main.windows(glass, pale, -16, -11, -3, 2.5, (1.6, 5.6, 9.6, 14, 17.5), 2.5, 1.0, 2.0)
-    for u, v in ((-13.5, -0.25),):
-        for a, b in (((-16.4, -3.4), (-10.6, -3.4)), ((-10.6, -3.4), (-10.6, 2.9)), ((-10.6, 2.9), (-16.4, 2.9)), ((-16.4, 2.9), (-16.4, -3.4))):
-            k.poly(roof, main.at(a[0], 21, a[1]), main.at(b[0], 21, b[1]), main.at(u, 27, v))
-    for u, v in ((-6, 0), (2, 2), (8, -3), (-2, -5)):
-        main.walls(stone, u - 0.6, u + 0.6, v - 0.5, v + 0.5, 15, 23)
-        main.walls(dark, u - 0.7, u + 0.7, v - 0.6, v + 0.6, 23, 23.5)
-    # the porch
-    main.walls(pale, -1.5, 2.5, -13.2, -9, 3.6, 4.4)
-    main.gable(roof, pale, -1.5, 2.5, -13.2, -9, 4.4, 1.8, "v", 0.3)
-    for u in (-1.3, 2.3):
-        k.pipe(pale, [main.at(u, -0.3, -13), main.at(u, 3.6, -13)], 0.3, 8)
-
-
-PLACES = {"nanaimo-bastion": (bastion, 5), "fisgard-light": (fisgard, 5), "craigdarroch-castle": (craigdarroch, 8)}
+PLACES = {"nanaimo-bastion": (bastion, 5), "fisgard-light": (fisgard, 5)}
 
 if __name__ == "__main__":
     out, name = sys.argv[1], sys.argv[2]
