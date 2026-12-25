@@ -599,6 +599,14 @@ export const ICON_PLACES = [
 	{ id: 'schoener-brunnen', lat: 49.454233, lon: 11.07704, far: 1400, reach: 9, heading: 100, size: [ 12, 12 ], clear: [ - 7, - 7, 7, 7 ], stand: [ 44, 14, 0, 0 ], open: 8 },
 	{ id: 'st-lorenz', lat: 49.450997, lon: 11.078655, far: 3600, reach: 56, heading: 265.5, size: [ 94, 40 ], clear: [ - 50, - 22, 48, 22 ], stand: [ 215, 17, 0, - 2 ], open: 12 },
 	{ id: 'st-sebald', lat: 49.455273, lon: 11.076439, far: 3600, reach: 52, heading: 267.6, size: [ 84, 40 ], clear: [ - 45, - 20, 44, 20 ], stand: [ 194, 31, 0, 0 ], open: 12 },
+	// Trier (models: scripts/blender/europe_trier.py): the Roman north gate, the cathedral and Our Lady's side by side, Constantine's hall with the Electors' pink palace, and the market with its two show houses and fountain.
+	{ id: 'porta-nigra', lat: 49.759645, lon: 6.644023, far: 2800, reach: 30, heading: 33, size: [ 22, 44 ], clear: [ - 11, - 21, 13, 25 ], stand: [ 46, 21, 0, 2 ], open: 14 },
+	{ id: 'trierer-dom', lat: 49.756203, lon: 6.64358, far: 3600, reach: 60, heading: 107.5, size: [ 110, 54 ], clear: [ - 46, - 27, 64, 27 ], stand: [ - 84, - 9, - 30, 2 ], open: 16 },
+	{ id: 'liebfrauenkirche-trier', lat: 49.755821, lon: 6.643125, far: 2400, reach: 30, heading: 107.5, size: [ 52, 42 ], clear: [ - 22, - 19, 31, 22 ], stand: [ - 82, 18, 0, 0 ], open: 14 },
+	{ id: 'konstantin-basilika', lat: 49.753514, lon: 6.64343, far: 3200, reach: 45, heading: 17, size: [ 76, 36 ], clear: [ - 37, - 18, 41, 18 ], stand: [ 30, - 80, - 4, 0 ], open: 16 },
+	{ id: 'kurfuerstliches-palais', lat: 49.753075, lon: 6.643746, far: 2400, reach: 60, heading: 17, size: [ 84, 84 ], clear: [ - 16, - 40, 70, 44 ], stand: [ - 80, 0, - 8, - 12 ], open: 20 },
+	{ id: 'steipe', lat: 49.756814, lon: 6.64091, far: 700, reach: 14, heading: 30, size: [ 13, 19 ], clear: [ - 7, - 13, 7, 6 ], stand: [ - 40, - 12, 0, - 3 ], open: 8 },
+	{ id: 'petrusbrunnen', lat: 49.756625, lon: 6.641342, far: 600, reach: 6, heading: 30, size: [ 8, 8 ], clear: [ - 4, - 4, 4, 4 ], stand: [ - 22, 10, 0, 0 ], open: 6 },
 	// Toledo (models: scripts/blender/europe_toledo.py): its two old bridges over the Tagus, the Alcázar, the cathedral and its cloister, the north gate.
 	{ id: 'puente-alcantara', lat: 39.860391, lon: - 4.017408, far: 1200, reach: 48, heading: 80.9, size: [ 96, 18 ], clear: [ - 48, - 9, 47, 9 ], deck: [ 45, 14.2, 5, 13.4, 12.8 ], way: 4.6, stand: [ 60, - 60, - 10, 0 ], open: 14 },
 	{ id: 'puente-san-martin-toledo', lat: 39.85668, lon: - 4.034095, far: 1200, reach: 78, heading: 43, size: [ 154, 18 ], clear: [ - 81, - 11, 79, 11 ], deck: [ 64, 18, 5, 15.4, 16, 1.7 ], way: 4.6, stand: [ - 70, 75, 30, 0 ], open: 14 },

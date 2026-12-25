@@ -80,6 +80,7 @@ const CITIES = {
 	Vernazza: [ 44.1349, 9.6827, 'liguria', [ 'vernazza', 'santa-margherita-vernazza' ] ],
 	Bled: [ 46.3665, 14.0960, 'bled', [ 'bled-island', 'bled-castle', 'st-martin-bled' ] ],
 	Nuremberg: [ 49.4545, 11.0765, 'nuremberg', [ 'sinwellturm', 'kaiserburg-nurnberg', 'duerer-haus', 'tiergaertnertor', 'heilig-geist-spital', 'kaiserstallung-nurnberg', 'weinstadel', 'frauenkirche-nurnberg', 'schoener-brunnen', 'st-lorenz', 'st-sebald' ] ],
+	Trier: [ 49.7566, 6.6425, 'trier', [ 'porta-nigra', 'trierer-dom', 'liebfrauenkirche-trier', 'konstantin-basilika', 'kurfuerstliches-palais', 'steipe', 'petrusbrunnen' ] ],
 	Krumlov: [ 48.8115, 14.3150, 'krumlov', [ 'hradek-krumlov', 'horni-hrad-krumlov', 'svaty-jost-krumlov', 'svaty-vit-krumlov' ] ],
 	Hallstatt: [ 47.5626, 13.6493, 'hallstatt', [ 'christuskirche-hallstatt', 'maria-am-berg', 'boathouses-hallstatt', 'trinity-hallstatt' ] ],
 	Lyon: [ 45.7620, 4.8290, 'lyon', [ 'fourviere', 'tour-metallique', 'saint-jean-lyon', 'palais-justice-lyon', 'hotel-de-ville-lyon', 'louis-xiv-lyon', 'bartholdi-lyon' ] ],
