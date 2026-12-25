@@ -156,10 +156,11 @@ dialog#leaderboard .close {
 	line-height: 1;
 }
 
-/* What's counted: the best runs, or City Drive's tasks and landmarks. */
+/* What's counted: the best runs, or City Drive's tasks, landmarks and streets. */
 dialog#leaderboard .kinds {
 	display: flex;
-	gap: 18px;
+	flex-wrap: wrap;
+	gap: 0 18px;
 	margin: 14px 0 0;
 	border-bottom: 1px solid var( --line );
 }
@@ -411,9 +412,9 @@ dialog#leaderboard .note {
 		background: var( --panel-solid );
 	}
 
-	/* City Drive has four: smaller on a narrow phone, so they fit. */
+	/* City Drive has five: smaller on a narrow phone, and on to a second line. */
 	dialog#leaderboard .kinds {
-		gap: min( 14px, 2.2vw );
+		gap: 0 min( 14px, 3vw );
 		margin-top: 0;
 	}
 

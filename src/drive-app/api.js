@@ -318,10 +318,25 @@ export function postDeeds( deeds ) {
 
 }
 
-// Their boards: kind 'tasks' or 'landmarks', the rest as getBoard's. body { total, rows, me }.
-export function getDeedsBoard( { kind, period, place = null, id = null } ) {
+// Streets driven (worker/drive/streets.js has the parts of a post). body { metres, week, all, area }.
+export function postStreets( streets ) {
 
-	return send( 'GET', `/api/deeds?${ new URLSearchParams( { kind, period, ...place ? { place } : {}, ...id ? { id } : {} } ) }` );
+	return send( 'POST', '/api/streets', streets );
+
+}
+
+// Which of these blocks' streets the player's driven, on any device: body { blocks }.
+export function getDriven( { id, secret }, blocks ) {
+
+	return send( 'POST', '/api/streets/driven', { id, secret, blocks } );
+
+}
+
+// Their boards: kind 'tasks', 'landmarks' or 'streets', area an area's id for the streets', the rest as
+// getBoard's. body { total, rows, me }.
+export function getDeedsBoard( { kind, period, place = null, area = null, id = null } ) {
+
+	return send( 'GET', `/api/deeds?${ new URLSearchParams( { kind, period, ...place ? { place } : {}, ...area ? { area } : {}, ...id ? { id } : {} } ) }` );
 
 }
 
