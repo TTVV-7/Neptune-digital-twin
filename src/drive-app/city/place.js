@@ -60,6 +60,8 @@ import { HIGHWAY, LINKS, SLIP, highwayProfiles, highwayWidth } from './highways.
 // browser, a PNG reader in node: scripts/make-place.mjs), so the same code is tested in node.
 
 const R = 6371008.8;
+// (A square flown to past the date line: the map's tiles go round.)
+const wrapX = ( x, z ) => ( x % 2 ** z + 2 ** z ) % 2 ** z;
 const FLOOR = 3.2;
 const BUCKET = 'https://overturemaps-extras-us-west-2.s3.us-west-2.amazonaws.com';
 const ELEVATION = 'https://s3.amazonaws.com/elevation-tiles-prod/terrarium';
@@ -516,7 +518,7 @@ export async function buildPlace( { lat, lon, half: asked, most = Infinity, name
 	const tileOf = ( theme, z, x, y ) => {
 
 		const key = `${ theme }/${ z }/${ x }/${ y }`;
-		if ( ! tiles.has( key ) ) tiles.set( key, steadily( () => archiveOf( version, theme ).getZxy( z, x, y ), { again: () => reopen( version, theme ) } ) );
+		if ( ! tiles.has( key ) ) tiles.set( key, steadily( () => archiveOf( version, theme ).getZxy( z, wrapX( x, z ), y ), { again: () => reopen( version, theme ) } ) );
 		return tiles.get( key );
 
 	};
@@ -3777,7 +3779,7 @@ export async function buildPlace( { lat, lon, half: asked, most = Infinity, name
 
 			try {
 
-				const picture = await steadily( () => decodeElevation( `${ ELEVATION }/${ z }/${ x }/${ y }.png` ), { tries: 2, patience: 12000 } );
+				const picture = await steadily( () => decodeElevation( `${ ELEVATION }/${ z }/${ wrapX( x, z ) }/${ y }.png` ), { tries: 2, patience: 12000 } );
 				tiles.set( `${ x },${ y }`, picture );
 				bytes += picture.bytes ?? 0;
 
@@ -3804,7 +3806,7 @@ export async function buildPlace( { lat, lon, half: asked, most = Infinity, name
 		return {
 			bytes,
 			// More tiles, for beyond the square.
-			add: list => Promise.all( [ real.add( list ), ...list.map( async ( [ , x, y ] ) => { try { tiles.set( `${ x },${ y }`, await decodeElevation( `${ ELEVATION }/${ z }/${ x }/${ y }.png` ) ); } catch { /* flat there */ } } ) ] ),
+			add: list => Promise.all( [ real.add( list ), ...list.map( async ( [ , x, y ] ) => { try { tiles.set( `${ x },${ y }`, await decodeElevation( `${ ELEVATION }/${ z }/${ wrapX( x, z ) }/${ y }.png` ) ); } catch { /* flat there */ } } ) ] ),
 			at( la, lo ) {
 
 				const fx = tileX( lo, z ) * 256 - 0.5, fy = tileY( la, z ) * 256 - 0.5;

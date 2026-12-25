@@ -73,9 +73,11 @@ export async function createWorldMap( { holder, onPick = () => {} } ) {
 
 	map.on( 'click', e => {
 
-		pin.setLngLat( e.lngLat ).addTo( map );
+		// (Scrolled round the world, its longitude is a turn or more out: -234 for 126 east.)
+		const spot = e.lngLat.wrap();
+		pin.setLngLat( spot ).addTo( map );
 		pinned = true;
-		onPick( { lat: e.lngLat.lat, lon: e.lngLat.lng, name: nameNear( e.point ) } );
+		onPick( { lat: spot.lat, lon: spot.lng, name: nameNear( e.point ) } );
 
 	} );
 

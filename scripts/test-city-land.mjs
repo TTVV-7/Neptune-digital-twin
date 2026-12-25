@@ -121,6 +121,23 @@ test( 'a spot is found on both maps, south and west of nought too', () => {
 
 } );
 
+test( 'a longitude gone round the world is the same spot, and its tiles ones the Worker has', () => {
+
+	// (-233.6 is 126.4 east: a spot picked off a map scrolled once round the world.)
+	for ( const [ lat, lon ] of [ [ 36.5, 126.4 ], [ 37.8, - 122.4 ], [ - 17.7, 178.1 ], [ 36, - 179.999 ] ] ) for ( const round of [ - 360, 360 ] ) {
+
+		for ( const spot of [ ( la, lo ) => coverSpot( la, lo ), ( la, lo ) => coverSpot( la, lo, 16 ), ( la, lo ) => canopySpot( la, lo ) ] ) {
+
+			const [ name ] = spot( lat, lon + round );
+			assert.equal( name, spot( lat, lon )[ 0 ] );
+			assert.ok( ask( name ), name );
+
+		}
+
+	}
+
+} );
+
 // A map of the world by a rule: cover( lat, lon ) and tall( lat, lon ).
 const world = ( { cover, tall }, asked = [] ) => async path => {
 

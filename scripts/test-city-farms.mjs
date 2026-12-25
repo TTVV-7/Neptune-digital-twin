@@ -97,6 +97,18 @@ const picture = ( cls, on = () => true ) => {
 
 };
 
+test( 'at a map\'s edge only the tiles that are on it are asked for', async () => {
+
+	// (A grid across the US map's western edge, 125 west.)
+	const n = 41, grid = { columns: n, rows: n, latAt: r => 45.1 - r * 0.005, lonAt: c => - 125.1 + c * 0.005 }, asked = [];
+	await cropMap( grid, { read: async path => ( asked.push( path ), null ) } );
+	assert.ok( asked.some( p => p.includes( 'us/' ) ) );
+	for ( const path of asked ) assert.ok( cropAsk( new URL( path, 'https://worlddrive.app' ).searchParams ), path );
+	// (And gone round the world it's the same tiles.)
+	assert.equal( cropSpot( 45, - 122 + 360 )[ 0 ], cropSpot( 45, - 122 )[ 0 ] );
+
+} );
+
 test( 'a tile off the map, or all nothing, is none; a broken answer is an error', async () => {
 
 	const iowa = ask( `us/${ tileOf( 42.03, - 93.62 ) }` );
