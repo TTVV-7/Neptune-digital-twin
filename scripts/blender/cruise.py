@@ -64,7 +64,7 @@ def ship():
         for z in (-16.6, 16.6):
             k.pipe(orange, [(x - 5.2, 14.4, z), (x - 3.8, 14.4, z), (x + 3.8, 14.4, z), (x + 5.2, 14.4, z)], [0.3, 1.45, 1.45, 0.3], 8)
             k.box(white, (8.0, 0.8, 2.4), (x, 15.4, z))
-    return k.node("cruise-ship", 3.0, ground=False)
+    return k.node("canada-place-ship", 3.0, ground=False)
 
 
 if __name__ == "__main__":
