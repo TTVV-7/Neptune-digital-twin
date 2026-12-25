@@ -69,6 +69,10 @@ test( 'carrying on opens City Drive, never the globe, whatever the address had b
 	const inside = new URL( carryOn( new URL( lost ), HERE ) );
 	assert.equal( inside.pathname, '/city/' );
 	assert.deepEqual( [ 'place', 'at', 'go', 'ride' ].map( k => inside.searchParams.get( k ) ), [ '40.71278,-74.00597', '120,-300,90', '1', 'go-kart' ] );
+	// (Short of memory: a place built round the spot, not the whole square again.)
+	const lighter = new URL( carryOn( new URL( lost ), HERE, { small: true } ) ).searchParams;
+	assert.equal( lighter.get( 'place' ), `${ HERE.lat.toFixed( 5 ) },${ HERE.lon.toFixed( 5 ) }` );
+	assert.equal( lighter.get( 'at' ).slice( 0, 4 ), '0,0,' );
 	const past = new URL( carryOn( new URL( lost ), { ...HERE, inside: false } ) );
 	assert.deepEqual( [ past.pathname, past.searchParams.get( 'place' ), past.searchParams.get( 'at' ) ], [ '/city/', '40.70000,-74.00000', '0,0,90' ] );
 	assert.equal( new URL( carryOn( new URL( lost ), null ) ).pathname, '/city/' );
