@@ -111,7 +111,7 @@ if __name__ == "__main__":
     dark = Skin(rough("teo_basalt", 0x62584f, 0x8f8677, 20, 2, 0.5), 4.5)
     lip = Skin(rough("teo_edging", 0x7f756a, 0x9d9485, 20, 3, 0.4), 5.0)
     top = Skin(rough("teo_walks", 0x9a8f7e, 0xa59b88, 22, 4, 0.3, 0.35), 9.0)
-    steps = Skin(rough("teo_treads", 0x857a6e, 0x958b7d, 20, 5, 0.3), 4.5)
+    steps = Skin(rough("teo_treads", 0xa0958a, 0xa89e90, 20, 5, 0.3), 4.5)
     build(Site(k, 0, 0, turn), grey, dark, lip, top, steps)
     skins = [m.solid("s%d" % i) for i, m in enumerate((grey, dark, lip, top, steps)) if m.pts]
     node = together(name, skins, reach, 0.55)

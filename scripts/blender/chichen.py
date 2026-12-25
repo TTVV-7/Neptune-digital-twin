@@ -14,9 +14,8 @@ from mason import Kit  # noqa: E402
 from painted import look, noise, picture, rgb, together  # noqa: E402
 
 
-def blocks(name, colour, rows, stain, seed, joint=0.35):
+def blocks(name, colour, rows, stain, seed, joint=0.35, N=768):
     """Limestone in level courses, gone grey and black where the rain runs."""
-    N = 768
     rnd = np.random.default_rng(seed)
     y, x = np.mgrid[0:N, 0:N]
     row = y * rows // N

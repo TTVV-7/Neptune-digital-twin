@@ -1,13 +1,49 @@
 """Angkor Wat for City Drive: the three galleried terraces, the five lotus towers, causeway, gates and outer wall.
-  python angkor.py OUT id    ( x east, z south, metres from 13.412452, 103.866940; heading 90 in icon-places.js ) Shapes
-from OpenStreetMap; photos looked at only."""
+  python angkor.py OUT id [preview]    ( x east, z south, metres from 13.412452, 103.866940; heading 90 in icon-places.js ) Shapes
+from OpenStreetMap; photos looked at only, the weathered sandstone is painted ( painted.py )."""
+import math
 import os
 import sys
 
 sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
 import bpy  # noqa: E402,F401
+import numpy as np  # noqa: E402
+from chichen import blocks  # noqa: E402
+from hatley import Skin  # noqa: E402
 from lib import export, mat, reset  # noqa: E402
 from mason import Kit  # noqa: E402
+from painted import look, noise, picture, rgb, together  # noqa: E402
+
+ROOF = []
+
+
+class Painted(Kit):
+    """A kit whose flat faces and boxes can wear a painted picture."""
+
+    def poly(self, m, *pts):
+        m.poly(*pts) if isinstance(m, Skin) else super().poly(m, *pts)
+
+    def box(self, m, size, at, F=None, taper=1.0):
+        if not isinstance(m, Skin):
+            return super().box(m, size, at, F, taper)
+        (w, h, d), (x, y, z) = size, at
+        low, top = [[(x + a * w / 2 * t, q, z + b * d / 2 * t) for a, b in ((-1, 1), (1, 1), (1, -1), (-1, -1))] for q, t in ((y, 1), (y + h, taper))]
+        for i in range(4):
+            j = (i + 1) % 4
+            m.poly(low[i], low[j], top[j], top[i])
+        m.poly(*top)
+
+
+def vault():
+    """Stone roofs carved like rows of round tiles, black with age."""
+    N = 512
+    rnd = np.random.default_rng(1150)
+    x, y = np.meshgrid((np.arange(N) + 0.5) / N, (np.arange(N) + 0.5) / N)
+    rib = np.abs(np.sin(x * 12 * np.pi))
+    c = np.ones((N, N, 3)) * rgb(0x7d7567) * (0.62 + 0.5 * rib ** 0.7)[..., None]
+    c *= (1 - 0.3 * (((y * 5) % 1) < 0.07) + 0.13 * noise((N, N), 40, 40, rnd) + 0.08 * noise((N, N), 5, 5, rnd))[..., None]
+    c += (rgb(0x4d4a44) - c) * (0.7 * np.clip(noise((N, N), 70, 30, rnd), 0, 1))[..., None]
+    return picture("aw_vaults", np.clip(c, 0, 1), 0.95)
 
 
 def slab(k, m, x0, x1, y0, y1, z0, z1):
@@ -32,13 +68,14 @@ def ridge(k, mats, axis, a0, a1, c, width, y, rise):
     h = width / 2
     profile = [(-h - 0.5, y), (-h * 0.72, y + rise * 0.55), (-h * 0.3, y + rise * 0.92), (0, y + rise), (h * 0.3, y + rise * 0.92), (h * 0.72, y + rise * 0.55), (h + 0.5, y)]
     for (o0, h0), (o1, h1) in zip(profile, profile[1:]):
-        k.poly(dark, p(a0, h0, o0), p(a1, h0, o0), p(a1, h1, o1), p(a0, h1, o1))
+        q = [p(a0, h0, o0), p(a1, h0, o0), p(a1, h1, o1), p(a0, h1, o1)]
+        k.poly(ROOF[0], *(q[::-1] if axis == 0 else q))
     for a in (a0, a1):
         k.poly(trim, *[p(a, hh, oo) for oo, hh in profile])
-    k.pipe(trim, [p(a0, y + rise + 0.15, 0), p(a1, y + rise + 0.15, 0)], 0.25, 4)
+    k.pipe(ROOF[1], [p(a0, y + rise + 0.15, 0), p(a1, y + rise + 0.15, 0)], 0.25, 4)
 
 
-def gallery(k, mats, axis, a0, a1, c, y, out, width=5.0, wall=3.6, bay=4.0, both=False):
+def gallery(k, mats, axis, a0, a1, c, y, out, width=5.0, wall=3.6, bay=5.0, both=False):
     """A colonnaded gallery: a solid wall on the inner side, square pillars facing `out` (+1 or -1)."""
     stone, dark, trim = mats
 
@@ -79,21 +116,38 @@ def lotus(k, mats, x, z, y, r, height, body):
         w = r * 0.5
         k.poly(trim, (cx - ux * w, y + body * 0.8, cz - uz * w), (cx + ux * w, y + body * 0.8, cz + uz * w), (cx, y + body * 1.08, cz))
     slab(k, trim, x - r * 1.1, x + r * 1.1, y + body, y + body + 0.5, z - r * 1.1, z + r * 1.1)
+    # its bud: storeys one inside the next, corners stepped in, a fringe of leaf-shaped stones standing round each
     crown = height - body - 0.5
-    shares = [0.2, 0.18, 0.16, 0.13, 0.11, 0.09]
-    radii = [1.08, 1.04, 0.96, 0.84, 0.68, 0.5, 0.32]
-    at = y + body + 0.5
-    for i, share in enumerate(shares):
-        t = crown * 0.87 * share / 0.87
-        a, b = r * radii[i], r * radii[i + 1]
-        k.turned(stone, [(a * 0.92, 0), (a, t * 0.3), (b * 0.98, t * 0.82)], 12, at=(x, at, z), angle=25)
-        k.turned(trim, [(b * 1.12, t * 0.82), (b * 0.9, t)], 12, at=(x, at, z), angle=25)
-        # the ring of leaf-shaped stones standing round each tier
-        for dx, dz in ((1, 0), (-1, 0), (0, 1), (0, -1), (0.71, 0.71), (-0.71, 0.71), (0.71, -0.71), (-0.71, -0.71)):
-            px, pz, w = x + dx * a * 1.05, z + dz * a * 1.05, a * 0.17
-            k.poly(trim, (px - dz * w, at, pz + dx * w), (px + dz * w, at, pz - dx * w), (px - dx * a * 0.07, at + t * 0.7, pz - dz * a * 0.07))
-        at += t
-    k.turned(trim, [(r * 0.3, 0), (r * 0.36, crown * 0.05), (r * 0.14, crown * 0.09), (0.05, crown * 0.13)], 10, at=(x, at, z))
+    plan = [(1, 0.42), (0.86, 0.42), (0.86, 0.66), (0.66, 0.66), (0.66, 0.86), (0.42, 0.86), (0.42, 1)]
+    plan = [(a * c - b * d, a * d + b * c) for c, d in ((1, 0), (0, 1), (-1, 0), (0, -1)) for a, b in plan]
+
+    def tier(m, r0, y0, r1, y1):
+        for i, (a, b) in enumerate(plan):
+            c, d = plan[(i + 1) % len(plan)]
+            k.poly(m, (x + c * r0, y0, z + d * r0), (x + a * r0, y0, z + b * r0), (x + a * r1, y1, z + b * r1), (x + c * r1, y1, z + d * r1))
+
+    n = 9 if r > 6.5 else 7 if r > 4.8 else 5
+    share = [0.86 ** i for i in range(n)]
+    share = [a / sum(share) * 0.93 for a in share]
+    wide = lambda t: r * 1.06 * (1 - 0.88 * max(0, t) ** 1.75)
+    at, t = y + body + 0.5, 0.0
+    for a in share:
+        h, now, then = a * crown, wide(t), wide(t + a)
+        tier(stone, now * 0.90, at, now * 0.86, at + h * 0.52)
+        tier(ROOF[0], now * 0.86, at + h * 0.52, now * 1.02, at + h * 0.60)
+        tier(trim, now * 1.02, at + h * 0.60, then * 0.88, at + h + 0.02)
+        for i, (u, v) in enumerate(plan):
+            if i % 7 in (0, 3) or (i % 7 in (1, 5) and r > 4.8):
+                c, e = (u, v) if i % 7 else (1.0 * (u if abs(u) > abs(v) else 0), 1.0 * (v if abs(v) > abs(u) else 0))
+                l = math.hypot(c, e)
+                dx, dz, w = c / l, e / l, now * (0.13 if i % 7 else 0.24)
+                q = now * l * 0.97
+                px, pz, lift = x + dx * q, z + dz * q, h * (0.62 if i % 7 else 0.85)
+                for f in (1, -1) if r > 4.8 else (1,):
+                    trim.poly((px + dz * w * f, at + h * 0.78, pz - dx * w * f), (px - dz * w * f, at + h * 0.78, pz + dx * w * f), (px - dx * now * 0.06, at + h * 0.78 + lift, pz - dz * now * 0.06))
+        at += h
+        t += a
+    k.turned(ROOF[1], [(r * 0.24, 0), (r * 0.30, crown * 0.02), (r * 0.12, crown * 0.045), (0.05, crown * 0.075)], 8, at=(x, at, z))
 
 
 def pavilion(k, mats, x, z, y, w, d, wall, porch=True):
@@ -120,7 +174,7 @@ def stair(k, mats, x, z, dx, dz, width, y0, y1, run):
     for i in range(n):
         a, b = y0 + (y1 - y0) * i / n, y0 + (y1 - y0) * (i + 1) / n
         o0, o1 = run * (n - i) / n, run * (n - i - 1) / n
-        for m, q in ((dark, ((o0, a), (o0, b))), (trim, ((o0, b), (o1, b)))):
+        for m, q in ((stone, ((o0, a), (o0, b))), (trim, ((o0, b), (o1, b)))):
             (p, ya), (r, yb) = q
             k.poly(m, (x + dx * p - ux * h, ya, z + dz * p - uz * h), (x + dx * p + ux * h, ya, z + dz * p + uz * h), (x + dx * r + ux * h, yb, z + dz * r + uz * h), (x + dx * r - ux * h, yb, z + dz * r - uz * h))
     for s in (-1, 1):
@@ -143,9 +197,10 @@ def ring(k, mats, x0, x1, z0, z1, y, width, wall, gate=None):
 
 
 def build(name):
-    k = Kit()
-    mats = (mat("aw_stone", 0x80786a, 0.95), mat("aw_dark", 0x544e46, 0.95), mat("aw_trim", 0x9e9482, 0.9))
-    laterite = mat("aw_laterite", 0x84624c, 0.97)
+    k = Painted()
+    mats = (Skin(blocks("aw_sandblocks", 0xa09480, 14, 0.95, 31, 0.3), 7.0), mat("aw_dark", 0x38332d, 0.98), Skin(blocks("aw_carved", 0xb3a78f, 9, 0.8, 32, 0.25, 512), 4.0))
+    laterite = Skin(blocks("aw_laterite", 0x8f6a52, 12, 0.7, 33, 0.35, 256), 6.0)
+    ROOF[:] = [Skin(vault(), 4.0), mat("aw_finial", 0x857b6b, 0.95)]
     stone, dark, trim = mats
 
     # the outer terrace and first gallery ( the long walls of carvings )
@@ -198,9 +253,9 @@ def build(name):
     for x0, x1, w in ((-556, -122, 10), (-900, -566, 12)):
         slab(k, stone, x0, x1, -0.5, 1.3, -w / 2, w / 2)
         for z in (-w / 2 + 0.3, w / 2 - 0.3):
-            k.pipe(trim, [(x0, 2.2, z), (x1, 2.2, z)], 0.4, 5)
-            for i in range(int((x1 - x0) / 9) + 1):
-                slab(k, trim, x0 + i * 9 - 0.3, x0 + i * 9 + 0.3, 1.3, 2.1, z - 0.3, z + 0.3)
+            k.pipe(ROOF[1], [(x0, 2.2, z), (x1, 2.2, z)], 0.4, 5)
+            for i in range(int((x1 - x0) / 15) + 1):
+                slab(k, trim, x0 + i * 15 - 0.3, x0 + i * 15 + 0.3, 1.3, 2.1, z - 0.3, z + 0.3)
     for x in (-270, -200):  # the two libraries beside it
         for z in (-48, 48):
             slab(k, stone, x - 15, x + 15, 0, 1.6, z - 9, z + 9)
@@ -227,11 +282,14 @@ def build(name):
     slab(k, laterite, -561.9, -560.1, 0, 3.6, 125, 404)
     slab(k, laterite, 477.1, 478.9, 0, 3.6, -404, -5)
     slab(k, laterite, 477.1, 478.9, 0, 3.6, 21, 404)
-    return k.node(name, 30, ground=False)
+    skins = [m.solid("s%d" % i) for i, m in enumerate((mats[0], mats[2], laterite, ROOF[0]))]
+    return together(name, skins + [k.node("solid", ground=False)], 8.0, 0.5)
 
 
 if __name__ == "__main__":
-    out = sys.argv[1]
-    for name in sys.argv[2:]:
-        reset()
-        export(os.path.join(out, name + ".glb"), [build(name)])
+    out, name = sys.argv[1], sys.argv[2]
+    reset()
+    node = build(name)
+    if len(sys.argv) > 3:
+        look("/tmp/sf/prev/aw", (-20, 24, 0), 90, [(285, 6), (300, 28)], 1000)
+    export(os.path.join(out, name + ".glb"), [node])
