@@ -52,8 +52,8 @@ const keep = ( key, on ) => storage( () => localStorage.setItem( `world-drive.${
 // ride(): the ride's { entry, vehicle }; grounds(): what's driven and walked on; dry( east, north ):
 // a street, not water; free(): nothing's open over the view; showMenu( paused ), hideMenu(),
 // closeMap(): true if it was open; chased(): the police are after you; walker: the Driver's stand-in walk controller, told where you
-// step out.
-export function createMainGame( { renderer, scene, camera, canvas, driver, hud, walker, ride, grounds, dry, free, chased, showMenu, hideMenu, closeMap, resumeDrive, onPad = () => {}, echo = () => 0, crowd = () => null } ) {
+// step out; solids: what's walked round (foot-solids.js).
+export function createMainGame( { renderer, scene, camera, canvas, driver, hud, walker, ride, grounds, dry, free, chased, showMenu, hideMenu, closeMap, resumeDrive, onPad = () => {}, echo = () => 0, crowd = () => null, solids = null } ) {
 
 	const root = document.getElementById( 'foot' );
 	const settings = document.getElementById( 'settings' );
@@ -113,6 +113,7 @@ export function createMainGame( { renderer, scene, camera, canvas, driver, hud, 
 		toast,
 		// Walked as a third-person game is, the camera its own (on-foot.js); City Drive's alone so far.
 		follow: true,
+		solids,
 		calm: () => !! lessMotion?.matches,
 	} );
 	fillHudIcons( root );

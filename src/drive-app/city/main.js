@@ -72,6 +72,7 @@ import { buildCrossings, buildWalks, loadCrossings, loadWalks, walkTest } from '
 import { buildCity, facadeSun, loadCity, openCityKit, roadGrid, roadIndex, streetGrid, waterTime, openUp } from './build.js';
 import { buildProps, loadProps, loadTrees } from './props.js';
 import { TREES_CREDIT, realTrees } from './real-trees.js';
+import { createFootSolids } from './foot-solids.js';
 import { startSmash } from './smash.js';
 import { GLASS, HARD, SMASH, startDamage } from './damage.js';
 import { startWeather } from './weather.js';
@@ -487,7 +488,7 @@ const state = { vehicle: null, entry: null, start: null };
 // The main game's own things (main-game.js): looking round, sounds, music, the horn, getting out to
 // walk, boost pads and the switches for them in the menu, kept with the main game's in this browser.
 const game = createMainGame( {
-	renderer, scene, camera, canvas: renderer.domElement, driver, hud, walker, grounds, showMenu, resumeDrive: () => resume(),
+	renderer, scene, camera, canvas: renderer.domElement, driver, hud, walker, grounds, showMenu, resumeDrive: () => resume(), solids: createFootSolids( { city: () => city, outskirts: () => outskirts } ),
 	ride: () => state,
 	onPad: () => you.pad(),
 	echo: () => Math.max( below.state.share, halls.ride * 0.8 ),

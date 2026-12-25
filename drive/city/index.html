@@ -226,6 +226,7 @@
 			body.touch #foot .walk-buttons { display: grid; grid-template-columns: repeat( 2, 64px ); gap: 10px; position: fixed; right: calc( 20px + env( safe-area-inset-right, 0px ) ); bottom: calc( 24px + env( safe-area-inset-bottom, 0px ) ); z-index: 5; }
 			#foot .walk-buttons button { height: 56px; border-radius: 14px; border: 2px solid rgba( 255, 255, 255, 0.4 ); background: rgba( 0, 0, 0, 0.4 ); color: #fff; font: 800 12px/1 system-ui, sans-serif; letter-spacing: 0.04em; touch-action: none; user-select: none; -webkit-user-select: none; }
 			#foot .walk-buttons button.down { background: rgba( 255, 255, 255, 0.35 ); }
+			#foot .walk-ui:not( .can-slide ) .walk-slide:not( .down ), #foot .walk-ui:not( .can-flip ) .walk-flip:not( .down ) { visibility: hidden; }
 			#foot .walk-buttons .walk-jump { grid-column: 2; grid-row: 2 / span 2; height: 122px; font-size: 15px; }
 			body.touch #foot .walk-fuel { bottom: calc( 36px + env( safe-area-inset-bottom, 0px ) ); }
 			body.touch #foot .walk-get-in { bottom: calc( 74px + env( safe-area-inset-bottom, 0px ) ); }
@@ -346,8 +347,11 @@
 			body.touch #foot .walk-buttons { right: var( --r ); bottom: var( --b ); }
 			body.touch #foot .walk-buttons button { border-width: 1.5px; background: rgba( 9, 14, 23, 0.6 ); -webkit-touch-callout: none; }
 			body.touch #foot .walk-fuel { bottom: calc( var( --b ) + 10px ); }
-			body.touch #foot .walk-fuel.full { opacity: 0.6; }
-			body.touch #foot .walk-get-in { bottom: calc( var( --b ) + 46px ); }
+			body.touch #foot .walk-fuel.full { opacity: 0; }
+			/* (Over the buttons at the side, not on you.) */
+			body.touch #foot .walk-get-in { left: auto; right: var( --r ); transform: none; bottom: calc( var( --b ) + 200px ); }
+			/* (On its side there's no room over them, under the menu's: beside them.) */
+			@media ( orientation: landscape ) { body.touch #foot .walk-get-in { right: calc( var( --r ) + 148px ); bottom: calc( var( --b ) + 48px ); } }
 			body.touch #credit { bottom: max( 4px, calc( env( safe-area-inset-bottom ) - 13px ) ); width: fit-content; }
 			body.touch #credit .credit-chip { position: relative; padding: 2px 9px; font-size: 11px; line-height: 15px; background: rgba( 9, 14, 23, 0.55 ); }
 			/* (Small to look at, a little bigger to hit.) */
@@ -367,7 +371,6 @@
 				body.touch #tray:not( [hidden] ) { top: calc( var( --t ) + 144px ); right: calc( var( --r ) + 56px ); grid-template-rows: none; grid-auto-flow: row; grid-template-columns: 84px 84px; max-width: none; }
 				body.touch[data-mode='walking'] #tray:not( [hidden] ) { top: calc( var( --t ) + 50px ); }
 				body.touch #foot .walk-fuel { left: calc( var( --l ) + 8px ); width: 130px; transform: none; bottom: calc( var( --b ) + 146px ); }
-				body.touch #foot .walk-get-in { bottom: calc( var( --b ) + 206px ); }
 			}
 			/* A small one, or with Safari's bars showing: shorter buttons, so they don't meet. */
 			@media ( orientation: portrait ) and ( max-width: 520px ) and ( max-height: 640px ) {
@@ -389,8 +392,6 @@
 				body.touch #hud .dhud-tricks .points { font-size: 15px; }
 				/* (Clear of the stick's corner, a row down.) */
 				body.touch:has( #you, #goal ) #wanted { left: var( --goal-left ); }
-				/* (Beside you, not on you.) */
-				body.touch #foot .walk-get-in { left: 38%; }
 			}
 			/* A tablet has room for a bigger map and stick. */
 			@media ( min-width: 700px ) and ( min-height: 600px ) {

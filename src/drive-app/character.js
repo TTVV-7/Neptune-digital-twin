@@ -297,6 +297,8 @@ export function buildCharacter( art, wear = {} ) {
 	return {
 		group,
 		height: figure.height,
+		// What the jetpack is strapped to.
+		chest: figure.chest,
 		// state: figure.js's pose's, and `speed` through the air (m/s) for the cape.
 		pose( state = {}, dt = 0 ) {
 
