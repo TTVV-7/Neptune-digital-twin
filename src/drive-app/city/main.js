@@ -66,7 +66,8 @@ import { buildModels, loadModels, loadNearModels } from './models.js';
 import { buildExtras, loadExtras } from './extras.js';
 import { buildShops, loadShops } from './shops.js';
 import { placeShops, within } from './place-shops.js';
-import { buildFar, loadFar, placeFar } from './far.js';
+import { buildFar, cleared, landsEnd, loadFar, placeFar } from './far.js';
+import { createSoaring, createWideLand, heightOn } from './wide-land.js';
 import { tileCity } from './tiles.js';
 import { fileSquares } from './nearby.js';
 import { cityLook } from './look.js';
@@ -373,6 +374,8 @@ const view = {
 	},
 };
 // Past a built place's square: the squares next to it, loaded as the ride nears them (outskirts.js).
+let wideLand = null, landFloor = null;
+const soaring = createSoaring();
 let skyline = null, farLand = null, farTowers = null, skylineOff = false;
 // A wonder's country (wonder-land.js), and the clear air it's seen through: to the horizon, not the draw range.
 let wonder = null;
@@ -1237,6 +1240,8 @@ async function openCity( id, { hold = false } = {} ) {
 		skyline?.dispose();
 		farTowers?.dispose();
 		skyline = farLand = farTowers = null;
+		wideLand?.dispose();
+		wideLand = landFloor = null;
 		aloft.set( 0, 0 );
 		wonder?.drive?.dispose();
 		wonder?.dispose();
@@ -1519,12 +1524,17 @@ async function openCity( id, { hold = false } = {} ) {
 			drawnBeyond( true );
 
 		}
+		// (Wet winters bring the snow lower on the rain coast.)
+		const asLand = { haze: AIR, snowLine: snowLineAt( spec.place?.lat ?? 0 ) - ( data.raised ?? 0 ) - ( lookOf( spec ).name === 'Rain coast' ? 300 : 0 ), look: lookOf( spec ),
+			squares: () => outskirts && { side: outskirts.side, range: DRAW_RANGE, list: outskirts.shown } };
+		if ( ! land && spec.place && data.ground.moved && params.get( 'far' ) !== '0' ) wideLand = createWideLand( { data, scene, decode: elevationPicture, own: () => farLand, small: touch, space: params.get( 'land' ) !== '0', ...asLand } );
 		if ( ! land && spec.place && params.get( 'far' ) !== '0' ) placeFar( data, { decode: elevationPicture, space: params.get( 'land' ) !== '0', spacing: touch ? 300 : 200 } ).then( far => {
 
 			if ( ! far || hillsFor !== built ) return;
-			built.group.add( buildFar( far, { haze: AIR, // (Wet winters bring it lower on the rain coast.)
-				snowLine: snowLineAt( spec.place.lat ) - ( data.raised ?? 0 ) - ( lookOf( spec ).name === 'Rain coast' ? 300 : 0 ), look: lookOf( spec ),
-				squares: () => outskirts && { side: outskirts.side, range: DRAW_RANGE, list: outskirts.shown } } ) );
+			built.group.add( buildFar( far, asLand ) );
+			landFloor = buildFar( far.floor, { ...asLand, squares: null } );
+			landFloor.visible = false;
+			built.group.add( landFloor );
 			farLand = far;
 			drawnBeyond( true );
 			standTowers( built, data );
@@ -2075,16 +2085,96 @@ function showChart( dt ) {
 
 }
 
+// The simple land's height at a spot (m), wherever it's laid; null where it isn't.
+function landUnder( east, north ) {
+
+	if ( ! farLand ) return null;
+	const own = city?.data?.size && Math.max( Math.abs( east ), Math.abs( north ) ) < city.data.size[ 0 ] / 2 ? null : heightOn( farLand, east, north );
+	return own ?? wideLand?.heightAt( east, north ) ?? null;
+
+}
+
+driver.landUnder = landUnder;
+
+// High up, the ground made simple (wide-land.js): the streets left undrawn and unasked for, and the plain land clear of
+// haze and laid out to further off, wherever the ride's got to.
+const SEES = { near: camera.near, far: camera.far };
+function soar( at, driving, dt ) {
+
+	const flying = driving && !! driver.aircraft?.on && ! game.walking && !! farLand && !! outskirts && ! wonder && ! uncover.on && ! sights.on;
+	const { high } = soaring.update( { flying, height: driver.aircraft?.height ?? 0, speed: at.speed ?? 0, range: DRAW_RANGE, dt } );
+	const up = flying ? ( driver.aircraft.height / DRAW_RANGE - 0.7 ) / 0.35 : 0, clear = Math.min( 1, Math.max( 0, up ) );
+	cleared.value = clear * clear * ( 3 - 2 * clear );
+	const out = Math.max( Math.abs( at.east ), Math.abs( at.north ) ) > 25000;
+	wideLand?.update( { east: at.east, north: at.north, wanted: flying || out } );
+	if ( landFloor ) landFloor.visible = high;
+	landsEnd.value = wideLand && ( flying || out ) ? wideLand.reach : 1e9;
+	if ( wonder ) return;
+	// (Nothing's nearer than the ride itself: the depth reaches further for it.)
+	const near = high ? 3 : SEES.near, far = high ? wideLand?.reach ?? SEES.far : SEES.far;
+	if ( camera.near !== near || camera.far !== far ) { Object.assign( camera, { near, far } ); camera.updateProjectionMatrix(); }
+
+}
+
+// Just for the picture: the first square's own things left out, and the haze out where the land ends, for the sea as for
+// the land. (Put back after: other parts go by both.)
+const putAway = { things: [], near: 0, far: 0, by: 1 };
+function simpler() {
+
+	const { near, far } = scene.fog, by = 1 + cleared.value * Math.max( 0, landsEnd.value / DRAW_RANGE - 1 );
+	Object.assign( putAway, { near, far, by: wonder || landsEnd.value > 1e6 ? 1 : by } );
+	scene.fog.near *= putAway.by;
+	scene.fog.far *= putAway.by;
+	if ( ! soaring.state.high || ! city?.group ) return;
+	const stays = o => /^(far|water)$/.test( o.name ) || o.children.some( stays );
+	( function leave( group ) {
+
+		for ( const o of group.children ) if ( o.visible ) {
+
+			if ( ! stays( o ) ) { o.visible = false; putAway.things.push( o ); } else if ( ! /^(far|water)$/.test( o.name ) ) leave( o );
+
+		}
+
+	} )( city.group );
+
+}
+
+function asBefore() {
+
+	if ( putAway.by !== 1 ) Object.assign( scene.fog, { near: putAway.near, far: putAway.far } );
+	putAway.by = 1;
+	for ( const o of putAway.things ) o.visible = true;
+	putAway.things.length = 0;
+
+}
+
 // Past the built ground before the next square is ready (driven fast at it, or landed on it): held
 // at the last spot on built ground, stopped, until it's there.
-const edge = { spot: null, said: 0 };
+// (Down from the air on ground that's still to come: held there, on the simple land, not back where it took off.)
+const edge = { spot: null, said: 0, aloft: false, down: false };
 function holdAtEdge() {
 
 	if ( ! outskirts || ! driver.active || ! city?.data?.size ) return;
 	const half = city.data.size[ 0 ] / 2;
 	const built = ( Math.abs( driver.east ) < half && Math.abs( driver.north ) < half ) || !! outskirts.under( driver.east, driver.north );
-	if ( built ) { if ( driver.grounded ) edge.spot = { east: driver.east, north: driver.north, y: driver.y }; return; }
-	if ( driver.aircraft?.on || ! driver.grounded || ! edge.spot ) return;
+	if ( built && edge.down ) {
+
+		edge.down = false;
+		driver.y = Math.max( driver.y, city.heightAt( driver.east, driver.north ) + 0.5 );
+
+	}
+
+	if ( built ) { edge.aloft = !! driver.aircraft?.on; if ( driver.grounded ) edge.spot = { east: driver.east, north: driver.north, y: driver.y }; return; }
+	if ( driver.aircraft?.on ) { edge.aloft = true; return; }
+	if ( edge.aloft ) {
+
+		edge.aloft = false;
+		edge.down = true;
+		edge.spot = { east: driver.east, north: driver.north, y: landUnder( driver.east, driver.north ) ?? driver.y };
+
+	}
+
+	if ( ! driver.grounded && ! edge.down || ! edge.spot ) return;
 	Object.assign( driver, edge.spot, { speed: 0, vy: 0 } );
 	driver.setVelocity?.( 0, 0 );
 	const now = performance.now();
@@ -2513,7 +2603,7 @@ const you = createYou( { scene, camera, driver, hud, chase, game, ride: () => st
 you.onRides( refreshRides );
 // Uncover the Earth (uncover.js): the streets you've driven stay lit, on the road, on the small map and
 // in the city from above (U).
-const uncover = createUncover( { renderer, scene, camera, driver, hud, game, small: touch, city: () => city, outskirts: () => outskirts, whereIs, afloat: () => float.on, resume: () => resume(), stats, boards: you.streetBoards } );
+const uncover = createUncover( { renderer, scene, camera, driver, hud, game, small: touch, city: () => city, outskirts: () => outskirts, whereIs, afloat: () => float.on, resume: () => resume(), stats, boards: you.streetBoards, high: () => soaring.state.high } );
 // The real pipes under the street, where a city's published them (pipes.js): J, or the Below chip.
 const pipes = createPipes( { renderer, scene, camera, driver, game, hud, small: touch, city: () => city, whereIs, spotOf, busy: () => uncover.on || sights.on || !! below.state.eye?.roofed, stats } );
 // The insides of the buildings the ram goes into (insides.js).
@@ -2699,15 +2789,17 @@ renderer.setAnimationLoop( time => {
 	guard( 'edge', () => holdAtEdge() );
 	const here = game.here();
 	guard( 'arrivals', () => arrivals.tick( view.opening || !! window.cityLoad?.active ) );
-	guard( 'outskirts', () => outskirts?.update( { driving: !! here, east: ( here ?? driver ).east, north: ( here ?? driver ).north, heading: ( here ?? driver ).heading, speed: ( here ?? driver ).speed, flying: !! driver.aircraft?.on, camera, range: uncover.range || DRAW_RANGE, driver, dt, from: { east, north }, clock: city?.traffic?.clock ?? 0, reachFar: touch ? DRAW_RANGE * 0.73 : 0 } ) );
+	guard( 'high up', () => soar( here ?? driver, !! here, dt ) );
+	const { high, asking } = soaring.state;
+	guard( 'outskirts', () => outskirts?.update( { high, asking, driving: !! here, east: ( here ?? driver ).east, north: ( here ?? driver ).north, heading: ( here ?? driver ).heading, speed: ( here ?? driver ).speed, flying: !! driver.aircraft?.on, camera, range: uncover.range || DRAW_RANGE, driver, dt, from: { east, north }, clock: city?.traffic?.clock ?? 0, reachFar: touch ? DRAW_RANGE * 0.73 : 0 } ) );
 	guard( 'wonder', () => { if ( wonder ) { camera.updateMatrixWorld(); wonder.drive?.update( camera ); wonder.update( camera, viewCone.setFromProjectionMatrix( viewWay.multiplyMatrices( camera.projectionMatrix, camera.matrixWorldInverse ) ) ); } } );
-	guard( 'skyline', () => { if ( ! skyline ) return; if ( ! skylineOff ) closing.y = skyline.reach / DRAW_RANGE; const at = here ?? driver; skyline.update( { east: at.east, north: at.north, heading: at.heading, camera, range: uncover.range || DRAW_RANGE } ); } );
+	guard( 'skyline', () => { if ( ! skyline ) return; if ( ! skylineOff ) closing.y = skyline.reach / DRAW_RANGE; const at = here ?? driver; skyline.update( { east: at.east, north: at.north, heading: at.heading, camera, range: high ? 0 : uncover.range || DRAW_RANGE } ); } );
 	guard( 'far towers', () => {
 
 		// (They can be here before the place is.)
 		if ( ! farTowers || ! city ) return;
 		const shown = ! skylineOff && ! uncover.range;
-		farTowers.update( { range: DRAW_RANGE, half: city.data.size[ 0 ] / 2, side: outskirts?.side, real: () => new Set( ( outskirts?.shown ?? [] ).filter( tile => tile.shown === 1 ).map( tile => `${ tile.i },${ tile.j }` ) ), blocks: key => !! skyline?.has( key ), shown } );
+		farTowers.update( { range: high ? 0 : DRAW_RANGE, half: city.data.size[ 0 ] / 2, side: outskirts?.side, real: () => new Set( ( outskirts?.shown ?? [] ).filter( tile => tile.shown === 1 ).map( tile => `${ tile.i },${ tile.j }` ) ), blocks: key => !! skyline?.has( key ), shown } );
 		// (Not in the weather's fog, which brings the far distance in.)
 		aloft.x = shown ? 0.8 * Math.min( 1, Math.max( 0, ( scene.fog.far / DRAW_RANGE - 0.4 ) / 0.5 ) ) : 0;
 
@@ -2797,6 +2889,7 @@ renderer.setAnimationLoop( time => {
 	if ( view.hidden ) return;
 	if ( ! quality.drawing ) return;
 	guard( 'shade', () => shade.update( camera, city, outskirts ) );
+	guard( 'simpler', () => simpler() );
 	if ( uncover.on ) guard( 'uncover', () => uncover.draw( daytime.state.night ) );
 	else if ( pipes.drawing && ! guard.failed.has( 'pipes picture' ) && guard( 'pipes picture', () => { pipes.draw(); return true; } ) === true ) { /* drawn */ }
 	else if ( styles.on && ! guard.failed.has( 'style' ) && guard( 'style', () => { styles.render(); return true; } ) === true ) { /* drawn */ }
@@ -2820,6 +2913,7 @@ renderer.setAnimationLoop( time => {
 		} );
 
 	}
+	asBefore();
 	view.drawn ++;
 
 } );
@@ -2829,7 +2923,7 @@ window.cityDrive = { guard, submarine, flood, flooding, below, game, gamepad, co
 
 	return city;
 
-}, get skyline() { return skyline; }, get farTowers() { return farTowers; }, get outskirts() {
+}, soaring, get wideLand() { return wideLand; }, get skyline() { return skyline; }, get farTowers() { return farTowers; }, get outskirts() {
 
 	return outskirts;
 
