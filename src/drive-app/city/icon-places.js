@@ -647,6 +647,12 @@ export const ICON_PLACES = [
 	{ id: 'brockton-lighthouse', lat: 49.300894, lon: - 123.116995, afloat: 0, far: 500, reach: 4, heading: 160, size: [ 6, 6 ], clear: [ - 3, - 3, 3, 3 ] },
 	{ id: 'prospect-lighthouse', lat: 49.314003, lon: - 123.141448, afloat: 0, far: 500, reach: 4, heading: 0, size: [ 7, 7 ], clear: [ - 3, - 3, 3, 3 ] },
 	{ id: 'siwash-rock', lat: 49.308753, lon: - 123.156019, afloat: 0, far: 900, reach: 9, heading: 60, size: [ 20, 18 ], clear: [ - 6, - 6, 6, 6 ] },
+	// Burrard Inlet's shore (scripts/blender/inlet.py): Port Moody, Westridge and Kitsilano.
+	{ id: 'moody-pier', lat: 49.2823, lon: - 122.85, afloat: 0, far: 500, reach: 6, heading: 90, size: [ 30, 150 ], clear: [ 0, 0, 0, 0 ] },
+	{ id: 'moody-sulphur', lat: 49.284, lon: - 122.864, far: 1100, reach: 20, heading: 90, size: [ 110, 400 ], clear: [ - 75, - 170, 24, 235 ], works: [ [ - 75, - 170, 24, 235 ] ] },
+	{ id: 'moody-tanker', lat: 49.289353, lon: - 122.866967, afloat: 0, far: 1100, reach: 40, heading: 90, size: [ 140, 150 ], clear: [ 0, 0, 0, 0 ] },
+	{ id: 'westridge-tankers', lat: 49.2905, lon: - 122.955, afloat: 0, far: 1400, reach: 60, heading: 90, size: [ 280, 220 ], clear: [ 0, 0, 0, 0 ], works: [ [ - 210, - 230, 170, - 40 ] ] },
+	{ id: 'maritime-museum', lat: 49.277491, lon: - 123.147194, far: 800, reach: 10, heading: 90, size: [ 75, 42 ], clear: [ - 66, - 22, 11, 22 ], stand: [ 10, 45 ] },
 	// Steveston (scripts/blender/steveston.py): the Gulf of Georgia Cannery on its wharf, and the fishing fleet tied along the floats.
 	{ id: 'steveston-cannery', lat: 49.124617, lon: - 123.186789, reach: 40, far: 400, heading: 90, size: [ 75, 90 ], clear: [ - 40, - 57, 36, 33 ] },
 	{ id: 'steveston-boats', lat: 49.1234, lon: - 123.1855, afloat: 0, far: 600, reach: 9, heading: 90, size: [ 220, 160 ], clear: [ 0, 0, 0, 0 ] },
