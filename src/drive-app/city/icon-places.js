@@ -583,7 +583,7 @@ export const ICON_PLACES = [
 	{ id: 'lingyen-temple', lat: 49.132902, lon: - 123.090178, far: 1500, reach: 50, heading: 90, size: [ 90, 82 ], clear: [ - 38, - 34, 46, 49 ], flat: true, stand: [ - 70, 8, 0, 8 ], open: 14 },
 	{ id: 'thrangu-monastery', lat: 49.154152, lon: - 123.090702, far: 1500, reach: 34, heading: 90, size: [ 62, 30 ], clear: [ - 24, - 11, 35, 14 ], flat: true, stand: [ - 66, 2, 0, 2 ], open: 14 },
 	{ id: 'victoria-empress', lat: 48.4217, lon: - 123.3674, far: 2400, reach: 60, heading: 99, size: [ 104, 154 ], clear: [ - 50, - 91, 54, 64 ], stand: [ - 120, 6, - 30, 4 ], open: 16 },
-	{ id: 'ubc-museum', lat: 49.2694, lon: - 123.2593, far: 1800, reach: 50, heading: 112, size: [ 100, 142 ], clear: [ - 64, - 84, 37, 61 ], flat: true, stand: [ - 60, - 110, - 18, - 45 ], open: 14 },
+	{ id: 'ubc-museum', lat: 49.2694, lon: - 123.2593, far: 1800, reach: 50, heading: 112, size: [ 100, 142 ], clear: [ - 64, - 84, 37, 61 ], also: [ [ - 90, 66, - 63, 90 ] ], bare: [ [ - 112, - 40, 37, 61 ], [ - 95, 58, - 58, 92 ] ], flat: [ [ - 64, - 84, 37, 61 ], [ - 92, 62, - 60, 92 ] ], stand: [ - 118, 30, - 40, 28 ], open: 14 },
 	{ id: 'langley-fort', lat: 49.1678, lon: - 122.5718, far: 900, reach: 60, heading: 90, size: [ 170, 170 ], flat: true, clear: [ 0, 0, 0.1, 0.1 ], stand: [ 70, 45, 5, 5 ], open: 14 },
 	{ id: 'quebec-chateau', lat: 46.81195, lon: - 71.2053, far: 3000, reach: 60, heading: 90, size: [ 148, 132 ], summit: true, clear: [ - 88, - 53, 62, 82 ], stand: [ - 140, 40, - 30, 5 ], open: 16 },
 	{ id: 'banff-springs', lat: 51.1645, lon: - 115.562, far: 3200, reach: 60, heading: 90, size: [ 218, 260 ], clear: [ - 75, - 76, 150, 190 ], stand: [ 190, - 20, 70, 100 ], open: 16 },
