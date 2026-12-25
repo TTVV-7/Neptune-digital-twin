@@ -1,4 +1,4 @@
-"""Teotihuacan, Tikal, Amritsar's Golden Temple and Easter Island's Ahu Tongariki for City Drive.
+"""Teotihuacan, Tikal and Amritsar's Golden Temple for City Drive.
   python ancient.py OUT id    ( one a run; x east, z south, metres from each one's own middle; heading 90 in
 icon-places.js ) Shapes from OpenStreetMap; photos looked at only."""
 import math
@@ -214,48 +214,7 @@ def golden(k):
     dome(p[0], p[1], p[2], 5.5)
 
 
-def tongariki(k):
-    tuff = mat("an_tuff", 0x7d7266, 0.97)
-    shade = mat("an_socket", 0x453e36, 0.97)
-    basalt = mat("an_basalt", 0x55504a, 0.97)
-    red = mat("an_scoria", 0x8a4a34, 0.97)
-    # u along the platform, v the way they face ( inland, west-south-west )
-    ax, az = 0.516, -0.857
-    turn = math.degrees(math.atan2(az, ax))
-    f = Block(k, 0, 0, turn)
-    front = 1 if (-az) * -0.857 + ax * -0.516 > 0 else -1  # ( +v of the frame is ( -az, ax ) )
-    frustum(f, basalt, -50, 50, -4.5, 4.5, -0.5, 3.0, 0.5)
-    frustum(f, basalt, -52, 52, -6, 6, -0.5, 1.4, 1.2)
-    f.quad(basalt, (-50, 0.05, front * 6), (50, 0.05, front * 6), (50, 1.1, front * 4), (-50, 1.1, front * 4))
-    talls = [6.2, 7.0, 6.6, 8.0, 7.2, 8.6, 6.8, 7.8, 9.0, 7.4, 6.4, 8.2, 6.9, 7.6, 5.8]
-    for i, tall in enumerate(talls):
-        u = -44 + i * 6.3
-        w = tall * 0.2
-
-        def box(m, a, b, y0, y1, v0, v1, taper=0.0, u=u):
-            lo, hi = sorted((front * v0, front * v1))
-            frustum(f, m, u + a, u + b, lo, hi, 3.0 + y0, 3.0 + y1, taper)
-
-        box(tuff, -w, w, 0, tall * 0.16, -w * 0.62, w * 0.62)
-        box(tuff, -w * 0.9, w * 0.9, tall * 0.16, tall * 0.55, -w * 0.55, w * 0.55, -w * 0.12)
-        for side in (-1, 1):  # arms down the sides
-            box(tuff, side * w * 1.12 - w * 0.14, side * w * 1.12 + w * 0.14, tall * 0.14, tall * 0.5, -w * 0.3, w * 0.4)
-        box(tuff, -w * 0.62, w * 0.62, tall * 0.55, tall * 0.6, -w * 0.42, w * 0.42)
-        box(tuff, -w * 0.78, w * 0.78, tall * 0.6, tall, -w * 0.55, w * 0.55, w * 0.06)
-        box(tuff, -w * 0.84, w * 0.84, tall * 0.85, tall * 0.9, -w * 0.45, w * 0.74)  # brow
-        box(shade, -w * 0.66, -w * 0.18, tall * 0.81, tall * 0.85, w * 0.45, w * 0.58)
-        box(shade, w * 0.18, w * 0.66, tall * 0.81, tall * 0.85, w * 0.45, w * 0.58)
-        box(tuff, -w * 0.16, w * 0.16, tall * 0.68, tall * 0.87, w * 0.45, w * 0.92, w * 0.05)  # nose
-        box(shade, -w * 0.4, w * 0.4, tall * 0.65, tall * 0.665, w * 0.5, w * 0.6)  # lips
-        box(tuff, -w * 0.45, w * 0.45, tall * 0.6, tall * 0.645, w * 0.45, w * 0.68)  # chin
-        for side in (-1, 1):
-            box(tuff, side * w * 0.84 - w * 0.08, side * w * 0.84 + w * 0.08, tall * 0.66, tall * 0.86, -w * 0.15, w * 0.15)
-        if i == 9:
-            p = f.at(u, 3.0 + tall, 0)
-            k.turned(red, [(w * 0.95, 0), (w * 1.0, tall * 0.16), (w * 0.55, tall * 0.17), (w * 0.5, tall * 0.23), (0.05, tall * 0.23)], 12, at=p, angle=25)
-
-
-PLACES = {"teo-sun": (teo_sun, 20), "teo-moon": (teo_moon, 16), "teo-platform": (teo_platform, 4), "tikal-temples": (tikal, 14), "golden-temple": (golden, 8), "ahu-tongariki": (tongariki, 5)}
+PLACES = {"teo-sun": (teo_sun, 20), "teo-moon": (teo_moon, 16), "teo-platform": (teo_platform, 4), "tikal-temples": (tikal, 14), "golden-temple": (golden, 8)}
 
 if __name__ == "__main__":
     out, name = sys.argv[1], sys.argv[2]
