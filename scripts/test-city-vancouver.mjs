@@ -162,6 +162,8 @@ test( 'the North Shore: every tree a real one, none on a bridge or in the port',
 	assert.ok( rock.trees.length / 4 > 500, `trees in White Rock: ${ rock?.trees.length / 4 }` );
 	const sfu = await at( 49.2790, - 122.9190, 480 );
 	assert.ok( sfu.trees.length / 4 > 500, `trees at SFU: ${ sfu?.trees.length / 4 }` );
+	const centre = await at( 49.1890, - 122.8490, 480 );
+	assert.ok( centre.trees.length / 4 > 300, `trees in Surrey City Centre: ${ centre?.trees.length / 4 }` );
 	assert.equal( await realTrees( 'nyc', { origin: [ 40.75, - 73.98 ], size: [ 960, 960 ] }, site ), null );
 
 } );

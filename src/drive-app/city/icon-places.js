@@ -624,6 +624,10 @@ export const ICON_PLACES = [
 	{ id: 'whiterock-station', lat: 49.021706, lon: - 122.807434, flat: true, reach: 30, heading: 114, size: [ 46, 12 ], clear: [ - 24, - 7, 24, 9 ] },
 	// Burnaby Mountain: SFU's Academic Quadrangle, on the open map's own corners.
 	{ id: 'sfu-quadrangle', lat: 49.278927, lon: - 122.916537, flat: true, reach: 95, heading: 90, size: [ 162, 162 ], clear: [ - 45, - 45, 45, 45 ], stand: [ 20, 38, - 20, - 40 ] },
+	// Surrey City Centre: the library, City Hall and Central City's tower, on their mapped corners.
+	{ id: 'surrey-library', lat: 49.190655, lon: - 122.849395, flat: true, reach: 45, heading: 90, size: [ 56, 84 ], clear: [ - 16, - 26, 16, 26 ], stand: [ - 55, 25, 0, 0 ] },
+	{ id: 'surrey-hall', lat: 49.19124, lon: - 122.849282, flat: true, reach: 65, heading: 90, size: [ 124, 68 ], clear: [ - 45, - 22, 45, 16 ] },
+	{ id: 'surrey-tower', lat: 49.187827, lon: - 122.849676, flat: true, reach: 45, far: 500, heading: 90, size: [ 50, 80 ], clear: [ - 16, - 22, 16, 22 ] },
 	// Kingman, on Route 66: the locomotive in its park, the old powerhouse, and the shield a car drives through.
 	{ id: 'kingman-steam', lat: 35.189645, lon: - 114.05798, flat: true, reach: 24, heading: 15, size: [ 46, 8 ], clear: [ - 26, - 6, 24, 6 ], stand: [ - 41, - 26, 0, 0 ], open: 12 },
 	{ id: 'kingman-powerhouse', lat: 35.189103, lon: - 114.05893, reach: 30, heading: 102, size: [ 52, 36 ], clear: [ - 28, - 20, 30, 20 ] },
