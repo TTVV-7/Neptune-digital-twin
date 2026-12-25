@@ -155,6 +155,9 @@ test( 'the North Shore: every tree a real one, none on a bridge or in the port',
 	// None downtown (the city has its own list), and none at all when a file doesn't come: made-up ones are planted then.
 	assert.equal( await at( 49.283, - 123.12, 480 ), null );
 	assert.equal( await realTrees( 'vancouver', { origin: [ 49.3372, - 123.1015 ], size: [ 960, 960 ] }, async () => null ), null );
+	// New Westminster's own, apart from the North Shore's.
+	const west = await at( 49.2110, - 122.9150, 480 );
+	assert.ok( west.trees.length / 4 > 500, `trees in New Westminster: ${ west?.trees.length / 4 }` );
 	assert.equal( await realTrees( 'nyc', { origin: [ 40.75, - 73.98 ], size: [ 960, 960 ] }, site ), null );
 
 } );

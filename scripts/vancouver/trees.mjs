@@ -1,15 +1,20 @@
 // The North Shore's trees (trees.py) packed for the game: real-trees.js's files, one to a map tile, and which tiles there are.
 //   node scripts/vancouver/trees.mjs ~/.cache/vancouver-metro
+//   node scripts/vancouver/trees.mjs <folder of scripts/newwest/footprints.py> newwest
 // A tree's kind by how it stands: a cone is a fir, a cedar or a spruce, a dome a maple, an oak, a birch or (low) a cherry.
 import { mkdirSync, readFileSync, readdirSync, rmSync, writeFileSync } from 'node:fs';
 import { join } from 'node:path';
 import { packStreets } from '../../src/drive-app/city/street-records.js';
 import { realRing, within } from '../../src/drive-app/city/real-trees.js';
 
-const Z = 14, STEP = 3, out = new URL( '../../drive/public/cities/trees/vancouver/', import.meta.url ).pathname, ring = realRing( 'vancouver' );
+const WEST = process.argv[ 3 ] === 'newwest', area = WEST ? 'newwest' : 'vancouver';
+const Z = 14, STEP = 3, out = new URL( `../../drive/public/cities/trees/${ area }/`, import.meta.url ).pathname, ring = realRing( 'vancouver', WEST ? 1 : 0 );
 const tiles = new Map(), count = {};
 // What the lidar has as tall as trees and isn't: the two bridges, and the port's trains, cranes, stacks and heaps. [ lat, lon, ... ] round each.
-const NOT = [
+const NOT = WEST ? [
+	// The Fraser under the bridges (SkyBridge, Pattullo, the rail bridge).
+	[ 49.1990, - 122.9180, 49.2025, - 122.9040, 49.2075, - 122.8940, 49.2110, - 122.8890, 49.2060, - 122.8840, 49.1990, - 122.8950, 49.1930, - 122.9150, 49.1840, - 122.9400, 49.1880, - 122.9450, 49.1950, - 122.9250 ],
+] : [
 	[ 49.3146, - 123.1396, 49.3180, - 123.1368, 49.3212, - 123.1336, 49.3208, - 123.1329, 49.3176, - 123.1361, 49.3142, - 123.1388 ],
 	[ 49.2922, - 123.0274, 49.3018, - 123.0274, 49.3018, - 123.0254, 49.2988, - 123.0236, 49.2922, - 123.0236 ],
 	[ 49.3147, - 123.1268, 49.3160, - 123.1245, 49.3163, - 123.1180, 49.3155, - 123.1140, 49.3150, - 123.1105, 49.3152, - 123.1065, 49.3146, - 123.1037, 49.3131, - 123.1030, 49.3132, - 123.0935, 49.3135, - 123.0918, 49.3095, - 123.0895, 49.3060, - 123.1000, 49.3070, - 123.1300 ],
@@ -17,10 +22,10 @@ const NOT = [
 ];
 const inside = ( ring, y, x ) => { let odd = false; for ( let i = 0, j = ring.length - 2; i < ring.length; j = i, i += 2 ) if ( ring[ i ] > y !== ring[ j ] > y && x < ( ring[ j + 1 ] - ring[ i + 1 ] ) * ( y - ring[ i ] ) / ( ring[ j ] - ring[ i ] ) + ring[ i + 1 ] ) odd = ! odd; return odd; };
 // And a tower's own edge, where its walls stand a little off its outline: nothing over 14 m within 3 m of a building.
-const R = 111195, [ LAT, LON ] = [ 49.245, - 123.03 ], COS = Math.cos( LAT * Math.PI / 180 ), CELL = 60, towers = new Map();
+const R = 111195, [ LAT, LON ] = WEST ? [ 49.21, - 122.92 ] : [ 49.245, - 123.03 ], COS = Math.cos( LAT * Math.PI / 180 ), CELL = 60, towers = new Map();
 for ( const b of JSON.parse( readFileSync( join( process.argv[ 2 ], 'buildings.json' ), 'utf8' ) ) ) {
 
-	if ( b.lat < 49.294 || b.lon < - 123.3 ) continue;
+	if ( ! WEST && ( b.lat < 49.294 || b.lon < - 123.3 ) ) continue;
 	const xs = b.ring.map( q => q[ 0 ] ), ys = b.ring.map( q => q[ 1 ] );
 	for ( let i = Math.floor( ( Math.min( ...xs ) - 3 ) / CELL ); i <= Math.floor( ( Math.max( ...xs ) + 3 ) / CELL ); i ++ ) for ( let j = Math.floor( ( Math.min( ...ys ) - 3 ) / CELL ); j <= Math.floor( ( Math.max( ...ys ) + 3 ) / CELL ); j ++ ) { const key = `${ i },${ j }`; if ( ! towers.has( key ) ) towers.set( key, [] ); towers.get( key ).push( b.ring.flat() ); }
 
@@ -40,7 +45,7 @@ for ( const line of readFileSync( join( process.argv[ 2 ], 'trees.jsonl' ), 'utf
 	if ( onBuilding( lat, lon, height > 14 ? 3 : 0.1 ) ) { left[ 1 ] ++; continue; }
 	const r = roll( lat, lon, 1 );
 	// (Over 24 m here nearly everything is a conifer, however its crown reads at a metre a dot.)
-	const town = height < 20 && TOWN.some( ( [ a, b, c, d ] ) => lat > a && lat < c && lon > b && lon < d );
+	const town = height < 20 && ( WEST || TOWN.some( ( [ a, b, c, d ] ) => lat > a && lat < c && lon > b && lon < d ) );
 	const conifer = town ? height > 15 && cone > 0.6 : height > 26 ? true : height > 24 ? r < 0.94 : height > 15 ? cone > 0.22 || r < 0.45 : cone > 0.45 || r < 0.12, s = roll( lat, lon, 2 );
 	const kind = conifer ? s < 0.5 ? 'fir' : s < 0.88 ? 'cedar' : 'spruce' : height < 8 && s < 0.35 ? 'cherry' : s < 0.72 ? 'maple' : s < 0.86 ? 'oak' : 'birch';
 	const x = ( lon + 180 ) / 360 * 2 ** Z, y = ( 1 - Math.asinh( Math.tan( lat * Math.PI / 180 ) ) / Math.PI ) / 2 * 2 ** Z, key = `${ Math.floor( x ) }-${ Math.floor( y ) }`;
@@ -62,5 +67,5 @@ for ( const [ key, trees ] of [ ...tiles ].sort( ( [ a ], [ b ] ) => a < b ? - 1
 	bytes += file.length;
 
 }
-writeFileSync( new URL( '../../src/drive-app/city/looks/vancouver-trees.js', import.meta.url ), `// Made by scripts/vancouver/trees.mjs: the map tiles (zoom 14) with a file of real trees. What's in here: ../real-trees.js.\nexport default ${ JSON.stringify( has ) };\n` );
+writeFileSync( new URL( `../../src/drive-app/city/looks/${ area }-trees.js`, import.meta.url ), `// Made by scripts/vancouver/trees.mjs: the map tiles (zoom 14) with a file of real trees. What's in here: ../real-trees.js.\nexport default ${ JSON.stringify( has ) };\n` );
 console.log( 'left out', left, count, tiles.size, 'tiles,', bytes >> 10, 'KB, the most in one', Math.max( ...[ ...tiles.values() ].map( t => t.length ) ) );

@@ -9,18 +9,24 @@ import { readSite } from './records.js';
 import { TREES, unpackStreets } from './street-records.js';
 
 const Z = 14, DEGREE = 111195;
+// (A region's places are apart from one another: a square takes the first whose ring it reaches.)
 const PLACES = {
-	vancouver: {
+	vancouver: [ {
 		tiles: () => import( './looks/vancouver-trees.js' ), path: '/cities/trees/vancouver/',
 		// Up the middle of the inlet from the sea to Indian Arm, and round behind the mountains.
 		ring: [ 49.3150, - 123.3000, 49.3170, - 123.1420, 49.3185, - 123.1360, 49.3075, - 123.1080, 49.3020, - 123.0850, 49.2990, - 123.0500, 49.2960, - 123.0255, 49.2985, - 122.9800, 49.3020, - 122.9420, 49.3150, - 122.9330, 49.3400, - 122.9200, 49.4200, - 122.8800, 49.4200, - 123.3000 ],
-		credit: ' · North Shore trees: from Natural Resources Canada\'s HRDEM lidar, Open Government Licence – Canada',
-	},
+		credit: ' · North Shore and New Westminster trees: from Natural Resources Canada\'s HRDEM lidar, Open Government Licence – Canada',
+	}, {
+		tiles: () => import( './looks/newwest-trees.js' ), path: '/cities/trees/newwest/',
+		// The city's own bounds, roughly: from the Fraser up to Burnaby, Queensborough included.
+		ring: [ 49.2005, - 122.9600, 49.2230, - 122.9450, 49.2340, - 122.9200, 49.2305, - 122.8880, 49.2175, - 122.8800, 49.2065, - 122.8950, 49.1975, - 122.9150, 49.1800, - 122.9550, 49.1900, - 122.9650 ],
+		credit: ' · North Shore and New Westminster trees: from Natural Resources Canada\'s HRDEM lidar, Open Government Licence – Canada',
+	} ],
 };
-export const TREES_CREDIT = Object.fromEntries( Object.entries( PLACES ).map( ( [ region, { credit } ] ) => [ region, credit ] ) );
+export const TREES_CREDIT = Object.fromEntries( Object.entries( PLACES ).map( ( [ region, [ { credit } ] ] ) => [ region, credit ] ) );
 
 // Where they're known: [ lat, lon, ... ], and whether a spot is inside a ring.
-export const realRing = region => PLACES[ region ]?.ring ?? null;
+export const realRing = ( region, at = 0 ) => PLACES[ region ]?.[ at ]?.ring ?? null;
 export const within = ( ring, x, y ) => { let hit = false; for ( let i = 0, j = ring.length - 2; i < ring.length; j = i, i += 2 ) if ( ( ring[ i + 1 ] > y ) !== ( ring[ j + 1 ] > y ) && x < ( ring[ j ] - ring[ i ] ) * ( y - ring[ i + 1 ] ) / ( ring[ j + 1 ] - ring[ i + 1 ] ) + ring[ i ] ) hit = ! hit; return hit; };
 
 /**
@@ -29,13 +35,21 @@ export const within = ( ring, x, y ) => { let hit = false; for ( let i = 0, j = 
  */
 export async function realTrees( region, { origin: [ lat0, lon0 ], cos = Math.cos( lat0 * Math.PI / 180 ), size: [ wide, tall ] }, read = readSite ) {
 
-	const place = PLACES[ region ];
-	if ( ! place ) return null;
-	const ring = [];
-	for ( let i = 0; i < place.ring.length; i += 2 ) ring.push( Math.round( ( place.ring[ i + 1 ] - lon0 ) * DEGREE * cos ), Math.round( ( place.ring[ i ] - lat0 ) * DEGREE ) );
 	const w = wide / 2, h = tall / 2, last = 2 ** Z;
-	// (None of it over there.)
-	if ( Math.max( ...ring.filter( ( _, i ) => i % 2 ) ) < - h || Math.min( ...ring.filter( ( _, i ) => i % 2 ) ) > h ) return null;
+	let place = null, ring = null;
+	for ( const one of PLACES[ region ] ?? [] ) {
+
+		const m = [];
+		for ( let i = 0; i < one.ring.length; i += 2 ) m.push( Math.round( ( one.ring[ i + 1 ] - lon0 ) * DEGREE * cos ), Math.round( ( one.ring[ i ] - lat0 ) * DEGREE ) );
+		const east = m.filter( ( _, i ) => i % 2 === 0 ), north = m.filter( ( _, i ) => i % 2 );
+		// (None of it over there.)
+		if ( Math.max( ...north ) < - h || Math.min( ...north ) > h || Math.max( ...east ) < - w || Math.min( ...east ) > w ) continue;
+		[ place, ring ] = [ one, m ];
+		break;
+
+	}
+
+	if ( ! place ) return null;
 	const across = lon => ( lon + 180 ) / 360 * last, down = lat => ( 1 - Math.asinh( Math.tan( lat * Math.PI / 180 ) ) / Math.PI ) / 2 * last;
 	try {
 
