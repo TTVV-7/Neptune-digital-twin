@@ -3,7 +3,7 @@
 //
 // Plain JS, asked by place.js in the page, its workers and node.
 import { farmId } from './farm-plan.js';
-import { readSite } from './records.js';
+import { readSite, wrapLon } from './records.js';
 
 export const CROP_CREDIT = {
 	us: ' · Crops: USDA NASS Cropland Data Layer 2023',
@@ -30,12 +30,21 @@ export const CLASSES = {
 
 export const cropSpot = ( lat, lon ) => {
 
-	const n = 2 ** ZOOM * SIDE, x = Math.floor( ( lon + 180 ) / 360 * n ), y = Math.floor( ( 1 - Math.asinh( Math.tan( lat * Math.PI / 180 ) ) / Math.PI ) / 2 * n );
+	const n = 2 ** ZOOM * SIDE, x = Math.floor( ( wrapLon( lon ) + 180 ) / 360 * n ), y = Math.floor( ( 1 - Math.asinh( Math.tan( lat * Math.PI / 180 ) ) / Math.PI ) / 2 * n );
 	return [ `${ ZOOM }/${ Math.floor( x / SIDE ) }/${ Math.floor( y / SIDE ) }`, x % SIDE, y % SIDE ];
 
 };
 
 const inflate = async bytes => new Uint8Array( await new Response( new Blob( [ bytes ] ).stream().pipeThrough( new DecompressionStream( 'deflate' ) ) ).arrayBuffer() );
+
+// Whether a zoom 13 tile is on a map at all (crops.js turns down one that isn't).
+export function onCropMap( key, x, y ) {
+
+	const n = 2 ** ZOOM, latOf = row => Math.atan( Math.sinh( Math.PI * ( 1 - 2 * row / n ) ) ) * 180 / Math.PI, lonOf = column => column / n * 360 - 180;
+	const [ south, west, north, east ] = BOXES[ key ];
+	return latOf( y ) >= south && latOf( y + 1 ) <= north && lonOf( x + 1 ) >= west && lonOf( x ) <= east;
+
+}
 
 // Which of the maps cover any of a box.
 export const cropMaps = ( south, west, north, east ) => Object.keys( BOXES ).filter( key => { const [ s, w, n, e ] = BOXES[ key ]; return north > s && south < n && east > w && west < e; } );
@@ -48,7 +57,7 @@ export const cropMaps = ( south, west, north, east ) => Object.keys( BOXES ).fil
 export async function cropMap( { columns, rows, latAt, lonAt }, { read = readSite, patience = PATIENCE } = {} ) {
 
 	if ( typeof DecompressionStream === 'undefined' ) return null;
-	const maps = cropMaps( latAt( rows - 1 ), lonAt( 0 ), latAt( 0 ), lonAt( columns - 1 ) );
+	const maps = cropMaps( latAt( rows - 1 ), wrapLon( lonAt( 0 ) ), latAt( 0 ), wrapLon( lonAt( columns - 1 ) ) );
 	if ( ! maps.length ) return null;
 	const names = new Set();
 	for ( let r = 0; ; r = Math.min( rows - 1, r + 16 ) ) {
@@ -66,7 +75,7 @@ export async function cropMap( { columns, rows, latAt, lonAt }, { read = readSit
 
 	const tiles = new Map();
 	let bytes = 0, late = false, timer;
-	const all = Promise.all( maps.flatMap( map => [ ...names ].map( async name => {
+	const all = Promise.all( maps.flatMap( map => [ ...names ].filter( name => onCropMap( map, ...name.split( '/' ).slice( 1 ).map( Number ) ) ).map( async name => {
 
 		try {
 

@@ -90,6 +90,7 @@ import { readBlocks, readySkyline } from './skyline-files.js';
 import { createFarTowers, famousAt, farCityAt, towersFile } from './far-towers.js';
 import { famousView } from './famous-views.js';
 import { askBlocks } from './square-maker.js';
+import { wrapLon } from './records.js';
 import { compile, createArrivals } from './arrivals.js';
 import { sendPartsWith } from './part-send.js';
 import { makePlace, shapeCity, stopMaking, warmUp } from './square-maker.js';
@@ -1064,6 +1065,9 @@ function placeSpec() {
 	const query = new URLSearchParams( location.search );
 	const at = query.get( 'place' )?.split( ',' ).map( Number );
 	if ( ! at || at.length !== 2 || ! at.every( Number.isFinite ) || Math.abs( at[ 0 ] ) > 85 ) return null;
+	// (A link or a reload from a spot picked off a map scrolled round the world: brought back, the address too.)
+	const unwrapped = wrapLon( at[ 1 ] ) !== at[ 1 ];
+	at[ 1 ] = wrapLon( at[ 1 ] );
 	// (A famous sight in the country: from where it's best seen. Not on the way back to a spot left before.)
 	const best = ! query.get( 'at' ) && bestStart( at );
 	if ( best ) at.splice( 0, 2, ...best );
@@ -1072,7 +1076,7 @@ function placeSpec() {
 	if ( view ) at.splice( 0, 2, ...view.at );
 	const facing = view ? view.heading : query.has( 'facing' ) ? Number( query.get( 'facing' ) ) : null;
 	// (The address says where it went, so that going on after a reload is the same place.)
-	if ( best || view ) {
+	if ( best || view || unwrapped ) {
 
 		const url = new URL( location.href );
 		url.searchParams.set( 'place', at.map( v => v.toFixed( 5 ) ).join() );
@@ -2095,13 +2099,15 @@ const R_EARTH = 6371008.8;
 const whereIs = ( east, north ) => {
 
 	const [ lat0, lon0 ] = city.data.origin, cos = city.data.cos ?? Math.cos( lat0 * Math.PI / 180 );
-	return { lat: lat0 + north / R_EARTH * 180 / Math.PI, lon: lon0 + east / ( R_EARTH * cos ) * 180 / Math.PI };
+	// (Flown past the date line, the longitude's brought back.)
+	return { lat: lat0 + north / R_EARTH * 180 / Math.PI, lon: wrapLon( lon0 + east / ( R_EARTH * cos ) * 180 / Math.PI ) };
 
 };
 const spotOf = ( lat, lon ) => {
 
 	const [ lat0, lon0 ] = city.data.origin, cos = city.data.cos ?? Math.cos( lat0 * Math.PI / 180 );
-	return [ ( lon - lon0 ) * Math.PI / 180 * R_EARTH * cos, ( lat - lat0 ) * Math.PI / 180 * R_EARTH ];
+	// (The short way round from where the place's middle is.)
+	return [ wrapLon( lon - lon0 ) * Math.PI / 180 * R_EARTH * cos, ( lat - lat0 ) * Math.PI / 180 * R_EARTH ];
 
 };
 // The nearest street point of the built area to a spot, within `reach` m: [ east, north, heading ].

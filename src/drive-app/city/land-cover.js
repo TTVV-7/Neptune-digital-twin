@@ -5,7 +5,7 @@
 // somebody drew a wood or a farm; this knows the hedge between two fields, the trees down a stream, the clearing.
 //
 // Plain JS, asked by place.js in the page, its workers and node, and by far.js for the land out to the horizon.
-import { readSite } from './records.js';
+import { readSite, wrapLon } from './records.js';
 
 export const LAND_CREDIT = ' · Land cover: © ESA WorldCover project, contains modified Copernicus Sentinel data (2021) processed by the ESA WorldCover consortium (CC BY 4.0) · Tree heights: Canopy Height Maps v2, Meta and World Resources Institute (CC BY 4.0), adapted';
 // ESA's classes, as they are in its files.
@@ -23,6 +23,7 @@ const inflate = async bytes => new Uint8Array( await new Response( new Blob( [ b
 // Which tile of the cover map a spot is in and where in it: [ its name, point across, point down ].
 export function coverSpot( lat, lon, detail = 1 ) {
 
+	lon = wrapLon( lon );
 	const south = Math.floor( lat / DEGREES ) * DEGREES, west = Math.floor( lon / DEGREES ) * DEGREES, across = 36000 / detail, wide = Math.ceil( across / SIDE );
 	const x = Math.min( across - 1, Math.floor( ( lon - west ) / DEGREES * across ) ), y = Math.min( across - 1, Math.floor( ( south + DEGREES - lat ) / DEGREES * across ) );
 	const name = `${ south < 0 ? 'S' : 'N' }${ String( Math.abs( south ) ).padStart( 2, '0' ) }${ west < 0 ? 'W' : 'E' }${ String( Math.abs( west ) ).padStart( 3, '0' ) }`;
@@ -32,6 +33,7 @@ export function coverSpot( lat, lon, detail = 1 ) {
 
 export function canopySpot( lat, lon, z = 13 ) {
 
+	lon = wrapLon( lon );
 	const n = 2 ** z * LEAF, x = Math.floor( ( lon + 180 ) / 360 * n ), y = Math.floor( ( 1 - Math.asinh( Math.tan( lat * Math.PI / 180 ) ) / Math.PI ) / 2 * n );
 	return [ `canopy=${ z }/${ Math.floor( x / LEAF ) }/${ Math.floor( y / LEAF ) }`, x % LEAF, y % LEAF ];
 

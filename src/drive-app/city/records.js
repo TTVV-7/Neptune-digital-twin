@@ -85,6 +85,9 @@ export async function cityRecords( region, tiles, read ) {
 
 }
 
+// A longitude the usual way, -180 to 180: a map scrolled round the world gives ones past that.
+export const wrapLon = lon => lon >= - 180 && lon < 180 ? lon : ( ( lon + 180 ) % 360 + 360 ) % 360 - 180;
+
 // A site file, asked for by the page or one of its workers.
 export async function readSite( path ) {
 
