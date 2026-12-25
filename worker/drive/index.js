@@ -30,6 +30,7 @@ import { getSeaIce } from './sea-feeds.js';
 import { getAurora, getSatellites, getSwarm } from './sky-feeds.js';
 import { getShips } from './ships.js';
 import { getEvents, getFires } from './earth-events.js';
+import { getGround } from './ground.js';
 import { getLand } from './land.js';
 import { getLaunches } from './launches.js';
 import { getOrbiters } from './orbiters.js';
@@ -209,6 +210,7 @@ const ROUTES = [
 	{ method: 'GET', path: '/api/search', handler: search },
 	{ method: 'GET', path: '/api/places-key', handler: getPlacesKey },
 	{ method: 'GET', path: '/api/land', handler: getLand },
+	{ method: 'GET', path: '/api/ground', handler: getGround },
 	{ method: 'POST', path: '/api/player', handler: createPlayer },
 	{ method: 'POST', path: '/api/player/rename', handler: renamePlayer },
 	{ method: 'POST', path: '/api/player/link', handler: linkPlayer },

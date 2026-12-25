@@ -405,6 +405,24 @@ export function setUpUtilities( { tiles, scene, camera, canvas, controls, onUpda
 
 	}
 
+	// The mains passing within `most` m of a place on the ground, one of each kind, for the ground's card
+	// (ground-layers/): [ { text, at (m down), assumed, away, colour } ].
+	function passing( point, most ) {
+
+		const x = tiles.site.x - point.x, y = tiles.site.y + point.z, found = [];
+		for ( const key of new Set( [ [ 0, 0 ], [ most, 0 ], [ - most, 0 ], [ 0, most ], [ 0, - most ] ].map( ( [ a, b ] ) => tileOf( x + a, y + b ).join( '_' ) ) ) ) for ( const mesh of near.get( key )?.meshes ?? [] ) {
+
+			const hit = nearestRun( mesh, point, most );
+			if ( ! hit ) continue;
+			const { item } = hit, deep = item.deep?.filter( d => d > 0 ) ?? [], told = deep.length > 0;
+			found.push( { text: `${ describe( item ).title }, ${ item.mm ?? item.assumedMm } mm`, at: told ? deep.reduce( ( a, b ) => a + b ) / deep.length : item.cover ?? 1, assumed: ! told, away: hit.away, colour: SYSTEMS[ item.system ]?.colour ?? 0xffffff } );
+
+		}
+
+		return found.sort( ( a, b ) => a.away - b.away ).filter( ( a, k, all ) => all.findIndex( b => b.text === a.text ) === k );
+
+	}
+
 	// Lit up, with what it is beside it.
 	function mark( hit ) {
 
@@ -589,6 +607,7 @@ export function setUpUtilities( { tiles, scene, camera, canvas, controls, onUpda
 		},
 		setOpen,
 		under,
+		passing,
 		pick: hit => mark( hit ),
 		pavement,
 		getRoads,
