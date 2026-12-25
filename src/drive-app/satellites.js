@@ -11,7 +11,7 @@ import { drawRatio } from './pixels.js';
 // while the sun still lights them up there: an hour or two after sunset and before sunrise, and from
 // space; in the Earth's shadow they go out. The ISS is the brightest. Far beyond the view's far plane
 // (they're 400 km and more up), each is drawn along its way from the camera, just inside it; flying
-// high enough, where it really is. The pause menu's "Live night sky" switch (shared with the aurora)
+// high enough, where it really is. The "Satellites" switch (the globe's corner and the pause menu)
 // turns them off. On the globe, every one of them is shown going round, the sunlit ones bright and
 // those in the Earth's shadow dim, and the space stations named.
 

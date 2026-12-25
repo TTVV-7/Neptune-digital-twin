@@ -104,12 +104,12 @@ describe( 'World Drive: the live night sky', () => {
 		await shot( page, 'sky-iss' );
 		// The switch.
 		await page.keyboard.press( 'Escape' );
-		await page.locator( '#pause .sky-toggle' ).click();
+		await page.locator( '#pause .satellites-toggle' ).click();
 		await page.locator( '#pause .resume' ).click();
 		await page.waitForFunction( () => window.drive.mode === 'driving' );
 		await page.waitForTimeout( 300 );
 		assert.equal( await page.evaluate( () => window.drive.satellites.points.parent ), null );
-		assert.equal( await page.evaluate( () => localStorage.getItem( 'world-drive.sky' ) ), 'off' );
+		assert.equal( await page.evaluate( () => localStorage.getItem( 'world-drive.satellites' ) ), 'off' );
 		assert.deepEqual( page.errors, [] );
 		await page.context().close();
 
@@ -135,6 +135,27 @@ describe( 'World Drive: the live night sky', () => {
 		await page.waitForFunction( () => document.querySelector( '#globe-ui .station-name' ) !== null, null, { timeout: 30000 } );
 		await page.waitForTimeout( 1500 );
 		await shot( page, 'sky-globe' );
+		// The corner switch: all gone, the names and the legend's line too; and back.
+		const corner = page.locator( '#globe-ui .satellites-switch' );
+		await corner.click();
+		await page.waitForFunction( () => window.drive.satellites.points.parent === null && window.drive.satelliteSwarm.drawn === 0 );
+		assert.equal( await corner.getAttribute( 'aria-checked' ), 'false' );
+		assert.equal( await page.locator( '#globe-ui .station-name:visible' ).count(), 0 );
+		assert.equal( await page.locator( '.live-legend .sat-row' ).isVisible(), false );
+		await shot( page, 'sky-globe-off' );
+		// Kept for the next visit; a phone has the switch too, and it brings them back.
+		await page.reload();
+		await page.waitForFunction( () => window.drive?.mode === 'globe', null, { timeout: 60000 } );
+		assert.equal( await corner.getAttribute( 'aria-checked' ), 'false' );
+		await page.setViewportSize( { width: 390, height: 780 } );
+		await page.waitForTimeout( 500 );
+		await shot( page, 'sky-globe-phone-off' );
+		await corner.click();
+		await page.waitForFunction( () => window.drive.satellites.drawn >= 3, null, { timeout: 30000 } );
+		await shot( page, 'sky-globe-phone-on' );
+		await page.setViewportSize( { width: 780, height: 360 } );
+		await page.waitForTimeout( 500 );
+		await shot( page, 'sky-globe-phone-sideways' );
 		// Gone when driving.
 		assert.deepEqual( page.errors, [] );
 		await context.close();

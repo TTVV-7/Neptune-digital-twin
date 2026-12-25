@@ -3331,8 +3331,12 @@ chip, dry ground staying dry, and the Gulf of Bothnia frozen, in the page).
 
 Since 2026-12-11, on the Earth, everyone sees the real night sky's moving lights: the satellites going
 over and the aurora where NOAA forecasts it. Only with "Real time of day" on (a day that never ends has
-no night sky), and the pause menu's "Live night sky (satellites and aurora)" switch (kept in
-localStorage as `world-drive.sky`) turns both off.
+no night sky), and the pause menu's "Live night sky (aurora and meteors)" switch (kept in
+localStorage as `world-drive.sky`) turns the aurora off.
+
+The satellites have their own switch (2026-12-25): "Satellites" in the globe's top corner, on desktop
+and phone, and the same in the pause menu (kept as `world-drive.satellites`; never set, it starts as
+`world-drive.sky` was left). Off, none are drawn, named or counted, and none are asked for.
 
 - **Satellites** (`src/drive-app/satellites.js`, rules in `sky-rules.js`): the ~160 satellites bright
   enough to see with the eye (CelesTrak's "visual" group: old rocket bodies, Hubble, Ajisai...) and the
@@ -3409,7 +3413,7 @@ aurora oval over northern Canada, overhead and to the north). The page's seam
 
 Since 2026-12-14, on the Earth, everyone sees meteors in the night sky: the real showers' on their
 real nights, and the sporadic ones every night. Same switches as the satellites and the aurora: "Real
-time of day" on, and the pause menu's "Live night sky (satellites, aurora and meteors)".
+time of day" on, and the pause menu's "Live night sky (aurora and meteors)".
 
 - **The showers** (`src/drive-app/meteor-rules.js`): the IMO's major ones (Quadrantids, Lyrids, Eta
   Aquariids, Southern Delta Aquariids, Perseids, Orionids, Leonids, Geminids, Ursids), each with its
