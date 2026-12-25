@@ -607,6 +607,28 @@ export const ICON_PLACES = [
 	{ id: 'kurfuerstliches-palais', lat: 49.753075, lon: 6.643746, far: 2400, reach: 60, heading: 17, size: [ 84, 84 ], clear: [ - 16, - 40, 70, 44 ], stand: [ - 80, 0, - 8, - 12 ], open: 20 },
 	{ id: 'steipe', lat: 49.756814, lon: 6.64091, far: 700, reach: 14, heading: 30, size: [ 13, 19 ], clear: [ - 7, - 13, 7, 6 ], stand: [ - 40, - 12, 0, - 3 ], open: 8 },
 	{ id: 'petrusbrunnen', lat: 49.756625, lon: 6.641342, far: 600, reach: 6, heading: 30, size: [ 8, 8 ], clear: [ - 4, - 4, 4, 4 ], stand: [ - 22, 10, 0, 0 ], open: 6 },
+	// Meteora: the monasteries on their pillars of rock over Kalambaka, and a stand of bare pillars between them.
+	{ id: 'great-meteoron', lat: 39.72636, lon: 21.6266, far: 3200, reach: 40, heading: 90, size: [ 60, 40 ], clear: [ - 36, - 24, 32, 26 ], stand: [ 100, - 37, 0, 0 ], open: 24 },
+	{ id: 'varlaam-meteora', lat: 39.7251, lon: 21.63, far: 3200, reach: 34, heading: 90, size: [ 44, 30 ], clear: [ - 30, - 16, 30, 20 ], stand: [ 8, - 135, 0, 0 ], open: 24 },
+	{ id: 'roussanou-meteora', lat: 39.72155, lon: 21.632, far: 3200, reach: 26, heading: 90, size: [ 30, 24 ], clear: [ - 20, - 14, 30, 18 ], stand: [ 128, - 82, 0, 0 ], open: 20 },
+	{ id: 'holy-trinity-meteora', lat: 39.7133, lon: 21.6358, far: 3200, reach: 30, heading: 90, size: [ 34, 26 ], clear: [ - 24, - 14, 20, 16 ], stand: [ 190, 55, 0, 0 ], open: 20 },
+	{ id: 'st-stephen-meteora', lat: 39.70932, lon: 21.63861, far: 3200, reach: 36, heading: 90, size: [ 50, 30 ], clear: [ - 36, - 18, 30, 18 ], stand: [ 0, - 145, 0, 0 ], open: 24 },
+	{ id: 'spires-meteora', lat: 39.7184, lon: 21.6326, far: 3200, reach: 30, heading: 90, size: [ 70, 36 ], clear: [ - 40, - 30, 40, 22 ], stand: [ 62, - 128, 0, 0 ], open: 20 },
+	// Matera: the pale tufa churches of the Sassi, and the unfinished castle above the new town.
+	{ id: 'cathedral-matera', lat: 40.666807, lon: 16.611332, far: 1800, reach: 24, heading: 90, size: [ 46, 22 ], clear: [ - 23, - 11.5, 23, 11.5 ], stand: [ - 44, 16, - 10, 0 ], open: 10 },
+	{ id: 'san-francesco-matera', lat: 40.665516, lon: 16.609311, far: 1000, reach: 20, heading: 13.5, size: [ 36, 20 ], clear: [ - 19, - 11, 18, 11 ], stand: [ - 48, 0, - 18, 0 ], open: 12 },
+	{ id: 'idris-matera', lat: 40.664079, lon: 16.61209, far: 1600, reach: 16, heading: 82, size: [ 13, 12 ], clear: [ - 13, - 12, 18, 12 ], stand: [ - 28, 0, 0, 0 ], open: 16, also: [ [ - 36, - 12, - 13, 12 ] ] },
+	{ id: 'caveoso-matera', lat: 40.664343, lon: 16.612696, far: 1200, reach: 18, heading: 107.5, size: [ 18, 16 ], clear: [ - 17, - 9, 17, 14 ], stand: [ - 40, 0, 0, 0 ], open: 14, flat: true, also: [ [ - 36, - 9, - 17, 9 ] ] },
+	{ id: 'tramontano-matera', lat: 40.66391, lon: 16.605907, far: 1600, reach: 32, heading: 154.5, size: [ 62, 18 ], clear: [ - 32, - 10, 32, 10 ], stand: [ 0, - 58, 0, 0 ], open: 16 },
+	// Kotor and Perast (models: scripts/blender/europe_kotor.py): the cathedral, the Sea Gate in the Rector's palace, the clock tower behind it, the two churches of St Luke's square, Our Lady of Health up the mountain; across the bay the island church and Perast's bell tower.
+	{ id: 'cathedral-kotor', lat: 42.424167, lon: 18.771559, far: 1400, reach: 22, heading: 104.5, size: [ 34, 18 ], clear: [ - 18, - 10, 18, 10 ], stand: [ - 42, 12, - 10, 0 ], open: 10 },
+	{ id: 'sea-gate-kotor', lat: 42.425044, lon: 18.769635, far: 1200, reach: 34, heading: 341.5, size: [ 64, 12 ], clear: [ - 32, - 6.5, 32, 6.5 ], stand: [ - 20, - 40, - 20, 0 ], open: 8, walls: 34, also: [ [ - 24, - 15, - 13, - 7 ], [ - 7, - 31, 5, - 20 ] ] },
+	{ id: 'clock-tower-kotor', lat: 42.424841, lon: 18.770058, far: 700, reach: 6, heading: 76.5, size: [ 6, 6 ], clear: [ - 5, - 3.5, 3.5, 3.5 ], stand: [ - 12, - 2, 0, 0 ], open: 6 },
+	{ id: 'st-nicholas-kotor', lat: 42.425794, lon: 18.770882, far: 1000, reach: 18, heading: 333.5, size: [ 15, 12 ], clear: [ - 16, - 9, 16, 9 ], stand: [ - 32, 0, 0, 0 ], open: 10 },
+	{ id: 'st-luke-kotor', lat: 42.425487, lon: 18.77121, far: 500, reach: 8, heading: 109, size: [ 7, 7 ], clear: [ - 7, - 4, 7, 4 ], stand: [ - 14, - 3, 0, 0 ], open: 6 },
+	{ id: 'remedy-kotor', lat: 42.42427, lon: 18.77326, far: 2400, reach: 12, heading: 22.5, size: [ 18, 6 ], clear: [ - 7, - 3.5, 9.5, 3.5 ], open: 8 },
+	{ id: 'rocks-perast', lat: 42.486699, lon: 18.688741, far: 3200, reach: 32, heading: 119, size: [ 60, 24 ], clear: [ - 31, - 13, 29, 12 ], stand: [ 103, - 508, 0, 0 ], afloat: true, open: 24 },
+	{ id: 'perast-tower', lat: 42.486276, lon: 18.698554, far: 3200, reach: 8, heading: 60, size: [ 8, 8 ], clear: [ - 5, - 5, 5, 5 ], stand: [ 142, 63, 0, 0 ], open: 10 },
 	// Toledo (models: scripts/blender/europe_toledo.py): its two old bridges over the Tagus, the Alcázar, the cathedral and its cloister, the north gate.
 	{ id: 'puente-alcantara', lat: 39.860391, lon: - 4.017408, far: 1200, reach: 48, heading: 80.9, size: [ 96, 18 ], clear: [ - 48, - 9, 47, 9 ], deck: [ 45, 14.2, 5, 13.4, 12.8 ], way: 4.6, stand: [ 60, - 60, - 10, 0 ], open: 14 },
 	{ id: 'puente-san-martin-toledo', lat: 39.85668, lon: - 4.034095, far: 1200, reach: 78, heading: 43, size: [ 154, 18 ], clear: [ - 81, - 11, 79, 11 ], deck: [ 64, 18, 5, 15.4, 16, 1.7 ], way: 4.6, stand: [ - 70, 75, 30, 0 ], open: 14 },
