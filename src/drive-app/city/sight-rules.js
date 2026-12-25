@@ -83,18 +83,39 @@ export function worth( { title, about } ) {
 // The name to show: without what sets it apart from its namesakes ("Flatiron Building (Manhattan)").
 export const shortName = title => title.replace( /\s*\([^)]*\)\s*$/, '' ).trim() || title;
 
+// The ones whose doors are open to a car (halls.js): what the article's called, whereabouts it says it is, and the spot in the
+// street before the door, for the way there to end at.
+export const DRIVE_IN = [
+	{ title: /^Grand Central Terminal$/, lat: 40.75265, lon: - 73.97727, door: [ 40.752175, - 73.977617 ] },
+	{ title: /^(?:Moynihan Train Hall|James A\. Farley Building)$/, lat: 40.75129, lon: - 73.99532, door: [ 40.7518, - 73.994865 ] },
+	{ title: /^(?:World Trade Center (?:station|Transportation Hub)|Westfield World Trade Center)/, lat: 40.71153, lon: - 74.01143, door: [ 40.71192, - 74.012112 ] },
+	{ title: /^American Museum of Natural History$/, lat: 40.78121, lon: - 73.97408, door: [ 40.780759, - 73.972646 ] },
+	{ title: /^Madison Square Garden$/, lat: 40.75052, lon: - 73.99347, door: [ 40.750859, - 73.994459 ] },
+	{ title: /^(?:The )?Metropolitan Museum of Art$/, lat: 40.7791, lon: - 73.96266, door: [ 40.778966, - 73.962283 ] },
+];
+export const driveIn = ( { title, lat, lon } ) => DRIVE_IN.find( hall => hall.title.test( title ) && Math.abs( lat - hall.lat ) < 0.003 && Math.abs( lon - hall.lon ) < 0.004 ) ?? null;
+
+function doorOf( hall, spotOf ) {
+
+	if ( ! hall ) return null;
+	const [ lat, lon ] = hall.door, [ east, north ] = spotOf( lat, lon );
+	return { door: { lat, lon }, beside: { east, north } };
+
+}
+
 // The sights to offer round a spot, best first: { ...article, name, east, north, away }. spotOf( lat,
-// lon ) -> [ east, north ]; here: { east, north }.
+// lon ) -> [ east, north ]; here: { east, north }. One to drive into has its `door` ( lat, lon ) too, and where that is as `beside`.
 export function pick( found, spotOf, here, { most = MOST, reach = NEAR } = {} ) {
 
 	const ranked = [];
 	for ( const article of found ) {
 
-		const value = worth( article );
+		// (One to drive into is worth two to drive past.)
+		const hall = driveIn( article ), value = hall ? 2 : worth( article );
 		if ( ! value ) continue;
 		const [ east, north ] = spotOf( article.lat, article.lon ), away = Math.hypot( east - here.east, north - here.north );
 		if ( away > reach ) continue;
-		ranked.push( { ...article, name: shortName( article.title ), east, north, away, score: ( article.known + 1 ) * value / ( 1 + away / 2500 ) } );
+		ranked.push( { ...article, name: shortName( article.title ), east, north, away, score: ( article.known + 1 ) * value / ( 1 + away / 2500 ), ...doorOf( hall, spotOf ) } );
 
 	}
 
@@ -189,14 +210,17 @@ export function createStamps( store ) {
 // --- the way there -------------------------------------------------------------------------------
 
 // The streets as a graph, a square at a time: add( { roads, dx, dy } ), a square's roads (flat points in
-// 0.1 m, width, kind, heights in 0.1 m where they're off the ground) and where its middle is (m).
+// 0.1 m, width, kind, heights in 0.1 m where they're off the ground) and where its middle is (m), with its
+// `lanes` (which streets are one way) and `names` (place.js's), where it has them.
 const CLOSE = 9;
+// Up a one-way street the wrong way is this many times as long: only where there's no other way.
+const WRONG_WAY = 4;
 export function createWays( squares = [] ) {
 
 	const at = [], index = new Map(), links = [], cells = new Map();
 	const cell = v => Math.floor( v / 50 );
 	let count = 0, open = [];
-	const join = ( a, b, cost ) => { links[ a ].push( b, cost ); links[ b ].push( a, cost ); };
+	const join = ( a, b, cost, back = cost, name = '' ) => { links[ a ].push( b, cost, name ); links[ b ].push( a, back, name ); };
 	function node( x, y, h ) {
 
 		const key = `${ x },${ y }`;
@@ -231,27 +255,48 @@ export function createWays( squares = [] ) {
 
 	}
 
-	function add( { roads, dx = 0, dy = 0 } ) {
+	function add( { roads, dx = 0, dy = 0, lanes = null, names = null } ) {
 
 		const ox = Math.round( dx * 10 ), oy = Math.round( dy * 10 ), first = at.length;
-		for ( const [ flat, width, kind, heights ] of roads ) {
+		let reach = 0;
+		const ends = new Set();
+		for ( const [ i, [ flat, width, kind, heights ] ] of roads.entries() ) {
 
 			if ( kind === 'path' || width < 3 ) continue;
 			// (Down the main streets where it can be, not through the back lanes.)
 			const each = kind === 'major' ? 1 : width >= 6 ? 1.12 : 1.7;
+			// (A one-way street's line runs the way its traffic goes.)
+			const wrong = ( lanes?.[ `${ flat[ 0 ] },${ flat[ 1 ] },${ flat[ 2 ] },${ flat[ 3 ] }` ]?.[ 3 ] ?? 0 ) & 16 ? WRONG_WAY : 1;
+			const name = names?.streets?.[ ( names.of?.[ i ] ?? 0 ) - 1 ] ?? '';
 			let last = - 1;
 			for ( let i = 0; i < flat.length; i += 2 ) {
 
 				const here = node( flat[ i ] + ox, flat[ i + 1 ] + oy, heights?.[ i / 2 ] ?? null );
-				if ( last >= 0 && last !== here ) join( last, here, Math.hypot( at[ last ].x - at[ here ].x, at[ last ].y - at[ here ].y ) * each );
+				if ( last >= 0 && last !== here ) { const cost = Math.hypot( at[ last ].x - at[ here ].x, at[ last ].y - at[ here ].y ) * each; join( last, here, cost, cost * wrong, name ); }
 				last = here;
+				reach = Math.max( reach, Math.abs( flat[ i ] ), Math.abs( flat[ i + 1 ] ) );
+				if ( i === 0 || i === flat.length - 2 ) ends.add( here );
+
+			}
+
+		}
+
+		// (Two pieces of a street can end 10 cm apart, each rounded its own way: the same spot.)
+		for ( const i of ends ) {
+
+			const x = Math.round( at[ i ].x * 10 ), y = Math.round( at[ i ].y * 10 );
+			for ( let ex = - 1; ex <= 1; ex ++ ) for ( let ey = - 1; ey <= 1; ey ++ ) {
+
+				const other = ex || ey ? index.get( `${ x + ex },${ y + ey }` ) : undefined;
+				if ( other !== undefined && ! links[ i ].some( ( to, n ) => n % 3 === 0 && to === other ) ) join( i, other, 0.2 );
 
 			}
 
 		}
 
 		// A street cut at a square's edge goes on in the next: its end there and the nearest end here, joined.
-		for ( let i = first; i < at.length; i ++ ) if ( links[ i ].length === 2 ) open.push( i );
+		// (A corner so near the edge that the rest of a street past it was too short to keep is one as well.)
+		for ( let i = first; i < at.length; i ++ ) if ( links[ i ].length === 3 || ( ends.has( i ) && Math.max( Math.abs( at[ i ].x - dx ), Math.abs( at[ i ].y - dy ) ) > reach / 10 - CLOSE ) ) open.push( i );
 		if ( count ) open = open.filter( i => {
 
 			const mine = at[ i ].square, other = nearest( at[ i ].x, at[ i ].y, k => at[ k ].square !== mine && ( mine === count || at[ k ].square === count ), CLOSE );
@@ -265,9 +310,13 @@ export function createWays( squares = [] ) {
 
 	squares.forEach( add );
 
-	// From one spot to another by the streets: [ { east, north, h (m, or null on the ground) } ], as
+	const nameOf = ( a, b ) => { for ( let n = 0; n < links[ a ].length; n += 3 ) if ( links[ a ][ n ] === b ) return links[ a ][ n + 2 ]; return ''; };
+
+	// From one spot to another by the streets: [ { east, north, h (m, or null on the ground), name (of the street
+	// it's come along, or ''), fork: more than one way on from there } ], as
 	// near to it as they get, or null if that's no nearer than here.
-	function route( from, to ) {
+	// (dear( x, y ): how many times over a street that way counts, 1 or more: to keep to one way rather than another.)
+	function route( from, to, dear = null ) {
 
 		const start = nearest( from.east, from.north );
 		if ( start < 0 ) return null;
@@ -287,9 +336,9 @@ export function createWays( squares = [] ) {
 			if ( gap < 12 ) break;
 			// (Near enough, and everything still to look at is a good way round from here.)
 			if ( least < 80 && cost[ k ] + gap > cost[ best ] + least + 250 ) break;
-			for ( let n = 0; n < links[ k ].length; n += 2 ) {
+			for ( let n = 0; n < links[ k ].length; n += 3 ) {
 
-				const next = links[ k ][ n ], there = cost[ k ] + links[ k ][ n + 1 ];
+				const next = links[ k ][ n ], there = cost[ k ] + links[ k ][ n + 1 ] * ( dear ? dear( at[ next ].x, at[ next ].y ) : 1 );
 				if ( there >= cost[ next ] ) continue;
 				cost[ next ] = there;
 				back[ next ] = k;
@@ -301,16 +350,16 @@ export function createWays( squares = [] ) {
 
 		if ( best === start ) return null;
 		const way = [];
-		for ( let k = best; k >= 0; k = back[ k ] ) way.push( { east: at[ k ].x, north: at[ k ].y, h: at[ k ].h } );
+		for ( let k = best; k >= 0; k = back[ k ] ) way.push( { east: at[ k ].x, north: at[ k ].y, h: at[ k ].h, name: back[ k ] < 0 ? '' : nameOf( back[ k ], k ), fork: links[ k ].length > 6 } );
 		return way.reverse();
 
 	}
 
-	return { route, add, get size() { return at.length; }, get squares() { return count; } };
+	return { route, add, off: ( east, north, reach = 60 ) => { const k = nearest( east, north, undefined, reach ); return k < 0 ? Infinity : Math.hypot( at[ k ].x - east, at[ k ].y - north ); }, get size() { return at.length; }, get squares() { return count; } };
 
 }
 
-function createHeap() {
+export function createHeap() {
 
 	const items = [], costs = [];
 	const swap = ( a, b ) => { [ items[ a ], items[ b ] ] = [ items[ b ], items[ a ] ]; [ costs[ a ], costs[ b ] ] = [ costs[ b ], costs[ a ] ]; };

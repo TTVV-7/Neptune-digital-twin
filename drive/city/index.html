@@ -226,6 +226,7 @@
 			body.touch #foot .walk-buttons { display: grid; grid-template-columns: repeat( 2, 64px ); gap: 10px; position: fixed; right: calc( 20px + env( safe-area-inset-right, 0px ) ); bottom: calc( 24px + env( safe-area-inset-bottom, 0px ) ); z-index: 5; }
 			#foot .walk-buttons button { height: 56px; border-radius: 14px; border: 2px solid rgba( 255, 255, 255, 0.4 ); background: rgba( 0, 0, 0, 0.4 ); color: #fff; font: 800 12px/1 system-ui, sans-serif; letter-spacing: 0.04em; touch-action: none; user-select: none; -webkit-user-select: none; }
 			#foot .walk-buttons button.down { background: rgba( 255, 255, 255, 0.35 ); }
+			#foot .walk-ui:not( .can-slide ) .walk-slide:not( .down ), #foot .walk-ui:not( .can-flip ) .walk-flip:not( .down ) { visibility: hidden; }
 			#foot .walk-buttons .walk-jump { grid-column: 2; grid-row: 2 / span 2; height: 122px; font-size: 15px; }
 			body.touch #foot .walk-fuel { bottom: calc( 36px + env( safe-area-inset-bottom, 0px ) ); }
 			body.touch #foot .walk-get-in { bottom: calc( 74px + env( safe-area-inset-bottom, 0px ) ); }
@@ -298,7 +299,7 @@
 
 			/* The tray under "more": walking, the horn, the weather and the time. */
 			body.touch #tray:not( [hidden] ) { position: fixed; z-index: 7; top: calc( var( --t ) + 52px ); right: var( --r ); display: grid; grid-template-rows: auto auto; grid-auto-flow: column; grid-auto-columns: minmax( 0, 78px ); max-width: calc( 100vw - var( --l ) - var( --r ) - var( --map ) - 206px ); gap: 6px; padding: 6px; border-radius: 18px; border: 1.5px solid var( --edge ); background: rgba( 9, 14, 23, 0.86 ); }
-			body.touch #tray button { display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 3px; min-width: 0; height: 54px; padding: 0 4px; border: 0; border-radius: 12px; background: rgba( 255, 255, 255, 0.11 ); color: #fff; font: 700 13px/1.15 system-ui, sans-serif; letter-spacing: 0; text-transform: none; touch-action: manipulation; }
+			body.touch #tray button { display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 3px; min-width: 0; height: 54px; padding: 0 3px; border: 0; border-radius: 12px; background: rgba( 255, 255, 255, 0.11 ); color: #fff; font: 700 12.5px/1.15 system-ui, sans-serif; letter-spacing: 0; text-transform: none; touch-action: manipulation; }
 			body.touch #tray span:not( .word, .hud-icon ) { font-size: 11px; font-weight: 600; color: #b9c6d2; }
 			body.touch #tray button[hidden] { display: none; }
 			/* (On its side a phone's too narrow for two rows of it, less so its notch: three, or four on the smallest.) */
@@ -346,8 +347,11 @@
 			body.touch #foot .walk-buttons { right: var( --r ); bottom: var( --b ); }
 			body.touch #foot .walk-buttons button { border-width: 1.5px; background: rgba( 9, 14, 23, 0.6 ); -webkit-touch-callout: none; }
 			body.touch #foot .walk-fuel { bottom: calc( var( --b ) + 10px ); }
-			body.touch #foot .walk-fuel.full { opacity: 0.6; }
-			body.touch #foot .walk-get-in { bottom: calc( var( --b ) + 46px ); }
+			body.touch #foot .walk-fuel.full { opacity: 0; }
+			/* (Over the buttons at the side, not on you.) */
+			body.touch #foot .walk-get-in { left: auto; right: var( --r ); transform: none; bottom: calc( var( --b ) + 200px ); }
+			/* (On its side there's no room over them, under the menu's: beside them.) */
+			@media ( orientation: landscape ) { body.touch #foot .walk-get-in { right: calc( var( --r ) + 148px ); bottom: calc( var( --b ) + 48px ); } }
 			body.touch #credit { bottom: max( 4px, calc( env( safe-area-inset-bottom ) - 13px ) ); width: fit-content; }
 			body.touch #credit .credit-chip { position: relative; padding: 2px 9px; font-size: 11px; line-height: 15px; background: rgba( 9, 14, 23, 0.55 ); }
 			/* (Small to look at, a little bigger to hit.) */
@@ -367,7 +371,6 @@
 				body.touch #tray:not( [hidden] ) { top: calc( var( --t ) + 144px ); right: calc( var( --r ) + 56px ); grid-template-rows: none; grid-auto-flow: row; grid-template-columns: 84px 84px; max-width: none; }
 				body.touch[data-mode='walking'] #tray:not( [hidden] ) { top: calc( var( --t ) + 50px ); }
 				body.touch #foot .walk-fuel { left: calc( var( --l ) + 8px ); width: 130px; transform: none; bottom: calc( var( --b ) + 146px ); }
-				body.touch #foot .walk-get-in { bottom: calc( var( --b ) + 206px ); }
 			}
 			/* A small one, or with Safari's bars showing: shorter buttons, so they don't meet. */
 			@media ( orientation: portrait ) and ( max-width: 520px ) and ( max-height: 640px ) {
@@ -389,8 +392,6 @@
 				body.touch #hud .dhud-tricks .points { font-size: 15px; }
 				/* (Clear of the stick's corner, a row down.) */
 				body.touch:has( #you, #goal ) #wanted { left: var( --goal-left ); }
-				/* (Beside you, not on you.) */
-				body.touch #foot .walk-get-in { left: 38%; }
 			}
 			/* A tablet has room for a bigger map and stick. */
 			@media ( min-width: 700px ) and ( min-height: 600px ) {
@@ -505,6 +506,7 @@
 			<button type="button" data-do="horn" title="Honk (H)"><span class="hud-icon for-touch" data-hud-icon="horn"></span><span class="word">Horn</span> <kbd>H</kbd></button>
 			<button type="button" data-do="workshop" class="to-workshop" title="The Workshop: build with what you smash (O)"><span class="hud-icon for-touch" data-hud-icon="build"></span><span class="word">Workshop</span> <kbd>O</kbd></button>
 			<button type="button" data-do="sights" title="The sights round here, and the way to them (I)"><svg class="for-touch" viewBox="0 0 24 24" aria-hidden="true"><path d="M12 21s-6.5-6-6.5-11a6.5 6.5 0 0 1 13 0c0 5-6.5 11-6.5 11z"/><circle cx="12" cy="10" r="2.2"/></svg><span class="word">Sights</span> <kbd>I</kbd></button>
+			<button type="button" data-do="route" title="Directions from one place to another"><svg class="for-touch" viewBox="0 0 24 24" aria-hidden="true"><circle cx="6" cy="18.5" r="2.2"/><path d="M8.5 18.5H15a3.5 3.5 0 0 0 0-7H9a3.5 3.5 0 0 1 0-7h8M14.5 1.8l3 2.7-3 2.7"/></svg><span class="word">Directions</span></button>
 			<button type="button" data-do="globe" title="Back to World Drive's globe, at this spot"><svg class="for-touch" viewBox="0 0 24 24" aria-hidden="true"><circle cx="12" cy="12" r="8.5"/><path d="M3.5 12h17M12 3.5c5 5 5 12 0 17M12 3.5c-5 5-5 12 0 17"/></svg><span class="word">Globe</span></button>
 			<!-- On a touch screen: opens the tray, which walking, the horn, the globe, the weather and the time are moved to (touch-ui.js). -->
 			<button type="button" class="for-touch" data-do="more" aria-label="More: change your ride, walk, horn, weather, time of day, the globe" aria-expanded="false" aria-controls="tray"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M5.5 12h.01M12 12h.01M18.5 12h.01" stroke-width="3.6"/></svg></button>
@@ -516,11 +518,13 @@
 			<button type="button" id="you" title="Your level, coins, account and the leaderboard" hidden><b class="level"></b><span class="bar"><i></i></span><span class="coins"></span></button>
 			<div id="goal" hidden><i class="arrow" hidden aria-hidden="true"></i><span class="what"></span><b class="count"></b><button type="button" class="skip" title="Another goal" aria-label="Another goal">Skip</button></div>
 			<div id="sight-way" hidden><i class="arrow" aria-hidden="true"></i><span class="what"></span><b class="count"></b><button type="button"></button></div>
+			<!-- The trip being driven (trips.js): the next turn, and how far there is to go. -->
+			<div id="trip-way" hidden><svg viewBox="0 0 24 24" aria-hidden="true"><path class="t-on" d="M12 21V4M6 10l6-6 6 6"/><path class="t-turn" d="M6 21v-8a4 4 0 0 1 4-4h9M14 4l5 5-5 5"/><path class="t-bear" d="M8 21v-7l8.5-8.5M10 5h7v7"/><path class="t-back" d="M17 21V9a5 5 0 0 0-10 0v9M3 14l4 4 4-4"/></svg><span class="next"><b class="count"></b><span class="what"></span></span><span class="all"></span><button type="button" title="Stop the directions">Stop</button></div>
 			<p id="gained" role="status" hidden></p>
 			<p id="loan" hidden>Ram on loan: smash buildings <b></b></p>
 			<p id="haul" role="status" hidden></p>
 		</div>
-		<!-- City Drive's leaderboard while you drive (top-board.js); a press opens the whole of it. -->
+		<!-- The leaderboard while you drive (top-board.js); a press opens the whole of it. -->
 		<button type="button" id="ranks" title="Open the leaderboard" hidden>
 			<span class="head"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M7 4h10v5a5 5 0 0 1-10 0zM7 5.5H3.5V7A3.5 3.5 0 0 0 7 10.5M17 5.5h3.5V7a3.5 3.5 0 0 1-3.5 3.5M12 14v4M8 20h8"/></svg><span class="when">Leaderboard</span><b class="place"></b></span>
 			<span class="top"></span>
@@ -573,18 +577,23 @@
 				<h2 id="board-title">Leaderboard</h2>
 				<button type="button" class="close" aria-label="Close">&times;</button>
 			</header>
+			<div class="kinds" role="group" aria-label="What counts">
+				<button type="button" data-kind="runs" aria-pressed="true">Best runs</button>
+				<button type="button" data-kind="tasks" aria-pressed="false">Tasks</button>
+				<button type="button" data-kind="landmarks" aria-pressed="false">Landmarks</button>
+				<button type="button" data-kind="games" aria-pressed="false">Loading games</button>
+			</div>
 			<div class="tabs" role="tablist" aria-label="Which board">
 				<button type="button" role="tab" data-period="today">Today</button>
 				<button type="button" role="tab" data-period="week">This week</button>
 				<button type="button" role="tab" data-period="all">All time</button>
 			</div>
 			<div class="worlds" role="group" aria-label="Which world">
-				<button type="button" data-world="city" aria-pressed="true">City Drive</button>
-				<button type="button" data-world="" aria-pressed="false">All worlds</button>
+				<button type="button" data-world="" aria-pressed="true">All worlds</button>
+				<button type="button" data-world="city" aria-pressed="false">City Drive</button>
 				<button type="button" data-world="earth" aria-pressed="false">Earth</button>
 				<button type="button" data-world="moon" aria-pressed="false">Moon</button>
 				<button type="button" data-world="mars" aria-pressed="false">Mars</button>
-				<button type="button" data-world="games" aria-pressed="false">Loading games</button>
 			</div>
 			<div class="worlds games" role="group" aria-label="Which game" hidden></div>
 			<label class="here" hidden><input type="checkbox" /> <span>Only <span class="here-name"></span></span></label>
@@ -604,7 +613,7 @@
 				</form>
 				<p class="offline small" hidden>Scores aren't going up from this visit. Reload the page to post them.</p>
 			</div>
-			<p class="small note">Each driver's best run in City Drive: tricks, smashes, police chases and goals, until you change ride or place. Days start at midnight UTC, weeks on Monday.</p>
+			<p class="small note">Each driver's best run: tricks, and in City Drive smashes, police chases and tasks too, until you change ride or place. Days start at midnight UTC, weeks on Monday.</p>
 		</dialog>
 		<div id="whiteout" aria-hidden="true"></div>
 		<div id="note" role="status" hidden></div>
@@ -652,9 +661,23 @@
 			<button type="button" class="close">Keep driving <kbd>I</kbd></button>
 		</div>
 		<div id="bigmap" hidden>
+			<!-- Directions (trips.js): from one place to another. -->
+			<form id="trip" hidden aria-label="Directions" autocomplete="off">
+				<header>Directions <button type="button" class="shut" aria-label="Close directions">✕</button></header>
+				<div class="ends">
+					<label><span>From</span><input id="trip-from" type="text" enterkeyhint="search" maxlength="120" placeholder="Your location" /><button type="button" class="mine" title="Start from your location" aria-label="Start from your location"><svg viewBox="0 0 24 24" aria-hidden="true"><circle cx="12" cy="12" r="3.5"/><circle cx="12" cy="12" r="7.5"/><path d="M12 1.5v3M12 19.5v3M1.5 12h3M19.5 12h3"/></svg></button></label>
+					<label><span>To</span><input id="trip-to" type="text" enterkeyhint="search" maxlength="120" placeholder="A place or an address" /></label>
+					<button type="button" class="swap" title="Swap the two" aria-label="Swap the two">⇅</button>
+				</div>
+				<button type="submit" hidden></button>
+				<div class="found" role="status"></div>
+				<p class="sum" role="status"></p>
+				<button type="button" class="begin" disabled>Start</button>
+				<button type="button" class="jump" hidden>Skip the trip and go there now</button>
+			</form>
 			<div id="worldmap" hidden></div>
 			<canvas id="bigchart" width="1024" height="1024"></canvas>
-			<p><span id="maphint">Click anywhere to go there</span> <button type="button" id="mapgo" hidden>Drive here</button><i> · </i><a href="/" class="to-globe">the globe</a><i> · </i><button type="button" id="mapclose">Close</button></p>
+			<p id="mapbar"><span id="maphint">Click anywhere to go there</span> <button type="button" id="mapgo" hidden>Drive here</button><i> · </i><button type="button" id="maproute">Directions</button><i> · </i><a href="/" class="to-globe">the globe</a><i> · </i><button type="button" id="mapclose">Close</button></p>
 		</div>
 		<div id="chips">
 			<button id="weather" type="button" title="Change the weather (N)"><span>Weather</span>Clear</button>
@@ -759,16 +782,21 @@
 				// (Only Chromium says what it is this way; ?warmup=frame and ?warmup=page pick one.)
 				const framed = wanted === 'frame' || ( wanted !== 'page' && !! navigator.userAgentData && ! navigator.userAgentData.mobile );
 				let overlay = null, send = null, onKey = null, onSize = null, onHeard = null, beat = 0;
-				// The boards last sent, the run being played ({ score, at }: its last thing done right) and
-				// what's waiting for it to be over (finish, below).
-				let boards = null, run = null, finished = null, heardAt = 0;
+				// The boards last sent; whether there's been a tap in the run that's on, when the last tap was and
+				// when the last run ended; and what's waiting for it to be over (finish, below).
+				let boards = null, playing = false, tapAt = - Infinity, overAt = - Infinity, finished = null, leaving = 0;
+				// How long (ms) a run's score is up before the cover's lifted, how long after a tap someone's still
+				// playing though they've not touched the next run yet, and with no tap at all, how long till they've gone.
+				const SEEN = 1600, BETWEEN = 8000, GONE = 20000;
+				const leaveSoon = ms => { clearTimeout( leaving ); leaving = setTimeout( () => { if ( ! overlay?.querySelector( 'form' ) ) leave(); }, ms ); };
 				const leave = () => {
 
 					if ( ! overlay ) return;
-					clearInterval( beat );
+					clearInterval( beat ); clearTimeout( leaving );
 					send( { stop: true } );
 					removeEventListener( 'keydown', onKey ); removeEventListener( 'resize', onSize ); removeEventListener( 'message', onHeard );
-					overlay.remove(); overlay = null; send = null; run = null;
+					overlay.remove(); overlay = null; send = null;
+					playing = false; tapAt = overAt = - Infinity;
 					window.cityLoad.holding = false;
 					finished?.(); finished = null;
 					window.cityLoad.left?.();
@@ -806,9 +834,9 @@
 						const heard = message => {
 
 							if ( message.best && MODES.includes( message.game ) ) try { localStorage.setItem( bestKey( message.game ), message.best ); } catch ( e ) { /* private mode */ }
-							heardAt = performance.now();
-							if ( message.alive ) run = { score: message.alive.score, at: performance.now() };
-							if ( message.over ) { run = null; if ( finished ) setTimeout( () => { if ( ! overlay?.querySelector( 'form' ) ) leave(); }, 1600 ); }
+							// (A tap that starts another run has that one finished too.)
+							if ( message.alive ) { playing = true; tapAt = performance.now(); clearTimeout( leaving ); }
+							if ( message.over ) { playing = false; overAt = performance.now(); if ( finished ) leaveSoon( SEEN ); }
 							const { cityLoad } = window;
 							if ( cityLoad.told ) cityLoad.told( message ); else if ( message.run ) cityLoad.runs.push( message.run );
 
@@ -894,21 +922,30 @@
 					},
 					// The all-time boards, for the game to draw.
 					boards( next ) { boards = next; send?.( { boards } ); },
-					// Leaves, once a run that's going well is over (or Enter's pressed, or it's gone quiet). With a
-					// name being asked for it, it waits for that or Enter.
-					finish() {
+					// Leaves at once with no one playing; else once their game's over and its score's been seen (or
+					// Enter's pressed, or they've gone). With a name being asked for it, it waits for that or Enter.
+					async finish() {
 
-						if ( ! overlay || ! run || run.score < 3 || performance.now() - run.at > 5000 ) return void leave();
+						if ( ! overlay ) return;
 						this.holding = true;
-						this.ready( 'or finish your run first' );
+						// (A tap made while this page was busy is still on its way here from the game.)
+						await new Promise( resolve => setTimeout( resolve, 50 ) );
+						if ( ! overlay ) return;
+						const since = performance.now() - overAt;
+						if ( performance.now() - tapAt > ( playing ? GONE : BETWEEN ) ) return void leave();
+						const over = new Promise( resolve => { finished = resolve; } );
+						this.ready( 'or finish your game first' );
+						if ( ! playing && since < SEEN ) leaveSoon( SEEN - since );
 						const quiet = setInterval( () => {
 
 							if ( ! overlay ) return clearInterval( quiet );
+							// (Looking at another tab, the game's stood still too.)
+							if ( document.hidden ) tapAt = performance.now();
 							const form = overlay.querySelector( 'form' );
-							if ( ! form?.contains( document.activeElement ) && performance.now() - heardAt > ( form ? 30000 : 12000 ) ) leave();
+							if ( ! form?.contains( document.activeElement ) && performance.now() - tapAt > ( form ? 30000 : GONE ) ) leave();
 
 						}, 1000 );
-						return new Promise( resolve => { finished = resolve; } );
+						return over;
 
 					},
 					progress( value, label ) { send?.( { progress: value, label } ); },
@@ -924,6 +961,8 @@
 						const note = document.createElement( 'span' );
 						note.textContent = words;
 						box.append( button, note );
+						// It comes up where the game's being played: for its first second a tap goes through it to the game.
+						if ( playing ) { box.style.pointerEvents = 'none'; setTimeout( () => { box.style.pointerEvents = ''; }, 1000 ); }
 						overlay.append( box );
 						this.readied?.();
 

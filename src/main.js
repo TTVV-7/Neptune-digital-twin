@@ -63,6 +63,7 @@ import { setUpOriginHeight } from './origin-height.js';
 import { CITY_COVERS, MAP, OWN_MAP, asMapped, inUse, mapTitle, setUpMapChoice, takePose, use } from './map-choice.js';
 import { OwnMap } from './vancouver/own-map.js';
 import { setUpUtilities } from './vancouver/utilities.js';
+import { setUpGroundLayers } from './ground-layers/ground-layers.js';
 
 // Console errors and recent clicks and keys, kept from the start for Report bug (bug-report.js).
 startErrorLog();
@@ -517,6 +518,9 @@ function start( apiKey, keySource, noKeySaying = 'Running without Google tiles: 
 		// What's buried under our own cities.
 		const utilities = setUpUtilities( { ...features, tiles: tiles?.isCityMap ? tiles.buried : tiles, getSeeBelow: () => seeBelow, terrain: started[ FEATURES.indexOf( setUpEarthworks ) ]?.terrain, isBusy: () => driver.active || !! sidebar.getTool?.() } );
 		if ( window.twin ) window.twin.utilities = utilities;
+		// What the ground's made of, in BC: soils, drillers' logs, aquifers and flood plains, with the pipes.
+		const groundLayers = BUILD_APP ? setUpGroundLayers( { ...features, utilities, getSeeBelow: () => seeBelow, terrain: started[ FEATURES.indexOf( setUpEarthworks ) ]?.terrain, isBusy: () => driver.active || !! sidebar.getTool?.() } ) : null;
+		if ( window.twin ) window.twin.groundLayers = groundLayers;
 		// Existing structures joined into one solid (Join in the edit bar).
 		joins = setUpJoins( features );
 		// VERIFY ON SITE tags kept small and apart.

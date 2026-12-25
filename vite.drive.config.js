@@ -3,7 +3,7 @@ import { dirname, extname, join } from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { constants, deflateSync, gzipSync } from 'node:zlib';
 import { build as viteBuild, defineConfig, loadEnv } from 'vite';
-import { GOOGLE_KEY_NAMES } from './vite.config.js';
+import { GOOGLE_KEY_NAMES, answerGround } from './vite.config.js';
 import { LIBRARY_VEHICLES, WORKS_RIDES } from './src/drive-app/catalog.js';
 import { CITY_CARDS } from './src/drive-app/city-cards.js';
 import { PACKED } from './src/drive-app/city/packed.js';
@@ -133,6 +133,8 @@ function publishFromLibrary() {
 				res.end( bytes ? Buffer.from( bytes ) : undefined );
 
 			} );
+			// (And of what BC's ground is made of, worker/drive/ground.js.)
+			if ( ! process.env.DRIVE_API ) answerGround( server );
 			const published = files();
 			server.middlewares.use( ( req, res, next ) => {
 

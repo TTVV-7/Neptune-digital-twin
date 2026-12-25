@@ -232,6 +232,28 @@ export class Copies {
 
 }
 
+// ( e, n ) => true out on one of a place's mapped paved squares ( its `hard` ): the houses round the Grand Place have no gardens on it.
+export function squareTest( hard ) {
+
+	const boxed = ( hard ?? [] ).map( ring => {
+
+		const box = [ Infinity, Infinity, - Infinity, - Infinity ];
+		for ( let i = 0; i < ring.length; i += 2 ) { box[ 0 ] = Math.min( box[ 0 ], ring[ i ] ); box[ 1 ] = Math.min( box[ 1 ], ring[ i + 1 ] ); box[ 2 ] = Math.max( box[ 2 ], ring[ i ] ); box[ 3 ] = Math.max( box[ 3 ], ring[ i + 1 ] ); }
+		return [ ring, box ];
+
+	} );
+	return ( e, n ) => boxed.some( ( [ ring, box ] ) => {
+
+		const x = e * 10, y = n * 10;
+		if ( x < box[ 0 ] || y < box[ 1 ] || x > box[ 2 ] || y > box[ 3 ] ) return false;
+		let on = false;
+		for ( let i = 0, j = ring.length - 2; i < ring.length; j = i, i += 2 ) if ( ( ring[ i + 1 ] > y ) !== ( ring[ j + 1 ] > y ) && x < ( ring[ j ] - ring[ i ] ) * ( y - ring[ i + 1 ] ) / ( ring[ j + 1 ] - ring[ i + 1 ] ) + ring[ i ] ) on = ! on;
+		return on;
+
+	} );
+
+}
+
 // Whether a spot is in a building (or, with a margin, within that of its box), other than `but`:
 // ( east, north, but, margin ) => boolean, from build.js's footprints.
 // (Made once for a list of buildings, however many builders ask for it.)
@@ -269,7 +291,7 @@ function makeBuildingTest( footprints ) {
 
 	}
 
-	return ( x, y, but = null, margin = 0 ) => {
+	const test = ( x, y, but = null, margin = 0 ) => {
 
 		const list = grid.get( Math.floor( x / 40 ) * 65536 + Math.floor( y / 40 ) );
 		if ( ! list ) return false;
@@ -285,6 +307,10 @@ function makeBuildingTest( footprints ) {
 
 	};
 
+	// (All the buildings a spot's in.)
+	test.of = ( x, y ) => ( grid.get( Math.floor( x / 40 ) * 65536 + Math.floor( y / 40 ) ) ?? [] ).filter( f => x >= f.box[ 0 ] && x <= f.box[ 2 ] && y >= f.box[ 1 ] && y <= f.box[ 3 ] && inside( f.p, x, y ) );
+	return test;
+
 }
 
 /**
@@ -293,6 +319,7 @@ function makeBuildingTest( footprints ) {
  * @param footprints build.js's footprints (`house` ones get a yard)
  * @param crooked place.js's (flowerbeds.js)
  * @param skip (east, north) => true where nothing should be put (the hand-made block)
+ * @param laid the same for railway tracks, which run on through a port's own ground
  * @param roadsNear (east, north) => true on or by a road (build.js's roadGrid)
  * @param nearestRoad build.js's roadIndex
  * @param shop (east, north) => true right before a shop (shops.js's `before`)
@@ -300,7 +327,7 @@ function makeBuildingTest( footprints ) {
 export const buildDistrict = ( ...args ) => whole( districtParts( ...args ) );
 
 // The same, a part at a time (slices.js).
-export function* districtParts( extras, at, footprints, { crooked = null, skip = null, roadsNear = () => false, nearestRoad = () => null, nearestStreet = nearestRoad, shop = null } = {} ) {
+export function* districtParts( extras, at, footprints, { crooked = null, skip = null, laid = skip, roadsNear = () => false, nearestRoad = () => null, nearestStreet = nearestRoad, shop = null } = {} ) {
 
 	const colliders = new Group();
 	colliders.name = 'district';
@@ -507,7 +534,7 @@ export function* districtParts( extras, at, footprints, { crooked = null, skip =
 
 				const q0 = a.clone().lerp( b, s / steps ), q1 = a.clone().lerp( b, ( s + 1 ) / steps );
 				const m = q0.clone().lerp( q1, 0.5 );
-				if ( skip?.( m.x, m.y ) || built( m.x, m.y ) ) continue;
+				if ( laid?.( m.x, m.y ) || built( m.x, m.y ) ) continue;
 				const g0 = at( q0.x, q0.y ), g1 = at( q1.x, q1.y );
 				if ( Math.abs( g1 - g0 ) > 3 ) continue;
 				const strip = ( off, half, lift, hex ) => {
@@ -629,7 +656,8 @@ export function* districtParts( extras, at, footprints, { crooked = null, skip =
 		const [ dx, dy ] = spot( front, door );
 		const g = at( dx, dy );
 		// (A front built out from the wall has its own steps, drive and hedge: fronts.js. It keeps its back yard.)
-		const plainFront = ! f.laid;
+		// (Nor has a house on a paved square a garden, a wall or a drive out on it.)
+		const plainFront = ! f.laid && ! skip?.( ...spot( front + depth / 2, 0 ) );
 		// Steps, and on some a porch over them.
 		const stoop = 0.3 + hash( id, 2 ) * 0.45;
 		const trim = pick( [ 0xe9e6dc, 0xd9d4c6, 0x8a6b4a, 0xb9b6ad ], id, 3 );

@@ -1,7 +1,7 @@
-// City Drive's leaderboard on the screen while you drive (you.js): this week's best three, where you
+// The leaderboard on the screen while you drive City Drive (you.js), all worlds' together: this week's best three, where you
 // stand, and how many points it takes to pass the next driver up, by the run you're on. A press opens
 // the whole board. On a phone, where there's no room, it's a chip with your place on it (you.css).
-// The rows are the Worker's (/api/leaderboard, world=city): asked for as a drive starts, every EVERY
+// The rows are the Worker's (/api/leaderboard): asked for as a drive starts, every EVERY
 // ms of driving after that, and as a score of yours goes up. With no answer it just isn't there.
 
 const EVERY = 120000;
@@ -49,10 +49,10 @@ export function createTopBoard( { button, getBoard, playerId, nameTag, onOpen } 
 		next = performance.now() + EVERY;
 		const asking = ++ asks, id = playerId();
 		let used = 'week';
-		let answer = await getBoard( { period: used, world: 'city', id } );
+		let answer = await getBoard( { period: used, id } );
 		if ( answer.ok && answer.body.total < ENOUGH ) {
 
-			const ever = await getBoard( { period: 'all', world: 'city', id } );
+			const ever = await getBoard( { period: 'all', id } );
 			if ( ever.ok ) [ answer, used ] = [ ever, 'all' ];
 
 		}

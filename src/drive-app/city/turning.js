@@ -10,10 +10,10 @@ const things = new Map();
  */
 export function turns( object, speed, axis = 'y', { after = null } = {} ) { things.set( object, { speed, axis, after, seen: false, age: 0 } ); }
 
-/** What's moved otherwise (a cable car's cabins, along their cable): `step( dt )`, every frame while its square's there. */
+/** What's moved otherwise (a cable car's cabins, along their cable): `step( dt, camera )`, every frame while its square's there (and the camera, where there is one). */
 export function runs( object, step ) { things.set( object, { step, seen: false, age: 0 } ); }
 
-export function turnThings( dt, scene ) {
+export function turnThings( dt, scene, camera = null ) {
 
 	for ( const [ object, thing ] of things ) {
 
@@ -21,7 +21,7 @@ export function turnThings( dt, scene ) {
 		while ( root.parent ) root = root.parent;
 		if ( root === scene ) thing.seen = true;
 		else { thing.age += dt; if ( thing.seen || thing.age > 120 ) things.delete( object ); continue; }
-		if ( thing.step ) { thing.step( dt ); continue; }
+		if ( thing.step ) { thing.step( dt, camera ); continue; }
 		object.rotation[ thing.axis ] = ( object.rotation[ thing.axis ] + thing.speed * dt ) % ( Math.PI * 2 );
 		object.updateMatrixWorld( true );
 		thing.after?.( object.rotation[ thing.axis ] );

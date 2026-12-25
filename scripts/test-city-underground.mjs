@@ -5,7 +5,7 @@ import { readFileSync } from 'node:fs';
 import test from 'node:test';
 import { BufferAttribute, BufferGeometry, Raycaster, Vector2, Vector3 } from 'three';
 import { HIGH, SLAB, letUnder, planUnderground, underRecord } from '../src/drive-app/city/underground.js';
-import { buildTunnels, cutOpenings, openingTest } from '../src/drive-app/city/tunnels.js';
+import { buildTunnels, cutOpenings, openingTest, tubesOf } from '../src/drive-app/city/tunnels.js';
 import { metroLines, runMetro } from '../src/drive-app/city/metro.js';
 import { buildParkades, fitParkade } from '../src/drive-app/city/parkade.js';
 import { lookUnder } from '../src/drive-app/city/below.js';
@@ -43,6 +43,21 @@ test( 'a tunnel through a hill goes straight through', () => {
 
 	const plan = planUnderground( { ...flatCity(), ground: x => 20 + 60 * Math.max( 0, 1 - Math.abs( x ) / 58 ) } );
 	assert.ok( Math.max( ...plan.tunnels[ 0 ].y ) < 21 && Math.min( ...plan.tunnels[ 0 ].y ) > 12 );
+
+} );
+
+test( 'a gap in the map halfway through a mountain is no way out of its railway', () => {
+
+	const rail = line => ( { line, rail: true, width: 3 } ), dig = line => ( { line, kind: 'rail', level: 1 } );
+	const outside = [ rail( [ [ - 900, 0 ], [ - 600, 0 ] ] ), rail( [ [ 600, 0 ], [ 900, 0 ] ] ) ];
+	const mountain = x => 20 + 200 * Math.max( 0, 1 - Math.abs( x ) / 580 );
+	const plan = planUnderground( { tunnels: [ dig( [ [ - 600, 0 ], [ - 8, 0 ] ] ), dig( [ [ 8, 0 ], [ 600, 0 ] ] ) ], streets: [ ...outside, rail( [ [ - 8, 0 ], [ 8, 0 ] ] ) ], ground: mountain } );
+	assert.equal( plan.count.mouths, 2, 'the real ones, either side of the mountain' );
+	for ( const { line, y } of plan.tunnels ) assert.ok( line.every( ( [ x ], i ) => Math.abs( x ) > 540 || y[ i ] < mountain( x ) - 5 ) && Math.max( ...y ) < 60, `the tracks stay down in it (up to ${ Math.max( ...y ).toFixed( 1 ) } m)` );
+	// (A line that climbs as railways do still comes out at both its ends.)
+	const climbing = planUnderground( { tunnels: [ dig( [ [ - 600, 0 ], [ 600, 0 ] ] ) ], streets: outside, ground: x => 44 + x * 0.04 + 80 * Math.max( 0, 1 - Math.abs( x ) / 580 ) } ), { y } = climbing.tunnels[ 0 ];
+	assert.equal( climbing.count.mouths, 2 );
+	assert.ok( y[ y.length - 1 ] - y[ 0 ] > 40 );
 
 } );
 
@@ -251,5 +266,30 @@ test( 'a subway under a car park keeps its floor', async () => {
 	const hit = name => ( { object: { name, userData: {} }, point: new Vector3( - 30, 9.5, 5 ) } );	// (in its ramp)
 	assert.equal( passesHitFilters( hit( 'tunnel-lining' ) ), true );
 	assert.equal( passesHitFilters( hit( 'land' ) ), false );
+
+} );
+
+test( "a subway's straight runs are drawn in long pieces, its bends and stations as they are", () => {
+
+	// 600 m straight on, then round a bend of 80 m, with a point every 5 m, to the decimetre; a station from 200 to 300 m.
+	const line = [], heights = [];
+	for ( let d = 0; d <= 600; d += 5 ) { line.push( Math.round( d * 10 ), 0 ); heights.push( - 120 ); }
+	for ( let a = 5; a <= 125; a += 5 ) { line.push( Math.round( 6000 + 800 * Math.sin( a / 80 ) ), Math.round( 800 - 800 * Math.cos( a / 80 ) ) ); heights.push( - 120 ); }
+	const tracks = [ [ line, heights, 0, 0, 0 ] ], halls = [ { line: [ 2000, 0, 3000, 0 ], y: [ - 120, - 120 ], half: 8, tracks: [ 0 ], name: 'Middle' } ];
+	const [ tube ] = tubesOf( { roads: [], under: { tracks, halls } }, () => 0 ), { points, roofed, along } = tube;
+	assert.equal( roofed.length, points.length - 1 );
+	assert.ok( roofed.every( Boolean ) );
+	assert.ok( Math.abs( along.at( - 1 ) - 725 ) < 1, 'as long as it was' );
+	assert.ok( points.filter( p => p[ 0 ] < 190 ).length < 9, 'few along the straight' );
+	assert.ok( points.filter( p => p[ 0 ] >= 195 && p[ 0 ] <= 305 ).length > 20, 'all in the station' );
+	// No point of the old line is a hand's breadth off the new one.
+	for ( let i = 0; i < line.length; i += 2 ) {
+
+		const x = line[ i ] / 10, y = line[ i + 1 ] / 10;
+		let off = Infinity;
+		for ( let k = 0; k + 1 < points.length; k ++ ) { const [ a, b ] = [ points[ k ], points[ k + 1 ] ], dx = b[ 0 ] - a[ 0 ], dy = b[ 1 ] - a[ 1 ], t = Math.max( 0, Math.min( 1, ( ( x - a[ 0 ] ) * dx + ( y - a[ 1 ] ) * dy ) / ( dx * dx + dy * dy ) ) ); off = Math.min( off, Math.hypot( a[ 0 ] + dx * t - x, a[ 1 ] + dy * t - y ) ); }
+		assert.ok( off < 0.08, `${ x }, ${ y }: ${ off }` );
+
+	}
 
 } );

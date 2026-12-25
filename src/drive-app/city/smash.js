@@ -110,6 +110,42 @@ export const SMASH = {
 	'ny-steel': [ 'Subway railing', 80, 0.9, 0.08 ],
 	'ny-station': [ '', 0, 0.9, 0 ],
 	'ny-kiosk': [ 'Street kiosk', 70, 0.5, 0.05 ],
+	// (The holiday markets', season-kit.js.)
+	'ny-winterhut': [ 'Market stall', 90, 1.45, 0.05 ],
+	'ny-winterbooth': [ 'Market stall', 90, 1.45, 0.04 ],
+	'ny-taverntable': [ 'Long table', 40, 0.95, 0.04 ],
+	'ny-tavernbrolly': [ 'Long table', 60, 0.95, 0.04 ],
+	// (Round a street tree, tree-kit.js.)
+	'ny-treefence': [ 'Iron fence', 20, 0.6, 0.03 ],
+	'ny-winterfir': [ 'Christmas tree', 50, 0.5, 0.03 ],
+	// (Dyker Heights' front yards at Christmas, yuletide-kit.js.)
+	'ny-yulesnowman': [ 'Snowman', 60, 0.55, 0.02 ],
+	'ny-yulesoldier': [ 'Toy soldier', 60, 0.4, 0.03 ],
+	'ny-yuledeer': [ 'Reindeer', 50, 0.4, 0.02 ],
+	'ny-yulesleigh': [ "Santa's sleigh", 120, 1, 0.05 ],
+	'ny-yulesanta': [ 'Santa', 80, 0.45, 0.03 ],
+	'ny-yulecane': [ 'Candy cane', 25, 0.12, 0.01 ],
+	'ny-yulegifts': [ 'Presents', 40, 0.45, 0.02 ],
+	'ny-yuletree': [ 'Christmas tree', 50, 0.5, 0.03 ],
+	'ny-yulebush': [ 'Bush', 10, 0.45, 0.03 ],
+	// (Round the court in the arena, court-kit.js.)
+	'ny-hoopstand': [ 'Basket', 250, 0.95, 0.06 ],
+	'ny-courtseats': [ 'Courtside seats', 40, 0.75, 0.015 ],
+	'ny-scoretable': [ "Scorers' table", 80, 1.05, 0.03 ],
+	'ny-ballrack': [ 'Rack of balls', 60, 0.7, 0.02 ],
+	'ny-basketball': [ 'Basketball', 10, 0.2, 0 ],
+	'ny-popcorn': [ 'Popcorn cart', 80, 0.7, 0.03 ],
+	// (In the museum's halls, museum-kit.js.)
+	'ny-museumdesk': [ 'Information desk', 150, 1.9, 0.08 ],
+	'ny-museumurn': [ 'Urn of flowers', 80, 0.6, 0.03 ],
+	'ny-museumrope': [ 'Velvet rope', 20, 0.7, 0 ],
+	'ny-museumjar': [ 'Priceless vase', 150, 0.35, 0.01 ],
+	'ny-museumarmor': [ 'Suit of armor', 120, 0.45, 0.02 ],
+	'ny-museumhippo': [ 'Blue hippo', 250, 0.7, 0.03 ],
+	'ny-museumbench': [ 'Bench', 30, 0.8, 0.03 ],
+	'ny-museumeasel': [ "Painter's easel", 60, 0.5, 0.01 ],
+	// (The United Nations' flags, flags-kit.js.)
+	'ny-nationflag': [ 'Flagpole', 40, 0.12, 0.03 ],
 	'ny-stand': [ 'Newsstand', 90, 1.1, 0.07 ],
 	'ny-stop': [ 'Bus shelter', 70, 1.4, 0.06 ],
 	'ny-hotdogs': [ 'Hot dog cart', 80, 1, 0.05 ],
@@ -215,6 +251,17 @@ export const SMASH = {
 	'ny-canejuice': [ 'Juice cart', 70, 0.85, 0.05 ],
 	'ny-waterjars': [ 'Water jars', 40, 0.7, 0.02 ],
 	'ny-kerbstripes': [ 'Kerb blocks', 40, 1.2, 0.07 ],
+	// Kuala Lumpur's, Jakarta's and Manila's (southeast-kit.js).
+	'ny-plastik': [ 'Café table', 40, 0.9, 0.02 ],
+	'ny-mamak': [ 'Food stall', 80, 1.4, 0.05 ],
+	'ny-bungarampai': [ 'Garland stall', 60, 0.95, 0.03 ],
+	'ny-duriancart': [ 'Durian cart', 80, 0.8, 0.05 ],
+	'ny-kakilima': [ 'Food cart', 80, 1, 0.04 ],
+	'ny-onthel': [ 'Parked bicycles', 60, 1.1, 0.03 ],
+	'ny-potbunga': [ 'Flower pots', 40, 0.7, 0.12 ],
+	'ny-sorbetes': [ 'Ice-cream cart', 100, 0.9, 0.04 ],
+	'ny-ihawan': [ 'Street grill', 80, 1.2, 0.04 ],
+	'ny-bukocart': [ 'Coconut cart', 60, 1.2, 0.04 ],
 	// London's (london-kit.js).
 	'ny-redbox': [ 'Telephone box', 90, 0.55, 0.08 ],
 	'ny-redboxes': [ 'Telephone boxes', 140, 1.1, 0.12 ],
@@ -235,6 +282,41 @@ export const SMASH = {
 	'ny-nasone': [ 'Drinking fountain', 80, 0.35, 0.08 ],
 	'ny-motorini': [ 'Parked scooters', 80, 1.2, 0.06 ],
 	'ny-edicola': [ 'Newsstand', 90, 1.4, 0.07 ],
+	// Inside buildings that are broken into (inside-kit.js).
+	'in-panel': [ 'Inside wall', 10, 0.35, 0.004 ],
+	'in-pillar': [ 'Pillar', 60, 0.3, 0.05 ],
+	'in-sofa': [ 'Sofa', 50, 0.75, 0.02 ],
+	'in-armchair': [ 'Armchair', 40, 0.45, 0.015 ],
+	'in-coffeetable': [ 'Coffee table', 25, 0.45, 0.01 ],
+	'in-television': [ 'Television', 60, 0.6, 0.01 ],
+	'in-bookshelf': [ 'Bookshelf', 40, 0.4, 0.015 ],
+	'in-houseplant': [ 'House plant', 20, 0.25, 0.005 ],
+	'in-floorlamp': [ 'Floor lamp', 20, 0.2, 0.002 ],
+	'in-fridge': [ 'Fridge', 60, 0.4, 0.03 ],
+	'in-counter': [ 'Kitchen counter', 40, 0.5, 0.02 ],
+	'in-stove': [ 'Stove', 60, 0.45, 0.03 ],
+	'in-diningtable': [ 'Dining table', 40, 0.65, 0.015 ],
+	'in-chair': [ 'Chair', 15, 0.2, 0.002 ],
+	'in-bed': [ 'Bed', 60, 0.8, 0.02 ],
+	'in-nightstand': [ 'Nightstand', 20, 0.2, 0.004 ],
+	'in-wardrobe': [ 'Wardrobe', 50, 0.5, 0.02 ],
+	'in-bathtub': [ 'Bathtub', 80, 0.6, 0.03 ],
+	'in-toilet': [ 'Toilet', 60, 0.25, 0.01 ],
+	'in-basin': [ 'Bathroom sink', 40, 0.35, 0.01 ],
+	'in-desk': [ 'Desk', 40, 0.65, 0.015 ],
+	'in-officechair': [ 'Office chair', 20, 0.25, 0.002 ],
+	'in-meetingtable': [ 'Meeting table', 60, 0.8, 0.02 ],
+	'in-whiteboard': [ 'Whiteboard', 25, 0.5, 0.004 ],
+	'in-filing': [ 'Filing cabinet', 40, 0.4, 0.03 ],
+	'in-copier': [ 'Copier', 80, 0.4, 0.02 ],
+	'in-watercooler': [ 'Water cooler', 30, 0.2, 0.004 ],
+	'in-shelves': [ 'Shop shelves', 40, 0.7, 0.02 ],
+	'in-clothesrack': [ 'Clothes rack', 30, 0.6, 0.004 ],
+	'in-checkout': [ 'Checkout', 60, 0.7, 0.025 ],
+	'in-drinksfridge': [ 'Drinks fridge', 60, 0.5, 0.03 ],
+	'in-rack': [ 'Storage rack', 60, 0.9, 0.03 ],
+	'in-crates': [ 'Crates', 40, 0.8, 0.02 ],
+	'in-barrels': [ 'Barrels', 50, 0.8, 0.03 ],
 	shelter: [ 'Bus shelter', 70, 1.4, 0.08 ],
 	car: [ 'Parked car', 100, 1, 0.4 ],
 	truck: [ 'Parked truck', 200, 1.3, 0.65 ],
@@ -535,7 +617,8 @@ export function startSmash( group, at, onScore = () => {} ) {
 				body.position.addScaledVector( velocity, dt );
 				const speed = spin.length();
 				if ( speed > 0.01 ) body.quaternion.premultiply( turn.setFromAxisAngle( axis.copy( spin ).divideScalar( speed ), speed * dt ) );
-				const floor = ( at( - body.position.x, body.position.z ) ?? item.y ) + piece.rest;
+				// (Indoors, on the floor it stood on.)
+				const floor = ( item.indoors ? item.y : at( - body.position.x, body.position.z ) ?? item.y ) + piece.rest;
 				if ( body.position.y < floor ) {
 
 					body.position.y = floor;

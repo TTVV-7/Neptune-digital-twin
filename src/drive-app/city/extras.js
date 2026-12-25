@@ -5,6 +5,8 @@ import {
 import { mergeGeometries } from 'three/examples/jsm/utils/BufferGeometryUtils.js';
 import { convexHull } from './build.js';
 import { taken } from './lists.js';
+import { carsIn } from './car-parks.js';
+import { NEWEST } from '../fetch-again.js';
 
 // City Drive's parking and piers (scripts/make-extras.py, <city>.extras.json, from OpenStreetMap):
 // - surface car parks: asphalt marked out in stalls and aisles along the lot's longest side, with
@@ -34,7 +36,7 @@ export async function loadExtras( cityFile ) {
 
 	try {
 
-		const res = await fetch( cityFile.replace( /\.json$/, '.extras.json' ) );
+		const res = await fetch( cityFile.replace( /\.json$/, '.extras.json' ), NEWEST );
 		if ( ! res.ok || ! /json/.test( res.headers.get( 'content-type' ) ?? 'json' ) ) return null;
 		return await res.json();
 
@@ -177,7 +179,7 @@ function makeCarGeometry() {
  * @param footprints build.js's footprints (their `wet` ones get a deck; `decks`: parkades' tops)
  * @param skip (east, north) => true where nothing should be laid (the hand-made block)
  */
-export function buildExtras( extras, at, footprints, { skip = null } = {} ) {
+export function buildExtras( extras, at, footprints, { skip = null, bays = null, few = false } = {} ) {
 
 	const colliders = new Group();
 	colliders.name = 'extras';
@@ -276,6 +278,15 @@ export function buildExtras( extras, at, footprints, { skip = null } = {} ) {
 	};
 
 	for ( const ring of extras?.lots ?? [] ) lay( points( ring ), ( e, n ) => at( e, n ) + LOT_LIFT );
+	// (A built place's car parks, whose tarmac and lines are the ground's own: car-park-shapes.js.)
+	for ( const [ e, n, turn, k ] of carsIn( bays, few ? 70 : 150 ) ) {
+
+		const key = `${ Math.floor( e / LOT ) },${ Math.floor( n / LOT ) }`;
+		if ( ! parked.has( key ) ) parked.set( key, [] );
+		parked.get( key ).push( [ e, at( e, n ) + LOT_LIFT, n, turn + ( hash( k, 2 ) < 0.75 ? 0 : Math.PI ) + ( hash( k, 3 ) - 0.5 ) * 0.06, Math.floor( hash( k, 4 ) * PAINTS.length ), 0.92 + hash( k, 5 ) * 0.16 ] );
+
+	}
+
 	// (Only the roofs there's a way up to, parking.js's roofWays: a car park needs its ramp.)
 	for ( const { p, y, index } of footprints?.decks ?? [] ) {
 

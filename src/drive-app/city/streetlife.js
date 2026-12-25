@@ -16,7 +16,12 @@ import { characterOf } from './street-character.js';
 import { regionOf } from './shop-fronts.js';
 import { smashing } from './smash.js';
 import { furnish, streetKit } from './street-things.js';
+import { buildStairs } from './stairs.js';
+import { buildStrung } from './strung.js';
+import { buildHungSigns } from './hung-signs.js';
+import { buildPaintedWalls } from './painted-walls.js';
 import { buildTrolleyWires } from './trolley-wires.js';
+import { buildYuletide } from './yuletide.js';
 import { goodsKit } from './york-goods.js';
 
 // The small things of the sidewalks and parks:
@@ -378,8 +383,11 @@ export function buildStreetLife( city, models, at, { nearestStreet, nearestRoad,
 	const squares = [];
 	for ( const list of Object.values( copies ) ) list.build( group, squares, false, LIFE_TO );
 	// (New York's are written its own way: 'W 46 St'. Green in North America, blue everywhere else.)
-	const names = namesOf( city ) ? buildCornerNames( city, { posts: named ? corners : [], signals, perch: perchOf( city ), hex: regionOf( city.origin ) === 'us' ? GREEN : BLUE, ...hasKerb( city ) && { written: streetNames( city ) }, isDown: ( e, n ) => !! smash?.isDown( e, n ) } ) : null;
+	const names = namesOf( city ) ? buildCornerNames( city, { posts: named ? corners : [], signals, perch: perchOf( city ), hex: [ 'us', 'qc' ].includes( regionOf( city.origin ) ) ? GREEN : BLUE, ...hasKerb( city ) && { written: streetNames( city ) }, isDown: ( e, n ) => !! smash?.isDown( e, n ) } ) : null;
 	if ( names ) group.add( names.mesh ), count.names = names.count;
+	Object.assign( count, buildStrung( city, at, group, squares, built ), buildYuletide( city, at, group, squares ), buildHungSigns( city, at, group, squares, { built } ), buildPaintedWalls( city, at, group, squares ) );
+	const stairs = buildStairs( city, at, group, squares, { material, built } );
+	Object.assign( count, stairs.count );
 	const own = characterOf( city );
 	if ( own ) {
 
@@ -391,6 +399,7 @@ export function buildStreetLife( city, models, at, { nearestStreet, nearestRoad,
 	return {
 		// (corners: the name signs and what's on them, for looking at.)
 		group, count, spots, stood, corners,
+		solid: stairs.solid ?? null,
 		update( camera ) {
 
 			for ( const cell of squares ) cell.mesh.visible = Math.hypot( cell.x - camera.x, cell.z - camera.z ) < ( cell.range ?? LIFE_TO ) + cell.half;

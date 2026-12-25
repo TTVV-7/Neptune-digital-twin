@@ -8,8 +8,8 @@ import { OFF_EARTH, WORLD_IDS } from './worlds.js';
 // adds up a day (worker/drive/stats.js) for the owner's admin page. Plain data and small functions,
 // so the Worker imports it too.
 //
-// Only counts, never who: no cookie, nothing kept in the browser for it, no id of the visitor or
-// their player, no address. A drop-in at somewhere other than a start spot is 'other' (or, on
+// Only counts, never who: no cookie, no id of the visitor or their player, no address. The one thing
+// kept in the browser for it is the day it last played (SEEN_KEY), so a visit counts as new or back. A drop-in at somewhere other than a start spot is 'other' (or, on
 // another world, its id: 'moon', 'mars') here; where it was goes beside the counts only as its cell
 // of a grid about a kilometre each way (dropin-cells.js), counted apart from everything else and
 // never with who, so a street searched for isn't told from its neighbours. A search is only which
@@ -70,6 +70,10 @@ export const leftDrove = seconds => LEFT_DROVE.find( ( [ under ] ) => seconds < 
 // City Drive's: the place not opening, the ride not loading, the 3D graphics lost (a phone out of
 // memory), its page killed by the browser (heard of as it opens again) and a part of its frames
 // failing in the script (once a visit); and what it was doing as its page went out of sight.
+// The game's own page (not City Drive's) closed by the browser or its 3D graphics lost (since 2026-12-25),
+// and where it was: the 3D Earth, another world, or a globe with nothing driven.
+export const CRASHES = [ 'page_killed', 'graphics_lost' ];
+export const CRASHED_AT = [ 'earth', 'world', 'globe' ];
 export const CITY_PROBLEMS = [ 'place_failed', 'ride_failed', 'graphics_lost', 'page_killed', 'script_failed', 'load_stuck' ];
 // Why a place didn't open (whyFailed): no connection, the map's servers too slow, a file that wouldn't come or
 // was answered with an error, no memory left for it, another place asked for meanwhile, or something else in the page itself.
@@ -89,8 +93,20 @@ export function whyFailed( err, online = true ) {
 // A part of the world as City Drive has them (city/regions.js's regionAt: a rebuilt city, or a region of many
 // countries such as 'latin'), never nearer than that.
 const REGION = /^[a-z]{2,16}$/, inRegion = key => typeof key === 'string' && REGION.test( key );
+const PART = /^[a-z][a-z ]{1,23}$/;
 export const CITY_LEFT = [ 'loading', 'menu', 'driving', 'walking', 'idle', 'back' ];
 export const PROBLEMS = [ 'no_ground', 'ride_failed', ...OFF_EARTH.map( world => `${ world }_failed` ), 'map_failed', 'map_session_ended', 'drop_abandoned' ];
+// How long since this browser last played, for the `seen` count: 'new' when it hasn't (or was
+// cleared), else by the whole UTC days between `last` and `today` (each 'YYYY-MM-DD').
+export const SEEN_KEY = 'world-drive.last-played';
+export const SEEN = [ 'new', 'same_day', 'next_day', 'within_week', 'longer' ];
+export function seenBucket( last, today ) {
+
+	const days = Math.round( ( Date.parse( today ) - Date.parse( last ) ) / 86400000 );
+	if ( ! ( days >= 0 ) ) return 'new';
+	return days === 0 ? 'same_day' : days === 1 ? 'next_day' : days <= 7 ? 'within_week' : 'longer';
+
+}
 // A touch screen whose shorter side is at least this (CSS px) is a tablet's (deviceOf).
 const TABLET = 600;
 
@@ -137,6 +153,8 @@ export const METRICS = {
 	// How far the visit got (FUNNEL), each step once; and what it's on (deviceOf), once.
 	funnel: { key: oneOf( FUNNEL ), most: FUNNEL.length },
 	device: { key: oneOf( DEVICES ), most: 1 },
+	// Whether this browser has played before, and how long ago (seenBucket), once a visit.
+	seen: { key: oneOf( SEEN ), most: 1 },
 	// The globe turned to another world (the Moon, Mars); and seconds driven on each world, as play's.
 	world: { key: oneOf( OFF_EARTH ), most: 20 },
 	play_world: { key: oneOf( WORLD_IDS ), most: 600 },
@@ -157,7 +175,7 @@ export const METRICS = {
 	// place after its first. 'both_...': a step of the funnel's the visit had got to in the game as well
 	// (for 'both_dropin', a drop-in there before City Drive was opened), so the two can be added up
 	// without counting that visit twice.
-	city: { key: oneOf( [ ...CITY_BOTH, 'again', 'open', 'driving', 'play', 'drove_1m', 'drove_10m', 'drove_30m', 'offer', 'offer_open', 'goal', 'board', 'you', 'globe', 'uncover', 'pipes', 'sights', 'sight_go', 'sight', 'workshop', 'flood', 'dive', 'fitting', 'ramp', ...names( CITY_DROVE ), 'first_hit', 'through', 'loan' ] ), most: 600 },
+	city: { key: oneOf( [ ...CITY_BOTH, 'again', 'open', 'driving', 'play', 'drove_1m', 'drove_10m', 'drove_30m', 'offer', 'offer_open', 'goal', 'board', 'you', 'globe', 'uncover', 'pipes', 'sights', 'sight_go', 'sight', 'route', 'route_go', 'route_done', 'workshop', 'flood', 'dive', 'fitting', 'ramp', ...names( CITY_DROVE ), 'first_hit', 'through', 'loan' ] ), most: 600 },
 	// How long City Drive took from opening its page to its cover lifted ('phone 10-20 s': the device,
 	// then the drop-ins' buckets); and where the city came from: a file made ahead (ready-spots.js), the
 	// open map on the spot, or one of its own listed cities.
@@ -171,8 +189,14 @@ export const METRICS = {
 	city_problem_on: { key: oneOf( DEVICES.flatMap( device => CITY_PROBLEMS.map( problem => `${ device } ${ problem }` ) ) ), most: 10 },
 	city_problem_in: { key: key => { const [ problem, region, ...more ] = String( key ).split( ' ' ); return CITY_PROBLEMS.includes( problem ) && inRegion( region ) && ! more.length ? key : null; }, most: 10 },
 	city_in: { key: key => inRegion( key ) ? key : null, most: 10 },
+	// Places set off for, by device, whether or not they opened: what its page_killed is out of.
+	city_asked: { key: oneOf( DEVICES ), most: 10 },
 	city_failed_why: { key: oneOf( CITY_WHY ), most: 10 },
 	city_killed_while: { key: oneOf( [ 'opening', 'driving' ] ), most: 2 },
+	// Whether the 3D was lost with the page out of sight (or just back), opening its place, or driving; and the
+	// part of the frame that failed in the script, by the name hold-up.js's guard has for it.
+	city_lost_while: { key: oneOf( [ 'away', 'opening', 'driving' ] ), most: 2 },
+	city_failed_part: { key: key => typeof key === 'string' && PART.test( key ) ? key : null, most: 10 },
 	city_left: { key: oneOf( CITY_LEFT ), most: 20 },
 	// How long the visit had driven there by then, as left_drove (its backs aren't counted).
 	city_left_drove: { key: oneOf( LEFT_DROVE.map( ( [ , name ] ) => name ) ), most: 20 },
@@ -184,6 +208,10 @@ export const METRICS = {
 	// How long each drop-in took, from Drive here to driving, in buckets; and what went wrong.
 	dropin_time: { key: oneOf( names( DROPIN_BUCKETS ) ), most: 20 },
 	problem: { key: oneOf( PROBLEMS ), most: 20 },
+	// The game's crashes, by where it was and by device ('earth phone page_killed'), once a visit each; and
+	// the 3D Earth opened, by device: what its crashes are out of.
+	crash: { key: oneOf( CRASHED_AT.flatMap( at => DEVICES.flatMap( device => CRASHES.map( crash => `${ at } ${ device } ${ crash }` ) ) ) ), most: 4 },
+	earth_on: { key: oneOf( DEVICES ), most: 1 },
 	// How the visit ended (LEFT), and how long it had driven by then (LEFT_DROVE).
 	left: { key: oneOf( LEFT ), most: 10 },
 	left_drove: { key: oneOf( LEFT_DROVE.map( ( [ , name ] ) => name ) ), most: 10 },

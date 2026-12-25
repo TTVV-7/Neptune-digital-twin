@@ -5,6 +5,8 @@
 // (skyline-files.js), or read here off the page's thread (?skyline=1: place-worker.js calls blocksIn).
 // They're drawn a cell of the outskirts' grid at a time, and each cell is one instanced box: 76 bytes a
 // building, against some 26,000 for a real one.
+import { calmed } from './calmed.js';
+import { farWindows } from './far-windows.js';
 import { BoxGeometry, Color, InstancedMesh, Matrix4, MeshLambertMaterial, Quaternion, Vector3 } from 'three';
 
 const R = 6371008.8, Z = 14;
@@ -104,14 +106,24 @@ export async function blocksIn( { dx, dy, side, ...of }, tileOf, kept ) {
 // Greys and browns for those the map has no colour for.
 const PLAIN = [ 0x8d8a85, 0xa39d94, 0x7c7f84, 0x8f7a6b, 0xb0aaa0, 0x6f7780 ];
 
+// The blocks but those where `skip( east, north )`.
+export function leaveOut( blocks, skip ) {
+
+	const left = [];
+	for ( let i = 0; i < blocks.length; i += PER ) if ( ! skip( blocks[ i ], blocks[ i + 1 ] ) ) left.push( ...blocks.subarray( i, i + PER ) );
+	return left.length === blocks.length ? blocks : Float32Array.from( left );
+
+}
+
 /**
  * @param half, side the first square's half side and the outskirts' squares' side (m)
  * @param ask( { dx, dy, side } ) => { blocks, bytes } (square-maker.js)
  * @param ground( east, north ) => the far country's height there (m), or null while there's none
  * @param ready( { traverse } ) => their shaders made, before they're drawn: a promise
  * @param shown() => outskirts.js's squares in view
+ * @param skip( east, north ) => true where a famous tower's own shape stands instead (far-towers.js)
  */
-export function createSkyline( { scene, half, side, small = false, ask, ground, shown, ready = async () => {} } ) {
+export function createSkyline( { scene, half, side, small = false, ask, ground, shown, ready = async () => {}, skip = null } ) {
 
 	const reach = small ? REACH.small : REACH.large;
 	const box = new BoxGeometry( 1, 1, 1 ).translate( 0, 0.5, 0 );
@@ -123,11 +135,11 @@ export function createSkyline( { scene, half, side, small = false, ask, ground, 
 	const material = past => {
 
 		const made = new MeshLambertMaterial();
-		if ( past ) made.onBeforeCompile = shader => {
+		made.onBeforeCompile = shader => {
 
+			if ( ! past ) return farWindows( shader );
 			shader.uniforms.pastFrom = from;
-			shader.vertexShader = shader.vertexShader.replace( '#include <common>', '#include <common>\nuniform float pastFrom;' )
-				.replace( '#include <project_vertex>', '#include <project_vertex>\nif ( distance( instanceMatrix[ 3 ].xz, cameraPosition.xz ) < pastFrom ) gl_Position = vec4( 2.0, 2.0, 2.0, 1.0 );' );
+			farWindows( shader, { declare: 'uniform float pastFrom;', more: 'if ( distance( mid, cameraPosition.xz ) < pastFrom ) gl_Position = vec4( 2.0, 2.0, 2.0, 1.0 );' } );
 
 		};
 		made.customProgramCacheKey = () => past ? 'skyline-past' : 'skyline';
@@ -145,8 +157,9 @@ export function createSkyline( { scene, half, side, small = false, ask, ground, 
 		busy = true;
 		try {
 
-			const { blocks, bytes } = await ask( { dx: cell.dx, dy: cell.dy, side } );
+			const { blocks: all_, bytes } = await ask( { dx: cell.dx, dy: cell.dy, side } );
 			count.bytes += bytes;
+			const blocks = skip ? leaveOut( all_, skip ) : all_;
 			if ( gone || cell.dropped ) return;
 			cell.made = true;
 			const n = blocks.length / PER;
@@ -159,7 +172,7 @@ export function createSkyline( { scene, half, side, small = false, ask, ground, 
 				// well down, as the ground's only roughly known. A little within its own walls.)
 				m.compose( at.set( - e, y - 12, north ), q.setFromAxisAngle( up, turn - Math.PI ), size.set( Math.max( 1, along - 0.8 ), high + 12, Math.max( 1, across - 0.8 ) ) );
 				mesh.setMatrixAt( i, m );
-				mesh.setColorAt( i, colour.set( hex || PLAIN[ i % PLAIN.length ] ).multiplyScalar( 0.85 ) );
+				mesh.setColorAt( i, colour.set( hex ? calmed( `#${ hex.toString( 16 ).padStart( 6, '0' ) }` ) : PLAIN[ i % PLAIN.length ] ).multiplyScalar( 0.85 ) );
 
 			}
 
@@ -201,6 +214,8 @@ export function createSkyline( { scene, half, side, small = false, ask, ground, 
 		// Set while they're left out ( a slow phone or computer: main.js's steps ).
 		off: false,
 		reach, count, materials: [ all, past ],
+		// Whether a square's ( "i,j" ) blocks stand.
+		has( key ) { return ! this.off && !! cells.get( key )?.mesh; },
 		// Each frame: range, how far the real buildings are drawn (m).
 		update( { east, north, heading = 0, camera, range } ) {
 

@@ -117,7 +117,8 @@ test( 'the places round them keep the looks they had', () => {
 	assert.equal( regionAt( - 23.5505, - 46.6333 ), 'saopaulo' );
 	assert.equal( regionAt( 20.6597, - 103.3496 ), 'latin' );
 	assert.equal( regionAt( - 34.9011, - 56.1645 ), 'plata' );
-	assert.equal( regionAt( 45.51, - 73.57 ), 'brickcity' );
+	assert.equal( regionAt( 45.51, - 73.57 ), 'montreal' );
+	assert.equal( regionAt( 46.813, - 71.21 ), 'brickcity' );
 	assert.equal( regionAt( 43.25, - 79.87 ), 'us' );
 
 } );

@@ -177,7 +177,7 @@
 						<li><b>Drive with others.</b> See who's driving nearby as ghost cars, on every world, or invite friends to a party with a link, wherever each of you is. <a href="/multiplayer/">More on driving with friends</a>.</li>
 						<li><b>Levels and the leaderboard.</b> Driving earns XP for 50 levels of cars, paint, boost trails and titles, and your best runs go on the leaderboard.</li>
 						<li><b>Challenges.</b> A new run on the Earth every week (race through checkpoints, collect stars or drive to a landmark against the clock), a flying course under the Golden Gate, and drift and jump courses on Mars, the Moon and Enceladus, each with its own board.</li>
-						<li><b>Your ride.</b> A pickup, a go-kart or a muscle car to start, and six more cars and thirteen work vehicles as you level up, from a golf cart and a forklift to a formula racer, all painted in the Garage; the optional Supporter Pass adds more.</li>
+						<li><b>Your ride.</b> A pickup, a go-kart, a muscle car or an electric dirt bike to start, and six more cars and thirteen work vehicles as you level up, from a golf cart and a forklift to a formula racer, all painted in the Garage; the optional Supporter Pass adds more.</li>
 					</ul>
 					<h3>How to play</h3>
 					<p class="touch-how">GAS and BRAKE with your right thumb, ◀ ▶ to steer with your left. Hold DRIFT and steer to drift (a tap hops), BOOST for speed, the plane button to fly (the stick flies it). ↺ puts you back on the road, and Globe at the top left brings you back here.</p>
@@ -264,6 +264,8 @@
 			<!-- Account and settings (me-panel.js): a person, or the signed-in initial, gold for a supporter. -->
 			<button type="button" class="me-open" aria-label="Account and settings" title="Account and settings"><svg class="person" viewBox="0 0 20 20" width="20" height="20" aria-hidden="true"><circle cx="10" cy="7" r="3.6" fill="none" stroke="currentColor" stroke-width="1.7"/><path d="M3.5 17.5c.8-3.6 3.4-5.4 6.5-5.4s5.7 1.8 6.5 5.4" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round"/></svg><b class="initial"></b></button>
 			<button type="button" class="board-open" hidden aria-label="Leaderboard" title="Leaderboard"><svg viewBox="0 0 20 20" width="18" height="18" aria-hidden="true"><path d="M6 2.5h8v4.5a4 4 0 0 1-8 0z" fill="currentColor"/><path d="M6 4.5H3.2v1.2A3.3 3.3 0 0 0 6.3 9M14 4.5h2.8v1.2A3.3 3.3 0 0 1 13.7 9" fill="none" stroke="currentColor" stroke-width="1.5"/><path d="M10 11v4M6.5 17.5h7" stroke="currentColor" stroke-width="2" stroke-linecap="round"/></svg></button>
+			<!-- The satellites going round, shown or hidden (main.js): the Earth only. -->
+			<button type="button" class="satellites-switch" role="switch" aria-checked="true" aria-label="Satellites" title="Hide satellites"><svg viewBox="0 0 20 20" width="20" height="20" aria-hidden="true" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round"><path d="M7.9 10 10 7.900000000000001 12.100000000000001 10 10 12.100000000000001Z"/><path d="m5.2 5.2 3 3M11.8 11.8l3 3M3.2 7.2l4-4 2 2-4 4zM10.8 14.8l4-4 2 2-4 4z"/></svg><span class="label">Satellites</span><i class="knob" aria-hidden="true"></i></button>
 			<div class="party-banner" hidden role="status"></div>
 			<div class="pin-card" hidden>
 				<div class="where"><b class="name"></b><span class="coords"></span></div>
@@ -276,7 +278,7 @@
 			<div class="online-dots" role="group" aria-label="Where people are driving now"></div>
 			<!-- The past day's earthquakes and the storms now (events.js): a tap flies there. -->
 			<div class="event-marks" role="group" aria-label="Earthquakes and storms now"></div>
-			<div class="live-legend" aria-label="Live on the globe"><b>Live now</b><span><i class="sat-dot"></i><span class="sat-words">Satellites</span></span><span><i class="quake-dot"></i>Earthquakes, past day</span><span>🌀 Storms</span><span>🚀 Launches</span></div>
+			<div class="live-legend" aria-label="Live on the globe"><b>Live now</b><span class="sat-row"><i class="sat-dot"></i><span class="sat-words">Satellites</span></span><span><i class="quake-dot"></i>Earthquakes, past day</span><span>🌀 Storms</span><span>🚀 Launches</span></div>
 		</section>
 
 		<section id="drive-ui" hidden>
@@ -375,8 +377,10 @@
 					<label class="setting"><input type="checkbox" class="ships-toggle" checked /> Ships on the sea</label>
 					<!-- Made-up traffic on the Earth's roads (traffic.js): for everyone. -->
 					<label class="setting"><input type="checkbox" class="traffic-toggle" checked /> Traffic on the roads</label>
-					<!-- The live night sky on the Earth (satellites.js, aurora.js): for everyone. -->
-					<label class="setting"><input type="checkbox" class="sky-toggle" checked /> Live night sky (satellites, aurora and meteors)</label>
+					<!-- The satellites (satellites.js, satellite-swarm.js): for everyone; the globe's corner switch too. -->
+					<label class="setting"><input type="checkbox" class="satellites-toggle" checked /> Satellites</label>
+					<!-- The live night sky on the Earth (aurora.js, meteors.js): for everyone. -->
+					<label class="setting"><input type="checkbox" class="sky-toggle" checked /> Live night sky (aurora and meteors)</label>
 					<!-- The arrow to the nearest Discovery within a few km (finds.js): on at first. -->
 					<label class="setting"><input type="checkbox" class="finds-pointer-toggle" checked /> Point to Discoveries nearby</label>
 					<label class="setting"><input type="checkbox" class="mars-weather-toggle" checked /> Mars dust devils and storms</label>
@@ -658,7 +662,7 @@
 			<details class="about-more">
 			<summary>How it works, what's kept about you, and credits</summary>
 			<p>The 3D world is Google's photorealistic map, streamed as you go. Every drive on it costs a little, so everyone gets one free try, with a daily limit for everyone together, and then it comes with the Supporter Pass; City Drive, built from the open map, is free as often as you like; the globe you pick a place on is our own picture of the Earth (NASA's Blue Marble), and the 3D map is only opened when you press Real 3D Earth (Drive here with the pass). The Moon, Mars and all the other worlds are free and unlimited. A real Earth drive lasts as long as you keep the page open: three drop-ins on the free try, as many as you like with the pass.</p>
-			<p>The leaderboard keeps the nickname you pick and your best scores, with where you set them and in what, your best time on each challenge you finish (with when you passed each gate and in what), and your XP and level, with the areas and start spots you've driven (until you pick a nickname, that's kept in this browser); nothing else about you.</p>
+			<p>The leaderboard keeps the nickname you pick and your best scores, with where you set them and in what, your best time on each challenge you finish (with when you passed each gate and in what), and your XP and level, with the areas and start spots you've driven, and how many tasks you've done and which landmarks you've reached in City Drive (until you pick a nickname, that's kept in this browser); nothing else about you.</p>
 			<p>While <b>Show me to drivers nearby</b> is on (it is unless you switch it off in the pause menu), or while you're in a party, the others driving there see your leaderboard nickname (or a guest name) with your level and title, your ride and where your car is in the game, including the spot you dropped in and its name. Nothing else about you, and never where you really are.</p>
 			<p>With it on, you're also counted on the globe's map of who's driving now, which everyone sees: a dot, to about a kilometre, where your car is in the game (or, while nobody else is driving in your area, where you dropped in, which can be a place you searched for), with how many are driving there. No name, no place name and nothing else about you. In a party, on the globe, or with it off, you're not counted.</p>
 			<p>To see how the game is played, World Drive counts, for each day, things like how long people drive, on the Earth, the Moon, Mars, Mercury, Venus, Vesta, Ceres, Phobos, Deimos, Pluto, Charon, Enceladus or Bennu and in which rides, which start spots they drop in at and how long that took, roughly where else they drop in (to about a kilometre, counted once a day for each visitor at each place), how far into the game a visit gets, whether it's on a phone, a tablet or a computer, how many searches are made (never what was typed), what they change in the Garage, what went wrong (a place with no 3D map, a ride that didn't load), which site they came from and how long the page took to load. Only totals are kept, with nothing about who: no cookies, and nothing kept that tells one visitor from another (to count a visitor once a day at a place, a keyed hash of their address and the place is kept that day and then deleted; Cloudflare's backups of the game's storage can hold it for up to 30 days more, and only someone with the game's own secret key could check an address against it).</p>
@@ -706,6 +710,11 @@
 				<h2 id="board-title"><svg viewBox="0 0 20 20" width="18" height="18" aria-hidden="true"><path d="M6 2.5h8v4.5a4 4 0 0 1-8 0z" fill="currentColor"/><path d="M6 4.5H3.2v1.2A3.3 3.3 0 0 0 6.3 9M14 4.5h2.8v1.2A3.3 3.3 0 0 1 13.7 9" fill="none" stroke="currentColor" stroke-width="1.5"/><path d="M10 11v4M6.5 17.5h7" stroke="currentColor" stroke-width="2" stroke-linecap="round"/></svg> Leaderboard</h2>
 				<button type="button" class="close" aria-label="Close">&times;</button>
 			</header>
+			<div class="kinds" role="group" aria-label="What counts">
+				<button type="button" data-kind="runs" aria-pressed="true">Best runs</button>
+				<button type="button" data-kind="tasks" aria-pressed="false">Tasks</button>
+				<button type="button" data-kind="landmarks" aria-pressed="false">Landmarks</button>
+			</div>
 			<div class="tabs" role="tablist" aria-label="Which board">
 				<button type="button" role="tab" data-period="today">Today</button>
 				<button type="button" role="tab" data-period="week">This week</button>

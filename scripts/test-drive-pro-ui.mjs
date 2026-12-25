@@ -61,12 +61,12 @@ const RIDES = [ 'Sports coupe', 'Monster truck', 'City bus', 'Hovercraft', 'Luna
 // the pass), the rest with the pass alone. Without the pass, at level 1, all but the first are
 // locked.
 const CARS = [
-	'Muscle car', 'Golf cart', 'Tuk-tuk', 'Scooter', 'Ice-cream van', 'Dirt bike', 'Lawn tractor', 'Retro wedge', 'Formula racer',
+	'Muscle car', 'Electric dirt bike', 'Golf cart', 'Tuk-tuk', 'Scooter', 'Ice-cream van', 'Dirt bike', 'Lawn tractor', 'Retro wedge', 'Formula racer',
 	'Neon racer', 'Night cruiser', 'Dune buggy', 'Farm truck', 'Police cruiser', 'Hypercar', 'Cyber muscle',
 	'Sport bike', 'Chopper', 'Delivery moped', 'Trail scooter',
 ];
-const LEVEL_CARS = CARS.slice( 1, 9 );
-const PASS_CARS = CARS.slice( 9 );
+const LEVEL_CARS = CARS.slice( 2, 10 );
+const PASS_CARS = CARS.slice( 10 );
 // The work vehicles only the pass unlocks (works.js's pro), by name, in the picker's order.
 const PASS_WORKS = WORKS.filter( work => work.pro ).map( work => work.name );
 const PASS_ONLY = [ ...PASS_CARS, ...PASS_WORKS, ...RIDES ];
@@ -2492,9 +2492,9 @@ describe( 'The Garage on a phone', () => {
 // The small odd cars, shorter than a car (see the size check).
 const SMALL = [ 'golf-cart', 'tuk-tuk', 'lawn-tractor' ];
 // The two-wheelers (add-drive-car.mjs's --bike), a motorbike's size and narrow.
-const BIKES = [ 'sport-bike', 'chopper', 'dirt-bike', 'delivery-moped', 'e-scooter', 'trail-scooter' ];
-// The stand-up ones among them, shorter: a kick scooter's deck between its wheels.
-const KICK = [ 'trail-scooter' ];
+const BIKES = [ 'sport-bike', 'chopper', 'dirt-bike', 'delivery-moped', 'e-scooter', 'trail-scooter', 'electric-dirt-bike' ];
+// The little ones among them, shorter: a stand-up scooter, a child's dirt bike.
+const LITTLE = [ 'trail-scooter', 'electric-dirt-bike' ];
 // How to tell a car's front from its back (its front axle is the one at -z, see add-drive-car.mjs),
 // each by something that turns round with the car: narrower, the steering axle's track narrower
 // than the rear's; smaller, its tyres smaller; short-nose, the front overhang (nose to front axle)
@@ -2530,6 +2530,7 @@ const FACING = {
 	'delivery-moped': [ 'nose-high' ],
 	'e-scooter': [ 'nose-high' ],
 	'trail-scooter': [ 'nose-high' ],
+	'electric-dirt-bike': [ 'nose-high' ],
 };
 
 function overhangs( car ) {
@@ -2586,8 +2587,8 @@ describe( 'World Drive\'s cars', () => {
 		assert.deepEqual( CAR_SPECS.map( car => car.id ), DRIVE_CARS );
 		assert.deepEqual( CAR_SPECS.map( car => car.name ), CARS );
 		assert.deepEqual( listed.map( car => car.id ).sort(), [ ...DRIVE_CARS ].sort() );
-		// One free, six with levels (or the pass), the rest with the pass alone.
-		assert.deepEqual( CAR_SPECS.filter( car => ! car.pro && ! LEVEL_RIDES.some( reward => reward.id === car.id ) ).map( car => car.name ), [ 'Muscle car' ] );
+		// Two free, eight with levels (or the pass), the rest with the pass alone.
+		assert.deepEqual( CAR_SPECS.filter( car => ! car.pro && ! LEVEL_RIDES.some( reward => reward.id === car.id ) ).map( car => car.name ), [ 'Muscle car', 'Electric dirt bike' ] );
 		assert.deepEqual( LEVEL_RIDES.filter( reward => DRIVE_CARS.includes( reward.id ) ).map( reward => CAR_SPECS.find( car => car.id === reward.id )?.name ), LEVEL_CARS );
 		assert.deepEqual( CAR_SPECS.filter( car => car.pro ).map( car => car.name ), PASS_CARS );
 		const credits = readFileSync( new URL( 'CREDITS.md', folder ), 'utf8' );
@@ -2607,7 +2608,7 @@ describe( 'World Drive\'s cars', () => {
 			if ( BIKES.includes( car.id ) ) {
 
 				// A two-wheeler: a motorbike's size, its front wheel (at -z) steering, both in the middle.
-				assert.ok( car.bike && length >= ( KICK.includes( car.id ) ? 1.1 : 1.6 ) && length <= 2.8 && width < 1.2 && height < 1.6, `${ car.id } ${ JSON.stringify( car.dimensions ) }` );
+				assert.ok( car.bike && length >= ( LITTLE.includes( car.id ) ? 1.1 : 1.6 ) && length <= 2.8 && width < 1.2 && height < 1.6, `${ car.id } ${ JSON.stringify( car.dimensions ) }` );
 				assert.deepEqual( car.wheels.map( wheel => [ wheel.steers, Math.sign( wheel.at[ 2 ] ), Math.abs( wheel.at[ 0 ] ) < 0.1 ] ).sort(), [ [ false, 1, true ], [ true, - 1, true ] ], car.id );
 				car.peak = await peakOf( new URL( car.file, folder ) );
 				for ( const fact of FACING[ car.id ] ) assert.ok( FACTS[ fact ]( car ), `${ car.id } faces the wrong way: not ${ fact } (${ JSON.stringify( { wheels: car.wheels, peak: car.peak } ) })` );

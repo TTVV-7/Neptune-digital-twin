@@ -34,16 +34,21 @@ export const CITY_HITS = new Set( [
 	'Flower tub', 'Seat', 'Gas pump', 'Price sign', 'Swing set', 'Slide', 'Sandbox', 'Bush', 'Hedge', 'Picket fence', 'Fence', 'Railings', 'Railing', 'Iron fence', 'Trash cans', 'Canopy', 'Fruit stall', 'Drinks machine', 'Street sign', 'Phone box', 'Poster column', 'Newsstand', 'Steam stack', 'Billboard', 'Power pole', 'Dumpster', 'Forklift',
 	'Bus shelter', 'Parked car', 'Parked truck', 'Motorbike', 'Street lamp', 'Traffic light', 'Bus stop', 'Hydrant', 'Car', 'Bus', 'Tree hit', 'Tree felled', 'Sapling', 'Window smashed',
 	'Wall smashed', 'Through a building', 'Police car wrecked', 'Lost the police', 'Stunt spot', 'Stunt spot found', 'Goal done', 'Streets uncovered', 'Café chair', 'Stone bench', 'Stone block',
-	'Fruit stand', 'Flower stand', 'Ice chest',
+	'Fruit stand', 'Flower stand', 'Ice chest', 'Christmas tree',
 	'Sidewalk shed', 'Subway railing', 'Street kiosk', 'Hot dog cart', 'Litter basket', 'Parked bike', 'Rubbish bags',
 	'Metro entrance', 'Drinking fountain', 'Litter bin', 'Cactus bed', 'Potted palm', 'Wheelie bins',
 	'Banner', 'Corner mirror', 'Garden wall', 'Flower pots', 'Parked bicycles', 'Subway entrance',
 	'Newspaper boxes', 'Parked scooters', 'Valet stand', 'Chalkboard', 'Parasol',
-	'Market stall', 'Coffee table', 'Flower trough', 'Street-food tent', 'Snack cart',
+	'Market stall', 'Long table', 'Snowman', 'Toy soldier', 'Reindeer', "Santa's sleigh", 'Santa', 'Candy cane', 'Presents', 'Coffee table', 'Flower trough', 'Street-food tent', 'Snack cart',
 	'Shared bicycles', 'Breakfast cart', 'Railing', 'Lantern post', 'Stone drums', 'Noodle cart', 'Fruit cart', 'Spirit house', 'Bread stall', 'Juice cart', 'Water jars',
+	'Food stall', 'Garland stall', 'Durian cart', 'Ice-cream cart', 'Street grill',
 	'Fruit barrow', 'Tea stall', 'Paan shop', 'Parked motorcycles', 'Kerb blocks', 'Barrier', 'Water pots',
 	'Coconut cart', 'Taco stand', 'Shoeshine chair', 'Flower stall', 'Bike stand',
 	'Telephone box', 'Telephone boxes', 'Underground entrance', 'Crossing post', 'Bollards', 'Signpost', 'Street map', 'Hire bikes',
+	'Information desk', 'Urn of flowers', 'Velvet rope', 'Priceless vase', 'Suit of armor', 'Blue hippo', "Painter's easel",
+	'Basket', 'Courtside seats', "Scorers' table", 'Rack of balls', 'Basketball', 'Popcorn cart',
+	'Inside wall', 'Pillar', 'Sofa', 'Armchair', 'Television', 'Bookshelf', 'House plant', 'Floor lamp', 'Fridge', 'Kitchen counter', 'Stove', 'Dining table', 'Chair', 'Bed', 'Nightstand', 'Wardrobe', 'Bathtub', 'Toilet', 'Bathroom sink',
+	'Desk', 'Office chair', 'Meeting table', 'Whiteboard', 'Filing cabinet', 'Copier', 'Water cooler', 'Shop shelves', 'Clothes rack', 'Checkout', 'Drinks fridge', 'Storage rack', 'Crates', 'Barrels',
 ] );
 const HIT = /^(?:(\d{1,3}) × )?(.+?)(?: ★{1,3})?$/;
 const MOST = 5, LONG = 120;

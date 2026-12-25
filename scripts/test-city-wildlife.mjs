@@ -4,6 +4,7 @@ import assert from 'node:assert/strict';
 import { existsSync, readFileSync, statSync } from 'node:fs';
 import test from 'node:test';
 import { KINDS, livesAt, NAMES } from '../src/drive-app/city/wild-kinds.js';
+import { WILD_CITIES } from '../src/drive-app/city/wild-places.js';
 import { createWild } from '../src/drive-app/city/wild-sim.js';
 
 // The same numbers every run.
@@ -37,13 +38,13 @@ const ids = wild => new Set( wild.groups.map( group => group.id ) );
 
 test( 'every kind has its model, kept small, and its maker named', () => {
 
-	const { models } = JSON.parse( readFileSync( 'drive/public/cities/kit/wild/wild.json' ) );
+	const { models, ours } = JSON.parse( readFileSync( 'drive/public/cities/kit/wild/wild.json' ) );
 	for ( const id of Object.keys( KINDS ) ) {
 
 		const file = `drive/public/cities/kit/wild/${ id }.glb`;
 		assert.ok( existsSync( file ), file );
 		assert.ok( statSync( file ).size < 450_000, `${ id } is ${ statSync( file ).size } bytes` );
-		assert.ok( models.some( model => model.id === id && model.author && model.url ), `${ id } has no credit` );
+		assert.ok( ours.includes( id ) || models.some( model => model.id === id && model.author && model.url ), `${ id } has no credit` );
 
 	}
 
@@ -59,9 +60,43 @@ test( 'animals live where they would', () => {
 	assert.ok( all.hawaii.has( 'clownfish' ) && all.hawaii.has( 'turtle' ) );
 	assert.ok( all.dubai.has( 'camel' ) && ! all.sydney.has( 'elk' ) );
 	// Everything in the count can be found somewhere.
-	const found = new Set();
+	const found = new Set( WILD_CITIES.flatMap( ( [ , , , , land, sky ] ) => [ ...land, ...sky ] ).map( ( [ id ] ) => KINDS[ id ].name ) );
 	for ( let lat = - 60; lat <= 70; lat += 5 ) for ( let lon = - 180; lon < 180; lon += 10 ) for ( const dry of [ 0, 0.8 ] ) { const lives = livesAt( lat, lon, { dry } ); for ( const one of [ ...lives.sea.shoals, ...lives.sea.pods, ...lives.lake.shoals, ...lives.land, ...lives.sky ] ) found.add( KINDS[ one.id ].name ); }
 	assert.deepEqual( NAMES.filter( name => ! found.has( name ) ), [] );
+
+} );
+
+test( 'each city has its own animals, and none of another\'s', () => {
+
+	const at = ( lat, lon, more ) => { const lives = livesAt( lat, lon, more ); return new Set( [ ...lives.land, ...lives.sky ].map( one => one.id ) ); };
+	const has = ( name, spot, yes, no ) => { const here = at( ...spot ); for ( const id of yes ) assert.ok( here.has( id ), `${ name } has no ${ id }` ); for ( const id of no ) assert.ok( ! here.has( id ), `${ name } has a ${ id }` ); };
+	has( 'delhi', [ 28.61, 77.21 ], [ 'zebu', 'dog', 'macaque', 'parakeet', 'kite', 'crow' ], [ 'raccoon', 'squirrel', 'cow', 'ibis', 'kangaroo' ] );
+	has( 'sydney', [ - 33.87, 151.2 ], [ 'ibis', 'cockatoo', 'pelican', 'kangaroo' ], [ 'squirrel', 'fox', 'dog', 'whiteibis' ] );
+	has( 'london', [ 51.5, - 0.12 ], [ 'fox', 'squirrel', 'parakeet', 'swan', 'heron' ], [ 'raccoon', 'dog', 'egret', 'macaque' ] );
+	has( 'istanbul', [ 41.02, 28.98 ], [ 'cat', 'dog' ], [ 'squirrel', 'zebu' ] );
+	has( 'miami', [ 25.79, - 80.2 ], [ 'iguana', 'whiteibis', 'brownpelican', 'egret' ], [ 'ibis', 'fox' ] );
+	has( 'toronto', [ 43.66, - 79.39 ], [ 'raccoon', 'squirrel', 'goose' ], [ 'parakeet', 'dog' ] );
+	has( 'cape town', [ - 33.98, 18.45 ], [ 'penguin' ], [ 'squirrel' ] );
+	has( 'rio', [ - 22.95, - 43.25 ], [ 'capybara', 'macaw', 'dog' ], [ 'raccoon' ] );
+	for ( const [ name, lat, lon, , land, sky ] of WILD_CITIES ) has( name, [ lat, lon ], [ ...land, ...sky ].map( ( [ id ] ) => id ), [] );
+	// (Every kind another flies as, and every one with movements of its own for it, has its file.)
+	for ( const [ id, { flies } ] of Object.entries( KINDS ) ) if ( flies ) assert.ok( KINDS[ flies ], id );
+
+} );
+
+test( 'waders keep to the shore, street animals to the sidewalks', () => {
+
+	const lives = livesAt( 19.05, 72.88 );
+	const wild = createWild( { lives: { ...lives, land: lives.land.filter( ( { id } ) => KINDS[ id ].town ) }, land, random: dice( 5 ) } ), player = parked( 30, 14 );
+	let street = 0;
+	run( wild, player, 90, () => {
+
+		for ( const group of wild.groups ) if ( group.sort === 'town' ) for ( const one of group.folk ) street ++, assert.ok( one.scared > - 1 || ! land.roadAt( one.e, one.n ) || group.moved !== undefined, `${ group.id } on the road` );
+		else if ( group.kind.wades && group.state === 'down' ) for ( const one of group.folk ) if ( ! one.off && land.waterAt( one.e, one.n ) ) assert.ok( one.y < 0 && one.y > - 0.5 );
+
+	} );
+	assert.ok( street > 1000, 'no street animals' );
+	for ( const [ e, n, there ] of [ [ - 5, 0, true ], [ - 80, 0, false ] ] ) assert.equal( !! wild.put( 'flamingo', e, n ), there, `a flamingo at ${ e }` );
 
 } );
 
@@ -95,10 +130,10 @@ for ( const small of [ false, true ] ) test( `swimmers stay in the water and the
 
 } );
 
-test( 'nothing on land is ever hit, by a fast car driven right at it', () => {
+test( 'nothing on land or taking off from it is ever hit, by a fast car driven right at it', () => {
 
 	let near = 0;
-	for ( const id of Object.keys( KINDS ).filter( id => KINDS[ id ].does === 'herd' ) ) for ( const speed of [ 8, 20, 45 ] ) for ( let seed = 1; seed < 5; seed ++ ) {
+	for ( const id of Object.keys( KINDS ).filter( id => KINDS[ id ].does === 'herd' || KINDS[ id ].does === 'flock' ) ) for ( const speed of [ 8, 20, 45 ] ) for ( let seed = 1; seed < 5; seed ++ ) {
 
 		const empty = { sea: { shoals: [], pods: [] }, lake: { shoals: [], pods: [] }, land: [], sky: [] };
 		const wild = createWild( { lives: empty, land: { ...land, waterAt: () => null, kindAt: () => 'meadow', blocked: () => false, roadAt: () => false, heightAt: () => 0 }, random: dice( seed ) } );
@@ -114,6 +149,7 @@ test( 'nothing on land is ever hit, by a fast car driven right at it', () => {
 				const s = Math.sin( player.heading ), c = Math.cos( player.heading ), de = one.e - player.east, dn = one.n - player.north;
 				const along = Math.abs( de * s + dn * c ), across = Math.abs( de * c - dn * s );
 				if ( along < 12 && across < 6 ) near ++;
+				if ( ( one.lift ?? 0 ) > 2.2 ) continue;
 				assert.ok( along > player.long / 2 || across > player.wide / 2, `${ id } hit at ${ speed } m/s (${ along.toFixed( 2 ) } along, ${ across.toFixed( 2 ) } across)` );
 
 			}

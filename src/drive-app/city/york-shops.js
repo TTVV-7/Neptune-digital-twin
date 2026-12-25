@@ -1,6 +1,7 @@
 import { BufferAttribute, BufferGeometry, Group, Mesh, Sphere, Vector3 } from 'three';
 import { roadGrid } from './build.js';
 import { buildingTest } from './district.js';
+import { onBare } from './icon-places.js';
 import { regionOf } from './shop-fronts.js';
 import { FRONT_RULES, bigRoads, yorkFronts } from './york-fronts.js';
 import { CLOCK, glassMaterial, signMaterial, solidMaterial } from './york-materials.js';
@@ -267,12 +268,16 @@ export function* yorkShops( shops, footprints, at, { place, small = SMALL, bits 
 	const off = new URLSearchParams( location.search ).get( 'shops' ) === '0';
 	const roads = place.roads.filter( road => road[ 2 ] !== 'path' && road[ 1 ] >= 5.5 );
 	// ( What's before a wall down at the street: not the floors that jut out over it. )
-	const built = buildingTest( footprints.filter( f => ! f.raised || f.low - f.foot < 3 ) );
+	// ( And where a landmark's own front stands, there's no shop. )
+	const walls = buildingTest( footprints.filter( f => ! f.raised || f.low - f.foot < 3 ) ), bare = place.landmarks?.some( l => l.bare );
+	const built = bare ? ( e, n ) => walls( e, n ) || onBare( place.landmarks, e, n ) : walls;
 	yield;
 	const street = roadGrid( { roads } ), main = roadGrid( { roads: bigRoads( roads ) } );
 	yield;
 	const cos = place.cos ?? Math.cos( place.origin[ 0 ] * Math.PI / 180 );
-	const fronts = off ? [] : yield* yorkFronts( shops, footprints, { region, street, main, built, origin: place.origin, cos, near: place.starts?.[ 0 ]?.at ?? [ 0, 0 ], most: small ? rules.most / 3 : rules.most } );
+	let fronts = off ? [] : yield* yorkFronts( shops, footprints, { region, street, main, built, origin: place.origin, cos, near: place.starts?.[ 0 ]?.at ?? [ 0, 0 ], most: small ? rules.most / 3 : rules.most } );
+	// ( Nor one from the map: its own middle and both its ends. )
+	if ( bare ) fronts = fronts.filter( ( { a, dx, dy, ox, oy, t0, t1 } ) => ! [ t0 + 0.4, ( t0 + t1 ) / 2, t1 - 0.4 ].some( t => onBare( place.landmarks, a.x + dx * t + ox * 1.2, a.y + dy * t + oy * 1.2 ) ) );
 
 	// --- each one's place in the scene, and what it's like ---------------------------------------------
 	for ( const [ i, front ] of fronts.entries() ) {

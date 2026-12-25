@@ -87,7 +87,7 @@ import { purchaseFor, purchaseSettings } from '../worker/drive/supporter.js';
 import { VISIT_HOURS, makeVisit } from '../worker/drive/visits.js';
 import { CITY_CARDS } from '../src/drive-app/city-cards.js';
 import { GAMES } from '../src/drive-app/play-links.js';
-import { CITY_LEFT, CITY_PROBLEMS, CITY_WHY, DEVICES, FUNNEL, LEFT, LEFT_DROVE, MAX_COUNTS, METRICS, PROBLEMS, SEARCHES, START_ARMS, cameFrom, checkCounts, deviceOf, dropinBucket, droveSteps, loadBucket, referrerOf, sourceOf } from '../src/drive-app/stats-protocol.js';
+import { CRASHED_AT, CRASHES, CITY_LEFT, CITY_PROBLEMS, CITY_WHY, DEVICES, FUNNEL, LEFT, LEFT_DROVE, MAX_COUNTS, METRICS, PROBLEMS, SEARCHES, START_ARMS, cameFrom, checkCounts, deviceOf, dropinBucket, droveSteps, loadBucket, referrerOf, seenBucket, sourceOf } from '../src/drive-app/stats-protocol.js';
 import { LOOK_PARTS, checkLook } from '../src/drive-app/live-protocol.js';
 import { SPOTS } from '../src/drive-app/places.js';
 import { CELL, PLACES_PER_POST, cellMiddle, cellOf, checkCell, checkPlaces, metresOn } from '../src/drive-app/dropin-cells.js';
@@ -452,6 +452,15 @@ describe( 'World Drive Worker', () => {
 	} );
 
 	after( () => server?.stop() );
+
+	test( 'the place search key: the Maps key, to this site\'s own pages only', async () => {
+
+		const res = await call( server, '/api/places-key' );
+		assert.equal( res.status, 200 );
+		assert.ok( res.json.key );
+		assert.equal( ( await call( server, '/api/places-key', { headers: { 'Sec-Fetch-Site': 'cross-site' } } ) ).status, 403 );
+
+	} );
 
 	test( 'config gives the Turnstile site key and says maps are on, but never the key', async () => {
 
@@ -1412,20 +1421,21 @@ describe( 'World Drive leaderboard', () => {
 
 	} );
 
-	test( 'City Drive\'s scores go on its own board and its place\'s, never on the one for anywhere, and only there do its smashes count', async () => {
+	test( 'City Drive\'s scores go on its own board, its place\'s and the one for anywhere, not the Earth\'s, and only there do its smashes count', async () => {
 
 		const smasher = await player( 'Smasher' );
 		const run = { score: 987654320, tricks: '3 × Parked car + Lost the police ★★ + Backflip!', place: 'Vancouver (City Drive)', runSeconds: 9000 };
 		const later = { after: 9000 * SECOND };
 		const posted = await score( smasher, run, later );
 		assert.equal( posted.status, 200, posted.text );
-		// Where it stands is on City Drive's board.
+		// Where it stands is on the board for anywhere.
 		assert.deepEqual( [ posted.json.rank, posted.json.isNewBest, posted.json.today.rank ], [ 1, true, 1 ] );
 		const time = NOON + 3 * HOUR;
 		assert.deepEqual( await names( { period: 'all', world: 'city' }, time ), [ 'Smasher 987654320' ] );
 		assert.deepEqual( await names( { period: 'today', place: 'vancouver (city drive)' }, time ), [ 'Smasher 987654320' ] );
 		assert.equal( ( await board( { period: 'all', world: 'city' }, time ) ).json.rows[ 0 ].world, 'city' );
-		for ( const query of [ {}, { world: 'earth' } ] ) assert.ok( ! ( await names( { period: 'all', ...query }, time ) ).some( row => row.startsWith( 'Smasher' ) ) );
+		assert.equal( ( await names( { period: 'all' }, time ) )[ 0 ], 'Smasher 987654320' );
+		assert.ok( ! ( await names( { period: 'all', world: 'earth' }, time ) ).some( row => row.startsWith( 'Smasher' ) ) );
 		// A smash isn't a trick anywhere else, nor are words the game wouldn't write one in City Drive.
 		assert.equal( ( await score( smasher, { ...run, score: 500, place: 'Furka Pass' }, { after: 9020 * SECOND } ) ).status, 400 );
 		assert.equal( ( await score( smasher, { ...run, score: 500, tricks: 'Visit example' }, { after: 9040 * SECOND } ) ).status, 400 );
@@ -4974,7 +4984,7 @@ describe( 'World Drive search by itself: Google\'s Geocoding, its cap, the brief
 	}
 
 	// A search as the Worker makes it: { status, json, text, maxAge, hit, cache }.
-	async function ask( q, { env = {}, cache = newCache(), now = NOON, slot = () => ( { wait: 0 } ), ip = '203.0.113.7', account } = {} ) {
+	async function ask( q, { env = {}, more = '', cache = newCache(), now = NOON, slot = () => ( { wait: 0 } ), ip = '203.0.113.7', account } = {} ) {
 
 		const was = globalThis.caches;
 		globalThis.caches = { default: cache };
@@ -4983,7 +4993,7 @@ describe( 'World Drive search by itself: Google\'s Geocoding, its cap, the brief
 
 			const res = await searchModule.search( {
 				env: { SEARCH_UPSTREAM: `${ standBase }/search`, ...env },
-				url: new URL( `https://worlddrive.app/api/search?q=${ encodeURIComponent( q ) }` ),
+				url: new URL( `https://worlddrive.app/api/search?q=${ encodeURIComponent( q ) }${ more }` ),
 				request: new Request( 'https://worlddrive.app/api/search', { headers: { 'CF-Connecting-IP': ip } } ),
 				account,
 				ctx: { waitUntil: promise => waits.push( promise ) },
@@ -5004,6 +5014,21 @@ describe( 'World Drive search by itself: Google\'s Geocoding, its cap, the brief
 	}
 
 	const withGoogle = ( more = {} ) => ( { GOOGLE_GEOCODING_KEY: KEY, GEOCODING_UPSTREAM: `${ standBase }/geocode`, ...more } );
+
+	test( 'open=1 is OpenStreetMap only, with places near the spot given first', async () => {
+
+		google.length = osm.length = 0;
+		osmAnswer = () => [ OSM_HOUSE ];
+		const res = await ask( '453 W 12th Ave, Vancouver', { env: withGoogle(), more: '&open=1&near=49.28,-123.12' } );
+		assert.equal( res.json.provider, 'osm' );
+		assert.equal( google.length, 0 );
+		assert.equal( osm[ 0 ].viewbox, '-123.60,49.65,-122.60,48.95' );
+		assert.match( [ ...res.cache.kept.keys() ][ 0 ], /via=osm&near=49\.3,-123\.1$/ );
+		await ask( '453 W 12th Ave, Vancouver', { more: '&open=1&near=nonsense' } );
+		assert.equal( osm[ 1 ].viewbox, undefined );
+		osmAnswer = () => [];
+
+	} );
 
 	test( 'addresses: a house number, a street written short, a postcode and a town told apart; the street written out; the second question', () => {
 
@@ -5998,6 +6023,13 @@ describe( 'Play stats\' counts', () => {
 		assert.equal( deviceOf( { coarse: true, width: 820, height: 1180 } ), 'tablet' );
 		assert.equal( deviceOf( { coarse: true, width: 1366, height: 1024 } ), 'tablet' );
 		for ( const device of [ 'computer', 'phone', 'tablet' ] ) assert.equal( METRICS.device.key( device ), device );
+		for ( const [ last, bucket ] of [ [ null, 'new' ], [ '2026-12-24', 'same_day' ], [ '2026-12-23', 'next_day' ], [ '2026-12-17', 'within_week' ], [ '2026-12-16', 'longer' ] ] ) {
+
+			assert.equal( seenBucket( last, '2026-12-24' ), bucket );
+			assert.equal( METRICS.seen.key( bucket ), bucket );
+
+		}
+
 
 	} );
 
@@ -6021,7 +6053,8 @@ describe( 'Play stats\' counts', () => {
 			on_foot: [ 'out', 'jet', 'vault', 'ledge', 'wall', 'slide', 'fly', 'flip', 'roll' ],
 			arena: [ 'start:mars-drift', 'finish:mars-drift', 'start:moon-jump', 'finish:moon-jump', 'start:enceladus-ice', 'finish:enceladus-ice', 'go' ],
 			left: LEFT, left_drove: LEFT_DROVE.map( ( [ , name ] ) => name ),
-			no_ground_why: [ 'nothing', 'deep' ], dropin_slow: [ 'earth', 'look', 'street', 'ride' ], city: [ 'both_dropin', 'both_driving', 'both_drove_1m', 'both_drove_10m', 'both_drove_30m', 'again', 'open', 'driving', 'play', 'drove_1m', 'drove_10m', 'drove_30m', 'offer', 'offer_open', 'goal', 'board', 'you', 'globe', 'uncover', 'pipes', 'sights', 'sight_go', 'sight', 'workshop', 'fitting', 'ramp', 'drove_30s', 'drove_3m', 'first_hit', 'through', 'loan' ], city_load: DEVICES.flatMap( device => [ 'under 5 s', '5-10 s', '10-20 s', '20-40 s', 'over 40 s' ].map( name => `${ device } ${ name }` ) ), city_from: [ 'ready', 'built', 'listed' ], city_problem: CITY_PROBLEMS, city_problem_on: DEVICES.flatMap( device => CITY_PROBLEMS.map( problem => `${ device } ${ problem }` ) ), city_problem_in: CITY_PROBLEMS.map( problem => `${ problem } sanfrancisco` ), city_in: [ 'vancouver' ], city_failed_why: CITY_WHY, city_killed_while: [ 'opening', 'driving' ], city_left: CITY_LEFT, city_left_drove: LEFT_DROVE.map( ( [ , name ] ) => name ), quick: [ 'surprise', 'featured', 'surprise_away', 'surprise_earth_out' ],
+			crash: CRASHED_AT.flatMap( at => DEVICES.flatMap( device => CRASHES.map( crash => `${ at } ${ device } ${ crash }` ) ) ), earth_on: DEVICES,
+			no_ground_why: [ 'nothing', 'deep' ], dropin_slow: [ 'earth', 'look', 'street', 'ride' ], city: [ 'both_dropin', 'both_driving', 'both_drove_1m', 'both_drove_10m', 'both_drove_30m', 'again', 'open', 'driving', 'play', 'drove_1m', 'drove_10m', 'drove_30m', 'offer', 'offer_open', 'goal', 'board', 'you', 'globe', 'uncover', 'pipes', 'sights', 'sight_go', 'sight', 'route', 'route_go', 'route_done', 'workshop', 'fitting', 'ramp', 'drove_30s', 'drove_3m', 'first_hit', 'through', 'loan' ], city_load: DEVICES.flatMap( device => [ 'under 5 s', '5-10 s', '10-20 s', '20-40 s', 'over 40 s' ].map( name => `${ device } ${ name }` ) ), city_from: [ 'ready', 'built', 'listed' ], city_problem: CITY_PROBLEMS, city_problem_on: DEVICES.flatMap( device => CITY_PROBLEMS.map( problem => `${ device } ${ problem }` ) ), city_problem_in: CITY_PROBLEMS.map( problem => `${ problem } sanfrancisco` ), city_in: [ 'vancouver' ], city_asked: DEVICES, city_failed_why: CITY_WHY, city_killed_while: [ 'opening', 'driving' ], city_lost_while: [ 'away', 'opening', 'driving' ], city_failed_part: [ 'traffic', 'car park doors', 'pipes picture' ], city_left: CITY_LEFT, city_left_drove: LEFT_DROVE.map( ( [ , name ] ) => name ), quick: [ 'surprise', 'featured', 'surprise_away', 'surprise_earth_out' ],
 			colony: [ 'smash', 'full', 'unload', 'open', 'view', 'view_quarry', 'remove', 'go_colony', 'go_quarry', 'panel_go', 'panel_plan', 'build_solar', 'build_drill', 'build_smelter', 'build_depot', 'build_digger', 'build_reactor' ],
 			game_link: GAMES.map( game => game.id ), game_bubble: GAMES.map( game => game.id ), city_card: CITY_CARDS.map( card => card.id ),
 			start_test: START_ARMS, start_test_earth: START_ARMS, start_test_play: START_ARMS, start_test_buy: START_ARMS,

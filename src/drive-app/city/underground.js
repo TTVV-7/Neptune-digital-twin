@@ -11,6 +11,7 @@
 export const HIGH = { road: 5.4, path: 2.9, rail: 5, stair: 3.1, hall: 5.8 };	// m from the floor to the roof
 export const SLAB = 0.5;	// the least ground over a roof
 const GRADES = { road: [ 0.07, 0.1, 0.14 ], path: [ 0.12, 0.2 ], rail: [ 0.1 ] };
+const CLIMB = 0.07;	// more than a railway climbs over any length
 const GENTLE = 0.05, NEAR = 300, FAR = 700;	// a railway's own grade, but this near (m) to where it comes up; and how far off a mouth matters to one
 const APPROACH = { road: 150, path: 40, rail: 160 };	// how far back from a mouth its ramp may begin
 const RAIL_DEPTH = { 1: 9.6, 2: 15.9, 3: 22.2, 4: 28.5 };	// by the map's level under the ground (a station's fits between two)
@@ -499,6 +500,26 @@ export function planUnderground( { tunnels, streets = [], stations = [], buildin
 				// (A subway that just ends: the end of the line.)
 				if ( kind === 'rail' && ! at( x, y ).length ) continue;
 				mouths.push( { n, lead, ramp: [], open: true } );
+
+			}
+
+			// A railway can't have a mouth it could never climb to from its others: there the map has a gap in the
+			// flag, up on the mountain. That one's no mouth, and the tunnel goes on under it.
+			const shut = new Set();
+			while ( kind === 'rail' && mouths.length > 1 ) {
+
+				const off = mouths.map( () => 0 );
+				mouths.forEach( ( m, i ) => {
+
+					m.far ??= spread( [ [ m.n, 0 ] ] ).best;
+					mouths.forEach( ( o, j ) => { if ( G[ o.n ] - G[ m.n ] > CLIMB * m.far[ o.n ] + 15 ) { off[ i ] ++; off[ j ] ++; } } );
+
+				} );
+				const most = Math.max( ...off );
+				if ( ! most ) break;
+				const worst = mouths.reduce( ( w, m, i ) => off[ i ] === most && ( w < 0 || G[ m.n ] > G[ mouths[ w ].n ] ) ? i : w, - 1 ), [ gone ] = mouths.splice( worst, 1 );
+				for ( const n of shut ) if ( Math.hypot( X[ n ] - X[ gone.n ], Y[ n ] - Y[ gone.n ] ) < 60 ) { link( n, gone.n ); for ( const m of mouths ) m.far = undefined; }
+				shut.add( gone.n );
 
 			}
 

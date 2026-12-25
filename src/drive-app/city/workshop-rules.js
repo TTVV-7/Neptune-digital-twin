@@ -14,18 +14,23 @@ const GIVES = Object.create( null );
 const give = ( material, many, names ) => { for ( const name of names ) GIVES[ name ] = [ material, many ]; };
 give( 'wood', 8, [ 'Tree felled' ] );
 give( 'wood', 3, [ 'Sapling' ] );
-give( 'wood', 2, [ 'Picnic table', 'Fish crates', 'Fruit stall', 'Dock locker', 'Food cart', 'Power pole', 'Newsstand', 'Sidewalk shed' ] );
-give( 'wood', 1, [ 'Fruit barrow', 'Tea stall', 'Bread stall', 'Bench', 'Fence', 'Picket fence', 'Hedge', 'Café table', 'Sign board', 'Dock post', 'Seat' ] );
+give( 'wood', 2, [ 'Picnic table', 'Fish crates', 'Fruit stall', 'Dock locker', 'Food cart', 'Popcorn cart', "Scorers' table", 'Information desk', 'Power pole', 'Newsstand', 'Sidewalk shed' ] );
+give( 'wood', 1, [ "Painter's easel", 'Fruit barrow', 'Tea stall', 'Bread stall', 'Garland stall', 'Durian cart', 'Bench', 'Fence', 'Picket fence', 'Hedge', 'Café table', 'Sign board', 'Dock post', 'Seat' ] );
 give( 'metal', 12, [ 'Bus' ] );
 give( 'metal', 8, [ 'Parked truck' ] );
 give( 'metal', 5, [ 'Car', 'Parked car' ] );
 give( 'metal', 3, [ 'Telephone boxes', 'Forklift', 'Dumpster', 'Billboard', 'Bus shelter', 'Motorbike' ] );
-give( 'metal', 2, [ 'Street lamp', 'Traffic light', 'Lamp', 'Flagpole', 'Gas pump', 'Price sign', 'Power box', 'Drinks machine', 'Bus stop', 'Swing set', 'Slide', 'Phone box', 'Subway railing', 'Street kiosk', 'Hot dog cart', 'Metro entrance', 'Drinking fountain', 'Subway entrance', 'Parked bicycles', 'Telephone box', 'Underground entrance', 'Hire bikes' ] );
-give( 'metal', 1, [ 'Bin', 'News box', 'Post box', 'Mail box', 'Hydrant', 'Stop sign', 'Parking meter', 'Bike rack', 'Bike share dock', 'Scooters', 'Railing', 'Railings', 'Patio rail', 'Street sign', 'Steam stack', 'Café chair', 'Ice chest', 'Iron fence', 'Trash cans', 'Canopy', 'Litter basket', 'Parked bike', 'Litter bin', 'Wheelie bins', 'Corner mirror', 'Newspaper boxes', 'Parked scooters', 'Parked motorcycles', 'Barrier', 'Paan shop', 'Crossing post', 'Bollards', 'Signpost', 'Street map' ] );
+give( 'metal', 2, [ 'Suit of armor', 'Street lamp', 'Traffic light', 'Lamp', 'Flagpole', 'Gas pump', 'Price sign', 'Power box', 'Drinks machine', 'Bus stop', 'Swing set', 'Slide', 'Phone box', 'Basket', 'Subway railing', 'Street kiosk', 'Hot dog cart', 'Metro entrance', 'Drinking fountain', 'Subway entrance', 'Parked bicycles', 'Telephone box', 'Underground entrance', 'Hire bikes' ] );
+give( 'metal', 1, [ 'Velvet rope', 'Bin', 'News box', 'Post box', 'Mail box', 'Hydrant', 'Stop sign', 'Parking meter', 'Bike rack', 'Bike share dock', 'Scooters', 'Railing', 'Railings', 'Patio rail', 'Street sign', 'Steam stack', 'Café chair', 'Ice chest', 'Iron fence', 'Trash cans', 'Canopy', 'Litter basket', 'Parked bike', 'Litter bin', 'Wheelie bins', 'Corner mirror', 'Newspaper boxes', 'Parked scooters', 'Parked motorcycles', 'Barrier', 'Paan shop', 'Crossing post', 'Bollards', 'Signpost', 'Street map', 'Courtside seats', 'Rack of balls' ] );
 give( 'stone', 6, [ 'Through a building' ] );
 give( 'stone', 4, [ 'Wall smashed' ] );
 give( 'stone', 2, [ 'Stone bench' ] );
-give( 'stone', 1, [ 'Planter', 'Bollard', 'Flower tub', 'Stone block', 'Garden wall', 'Flower pots', 'Kerb blocks', 'Water pots', 'Flower bed', 'Cactus bed', 'Potted palm' ] );
+give( 'stone', 1, [ 'Urn of flowers', 'Priceless vase', 'Blue hippo', 'Planter', 'Bollard', 'Flower tub', 'Stone block', 'Garden wall', 'Flower pots', 'Kerb blocks', 'Water pots', 'Flower bed', 'Cactus bed', 'Potted palm' ] );
+
+// (Inside buildings.)
+give( 'wood', 1, [ 'Sofa', 'Armchair', 'Coffee table', 'Bookshelf', 'Dining table', 'Chair', 'Bed', 'Nightstand', 'Wardrobe', 'Kitchen counter', 'Desk', 'Meeting table', 'Checkout', 'Crates' ] );
+give( 'metal', 1, [ 'Television', 'Fridge', 'Stove', 'Filing cabinet', 'Copier', 'Water cooler', 'Shop shelves', 'Clothes rack', 'Drinks fridge', 'Storage rack', 'Barrels' ] );
+give( 'stone', 1, [ 'Pillar', 'Bathtub', 'Toilet', 'Bathroom sink' ] );
 
 export const givenBy = name => GIVES[ name ] ?? null;
 

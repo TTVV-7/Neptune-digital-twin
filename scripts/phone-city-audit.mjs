@@ -3,7 +3,7 @@
 // frame by part, in Chromium as an iPhone. The software renderer's frame rate says nothing about a
 // real phone's, so frames are drawn only to count them.
 //
-//   node scripts/phone-city-audit.mjs <out.json> "<query>" [port] [desktop]
+//   node scripts/phone-city-audit.mjs <out.json> "<query>" [port] [desktop]  (DEVICE='iPad Pro 11' for a tablet)
 //   node scripts/phone-city-audit.mjs /tmp/a.json "place=49.2827,-123.1207&go=1"
 //
 // (An iPhone's Safari shuts a page's graphics down somewhere past a few hundred MB, and then keeps
@@ -62,7 +62,7 @@ function count() {
 
 try {
 
-	const context = await browser.newContext( DESKTOP ? { viewport: { width: 1440, height: 800 }, deviceScaleFactor: 2 } : { ...devices[ 'iPhone 14' ], defaultBrowserType: undefined } );
+	const context = await browser.newContext( DESKTOP ? { viewport: { width: 1440, height: 800 }, deviceScaleFactor: 2 } : { ...devices[ process.env.DEVICE ?? 'iPhone 14' ], defaultBrowserType: undefined } );
 	await context.addInitScript( count );
 	const page = await context.newPage();
 	page.on( 'pageerror', e => console.log( 'pageerror', e.message ) );
