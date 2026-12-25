@@ -33,7 +33,7 @@
 
 import { esc } from './build.js';
 
-export const UPDATED = '22 December 2026';
+export const UPDATED = '24 December 2026';
 export const CONTACT_VARS = { name: 'DRIVE_CONTACT_NAME', address: 'DRIVE_CONTACT_ADDRESS', phone: 'DRIVE_CONTACT_PHONE', email: 'DRIVE_CONTACT_EMAIL' };
 // What's shown unless the environment says otherwise: no address or phone in the repository.
 export const CONTACT_DEFAULTS = { name: 'Tom', address: '', phone: '', email: 'support@worlddrive.app' };
@@ -121,9 +121,9 @@ function privacy( contact ) {
 	<h2>Playing without an account</h2>
 	<ul>
 		<li><b>In your browser.</b> Your progress, settings and nickname's key are kept in your browser's own storage on your device, not in cookies. Clearing the site's data removes them. One cookie remembers that this browser has had its free try of the real 3D Earth: it says only that, the same for everyone, and lasts up to 400 days. If you're signed in, your account keeps the same note.</li>
-		<li><b>On the leaderboard.</b> Once you pick a nickname: the nickname, your best scores (with where you set them and in what ride), your challenge times, your XP and level, and the areas and start spots you've driven.</li>
+		<li><b>On the leaderboard.</b> Once you pick a nickname: the nickname, your best scores (with where you set them and in what ride), your challenge times, your XP and level, the areas and start spots you've driven, and the tasks you've done and landmarks you've reached in City Drive.</li>
 		<li><b>Driving with others.</b> While <b>Show me to drivers nearby</b> is on (switch it off in the pause menu) or you're in a party, others driving there see your nickname or a guest name, your level and title, your ride and where your car is in the game. Never where you really are. There's no chat.</li>
-		<li><b>Play statistics.</b> Daily totals of how the game is played (how long people drive and where in the game, devices, load times, what went wrong). Only totals are kept, nothing that tells one visitor from another.</li>
+		<li><b>Play statistics.</b> Daily totals of how the game is played (how long people drive and where in the game, devices, load times, what went wrong, and how many players are new or coming back). For that last one your browser keeps the date you last played, on your device. Only totals are kept by us, nothing that tells one visitor from another.</li>
 		<li><b>Your IP address</b> is used, without being stored with anything else about you, to hand out the free tries of the real 3D Earth fairly, limit abuse and count a visitor once a day. Those daily counts are deleted when the day ends (Cloudflare's backups can hold them up to 30 days more).</li>
 		<li><b>Place search.</b> What you type in the search box is sent, through our server, to Google's Places and Geocoding services or OpenStreetMap's search service to find the place; World Drive doesn't keep it.</li>
 	</ul>

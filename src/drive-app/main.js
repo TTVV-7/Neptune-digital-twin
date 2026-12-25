@@ -2,6 +2,8 @@ import { Color, MathUtils, Matrix4, PerspectiveCamera, Quaternion, Raycaster, Sc
 import { addLights, createGoogleTiles, createPlaceholderGround, recentreTiles } from '../world.js';
 import { phoneModels } from './phone-models.js';
 import { addressAt, startsAgain } from './lost-3d.js';
+import { graphicsLost, keepPage, lastPage, wasAt } from './last-page.js';
+import { lightenTile } from './tile-memory.js';
 import { ModelManager } from '../models.js';
 import { Driver } from '../drive.js';
 import { isTyping } from '../walk.js';
@@ -76,7 +78,7 @@ import { cityCan, cityUrl, formatLatLon, LINK_PARAMS, linkedPlace, rememberPlace
 import { playLink } from './play-links.js';
 import { createLive, flagsOf, velocityOf, worldsOf } from './live.js';
 import { createStats } from './stats.js';
-import { LEFT_IDLE, LEFT_PROBLEM, METRICS, dropinBucket, leftDrove } from './stats-protocol.js';
+import { LEFT_IDLE, LEFT_PROBLEM, METRICS, deviceOf, dropinBucket, leftDrove } from './stats-protocol.js';
 import { createGhosts, ghostModels } from './ghosts.js';
 import { BUDGET_TOAST, budgetToast, setUpFriends } from './friends.js';
 import { createOnline } from './online.js';
@@ -184,6 +186,9 @@ const DRIVE_FOV = 70;
 // tiles' errorTarget: pixels of error allowed; the library's is 16).
 const PHONE_TILE_BYTES = [ 120e6, 180e6 ];
 const PHONE_TILE_ERROR = 24;
+// After a crash in this tab (the page closed by the browser: last-page.js), this share of what's usual,
+// here and on a computer (the library's 300 and 400 MB).
+const AFTER_CRASH = 0.6;
 
 // What a page with its 3D lost says (Safari, out of graphics memory, gives a dead context after).
 export const LOST_3D = 'Your browser stopped World Drive\'s 3D graphics, usually from running low on memory. Close this tab and open World Drive in a new one (on an iPhone, closing other tabs helps too).';
@@ -618,6 +623,13 @@ export async function start( { key, left = null, visit: token = null, earthVisit
 	}
 
 	stats.onLeave( leftAs );
+	const onWhat = deviceOf( { coarse: matchMedia( '(pointer: coarse)' ).matches, width: screen.width, height: screen.height } );
+	if ( lastPage.killed ) {
+
+		stats.once( 'crash', `${ wasAt( lastPage ) } ${ onWhat } page_killed` );
+		console.warn( 'World Drive: the last page here was closed by the browser', lastPage.kills );
+
+	}
 	const vehicles = await loadVehicles();
 	screens.hideSplash();
 
@@ -636,6 +648,7 @@ export async function start( { key, left = null, visit: token = null, earthVisit
 		event.preventDefault();
 		console.warn( 'World Drive: the 3D graphics were lost' );
 		stopFrames();
+		stats.once( 'crash', `${ wasAt( whereNow() ) } ${ onWhat } graphics_lost` );
 		// (Back to where it was driving, pinned on the globe: lost-3d.js.)
 		const again = () => {
 
@@ -653,6 +666,7 @@ export async function start( { key, left = null, visit: token = null, earthVisit
 
 		}
 
+		graphicsLost();
 		screens.notice( 'error', { message: LOST_3D, onRetry: again } );
 
 	} );
@@ -665,6 +679,9 @@ export async function start( { key, left = null, visit: token = null, earthVisit
 	// (Nothing more to draw with; and where the drive is, once there can be one: both set below.)
 	const stopFrames = () => renderer.setAnimationLoop( null );
 	let drivingAt = () => null;
+	// For the next page, should the browser close this one.
+	let whereNow = () => ( { waiting: 'globe' } );
+	keepPage( () => whereNow() );
 	renderer.setSize( window.innerWidth, window.innerHeight );
 	$( 'app' ).appendChild( renderer.domElement );
 	const canvas = renderer.domElement;
@@ -817,6 +834,7 @@ export async function start( { key, left = null, visit: token = null, earthVisit
 
 		tiles = createGoogleTiles( { apiKey: key, camera, renderer, site: earthAt, autoRefreshToken: false, onError: tileError } );
 		stats.earthOpened();
+		stats.once( 'earth_on', onWhat );
 		// A phone keeps far fewer tiles than the library's 300-400 MB, and draws them a little coarser:
 		// past about that, iPhones' browsers drop the page's 3D a few moments into an Earth drive.
 		if ( phoneScreen ) {
@@ -824,6 +842,12 @@ export async function start( { key, left = null, visit: token = null, earthVisit
 			tiles.lruCache.minBytesSize = PHONE_TILE_BYTES[ 0 ];
 			tiles.lruCache.maxBytesSize = PHONE_TILE_BYTES[ 1 ];
 			tiles.errorTarget = PHONE_TILE_ERROR;
+
+		}
+		if ( lastPage.kills ) {
+
+			tiles.lruCache.minBytesSize *= AFTER_CRASH;
+			tiles.lruCache.maxBytesSize *= AFTER_CRASH;
 
 		}
 		tileResolution();
@@ -847,6 +871,8 @@ export async function start( { key, left = null, visit: token = null, earthVisit
 			useFastRaycast( model );
 
 		} );
+		// And lets go of what it needn't hold once it's drawn (tile-memory.js).
+		tiles.addEventListener( 'load-model', lightenTile );
 		tiles.addEventListener( 'tiles-load-end', () => tilesUp ||= !! tiles.root && tiles.visibleTiles.size > 0 );
 		testEarth.scale.multiplyScalar( 1 - PICTURE_SINK / ellipsoid.radius.x );
 		earthBody.surface = tiles.group;
@@ -2497,7 +2523,8 @@ export async function start( { key, left = null, visit: token = null, earthVisit
 	} );
 	// The live night sky on the Earth, for everyone (satellites.js: the satellites and space stations
 	// really going over, lit by the sun up there in a dark sky; aurora.js: NOAA's forecast of the aurora,
-	// drawn in its real layer), and the pause menu's switch for both (kept in this browser).
+	// drawn in its real layer), and the pause menu's switch for the sky (kept in this browser). The
+	// satellites have their own switch: on the globe's corner and in the pause menu.
 	const skyBox = $( 'pause' ).querySelector( '.sky-toggle' );
 	let skyWanted = ( () => {
 
@@ -2531,6 +2558,54 @@ export async function start( { key, left = null, visit: token = null, earthVisit
 		} );
 
 	}
+
+	// The satellites' own switch. Never set: as the night sky's switch was left, which turned them off too.
+	const satButton = $( 'globe-ui' ).querySelector( '.satellites-switch' );
+	const satBox = $( 'pause' ).querySelector( '.satellites-toggle' );
+	const satRow = $( 'globe-ui' ).querySelector( '.live-legend .sat-row' );
+	let satellitesWanted = ( () => {
+
+		try {
+
+			const kept = localStorage.getItem( 'world-drive.satellites' );
+			return kept ? kept !== 'off' : skyWanted;
+
+		} catch {
+
+			return true;
+
+		}
+
+	} )();
+	function showSatelliteSwitch() {
+
+		satButton.setAttribute( 'aria-checked', String( satellitesWanted ) );
+		satButton.title = satellitesWanted ? 'Hide satellites' : 'Show satellites';
+		satBox.checked = satellitesWanted;
+		satRow.hidden = ! satellitesWanted;
+
+	}
+
+	function setSatellites( wanted ) {
+
+		satellitesWanted = wanted;
+		try {
+
+			localStorage.setItem( 'world-drive.satellites', wanted ? 'on' : 'off' );
+
+		} catch {
+
+			// (Kept for this visit only.)
+
+		}
+
+		showSatelliteSwitch();
+
+	}
+
+	showSatelliteSwitch();
+	satButton.addEventListener( 'click', () => setSatellites( ! satellitesWanted ) );
+	satBox.addEventListener( 'change', () => setSatellites( satBox.checked ) );
 
 	const satellites = createSatellites( { scene, earth, camera, chip: $( 'drive-ui' ).querySelector( '.sky-chip' ), labels: $( 'globe-ui' ).querySelector( '.event-marks' ) } );
 	// Every other working satellite, on the globe only (satellite-swarm.js: ~17,000 faint lights).
@@ -5308,6 +5383,13 @@ export async function start( { key, left = null, visit: token = null, earthVisit
 
 	};
 
+	whereNow = () => {
+
+		const here = drivingAt();
+		return here ?? { waiting: state.mode === 'globe' ? 'globe' : world === EARTH ? 'earth' : 'world' };
+
+	};
+
 	renderer.setAnimationLoop( time => {
 
 		timer.update( time );
@@ -5530,13 +5612,14 @@ export async function start( { key, left = null, visit: token = null, earthVisit
 		{
 
 			const earthHere = ! offEarth() && skyWanted && daylight.on;
+			const satellitesHere = ! offEarth() && satellitesWanted && daylight.on;
 			const space = MathUtils.smoothstep( altitude, ...SKY_BELOW );
-			const dark = earthHere ? darkness( daylight.sun.day, space ) : 0;
+			const dark = satellitesHere ? darkness( daylight.sun.day, space ) : 0;
 			// The glow's night (screen-fx.js): the Earth's, or night on a world with no air to light its sky.
 			screenFx.dark = offEarth() ? 0.6 : daylight.on ? 1 - daylight.sun.day : 0;
 			const counting = !! onEarth && state.mode === 'driving';
-			satelliteSwarm.update( dt, { on: earthHere && state.mode === 'globe' } );
-			satellites.update( dt, { on: earthHere, dark, counting, globe: state.mode === 'globe', crowd: satelliteSwarm.drawn > 0 } );
+			satelliteSwarm.update( dt, { on: satellitesHere && state.mode === 'globe' } );
+			satellites.update( dt, { on: satellitesHere, dark, counting, globe: state.mode === 'globe', crowd: satelliteSwarm.drawn > 0 } );
 			orbiters.update( dt, { world, body: body(), globe: state.mode === 'globe' && offEarth() && skyWanted } );
 			aurora.update( dt, { on: earthHere, dark: earthHere ? darkness( daylight.sun.day, 0 ) : 0, space: earthHere ? space : 0, place: { lat: carto.lat * MathUtils.RAD2DEG, lon: carto.lon * MathUtils.RAD2DEG, height: carto.height }, counting } );
 			meteors.update( dt, { on: earthHere && state.mode !== 'globe', dark: earthHere ? darkness( daylight.sun.day, 0 ) : 0, space: earthHere ? space : 0, place: { lat: carto.lat * MathUtils.RAD2DEG, lon: carto.lon * MathUtils.RAD2DEG }, counting } );

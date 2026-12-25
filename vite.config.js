@@ -63,7 +63,7 @@ function serveCities() {
 		name: 'own-cities',
 		configureServer( server ) {
 
-			for ( const city of [ 'vancouver', 'surrey', 'cities' ] ) server.middlewares.use( `/${ city }/`, ( req, res, next ) => {
+			for ( const city of [ 'vancouver', 'surrey', 'cities', 'ground' ] ) server.middlewares.use( `/${ city }/`, ( req, res, next ) => {
 
 				const name = ( req.url ?? '' ).split( '?' )[ 0 ].replace( /^\//, '' );
 				const file = join( fileURLToPath( new URL( `./drive/public/${ city }/`, import.meta.url ) ), name );
@@ -72,8 +72,25 @@ function serveCities() {
 				createReadStream( file ).pipe( res );
 
 			} );
+			if ( ! process.env.TWIN_API ) answerGround( server );
 
 		},
 	};
+
+}
+
+// What BC's ground is made of, asked of the province as the Worker does (worker/drive/ground.js).
+export function answerGround( server ) {
+
+	server.middlewares.use( '/api/ground', async ( req, res ) => {
+
+		const { groundAsk, groundCell } = await import( './worker/drive/ground.js' );
+		const address = groundAsk( new URL( req.url, 'http://localhost' ).searchParams );
+		const text = address && await groundCell( address ).then( answer => answer.text() ).catch( () => null );
+		res.statusCode = text ? 200 : address ? 502 : 400;
+		res.setHeader( 'Content-Type', 'application/json' );
+		res.end( text ?? undefined );
+
+	} );
 
 }

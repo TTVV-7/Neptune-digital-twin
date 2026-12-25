@@ -11,7 +11,15 @@ import './american-kit.js';
 import './americas-kit.js';
 import './asia-kit.js';
 import './east-kit.js';
+import './southeast-kit.js';
 import './usa-kit.js';
+import './season-kit.js';
+import './flags-kit.js';
+import './table-kit.js';
+import './tree-kit.js';
+import './yuletide-kit.js';
+import './court-kit.js';
+import './museum-kit.js';
 import { cables } from './wires.js';
 import './london-kit.js';
 import './rome-kit.js';
@@ -33,8 +41,8 @@ const TOUCH = typeof navigator !== 'undefined' && navigator.maxTouchPoints > 0;
 // How far (m) the big things show, the small ones, and the finer shapes. Squares of so many metres at a time.
 const FAR = TOUCH ? 120 : 300, SMALL = TOUCH ? 62 : 160, FINE = TOUCH ? 26 : 85, SQUARE = 32;
 // What people walk round.
-const ROUND = /^(nasone|motorini|edicola|kiosk|stand|stop|iron|steel|halal|hotdogs|sausages|papers|mailbox|basket|bags|rack|citybench|guimard|dervaux|wallace|morris|presse|poubelle|davioud|bacs|chari|chika|hei|hachi|parasol|racks|vespas|valet|thela|chai|paan|bikerow|kerbblocks|barricade|matka|redbox|postbox|tubest|litter|busflag|fingerpost|mapslab|hirebikes|parkbench|binsout|bistro|dockbikes|chalkboard|hkstall|hkbin|sgbin|kopi|sgtrough|dxbtrough|pocha|bunsik|dxbstop|coco|banca|diarios|laranja|puesto|bolero|flores|anilla|sharebikes|escooters|jianbing|hulan|denglong|mendun|noodlecart|fruitcart|spirithouse|breadracks|coffeechairs|canejuice|waterjars|kerbstripes|flowerbed|dockbikes|sunbins|adbench|fruitcart|parkpole|kickscoots|steelposts|cactusbed|palmpot)/;
-const BIG = /^(edicola|shed|kiosk|stand|stop|iron|steel|station|halal|hotdogs|sausages|chimney|arm|guimard|dervaux|morris|presse|denchu|chika|hei|parasol|thela|chai|paan|bikerow|redbox|tubest|belisha|hirebikes|bistro|dockbikes|hkstall|pocha|bunsik|dxbstop|sgtrough|dxbtrough|coco|banca|diarios|puesto|flores|jianbing|noodlecart|fruitcart|spirithouse|saofai|canejuice|sharebikes|escooters|hulan|denglong|breadracks|flowerbed|dockbikes|sunbins|adbench|fruitcart|parkpole|steelposts|cactusbed|palmpot)/;
+const ROUND = /^(taverntable|tavernbrolly|yule[a-z]+|winterhut|winterbooth|winterfir|nationflag|nasone|motorini|edicola|kiosk|stand|stop|iron|steel|halal|hotdogs|sausages|papers|mailbox|basket|bags|rack|citybench|guimard|dervaux|wallace|morris|presse|poubelle|davioud|bacs|chari|chika|hei|hachi|parasol|racks|vespas|valet|thela|chai|paan|bikerow|kerbblocks|barricade|matka|redbox|postbox|tubest|litter|busflag|fingerpost|mapslab|hirebikes|parkbench|binsout|bistro|dockbikes|chalkboard|hkstall|hkbin|sgbin|kopi|sgtrough|dxbtrough|pocha|bunsik|dxbstop|coco|banca|diarios|laranja|puesto|bolero|flores|anilla|sharebikes|escooters|jianbing|hulan|denglong|mendun|noodlecart|fruitcart|spirithouse|breadracks|coffeechairs|canejuice|waterjars|kerbstripes|flowerbed|dockbikes|sunbins|adbench|fruitcart|parkpole|kickscoots|steelposts|cactusbed|palmpot|plastik|mamak|bungarampai|duriancart|kakilima|onthel|potbunga|sorbetes|ihawan|bukocart)/;
+const BIG = /^(hoopstand|scoretable|courtseats|ballrack|popcorn|taverntable|tavernbrolly|yule[a-z]+|winterhut|winterbooth|winterfir|nationflag|edicola|shed|kiosk|stand|stop|iron|steel|station|halal|hotdogs|sausages|chimney|arm|guimard|dervaux|morris|presse|denchu|chika|hei|parasol|thela|chai|paan|bikerow|redbox|tubest|belisha|hirebikes|bistro|dockbikes|hkstall|pocha|bunsik|dxbstop|sgtrough|dxbtrough|coco|banca|diarios|puesto|flores|jianbing|noodlecart|fruitcart|spirithouse|saofai|canejuice|sharebikes|escooters|hulan|denglong|breadracks|flowerbed|dockbikes|sunbins|adbench|fruitcart|parkpole|steelposts|cactusbed|palmpot|plastik|mamak|bungarampai|duriancart|kakilima|onthel|sorbetes|ihawan|bukocart)/;
 
 /** props.js's shapes for a New York street, in place of its own: the lights on their long arm (signalleft's reaches the other way, from an avenue's left), the city's hydrant. A city of Europe's has its lights on low posts at the kerb. ({} elsewhere.) */
 export const kerbKinds = city => Object.fromEntries( ( hasKerb( city ) ? [ [ 'signal' ], [ 'signalleft' ], [ 'hydrant' ] ] : japanese( city?.region ) ? [ [ 'signal', 'shingo' ], [ 'signalleft', 'shingoleft' ] ] : kerbside( city ) ? [ [ 'signal', 'feu' ], [ 'signalleft', 'feuleft' ] ] : [] )
@@ -72,9 +80,10 @@ export const buildKerb = ( ...args ) => whole( kerbParts( ...args ) );
  * A place's, or a square's, a part at a time (slices.js). Null where there are none.
  * @param footprints build.js's; net roadnet.js's; signals props.js's; lamps its lamps; posts elevated.js's columns
  * @param life [ [ e, n, radius ] ] what streetlife.js has put down already; shop( e, n ): whether a spot's right before a shop
+ * @param trees props.js's street trees, where they stand
  * @param built district.js's buildingTest; roadsNear build.js's roadGrid; skip( e, n ): kept clear
  */
-export function* kerbParts( city, at, { footprints = [], net, built, roadsNear, skip = null, signals = [], lamps = [], posts = [], life = [], shop = null } ) {
+export function* kerbParts( city, at, { footprints = [], net, built, roadsNear, skip = null, signals = [], lamps = [], posts = [], life = [], trees = [], shop = null } ) {
 
 	if ( ! hasThings( city ) || ! net ) return null;
 	// (Streets proper: the kerb of an alley isn't one to stand a kiosk at. Those keep their places in the list, left empty.)
@@ -85,7 +94,7 @@ export function* kerbParts( city, at, { footprints = [], net, built, roadsNear, 
 	spots( city.street?.hydrants, 2, 10, 0.7 ); spots( city.trees, 4, 4, 0.45 ); spots( city.props?.stop, 2, 10, 0.5 ); spots( city.props?.bench, 2, 10, 1 );
 	const rings = footprints.filter( f => ! f.raised ).map( f => f.p.map( v => [ v.x, v.y ] ) );
 	yield;
-	const plan = yield* planKerb( city, { net, field, rings, built, road: roadsNear, skip, stood, sizes: { BAY, DEPTHS, CORNER, WELL }, small: TOUCH, shop } );
+	const plan = yield* planKerb( city, { net, field, rings, built, road: roadsNear, skip, stood, trees, sizes: { BAY, DEPTHS, CORNER, WELL }, small: TOUCH, shop } );
 	const floor = floorOf( city, field, at ), names = streetNames( city );
 	yield;
 
@@ -145,7 +154,8 @@ export function* kerbParts( city, at, { footprints = [], net, built, roadsNear, 
 			}
 
 			// (A shed stands by its kerb's height, its legs by the wall going further down.)
-			const [ x, y ] = thing.hit && ! thing.tilt ? thing.hit : [ e, n ];
+			// (`base`: indoors, on a floor so high over the ground there.)
+			const [ x, y ] = thing.base ?? ( thing.hit && ! thing.tilt ? thing.hit : [ e, n ] );
 			matrix = m.compose( v.set( - e, floor( x, y ) + high, n ), q, s.set( wide, 1, deep ) ).clone();
 
 		}
@@ -168,7 +178,7 @@ export function* kerbParts( city, at, { footprints = [], net, built, roadsNear, 
 
 			const [ x = e, y = n, , half = 0 ] = thing.hit ?? [];
 			smash.add( {
-				e: x, n: y, y: matrix.elements[ 13 ], name: sort in SPARE ? SPARE[ sort ] : `ny-${ sort }`, long: half, heading: half ? heading + Math.PI / 2 : 0,
+				e: x, n: y, y: matrix.elements[ 13 ], name: sort in SPARE ? SPARE[ sort ] : `ny-${ sort }`, long: half, heading: half ? heading + Math.PI / 2 : 0, indoors: !! thing.base,
 				hide: gone => { down[ i ] = gone ? 1 : 0; show( i ); },
 				make: () => ( { geometry: shapes.get( kind ), material: kerbPaint(), hex: colour.setRGB( tint, tint, tint ).getHex(), matrix } ),
 				...! sampled && { sample: { geometry: shapes.get( kind ), material: kerbPaint() } },

@@ -1,10 +1,11 @@
 import './leaderboard.css';
-import { createPlayer, getBoard, getLoadingBoard, postScore, renamePlayer } from './api.js';
+import { createPlayer, getBoard, getDeedsBoard, getLoadingBoard, postScore, renamePlayer } from './api.js';
 import { goldName } from './gold-name.js';
 import { LEVEL_MAX, levelLine } from './levels.js';
 import { storage } from './places.js';
 import { WORLDS, isWorld } from './worlds.js';
-import { CITY_BOARD } from './city-board.js';
+import { CITY_BOARD, CITY_ENDING } from './city-board.js';
+import { DEEDS, deedWords } from './city-deeds.js';
 import { LOADING_GAMES, loadingGame } from './loading-games.js';
 import { ORE_TRUCK } from './colony-rules.js';
 
@@ -77,11 +78,22 @@ export function setUpLeaderboard( { dialog, card, vehicles, worker, getPlace, on
 	// The world whose board is shown ('earth', 'moon'...), 'city' (City Drive's), or '' for all of the worlds; kept as picked
 	// while the page is open.
 	let world = firstWorld;
-	// City Drive's loading games have a button among the worlds, and a row to pick the game from.
+	// What's counted: 'runs' (the best run's points), City Drive's 'tasks' or 'landmarks'
+	// (city-deeds.js), or on its page 'games', its loading games, with a row to pick the game from.
+	const kindButtons = [ ...dialog.querySelectorAll( '.kinds button' ) ];
+	let kind = 'runs';
+	const onDeeds = () => Object.hasOwn( DEEDS, kind );
 	const gameRow = $( '.games' );
 	const note = $( '.note' ), noted = note?.textContent;
 	let game = LOADING_GAMES[ 0 ].id;
-	const onGames = () => !! gameRow && world === 'games' && ! onlyHere;
+	const onGames = () => !! gameRow && kind === 'games';
+	// The place "only here" would show: tasks and landmarks are City Drive's alone.
+	const herePlace = () => {
+
+		const place = onGames() ? null : getPlace();
+		return onDeeds() && ! place?.endsWith( CITY_ENDING ) ? null : place;
+
+	};
 	// What the card's asking a name for, if not a run (offer, below): its heading.
 	let offered = '';
 	let renaming = false;
@@ -416,12 +428,13 @@ export function setUpLeaderboard( { dialog, card, vehicles, worker, getPlace, on
 
 	// --- the panel ---
 
-	// first: { period, world } to show, or as it was left.
+	// first: { period, world, kind } to show, or as it was left.
 	function open( first = {} ) {
 
 		period = first.period ?? period;
 		world = first.world ?? world;
-		if ( first.world ) onlyHere = false;
+		kind = first.kind ?? kind;
+		if ( first.world !== undefined ) onlyHere = false;
 
 		if ( ! dialog.open ) {
 
@@ -432,11 +445,8 @@ export function setUpLeaderboard( { dialog, card, vehicles, worker, getPlace, on
 
 		renaming = false;
 		const place = getPlace();
-		here.hidden = ! place || onGames();
 		if ( ! place ) onlyHere = false;
 		here.querySelector( 'input' ).checked = onlyHere;
-		// A place is on one world already.
-		worlds.hidden = onlyHere;
 		here.querySelector( '.here-name' ).textContent = place ?? '';
 		showYou();
 		load();
@@ -448,20 +458,26 @@ export function setUpLeaderboard( { dialog, card, vehicles, worker, getPlace, on
 		const asking = ++ loads;
 		for ( const tab of tabs ) tab.setAttribute( 'aria-selected', String( tab.dataset.period === period ) );
 		for ( const button of worldButtons ) button.setAttribute( 'aria-pressed', String( button.dataset.world === world ) );
-		worlds.hidden = onlyHere;
+		for ( const button of kindButtons ) button.setAttribute( 'aria-pressed', String( button.dataset.kind === kind ) );
+		const place = onlyHere ? herePlace() : null;
+		// A place is on one world already.
+		worlds.hidden = kind !== 'runs' || !! place;
+		here.hidden = ! herePlace();
+		$( '.tabs' ).hidden = onGames();
+		if ( note ) note.textContent = onGames() ? 'Each player\'s best ever at the games that come up while a city loads.' : onDeeds() ? DEEDS[ kind ].note : noted;
 		if ( gameRow ) {
 
 			gameRow.hidden = ! onGames();
-			$( '.tabs' ).hidden = onGames();
-			here.hidden = onGames() || ! getPlace();
-			if ( note ) note.textContent = onGames() ? 'Each player\'s best ever at the games that come up while a city loads.' : noted;
 			for ( const button of gameRow.children ) button.setAttribute( 'aria-pressed', String( button.dataset.game === game ) );
 
 		}
 
 		say( 'Loading...' );
 		list.setAttribute( 'aria-busy', 'true' );
-		const answer = worker ? onGames() ? await getLoadingBoard( game, player?.id ) : await getBoard( { period, place: onlyHere ? getPlace() : null, world: onlyHere ? null : world || null, id: player?.id } ) : { ok: false, status: 0 };
+		const answer = ! worker ? { ok: false, status: 0 }
+			: onGames() ? await getLoadingBoard( game, player?.id )
+				: onDeeds() ? await getDeedsBoard( { kind, period, place, id: player?.id } )
+					: await getBoard( { period, place, world: place ? null : world || null, id: player?.id } );
 		if ( asking !== loads ) return;
 		list.removeAttribute( 'aria-busy' );
 		if ( ! answer.ok ) {
@@ -486,7 +502,8 @@ export function setUpLeaderboard( { dialog, card, vehicles, worker, getPlace, on
 	// What an empty board says.
 	function empty() {
 
-		if ( onlyHere ) return 'No scores here yet. Be the first!';
+		if ( onDeeds() ) return kind === 'tasks' ? 'No one\'s done a task here yet. Be the first!' : 'No one\'s found a landmark here yet. Be the first!';
+		if ( onlyHere && ! onGames() ) return 'No scores here yet. Be the first!';
 		if ( onGames() ) return `No one's on ${ loadingGame( game ).name }'s board yet. It comes up while a city loads.`;
 		if ( ! world ) return 'No scores yet. Be the first!';
 		const when = { today: ' today', week: ' this week', all: '' }[ period ];
@@ -509,9 +526,9 @@ export function setUpLeaderboard( { dialog, card, vehicles, worker, getPlace, on
 		const when = period === 'today' && ! onGames() ? '' : new Date( `${ row.date }T12:00:00Z` ).toLocaleDateString( 'en-CA', { month: 'short', day: 'numeric', timeZone: 'UTC' } );
 		// The world the record was set on (the Worker's, from its place), so its place needn't say it
 		// again: "Tycho crater (Moon)" shows as "Tycho crater".
-		const on = boardName( row.world );
-		const place = on && typeof row.place === 'string' && row.place.endsWith( ` (${ on })` ) ? row.place.slice( 0, - ` (${ on })`.length ) : row.place;
-		const what = [ onGames() ? loadingGame( game ).unit : row.tricks, place, vehicle, when ].filter( Boolean ).join( ' · ' );
+		const on = boardName( row.world ), ending = ` (${ on ?? boardName( CITY_BOARD ) })`;
+		const place = typeof row.place === 'string' && row.place.endsWith( ending ) ? row.place.slice( 0, - ending.length ) : row.place;
+		const what = onDeeds() ? [ deedWords( kind, row.score ), `last: ${ [ row.latest, place ].filter( Boolean ).join( ', ' ) }`, when ].filter( Boolean ).join( ' · ' ) : [ onGames() ? loadingGame( game ).unit : row.tricks, place, vehicle, when ].filter( Boolean ).join( ' · ' );
 		const who = Object.assign( document.createElement( 'span' ), { className: 'who' } );
 		// A Supporter Pass holder's in gold (gold-name.js; supporter.js).
 		const name = goldName( row.name, row.supporter === true, { said: true } );
@@ -550,6 +567,17 @@ export function setUpLeaderboard( { dialog, card, vehicles, worker, getPlace, on
 		tab.addEventListener( 'click', () => {
 
 			period = tab.dataset.period;
+			load();
+
+		} );
+
+	}
+
+	for ( const button of kindButtons ) {
+
+		button.addEventListener( 'click', () => {
+
+			kind = button.dataset.kind;
 			load();
 
 		} );
@@ -623,6 +651,12 @@ export function setUpLeaderboard( { dialog, card, vehicles, worker, getPlace, on
 
 			visit = token || null;
 			if ( dialog.open ) showYou();
+
+		},
+		// Tasks or landmarks have gone up (city/deeds.js).
+		counted() {
+
+			if ( dialog.open && onDeeds() ) load();
 
 		},
 		get isOpen() {

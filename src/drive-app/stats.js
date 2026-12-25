@@ -1,4 +1,4 @@
-import { FUNNEL, MAX_COUNTS, METRICS, cameFrom, deviceOf, droveSteps, gameLinkOf, loadBucket, referrerOf, sourceOf } from './stats-protocol.js';
+import { FUNNEL, MAX_COUNTS, METRICS, SEEN_KEY, seenBucket, cameFrom, deviceOf, droveSteps, gameLinkOf, loadBucket, referrerOf, sourceOf } from './stats-protocol.js';
 import { PLACES_PER_POST, cellOf } from './dropin-cells.js';
 import { START_STEPS, readStored, writeStored } from './orrery-first.js';
 import { leaveCounted } from './visit-counted.js';
@@ -6,7 +6,7 @@ import { leaveCounted } from './visit-counted.js';
 // Play stats (docs/world-drive.md, "Play stats"): the page's counts for the owner's admin page,
 // added up here and posted to /api/stats (worker/drive/stats.js) every POST_MS and as the page goes
 // out of sight, with the visit's token. Only counts (stats-protocol.js says what may be counted):
-// no cookie, nothing kept in the browser, nothing of who. Without a visit (the test pad, the dev
+// no cookie, nothing of who, and nothing kept in the browser but the day it last played (SEEN_KEY). Without a visit (the test pad, the dev
 // server alone) it counts nothing. Each drop-in's place goes with them, as its cell about a
 // kilometre each way (dropin-cells.js), never where in it: "Where people drop in".
 
@@ -24,7 +24,7 @@ const OPENED_ON = typeof location === 'undefined' ? '' : location.search;
 // straight, till its robot check's done): what's counted meanwhile is kept for setVisit's. inCity:
 // City Drive's page's, what its visit has counted there already (visit-counted.js's countedHere): its
 // once-a-visit counts are once over all the places it drives at, each a page.
-export function createStats( { visit, fetch: send = ( ...args ) => fetch( ...args ), startTest = null, tab = globalThis.sessionStorage, later = false, inCity = null } ) {
+export function createStats( { visit, fetch: send = ( ...args ) => fetch( ...args ), startTest = null, tab = globalThis.sessionStorage, later = false, inCity = null, store = globalThis.localStorage } ) {
 
 	const arm = startTest?.arm ?? null;
 
@@ -106,6 +106,20 @@ export function createStats( { visit, fetch: send = ( ...args ) => fetch( ...arg
 
 	}
 
+	// Whether this browser has played before (seenBucket), once a page, and today kept for next time.
+	// Nothing counted where nothing can be kept, or every visit there would count as new.
+	let looked = false;
+	function seen() {
+
+		if ( off || looked ) return;
+		looked = true;
+		const today = new Date().toISOString().slice( 0, 10 );
+		const last = readStored( SEEN_KEY, store );
+		writeStored( SEEN_KEY, today, store );
+		if ( readStored( SEEN_KEY, store ) === today ) once( 'seen', seenBucket( last, today ) );
+
+	}
+
 	// Where the visit came from and what it's on, once: its referring site, its link's tag, the device.
 	function arrived( referrer = document.referrer, search = OPENED_ON ) {
 
@@ -115,6 +129,7 @@ export function createStats( { visit, fetch: send = ( ...args ) => fetch( ...arg
 		if ( tag ) add( 'source', tag );
 		const came = cameFrom( referrer, location.hostname, search );
 		if ( came ) add( 'from', came );
+		seen();
 		once( 'device', deviceOf( { coarse: matchMedia( '(pointer: coarse)' ).matches, width: screen.width, height: screen.height } ) );
 
 	}

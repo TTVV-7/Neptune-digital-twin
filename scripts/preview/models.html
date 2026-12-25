@@ -5,7 +5,7 @@
 <body>
 <script type="module">
 // Pictures of World Drive's models for before-and-after sheets (scripts/preview/shoot.mjs):
-// ?what=<name> (see BUILDS), ?view=<distance>,<height>,<turn degrees>[,<looking at a point this high>], ?ground=moon|grey.
+// ?what=<name> (see BUILDS), ?view=<distance>,<height>,<turn degrees>[,<looking at a point this high>[,<x>,<z>]], ?ground=moon|grey.
 import * as THREE from 'three';
 import { BUILDS } from './builds.js';
 import { GLTFLoader } from 'three/addons/loaders/GLTFLoader.js';
@@ -14,7 +14,7 @@ const glb = async url => ( await new GLTFLoader().setMeshoptDecoder( MeshoptDeco
 
 const params = new URLSearchParams( location.search );
 const what = params.get( 'what' );
-const [ distance, height, turn, up ] = ( params.get( 'view' ) ?? '6,2,35' ).split( ',' ).map( Number );
+const [ distance, height, turn, up, east, south ] = ( params.get( 'view' ) ?? '6,2,35' ).split( ',' ).map( Number );
 const width = Number( params.get( 'w' ) ?? 900 ), tall = Number( params.get( 'h' ) ?? 700 );
 const renderer = new THREE.WebGLRenderer( { antialias: true, preserveDrawingBuffer: true } );
 renderer.setSize( width, tall );
@@ -77,7 +77,7 @@ const row = ( list, gap ) => {
 async function kerb( names ) {
 
 	const { shapeOf } = await import( '/src/drive-app/city/new-york-kit.js' ), { kerbPaint } = await import( '/src/drive-app/city/new-york-paint.js' );
-	for ( const more of [ 'paris', 'london', 'rome', 'tokyo', 'miami', 'india', 'east', 'usa' ] ) await import( `/src/drive-app/city/${ more }-kit.js` );
+	for ( const more of [ 'paris', 'london', 'rome', 'tokyo', 'miami', 'india', 'east', 'usa', 'southeast' ] ) await import( `/src/drive-app/city/${ more }-kit.js` );
 	const paint = kerbPaint();
 	return row( names.map( name => new THREE.Mesh( shapeOf( name.replaceAll( '~', ':' ) ), paint ) ), 0.6 );
 
@@ -97,6 +97,7 @@ scene.add( model );
 model.updateMatrixWorld( true );
 const bounds = new THREE.Box3().setFromObject( model );
 const middle = bounds.getCenter( new THREE.Vector3() );
+if ( south !== undefined ) middle.x = east, middle.z = south;
 const camera = new THREE.PerspectiveCamera( 35, width / tall, 0.05, 5000 );
 const a = turn * Math.PI / 180;
 camera.position.set( middle.x + Math.sin( a ) * distance, middle.y + height, middle.z - Math.cos( a ) * distance );

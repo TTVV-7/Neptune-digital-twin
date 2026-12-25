@@ -23,7 +23,7 @@ const WORKER_PORT = Number( process.env.TEST_DRIVE_WORKER_PORT ) || 9231;
 const SHOTS = process.env.TEST_SCREENSHOTS;
 const SECRET = '1x0000000000000000000000000000000AA';
 
-let worker, vite, alone, browser, visit, desk, phone, none;
+let worker, vite, alone, browser, visit, desk, phone, none, asPutDown;
 const errors = [];
 
 async function open( options, port = PORT, visit = null ) {
@@ -68,6 +68,8 @@ async function shot( page, name ) {
 }
 
 const goal = page => page.evaluate( () => window.cityDrive.you.goals.goal );
+// What the ride's measured as (m): the camera sits as far back as that asks for.
+const rideSize = page => page.evaluate( () => Object.fromEntries( [ 'length', 'width', 'height', 'front', 'rear' ].map( side => [ side, Math.round( window.cityDrive.driver[ side ] * 100 ) / 100 ] ) ) );
 // Skips to a goal of this kind.
 const goalOf = ( page, id ) => page.waitForFunction( id => {
 
@@ -100,12 +102,12 @@ after( async () => {
 
 } );
 
-test( 'the menu has the leaderboard, the account and the globe, and the board is City Drive\'s', async () => {
+test( 'the menu has the leaderboard, the account and the globe, and the board is all worlds\' together', async () => {
 
 	await shot( desk, 'you-menu' );
 	await desk.click( '#menu .to-board' );
 	await desk.waitForSelector( '#leaderboard[open]' );
-	assert.equal( await desk.getAttribute( '#leaderboard [data-world="city"]', 'aria-pressed' ), 'true' );
+	assert.equal( await desk.getAttribute( '#leaderboard [data-world=""]', 'aria-pressed' ), 'true' );
 	await desk.click( '#leaderboard .close' );
 	// Opened from the menu, it goes back to the menu.
 	assert.equal( await desk.evaluate( () => window.cityDrive.driver.active ), false );
@@ -116,6 +118,7 @@ test( 'the menu has the leaderboard, the account and the globe, and the board is
 test( 'your level and coins show as you drive, and a goal comes up', async () => {
 
 	await go( desk );
+	asPutDown = await rideSize( desk );
 	await desk.waitForSelector( '#you:visible' );
 	assert.match( await desk.textContent( '#you' ), /Lv 1.*🪙 \d/ );
 	await desk.waitForSelector( '#goal:visible' );
@@ -150,7 +153,7 @@ test( 'a place to reach has a beam and a dot, and getting there does it', async 
 
 } );
 
-test( 'the score goes up on City Drive\'s board under a nickname', async () => {
+test( 'the score goes up on the board for all worlds and City Drive\'s under a nickname, and the tasks done on theirs', async () => {
 
 	await desk.click( '#you' );
 	await desk.waitForSelector( '#you-sheet[open]' );
@@ -165,9 +168,26 @@ test( 'the score goes up on City Drive\'s board under a nickname', async () => {
 	await shot( desk, 'you-board' );
 	const rows = worker.d1( 'SELECT place FROM scores' );
 	assert.ok( JSON.stringify( rows ).includes( 'City Drive' ), JSON.stringify( rows ) );
-	// Not one of all the worlds'.
-	await desk.click( '#leaderboard [data-world=""]' );
+	assert.equal( await desk.getAttribute( '#leaderboard [data-world=""]', 'aria-pressed' ), 'true' );
+	await desk.click( '#leaderboard [data-world="earth"]' );
 	await desk.waitForFunction( () => ! document.querySelector( '#leaderboard .rows' ).textContent.includes( 'City Tester' ) );
+	await desk.click( '#leaderboard [data-world="city"]' );
+	await desk.waitForSelector( '#leaderboard .rows li:has-text( "City Tester" )' );
+	// The one done before there was a name (the other was told to the goals alone, by the test); and a
+	// landmark, as sights.js tells it.
+	await desk.click( '#leaderboard [data-kind="tasks"]' );
+	await desk.waitForSelector( '#leaderboard .rows li:has-text( "task done" ) .score:text-is( "1" )', { timeout: 20000 } );
+	assert.equal( await desk.isVisible( '#leaderboard [data-world="city"]' ), false );
+	await shot( desk, 'you-board-tasks' );
+	await desk.click( '#leaderboard .here input' );
+	await desk.waitForSelector( '#leaderboard .rows li:has-text( "City Tester" )' );
+	await desk.evaluate( () => window.cityDrive.you.deeds.landmark( { id: 7, name: 'Science World' } ) );
+	await desk.click( '#leaderboard [data-kind="landmarks"]' );
+	await desk.waitForSelector( '#leaderboard .rows li:has-text( "1 landmark found" ), #leaderboard .rows li:has-text( "Science World" )', { timeout: 30000 } );
+	await shot( desk, 'you-board-landmarks' );
+	await desk.click( '#leaderboard .here input' );
+	await desk.click( '#leaderboard [data-kind="runs"]' );
+	await desk.click( '#leaderboard [data-world=""]' );
 	await desk.click( '#leaderboard .close' );
 	await desk.click( '#you-sheet .close' );
 	await desk.waitForFunction( () => window.cityDrive.driver.active );
@@ -188,9 +208,14 @@ test( 'the board shows while you drive, with who to pass, and a press opens the 
 	await shot( desk, 'ranks' );
 	await desk.click( '#ranks' );
 	await desk.waitForSelector( '#leaderboard[open] .rows li:has-text( "City Tester" )' );
-	assert.equal( await desk.getAttribute( '#leaderboard [data-world="city"]', 'aria-pressed' ), 'true' );
-	await desk.click( '#leaderboard .close' );
+	assert.equal( await desk.getAttribute( '#leaderboard [data-world=""]', 'aria-pressed' ), 'true' );
+	// (A click beside it closes it.)
+	await desk.mouse.click( 8, 400 );
 	await desk.waitForFunction( () => window.cityDrive.driver.active );
+	await shot( desk, 'ranks-closed' );
+	// The ride's as big on the screen as it was, however many times the board's been open: measured
+	// again as it drives on, it once took in the hidden boat it turns into on water.
+	assert.deepEqual( await rideSize( desk ), asPutDown );
 
 } );
 
@@ -237,6 +262,15 @@ test( 'on a phone nothing lies over anything else, upright or on its side', asyn
 	}
 
 	await phone.setViewportSize( { width: 390, height: 664 } );
+	await phone.waitForTimeout( 300 );
+	const size = await rideSize( phone );
+	await phone.tap( '#ranks' );
+	await phone.waitForSelector( '#leaderboard[open]' );
+	await phone.touchscreen.tap( 195, 3 );
+	await phone.waitForFunction( () => window.cityDrive.driver.active );
+	await shot( phone, 'phone-closed' );
+	assert.deepEqual( await rideSize( phone ), size );
+	assert.deepEqual( await phone.evaluate( () => [ visualViewport.scale, innerWidth ] ), [ 1, 390 ] );
 	await phone.tap( '#you' );
 	await phone.waitForSelector( '#you-sheet[open]' );
 	await shot( phone, 'phone-sheet' );
@@ -244,6 +278,16 @@ test( 'on a phone nothing lies over anything else, upright or on its side', asyn
 	await phone.waitForSelector( '#leaderboard[open]' );
 	await phone.waitForSelector( '#leaderboard .rows li:has-text( "City Tester" )' );
 	await shot( phone, 'phone-board' );
+	await phone.tap( '#leaderboard [data-kind="landmarks"]' );
+	await phone.waitForSelector( '#leaderboard .rows li:has-text( "Science World" )' );
+	await shot( phone, 'phone-board-landmarks' );
+	for ( const width of [ 390, 340 ] ) {
+
+		await phone.setViewportSize( { width, height: 664 } );
+		assert.ok( await phone.evaluate( () => { const row = document.querySelector( '#leaderboard .kinds' ); return row.scrollWidth <= row.clientWidth; } ), `the four kinds fit at ${ width }` );
+
+	}
+
 	await phone.close();
 
 } );

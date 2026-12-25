@@ -14,6 +14,13 @@ import { readSite } from './records.js';
 //            rings in dm east and north of `at`; `own`: 1 where the mapped building stays and these are added to it
 //   kinds    [ look ]   what a kind of building looks like, by the numbers in MAPS' files, and `squares`, which of those there are
 const NEW_YORK = () => import( './looks/new-york.js' ), FILES = {
+	kualalumpur: () => import( './looks/kuala-lumpur.js' ),
+	jakarta: () => import( './looks/jakarta.js' ),
+	manila: () => import( './looks/manila.js' ),
+	montreal: () => import( './looks/montreal.js' ),
+	philadelphia: () => import( './looks/philadelphia.js' ),
+	honolulu: () => import( './looks/honolulu.js' ),
+	sandiego: () => import( './looks/san-diego.js' ),
 	saopaulo: () => import( './looks/sao-paulo.js' ),
 	melbourne: () => import( './looks/melbourne.js' ),
 	capetown: () => import( './looks/cape-town.js' ),

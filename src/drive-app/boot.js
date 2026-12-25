@@ -6,6 +6,8 @@ import { seenPro } from './pro.js';
 import { EARTH, FALLBACK, freeWorlds, OFF_EARTH, onWorld, spotWorld, WORLDS } from './worlds.js';
 import { playLink } from './play-links.js';
 import { askEarly } from './early.js';
+import { lastPage } from './last-page.js';
+import { addressAt } from './lost-3d.js';
 
 // (Which loads open on the orrery, and the Earth's address from one: orrery-first.js's, kept apart from
 // this script, which starts the page as it's imported, so the tests can load them in node.)
@@ -31,6 +33,9 @@ const NOT_LOADED = /dynamically imported module|Importing a module script failed
 const LINK_WAIT = 4000;
 
 const $ = id => document.getElementById( id );
+// The last page here was closed by the browser mid-drive (last-page.js), which has opened it again: with
+// where it was pinned, as if by a link there. (A challenge's link opens its card, as it did.)
+if ( lastPage.killed && lastPage.here && ! new URLSearchParams( location.search ).has( 'challenge' ) ) history.replaceState( history.state, '', addressAt( location.href, lastPage.here ) );
 // Without WebGL 2 (which three.js needs) there's no game to load, nor a visit to spend on it.
 const webgl = hasWebGL();
 // Whether this load opens on the orrery to pick a world (orrery-first.js): a plain load does, a link
@@ -38,7 +43,7 @@ const webgl = hasWebGL();
 // takes things out of it as it uses them). A test's browser on the dev server is asked about only
 // there: a built page never reads navigator.webdriver.
 // The start test's half this load is in (orrery-first.js's startTestOf: half of plain loads open on
-// the orrery, half on the Earth's globe), or null outside it. Never a dev server test browser's.
+// the orrery, half on the Earth's globe), or null outside it or with the test off. Never a dev server test browser's.
 const startTest = startTestOf( location.search, {
 	path: location.pathname,
 	skip: import.meta.env.DEV && navigator.webdriver === true,

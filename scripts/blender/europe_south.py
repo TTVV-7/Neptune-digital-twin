@@ -53,7 +53,8 @@ def minaret(k, stone, trim, lead, gold, x, z, base, h, r, balconies, n=14, tip=0
     levels = [mix(base, cap, b) for b in balconies]
     y, q = base + r * 2, r
     for b in levels + [cap]:
-        k.turned(stone, [(q, y), (q * 0.97, b)], n, (x, 0, z), angle=20)
+        # (Rings near its ends: shading is worked out per corner, and both ends lie in a balcony's shade.)
+        k.turned(stone, [(q, y), (q * 0.997, y + min(r * 1.4, (b - y) * 0.36)), (q * 0.975, b - min(r * 2.6, (b - y) * 0.42)), (q * 0.97, b)], n, (x, 0, z), angle=20)
         if b < cap:
             k.turned(trim, [(q * 0.97, b - r * 1.5), (q * 1.25, b - r * 0.9), (q * 1.55, b - r * 0.3), (q * 1.85, b), (q * 1.85, b + r * 0.9), (q * 1.75, b + r * 0.9), (q * 1.75, b + 0.1), (q * 0.9, b + 0.1)], n, (x, 0, z), angle=20)
         y, q = b, q * 0.88

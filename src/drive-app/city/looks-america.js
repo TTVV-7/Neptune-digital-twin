@@ -1,6 +1,6 @@
 // The trees of four American cities, as looks.js has them (its placeLook asks this before its bands of climate): Washington's
 // elms, cherries and willow oaks, Boston's maples and lindens, Seattle's planes, maples and firs, New Orleans's live oaks and palms.
-// (Kinds are looks.js's: an elm is drawn as its zelkova, a live oak as its broad oak or, over the avenues, its banyan's wide crown.)
+// (Kinds are looks.js's: an elm is drawn as its zelkova, New Orleans' live oaks are their own, moss and all.)
 export const AMERICAN_LOOKS = {
 	washington: {
 		name: 'Washington',
@@ -55,10 +55,10 @@ export const AMERICAN_LOOKS = {
 		avenues: [
 			// The palms along Canal Street and the riverfront; the live oaks that meet over St Charles Avenue and Esplanade; and hardly a tree in the French Quarter but its courts' palms.
 			{ line: [ 29.9497, - 90.0645, 29.9600, - 90.0790 ], reach: 32, street: [ [ 'palm', 1 ] ] },
-			{ line: [ 29.9430, - 90.0715, 29.9340, - 90.0810, 29.9260, - 90.0960, 29.9200, - 90.1130, 29.9330, - 90.1310 ], reach: 34, street: [ [ 'banyan', 0.6 ], [ 'oak', 0.4 ] ] },
-			{ line: [ 29.9610, - 90.0575, 29.9760, - 90.0760 ], reach: 30, street: [ [ 'banyan', 0.5 ], [ 'oak', 0.5 ] ] },
+			{ line: [ 29.9430, - 90.0715, 29.9340, - 90.0810, 29.9260, - 90.0960, 29.9200, - 90.1130, 29.9330, - 90.1310 ], reach: 34, street: [ [ 'liveoak', 1 ] ] },
+			{ line: [ 29.9610, - 90.0575, 29.9760, - 90.0760 ], reach: 30, street: [ [ 'liveoak', 1 ] ] },
 			{ line: [ 29.9500, - 90.0630, 29.9580, - 90.0600 ], reach: 60, street: [ [ 'palm', 0.7 ], [ 'oak', 0.3 ] ] },
-			{ line: [ 29.9545, - 90.0690, 29.9620, - 90.0595 ], reach: 330, street: [ [ 'palm', 0.8 ], [ 'cherry', 0.2 ] ] },
+			{ line: [ 29.9545, - 90.0690, 29.9620, - 90.0595 ], reach: 330, street: [ [ 'palm', 0.8 ], [ 'myrtle', 0.2 ] ] },
 		],
 		ground: { yard: 0x7f9f4c, green: 0x70a248, dry: 0.06 },
 	},

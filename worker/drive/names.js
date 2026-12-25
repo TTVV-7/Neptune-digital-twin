@@ -90,7 +90,7 @@ export function cleanPlace( value ) {
 }
 
 // The worlds with a leaderboard of their own (src/drive-app/worlds.js's ids), and City Drive's ('city',
-// /city/), whose scores are for smashing things up as well as stunts, so they're on no other board.
+// /city/), whose scores are for smashing things up as well as stunts.
 export const CITY = CITY_BOARD;
 export const BOARD_WORLDS = [ CITY, 'earth', 'moon', 'mars', 'vesta', 'ceres', 'mercury', 'venus', 'phobos', 'pluto', 'charon', 'enceladus', 'deimos', 'bennu' ];
 const OFF_EARTH_NAMES = { 'City Drive': CITY, Moon: 'moon', Mars: 'mars', Vesta: 'vesta', Ceres: 'ceres', Mercury: 'mercury', Venus: 'venus', Phobos: 'phobos', Pluto: 'pluto', Charon: 'charon', Enceladus: 'enceladus', Deimos: 'deimos', Bennu: 'bennu' };

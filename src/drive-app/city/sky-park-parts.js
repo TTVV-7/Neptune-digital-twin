@@ -3,8 +3,10 @@
 // rails left among the grasses, benches that peel up out of the walk, a flyover through the trees' tops, seats stepping down to
 // a window over the avenue. In a run's own measures: d along it, s to its right, y over its walk. What grows there:
 // sky-parks.js's skyTrees (props.js) and skyPlants (gardens.js).
-import { BufferAttribute, BufferGeometry, Color, DataTexture, Group, LinearFilter, LinearMipmapLinearFilter, Mesh, MeshStandardMaterial, RepeatWrapping, SRGBColorSpace, Vector3 } from 'three';
+import { DataTexture, Group, LinearFilter, LinearMipmapLinearFilter, MeshStandardMaterial, RepeatWrapping, SRGBColorSpace, Vector3 } from 'three';
 import { Parts, bars, barred, railing, steelPaint } from './bridge-parts.js';
+import { Beds, Planks, turf } from './sky-park-ground.js';
+import { buildTerrace } from './terrace-parts.js';
 import { PLANK, ZONES, across, bedOf, chance, moundAt, stepsOf, stretch } from './sky-parks.js';
 
 const STEEL = 0x38423c, DARK = 0x262d29, SHADE = 0x3b3d39, RUST = 0x74492f, TIMBER = 0x9a7650, WEATHERED = 0xa49680, STONE = 0xb7b3a8, PLINTH = 0x9d9a91, GRATE = 0x7e8481, GLASS = 0x6d8790;
@@ -18,15 +20,16 @@ export function buildSkyParks( runs, { at, half } ) {
 
 	const group = new Group();
 	group.name = 'sky-parks';
-	for ( const run of runs ) group.add( oneStretch( run, at, half ) );
+	for ( const run of runs ) { const laid = measures( run, half ); group.add( laid.it.line.terrace ? buildTerrace( laid, at ) : oneStretch( run, at, laid ) ); }
 	return group;
 
 }
 
-function oneStretch( run, ground, half ) {
+// One stretch's own measures: `known` at each of its points, `place` for where a spot of it is in the scene, and whether that's in this square.
+function measures( run, half ) {
 
-	const it = stretch( run ), { line, step, count, from } = it, group = new Group();
-	// (Its measures worked out once at each of its points: everything's put by them.)
+	const it = stretch( run ), { line, step, count, from } = it;
+	// (Worked out once at each of its points: everything's put by them.)
 	const known = Array.from( { length: count }, ( _, i ) => { const d = from + i * step, p = it.at( d ); return { d, ...p, plan: across( line, d, p.half, p.walk ) }; } );
 	const place = ( [ d, y, s ] ) => {
 
@@ -35,13 +38,18 @@ function oneStretch( run, ground, half ) {
 		return new Vector3( - ( mix( 'e' ) + mix( 'un' ) * s ), mix( 'h' ) + y, mix( 'n' ) - mix( 'ue' ) * s );
 
 	};
+	const mine = Array.from( { length: count - 1 }, ( _, i ) => Math.abs( ( known[ i ].e + known[ i + 1 ].e ) / 2 ) < half && Math.abs( ( known[ i ].n + known[ i + 1 ].n ) / 2 ) < half );
+	return { it, known, place, mine, here: d => mine[ Math.min( count - 2, Math.max( 0, Math.floor( ( d - from ) / step ) ) ) ] && d >= from && d <= it.to };
+
+}
+
+function oneStretch( run, ground, { it, known, place, mine, here } ) {
+
+	const { line, step, count, from } = it, group = new Group();
 	const parts = new Parts( place ), planks = new Planks( place ), beds = new Beds( place ), rails = { panel: [], bars: [], steel: [] };
-	const spotOf = i => Math.abs( ( known[ i ].e + known[ i + 1 ].e ) / 2 ) < half && Math.abs( ( known[ i ].n + known[ i + 1 ].n ) / 2 ) < half;
 	const open = ( d, side ) => it.open.some( ( [ s, a, b ] ) => s === side && d > a && d < b );
 	const under = ( d, s ) => { const [ e, n ] = it.spot( d, s ), p = it.at( d ); return ground( e, n ) - p.h; };	// (the ground there, from its walk)
 	const holes = stepsOf( line ).filter( hole => hole.to > from && hole.from < it.to );
-	const mine = Array.from( { length: count - 1 }, ( _, i ) => spotOf( i ) );
-	const here = d => mine[ Math.min( count - 2, Math.max( 0, Math.floor( ( d - from ) / step ) ) ) ] && d >= from && d <= it.to;
 	const railed = { [ - 1 ]: null, 1: null };
 
 	for ( let i = 0; i < count - 1; i ++ ) {
@@ -384,91 +392,6 @@ function endOf( parts, rails, it, d, way, under ) {
 	for ( const share of [ - 0.66, - 0.33, 0, 0.33, 0.66 ] ) parts.box( Math.min( d, d + way * 0.16 ), Math.max( d, d + way * 0.16 ), UNDER, 0.1, share * p.half - 0.05, share * p.half + 0.05, DARK );
 	const at = d - way * 0.15;
 	rails.panel.push( [ [ at, - p.half + 0.2, TOP ], [ at, p.half - 0.2, TOP ] ] );
-
-}
-
-// The walk's planks: strips along it with the joints between them as a picture, and the points they end in.
-class Planks {
-
-	constructor( place ) { Object.assign( this, { place, position: [], uv: [], index: [] } ); }
-
-	corner( d, y, s, across = PLANK * 4, along = 4.8 ) { const p = this.place( [ d, y, s ] ); this.position.push( p.x, p.y, p.z ); this.uv.push( s / across, d / along ); return this.position.length / 3 - 1; }
-
-	// (The scene's x is west: turned so that they face up.)
-	face( a, b, c ) {
-
-		const P = this.position, x = ( i, k ) => P[ i * 3 + k ], up = ( x( b, 2 ) - x( a, 2 ) ) * ( x( c, 0 ) - x( a, 0 ) ) - ( x( b, 0 ) - x( a, 0 ) ) * ( x( c, 2 ) - x( a, 2 ) );
-		this.index.push( a, ...up > 0 ? [ b, c ] : [ c, b ] );
-
-	}
-
-	strip( d0, d1, lo, hi, up ) {
-
-		if ( hi[ 0 ] - lo[ 0 ] < 0.05 ) return;
-		const a = this.corner( d0, up[ 0 ], lo[ 0 ] ), b = this.corner( d1, up[ 1 ], lo[ 1 ] ), c = this.corner( d1, up[ 1 ], hi[ 1 ] ), d = this.corner( d0, up[ 0 ], hi[ 0 ] );
-		this.face( a, b, c );
-		this.face( a, c, d );
-
-	}
-
-	// One that thins out to a point, along its inner side.
-	finger( d, tip, s0, s1, far, t ) { this.face( this.corner( d, 0, s0 ), this.corner( d, 0, s1 ), this.corner( tip, - 0.015, s0 + ( far - s0 ) * t ) ); }
-
-	mesh( name, material ) {
-
-		if ( ! this.index.length ) return [];
-		const geometry = new BufferGeometry(), n = this.position.length / 3;
-		geometry.setAttribute( 'position', new BufferAttribute( new Float32Array( this.position ), 3 ) );
-		geometry.setAttribute( 'uv', new BufferAttribute( new Float32Array( this.uv ), 2 ) );
-		const up = new Int8Array( n * 4 );
-		for ( let i = 1; i < up.length; i += 4 ) up[ i ] = 127;
-		geometry.setAttribute( 'normal', new BufferAttribute( up, 4, true ) );
-		if ( this.color ) geometry.setAttribute( 'color', new BufferAttribute( new Uint8Array( this.color ), 4, true ) );
-		geometry.setIndex( this.index );
-		return [ Object.assign( new Mesh( geometry, material() ), { name } ) ];
-
-	}
-
-}
-
-// The beds' ground, each corner of a colour of its own.
-class Beds extends Planks {
-
-	constructor( place ) { super( place ); this.color = []; }
-
-	slab( ...corners ) {
-
-		const [ a, b, c, d ] = corners.map( ( [ along, y, s, hex ] ) => { const [ red, green, blue ] = tint( hex ); this.color.push( red, green, blue, 255 ); return this.corner( along, y, s, 2.6, 2.6 ); } );
-		this.face( a, b, c );
-		this.face( a, c, d );
-
-	}
-
-}
-
-const paints = new Map();
-const tint = hex => { if ( ! paints.has( hex ) ) { const c = new Color( hex ); paints.set( hex, [ c.r, c.g, c.b ].map( v => Math.round( v * 255 ) ) ); } return paints.get( hex ); };
-
-// Short grass, or stones: 2.6 m of it, light and dark in specks and patches, to be tinted.
-let sod = null;
-function turf() {
-
-	if ( sod ) return sod;
-	const N = 128, data = new Uint8Array( N * N * 4 ), blur = ( x, y, size, k ) => {
-
-		const u = x / size, v = y / size, i = Math.floor( u ), j = Math.floor( v ), n = N / size, at = ( p, q ) => chance( ( p % n ) * 7.3 + k, ( q % n ) * 3.9 + k ), f = u - i, g = v - j;
-		return ( at( i, j ) * ( 1 - f ) + at( i + 1, j ) * f ) * ( 1 - g ) + ( at( i, j + 1 ) * ( 1 - f ) + at( i + 1, j + 1 ) * f ) * g;
-
-	};
-	for ( let y = 0; y < N; y ++ ) for ( let x = 0; x < N; x ++ ) {
-
-		const v = 150 + 62 * blur( x, y, 32, 1 ) + 58 * ( blur( x, y, 2, 2 ) - 0.5 ) + 42 * ( chance( x * 5.7, y * 2.3 ) - 0.5 );
-		data.set( [ Math.min( 255, v * 1.02 ), Math.min( 255, v ), Math.min( 255, v * 0.94 ), 255 ], ( y * N + x ) * 4 );
-
-	}
-	const map = new DataTexture( data, N, N );
-	Object.assign( map, { wrapS: RepeatWrapping, wrapT: RepeatWrapping, magFilter: LinearFilter, minFilter: LinearMipmapLinearFilter, generateMipmaps: true, anisotropy: 8, colorSpace: SRGBColorSpace, needsUpdate: true } );
-	return sod = new MeshStandardMaterial( { map, vertexColors: true, roughness: 1, metalness: 0 } );
 
 }
 

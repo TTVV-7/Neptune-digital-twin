@@ -20,6 +20,8 @@ below them. `asItLies` (place.js) lowers all of it by one amount instead.
 of buildings are the maps', or guessed from their kind. Good to plan on, never to survey from. An item saved at a fixed level on
 Google's ground can stand a little over or under this one; those that follow the ground still do.
 
+**What's in the ground** (soils, drillers' logs, aquifers, flood plains) is docs/ground.md, in British Columbia.
+
 **Below ground** hides the trees, street things and sea as well as fading the city.
 
 **If the open maps can't be reached** there's flat ground, and a notice.

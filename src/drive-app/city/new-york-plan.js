@@ -18,6 +18,10 @@ import { planAmericas } from './americas-plan.js';
 import { planAsia } from './asia-plan.js';
 import { planEast } from './east-plan.js';
 import { planUsa } from './usa-plan.js';
+import { planMarkets } from './season-plan.js';
+import { courtThings } from './court-kit.js';
+import { exhibits } from './museum-kit.js';
+import { litHouses, yardThings } from './yuletide-plan.js';
 
 // How far in from the kerb each stands (its middle), m; and how much sidewalk it needs, kerb to wall.
 const OUT = { kiosk: 0.95, stand: 1.6, stop: 1.5, rack: 0.75, citybench: 1.0, basket: 0.75, cart: 1.25, papers: 0.6, mailbox: 0.75, muni: 0.55, bags: 0.75, postbox: 0.75, busflag: 0.6, litter: 0.7, hire: 1.25 };
@@ -26,11 +30,11 @@ const NEEDS = { kiosk: 2.6, stand: 4, stop: 3.2, cart: 3.6, citybench: 2.6, hire
 /**
  * What each part of the world that has them has, and how much of what's made up (1: as many as there are places for); twin: how wide a one-way
  * street has lights both sides; subway: the two kinds of stairs, how many are the second, and its sign. A city not here has none of it.
- * whole: these are all it has at the kerb. Otherwise they stand among the plain ones (`beside`: which of those, street-things.js's KERB).
+ * beds: its street trees grow out of oblongs of earth, and how many of those are planted. whole: these are all it has at the kerb. Otherwise they stand among the plain ones (`beside`: which of those, street-things.js's KERB).
  */
 export const KERBS = {
-	nyc: { whole: true, sheds: true, subway: [ 'iron', 'steel', 0.22, 'station' ], baskets: 0.92, carts: 0.36, papers: 0.34, mailbox: 0.16, bags: 0.4, muni: 0.6, chimneys: 0.24, signs: true, twin: 12 },
-	boroughs: { whole: true, sheds: true, subway: [ 'iron', 'steel', 0.22, 'station' ], baskets: 0.7, carts: 0.05, papers: 0.14, mailbox: 0.12, bags: 0.18, muni: 0.4, chimneys: 0, signs: true, twin: 13 },
+	nyc: { whole: true, beds: 0.36, markets: true, sheds: true, subway: [ 'iron', 'steel', 0.22, 'station' ], baskets: 0.92, carts: 0.36, papers: 0.34, mailbox: 0.16, bags: 0.4, muni: 0.6, chimneys: 0.24, signs: true, twin: 12 },
+	boroughs: { whole: true, beds: 0.3, yule: true, sheds: true, subway: [ 'iron', 'steel', 0.22, 'station' ], baskets: 0.7, carts: 0.05, papers: 0.14, mailbox: 0.12, bags: 0.18, muni: 0.4, chimneys: 0, signs: true, twin: 13 },
 	// (paris-plan.js's.)
 	paris: { beside: 'paris', plan: planParis, subway: [ 'guimard', 'dervaux', 0.3, 'metro' ], bins: 0.85, columns: 0.3, papers: 0.24, posts: 0.62, out: 0.2, bikes: 0.22, benches: 0.42, plates: 0.7 },
 	// (tokyo-plan.js's.)
@@ -45,6 +49,10 @@ export const KERBS = {
 	boston: { beside: 'us', plan: planAmerica, cafes: 0.16, cloths: [ 0, 1, 2 ], racks: 0.16, bikes: 0.1, dock: 1 },
 	seattle: { beside: 'us', plan: planAmerica, cafes: 0.2, cloths: [ 0, 0, 2 ], racks: 0.12 },
 	neworleans: { beside: 'us', plan: planAmerica, cafes: 0.18, cloths: [ 0, 2, 3 ], racks: 0.12, bikes: 0.05, dock: 1 },
+	philadelphia: { beside: 'us', plan: planAmerica, cafes: 0.14, cloths: [ 0, 1, 2 ], racks: 0.2, bikes: 0.08, dock: 1 },
+	montreal: { beside: 'us', plan: planAmerica, cafes: 0.24, cloths: [ 0, 1, 2, 3 ], racks: 0.3, bikes: 0.14, dock: 0 },
+	sandiego: { beside: 'us', plan: planMiami, cafes: 0.24, racks: 0.3, scooters: 0.24, valets: 0.08 },
+	honolulu: { beside: 'us', plan: planMiami, cafes: 0.16, racks: 0.3, scooters: 0.1, valets: 0.08 },
 	// (usa-plan.js's, which says what each line means.)
 	chicago: { beside: 'us', plan: planUsa, things: [
 		{ kinds: [ 'flowerbed0', 'flowerbed1', 'flowerbed2' ], share: 0.8, out: 1.35, r: 1.4, run: 4, step: 5.2, each: 34, wide: 9, room: 3, near: [ [ 41.8690, - 87.6262, 41.9010, - 87.6215 ], [ 41.8755, - 87.6295, 41.8900, - 87.6262 ] ] },
@@ -86,6 +94,10 @@ export const KERBS = {
 	beijing: { beside: 'china', plan: planEast, rail: 0.5, corners: [ [ 'jianbing', 1, 0.12, 1.1, 'lanes' ], [ 'sharebikes', 2, 0.32, 1.2 ], [ 'mendun', 1, 0.1, 1.1, 'lanes' ], [ 'denglong', 1, 0.08, 0.6, 'lanes' ] ], kerbs: [ [ 'sharebikes', 2, 0.14, 1.15 ], [ 'escooters', 2, 0.08, 1.15 ], [ 'mendun', 1, 0.03, 1.1, 'lanes' ] ] },
 	bangkok: { beside: 'bangkok', plan: planEast, poles: 0.85, pole: 'saofai', narrow: 13, corners: [ [ 'noodlecart', 1, 0.34, 1.7 ], [ 'fruitcart', 1, 0.2, 1 ], [ 'spirithouse', 1, 0.12, 0.7 ] ], kerbs: [ [ 'bikerow', 2, 0.16, 1.35 ], [ 'noodlecart', 1, 0.07, 1.7, 'shops' ], [ 'fruitcart', 1, 0.05, 1, 'shops' ], [ 'spirithouse', 1, 0.015, 0.7 ] ] },
 	cairo: { beside: 'cairo', plan: planEast, corners: [ [ 'coffeechairs', 1, 0.24, 1.1 ], [ 'breadracks', 1, 0.14, 0.95 ], [ 'canejuice', 1, 0.1, 1 ], [ 'waterjars', 1, 0.08, 0.75 ] ], kerbs: [ [ 'coffeechairs', 1, 0.08, 1.1, 'shops' ], [ 'thela', 3, 0.07, 1.25, 'shops' ], [ 'breadracks', 1, 0.035, 0.95, 'shops' ], [ 'bikerow', 2, 0.07, 1.35 ], [ 'kerbstripes', 1, 0.08, 1.3 ], [ 'waterjars', 1, 0.015, 0.75 ] ] },
+	// (southeast-kit.js's, by the same plan.)
+	kualalumpur: { beside: 'southeast', plan: planEast, corners: [ [ 'mamak', 1, 0.16, 1.5 ], [ 'plastik', 2, 0.2, 1.05 ], [ 'duriancart', 1, 0.09, 1 ], [ 'bungarampai', 1, 0.05, 1.1 ] ], kerbs: [ [ 'plastik', 2, 0.075, 1.05, 'shops' ], [ 'mamak', 1, 0.03, 1.5, 'shops' ], [ 'bungarampai', 1, 0.02, 1.1, 'shops' ], [ 'bikerow', 2, 0.11, 1.35 ], [ 'duriancart', 1, 0.012, 1, 'shops' ] ] },
+	jakarta: { beside: 'southeast', plan: planEast, poles: 0.8, pole: 'saofai', narrow: 11, corners: [ [ 'kakilima', 2, 0.4, 1.3 ], [ 'onthel', 2, 0.04, 1.2 ], [ 'potbunga', 1, 0.12, 0.8 ] ], kerbs: [ [ 'kakilima', 2, 0.07, 1.3, 'shops' ], [ 'bikerow', 2, 0.17, 1.35 ], [ 'potbunga', 1, 0.09, 0.8, 'wide' ], [ 'plastik', 2, 0.03, 1.05, 'shops' ], [ 'onthel', 2, 0.012, 1.2, 'wide' ] ] },
+	manila: { beside: 'southeast', plan: planEast, poles: 0.92, pole: 'saofai', narrow: 14, corners: [ [ 'ihawan', 1, 0.2, 1.35 ], [ 'sorbetes', 1, 0.12, 1.1 ], [ 'bukocart', 1, 0.14, 1.3 ] ], kerbs: [ [ 'bikerow', 2, 0.1, 1.35 ], [ 'ihawan', 1, 0.035, 1.35, 'shops' ], [ 'sorbetes', 1, 0.022, 1.1 ], [ 'bukocart', 1, 0.03, 1.3, 'shops' ], [ 'plastik', 2, 0.03, 1.05, 'shops' ] ] },
 };
 
 /** Whether this part of the world has only these (and so not the plain ones other cities have: streetlife.js, street-things.js, models.js). */
@@ -219,10 +231,11 @@ const within = ( ring, x, y ) => {
  * @param rings the buildings that stand on the ground: [ [ [ e, n ] ... ] ... ], corners in either order
  * @param built( e, n, but, margin ) whether a spot's in a building; road( e, n, margin ) on a street or an alley (footpaths don't count: the city's sidewalks are mapped as those); skip( e, n ) kept clear (a ramp down)
  * @param stood what the city has there already: [ [ e, n, r ] ... ] (lamps, signals, hydrants, trees); shop( e, n ) whether a spot's right before a shop
+ * @param trees where its street trees came to stand: [ [ e, n ] ... ]
  * @param lit the traffic lights: [ { e, n, approach } ]
  * @returns { things: [ { kind, e, n, heading, wide?, deep?, tint?, tilt?, up?, name? } ], wells: [ { e, n, heading } ], signs, chimneys }
  */
-export function* planKerb( city, { net, field, sizes, rings, built, road, skip = null, stood = [], small = false, shop = null } ) {
+export function* planKerb( city, { net, field, sizes, rings, built, road, skip = null, stood = [], trees = [], small = false, shop = null } ) {
 
 	const rules = KERBS[ city.region ];
 	const things = [], wells = [], lists = city.street ?? {};
@@ -250,6 +263,25 @@ export function* planKerb( city, { net, field, sizes, rings, built, road, skip =
 
 	};
 
+	// --- the holiday markets, in the weeks there are any ---------------------------------------
+	if ( rules.markets && city.origin ) {
+
+		planMarkets( { origin: city.origin, half }, { put, clear, taken, built } );
+		yield;
+
+	}
+
+	// (Round the court in the round arena, and in the museum on Fifth Avenue: indoors, so nothing of the street's is asked.)
+	for ( const { kind, e, n, heading, r, up, base } of [ ...courtThings( city ), ...exhibits( city ) ] ) if ( Math.abs( e ) < half && Math.abs( n ) < half ) put( kind, e, n, heading, r, { up, on: 'road', ...base && { base } } );
+
+	// (And Dyker Heights' front yards at Christmas.)
+	if ( rules.yule && city.origin ) {
+
+		for ( const house of litHouses( city ) ) for ( const { kind, e, n, heading, r } of yardThings( house ) ) if ( clear( e, n, r ) && taken.free( e, n, r - 0.25 ) ) put( kind, e, n, heading, r );
+		yield;
+
+	}
+
 	// --- sidewalk sheds ------------------------------------------------------------------------
 	const cells = new Map();
 	if ( rules.sheds && lists.sheds?.length ) {
@@ -262,6 +294,8 @@ export function* planKerb( city, { net, field, sizes, rings, built, road, skip =
 
 		}
 
+		// (None over a landmark's own front, whatever's up there this year.)
+		const sight = ring => ( city.landmarks ?? [] ).some( ( { at } ) => at && [ [ 0, 0 ], [ 4, 0 ], [ - 4, 0 ], [ 0, 4 ], [ 0, - 4 ] ].some( ( [ x, y ] ) => within( ring, at[ 0 ] + x, at[ 1 ] + y ) ) );
 		const done = new Set();
 		let turn = 0;
 		for ( let i = 0; i + 1 < lists.sheds.length; i += 2 ) {
@@ -277,7 +311,7 @@ export function* planKerb( city, { net, field, sizes, rings, built, road, skip =
 
 			}
 
-			if ( ! best || done.has( best ) ) continue;
+			if ( ! best || done.has( best ) || sight( best ) ) continue;
 			done.add( best );
 			shed( best, i );
 
@@ -580,6 +614,22 @@ export function* planKerb( city, { net, field, sizes, rings, built, road, skip =
 			if ( clear( e, n ) && taken.free( e, n, 0.25 ) ) put( 'bollard', e, n, 0, 0.25 );
 
 		}
+
+	}
+
+	// The earth each street tree grows out of (tree-kit.js), along its kerb: shorter where something's in the way of it. A house that
+	// plants its own has its neighbours doing it too, so they go by the block; most fences are round what's planted.
+	if ( rules.beds ) for ( const [ i, [ e, n ] ] of trees.entries() ) {
+
+		if ( i % 60 === 59 ) yield;
+		const q = kerbAt( e, n );
+		if ( ! q || q.gap < 0.35 || q.gap > 1.7 || ! clear( e, n ) ) continue;
+		const [ x, y ] = q.to, room = far => [ - 1, 1 ].every( s => { const a = e - y * far * s, b = n + x * far * s; return ! road( a, b, 0.15 ) && ! built( a, b, null, 0 ) && ! skip?.( a, b ) && taken.free( a, b, 0.22 ); } );
+		const wide = room( 1.1 ) ? 1 : room( 0.75 ) ? 0.62 : 0;
+		if ( ! wide || built( e - x, n - y, null, 0 ) ) continue;
+		const seed = Math.round( e * 4 ) * 7919 + Math.round( n * 4 ), kept = rules.beds * ( 0.35 + 1.3 * hash( Math.floor( e / 70 ) * 613 + Math.floor( n / 70 ), 71 ) ), planted = hash( seed, 72 ) < kept, heading = Math.atan2( x, y );
+		put( planted ? `treebloom${ Math.floor( hash( seed, 73 ) * 3 ) }` : hash( seed, 74 ) < 0.45 ? 'treeblocks' : 'treebed', e, n, heading, 0, { wide, tilt: true, fixed: true, tint: 0.88 + hash( seed, 75 ) * 0.2 } );
+		if ( ! small && hash( seed, 76 ) < ( planted ? 0.8 : 0.14 ) ) put( `treefence${ Math.floor( hash( Math.floor( e / 70 ) * 211 + Math.floor( n / 70 ), 77 ) * 3 ) }`, e, n, heading, 0, { wide, tilt: true, hit: [ e, n, 0.5, 1.1 * wide ] } );
 
 	}
 

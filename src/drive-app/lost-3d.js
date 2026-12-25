@@ -5,7 +5,7 @@
 const STORAGE = 'world-drive.lost-3d';
 // Lost this soon (ms) after the page was back in sight, it went while it was away (Safari says so
 // only once it's back).
-const JUST_BACK = 3000;
+export const JUST_BACK = 3000;
 // Not started again by itself more than once in this long (ms): lost straight away again, it's for
 // the notice to say what helps.
 const AGAIN = 120000;

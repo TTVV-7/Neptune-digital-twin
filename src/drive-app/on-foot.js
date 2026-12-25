@@ -79,6 +79,8 @@ const WALL_RUN = { time: 1.5, gravity: 0.25, speed: 5, off: 5.5, up: 5 };
 const SLIDE = { time: 0.9, speed: 6.5, keep: 0.45, height: 0.9 };
 // The camera: behind (m), over the head, and right of it (over the shoulder); its zoom's range.
 const CAM = { back: 2.8, up: 0.45, right: 0.4, zoom: [ 0.5, 3 ], clear: 0.3 };
+// How far (m) the jetpack is drawn in toward the figure's back from where buildPack puts it.
+const PACK_IN = 0.045;
 const EYE = 1.62;
 const HEAD = 1.55;
 // How near (m, past the ride's own size) GET IN shows; with `follow` a bit further off, and not from
@@ -90,6 +92,9 @@ const GET_IN_FOLLOW = { reach: 3.5, height: 4 };
 // after the walker, eases over a kerb and settles into a crouch; how far up and down it looks (°);
 // within `hide` m of the head, the figure isn't drawn. The figure itself eases over a kerb faster.
 const FOLLOW_CAM = { back: 3.3, up: 0.3, right: 0.45, clear: 0.35, pull: 40, out: 2.5, after: 14, kerb: 9, crouch: 9, pitch: [ - 65, 50 ], start: - 9, hide: 0.7, figureKerb: 20 };
+// And on a touch screen: how far over the head (lower, so the figure's higher up the picture) and
+// right of it the camera is, held upright or on its side.
+const PHONE_CAM = { upright: { up: - 0.3, right: 0.08 }, side: { up: - 0.02, right: 0.45 } };
 // How far (°) a pixel turns it: dragged by a mouse, swiped by a finger (look.js's, as when driving),
 // and moved with the mouse locked to the view. A press that moves less than `click` px is a click.
 const TURN_VIEW = { mouse: 0.3, touch: 0.45, locked: 0.11, click: 5 };
@@ -123,7 +128,7 @@ const _push = new Vector3();
 // the ride; onPause(): Esc or the pause button; onMove( kind ): a move made ('jet', 'vault', 'ledge',
 // 'wall', 'slide'); toast( text ); follow: walked as a third-person game (above), and with it calm():
 // whether to cut the camera to the walker rather than glide it there (reduced motion).
-export function createOnFoot( { scene, camera, canvas, root, getColliders, gravity = () => 1, fuel = () => JET.free, onGetIn, onPause, onMove = () => {}, toast = () => {}, follow = false, calm = () => false } ) {
+export function createOnFoot( { scene, camera, canvas, root, getColliders, gravity = () => 1, fuel = () => JET.free, onGetIn, onPause, onMove = () => {}, toast = () => {}, follow = false, calm = () => false, solids = null } ) {
 
 	const raycaster = new Raycaster();
 	const keys = new Set();
@@ -211,6 +216,11 @@ export function createOnFoot( { scene, camera, canvas, root, getColliders, gravi
 		body.scale.setScalar( size );
 		if ( figure ) body.remove( figure.group );
 		figure = null;
+		// (Off the old figure's back, till the new one's here.)
+		body.add( pack.group );
+		pack.group.position.set( 0, 0, 0 );
+		pack.group.rotation.set( 0, 0, 0 );
+		pack.group.scale.setScalar( 1 );
 		if ( ! fallback ) {
 
 			fallback = new Mesh( new CapsuleGeometry( 0.28, 1.1, 4, 12 ), new MeshStandardMaterial( { color: 0xdddddd } ) );
@@ -229,6 +239,7 @@ export function createOnFoot( { scene, camera, canvas, root, getColliders, gravi
 				figure = buildCharacter( art, wear );
 				body.remove( fallback );
 				body.add( figure.group );
+					wearPack();
 
 			} catch ( err ) {
 
@@ -237,6 +248,18 @@ export function createOnFoot( { scene, camera, canvas, root, getColliders, gravi
 			}
 
 		} );
+
+	}
+
+	// The jetpack strapped to the figure's back, so it leans and turns with the chest rather than
+	// hanging in the air behind it.
+	function wearPack() {
+
+		if ( ! figure.chest ) return;
+		figure.pose( {}, 0 );
+		pack.group.position.z = - PACK_IN;
+		holder.updateWorldMatrix( true, true );
+		figure.chest.attach( pack.group );
 
 	}
 
@@ -1013,6 +1036,7 @@ export function createOnFoot( { scene, camera, canvas, root, getColliders, gravi
 
 				step( _move.set( vel.x, 0, vel.z ).multiplyScalar( dt ), false, move?.kind === 'slide' );
 				keepOffWalls();
+				keepOffThings();
 				fall( dt, g );
 				keepOnGround();
 				// In the air, going at a wall with its top in reach: grabbed. Beside one, running: on it.
@@ -1051,6 +1075,9 @@ export function createOnFoot( { scene, camera, canvas, root, getColliders, gravi
 		near = !! entry && Math.hypot( entry.pivot.getWorldPosition( _a ).x - pos.x, _a.z - pos.z ) < carSize + ( follow ? GET_IN_FOLLOW.reach : GET_IN )
 			&& ! ( follow && Math.abs( _a.y - pos.y ) > GET_IN_FOLLOW.height );
 		getIn.hidden = ! near;
+		// (A touch screen's SLIDE and FLIP show when they'd do something.)
+		ui.classList.toggle( 'can-slide', grounded && Math.hypot( vel.x, vel.z ) >= 2.5 );
+		ui.classList.toggle( 'can-flip', ! grounded );
 		fuelBar.style.width = `${ 100 * fuelLeft / tank }%`;
 		ui.querySelector( '.walk-fuel' ).classList.toggle( 'low', fuelLeft < tank * 0.25 );
 		ui.querySelector( '.walk-fuel' ).classList.toggle( 'full', fuelLeft >= tank - 1e-3 );
@@ -1217,6 +1244,26 @@ export function createOnFoot( { scene, camera, canvas, root, getColliders, gravi
 
 	}
 
+	// Out of the parked cars, the traffic, the trees and the posts (`solids`), which aren't among the
+	// walls: city/foot-solids.js moves `pos` out and hears of each way it did.
+	function keepOffThings() {
+
+		solids?.( pos, RADIUS, ( x, z ) => {
+
+			_push.set( x, 0, z );
+			if ( follow ) touch( _push, 0.15 );
+			const vin = vel.x * x + vel.z * z;
+			if ( vin < 0 ) {
+
+				vel.x -= x * vin;
+				vel.z -= z * vin;
+
+			}
+
+		} );
+
+	}
+
 	// Under the world (see RESCUE): back up on the ground over it, if there's any; on the ground, it
 	// checks the ground's still there (it may have sharpened to lower down, or dropped out).
 	function keepOnGround() {
@@ -1319,11 +1366,15 @@ export function createOnFoot( { scene, camera, canvas, root, getColliders, gravi
 
 			head.x -= view.lag.x;
 			head.z -= view.lag.z;
-			head.y += FOLLOW_CAM.up * size;
+			// (On a phone the thumbs' stick and buttons fill the bottom: it stands higher in the picture,
+			// and upright, in the middle.)
+			const phone = document.body.classList.contains( 'touch' );
+			const over = ! phone ? FOLLOW_CAM : camera.aspect < 0.8 ? PHONE_CAM.upright : PHONE_CAM.side;
+			head.y += over.up * size;
 			// Out over the shoulder, as far as there's room for; then back from there, in quickly in front
 			// of anything in the way, and slowly out again once it's gone.
-			const beside = cast( head, _side, FOLLOW_CAM.right + FOLLOW_CAM.clear );
-			reach( 'right', beside ? Math.max( 0, beside.distance - FOLLOW_CAM.clear ) : FOLLOW_CAM.right, dt );
+			const beside = cast( head, _side, over.right + FOLLOW_CAM.clear );
+			reach( 'right', beside ? Math.min( over.right, Math.max( 0, beside.distance - FOLLOW_CAM.clear ) ) : over.right, dt );
 			head.addScaledVector( _side, view.right );
 			const back = FOLLOW_CAM.back * zoom * ( 1 + fly * 0.6 );
 			_look.copy( _dir ).negate();

@@ -1,4 +1,4 @@
-import { fetchAgain } from '../fetch-again.js';
+import { NEWEST, fetchAgain } from '../fetch-again.js';
 import { openStart } from './under-roof.js';
 
 // The places people pick most on the Earth, built ahead of time: the same city record place.js makes
@@ -135,7 +135,7 @@ export async function loadReady( { lat, lon, name }, { fetcher = fetchAgain, now
 	const began = Date.now();
 	try {
 
-		const res = await fetcher( `/${ readyFile( found.spot.id ) }` );
+		const res = await fetcher( `/${ readyFile( found.spot.id ) }`, NEWEST );
 		if ( ! res.ok || /html/.test( res.headers.get( 'Content-Type' ) ?? '' ) ) return null;
 		const { made, counts, city } = unpackPlace( await new Response( res.body.pipeThrough( new DecompressionStream( 'gzip' ) ) ).arrayBuffer() );
 		if ( now - made > FRESH_DAYS * 86400000 ) return null;

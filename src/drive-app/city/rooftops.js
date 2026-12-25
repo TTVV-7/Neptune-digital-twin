@@ -135,7 +135,8 @@ export function buildRooftops( footprints ) {
 	for ( const f of footprints ) {
 
 		for ( const [ e, n, y, heading, long ] of f.pots ?? [] ) { const many = Math.max( 2, Math.min( 5, Math.round( long / POT ) ) ); copies[ `pots${ many }` ].add( e, y, n, heading, 0, 1, 1, long / ( many * POT ), 0xffffff ); }
-		if ( f.roofY == null || f.area < 70 || f.p.length < 4 ) continue;
+		// ( Nothing up on a grain elevator, or on another wall with no window in it. )
+		if ( f.roofY == null || f.area < 70 || f.p.length < 4 || f.style === 'plain' ) continue;
 		const frame = footprintBox( f.p );
 		if ( ! frame || frame.halfWidth < 3.2 ) continue;
 		const { middle, dir, across, halfLength, halfWidth } = frame;

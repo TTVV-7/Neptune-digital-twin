@@ -109,6 +109,7 @@ function growthMap( city, { look = null, lots = [], paving = [], town = null } )
 	g.lineWidth = 0.8 / per;
 	for ( const [ points ] of city.buildings ?? [] ) ring( points );
 	for ( const points of lots ?? [] ) ring( points );
+	for ( const [ made, points ] of city.lots ?? [] ) if ( made !== 2 ) ring( points );
 	for ( const [ e, n, heading, wide, long ] of paving ?? [] ) {
 
 		g.save();

@@ -3,6 +3,7 @@ import './you.css';
 import { ACHIEVEMENTS } from '../achievement-rules.js';
 import { getBoard, getConfig, postVisit, robotCheck } from '../api.js';
 import { boardPlace, boardTricks } from '../city-board.js';
+import { deedWords } from '../city-deeds.js';
 import { balance, onCoinsChange, refreshCoins } from '../coins.js';
 import { coinText } from '../coins-rules.js';
 import { goldName } from '../gold-name.js';
@@ -12,6 +13,7 @@ import { CITY_VISIT, earthUrl, readStored, writeStored } from '../orrery-first.j
 import { storage } from '../places.js';
 import { onProChange } from '../pro.js';
 import { createProgress, onLevelChange } from '../progress.js';
+import { createDeeds } from './deeds.js';
 import { createLoadingBests } from './loading-bests.js';
 import { createGoals, KINDS, progressText } from './goals.js';
 import { createTopBoard } from './top-board.js';
@@ -19,9 +21,9 @@ import { createTargets, nearest, wantedBy } from './targets.js';
 
 // Who you are in World Drive, while in City Drive: the same level, XP, coins, nickname and account as
 // the main game's (its own files, kept under the same names, so what's earned here counts there and
-// the other way about), City Drive's leaderboard, the way back to the globe at the spot you're at, and
-// a goal to go for while you drive (goals.js). The scores posted from here go on City Drive's own
-// boards (city-board.js). None of it may get in the way of driving: with no Worker, or a visit the
+// the other way about), the leaderboard, the way back to the globe at the spot you're at, and
+// a goal to go for while you drive (goals.js). The scores posted from here go on the board for
+// all worlds and City Drive's own (city-board.js), and the goals done and landmarks reached on theirs (deeds.js). None of it may get in the way of driving: with no Worker, or a visit the
 // robot check wouldn't have, what's earned is kept in this browser and shown all the same.
 
 const GOALS_KEY = 'world-drive.city-goals', GOALS_ON_KEY = 'world-drive.city-goals-on';
@@ -54,6 +56,7 @@ export function createYou( { scene, camera, driver, hud, chase, game, ride, city
 	let visit = null;
 	let board = null, ranks = null, loading = null, progress = null, accounts = null, config = null;
 	let gainedTimer = 0;
+	const deeds = createDeeds( { player: () => board?.player ?? null, visit: () => visit, place: () => boardPlace( city()?.spec.name ), onPosted: deedsPosted } );
 
 	// --- the level, coins and name -----------------------------------------------------------------
 
@@ -85,6 +88,25 @@ export function createYou( { scene, camera, driver, hud, chase, game, ride, city
 		gained.hidden = false;
 		clearTimeout( gainedTimer );
 		gainedTimer = setTimeout( () => { gained.hidden = true; }, ms );
+
+	}
+
+	// Tasks or landmarks gone up: where that puts you this week, when it's higher than it was.
+	const stood = { tasks: Infinity, landmarks: Infinity };
+	function deedsPosted( answer ) {
+
+		const said = [];
+		for ( const kind of Object.keys( stood ) ) {
+
+			const { n, rank } = answer[ kind ].week;
+			if ( rank === null ) continue;
+			if ( rank < stood[ kind ] ) said.push( `#${ rank } this week: ${ n } ${ deedWords( kind, n ) }` );
+			stood[ kind ] = rank;
+
+		}
+
+		if ( said.length ) say( said[ 0 ], 5000 );
+		board.counted();
 
 	}
 
@@ -236,7 +258,7 @@ export function createYou( { scene, camera, driver, hud, chase, game, ride, city
 		config = await getConfig();
 		const worker = !! config;
 		board = setUpLeaderboard( {
-			dialog: $( 'leaderboard' ), card: $( 'best-card' ), vehicles: vehicles(), worker, world: 'city',
+			dialog: $( 'leaderboard' ), card: $( 'best-card' ), vehicles: vehicles(), worker,
 			getPlace: () => city() ? boardPlace( city().spec.name ) : null,
 			onPlayer: async () => {
 
@@ -246,7 +268,7 @@ export function createYou( { scene, camera, driver, hud, chase, game, ride, city
 				progress.report();
 
 			},
-			onName: () => { render(); loading?.changed(); ranks?.refresh(); },
+			onName: () => { render(); loading?.changed(); deeds.changed(); ranks?.refresh(); },
 			onPosted: () => ranks?.refresh(),
 			onOpen: () => stats.add( 'city', 'board' ),
 		} );
@@ -254,7 +276,7 @@ export function createYou( { scene, camera, driver, hud, chase, game, ride, city
 		if ( worker ) {
 
 			loading = createLoadingBests( { board, visit: () => visit } );
-			ranks = createTopBoard( { button: $( 'ranks' ), getBoard, playerId: () => board.player?.id ?? null, nameTag: goldName, onOpen: period => openBoard( { period, world: 'city' } ) } );
+			ranks = createTopBoard( { button: $( 'ranks' ), getBoard, playerId: () => board.player?.id ?? null, nameTag: goldName, onOpen: period => openBoard( { period, world: '', kind: 'runs' } ) } );
 
 		}
 
@@ -283,6 +305,7 @@ export function createYou( { scene, camera, driver, hud, chase, game, ride, city
 		visit = await askVisit();
 		board.setVisit( visit );
 		loading.changed();
+		deeds.changed();
 		if ( visit ) stats.setVisit( visit );
 		progress.refresh();
 		if ( storage( () => localStorage.getItem( SIGNED_IN ) ) ) ( window.requestIdleCallback ?? ( fn => setTimeout( fn, 3000 ) ) )( loadAccounts, { timeout: 20000 } );
@@ -408,6 +431,7 @@ export function createYou( { scene, camera, driver, hud, chase, game, ride, city
 		const { done } = result;
 		hud.flash?.( 'Goal done!' );
 		stats.add( 'city', 'goal' );
+		deeds.task();
 		storage( () => localStorage.setItem( GOALS_KEY, JSON.stringify( goals.save() ) ) );
 		driver.payTricks( [ { name: 'Goal done', points: done.pay } ] );
 
@@ -482,7 +506,7 @@ export function createYou( { scene, camera, driver, hud, chase, game, ride, city
 	};
 
 	return {
-		start, openSheet, openBoard, toGlobe, goals,
+		start, openSheet, openBoard, toGlobe, goals, deeds,
 		// Something hit, by its name (main.js's scoreHit); a stunt spot jumped.
 		hit: name => events.push( { kind: 'hit', name } ),
 		// (Told at once: it's done with the Workshop's sheet open, when nothing's driven and events are let go.)

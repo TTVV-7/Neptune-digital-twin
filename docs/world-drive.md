@@ -20,9 +20,9 @@ address, and the construction app is unchanged by it.
 
 1. **Pick a world.** A plain load opens on the Earth's globe (since 2026-11-22; from 2026-11-20 it
    opened on the Solar System, [the orrery](#picking-a-world-the-orrery), which `ORRERY_FIRST` in
-   `orrery-first.js` would bring back). From 2026-12-17 a start test (`START_TEST`) opens half of
-   browsers' plain loads on the orrery instead, each browser keeping its half, and counts what each
-   half does (`start_test_*` play stats, the admin page's Start test card). The globe spends nothing: one of the day's free Earth drives
+   `orrery-first.js` would bring back). From 2026-12-17 to 2026-12-24 a start test (`START_TEST`,
+   now off) opened half of browsers' plain loads on the orrery instead and counted what each half did
+   (`start_test_*` play stats, the admin page's Start test card, shown for periods that have any). The globe spends nothing: one of the day's free Earth drives
    is used only at the first **Drive here** on the Earth. **Worlds** on the panel opens the orrery,
    to pick the Moon, Mars, Vesta, Ceres, Mercury or Venus; `?worlds=1` opens a page on it.
    **The globe**: the Earth's opens on the whole Earth, slowly turning, facing your part of the world (going by
@@ -43,7 +43,7 @@ address, and the construction app is unchanged by it.
    `/?at=48.86,2.2945&name=Eiffel%20Tower` for anywhere), and so does a tap on one of the places
    listed at the foot of the panel (each a link to its page, which a middle-click or "open in new
    tab" still opens: a plain tap stays in the game, as leaving it would end the visit).
-3. **Your ride**: the pickup to start with, or the go-kart or the muscle car; six more [cars](#world-drives-cars) as
+3. **Your ride**: the pickup to start with, or the go-kart, the muscle car or the electric dirt bike; six more [cars](#world-drives-cars) as
    your [level](#levels) climbs (a golf cart at level 5, a tuk-tuk at 8, an ice-cream van at 15, a
    lawn tractor at 22, a retro wedge at 30 and a formula racer at 40); or with the
    [Supporter Pass](#supporter-pass-content) those six at once, seven cars of its own (a neon racer, a
@@ -3331,8 +3331,12 @@ chip, dry ground staying dry, and the Gulf of Bothnia frozen, in the page).
 
 Since 2026-12-11, on the Earth, everyone sees the real night sky's moving lights: the satellites going
 over and the aurora where NOAA forecasts it. Only with "Real time of day" on (a day that never ends has
-no night sky), and the pause menu's "Live night sky (satellites and aurora)" switch (kept in
-localStorage as `world-drive.sky`) turns both off.
+no night sky), and the pause menu's "Live night sky (aurora and meteors)" switch (kept in
+localStorage as `world-drive.sky`) turns the aurora off.
+
+The satellites have their own switch (2026-12-25): "Satellites" in the globe's top corner, on desktop
+and phone, and the same in the pause menu (kept as `world-drive.satellites`; never set, it starts as
+`world-drive.sky` was left). Off, none are drawn, named or counted, and none are asked for.
 
 - **Satellites** (`src/drive-app/satellites.js`, rules in `sky-rules.js`): the ~160 satellites bright
   enough to see with the eye (CelesTrak's "visual" group: old rocket bodies, Hubble, Ajisai...) and the
@@ -3409,7 +3413,7 @@ aurora oval over northern Canada, overhead and to the north). The page's seam
 
 Since 2026-12-14, on the Earth, everyone sees meteors in the night sky: the real showers' on their
 real nights, and the sporadic ones every night. Same switches as the satellites and the aurora: "Real
-time of day" on, and the pause menu's "Live night sky (satellites, aurora and meteors)".
+time of day" on, and the pause menu's "Live night sky (aurora and meteors)".
 
 - **The showers** (`src/drive-app/meteor-rules.js`): the IMO's major ones (Quadrantids, Lyrids, Eta
   Aquariids, Southern Delta Aquariids, Perseids, Orionids, Leonids, Geminids, Ursids), each with its
@@ -5978,8 +5982,8 @@ each (in their paint) and the badge until the pass is on.
 
 ### World Drive's cars
 
-Fourteen cars and six two-wheelers from Sketchfab, each made ready to drive by `scripts/add-drive-car.mjs` (below) and
-tuned in `src/drive-app/cars.js`. The muscle car is free; eight come with [levels](#the-unlock-track)
+Fourteen cars and seven two-wheelers from Sketchfab, each made ready to drive by `scripts/add-drive-car.mjs` (below) and
+tuned in `src/drive-app/cars.js`. The muscle car and the electric dirt bike are free; eight come with [levels](#the-unlock-track)
 (from the golf cart at 5 to the formula racer at 40, the scooter at 11 and the dirt bike at 18) or the pass, whichever is first; the rest only
 with the pass, locked like the rides above. In the picker they come after the free rides: the
 levels' cars in the order the levels bring them, then the pass's, each with its own picture. With
@@ -6082,6 +6086,7 @@ The muscle car, say, was `--id muscle-car --length 4.7 --front=+z --paint Materi
 | Delivery moped | `--id delivery-moped --length 1.8 --bike --credit "Made by sreeranj"` (its description asks for that mention) |
 | Scooter | `--id e-scooter --length 1.85 --bike --front=+z` |
 | Trail scooter | `--id trail-scooter --length 1.34 --bike --max-texture 512 --file trail-scooter-decimated.glb` (the Sketchfab file is 100,000 triangles of CAD pieces meshopt's simplifier can't thin: each mesh over 1,500 faces was cut to 0.3 by a Decimate modifier in Blender first and exported as a plain GLB) |
+| Electric dirt bike | `--id electric-dirt-bike --length 1.5 --bike --front=+x --max-texture 512 --simplify 0.55 --simplify-error 0.004 --file ebike.glb`, the file made from the Sketchfab one (a 470,000-triangle CAD model of a petrol bike) by `scripts/blender/electric-dirt-bike.py SOURCE.glb ebike.glb`: engine and exhaust out, battery, motor and cradle in, repainted, thinned. The importer writes CREDITS.md afresh: put back the lines it changed by hand (this one's, the trail scooter's, the cyber muscle's) |
 
 Look at a new car in the Garage and from its driver's seat (C) to check which way it faces: by its
 seat, steering wheel, lamps and exhaust. The dune buggy was first imported back to front, so it
@@ -6182,6 +6187,7 @@ Their pictures are framed on the middle of their box (`drive-car-thumbs.mjs`), s
 | Delivery moped | "Delivery Scooter" by manojkmpr ("made by sreeranj") | 1.8 m, 3,900 | 97 km/h | Small and slow, darting, a red box on its back |
 | Scooter | "Piggo Electric - Motorbike" by RayznGames | 1.85 m, 29,600 | 105 km/h | Electric (whine, no gears), nimble |
 | Trail scooter | "Kukirin G4" by Res1n (a real maker's scooter: no badge or name can be read on it, and the game calls it by a plain name, as `catalog.js` allows) | 1.34 m, 31,000 | 82 km/h | A stand-up off-road e-scooter (asked for by a player as a Kukirin, Dec 21), its rider standing on the deck: away hard and silently, darting about, hopping off bumps |
+| Electric dirt bike (free) | "KTM SX-F" by JJDYT (a real maker's bike: no badge or name on it, and the game calls it by a plain name), reworked in Blender | 1.5 m, 61,000 | 95 km/h | A child's electric motocross bike (asked for by a player as a KTM SX-E 5, Dec 24, "a smaller version of the dirt bike"), its rider drawn at 0.8 the size (`rider.size`): silent, all its pull at once, turning on a coin, thrown high |
 
 **Choosing them** (Sketchfab, 14 December 2026: downloadable, CC0 or CC BY). The best-liked
 motorbikes there are real ones (a Suzuki GSX-R, Harley-Davidson Seventy-Two, Yamaha YZ450F, a Puch
@@ -7922,9 +7928,10 @@ Supporter Pass (or a bonus drive earned or bought with coins, one a day).
   day an address, as before. Everyone starts with their try unused, past players too.
 - **Part of the main game** (src/drive-app/city/you.js, since 2026-12-22): the same level, XP, coins,
   nickname and account as everywhere else show at the top (tap them for the sheet), and rides a level
-  or the pass unlocks can be driven. City Drive has its own leaderboard (`world=city`, city-board.js):
-  a run there is posted as "Vancouver (City Drive)", counts on that board and its place's, and never
-  on the one for all worlds or the Earth, as smashes score far more there. While driving, this week's top three, your own place and the points to
+  or the pass unlocks can be driven. City Drive's runs are on the leaderboard for
+  all worlds with everyone else's (since 2026-12-24; Tom), and on City Drive's own (`world=city`,
+  city-board.js) and their place's, not the Earth's: one there is posted as "Vancouver (City Drive)".
+  [Tasks and landmarks](#the-leaderboard) have boards of their own. While driving, this week's top three of all worlds, your own place and the points to
   the next driver up are at the right (city/top-board.js; all time's while the week has fewer than
   three), a chip with your place on a phone; a press opens the board. **Globe** goes back to the
   globe at the spot you're at. A goal at a time comes up while driving (city/goals.js: smash, jump,
@@ -8005,9 +8012,11 @@ all-time bests").
   the run is kept in the browser (`world-drive.loading-runs`), a line by the Enter button asks for one,
   or a card does once the city's up (once a day at most), and it goes up then. The boards are drawn in
   the game, and are under **Loading games** in City Drive's Leaderboard.
-- **Going straight in** (`&go=1`) waits for a run of 3 or more that's under way (`cityLoad.finish`):
-  Enter goes in at once, and so does a run ending, or 12 s of nothing. Nothing of the drive runs
-  meanwhile (`cityLoad.holding`).
+- **Going straight in** (`&go=1`) lets anyone who's playing finish their game first (`cityLoad.finish`;
+  Tom, Dec 24): in all seven, from the first tap. The score's up for 1.6 s, then they're in; a tap that
+  starts another game has that one finished too. Enter goes in at once, and so does no one having played,
+  or 20 s with no tap. Nothing of the drive runs meanwhile (`cityLoad.holding`). The Enter button lets
+  taps through to the game for its first second. `npm run test:loading-games-finish` plays them all.
 - **The Worker**: `POST` and `GET /api/loading-best` (`worker/drive/loading-bests.js`, tables
   `loading_bests` and `loading_runs`, migration 0038). A score needs a visit's token, can't be more than
   its time allows, 5 s apart a game, `LOADING_PER_VISITOR_DAILY` (300) a day. To take a cheat's off:
@@ -8090,6 +8099,21 @@ the browser builds from a pick on the globe (`src/drive-app/city/place.js`). A f
 - **By the water and up the avenues** (`scripts/blender/new_york_waterside.py`, `new_york_towns.py`): Castle Clinton, the Seaport's
   square-rigger and lightship at their pier, Prospect Park's Boathouse, the Soldiers' and Sailors' Monument, the High Bridge's water
   tower, Long Island City's two gantries, Grace Church and Brooklyn's Borough Hall.
+- **Midtown and Wall Street up close** (`scripts/blender/new_york_midtown.py`, `new_york_cathedral.py`, `new_york_wall_street.py`): the
+  Public Library with its lions, Grand Central's front over the viaduct, St Patrick's, Trinity Church in its old churchyard, the
+  Stock Exchange, Federal Hall, Washington Square's arch and City Hall, each measured off photos and carved in relief where they
+  were light shapes before. The halls behind the Exchange and the street floor under Grand Central's terrace are still shapes.
+  `broad` on a model's node lights its big plain faces by their middle, so a cornice's shade doesn't spread over the wall. A `yard`
+  clears lawn on a grid of about 10 m: draw its box that much past the paving's edge. Test: `npm run test:city-new-york-sites`.
+- **More of New York's corners** (`new_york_corners.py`, `new_york_neon.py`): the Flatiron Building (`Walls` is a path right round
+  a building's outline, mitred at the corners), the gilt clock across Fifth Avenue from it, Jefferson Market's clock tower, and the
+  neon of the music hall on Sixth Avenue, whose building is still the map's: `bare` over its sidewalk keeps shopfronts from opening
+  under the marquee. Its letters are tubes along a path (`script`, `block`) and say only general things, no company's name.
+- **The holidays** (`scripts/blender/new_york_season.py`): Rockefeller Center's tree with its star, the angels down the gardens
+  (`channel-gardens`, there all year), and the red tree on the music hall's marquee. A landmark's `season` in `icon-places.js` is
+  the weeks it's up, so it comes back each year by itself.
+- **Fountains** (`icon-art.js`), in every city: a model's material named `<two letters>_spray`, `_jet`, `_foam`, `_mist` or `_fall`
+  is drawn as running water you can see through.
 - **The shore** (`place.js`'s `settleShore`), anywhere: where the free height map has false hills out on the water, the land's edge
   beside them is no higher than the land behind it (Ellis Island had a row of dunes round it).
 - **Fairgrounds** (`fair-plan.js`, `coasters.js`, `fair.js`): a theme park on the open map gets its roller coasters along their
@@ -8108,6 +8132,11 @@ the browser builds from a pick on the globe (`src/drive-app/city/place.js`). A f
   character. Melbourne's tram wires are `scripts/toronto/trolley.mjs melbourne`'s, and its terraces Sydney's. Bo-Kaap's painted
   houses, their steps and shaped walls are `fronts-cape-town.js`, on make-walls.py's `cape_row`. Tests: `npm run test:city-south`
   (Melbourne, Cape Town) and `npm run test:city-americas` (São Paulo).
+- **Montreal, Philadelphia, Honolulu and San Diego** (`scripts/montreal`, `philadelphia`, `honolulu`, `san-diego`): neighbourhoods
+  (`hoods.mjs`), regions (`regions-north.js`), trees (`looks-north.js`), lamp posts and laid streets (`character-north.js`), landmarks
+  (`icon-places-north.js`, `scripts/blender/<city>.py` with `north.py`). Montreal's flats with their iron staircases are
+  `fronts-north.js` on `walls_north.py`'s `mtl_plex`; Philadelphia's brick rows are `fronts-america.js`'s `phl_row`. Quebec's
+  made-up shops speak French (`shop-fronts.js`'s `qc`). Test: `npm run test:city-north`.
 - **What a sidewalk is laid with** (`laid-streets.js`): along a line (`laid` in `street-character.js`: brick, stone, boards,
   Copacabana's waves, setts), or a whole city's (`paving`): Rio's black and white stones, Buenos Aires' grooved tiles, another
   colour at every house.
@@ -8280,6 +8309,17 @@ see. There's no sign-up: a nickname is all it takes.
   "Mars, 4.59° S, 137.44° E", else the Earth (a town called "Mars, Pennsylvania" stays on the Earth).
   "Only Furka Pass" puts the world chips away, a place being on one world already. An empty world
   board says "No one's posted on Vesta today yet. Be the first."
+- **Three kinds of board** (since 2026-12-24): **Best runs**, the scores above, and City Drive's
+  **Tasks** (the goals done, `city/goals.js`) and **Landmarks** (the sights reached, `city/sights.js`;
+  each counts once a player, ever, and not one jumped to on the map), today, this week and all time,
+  everywhere or only where you are. They started empty on the day they came. A post
+  says where it puts you this week when that's higher than before. What's done with no nickname, or no
+  connection, is kept in the browser (`world-drive.city-deeds`, `city/deeds.js`) and goes up later.
+  `POST` and `GET /api/deeds` (`worker/drive/deeds.js`, tables `city_deeds` and `city_landmarks`,
+  migration 0039): a visit's token, a post every 10 s, no more than there was time for since the last
+  (`room` in `city-deeds.js`), `DEEDS_PER_VISITOR_DAILY` (1,000) posts a day. To take a cheat's off:
+  `DELETE FROM city_deeds WHERE player_id = 'PLAYER_ID'; DELETE FROM city_landmarks WHERE player_id = 'PLAYER_ID';`.
+  Tested by `npm run test:city-deeds`.
 - **Records from before.** Every record set before the boards by world (2026-12-01) is still on the
   boards, sorted into its world. The database marks them (`legacy`, below) but the board shows no
   tag for it.
@@ -8430,6 +8470,10 @@ Ceres's from theirs, so their first periods show them rising from none, which th
 after, shows no false rise; the page says which have no ▲ or ▼, and why. The facts from the Worker's
 own tables are always compared. On it:
 
+- **New and returning**: each visit by how long since its browser last played (first time, the same
+  day, the next, within a week, longer), from 24 December 2026. The browser keeps only that day
+  (localStorage `world-drive.last-played`); only the bucket is counted (metric `seen`). Players from
+  before it began show as first time once.
 - **What to work on**, at the bottom of the page: advice read from the period's numbers, the most pressing first, each
   marked **Fix**, **Look at** or **Going well**, with what was seen and something to try. Plain rules
   with thresholds (shown once the period has about 20 visits): the funnel's biggest drop, slow loads
@@ -8496,8 +8540,11 @@ share), a day, as `metric:key`:
 | `city_problem` | `place_failed`, `ride_failed`, `graphics_lost`, `page_killed`, `script_failed`, `load_stuck` | City Drive: the place not opening, the ride not loading, the browser taking the 3D graphics away, the browser closing the page (a phone out of memory; heard of as it opens again), a part of the frame failing in the script, and 40 seconds with nothing heard while opening |
 | `city_problem_on`, `city_problem_in`, `city_in` | `phone page_killed`; `page_killed vancouver`; `vancouver` | The same problems by device, and by the part of the world (`regionAt` in `src/drive-app/city/regions.js`: a rebuilt city, or a region of many countries; never nearer, and never with the device), and how many places were opened in each part, to go by (since 2026-12-23) |
 | `city_failed_why`, `city_killed_while` | `offline`, `slow`, `connection`, `server`, `memory`, `stopped`, `page`; `opening`, `driving` | Why a place didn't open (after two goes), and whether a page the browser closed was still opening its place (since 2026-12-23) |
+| `city_asked` | `phone`, `tablet`, `computer` | Places City Drive set off to open, by device, opened or not: what a device's `page_killed` is out of (since 2026-12-24) |
+| `city_lost_while`, `city_failed_part` | `away`, `opening`, `driving`; `traffic` | Whether the 3D graphics were lost with the page out of sight (or just back in it), opening its place, or driving; and which part of the frame failed in the script, by its name in `main.js` (since 2026-12-24) |
 | `city_left` | `loading`, `menu`, `driving`, `walking`, `idle`, `back` | What City Drive was doing as its page went out of sight, as `left` is for the game |
 | `city_left_drove` | as `left_drove` | How long City Drive had been driven by then, `back` left out (since 2026-12-22) |
+| `crash`, `earth_on` | `earth phone page_killed`, `globe computer graphics_lost`...; `phone`, `tablet`, `computer` | The main game's page (not City Drive's) closed by the browser (heard of as it opens again: `src/drive-app/last-page.js`) or its 3D graphics lost, by where it was (the 3D `earth`, another `world`, a `globe`) and device, each once a visit; and the visits that opened the 3D Earth, by device, to go by (since 2026-12-25) |
 | `funnel` | `globe`, `pin`, `dropin`, `driving`, `drove_1m`, `drove_10m`, `drove_30m` | How far a visit gets, each step once a visit as it's reached: the globe shown, a place first pinned (a spot, a search result, a recent place, a link, a tap, an area of people driving), a drop-in first started, the first drive, and the visit's driving (not paused) passing 1, 10 and 30 minutes. A party's Join drops in without a pin, so a step can be more than the one before |
 | `device` | `phone`, `tablet`, `computer` | What the visit's on (once): a fine main pointer (a mouse, a trackpad) is a computer's, whatever its screen; a coarse one (a finger, `pointer: coarse`) is a tablet's when the screen's shorter side is 600 CSS px or more, else a phone's. A laptop with a touch screen is a computer, and so is a tablet with a trackpad |
 | `dropin`, `ride` | a start spot's id, `other`, or a world's id off the Earth (`moon`, `mars`, `vesta`, `ceres`); a ride | Where drop-ins are and in what: this key never says where off a start spot; the drop-in's cell, to about a kilometre, goes to [where people drop in](#where-people-drop-in) |
@@ -12588,7 +12635,8 @@ drive/public/                also robots.txt, site.webmanifest, the icons and og
                              makes) that drop-in places are named by
 worker/drive/                the Worker: index.js (routes), limits.js (caps, the search queue and
                              the leaderboard's turns), turnstile.js, search.js, land.js (/api/land, what grows
-                             where, from space); the leaderboard:
+                             where, from space), ground.js (/api/ground, BC's soils and wells for Build,
+                             docs/ground.md); the leaderboard:
                              players.js, scores.js, boards.js, names.js (rules and the filter),
                              visits.js (visit tokens), settings.js (settings, AdSense's ids
                              checked; index.js answers /ads.txt); the Supporter Pass: accounts.js (sign-in,
@@ -12620,6 +12668,20 @@ parachute) and `src/plane-tricks.js` (its tricks' rules, which node can test wit
 Shared modules take World Drive's place as a parameter, with the terminal as the default:
 `createGoogleTiles( { site } )` and `recentreTiles` in `src/world.js`, and the `site` argument of
 `localToLatLon` / `latLonToEnu` in `src/geo.js`.
+
+## Memory on the real Earth
+
+Google's tiles are the main game's heaviest part, and a page that takes too much memory is closed by
+the browser (phones first). Two things keep it down (`src/drive-app/tile-memory.js`, from main.js's
+`load-model`): a tile lets go of its downloaded file once it's read, and its picture's copy in the
+page is swapped for one 64 px across once the graphics card has the full one. The small copy is
+what `water.js` reads the ground's colours from. A page that comes back after being closed keeps
+fewer tiles (`AFTER_CRASH` in main.js) and opens with the pin where the player was
+(`src/drive-app/last-page.js`); an ordinary reload does neither.
+
+`node scripts/soak-earth.mjs "<lat, lon>" [seconds]` drives a bot there and prints the memory as it
+goes (`PHONE=1`, `FLY=1`, `HOPS=n`). It needs a Maps key in `google_api`, and each run is one Google
+session. Measured in desktop Chromium, not on a phone: flying over Manhattan settled at 836 MB, 1,160 MB before.
 
 ## Known limits
 

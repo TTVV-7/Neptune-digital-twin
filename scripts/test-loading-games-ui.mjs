@@ -121,7 +121,7 @@ test( 'the Leaderboard has the loading games, a board for each', async () => {
 	await desk.click( '#warmup #enter' );
 	await desk.waitForSelector( '#menu:visible' );
 	await desk.click( '#menu .to-board' );
-	await desk.click( '#leaderboard [data-world="games"]' );
+	await desk.click( '#leaderboard [data-kind="games"]' );
 	await desk.click( '#leaderboard [data-game="stack"]' );
 	await desk.waitForSelector( '#leaderboard .rows li.me' );
 	assert.match( await desk.textContent( '#leaderboard .rows li' ), /Stacker.*floors/ );
@@ -130,7 +130,7 @@ test( 'the Leaderboard has the loading games, a board for each', async () => {
 	await shot( desk, '4-leaderboard' );
 	await desk.click( '#leaderboard [data-game="park"]' );
 	await desk.waitForFunction( () => /No one.s on Park it/.test( document.querySelector( '#leaderboard .status' ).textContent ) );
-	await desk.click( '#leaderboard [data-world="city"]' );
+	await desk.click( '#leaderboard [data-kind="runs"]' );
 	assert.equal( await desk.isVisible( '#leaderboard .tabs' ), true );
 	assert.equal( await desk.isVisible( '#leaderboard .games' ), false );
 	await desk.click( '#leaderboard .close' );
@@ -145,6 +145,7 @@ test( 'going straight in waits for a run that\'s under way, and not for anyone w
 	await frame.evaluate( () => { for ( let i = 0; i < 9 && window.game.look().mode !== 'stack'; i ++ ) { const { next } = window.game.look(); window.game.tap( next.x + 5, next.y + 5 ); } } );
 	assert.ok( await build( frame, 4 ) >= 3 );
 	await desk.evaluate( () => { window.done = false; window.cityLoad.finish().then( () => { window.done = true; } ); } );
+	await desk.waitForSelector( '#warmup .enter' );
 	assert.deepEqual( await desk.evaluate( () => [ window.cityLoad.holding, window.cityLoad.active, window.done, !! window.cityLoad.box ] ), [ true, true, false, true ] );
 	// The run over (a floor dropped on nothing): how it went for a moment, then in.
 	await frame.evaluate( () => new Promise( done => { const next = () => { const { stack, over } = window.game.look(); if ( over ) return done(); const under = stack.floors[ stack.floors.length - 1 ]; if ( Math.abs( stack.block.x - under.x ) > under.w ) window.game.tap( 30, 300 ); setTimeout( next, 4 ); }; next(); } ) );

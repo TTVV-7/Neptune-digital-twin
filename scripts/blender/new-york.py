@@ -20,10 +20,47 @@ from new_york_bridges import hell_gate  # noqa: E402
 from new_york_parks import greenwood_gate, haupt_conservatory, sugar_refinery  # noqa: E402
 from new_york_towns import brooklyn_borough_hall, grace_church, high_bridge_tower, long_island_gantries  # noqa: E402
 from new_york_waterside import castle_clinton, prospect_park_boathouse, seaport_ships, soldiers_sailors_monument  # noqa: E402
+from new_york_wall_street import federal_hall, new_york_city_hall, stock_exchange, washington_square_arch  # noqa: E402
+from new_york_cathedral import st_patricks, trinity_church  # noqa: E402
+from new_york_midtown import grand_central, ny_public_library  # noqa: E402
+from new_york_concourse import grand_central_hall  # noqa: E402
+from new_york_corners import fifth_avenue_clock, flatiron, jefferson_market  # noqa: E402
+from new_york_uptown import plaza_hotel, st_bartholomews_church  # noqa: E402
+from new_york_civic import maine_monument, municipal_building, woolworth  # noqa: E402
+from new_york_winter import bryant_fountain, bryant_rink, bryant_tree, wollman_ice, wollman_rink  # noqa: E402
+from new_york_customs import custom_house_new_york  # noqa: E402
+from new_york_towers import chrysler, empire_state, helmsley  # noqa: E402
+from new_york_trainhall import moynihan_hall  # noqa: E402
+from new_york_arena import garden_hall  # noqa: E402
+from new_york_met import dendur_hall, met_hall  # noqa: E402
+from new_york_museum import dinosaur_hall, whale_hall  # noqa: E402
+from new_york_squares import carnegie_hall, court_house, firehouse, kosciuszko_bridge, met_life_tower, post_office  # noqa: E402
+from new_york_chapel import st_pauls_chapel  # noqa: E402
+from new_york_library import brooklyn_library  # noqa: E402
+from new_york_armory import kingsbridge_armory  # noqa: E402
+from new_york_eggs import newtown_creek_eggs  # noqa: E402
+from new_york_needle import cleopatras_needle  # noqa: E402
+from new_york_bowery import new_museum  # noqa: E402
+from new_york_shrine import st_nicholas_shrine  # noqa: E402
+from new_york_terminal import bridge_bus_station  # noqa: E402
+from new_york_science import hall_of_science  # noqa: E402
+from new_york_streets import bedford_corner, restaurant_corner  # noqa: E402
+from new_york_harbor import pier_17, whitehall_terminal  # noqa: E402
+from new_york_ruin import smallpox_hospital  # noqa: E402
+from new_york_glass import glass_cube  # noqa: E402
+from new_york_harlem import harlem_theater  # noqa: E402
+from new_york_neon import music_hall, music_hall_tree  # noqa: E402
+from new_york_season import channel_gardens, rockefeller_tree  # noqa: E402
 from new_york_round import chevron_house, cloisters, ellis_island  # noqa: E402
 from new_york_more import grand_army_arch, grants_tomb, guggenheim, intrepid, lincoln_center, low_library, natural_history, saint_john  # noqa: E402
+from new_york_herald import bennett_clock, herald_square_lights, herald_square_store  # noqa: E402
+from new_york_liberty import liberty_terminal  # noqa: E402
+from new_york_riverside import riverside_church  # noqa: E402
+from new_york_village import cooper_union  # noqa: E402
+from new_york_jersey import hoboken_terminal, meadowlands_stadium  # noqa: E402
 from new_york_rides import belvedere, carousel_house, flight_center, tram_station, tram_station_uptown  # noqa: E402
 from new_york_fair import pavilion_towers, state_pavilion, tennis_stadium  # noqa: E402
+from new_york_oculus import oculus_hall  # noqa: E402
 from new_york_sites import brooklyn_arena, brooklyn_museum, little_island, oculus, red_lighthouse, the_shed, vessel, world_trade_memorial  # noqa: E402
 from paris import SIDES, disc, facing, rail  # noqa: E402
 from vancouver import block, glass, oblong, wall  # noqa: E402
@@ -127,7 +164,7 @@ def columbus_circle():
         for i in range(jets):
             q = a0 + (a1 - a0) * (i + 0.5) / jets
             c, s = math.cos(q), math.sin(q)
-            jet(k, foam, (c * 21.7, g + 0.5, s * 21.7), (c * 17.2, g + 0.34, s * 17.2), 1.5, 0.045)
+            jet(k, foam, (c * 21.7, g + 0.5, s * 21.7), (c * 17.2, g + 0.34, s * 17.2), 1.5, 0.045, 8)
     # The steps, the pedestal with its carved panels, and Discovery's winged boy with his globe before it.
     for r, y in ((5.9, 0.2), (5.2, 0.42), (4.5, 0.64)):
         k.turned(stone, [(r, -1.0), (r, g + y), (0.01, g + y)], 8, turn=TAU / 16, angle=20)
@@ -334,7 +371,7 @@ def rockefeller_rink():
     # The rink at Rockefeller Center with gilded Prometheus over it, ringed with the flags of the world. +x is east, down the
     # Channel Gardens toward Fifth Avenue. (The real one lies a floor below the street: here it's level with it.)
     k = Kit()
-    stone, ice, gold, wet, foam = mat("granite", 0xA99F92, 0.85), mat("ny_ice", 0xDDE9EE, 0.12), gilt(), water(), spray()
+    stone, ice, gold, wet, foam = mat("granite", 0xA99F92, 0.85), mat("ny_ice_beam_w", 0xDDE9EE, 0.12), gilt(), water(), spray()
     glassy, pole, red = mat("ny_rail", 0x9FB9C0, 0.15, 0.2), mat("ny_pole", 0xD9D9D4, 0.35, 0.6), mat("granite_red", 0x8E5A4A, 0.7)
     g = GROUND
     w, l = 9.2, 18.4        # half its width east and west, half its length
@@ -406,12 +443,15 @@ def the_met():
     mids, half, spring, top = (-14.2, 0, 14.2), 4.4, 15.4, 23.0
     edges = (-21.3, -7.1, 7.1, 21.3)
     for i, m in enumerate(mids):
-        k.arch(stone, F, edges[i], edges[i + 1], sill, top, m, half, spring, sill, 1.7, 14, (0.7, 0.35), dark)
+        # (The middle one's open under its window: one drives in there, to new_york_met.py's great hall.)
+        k.arch(stone, F, edges[i], edges[i + 1], sill, top, m, half, spring, sill, 1.7, 14, (0.7, 0.35), dark if m else None)
+        if not m:
+            k.poly(dark, *[F(x, y, -1.7) for x, y in [(-half, sill + 5.4)] + [(-half * math.cos(math.pi * j / 14), spring + half * math.sin(math.pi * j / 14)) for j in range(15)] + [(half, sill + 5.4)]])
         k.box(trim, (1.1, 1.7, 0.9), (m, spring + half - 0.3, 0.3), F, 1.15)
         G = Frame((-0.6, 0, 0), (0, 1), (1, 0))
         # Its bronze doors, the window over them, its bars.
         k.box(trim, (half * 2, 0.8, 0.5), (m, sill + 5.4, 0.1), G)
-        for e in (-1, 0, 1):
+        for e in (-1, 0, 1) if m else ():
             k.box(door, (2.1, 4.6, 0.2), (m + e * 2.7, sill, 0.05), G)
             for q in (-0.5, 0.5):
                 k.box(dark, (0.8, 3.2, 0.06), (m + e * 2.7 + q, sill + 0.9, 0.14), G)
@@ -530,10 +570,11 @@ def the_met():
 
     # The steps: a flight on three sides up to the doors, everyone's favourite seat in the city, with rails down them.
     n, rise, run = 23, (sill - g) / 23, 0.4
+    flight = mat("granite_tread", 0xB9B2A4, 0.88)               # (To drive up: icon-art.js.)
     for i in range(n):
         out, wide = 7.4 + run * (n - i), 15.5 + run * (n - i)
         y0 = low if i == 0 else g + rise * i - 0.02
-        k.box(step, (out, g + rise * (i + 1) - y0, wide * 2), (out / 2, y0, 0))
+        k.box(flight, (out, g + rise * (i + 1) - y0, wide * 2), (out / 2, y0, 0))
     for z in (-10.4, -3.6, 3.6, 10.4):
         k.pipe(mat("ny_brass", 0xB08D4F, 0.3, 0.7), [(7.6, sill + 0.95, z), (7.4 + run * n, g + 0.95, z)], 0.04, 5)
         for q in range(7):
@@ -647,9 +688,9 @@ def plates(k, m, land, at, r, cell=7.5):
                 k.poly(m, *[at(lon, lat, r) for lon, lat in piece])
 
 
-BUILD = {f.__name__.replace("_", "-"): f for f in (brooklyn_tower, columbus_circle, washington_square_fountain, bethesda_fountain, pulitzer_fountain, sherman_monument, george_washington, charging_bull, atlas, rockefeller_rink, the_met, unisphere, yankee_stadium, citi_field, guggenheim, lincoln_center, grand_army_arch, saint_john, low_library, grants_tomb, natural_history, intrepid, vessel, the_shed, oculus, world_trade_memorial, brooklyn_arena, brooklyn_museum, red_lighthouse, little_island,
-                                                             tram_station, tram_station_uptown, carousel_house, flight_center, belvedere, state_pavilion, pavilion_towers, tennis_stadium, hell_gate, chevron_house, ellis_island, cloisters, haupt_conservatory, sugar_refinery, greenwood_gate,
-                                                             brooklyn_borough_hall, castle_clinton, grace_church, high_bridge_tower, long_island_gantries, prospect_park_boathouse, seaport_ships, soldiers_sailors_monument)}
+BUILD = {f.__name__.replace("_", "-"): f for f in (grand_central_hall, oculus_hall, moynihan_hall, dinosaur_hall, whale_hall, garden_hall, met_hall, dendur_hall, bridge_bus_station, st_nicholas_shrine, new_museum, cleopatras_needle, kingsbridge_armory, newtown_creek_eggs, glass_cube, harlem_theater, plaza_hotel, st_bartholomews_church, bryant_fountain, bryant_rink, bryant_tree, wollman_rink, wollman_ice, woolworth, municipal_building, maine_monument, custom_house_new_york, chrysler, empire_state, music_hall, music_hall_tree, channel_gardens, flatiron, fifth_avenue_clock, jefferson_market, brooklyn_tower, columbus_circle, washington_square_fountain, bethesda_fountain, pulitzer_fountain, sherman_monument, george_washington, charging_bull, atlas, rockefeller_rink, rockefeller_tree, the_met, unisphere, yankee_stadium, citi_field, guggenheim, lincoln_center, grand_army_arch, saint_john, low_library, grants_tomb, natural_history, intrepid, vessel, the_shed, oculus, world_trade_memorial, brooklyn_arena, brooklyn_museum, red_lighthouse, little_island,
+                                                             met_life_tower, post_office, carnegie_hall, firehouse, st_pauls_chapel, brooklyn_library, hall_of_science, bedford_corner, restaurant_corner, herald_square_store, herald_square_lights, bennett_clock, meadowlands_stadium, hoboken_terminal, liberty_terminal, riverside_church, cooper_union, whitehall_terminal, pier_17, smallpox_hospital, court_house, kosciuszko_bridge, helmsley, tram_station, tram_station_uptown, carousel_house, flight_center, belvedere, state_pavilion, pavilion_towers, tennis_stadium, hell_gate, chevron_house, ellis_island, cloisters, haupt_conservatory, sugar_refinery, greenwood_gate,
+                                                             brooklyn_borough_hall, castle_clinton, grace_church, high_bridge_tower, long_island_gantries, prospect_park_boathouse, seaport_ships, soldiers_sailors_monument, ny_public_library, grand_central, st_patricks, trinity_church, stock_exchange, federal_hall, washington_square_arch, new_york_city_hall)}
 
 if __name__ == "__main__":
     out, *ids = sys.argv[1:]

@@ -23,8 +23,9 @@ const PROBE = 8, PROBE_KEPT = 60;
 const UP_AFTER = 15;
 
 // steps: from the top, { name, down(), up() } (up only where steps go back). start: how many are taken
-// from the off. fewest: the slowest that's smooth (frames a second). store: { get(), set( level ) }.
-export function createQuality( { steps, start = 0, up = false, fewest = 45, store = null, say = () => {} } ) {
+// from the off. best: the lowest it may go back up to. fewest: the slowest that's smooth (frames a second).
+// store: { get(), set( level ) }.
+export function createQuality( { steps, start = 0, best = 0, up = false, fewest = 45, store = null, say = () => {} } ) {
 
 	const saved = up ? Number.parseInt( store?.get() ?? '', 10 ) : NaN;
 	const strikes = steps.map( () => 0 );
@@ -68,7 +69,7 @@ export function createQuality( { steps, start = 0, up = false, fewest = 45, stor
 			if ( fps >= ( heldTo30 ? 27 : fewest ) ) {
 
 				good += span;
-				if ( up && level > 0 && good >= UP_AFTER * 2 ** strikes[ level - 1 ] && fps >= ( heldTo30 ? 29 : 57 ) ) {
+				if ( up && level > best && good >= UP_AFTER * 2 ** strikes[ level - 1 ] && fps >= ( heldTo30 ? 29 : 57 ) ) {
 
 					steps[ -- level ].up();
 					good = 0;
@@ -120,12 +121,12 @@ export function createQuality( { steps, start = 0, up = false, fewest = 45, stor
 		if ( ! heldTo30 ) return;
 		say( 'the browser is held to 30 frames a second' );
 		// (What was given up to a pace that isn't the picture's fault comes back.)
-		quality.set( Math.min( level, start ) );
+		quality.set( Math.max( best, Math.min( level, start ) ) );
 
 	}
 
 	quality.tried = null;
-	quality.set( Number.isFinite( saved ) ? Math.max( 0, Math.min( steps.length, saved ) ) : start );
+	quality.set( Math.max( best, Number.isFinite( saved ) ? Math.min( steps.length, saved ) : start ) );
 	settle = 4;
 	return quality;
 

@@ -6,6 +6,8 @@ import assert from 'node:assert/strict';
 import { existsSync, readFileSync } from 'node:fs';
 import { test } from 'node:test';
 import { drawn, faults, walled } from './bridge-holes.mjs';
+import { buildBridges } from '../src/drive-app/city/bridges.js';
+import { roadGrid } from '../src/drive-app/city/build.js';
 import { CLEAR, deckHeights } from '../src/drive-app/city/decks.js';
 import { deckGates, gateLining, wallAround, wallOpenings } from '../src/drive-app/city/deck-gates.js';
 import { ICON_PLACES, iconsIn, partOf } from '../src/drive-app/city/icon-places.js';
@@ -102,14 +104,14 @@ test( 'Vancouver\'s landmarks stand in the listed city, each with its model', ()
 	const root = new URL( '../', import.meta.url ), city = JSON.parse( readFileSync( new URL( 'drive/public/cities/vancouver.json', root ) ) );
 	const { landmarks, replaced } = iconsIn( city );
 	const ids = landmarks.map( l => l.id );
-	for ( const id of [ 'public-library', 'sun-tower', 'marine-building', 'rogers-arena', 'vancouver-house', 'burrard-bridge' ] ) assert.ok( ids.includes( id ), id );
+	for ( const id of [ 'public-library', 'sun-tower', 'marine-building', 'rogers-arena', 'vancouver-house', 'burrard-bridge', 'neptune-berths', 'neptune-coal', 'neptune-potash', 'cement-silos' ] ) assert.ok( ids.includes( id ), id );
 	assert.ok( ! ids.includes( 'bc-place' ), 'not twice' );
 	assert.ok( replaced.size > 5 && replaced.size < 80, `${ replaced.size } buildings` );
 	const list = readFileSync( new URL( 'src/drive-app/city/landmarks.js', root ), 'utf8' );
 	for ( const icon of ICON_PLACES ) if ( Math.abs( icon.lat - 49.28 ) < 0.1 && ! icon.kit ) {
 
-		assert.ok( existsSync( new URL( `drive/public/cities/kit/icons/${ icon.id }.glb`, root ) ), icon.id );
-		assert.ok( list.includes( `'${ icon.id }'` ), `${ icon.id } is fetched` );
+		assert.ok( existsSync( new URL( `drive/public/cities/kit/icons/${ icon.as ?? icon.id }.glb`, root ) ), icon.id );
+		assert.ok( list.includes( `'${ icon.as ?? icon.id }'` ), `${ icon.id } is fetched` );
 
 	}
 
@@ -138,6 +140,20 @@ test( 'a bridge drawn in pieces has no gap where it bends', () => {
 	// All across the bend, out to just inside its outer edge.
 	for ( const [ x, y ] of [ [ 0, 0 ], [ 1, - 5.4 ], [ 0.3, - 5.4 ], [ 2, - 5 ], [ - 1, 5 ] ] ) assert.ok( on( x, y, 20 ), `a hole at ${ x }, ${ y }` );
 	assert.deepEqual( faults( city, on ).open, [] );
+
+} );
+
+test( 'a cycle ramp that winds up round and round doesn\'t climb over itself without end', () => {
+
+	// Three turns, each drawn a step to the side of the last, so they cross; then a bridge over a street.
+	const turns = Array.from( { length: 37 }, ( _, i ) => { const a = i * Math.PI / 6, k = Math.floor( i / 12 ); return [ - 60 + 13 * Math.cos( a ) + ( k === 1 ? 3 : 0 ), 13 * Math.sin( a ) + ( k === 2 ? 3 : 0 ) ]; } );
+	const { heights } = deckHeights( [
+		way( [ [ - 47, - 60 ], turns[ 0 ] ], { path: true, width: 3 } ), bridge( turns, { path: true, width: 3 } ),
+		bridge( [ turns[ 36 ], [ 40, 0 ] ], { path: true, width: 3 } ), way( [ [ 40, 0 ], [ 120, 0 ] ], { path: true, width: 3 } ),
+		way( [ [ 0, - 200 ], [ 0, 200 ] ] ),
+	], flat );
+	assert.ok( Math.max( ...heights[ 1 ].y ) < 5 + 11, `it stands ${ ( Math.max( ...heights[ 1 ].y ) - 5 ).toFixed( 1 ) } m up` );
+	assert.ok( heightAt( heights[ 2 ], 0, 0 ) >= 5 + 5, 'and the bridge at its top still clears the street' );
 
 } );
 
@@ -219,11 +235,45 @@ test( 'in a city of level quays a street doesn\'t climb over a footpath, but its
 
 } );
 
+test( 'in a city of level quays, the bike lanes and footways that cross on a bridge cross on it, not over each other', () => {
+
+	// (Three of them zigzag over a road's bridge, none joined to it: each climbing over the last, they took O'Connell Bridge up 30 m.)
+	const wet = ( x ) => Math.abs( x ) < 20, high = quay => {
+
+		const paths = [ [ 9, - 9 ], [ - 9, 9 ], [ 6, - 7 ] ].flatMap( ( [ a, b ] ) => [ way( [ [ - 120, a ], [ - 24, a ] ], { path: true, width: 2.5 } ), bridge( [ [ - 24, a ], [ 24, b ] ], { path: true, width: 2.5 } ), way( [ [ 24, b ], [ 120, b ] ], { path: true, width: 2.5 } ) ] );
+		const { heights } = deckHeights( [ way( [ [ - 120, 0 ], [ - 24, 0 ] ] ), bridge( [ [ - 24, 0 ], [ 24, 0 ] ], { quay } ), way( [ [ 24, 0 ], [ 120, 0 ] ] ), ...paths ], { ...flat, wet } );
+		return Math.max( ...heights.flatMap( h => h?.y ?? [] ) ) - 5;
+
+	};
+	assert.ok( high( true ) < 2.5 && high( false ) > 4, `${ high( true ) } and ${ high( false ) } m up` );
+
+} );
+
 test( 'a street along the river that the map calls a bridge stays as low as its quay', () => {
 
 	// (420 m of it, the water 30 m to its north; and the same one far from any water, a viaduct.)
 	const river = ( x, y ) => y > 30, along = quay => { const ways = [ way( [ [ - 400, 0 ], [ - 210, 0 ] ] ), bridge( [ - 210, - 150, - 90, - 30, 30, 90, 150, 210 ].map( x => [ x, 0 ] ), { quay } ), way( [ [ 210, 0 ], [ 400, 0 ] ] ) ]; return wet => Math.max( ...deckHeights( ways, { ...flat, wet } ).heights[ 1 ]?.y ?? [ 5 ] ) - 5; };
 	assert.ok( along( true )( river ) < 1, `${ along( true )( river ) } m up` );
 	assert.ok( along( false )( river ) > 3 && Math.abs( along( true )( () => false ) - along( false )( () => false ) ) < 0.01 );
+
+} );
+
+test( 'nothing that holds a road up stands in a street under it', () => {
+
+	// (Thirty high roads in two pieces each, of every width and length, over streets where the pieces meet and further along; road lines in tenths of a metre.)
+	const streets = [ - 34, 0, 31, 62, 95 ].map( x => [ [ x * 10, - 600, x * 10, 31000 ], 10, 'minor', null, 0, 0, 0 ] );
+	const high = Array.from( { length: 30 }, ( _, k ) => { const y = k * 1000, w = [ 7, 12, 18 ][ k % 3 ], from = - 380 - k * 7; return [ [ [ from, y, 0, y ], w, 'major', [ 190, 190 ], 0, 0, 0 ], [ [ 0, y, 1200, y ], w, 'major', [ 190, 190 ], 0, 0, 0 ] ]; } ).flat();
+	const { group, count } = buildBridges( { roads: [ ...streets, ...high ] }, () => 1, { under: roadGrid( { roads: streets } ) } );
+	assert.ok( count.piers > 25 && count.abutments === 0, JSON.stringify( count ) );
+	let low = 0;
+	const inWay = new Set();
+	group.traverse( ( { geometry } ) => {
+
+		const at = geometry?.getAttribute( 'position' );
+		for ( let i = 0; at && i < at.count; i ++ ) if ( at.getY( i ) < 5 ) { low ++; const e = - at.getX( i ); if ( streets.some( ( [ line ] ) => Math.abs( e - line[ 0 ] / 10 ) < 5 ) ) inWay.add( `${ Math.round( e ) },${ Math.round( at.getZ( i ) ) }` ); }
+
+	} );
+	assert.ok( low > 200, `${ low } low corners` );
+	assert.deepEqual( [ ...inWay ], [] );
 
 } );

@@ -4,6 +4,7 @@ import { search } from './search.js';
 import { createPlayer, renamePlayer } from './players.js';
 import { leaderboard, postScore } from './scores.js';
 import { arenaBoard, postArena } from './arenas.js';
+import { deedsBoard, postDeeds } from './deeds.js';
 import { loadingBoard, postLoadingBest } from './loading-bests.js';
 import { postProgress, progressPlaces, setTitle } from './progress.js';
 import { addressOf, adsense, clock, googleClientId, setting } from './settings.js';
@@ -29,6 +30,7 @@ import { getSeaIce } from './sea-feeds.js';
 import { getAurora, getSatellites, getSwarm } from './sky-feeds.js';
 import { getShips } from './ships.js';
 import { getEvents, getFires } from './earth-events.js';
+import { getGround } from './ground.js';
 import { getLand } from './land.js';
 import { getLaunches } from './launches.js';
 import { getOrbiters } from './orbiters.js';
@@ -80,6 +82,7 @@ export { DriveRoom } from './live.js';
 //   NAMES_PER_VISITOR_DAILY, SCORES_PER_VISITOR_DAILY   the leaderboard's new names and renames
 //                         (20 if unset) and scores (1500) a day per visitor
 //   ARENAS_PER_VISITOR_DAILY   planet courses' scores a day per visitor (300 if unset; arenas.js)
+//   DEEDS_PER_VISITOR_DAILY   City Drive's tasks and landmarks: posts a day per visitor (1000 if unset; deeds.js)
 //   LOADING_PER_VISITOR_DAILY   the loading games' scores a day per visitor (300 if unset; loading-bests.js)
 //   PER_VISITOR_DAILY_SUPPORTER   a supporter's visits a day (30 if unset), counted by account,
 //                                 and never turned away by DAILY_VISITS
@@ -205,7 +208,9 @@ const ROUTES = [
 	{ method: 'GET', path: '/api/config', handler: getConfig },
 	{ method: 'POST', path: '/api/visit', handler: visit },
 	{ method: 'GET', path: '/api/search', handler: search },
+	{ method: 'GET', path: '/api/places-key', handler: getPlacesKey },
 	{ method: 'GET', path: '/api/land', handler: getLand },
+	{ method: 'GET', path: '/api/ground', handler: getGround },
 	{ method: 'POST', path: '/api/player', handler: createPlayer },
 	{ method: 'POST', path: '/api/player/rename', handler: renamePlayer },
 	{ method: 'POST', path: '/api/player/link', handler: linkPlayer },
@@ -217,6 +222,8 @@ const ROUTES = [
 	{ method: 'GET', path: '/api/leaderboard', handler: leaderboard },
 	{ method: 'POST', path: '/api/arena', handler: postArena },
 	{ method: 'GET', path: '/api/arena', handler: arenaBoard },
+	{ method: 'POST', path: '/api/deeds', handler: postDeeds },
+	{ method: 'GET', path: '/api/deeds', handler: deedsBoard },
 	{ method: 'POST', path: '/api/loading-best', handler: postLoadingBest },
 	{ method: 'GET', path: '/api/loading-best', handler: loadingBoard },
 	{ method: 'POST', path: '/api/session', handler: signIn },
@@ -429,6 +436,15 @@ function adsTxt( request, env ) {
 	if ( ! ads ) return new Response( 'Not found', { status: 404, headers: { 'Content-Type': 'text/plain; charset=utf-8', 'Cache-Control': 'no-store' } } );
 	const body = `google.com, ${ ads.client.slice( 3 ) }, DIRECT, ${ GOOGLE_TAG }\n`;
 	return new Response( request.method === 'HEAD' ? null : body, { headers: { 'Content-Type': 'text/plain; charset=utf-8', 'Cache-Control': 'public, max-age=3600' } } );
+
+}
+
+// The browser key for City Drive's Google place search (src/drive-app/city/trip-google.js), asked
+// for only when someone searches: GOOGLE_PLACES_UI_KEY if the owner set one, else the Maps key (which
+// every page driving on the Earth has too), with Places UI Kit and the Maps JavaScript API allowed it.
+async function getPlacesKey( { env } ) {
+
+	return json( { key: env.GOOGLE_PLACES_UI_KEY?.trim?.() || mapsKey( env ) || null }, 200, { 'Cache-Control': 'no-store' } );
 
 }
 
