@@ -25,7 +25,25 @@ const FAR = { name: 'Whistler, British Columbia', lat: 50.1163, lon: - 122.9574 
 
 let vite, browser, desk, phone;
 const errors = [];
-const net = { up: true };
+const net = { up: true, google: false };
+// A stand-in for Google's Maps script and its place search element (trip-google.js).
+const GOOGLE = `
+const make = tag => { customElements.define( tag, class extends HTMLElement { constructor( options ) { super(); Object.assign( this, { options } ); } } ); return customElements.get( tag ); };
+const config = make( 'gmp-place-content-config' ), address = make( 'gmp-place-address' ), request = make( 'gmp-place-text-search-request' );
+customElements.define( 'gmp-place-search', class extends HTMLElement {
+	connectedCallback() {
+		const ask = this.querySelector( 'gmp-place-text-search-request' ).options;
+		window.asked = ask;
+		this.places = [ { location: { lat: () => 49.29625, lng: () => - 123.13495 } } ];
+		const button = Object.assign( document.createElement( 'button' ), { type: 'button', textContent: 'A Google place' } );
+		button.onclick = () => this.dispatchEvent( Object.assign( new Event( 'gmp-select' ), { place: this.places[ 0 ] } ) );
+		this.append( button );
+		setTimeout( () => this.dispatchEvent( new Event( 'gmp-load' ) ), 50 );
+	}
+} );
+window.google = { maps: { importLibrary: async () => ( { PlaceSearchElement: customElements.get( 'gmp-place-search' ), PlaceTextSearchRequestElement: request, PlaceContentConfigElement: config, PlaceAddressElement: address } ) } };
+window.cityPlacesReady();
+`;
 
 async function answer( route ) {
 
@@ -38,6 +56,8 @@ async function answer( route ) {
 
 	}
 
+	if ( url === `${ BASE }/api/config` ) return route.fulfill( { json: net.google ? { placesKey: 'test' } : {} } );
+	if ( url.startsWith( 'https://maps.googleapis.com/maps/api/js' ) ) return route.fulfill( { contentType: 'text/javascript', body: GOOGLE } );
 	if ( url.startsWith( BASE ) ) return route.continue();
 	if ( ! net.up || ! url.startsWith( 'https://tiles.openfreemap.org/planet' ) ) return route.abort();
 	if ( url.endsWith( '/planet' ) ) return route.fulfill( { json: { tiles: [ 'https://tiles.openfreemap.org/planet/test/{z}/{x}/{y}.pbf' ] }, headers } );
@@ -250,6 +270,24 @@ test( 'on the water: a point, its beam and which way it is, no road; there once 
 		await page.evaluate( () => { delete window.cityDrive.driver.flying; } );
 
 	}
+
+} );
+
+test( 'typed, with Google\'s search set up: Google\'s own list, and only where it is taken from it', async () => {
+
+	await desk.reload();
+	net.google = true;
+	await desk.waitForFunction( () => window.cityDrive && ! document.getElementById( 'menu' ).hidden, null, { timeout: 240000 } );
+	await desk.evaluate( async () => { const { renderer, city, driveAt } = window.cityDrive, start = city.data.starts.find( s => s.name === 'Gastown' ); renderer.render = () => {}; await driveAt( ...start.at, start.heading ); } );
+	await press( desk, '#side [data-do="route"]' );
+	await desk.fill( '#trip-to', 'the park' );
+	await desk.press( '#trip-to', 'Enter' );
+	await desk.waitForFunction( () => document.querySelector( '#trip .found gmp-place-search button' ) );
+	assert.equal( await desk.evaluate( () => window.asked.textQuery ), 'the park' );
+	await press( desk, '#trip .found button' );
+	await found( desk );
+	assert.deepEqual( await desk.evaluate( () => { const { to } = window.cityDrive.trips.ends; return [ to.name, to.lat, to.lon ]; } ), [ 'the park', 49.29625, - 123.13495 ] );
+	net.google = false;
 
 } );
 

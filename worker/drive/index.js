@@ -458,6 +458,8 @@ async function getConfig( { env, limits, now } ) {
 	return json( {
 		turnstileSiteKey: env.TURNSTILE_SITE_KEY ?? '', mapsOn: !! mapsKey( env ), googleClientId: googleClientId( env ), passwords: passwordsOn( env ), live: today.open, liveMoon: today.moon.open,
 		...( ads ? { adsense: ads } : {} ),
+		// City Drive's Google place search (src/drive-app/city/trip-google.js): a browser key of its own.
+		...( env.GOOGLE_PLACES_UI_KEY?.trim?.() ? { placesKey: env.GOOGLE_PLACES_UI_KEY.trim() } : {} ),
 		...( today.reason === BUDGET_SPENT || today.reason === 'unknown' ? { liveReason: today.reason } : {} ),
 		...( today.moon.reason === BUDGET_SPENT || today.moon.reason === 'unknown' ? { liveMoonReason: today.moon.reason } : {} ),
 		liveWorlds: Object.fromEntries( LIVE_WORLD_IDS.map( world => {
