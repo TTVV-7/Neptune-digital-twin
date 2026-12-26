@@ -529,7 +529,7 @@ export function setUpPanel( { root, vehicles, flyTo, onDrive, onClearPin, onWorl
 		if ( count ) {
 
 			card.querySelector( '.name' ).textContent = `${ drivers( count ) } here`;
-			card.querySelector( '.coords' ).textContent = place.near ? `${ place.near } · ${ where }` : where;
+			card.querySelector( '.coords' ).textContent = place.near || where;
 			return;
 
 		}

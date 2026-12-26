@@ -2,6 +2,7 @@ import { json } from '../http.js';
 import { CELL, RADIUS, WORLDS, cellBounds, cellMiddle, cellOf, checkCell, metresOn } from '../../src/drive-app/dropin-cells.js';
 import { dayOf } from '../../src/drive-app/levels.js';
 import { SPOTS } from '../../src/drive-app/places.js';
+import { readTowns } from '../../src/drive-app/towns.js';
 import { PLACES_ON } from '../../src/drive-app/world-places.js';
 import { EARTH, OFF_EARTH, WORLDS as WORLD_DATA } from '../../src/drive-app/worlds.js';
 import { PLACES } from '../../drive/site/places.js';
@@ -475,70 +476,5 @@ export async function townsFor( env, url = null ) {
 	}
 
 	return towns;
-
-}
-
-// scripts/make-towns.mjs's file as { count, nearest( lat, lon, within ) }: the nearest town to
-// ( lat, lon ) within `within` m on the Earth, { name, region, lat, lon, metres }, or null. The towns
-// are from the south pole northward, so only those within its latitude's reach are looked at.
-export function readTowns( text ) {
-
-	const split = text.indexOf( '\n\n' );
-	if ( split < 0 ) throw new Error( 'Not the towns this expects' );
-	const regions = text.slice( 0, split ).split( '\n' );
-	const lines = text.slice( split + 2 ).split( '\n' ).filter( Boolean );
-	const lats = new Float64Array( lines.length );
-	const lons = new Float64Array( lines.length );
-	// Only each one's latitude and longitude for now (by where its tabs are, without splitting every
-	// line: this is read on an admin page's first ask in each Worker instance); its name and region
-	// only for the nearest.
-	lines.forEach( ( line, i ) => {
-
-		const second = line.indexOf( '\t', line.indexOf( '\t' ) + 1 );
-		const third = line.indexOf( '\t', second + 1 );
-		const fourth = line.indexOf( '\t', third + 1 );
-		lats[ i ] = Number( line.slice( second + 1, third ) );
-		lons[ i ] = Number( fourth < 0 ? line.slice( third + 1 ) : line.slice( third + 1, fourth ) );
-
-	} );
-	return {
-
-		count: lines.length,
-
-		nearest( lat, lon, within ) {
-
-			const reach = within / metresOn( 'earth', 0, 0, 1, 0 );
-			// The first town at or north of lat - reach, by halving.
-			let low = 0;
-			let high = lats.length;
-			while ( low < high ) {
-
-				const middle = ( low + high ) >> 1;
-				if ( lats[ middle ] < lat - reach ) low = middle + 1;
-				else high = middle;
-
-			}
-
-			let best = - 1;
-			let gap = within;
-			for ( let i = low; i < lats.length && lats[ i ] <= lat + reach; i ++ ) {
-
-				const metres = metresOn( 'earth', lat, lon, lats[ i ], lons[ i ] );
-				if ( metres <= gap ) {
-
-					best = i;
-					gap = metres;
-
-				}
-
-			}
-
-			if ( best < 0 ) return null;
-			const [ name, region ] = lines[ best ].split( '\t' );
-			return { name, region: regions[ Number( region ) ] ?? '', lat: lats[ best ], lon: lons[ best ], metres: gap };
-
-		},
-
-	};
 
 }

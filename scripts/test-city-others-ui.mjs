@@ -41,8 +41,9 @@ async function open( options, query = '' ) {
 	page.on( 'console', m => m.type() === 'error' && ! /ERR_FAILED|Failed to load resource/.test( m.text() ) && errors.push( m.text() ) );
 	await page.route( '**/*', route => /^(data|blob):/.test( route.request().url() ) || route.request().url().startsWith( base ) ? route.continue() : route.abort() );
 	// (Who's where, elsewhere: the test's own answer. The Worker's is test-drive-live.mjs's.)
-	await page.route( '**/api/online', route => route.fulfill( { json: { on: true, total: 5, areas: [
+	await page.route( '**/api/online', route => route.fulfill( { json: { on: true, total: 6, areas: [
 		{ lat: 48.86, lon: 2.29, height: 40, count: 3, city: 2 }, { lat: 40.76, lon: - 73.99, height: 10, count: 1 }, { lat: 49.28, lon: - 123.12, height: 0, count: 1, city: 1 },
+		{ lat: 45.76, lon: 4.84, height: 170, count: 1, city: 1 },
 	] } } ) );
 	await page.goto( `${ base }/city/?trees=0&grass=0&loan=0${ query }` );
 	await page.waitForFunction( () => window.cityDrive && ! document.getElementById( 'menu' ).hidden, null, { timeout: 240000 } );
@@ -236,8 +237,9 @@ test( 'the list: who, how far, Hide, where others are elsewhere, and Go to puts 
 	await desk.waitForSelector( '#players:visible' );
 	assert.match( await desk.textContent( '#players li' ), new RegExp( `${ bob.name }.* · \\d+ m` ) );
 	await desk.waitForSelector( '#players .away li' );
-	// (The one in this area's here already, and the one on Google's Earth isn't in City Drive.)
-	assert.deepEqual( await desk.$$eval( '#players .away li', all => all.map( li => li.textContent ) ), [ 'Arc de Triomphe2 driversGo there' ] );
+	await desk.waitForFunction( () => /Lyon/.test( document.querySelector( '#players .away' ).textContent ) );
+	// (By no known spot, the nearest town. The one in this area's here already, and the one on Google's Earth isn't in City Drive.)
+	assert.deepEqual( await desk.$$eval( '#players .away li', all => all.map( li => li.textContent ) ), [ 'Arc de Triomphe2 driversGo there', 'Near Lyon, France1 driverGo there' ] );
 	await shot( desk, 'others-list' );
 	await desk.click( '#players .hide' );
 	await desk.waitForFunction( pid => ! window.cityDrive.others.ghosts.list().find( g => g.pid === pid ).visible, bob.pid );

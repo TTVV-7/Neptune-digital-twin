@@ -6,7 +6,8 @@ import { setUpFriends } from '../friends.js';
 import { CITY_AREA, EARTH, FLAGS, ONLINE_AREAS, cellOf, checkDot, cleanPartyCode, parseRoom, toEcef, toGeodetic } from '../live-protocol.js';
 import { named, spotOfFriend, waitFor } from '../friend-list.js';
 import { CITY_MEET, CITY_PARTY, readStored, writeStored } from '../orrery-first.js';
-import { formatLatLon, metresBetween, spotNear } from '../places.js';
+import { metresBetween, spotNear } from '../places.js';
+import { loadTowns, phraseOf, placeNear, titleOf } from '../towns.js';
 import { lookOf } from '../vehicles.js';
 
 // The others driving in City Drive: the main game's own driving with others (live.js's rooms, ghosts.js's
@@ -167,6 +168,7 @@ export function createOthers( { scene, camera, driver, loader, vehicles, small, 
 				// (Once a visit: that there's company, and the way to it.)
 				told = true;
 				const count = spots.reduce( ( sum, dot ) => sum + dot.city, 0 );
+				if ( ! nameOf( spots[ 0 ] ) ) await loadTowns();
 				toastTo( `${ count === 1 ? 'Someone else is' : `${ count } others are` } in City Drive now, ${ whereOf( spots[ 0 ] ) }.`, spots[ 0 ] );
 
 			}
@@ -185,12 +187,7 @@ export function createOthers( { scene, camera, driver, loader, vehicles, small, 
 
 	const alone = () => ! live.party && ! live.players.size;
 	const nameOf = dot => spotNear( dot.lat, dot.lon, NAMED_WITHIN )?.name ?? null;
-	const whereOf = dot => {
-
-		const spot = nameOf( dot );
-		return spot ? `near ${ spot }` : `${ Math.round( metresBetween( dot.lat, dot.lon, live.place?.lat ?? 0, live.place?.lon ?? 0 ) / 1000 ).toLocaleString( 'en-CA' ) } km away`;
-
-	};
+	const whereOf = dot => { const spot = nameOf( dot ); return spot ? `near ${ spot }` : phraseOf( placeNear( dot.lat, dot.lon ) ); };
 	function toastTo( text, dot ) {
 
 		import( '../screens.js' ).then( ( { toast } ) => toast( text, 9000, { label: 'Go there', onClick: () => goThere( dot ) } ) );
@@ -217,7 +214,7 @@ export function createOthers( { scene, camera, driver, loader, vehicles, small, 
 
 			const row = document.createElement( 'li' ), who = Object.assign( document.createElement( 'div' ), { className: 'who' } );
 			who.append(
-				Object.assign( document.createElement( 'b' ), { textContent: nameOf( dot ) ?? formatLatLon( dot.lat, dot.lon ) } ),
+				Object.assign( document.createElement( 'b' ), { textContent: nameOf( dot ) ?? titleOf( placeNear( dot.lat, dot.lon, showAway ) ) } ),
 				Object.assign( document.createElement( 'span' ), { className: 'what', textContent: dot.city === 1 ? '1 driver' : `${ dot.city } drivers` } ),
 			);
 			const go = Object.assign( document.createElement( 'button' ), { type: 'button', className: 'go', textContent: 'Go there' } );

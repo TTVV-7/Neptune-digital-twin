@@ -107,6 +107,24 @@ test( 'the city is level to the river\'s wall, and the wall goes straight down',
 
 } );
 
+test( 'a harbour city is level to its quays, but not by its beaches or a high bank', () => {
+
+	const quays = change => { const ground = { ...banks( false ), quays: true }; ground.heights = ground.heights.map( v => v === 5 ? 4 : v ); change?.( ground ); return ground; };
+	const plain = quays();
+	assert.equal( toTheWall( plain )[ 10 * 21 + 8 ], 4 );
+	for ( const e of [ - 60, - 30, - 26, - 24.5 ] ) assert.ok( Math.abs( groundHeight( plain, e, 3 ) - 4 ) < 1e-4, `at ${ e }: ${ groundHeight( plain, e, 3 ) }` );
+	assert.ok( groundHeight( plain, - 21, 3 ) <= - 0.7 );
+	assert.equal( toTheWall( quays( g => { g.kinds = g.kinds.map( k => k || 2 ); } ) )[ 10 * 21 + 8 ], 4, 'a park' );
+	for ( const [ what, change ] of [ [ 'a beach', g => { g.kinds = g.kinds.map( k => k || 3 ); } ], [ 'a bank', g => { g.heights = g.heights.map( v => v > 0 ? 9 : v ); } ] ] ) {
+
+		const ground = quays( change );
+		assert.equal( toTheWall( ground )[ 10 * 21 + 8 ], - 3, what );
+		for ( const e of [ - 60, - 28, - 22, 0 ] ) assert.equal( groundHeight( ground, e, 3 ), groundHeight( { ...ground, quays: false }, e, 3 ), what );
+
+	}
+
+} );
+
 test( 'a path through an arch stays on the ground, and one that dives under a square goes down', () => {
 
 	const arch = ICON_PLACES.find( i => i.id === 'arc-du-carrousel' ), a = arch.heading * Math.PI / 180;
