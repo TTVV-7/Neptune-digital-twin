@@ -2114,7 +2114,8 @@ function soar( at, driving, dt ) {
 	wideLand?.update( { east: at.east, north: at.north, wanted: flying || out } );
 	if ( landFloor ) landFloor.visible = high;
 	landsEnd.value = wideLand && ( flying || out ) ? wideLand.reach : 1e9;
-	if ( wonder ) return;
+	// (Under water it's for underwater.js to say how far is seen: the town would show through the sea.)
+	if ( wonder || submarine.under ) return;
 	// (Nothing's nearer than the ride itself: the depth reaches further for it.)
 	const near = high ? 3 : SEES.near, far = high ? wideLand?.reach ?? SEES.far : SEES.far;
 	if ( camera.near !== near || camera.far !== far ) { Object.assign( camera, { near, far } ); camera.updateProjectionMatrix(); }
