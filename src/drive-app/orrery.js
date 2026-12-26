@@ -545,14 +545,14 @@ export function createOrrery( {
 
 	}
 
-	// A body tapped in the scene (or its tag there): over the whole family, the Earth or Mars (or its
-	// moon) first frames that planet with its moons, its sheet open, so either can be picked there
-	// (the Moon's too small to hit beside the Earth from that far); once in, a tap on one drives it,
-	// as anywhere else. The world list's buttons go straight on, the Moon having its own.
+	// A body tapped in the scene (or its tag there): the Earth is driven to at once, as from the world
+	// list (the owner's pick, 2026-12-26: one click from here to its globe). Over the whole family,
+	// Mars (or Phobos, or our Moon) first frames that planet with its moons, its sheet open, so either
+	// can be picked there; once in, a tap on one drives it.
 	function tappedInScene( id ) {
 
 		const system = systemOf( id );
-		if ( system && systemOf( chosen ) !== system ) choose( system );
+		if ( id !== 'earth' && system && systemOf( chosen ) !== system ) choose( system );
 		else tapped( id );
 
 	}
