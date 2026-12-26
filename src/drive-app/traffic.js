@@ -1,7 +1,8 @@
-import { BoxGeometry, BufferAttribute, Color, CylinderGeometry, InstancedMesh, Matrix4, MeshStandardMaterial, Object3D, Quaternion, Vector3 } from 'three';
+import { BoxGeometry, BufferAttribute, Color, CylinderGeometry, Euler, InstancedMesh, Matrix4, MeshStandardMaterial, Object3D, Quaternion, Vector3 } from 'three';
 import { mergeGeometries } from 'three/addons/utils/BufferGeometryUtils.js';
 import { createCrashFx } from './crash-fx.js';
 import { createEarthRoads } from './earth-roads.js';
+import { FLEET, dressed, rideOver } from './traffic-look.js';
 import { ROADS, driveOn, drivesLeft, placeOn, roadNetwork, startEdge } from './traffic-rules.js';
 
 // Made-up traffic on the Earth (docs/world-drive.md, "Made-up traffic"), for everyone: a few simple
@@ -9,7 +10,8 @@ import { ROADS, driveOn, drivesLeft, placeOn, roadNetwork, startEdge } from './t
 // lines (earth-roads.js: OpenFreeMap's vector tiles, fetched by the page itself, the tiles under and
 // near the car, once each), set down on Google's ground where they are (a ray down each, a few a
 // frame). Bump one hard enough and it's knocked flying, tumbles, lies a few seconds and goes; a new one
-// starts somewhere out of sight. Not in a challenge's run. The pause menu's "Traffic" switch turns it
+// starts somewhere out of sight. They're City Drive's own models (traffic-look.js), and plain boxes till
+// those have come. Not in a challenge's run. The pause menu's "Traffic" switch turns it
 // off (kept in this browser).
 
 const KEY = 'world-drive.traffic';
@@ -147,6 +149,8 @@ export function createTraffic( { scene, earth, ellipsoid, ground, roads = create
 		car: { length: 4.5, width: 1.85, height: 1.45, cabin: 0.5, count: MOST, paints: PAINTS },
 		bus: { length: 12, width: 2.55, height: 3.1, bus: true, count: 4, paints: BUS_PAINTS },
 	};
+	// City Drive's models, once there's traffic to draw: null till they've come.
+	let look = null, asked = false;
 	const material = new MeshStandardMaterial( { vertexColors: true, roughness: 0.45, metalness: 0.3 } );
 	const meshes = {};
 	for ( const [ kind, spec ] of Object.entries( KINDS ) ) {
@@ -187,6 +191,7 @@ export function createTraffic( { scene, earth, ellipsoid, ground, roads = create
 
 		cars.length = 0;
 		fx.clear();
+		look?.clear();
 		for ( const [ kind, mesh ] of Object.entries( meshes ) ) {
 
 			for ( let i = 0; i < KINDS[ kind ].count; i ++ ) {
@@ -213,7 +218,8 @@ export function createTraffic( { scene, earth, ellipsoid, ground, roads = create
 	const _inverse = new Matrix4();
 	const _matrix = new Matrix4();
 	const _q = new Quaternion();
-	const _up = new Vector3( 0, 1, 0 );
+	const _turn = new Euler( 0, 0, 0, 'YXZ' );
+	const paintOf = car => KINDS[ car.kind ].paints[ car.slot % KINDS[ car.kind ].paints.length ];
 	const _scale = new Vector3( 1, 1, 1 );
 	const _axis = new Vector3();
 	const RAD = Math.PI / 180;
@@ -234,6 +240,10 @@ export function createTraffic( { scene, earth, ellipsoid, ground, roads = create
 		car.y = null;
 		car.yAt = - Infinity;
 		car.knocked = null;
+		car.ride = null;
+		car.burnt = false;
+		// (Another car than went.)
+		car.model = ( car.kind === 'bus' ? FLEET.bus : FLEET.car )[ Math.floor( Math.random() * ( car.kind === 'bus' ? FLEET.bus : FLEET.car ).length ) ];
 		return true;
 
 	}
@@ -259,6 +269,20 @@ export function createTraffic( { scene, earth, ellipsoid, ground, roads = create
 			}
 
 			if ( ! group.parent ) scene.add( group );
+			if ( ! asked ) {
+
+				asked = true;
+				dressed( group ).then( made => {
+
+					look = made;
+					// (The boxes away for good.)
+					for ( const mesh of Object.values( meshes ) ) mesh.visible = false;
+
+				} ).catch( err => console.warn( 'The traffic\'s cars didn\'t load: plain ones', err?.message ?? err ) );
+
+			}
+
+			look?.begin();
 			fx.update( dt );
 			earth.updateMatrixWorld();
 			_inverse.copy( earth.matrixWorld ).invert();
@@ -330,7 +354,7 @@ export function createTraffic( { scene, earth, ellipsoid, ground, roads = create
 			while ( cars.length > most ) meshes[ cars[ cars.length - 1 ].kind ].setMatrixAt( cars.pop().slot, HIDDEN );
 			for ( const car of cars ) {
 
-				car.length = KINDS[ car.kind ].length;
+				car.length = look?.sizeOf( car )?.length ?? KINDS[ car.kind ].length;
 				if ( car.knocked ) continue;
 				let gone = ! car.edge;
 				if ( ! gone ) {
@@ -394,12 +418,15 @@ export function createTraffic( { scene, earth, ellipsoid, ground, roads = create
 						car.knocked = null;
 						car.parked = null;
 						car.edge = null;
+						car.ride = null;
+						car.burnt = false;
 						continue;
 
 					}
 
 					_matrix.compose( k.position, k.quaternion, k.crumple );
 					mesh.setMatrixAt( car.slot, _matrix );
+					look?.put( car, _matrix, paintOf( car ), false );
 					continue;
 
 				}
@@ -414,18 +441,18 @@ export function createTraffic( { scene, earth, ellipsoid, ground, roads = create
 					// a spot to start somewhere else.)
 					if ( y === null || ( car.y === null && Math.abs( y - player.position.y ) > 30 ) ) {
 
-						if ( car.y === null ) car.edge = null;
-						continue;
+						if ( car.y === null ) { car.edge = null; continue; }
 
-					}
+					} else car.y = y;
 
-					car.y = y;
 					car.yAt = clock;
 
 				}
 
 				if ( car.y === null ) continue;
-				_local.y = car.y;
+				// Eased over the ground its looks have found, tipped as the road is, and round the road's bends.
+				const ride = car.ride = rideOver( car.ride, { x: _local.x, z: _local.z, y: car.y, looked: car.yAt, heading: at.heading, speed: car.speed }, dt );
+				_local.y = ride.y;
 
 				// Bumped by the player's car: knocked flying.
 				const dx = _local.x - player.position.x, dz = _local.z - player.position.z;
@@ -438,17 +465,18 @@ export function createTraffic( { scene, earth, ellipsoid, ground, roads = create
 						position: _local.clone(),
 						velocity: forward.clone().multiplyScalar( push ).addScaledVector( away, push * 0.4 ).setY( car.kind === 'bus' ? 2 : 3 + player.speed * 0.3 ),
 						spin: new Vector3( Math.random() - 0.5, Math.random() - 0.5, Math.random() - 0.5 ).normalize().multiplyScalar( car.kind === 'bus' ? 1 : 3 + Math.random() * 4 ),
-						quaternion: new Quaternion().setFromAxisAngle( _up, - at.heading * RAD ),
+						quaternion: new Quaternion().setFromEuler( _turn.set( - ride.pitch, - ride.heading, 0 ) ),
 						floor: car.y,
 						lying: 0,
 						// Crumpled: shorter (its front stoved in) and a little squashed.
 						crumple: new Vector3( 1.04, hard ? 0.82 : 0.92, hard ? 0.74 : 0.88 ),
 					};
-					mesh.getColorAt( car.slot, _paint );
+					_paint.set( paintOf( car ) );
 					fx.burst( { at: _local.clone().setY( car.y + 0.8 ), push: car.knocked.velocity.clone().setY( 0 ), paint: _paint.clone(), floor: car.y, hard, bus: car.kind === 'bus' } );
 					if ( hard ) {
 
 						// Burnt black, burning till it's gone.
+						car.burnt = true;
 						mesh.setColorAt( car.slot, _paint.lerp( _burnt, 0.8 ) );
 						mesh.instanceColor.needsUpdate = true;
 						fx.ignite( car.knocked.position, LIE + 2 );
@@ -460,15 +488,17 @@ export function createTraffic( { scene, earth, ellipsoid, ground, roads = create
 				}
 
 				// Facing its way.
-				_q.setFromAxisAngle( _up, - at.heading * RAD );
+				_q.setFromEuler( _turn.set( - ride.pitch, - ride.heading, 0 ) );
 				( car.position ??= new Vector3() ).copy( _local );
 				_matrix.compose( _local, _q, _scale );
 				mesh.setMatrixAt( car.slot, _matrix );
+				look?.put( car, _matrix, paintOf( car ), true );
 
 			}
 
 			rayTurn = ( rayTurn + RAYS ) % Math.max( 1, cars.length );
 			for ( const mesh of Object.values( meshes ) ) mesh.instanceMatrix.needsUpdate = true;
+			look?.end();
 
 		},
 
@@ -479,6 +509,8 @@ export function createTraffic( { scene, earth, ellipsoid, ground, roads = create
 			return cars.map( c => ( { on: !! c.position && ! c.knocked && !! c.edge && c.y !== null, e: - ( c.position?.x ?? 0 ), n: c.position?.z ?? 0 } ) );
 
 		},
+
+		get look() { return look; },
 
 		// The cars drawn now (for tests): [ { kind, knocked, speed, position (scene) } ].
 		get shown() {
