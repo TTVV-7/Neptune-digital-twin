@@ -2585,6 +2585,7 @@ export async function start( { key, left = null, visit: token = null, earthVisit
 				traffic: () => $( 'pause' ).querySelector( '.traffic-toggle' ).checked,
 				toggle: $( 'pause' ).querySelector( '.goals-toggle' ),
 				police: $( 'pause' ).querySelector( '.police-toggle' ),
+				gold: { chip: $( 'drive-ui' ).querySelector( '.gold-chip' ), toggle: $( 'pause' ).querySelector( '.gold-toggle' ) },
 				cars: () => traffic.near,
 				say: ( ...word ) => screens.toast( ...word ),
 				small: () => phoneScreen,
