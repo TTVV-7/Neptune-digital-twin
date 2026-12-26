@@ -252,6 +252,19 @@ def rows( rng, kinds, long, across, every, jitter, size=0.08, depth=None ):
 def clear( made ):
 	for o in made: bpy.data.objects.remove( o )
 
+# The clear parts take the colour of what's next to them, so no edge or small copy goes dark: from ever smaller copies.
+def bled( im ):
+	a = np.asarray( im ).astype( np.float32 ) / 255; rgb, al = a[ ..., :3 ] * a[ ..., 3: ], a[ ..., 3: ]
+	levels = [ ( rgb, al ) ]
+	while levels[ - 1 ][ 1 ].shape[ 0 ] > 8:
+		c, w = levels[ - 1 ]; h = c.shape[ 0 ] // 2; k = c.shape[ 1 ] // 2
+		levels.append( tuple( x[ : h * 2, : k * 2 ].reshape( h, 2, k, 2, - 1 ).mean( ( 1, 3 ) ) for x in ( c, w ) ) )
+	fill = levels[ - 1 ][ 0 ] / np.maximum( levels[ - 1 ][ 1 ], 1e-4 )
+	for c, w in reversed( levels[ : - 1 ] ):
+		fill = np.repeat( np.repeat( fill, 2, 0 ), 2, 1 ); fill = fill * ( 1 - w ) + c
+	out = np.concatenate( [ np.where( al > 0.02, a[ ..., :3 ], fill ), al ], - 1 )
+	return Image.fromarray( ( np.clip( out, 0, 1 ) * 255 + 0.5 ).astype( np.uint8 ), 'RGBA' )
+
 if __name__ == '__main__':
 	SHEET = Image.new( 'RGBA', ( 2048, 2048 ) )
 	rng = random.Random( 7 )
@@ -266,18 +279,6 @@ if __name__ == '__main__':
 	made = plant( meshes, rows( rng, 10, 2.0, ( - 0.05, 0.05 ), 0.08, 0.03, 0.12 ) ); SHEET.paste( shoot( 'flower', 2.0, 1.0, ( 1024, 512 ) ), ( 1024, 896 ) ); clear( made )
 	made = plant( meshes, rows( rng, 10, 1.0, [ ( k - 5 ) * 0.125 for k in range( 11 ) ], 0.09, 0.04, 0.12 ) ); SHEET.paste( shoot( 'flower-top', 1.0, 1.0, ( 512, 512 ), True ), ( 1280, 1408 ) ); clear( made )
 	SHEET.paste( ( 255, 255, 255, 255 ), ( 1984, 1984, 2048, 2048 ) )
-	# The clear parts take the colour of what's next to them, so no edge or small copy goes dark: from ever smaller copies.
-	def bled( im ):
-		a = np.asarray( im ).astype( np.float32 ) / 255; rgb, al = a[ ..., :3 ] * a[ ..., 3: ], a[ ..., 3: ]
-		levels = [ ( rgb, al ) ]
-		while levels[ - 1 ][ 1 ].shape[ 0 ] > 8:
-			c, w = levels[ - 1 ]; h = c.shape[ 0 ] // 2; k = c.shape[ 1 ] // 2
-			levels.append( tuple( x[ : h * 2, : k * 2 ].reshape( h, 2, k, 2, - 1 ).mean( ( 1, 3 ) ) for x in ( c, w ) ) )
-		fill = levels[ - 1 ][ 0 ] / np.maximum( levels[ - 1 ][ 1 ], 1e-4 )
-		for c, w in reversed( levels[ : - 1 ] ):
-			fill = np.repeat( np.repeat( fill, 2, 0 ), 2, 1 ); fill = fill * ( 1 - w ) + c
-		out = np.concatenate( [ np.where( al > 0.02, a[ ..., :3 ], fill ), al ], - 1 )
-		return Image.fromarray( ( np.clip( out, 0, 1 ) * 255 + 0.5 ).astype( np.uint8 ), 'RGBA' )
 	whole = bled( SHEET ); whole.save( os.path.join( OUT, 'crops.png' ) )
 	whole.save( os.path.join( KIT, 'crops.webp' ), quality=82, alpha_quality=80, exact=True, method=6 )
 	whole.resize( ( 1024, 1024 ), Image.BOX ).save( os.path.join( KIT, 'crops-small.webp' ), quality=80, alpha_quality=80, exact=True, method=6 )
