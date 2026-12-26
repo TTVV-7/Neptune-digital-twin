@@ -3,6 +3,7 @@ import { SPOTS } from './places.js';
 import { CITY_CARDS } from './city-cards.js';
 import { GAMES, playLink } from './play-links.js';
 import { OFF_EARTH, WORLD_IDS } from './worlds.js';
+import { APPS } from './in-app.js';
 
 // Play stats (docs/world-drive.md, "Play stats"): what the page counts (stats.js) and the Worker
 // adds up a day (worker/drive/stats.js) for the owner's admin page. Plain data and small functions,
@@ -110,6 +111,11 @@ export function seenBucket( last, today ) {
 // A touch screen whose shorter side is at least this (CSS px) is a tablet's (deviceOf).
 const TABLET = 600;
 
+// What's counted again for a visit in World Drive's own app (in-app.js), so the admin page can put the
+// app beside the website: the visit, that it's this phone's first, that it drove, how far (the funnel's
+// steps, once a visit), and that it crashed.
+export const APP_COUNTS = [ 'visit', 'new', 'driving', ...names( DROVE ), 'crash' ];
+
 // What may be counted, and for each: what its keys may be (a function giving the key cleaned, or
 // null), and the most one post may add to it (all its keys together), so a page can't add a day's
 // worth at once. Times are seconds, but load_ms (milliseconds).
@@ -124,6 +130,9 @@ export const METRICS = {
 	// has one, else the referring site ('direct' for none). So a tagged link opened in an app that sends
 	// no referrer (ChatGPT's, Instagram's) counts by its tag, not as direct, and nothing counts twice.
 	from: { key: key => METRICS.source.key( key ) ?? METRICS.load.key( key ), most: 1 },
+	// The app's own visits ('android driving': APP_COUNTS), and the seconds driven in it.
+	app: { key: oneOf( APPS.flatMap( app => APP_COUNTS.map( what => `${ app } ${ what }` ) ) ), most: 12 },
+	app_play: { key: oneOf( APPS ), most: 1200 },
 	// The page was opened on a mini game's link (once a visit: play-links.js), worlddrive.app/mars-tycoon
 	// or ?play=: which game, whatever tag the link carries besides.
 	game_link: { key: key => GAMES.some( game => game.id === key ) ? key : null, most: 1 },

@@ -1,0 +1,67 @@
+package app.worlddrive;
+
+import android.app.AlertDialog;
+import android.net.ConnectivityManager;
+import android.net.NetworkCapabilities;
+import android.net.Uri;
+import android.os.Bundle;
+
+import androidx.browser.customtabs.CustomTabsCallback;
+
+import com.google.androidbrowserhelper.trusted.LauncherActivity;
+
+/** Opens worlddrive.app full screen, or says there's no connection. */
+public class MainActivity extends LauncherActivity {
+
+    private boolean offline;
+
+    @Override
+    protected void onCreate(Bundle state) {
+        // Set first: the launcher asks shouldLaunchImmediately() as it's created.
+        offline = !isOnline();
+        super.onCreate(state);
+        if (offline) sayOffline();
+    }
+
+    @Override
+    protected boolean shouldLaunchImmediately() {
+        return !offline;
+    }
+
+    /** Every address is opened with app=android, which the site knows the app by (src/drive-app/in-app.js). */
+    @Override
+    protected Uri getLaunchingUrl() {
+        Uri url = super.getLaunchingUrl();
+        if (url.getQueryParameter("app") != null) return url;
+        return url.buildUpon().appendQueryParameter("app", "android").build();
+    }
+
+    /** A page that doesn't load stays Chrome's to show: the default closes the app instead. */
+    @Override
+    protected CustomTabsCallback getCustomTabsCallback() {
+        return new CustomTabsCallback();
+    }
+
+    private void sayOffline() {
+        new AlertDialog.Builder(this, android.R.style.Theme_DeviceDefault_Dialog_Alert)
+                .setTitle(R.string.offline_title)
+                .setMessage(R.string.offline_message)
+                .setCancelable(false)
+                .setPositiveButton(R.string.offline_retry, (dialog, which) -> {
+                    if (!isOnline()) {
+                        sayOffline();
+                        return;
+                    }
+                    offline = false;
+                    launchTwa();
+                })
+                .setNegativeButton(R.string.offline_close, (dialog, which) -> finish())
+                .show();
+    }
+
+    private boolean isOnline() {
+        ConnectivityManager connections = getSystemService(ConnectivityManager.class);
+        NetworkCapabilities network = connections.getNetworkCapabilities(connections.getActiveNetwork());
+        return network != null && network.hasCapability(NetworkCapabilities.NET_CAPABILITY_INTERNET);
+    }
+}

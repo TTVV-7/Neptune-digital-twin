@@ -1,4 +1,5 @@
 import { EARTH_ONCE } from './earth-free.js';
+import { APP } from './in-app.js';
 import './pro.css';
 import { BOOSTS } from './boosts.js';
 import { CARS } from './cars.js';
@@ -29,6 +30,9 @@ const PASS_SWATCHES = SWATCHES.filter( swatch => ! swatch.find );
 export const PRICE = 'CA$19.99';
 export const DAY_PRICE = 'CA$0.99';
 export const MONTHLY_PRICE = 'CA$1.99/month';
+// The app's words in place of Buy. (Google Play lets an app say where else its pass is sold, but not link
+// or lead there: docs/android-app.md.)
+export const NOT_SOLD_HERE = 'The Supporter Pass isn\'t sold in the app: it\'s on World Drive\'s website. Bought there, it works here once you sign in.';
 const BADGE = '⭐ Supporter Pass';
 const COUNTS = [ 'No', 'One', 'Two', 'Three', 'Four', 'Five', 'Six', 'Seven', 'Eight', 'Nine', 'Ten', 'Eleven', 'Twelve', 'Thirteen', 'Fourteen', 'Fifteen', 'Sixteen', 'Seventeen', 'Eighteen', 'Nineteen', 'Twenty' ];
 const count = n => COUNTS[ n ] ?? String( n );
@@ -104,7 +108,7 @@ export function buyArea() {
 // The lifetime pass's price as the Worker says it is (SUPPORTER_PRICE), in the sheet's words.
 export function setPrice( price ) {
 
-	if ( ! price ) return;
+	if ( ! price || APP ) return;
 	sheet ??= build();
 	sheet.querySelector( '.pass-price' ).textContent = price;
 
@@ -135,7 +139,7 @@ function build() {
 					<span class="art-note">Illustration</span>
 				</header>
 				<p class="why" role="status" hidden></p>
-				<p class="lead">World Drive streams the real 3D world, and every drive costs us a little. The pass helps keep it running: <b>${ MONTHLY_PRICE }</b>, <b class="pass-price">${ PRICE }</b> once for good, or try it for a day. It comes with:</p>
+				<p class="lead">World Drive streams the real 3D world, and every drive costs us a little. The pass helps keep it running${ APP ? '' : `: <b>${ MONTHLY_PRICE }</b>, <b class="pass-price">${ PRICE }</b> once for good, or try it for a day` }. It comes with:</p>
 				<ul class="perks">
 					<li class="drives"><b>30 real Earth drives a day, drop in anywhere</b><span>Google's 3D map of the real world. Without the pass it's ${ EARTH_ONCE ? 'one free try' : 'one free drive a day' } with ${ FREE_EARTH_DROPS } drop-ins. City Drive, ${ freeWorlds() } are free for everyone.</span></li>${ PASS_WORLDS.length ? `
 					<li class="worlds"><span class="new">New</span><b>${ PASS_ONLY[ 0 ].toUpperCase() + PASS_ONLY.slice( 1 ) }</b><span>${ PASS_WORLDS.length === 1 ? 'A world' : 'Worlds' } only supporters drive on, from NASA's own maps: ${ PASS_WORLDS.map( id => WORLDS[ id ].blurb ?? WORLDS[ id ].name ).join( '; ' ) }.</span></li>` : '' }
@@ -156,8 +160,8 @@ function build() {
 				</ul>
 			</div>
 			<div class="buy-area">
-				<button type="button" class="primary buy" disabled>Coming soon</button>
-				<p class="small">Pay once, keep it for good. Buying opens soon.</p>
+${ APP ? '<p class="small">' + NOT_SOLD_HERE + '</p>' : `<button type="button" class="primary buy" disabled>Coming soon</button>
+				<p class="small">Pay once, keep it for good. Buying opens soon.</p>` }
 			</div>
 		</div>`;
 	dialog.querySelector( '.weather-chip' ).textContent = chipOf( CHIP );
