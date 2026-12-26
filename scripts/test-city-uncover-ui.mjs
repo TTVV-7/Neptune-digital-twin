@@ -216,4 +216,20 @@ test( 'the switch takes the gold off the street, and stays off', async () => {
 
 } );
 
+test( 'another place opened under the small map breaks nothing', async () => {
+
+	await go( desk );
+	await desk.waitForFunction( () => /%/.test( document.getElementById( 'lit' ).textContent ), null, { timeout: 30000 } );
+	// (What opening a place does, a few times: the words' half second falls differently each time.)
+	for ( let k = 0; k < 4; k ++ ) {
+
+		await desk.evaluate( () => window.cityDrive.uncover.opened() );
+		await desk.waitForTimeout( 1700 );
+
+	}
+
+	assert.deepEqual( await desk.evaluate( () => [ ...window.cityDrive.guard.failed.keys() ] ), [] );
+
+} );
+
 test( 'nothing went wrong on the way', () => assert.deepEqual( errors, [] ) );
