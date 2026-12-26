@@ -47,6 +47,36 @@ export function blocksOf( layers, x, y, { lat0, lon0, cos, small, heightOf } ) {
 
 }
 
+// How high (m) a building is likely to be by the ground it covers (m2), where the map doesn't say.
+export const guessed = area => area < 350 ? 6.5 : area < 1200 ? 9 : area < 6000 ? 12 : 10;
+
+// All of a map tile's buildings as blocks, the ones that cover most first: from-above.js's. tile: [ z, x, y ], x as it runs
+// on past the date line; tileOf: as blocksIn's. (The smaller copies of the tiles, under z14, say nothing of a building but its outline.)
+export async function tileBlocks( { tile: [ z, x, y ], lat0, lon0, cos }, tileOf, heightOf ) {
+
+	const n = 2 ** z, got = await tileOf( z, ( x % n + n ) % n, y ), list = [], whole = z === Z;
+	for ( const name of whole ? [ 'building', 'building_part' ] : [ 'building' ] ) {
+
+		const L = got?.layers[ name ];
+		for ( let i = 0; i < ( L?.length ?? 0 ); i ++ ) {
+
+			const f = L.feature( i ), p = f.properties;
+			if ( f.type !== 3 || p.is_underground || name === 'building' && p.has_parts ) continue;
+			const ring = f.loadGeometry()[ 0 ], E = L.extent;
+			if ( ! ring || ring.length < 4 || ring[ 0 ].x < 0 || ring[ 0 ].x >= E || ring[ 0 ].y < 0 || ring[ 0 ].y >= E ) continue;
+			const block = boxed( ring.map( q => [ ( ( x + q.x / E ) / n * 360 - 180 - lon0 ) * Math.PI / 180 * R * cos, ( Math.atan( Math.sinh( Math.PI * ( 1 - 2 * ( y + q.y / E ) / n ) ) ) - lat0 * Math.PI / 180 ) * R ] ) );
+			if ( ! block || block[ 2 ] * block[ 3 ] < 25 ) continue;
+			list.push( [ ...block, ( whole ? heightOf( p ) : null ) ?? guessed( block[ 2 ] * block[ 3 ] ), Number.parseInt( /^#[0-9a-f]{6}$/i.test( p.facade_color ?? '' ) ? p.facade_color.slice( 1 ) : '0', 16 ) ] );
+
+		}
+
+	}
+
+	list.sort( ( a, b ) => b[ 2 ] * b[ 3 ] - a[ 2 ] * a[ 3 ] );
+	return { blocks: Float32Array.from( list.flat() ), bytes: got?.bytes ?? 0 };
+
+}
+
 // A ring's box, turned as its longest side is: [ east, north, along, across, turn ], drawn in until it's no bigger than the ring, so it doesn't stand out into the street.
 export function boxed( ring ) {
 
@@ -104,7 +134,7 @@ export async function blocksIn( { dx, dy, side, ...of }, tileOf, kept ) {
 }
 
 // Greys and browns for those the map has no colour for.
-const PLAIN = [ 0x8d8a85, 0xa39d94, 0x7c7f84, 0x8f7a6b, 0xb0aaa0, 0x6f7780 ];
+export const PLAIN = [ 0x8d8a85, 0xa39d94, 0x7c7f84, 0x8f7a6b, 0xb0aaa0, 0x6f7780 ];
 
 // The blocks but those where `skip( east, north )`.
 export function leaveOut( blocks, skip ) {
