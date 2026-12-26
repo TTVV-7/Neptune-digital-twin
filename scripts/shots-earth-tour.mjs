@@ -69,7 +69,7 @@ try {
 	await page.evaluate( () => {
 
 		const { driver, earthTour } = window.drive, { way, at } = earthTour.sights.guide, a = way[ at.k + 2 ], b = way[ at.k + 8 ];
-		Object.assign( driver, { east: a.east, north: a.north, y: ( a.h ?? driver.y ) + 0.5, heading: Math.atan2( b.east - a.east, b.north - a.north ), speed: 1 } );
+		Object.assign( driver, { east: a.east, north: a.north, y: ( a.h ?? driver.y ) + 0.5, heading: Math.atan2( b.east - a.east, b.north - a.north ) * 180 / Math.PI, speed: 1 } );
 
 	} );
 	await page.waitForTimeout( Number( process.env.SETTLE ?? 12000 ) );

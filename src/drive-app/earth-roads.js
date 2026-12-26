@@ -181,7 +181,9 @@ export function prepareWay( way, step = 6 ) {
 // over the last one's height, so it stays under bridges and trees and on the deck of a bridge. One spot
 // that stands out from both beside it (a car in Google's picture) is levelled with them. look( east,
 // north, top, depth ) -> height or null; y: the ride's own height; now (s). Those near the ride are
-// looked for again every couple of seconds, as the ground comes in finer.
+// looked for again every couple of seconds, as the ground comes in finer, and so is any not found yet
+// (its height only a guess). The first is looked for at the ride's own height, so a guess made before
+// the ground was there never leads the rest astray.
 const CLOSE = 12, STALE = 2;
 export function layWay( way, from, { look, y, now, looks = 6, ahead = 60 } ) {
 
@@ -195,9 +197,11 @@ export function layWay( way, from, { look, y, now, looks = 6, ahead = 60 } ) {
 	for ( let k = from; k < end && looks > 0; k ++ ) {
 
 		const spot = way[ k ];
-		if ( spot.raw !== null && ( k > from + CLOSE || now - spot.at < STALE ) ) continue;
+		if ( spot.raw !== null && ( ( spot.found && k > from + CLOSE ) || now - spot.at < STALE ) ) continue;
 		const before = way[ k - 1 ]?.raw ?? null, near = k > from && before !== null ? before : spot.raw ?? y;
-		spot.raw = look( spot.east, spot.north, near + 4, 16 ) ?? near;
+		const seen = ( k === from ? look( spot.east, spot.north, y + 4, 16 ) : null ) ?? look( spot.east, spot.north, near + 4, 16 );
+		spot.found = seen !== null;
+		spot.raw = seen ?? ( k === from ? y : near );
 		spot.at = now;
 		looks --;
 		level( k - 1 );

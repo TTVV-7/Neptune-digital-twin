@@ -128,14 +128,26 @@ describe( 'the line on the ground', () => {
 
 	} );
 
-	test( 'with nothing loaded there it goes on level, and is looked for again near the ride', () => {
+	test( 'with nothing loaded there it goes on level, and is looked for till it\'s found', () => {
 
 		const line = way();
 		for ( let i = 0; i < 12; i ++ ) layWay( line, 0, { y: 5, now: 1, look: () => null } );
 		assert.ok( line.every( spot => spot.h === 5 ) );
 		for ( let i = 0; i < 12; i ++ ) layWay( line, 0, { y: 5, now: 4, look: () => 3 } );
 		assert.equal( line[ 2 ].h, 3 );
-		assert.equal( line.at( - 1 ).h, 5, 'far off it waits' );
+		assert.equal( line.at( - 1 ).h, 3 );
+		for ( let i = 0; i < 12; i ++ ) layWay( line, 0, { y: 3, now: 9, look: () => 2.5 } );
+		assert.equal( line[ 2 ].h, 2.5, 'finer ground, near the ride' );
+		assert.equal( line.at( - 1 ).h, 3, 'far off it waits' );
+
+	} );
+
+	test( 'the ground come in far under the guess, it\'s found from where the ride has landed', () => {
+
+		const line = way(), at = height => ( e, n, top, depth ) => height <= top && height >= top - depth ? height : null;
+		for ( let i = 0; i < 12; i ++ ) layWay( line, 0, { y: 0, now: 1, look: () => null } );
+		for ( let i = 0; i < 24; i ++ ) layWay( line, 0, { y: - 13, now: 4 + i / 60, look: at( - 13 ) } );
+		assert.ok( line.every( spot => spot.h === - 13 ), JSON.stringify( line.map( s => s.h ) ) );
 
 	} );
 

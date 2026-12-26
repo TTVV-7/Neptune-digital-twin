@@ -122,6 +122,13 @@ body.sighting :is( #drive-ui, #live-tags, .sights-open, #earth-top ) {
 	display: none !important;
 }
 
+/* (Dark on the yellow.) */
+#sights .take kbd {
+	border-color: rgba( 0, 0, 0, 0.25 );
+	background: rgba( 0, 0, 0, 0.1 );
+	color: rgba( 0, 0, 0, 0.65 );
+}
+
 #sights {
 	padding-bottom: max( 34px, calc( 26px + env( safe-area-inset-bottom, 0px ) ) );
 }
