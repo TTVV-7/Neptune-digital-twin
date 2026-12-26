@@ -51,6 +51,9 @@ for ( const side of [ - 1, 1 ] ) {
 
 }
 
+// (One name for every road, the walks having none.)
+names.of = city.roads.map( ( road, i ) => names.of[ i ] ?? 0 );
+
 // The bank its far end stands on, as the lidar has it (this city's own ground lies 2 m too low there, a step no car climbs): never lowered.
 const bank = [ [ long - 14, b.road( long - 14 ) - 0.4 ], [ long - 1, b.road( long ) - 0.1 ], [ long + 4, 19 ], [ long + 13, 18.7 ], [ long + 29, 18 ], [ long + 45, 17.1 ], [ long + 61, 16.3 ], [ long + 69, 15.9 ], [ long + 86, 15 ] ];
 let raised = 0;
@@ -67,4 +70,4 @@ const deck = [];
 for ( let d = 0; d <= long + 10; d += 10 ) deck.push( [ d, + b.road( d ).toFixed( 2 ) ] );
 Object.assign( record, { code: true, own: entry.own, side: b.side, lead: 0, part: [ 0, Math.round( long ) ], wide: entry.half, towers, tower_top: entry.top, deck } );
 console.log( `ground raised at ${ raised }; its road ${ on }, ways on from it ${ off }; ground at its ends ${ [ - 5, 5, long - 5, long + 5 ].map( d => ground( ...b.place( d, 0 ) ) ) }, its road there ${ [ 0, long ].map( d => b.road( d ).toFixed( 1 ) ) }` );
-if ( ! process.argv.includes( '--dry' ) ) { writeFileSync( at( '' ), JSON.stringify( city ) ); writeFileSync( at( '.lanes' ), JSON.stringify( lanes ) ); writeFileSync( new URL( `../drive/public/cities/${ file }`, import.meta.url ), Buffer.concat( [ Buffer.from( raw.buffer ), bytes.subarray( raw.byteLength ) ] ) ); }
+if ( ! process.argv.includes( '--dry' ) ) { writeFileSync( at( '' ), JSON.stringify( city ) ); writeFileSync( at( '.lanes' ), JSON.stringify( lanes ) ); writeFileSync( at( '.names' ), JSON.stringify( names ) ); writeFileSync( new URL( `../drive/public/cities/${ file }`, import.meta.url ), Buffer.concat( [ Buffer.from( raw.buffer ), bytes.subarray( raw.byteLength ) ] ) ); }
