@@ -91,6 +91,8 @@ export function createUncover( { renderer, scene, camera, driver, hud, game, sma
 		of = city();
 		own = of?.data?.roads && of.data.origin ? make( of.data.roads, 0, 0, areasOf( of.data.id, of.spec.name ) ) : null;
 		areaNow = null;
+		// (Where you are is looked up again before it's said.)
+		placed = 0;
 		naming.at = null;
 		patch.at = null;
 		whole.of = null;
