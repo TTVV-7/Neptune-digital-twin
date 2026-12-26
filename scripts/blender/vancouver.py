@@ -400,39 +400,6 @@ def rogers_arena():
     return k.node("rogers-arena", 7.0, 0.5, 10)
 
 
-def convention_centre():
-    # The Convention Centre's west hall: six acres of meadow for a roof, folded like the hills behind it,
-    # over walls of clear glass on the water.
-    k = Kit()
-    grass = mat("cc_meadow", 0x7D8A4B, 1.0)
-    grass2 = mat("cc_meadow2", 0x8E9552, 1.0)
-    grass3 = mat("cc_meadow3", 0x6B8045, 1.0)
-    white = mat("cc_white", 0xE6E7E3, 0.6)
-    clear = glass(0x6B94A0)
-    grey = mat("cast", 0xB9B6AE, 0.9)
-    wood = mat("cc_wood", 0xA9794C, 0.8)
-    # Its plan's corners and the roof's height at each.
-    V = {"a": (-52, -67, 17), "b": (15, -68.5, 21), "c": (38, -69, 13), "d": (101, -69, 26), "e": (73.5, 38, 18), "f": (69.5, 71.5, 13), "g": (-40.5, 71.5, 24), "h": (-57, 65, 19), "i": (-100, 49, 12), "j": (-56, 38, 27), "k": (18, 31.5, 15), "l": (40, 33, 22), "m": (12, 71.5, 14)}
-    folds = [("aij", grass3), ("ihj", grass), ("ajk", grass), ("akb", grass2), ("bkl", grass3), ("blc", grass), ("cle", grass2), ("ced", grass), ("jhg", grass2), ("jgm", grass3), ("jmk", grass2), ("kml", grass), ("lmf", grass3), ("lfe", grass)]
-    for names, m in folds:
-        k.poly(m, *[(V[q][0], V[q][2] + 0.9, V[q][1]) for q in names])
-        k.poly(white, *[(V[q][0], V[q][2], V[q][1]) for q in names])
-    rim = "abcdefmghi"
-    for p, q in zip(rim, rim[1:] + rim[:1]):
-        (x0, z0, y0), (x1, z1, y1) = V[p], V[q]
-        k.poly(white, (x0, y0 - 0.2, z0), (x1, y1 - 0.2, z1), (x1, y1 + 1.3, z1), (x0, y0 + 1.3, z0))
-        inset = lambda x, z: (x * 0.965 + 0.3, z * 0.955)  # noqa: E731
-        F, h = wall(inset(x0, z0), inset(x1, z1), (0, 0))
-        flip = (F(h, 0)[0] - inset(x1, z1)[0]) ** 2 + (F(h, 0)[2] - inset(x1, z1)[1]) ** 2 > 1
-        ya, yb = (y1, y0) if flip else (y0, y1)
-        n = max(2, round(h * 2 / 4.6))
-        k.panels(white, lambda u, v, d, F=F, h=h, ya=ya, yb=yb: F(mix(-h, h, u), mix(4.2, mix(ya, yb, u), v), d), n, 3, (0.05, 0.04), 0.3, clear)
-        k.poly(wood, F(-h, 4.2, -5), F(h, 4.2, -5), F(h, yb - 0.5, -5), F(-h, ya - 0.5, -5))
-        k.box(grey, (h * 2 + 6, 4.2, 9), (0, 0, 0), F)
-    k.poly(grey, *[(V[q][0] * 0.98, 4.2, V[q][1] * 0.98) for q in rim])
-    return k.node("convention-centre", 9.0, 0.55, 12)
-
-
 def cement_silos():
     # The cement works on Granville Island: six silos 22 m tall in a row, painted all round, a conveyor along their heads, the grey
     # bins past them, the batching tower and its steel silos behind. (Theirs is a mural by two artists; these patterns are our own.)
@@ -556,7 +523,7 @@ def cement_silos():
     return k.node("cement-silos", 8.0, 0.5, 12)
 
 
-BUILD = {f.__name__.replace("_", "-"): f for f in (public_library, sun_tower, marine_building, dominion_building, vancouver_house, bloedel_conservatory, rogers_arena, convention_centre, cement_silos)}
+BUILD = {f.__name__.replace("_", "-"): f for f in (public_library, sun_tower, marine_building, dominion_building, vancouver_house, bloedel_conservatory, rogers_arena, cement_silos)}
 BUILD["vancouver-city-hall"] = city_hall
 
 if __name__ == "__main__":
