@@ -25,26 +25,28 @@ export function seaDistance( ground, name = 'sea' ) {
 
 // A river between stone walls (place.js's `walled`): the ground's heights with each wet point beside the land as high as the
 // land round it, so the city is level right to the wall's top and not let down to the river's bed.
-const walls = new WeakMap();
+// A harbour city (`quays`, in its file's ground) has the same along its built shores only: not by its beaches and parks,
+// nor where the shore's a bank higher than a quay.
+const walls = new WeakMap(), QUAY = 5;
 export function toTheWall( ground ) {
 
 	let made = walls.get( ground );
 	if ( made ) return made;
-	const { columns, rows, kinds, heights } = ground, sea = kindOf( ground, 'sea' );
+	const { columns, rows, kinds, heights } = ground, sea = kindOf( ground, 'sea' ), land = kindOf( ground, 'land' ), beach = kindOf( ground, 'sand' );
 	made = Float32Array.from( heights );
 	for ( let r = 0; r < rows; r ++ ) for ( let c = 0; c < columns; c ++ ) {
 
 		const i = r * columns + c;
 		if ( kinds[ i ] !== sea ) continue;
-		let sum = 0, n = 0;
+		let sum = 0, n = 0, built = 0, sand = 0;
 		for ( let y = Math.max( 0, r - 1 ); y <= Math.min( rows - 1, r + 1 ); y ++ ) for ( let x = Math.max( 0, c - 1 ); x <= Math.min( columns - 1, c + 1 ); x ++ ) {
 
 			const j = y * columns + x;
-			if ( kinds[ j ] !== sea ) { sum += heights[ j ]; n ++; }
+			if ( kinds[ j ] !== sea ) { sum += heights[ j ]; n ++; built += kinds[ j ] === land; sand += kinds[ j ] === beach; }
 
 		}
 
-		if ( n ) made[ i ] = sum / n;
+		if ( n && ( ground.walled || ! sand && built * 2 > n && sum < QUAY * n ) ) made[ i ] = sum / n;
 
 	}
 
@@ -147,7 +149,7 @@ const jitter = ( x, z, k ) => { const v = Math.sin( x * 12.9898 + z * 78.233 + k
 export function shoreline( ground, first, tint, sand = null ) {
 
 	const SAND = sand === null ? GOLDEN : new Color( sand ), DAMP = sand === null ? GOLDEN_DAMP : new Color( sand ).multiplyScalar( 0.45 );
-	const { columns, rows, spacing, west, north, kinds, walled } = ground, heights = walled ? toTheWall( ground ) : ground.heights;
+	const { columns, rows, spacing, west, north, kinds, walled } = ground, heights = walled || ground.quays ? toTheWall( ground ) : ground.heights;
 	const names = ground.kinds_names ?? [ 'land', 'sea', 'green', 'sand', 'lake' ], sea = names.indexOf( 'sea' );
 	const s = seaDistance( ground ), position = [], colour = [], index = [], walls = [];
 	const slope = ( i, r, c ) => {

@@ -448,7 +448,7 @@ export function groundLook( ground, names, roads, built, gravel = false ) {
 	}
 
 	// Along a river's walls (shore.js) a town is paved to the edge: there's nothing built on the water to say it's one.
-	if ( ground.walled ) {
+	if ( ground.walled || ground.quays ) {
 
 		const sea = names.indexOf( 'sea' ), land = names.indexOf( 'land' ), paving = built.paving.slice();
 		for ( let r = 0; r < rows; r ++ ) for ( let c = 0; c < columns; c ++ ) {

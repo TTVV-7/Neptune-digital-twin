@@ -1407,6 +1407,7 @@ async function openCity( id, { hold = false } = {} ) {
 		if ( icons?.landmarks.length ) data.landmarks = [ ...data.landmarks ?? [], ...icons.landmarks ];
 		// (Its own ground level, under one that lies on it with a pool and a square: `evened`.)
 		for ( const icon of icons?.landmarks ?? [] ) if ( icon.evened && data.ground?.heights ) evenGround( { e: icon.at[ 0 ], n: icon.at[ 1 ], heading: icon.heading, flat: icon.evened }, data.ground, i => data.ground.kinds?.[ i ] === 1, 0 );
+		if ( spec.quays && data.ground ) data.ground.quays = true;
 		// (And its own paved ground, where the map has it as a park.)
 		if ( icons?.landmarks.length && data.ground ) paveYards( icons.landmarks, data.ground, ( data.ground.kinds_names ?? [ 'land', 'sea', 'green' ] ).indexOf( 'green' ) );
 		// The overhead wires the map has (scripts/make-wires.py).

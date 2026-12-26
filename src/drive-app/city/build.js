@@ -407,6 +407,14 @@ function readGround( { columns, rows }, buffer ) {
 
 }
 
+// Whether a grid square is along a harbour's quay: one of its wet corners as high as the land (shore.js).
+function quayAt( ground, i ) {
+
+	const { columns, heights } = ground, made = toTheWall( ground );
+	return made[ i ] !== heights[ i ] || made[ i + 1 ] !== heights[ i + 1 ] || made[ i + columns ] !== heights[ i + columns ] || made[ i + columns + 1 ] !== heights[ i + columns + 1 ];
+
+}
+
 // The ground's height (m above sea level) at (east, north), between its grid's points.
 export function groundHeight( ground, east, north ) {
 
@@ -417,7 +425,7 @@ export function groundHeight( ground, east, north ) {
 	const i = r0 * columns + c0;
 	// On the same two triangles a grid square is drawn as (buildGround's a d b and b d e), so what's
 	// set on the ground sits exactly on it rather than on a smoother surface cutting through it.
-	if ( ground.walled ) {
+	if ( ground.walled || ground.quays && quayAt( ground, i ) ) {
 
 		// (Level to the river's wall, and straight down there: shore.js.)
 		const on = ( { [ i ]: a, [ i + 1 ]: b, [ i + columns ]: d, [ i + columns + 1 ]: e } ) => fc + fr <= 1 ? a + ( b - a ) * fc + ( d - a ) * fr : e + ( d - e ) * ( 1 - fc ) + ( b - e ) * ( 1 - fr );
