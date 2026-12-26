@@ -1,4 +1,4 @@
-"""Curtain walls for the glass towers ( paradox.py, wallcentre.py, electra.py, telusgarden.py, parq.py ): a picture of glass a few floors tall, rings
+"""Curtain walls for the glass towers ( paradox.py, wallcentre.py, electra.py, telusgarden.py, parq.py, butterfly.py, shangrila.py, woodwards.py, macblo.py ): a picture of glass a few floors tall, rings
 of wall between two plans, lids, and little things on roofs. Plans are lists of ( x, z ) with their outside on the left, as brickwork.py has them."""
 import math
 import os
@@ -49,6 +49,14 @@ def curtain(name, high, low, mullion, floors=4, bays=6, band=None, deep=0.12, ba
 def plain(name, tone, rough=0.5, rag=0.04, seed=2):
     rnd = np.random.default_rng(seed)
     return picture(name, np.clip(rgb(tone) * (1 + rag * noise((128, 128), 20, 20, rnd) + rag * 0.5 * noise((128, 128), 2, 2, rnd))[..., None], 0, 1), rough)
+
+
+class Even(Skin):
+    """Faces of one tone: they all wear the same spot of their picture, which packs far smaller."""
+
+    def poly(self, *pts):
+        super().poly(*pts)
+        self.at[-len(pts):] = [(0.5, 0.5)] * len(pts)
 
 
 def gravel(name, tone=0x94928c):
