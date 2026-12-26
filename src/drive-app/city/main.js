@@ -143,6 +143,7 @@ import { carryOn, watchGraphics } from './graphics-lost.js';
 import { createFloor, drawRatio, MOST_PIXELS } from './picture-size.js';
 import { couldNotOpen, createGuard, keepSpot, lastSpot, watchWait } from './hold-up.js';
 import { createYou } from './you.js';
+import { createOthers } from './others.js';
 import { tyreGround } from './tyre-ground.js';
 import { createUncover } from './uncover.js';
 import { createPipes } from './pipes.js';
@@ -412,7 +413,7 @@ const walker = { keys: new Set(), enabled: false, yaw: 0, pitch: 0, setPose() {}
 const keysCard = createKeysCard( { keyOpens: () => ! driver.aircraft?.on, handbrake: () => driver.handbrake } );
 const driver = new Driver( {
 	camera, models, controls: walker, getColliders: carGrounds, hud, onStop: () => { you.stopped(); if ( ! game.stopped() ) showMenu( true ); },
-	onScore: run => you.scored( run ),
+	onScore: run => { you.scored( run ); others.scored( run ); },
 	fly: false, booster: true, drift: true, crash: 'launch', walls: 'slide', plane: true, effects: { detail: 1, calm: false },
 } );
 // (A great flight of steps is driven up, however steep: its risers aren't walls. icon-art.js marks them.)
@@ -508,8 +509,11 @@ const state = { vehicle: null, entry: null, start: null };
 const game = createMainGame( {
 	renderer, scene, camera, canvas: renderer.domElement, driver, hud, walker, grounds: footGrounds, showMenu, resumeDrive: () => resume(), solids: createFootSolids( { city: () => city, outskirts: () => outskirts, insides: () => insides } ),
 	open: inHole, veils: () => insides.panels(),
+	// How loud the rain is (sfx.js): as it's drawn, and none under a roof. (The weather's made further up or down.)
+	rain: () => ( weather.state.rain > 0 && ! below.state.zone ? weather.state.shown * Math.min( 1, 0.4 + weather.state.rain / 4000 ) : 0 ),
 	ride: () => state,
 	onPad: () => you.pad(),
+	onHonk: () => others.honk(),
 	echo: () => Math.max( below.state.share, halls.ride * 0.8 ),
 	crowd: () => halls.crowd,
 	hideMenu: () => { $( 'menu' ).hidden = true; },
@@ -851,7 +855,7 @@ const farmSaid = new Map();
 {
 
 	const tests = new WeakMap(), inBuilding = of => tests.get( of ) ?? tests.set( of, buildingTest( of ) ).get( of );
-	farms = createFarms( { scene, small: touch, heightIn: farmHeight,
+	farms = createFarms( { scene, small: touch, heightIn: farmHeight, ready: mesh => arrivals.ready( mesh, breath ),
 		squares: () => city?.data?.ground?.farm || outskirts?.ready.some( tile => tile.ground?.farm ) ? [ { ground: city.data.ground, key: `own ${ city.data.origin }` }, ...( outskirts?.ready ?? [] ).filter( tile => tile.ground ).map( ( { ground, dx, dy } ) => ( { ground, dx, dy, key: `${ city.data.origin } ${ dx },${ dy }` } ) ) ] : [],
 		// (Nothing's sown on a street or through a house.)
 		clear( east, north, by ) {
@@ -867,12 +871,15 @@ const farmSaid = new Map();
 function farming( dt, here ) {
 
 	if ( ! city?.roadsNear ) return;
-	farms.update( - camera.position.x, camera.position.z );
+	const east = - camera.position.x, north = camera.position.z, floor = outskirts?.heightAt( east, north ) ?? city.heightAt( east, north );
+	// (The car, where it's down on the ground: the crop's laid down under it.)
+	const rolls = driver.active && ! float.on && Math.abs( driver.y - ( outskirts?.heightAt( driver.east, driver.north ) ?? city.heightAt( driver.east, driver.north ) ) ) < 1.5;
+	farms.update( east, north, { high: camera.position.y - floor, way: [ ahead.x, ahead.z ], ride: rolls ? { east: driver.east, north: driver.north, heading: driver.heading } : null } );
 	if ( ! here || ( farmLooked += dt ) < 0.5 ) return;
 	farmLooked = 0;
 	// (Beside the road as much as on it: a little to each side of the way ahead.)
-	const h = here.heading * Math.PI / 180, ahead = [ Math.sin( h ), Math.cos( h ) ];
-	const kind = [ [ 0, 0 ], [ 22, 18 ], [ - 22, 18 ] ].map( ( [ side, on ] ) => farms.at( here.east + ahead[ 0 ] * on + ahead[ 1 ] * side, here.north + ahead[ 1 ] * on - ahead[ 0 ] * side ) ).find( id => id > 1 );
+	const h = here.heading * Math.PI / 180, front = [ Math.sin( h ), Math.cos( h ) ];
+	const kind = [ [ 0, 0 ], [ 22, 18 ], [ - 22, 18 ] ].map( ( [ side, on ] ) => farms.at( here.east + front[ 0 ] * on + front[ 1 ] * side, here.north + front[ 1 ] * on - front[ 0 ] * side ) ).find( id => id > 1 );
 	const now = performance.now();
 	// (A plain field's no news; the rest once in a few minutes each, and not on each other's heels.)
 	if ( ! kind || now - ( farmSaid.get( kind ) ?? - Infinity ) < 240000 || now - Math.max( 0, ...farmSaid.values() ) < 12000 ) return;
@@ -966,6 +973,7 @@ function hurtCar( by ) {
 		driver.mult = 1;
 		driver.showScore();
 		hud.flash?.( 'Wrecked! Patching it up…', 'crash' );
+		game.sfx?.play( 'wreck' );
 
 	}
 
@@ -973,8 +981,25 @@ function hurtCar( by ) {
 
 }
 
+// A jump come down (more than a hop), and a stunt's tricks landed with it (drive.js's landedAt).
+let flying = 0, landed = - Infinity, flashed = false;
+function hearJumps() {
+
+	if ( driver.grounded && flying > 0.5 && ! float.on && ! driver.aircraft?.on ) game.sfx?.play( 'landing', Math.min( 1, 0.4 + flying / 3 ) );
+	flying = driver.airTime;
+	if ( driver.landedAt > landed ) game.sfx?.play( 'trick' );
+	landed = driver.landedAt;
+
+}
+
 // Into a steel column of a raised railway (elevated.js), so fast (m/s).
-function struckColumn( into ) { if ( into > HARD ) hurtCar( ( into - HARD ) / 85 ); }
+function struckColumn( into ) {
+
+	if ( into <= HARD ) return;
+	game.sfx?.play( 'wall', Math.min( 1, 0.35 + into / 25 ) );
+	hurtCar( ( into - HARD ) / 85 );
+
+}
 
 let thrownBack = null;
 const PLAIN_WALLS = new Set( [ 'tunnels', 'landmarks', 'bridgeworks', 'parkades', 'front steps' ] );
@@ -992,6 +1017,15 @@ driver.onWall = ( into, wall ) => {
 	for ( let o = hit?.object; o; o = o.parent ) if ( PLAIN_WALLS.has( o.name ) ) glass = false;
 	// (Broken into: workshop.js's opened a hole there.)
 	if ( ! wall.brokeIn ) damage.wall( hit ? hit.point : point, wallNormal, into, glass );
+	// (Into a building: the wall coming down. Else the thud, as hard as it was met, and its window.)
+	if ( wall.brokeIn ) game.sfx?.play( 'building' );
+	else {
+
+		game.sfx?.play( 'wall', Math.min( 1, 0.35 + into / 25 ) );
+		if ( glass && into >= GLASS ) game.sfx?.play( 'window' );
+
+	}
+
 	if ( glass && into >= GLASS ) scoreHit( 'Window smashed', 50 );
 	if ( into >= SMASH ) {
 
@@ -1035,6 +1069,9 @@ function scoreHit( name, points ) {
 	stats.once( 'city', 'first_hit' );
 	you.hit( name );
 	workshop.hit( name );
+	// (A window's and a wall's own sounds are played where they're met.)
+	if ( name === 'Through a building' ) game.sfx?.play( 'building' );
+	else if ( name !== 'Window smashed' && name !== 'Wall smashed' ) game.sfx?.play( 'bins', Math.min( 1, 0.55 + points / 300 ) );
 	cheer( Math.min( 1.2, 0.4 + points / 200 ) );
 	// (Cars and the heavier things hurt the car a little too.)
 	if ( points >= 100 && name !== 'Wall smashed' ) hurtCar( ( points >= 200 ? 0.07 : 0.035 ) * ( driver.power?.hurt ?? 1 ) );
@@ -1945,6 +1982,7 @@ async function drive( put = null ) {
 		game.put( vehicle );
 		you.dropped();
 		resume();
+		others.dropped();
 
 	} finally {
 
@@ -2559,7 +2597,12 @@ function afloat( dt ) {
 	if ( ! boat ) return;
 	// (Flooded, as high as the flood is: deep enough, and not up on a bridge over it.)
 	const { kind, land } = waterAt( driver.east, driver.north ), flooded = flooding.depth > ( float.on ? 0.65 : 0.85 ) && driver.y < land + flooding.depth + 0.6;
-	if ( float.update( dt, { grounded: driver.grounded, y: driver.y, ground: land, flooded, under: !! below.state.zone, pond: kind === 'lake' } ) ) hud.flash?.( float.on ? 'Boat mode' : 'Back on land' );
+	if ( float.update( dt, { grounded: driver.grounded, y: driver.y, ground: land, flooded, under: !! below.state.zone, pond: kind === 'lake' } ) ) {
+
+		hud.flash?.( float.on ? 'Boat mode' : 'Back on land' );
+		if ( float.on ) game.sfx?.play( 'splash' );
+
+	}
 
 	if ( boat.mesh.parent !== entry.pivot ) {
 
@@ -2630,7 +2673,7 @@ function showNear() {
 }
 // Your level, coins, name and account, City Drive's leaderboard, the way back to the globe and the
 // goals (you.js): the main game's own, and none of them in the way of driving.
-const you = createYou( { scene, camera, driver, hud, chase, game, ride: () => state, city: () => city, vehicles: () => everyRide, whereIs, streets: () => chart.of === city ? chart.points : null, stats, resume: () => resume(), quiet: () => sights.busy || trips.on, workshop: () => workshop, areaNow: () => uncover.area } );
+const you = createYou( { scene, camera, driver, hud, chase, game, ride: () => state, city: () => city, vehicles: () => everyRide, whereIs, streets: () => chart.of === city ? chart.points : null, stats, resume: () => resume(), quiet: () => sights.busy || trips.on, workshop: () => workshop, areaNow: () => uncover.area, together: () => others.together, onWho: () => others.rehello(), partyNow: () => others.party } );
 you.onRides( refreshRides );
 // Uncover the Earth (uncover.js): the streets you've driven stay lit, on the road, on the small map and
 // in the city from above (U).
@@ -2688,7 +2731,22 @@ const doors = createDoors( { scene, insides, colliders: grounds, small: touch, g
 const sights = createSights( { scene, camera, driver, hud, game, city: () => city, outskirts: () => outskirts, whereIs, spotOf, streetsAt, afloat: () => float.on, goTo, named, resume: () => resume(), stats, later: () => workshop.store.lent || trips.on, onGuide: () => trips.stop(), deeds: you.deeds } );
 // Directions from one place to another, anywhere (trips.js).
 const trips = createTrips( { scene, camera, driver, hud, game, city: () => city, outskirts: () => outskirts, streets: () => sights.ways, whereIs, spotOf, afloat: () => float.on, goTo, buildAt, map: () => world.map, openMap: open => toggleChart( open ), onStart: () => sights.stop(), stats, visit: () => you.visit } );
-you.start().catch( err => console.warn( 'City Drive: no account', err?.message ?? err ) );
+// The others driving here, their cars, and driving with friends (others.js): once the visit's known.
+const others = createOthers( {
+	scene, camera, driver, loader: models.loader, vehicles: everyRide, small: touch, whereIs, spotOf, grounds, blocks, stats, drive, buildAt,
+	name: () => city?.spec.name, ride: () => state, mode: () => game.here() ? 'driving' : 'paused',
+	groundAt: ( east, north ) => outskirts?.heightAt( east, north ) ?? city?.heightAt( east, north ),
+	built: ( east, north ) => Math.max( Math.abs( east ), Math.abs( north ) ) < city.data.size[ 0 ] / 2 - 5 || !! outskirts?.under( east, north ),
+	shown: () => !! city && ! view.opening && ! uncover.on && ! sights.on,
+	async ready( pivot ) {
+
+		shine.dress( pivot );
+		if ( shadows ) pivot.traverse( o => { if ( o.isMesh ) o.castShadow = true; } );
+		await arrivals.ready( pivot, breath ).catch( err => console.warn( 'City Drive: shaders not readied', err?.message ?? err ) );
+
+	},
+} );
+you.start().catch( err => console.warn( 'City Drive: no account', err?.message ?? err ) ).then( () => others.start( { visit: you.visit, config: you.config, player: () => you.board?.player ?? null } ) );
 
 const timer = new Timer();
 const ahead = new Vector3();
@@ -2722,6 +2780,7 @@ renderer.setAnimationLoop( time => {
 	if ( driver.active ) {
 
 		guard( 'driver', () => driver.update( dt ) );
+		guard( 'jumps', hearJumps );
 		guard( 'count', () => countDriving( dt ) );
 
 	}
@@ -2784,6 +2843,7 @@ renderer.setAnimationLoop( time => {
 			}
 
 			you.stunt();
+			if ( jump.first ) game.sfx?.play( 'discovery' );
 			driver.payTricks( [ { name: jump.first ? 'Stunt spot found' : 'Stunt spot', points: jump.first ? 500 : 100 } ] );
 
 		}
@@ -2881,6 +2941,7 @@ renderer.setAnimationLoop( time => {
 
 	} );
 	guard( 'traffic', () => city?.traffic?.update( camera.position, dt, driver, city.walkers, city.trains, game.walking ? here : null ) );
+	guard( 'others', () => others.update( dt ) );
 	guard( 'signals', () => city?.signals?.update( camera.position, dt, city.traffic?.clock ?? 0 ) );
 	guard( 'animals', () => animals( dt, here, flood.sea ) );
 	// (Well down a tunnel, only what may be seen at its end.)
@@ -2891,6 +2952,9 @@ renderer.setAnimationLoop( time => {
 
 		weather.shelter( !! ( below.state.eye?.roofed || below.state.zone?.roofed || submarine.under || halls.eye > 0.3 || halls.glazed || insides.state.inside ) );
 		weather.update( dt );
+		// Thunder, a moment after the lightning.
+		if ( weather.flashing && ! flashed ) game.sfx?.play( 'thunder', 1, 0.6 + Math.random() );
+		flashed = weather.flashing;
 
 	} );
 	guard( 'light', () => light( dt ) );
@@ -2950,7 +3014,7 @@ renderer.setAnimationLoop( time => {
 } );
 
 // For the tests, and poking around from the console.
-window.cityDrive = { guard, submarine, flood, flooding, below, game, gamepad, coach, you, chase, damage, uncover, pipes, sights, trips, workshop, insides, doors, styles, weather, daytime, scene, camera, driver, models, renderer, get city() {
+window.cityDrive = { guard, submarine, flood, flooding, below, game, gamepad, coach, you, chase, damage, uncover, pipes, sights, trips, workshop, others, insides, doors, styles, weather, daytime, scene, camera, driver, models, renderer, get city() {
 
 	return city;
 

@@ -684,6 +684,21 @@ taken down after a moment of silence, so nothing runs while it's quiet. **Engine
 pause menu (kept in this browser, on unless switched off) turns it all off. On the dev server it's
 off unless a test asks for it (`window.worldDriveMusicTest`, as the music).
 
+### Recorded sounds (City Drive and Hometown Heist)
+
+Besides what's made in code, a few recordings in `drive/public/sounds/` (src/drive-app/sfx.js). They were
+generated through Higgsfield on a paid plan: the effects with Mirelo SFX 2.0, the Heist's track with
+ElevenLabs Music v2.5. ElevenLabs' music terms allow a game like this as an "Indie Game" (under US$500,000
+from the game since its release and under US$1,000,000 from all games last financial year); past that,
+the track needs another plan or has to go within 60 days.
+
+- **Crashes:** a wall, a window, through a building with the ram, street things knocked over, wrecked.
+- **Rewards:** a coin for a bonus, a new sight or stunt spot, a stunt landed, a goal done, a level up.
+- **Water, air and sky:** the boat going in, a jump landing, rain and thunder.
+
+They go off with **Engine sounds** in the pause menu. Hometown Heist's music plays during a run and goes
+off with **SOUND OFF**. Tests: `npm run test:sfx`.
+
 ### The car's shadow and the feel of speed (since 2026-12-09)
 
 Google's tiles are drawn as photographed and nothing casts a shadow on them, so the car looked
@@ -3264,6 +3279,17 @@ Since Dec 2026 adsb.lol answers the Worker's plane lookups 429 (it throttles Clo
 - Planes (`madeUpPlanes`), for those live planes are for (the pass and the owner), whenever /api/planes has none to give; live ones are asked for again every 5 minutes and take over once they come. Each 1° square starts 0, 1 or 2 flights every ten minutes: airliners cruising at 30,000 to 41,000 ft, wide-bodies, regional planes at 9,000 to 22,000 ft and the odd light plane, each on a straight line through its square, under made-up call signs (WDA, ZQX...: no real airline's). About 6 within 90 km at a time.
 - Boats (`madeUpBoats`), for everyone, everywhere but the Baltic's Digitraffic box (and there too while it doesn't answer). A square of sea.js's map (1/24°) that's all sea has a boat one time in four: a sailing boat, a motor boat, a fishing boat, a ferry, a tug, a pilot boat, a fast craft, or (where the sea runs 8 km or more along its line) a cargo ship, a tanker or a passenger ship, going to and fro along a line the sea's squares hold, with a made-up name ("Silver Otter"). Never on a coast's square, so never on land; about 6 within 25 km off Vancouver, 12 off San Francisco.
 
+## Picking the time and the weather
+
+In the pause menu on the real 3D Earth, pass holders (and the owner, once `/api/weather` has answered them) pick a time of day (day, sunset, night, dawn) and a weather (clear, cloudy, rain, storm, snow, fog) over the real ones (src/drive-app/sky-pick.js, its rules in sky-pick-rules.js). Anyone else sees them with a ⭐, and a tap opens the pass's sheet.
+
+- A time is a real moment (`timeOf`): the nearest whose sun is at that height at that place, so it goes down where it really does there. Where today has none (near the poles), another season's. Only the sun moves: satellites, planes, tides and ships stay at the real time.
+- A weather stands in for the Worker's answer (`weather.update`'s `pick`), which isn't asked for meanwhile, and wins over a real storm's.
+- For this visit only. The real ones are drawn in a challenge's run and on the globe. A time picked comes with "Real time of day" off too.
+- Counted as the `earth` stats `pick_time` and `pick_weather`.
+
+`npm run test:sky-pick` (rules), `npm run test:sky-pick-ui` (in a browser).
+
 ## Made-up traffic
 
 On the Earth, made-up cars and the odd bus drive the real roads round you, for everyone (src/drive-app/traffic.js, its rules in traffic-rules.js). The roads come from OpenStreetMap, as OpenFreeMap's vector tiles carry them (`https://tiles.openfreemap.org/planet`, the OpenMapTiles "transportation" layer at zoom 14, free with no key, CORS open, credited on the About page); the page fetches the tiles within 700 m of the car once each and joins their motorways, trunk, primary, secondary, tertiary and minor roads (not tunnels, tracks, paths or service roads) into one network, one-way streets kept one way.
@@ -3273,6 +3299,19 @@ On the Earth, made-up cars and the odd bus drive the real roads round you, for e
 - None in a challenge run. The pause menu's "Traffic on the roads" switch turns them off (kept in this browser, `world-drive.traffic`).
 
 Drawn as two instanced meshes (cars, buses) of simple boxes in a few paints. `npm run test:drive-traffic` tests the rules on a made-up road tile (scripts/lib/road-tile.mjs); `node scripts/shots-traffic.mjs <folder> [lat lon heading]` takes pictures downtown in Vancouver with road tiles from scripts/fixtures/traffic-vancouver (made by scripts/make-traffic-fixture.mjs from a BBBike extract, as the cloud can't reach OpenFreeMap), REAL=1 with Google's real tiles, FRAMES=n for a clip.
+
+## Sights and goals on the 3D Earth
+
+City Drive's sights and goals, on the real 3D Earth too, for everyone (src/drive-app/earth-tour.js, its own chunk, fetched at the first drive there). Same code, handed the Earth's things: `city/sights.js`, `city/goals.js`, `city/deeds.js`; same stamps and progress (localStorage), same task and landmark boards.
+
+- **Sights** (the button under Rocket, `I`): places with a Wikipedia article round the car, fetched by the page itself. The look round lifts the camera and names them (the drive's paused, with no menu); "Take me there" lays a pink line down the streets, "Jump there" is a new drop-in, so it counts against a free visitor's drop-ins (`earthDropAllowed`). Reached: a stamp, the fact, 500 points.
+- **Goals**: one small thing at a time at the top (reach a place, smash cars in traffic, speed, air, a flip, a race against the clock...), skippable, and off with the pause menu's "Goals to go for while you drive". Only those that need nothing of City Drive's.
+- Neither shows in a challenge's run, in ride mode (goals), in a rocket, or off the Earth.
+- The streets are OpenFreeMap's, the traffic's own tiles (src/drive-app/earth-roads.js, one fetch for both), made into the squares City Drive's route finder reads. The line's height is the median of three looks down at the ground, a few spots a frame, so it stays on the street under a bridge or by a parked car.
+- **No OpenStreetMap map is drawn in this mode**: Google Maps Platform's terms (3.2.3(e)) forbid a non-Google map with or near Google's. Nothing's traced from Google's tiles either, and Google's credit stays up in the look round.
+- Counted as the `earth` stats: `goal`, `sights` (look round opened), `sight_go`, `sight`.
+
+`npm run test:earth-tour` (rules, seconds), `npm run test:earth-tour-ui` (in a browser, desktop and phone; `TEST_SCREENSHOTS=<folder>`; `--test-name-pattern` runs a part). `node scripts/shots-earth-tour.mjs <folder>` takes the pictures, REAL=1 with Google's tiles.
 
 ## Real ships
 
@@ -4779,6 +4818,8 @@ others:
 On the Moon, Mars, Vesta and Ceres it's the same, each in rooms of its own (see [Driving with others
 on the Moon](#driving-with-others-on-the-moon), the first, and [on every world](#on-every-world)).
 
+In City Drive it's the same again, in rooms of its own on the Earth ([below](#driving-with-others-in-city-drive)).
+
 And on the globe, **who's driving now**: a glowing dot wherever people are driving in an area's
 room, with how many (see [On the globe: who's driving now](#on-the-globe-whos-driving-now)).
 
@@ -5029,6 +5070,36 @@ each area's room with drivers (rows read: Free 5 million a day). Every ask that 
 is a Worker request (Free: 100,000 a day): a page on the globe asks every 20 s, and the browser
 answers any ask within 30 s of the last itself.
 
+### Driving with others in City Drive
+
+Since 2026-12-26 (`src/drive-app/city/others.js`): the others' cars, names, honks and points, parties and
+the list, all the main game's own modules (`live.js`, `ghosts.js`, `friends.js`) on City Drive's page.
+
+- **Rooms of its own**: `city:BAND.COL`, on the Earth's grid and the Earth's budget (`CITY_AREA`). City
+  Drive's ground is built from the open map and stands at other heights than Google's, so those in the same
+  spot on Google's Earth are in another room (`near:`). A party has both: its place says `city: true`, and
+  whoever's on the other sort of ground is in the list ("in City Drive", "on the 3D map") but not drawn
+  (`live.js`'s `alike`). From the main game, Go to and Join take you to them in City Drive, party and all;
+  from City Drive there's no Go to the other way, only the globe, which the party goes back to with you.
+- **What's sent** is Earth-centred, as ever, with the height **over the page's own ground**, and each page adds
+  its own ground's back: two pages count heights from their own squares' sea levels, and may have squares
+  centred streets apart. A car near by on its wheels is then stood on what's under it (a bridge's deck, a
+  kerb) by a ray down, one a frame for all of them (`stand`).
+- **On a phone** 5 cars are drawn at most, 2 with effects (12 and 6 on a computer). A model's shaders are made
+  before it's first drawn, as everything in City Drive's are. None are drawn past 2.5 km, in the picture from
+  above, or while a place opens.
+- **The chip** is over the buttons down the left (on a phone, a light and the count beside the board's chip).
+  Its list has **Driving elsewhere now** too: up to 4 places with drivers in City Drive, with "Go there"
+  (counted as `city` `meet`). They're `/api/online`'s, whose dots say how many are in City Drive (`city`),
+  asked as the list opens and, while you're on your own, 12 s into the first drive and every 3 minutes; the
+  first time there's someone, a toast says so.
+- **The party** goes from page to page in the tab (`CITY_PARTY`) and in the address (`party=`); its link opens
+  City Drive at your spot.
+- **What it costs**: nothing is sent while nobody else is there to see it. A room with anyone in it is about
+  120 requests an hour, and a driver with others in sight about 900 ([What it costs](#what-it-costs)), all of
+  it within `LIVE_DAILY_BUDGET` with the main game's.
+- `npm run test:city-others-ui`.
+
 ### The rooms
 
 Each room is one Durable Object (`DriveRoom`, `worker/drive/live.js`) on the WebSocket Hibernation
@@ -5111,7 +5182,7 @@ height against its own lowest and highest (`PLACE_HEIGHTS`).
 
 | World | Rooms | Bands | Area | A car between (from the middle) | Day's budget |
 | --- | --- | --- | --- | --- | --- |
-| Earth | `near:BAND.COL` | 0.1° | 11.1 km | 6,340 to 6,400 km | `LIVE_DAILY_BUDGET`, 40,000 |
+| Earth | `near:BAND.COL`, City Drive `city:BAND.COL` | 0.1° | 11.1 km | 6,340 to 6,400 km | `LIVE_DAILY_BUDGET`, 40,000 |
 | Moon | `moon:BAND.COL` | 0.36° | 10.9 km | 1,725.4 to 1,767.4 km | `LIVE_MOON_DAILY_BUDGET`, 20,000 |
 | Mars | `mars:BAND.COL` | 0.18° | 10.6 km | 3,377 to 3,442 km | `LIVE_MARS_DAILY_BUDGET`, 4,000 |
 | Vesta | `vesta:BAND.COL` | 2.4° | 11.0 km | 207.7 to 334.7 km | `LIVE_VESTA_DAILY_BUDGET`, 3,000 |
@@ -11980,6 +12051,10 @@ there are pages for the searches themselves, each with its own words and checked
   left to itself City Drive picks the nearest road, which on the Champs-Élysées is a side street.
 - **`drive/site/languages.js`**: the drive-anywhere page at `/es/`, `/de/`, `/fr/`, `/pt/`, `/it/` and
   `/pl/`, tied to the English one with `hreflang`. The game is in English, and each says so.
+
+A city's picture is taken with `scripts/shots-city-looks.mjs`
+(`RIDE=muscle-car VIEWS=chase HALF=700 QUERY='loan=0&at=<east>,<north>,<heading>'`, spot
+`name@lat:lon`), and `PROBE` can print `cityDrive.driver` for the page's `at` and `heading`.
 
 `build.js` makes them (`topicPage`, `cityPage`, `languagePage`). Their pictures are in
 `drive/public/site/` (1200 x 675 WebP, the game's own, never Google's tiles) and their cards are drawn by

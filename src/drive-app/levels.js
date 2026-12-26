@@ -19,7 +19,7 @@
 // cars are never on it.
 
 import { checkTallies, hasTallies } from './achievement-rules.js';
-import { cellOf, parseRoom } from './live-protocol.js';
+import { cellOf, isCityRoom, parseRoom } from './live-protocol.js';
 import { SPOTS } from './places.js';
 
 export const LEVEL_MAX = 50;
@@ -411,7 +411,7 @@ const SPOT_IDS = new Set( SPOTS.map( spot => spot.id ) );
 export function checkArea( text ) {
 
 	const room = parseRoom( text );
-	return room?.kind === 'near' && room.world === 'earth' && room.shard === 0 && room.cell === text ? text : null;
+	return room?.kind === 'near' && room.world === 'earth' && ! isCityRoom( text ) && room.shard === 0 && room.cell === text ? text : null;
 
 }
 

@@ -1,9 +1,9 @@
 import { DurableObject } from 'cloudflare:workers';
 import { HttpError, isObject, json, randomToken, sha256Hex } from '../http.js';
 import {
-	BUDGET_SPENT, BURST, CLOSE, EARTH, FLUSH_MS, HELLO_MS, HONK_GAP, IDLE_MS, LIVE_WORLD_IDS, MAX_HELLO, MAX_MESSAGE, MOON_WORLD, NEARBY_MAX, ONLINE_AREAS, PARTY_MAX,
+	BUDGET_SPENT, BURST, CITY_AREA, CLOSE, EARTH, FLUSH_MS, HELLO_MS, HONK_GAP, IDLE_MS, LIVE_WORLD_IDS, MAX_HELLO, MAX_MESSAGE, MOON_WORLD, NEARBY_MAX, ONLINE_AREAS, PARTY_MAX,
 	PING, PONG, PROTOCOL, PROTOCOL_ALL, PROTOCOL_MERCURY, PROTOCOL_DEIMOS, PROTOCOL_ENCELADUS, PROTOCOL_PHOBOS, PROTOCOL_PLUTO, PROTOCOL_VENUS, PROTOCOL_WORLDS, RATE, SHARE_SPENT, VIEW_RANGE, WORLD_OFF,
-	boundsOf, cellOf, checkLook, checkPlace, checkState, checkTrick, checkVehicle, dotsOf, isLiveWorld, knows, parseRoom, placeWorld, shardOf, toFrame,
+	boundsOf, cellOf, checkLook, checkPlace, checkState, checkTrick, checkVehicle, dotsOf, isCityRoom, isLiveWorld, knows, parseRoom, placeWorld, shardOf, toFrame,
 } from '../../src/drive-app/live-protocol.js';
 import { dayOf } from './limits.js';
 import { credentials, database, secretOk } from './players.js';
@@ -1973,7 +1973,7 @@ function keyOf( dots ) {
 // or its body frame): where they dropped in, if that's in the area `cell`, else the middle of it.
 function spotIn( place, cell, world = EARTH ) {
 
-	if ( cellOf( place.lat, place.lon, world ) === cell ) return toFrame( place.lat, place.lon, place.height, world );
+	if ( cellOf( place.lat, place.lon, world, isCityRoom( cell ) ? CITY_AREA : null ) === cell ) return toFrame( place.lat, place.lon, place.height, world );
 	const { south, north, west, east } = boundsOf( cell );
 	return toFrame( ( south + north ) / 2, ( west + east ) / 2, place.height, world );
 

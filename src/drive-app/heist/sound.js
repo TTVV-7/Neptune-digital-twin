@@ -1,8 +1,12 @@
-// Hometown Heist's sounds, all made here in the browser (no files): the engine, tyres, sirens, bangs and tills.
+// Hometown Heist's sounds, made here in the browser (the engine, tyres, sirens, bangs and tills), and
+// its music, a recording (drive/public/sounds/heist-music.mp3) fetched at the first run.
+
+const MUSIC = '/sounds/heist-music.mp3';
+const MUSIC_LEVEL = 0.45;
 
 export function createSound() {
 
-	let ctx = null, out, engine, engine2, engineGain, filter, tyres, siren, sirenGain, noise, muted = false;
+	let ctx = null, out, music = null, musicAt = 0, engine, engine2, engineGain, filter, tyres, siren, sirenGain, noise, muted = false;
 	try { muted = localStorage.getItem( 'hometown-heist.muted' ) === '1'; } catch { /* nowhere to keep it */ }
 	function wake() {
 
@@ -22,6 +26,24 @@ export function createSound() {
 		const band = ctx.createBiquadFilter(); band.type = 'bandpass'; band.frequency.value = 1500; band.Q.value = 3;
 		tyres = ctx.createGain(); tyres.gain.value = 0; hiss.connect( band ); band.connect( tyres ); tyres.connect( out ); hiss.start();
 		siren = ctx.createOscillator(); siren.type = 'triangle'; sirenGain = ctx.createGain(); sirenGain.gain.value = 0; siren.connect( sirenGain ); sirenGain.connect( out ); siren.start();
+		loadMusic();
+
+	}
+	// The track, round and round under the rest (through `out`, so SOUND OFF has it too); it's there for a
+	// run and quiet between them. Not fetched, or not decoded: the run goes without.
+	async function loadMusic() {
+
+		try {
+
+			const answer = await fetch( MUSIC );
+			if ( ! answer.ok ) return;
+			const track = ctx.createBufferSource();
+			track.buffer = await ctx.decodeAudioData( await answer.arrayBuffer() );
+			track.loop = true;
+			music = ctx.createGain(); music.gain.value = 0;
+			track.connect( music ); music.connect( out ); track.start();
+
+		} catch { /* no music */ }
 
 	}
 	const tone = ( f, at, long, loud, type = 'square' ) => { const o = ctx.createOscillator(), g = ctx.createGain(), t = ctx.currentTime + at; o.type = type; o.frequency.value = f; g.gain.setValueAtTime( loud, t ); g.gain.exponentialRampToValueAtTime( 0.001, t + long ); o.connect( g ); g.connect( out ); o.start( t ); o.stop( t + long ); };
@@ -33,6 +55,7 @@ export function createSound() {
 		run( { speed, gas, slip, chase, time, on } ) {
 
 			if ( ! ctx ) return;
+			if ( music && musicAt !== ( on ? MUSIC_LEVEL : 0 ) ) music.gain.setTargetAtTime( musicAt = on ? MUSIC_LEVEL : 0, ctx.currentTime, on ? 0.6 : 0.25 );
 			const t = ctx.currentTime, gear = speed < 0.5 ? 0 : speed % 11 / 11, f = 42 + gear * 62 + Math.min( speed, 40 ) * 0.9;
 			engine.frequency.setTargetAtTime( f, t, 0.05 ); engine2.frequency.setTargetAtTime( f / 2, t, 0.05 ); filter.frequency.setTargetAtTime( 260 + f * 5 + gas * 500, t, 0.08 );
 			engineGain.gain.setTargetAtTime( on ? 0.1 + gas * 0.07 : 0, t, 0.08 );

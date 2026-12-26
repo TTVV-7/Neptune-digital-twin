@@ -88,7 +88,14 @@ const noRay = () => {};
 // ModelManager's glTF loader (or models: ghostModels' own, shared with a challenge's ghost); live:
 // live.js's; tags: the element their names go in; own(): your car's pivot, or null; effects: what
 // drive-fx.js is asked for (the Driver's: fewer on a phone).
-export function createGhosts( { scene, earth, frame = () => earth, camera, vehicles, loader, models = ghostModels( loader ), live, tags, own, effects = undefined } ) {
+// City Drive's (city/others.js) also says: settle( ghost, dt ), putting ghost.scene where ghost.p is on
+// its own ground, in place of the frame's matrix (which still turns it), or false for one not to be drawn; ready( pivot ), waited for
+// before a model's first drawn (its shaders made); and how many are drawn, and with effects (fewer on a
+// phone).
+export function createGhosts( {
+	scene, earth, frame = () => earth, camera, vehicles, loader, models = ghostModels( loader ), live, tags, own, effects = undefined,
+	settle = null, ready = null, most = MAX_DRAWN, mostEffects = FX_COUNT,
+} ) {
 
 	const group = new Group();
 	group.name = 'ghosts';
@@ -342,7 +349,12 @@ export function createGhosts( { scene, earth, frame = () => earth, camera, vehic
 		ghost.loading = job;
 		ghost.builds ++;
 		if ( ghost.model ) ghost.builtAt = performance.now();
-		job.then( model => {
+		job.then( async model => {
+
+			if ( ghost.loading === job ) await ready?.( model.pivot );
+			return model;
+
+		} ).then( model => {
 
 			if ( ghost.loading !== job || ghosts.get( ghost.pid ) !== ghost ) return dispose( model );
 			ghost.loading = null;
@@ -560,17 +572,19 @@ export function createGhosts( { scene, earth, frame = () => earth, camera, vehic
 
 			ghost.drawn = false;
 			// (A driver on the other world is no car here: theirs is in its frame.)
-			if ( ! shown || ghost.away || ( live.players.get( ghost.pid )?.world ?? 'earth' ) !== on || hidden.has( ghost.name ) || ! sample( ghost, at ) ) continue;
+			// (Nor is one on another sort of ground: Google's, or City Drive's own. See live.js's alike.)
+			if ( ! shown || ghost.away || live.alike?.( ghost ) === false || ( live.players.get( ghost.pid )?.world ?? 'earth' ) !== on || hidden.has( ghost.name ) || ! sample( ghost, at ) ) continue;
 			// No word for STALE_MS: gone, unless its driver paused (parked, it stays).
 			if ( now - ghost.heard > STALE_MS && ! ( ghost.flags & FLAGS.paused ) ) continue;
-			ghost.scene.copy( ghost.p ).applyMatrix4( world.matrixWorld );
+			if ( ! settle ) ghost.scene.copy( ghost.p ).applyMatrix4( world.matrixWorld );
+			else if ( settle( ghost, dt ) === false ) continue;
 			ghost.distance = ghost.scene.distanceTo( _cam );
 			drawn.push( ghost );
 
 		}
 
 		drawn.sort( ( a, b ) => a.distance - b.distance );
-		drawn.length = Math.min( drawn.length, MAX_DRAWN );
+		drawn.length = Math.min( drawn.length, most );
 		drawn.forEach( ( ghost, rank ) => {
 
 			ghost.drawn = true;
@@ -587,7 +601,7 @@ export function createGhosts( { scene, earth, frame = () => earth, camera, vehic
 			place( ghost, dt );
 			const near = ghost.faded ? FADE_NEAR + 2 : FADE_NEAR;
 			fade( ghost, ghost.distance < near || ( !! ownPivot && ghost.scene.distanceTo( _own ) < near ) );
-			const effects = ghost.fx ? rank < FX_COUNT + 2 && ghost.distance < FX_RANGE * 1.1 : rank < FX_COUNT && ghost.distance < FX_RANGE;
+			const effects = ghost.fx ? rank < mostEffects + 2 && ghost.distance < FX_RANGE * 1.1 : rank < mostEffects && ghost.distance < FX_RANGE;
 			if ( effects ) updateFx( ghost, dt );
 			else dropFx( ghost );
 

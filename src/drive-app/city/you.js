@@ -52,7 +52,7 @@ const BLUE = 0x3ec1ff;
  * @param areaNow () => the area being driven (uncover.js's), or null
  * @param quiet () => whether the goals wait: there's a sight being gone to (sights.js)
  */
-export function createYou( { scene, camera, driver, hud, chase, game, ride, city, vehicles, whereIs, streets, stats, resume, quiet = () => false, workshop = () => null, areaNow = () => null } ) {
+export function createYou( { scene, camera, driver, hud, chase, game, ride, city, vehicles, whereIs, streets, stats, resume, quiet = () => false, workshop = () => null, areaNow = () => null, together = () => false, onWho = () => {}, partyNow = () => null } ) {
 
 	const $ = id => document.getElementById( id );
 	const pill = $( 'you' ), line = $( 'goal' ), gained = $( 'gained' ), sheet = $( 'you-sheet' );
@@ -190,7 +190,10 @@ export function createYou( { scene, camera, driver, hud, chase, game, ride, city
 		progress?.report( { keepalive: true } );
 		stats.add( 'city', 'globe' );
 		const at = spot && place?.data?.origin ? { ...whereIs( spot.east, spot.north ), name: place.spec.name } : null;
-		location.assign( earthUrl( at ? { at } : {}, new URL( '/', location.href ).href ) );
+		// (With the party you're in, whose friends may be anywhere.)
+		const url = new URL( earthUrl( at ? { at } : {}, new URL( '/', location.href ).href ), location.href ), party = partyNow();
+		if ( party ) url.searchParams.set( 'party', party );
+		location.assign( url.href );
 
 	}
 
@@ -297,9 +300,10 @@ export function createYou( { scene, camera, driver, hud, chase, game, ride, city
 				stats.add( 'board', 'named' );
 				if ( accounts ) await ( await accounts )?.linkPlayer();
 				progress.report();
+				onWho();
 
 			},
-			onName: () => { render(); loading?.changed(); deeds.changed(); driven.changed(); ranks?.refresh(); },
+			onName: () => { onWho(); render(); loading?.changed(); deeds.changed(); driven.changed(); ranks?.refresh(); },
 			onPosted: () => ranks?.refresh(),
 			getAreas: areaNow,
 			onOpen: () => stats.add( 'city', 'board' ),
@@ -315,10 +319,17 @@ export function createYou( { scene, camera, driver, hud, chase, game, ride, city
 		progress = createProgress( {
 			worker, visit: () => visit, player: () => board.player,
 			onChange: render,
-			onPop: ( { text } ) => say( text ),
+			onPop: ( { text, kind } ) => {
+
+				say( text );
+				if ( kind === 'bonus' ) game.sfx?.play( 'coin' );
+
+			},
 			onLevelUp: ( { level, rewards } ) => {
 
 				stats.add( 'level_up', 'all' );
+				game.sfx?.play( 'levelup' );
+				onWho();
 				say( `Level ${ level }!${ rewards.length ? ` Unlocked: ${ rewards.map( reward => reward.name ).join( ', ' ) }` : '' }`, 6000 );
 
 			},
@@ -379,6 +390,8 @@ export function createYou( { scene, camera, driver, hud, chase, game, ride, city
 	function has( need ) {
 
 		if ( need === 'police' ) return chase.on;
+		// (The real 3D Earth's: earth-tour.js.)
+		if ( need === 'traffic' ) return false;
 		if ( need === 'stunts' ) return ( of?.stunts?.spots.length ?? 0 ) > 0;
 		// (On the car's own level: the ones on roofs were counted once, on a street with none.)
 		if ( need === 'parked' || need === 'things' ) return nearest( of?.smash?.near( driver.east, driver.north, need === 'parked' ? 250 : 150 ) ?? [], wantedBy( { id: need === 'parked' ? 'parked' : 'street' } ), driver, 8 ).length >= 8;
@@ -463,6 +476,7 @@ export function createYou( { scene, camera, driver, hud, chase, game, ride, city
 		if ( result.missed ) return void hud.flash?.( 'Out of time' );
 		const { done } = result;
 		hud.flash?.( 'Goal done!' );
+		game.sfx?.play( 'goal' );
 		stats.add( 'city', 'goal' );
 		deeds.task();
 		storage( () => localStorage.setItem( GOALS_KEY, JSON.stringify( goals.save() ) ) );
@@ -564,7 +578,7 @@ export function createYou( { scene, camera, driver, hud, chase, game, ride, city
 
 				// (As a plane nothing counts, as in the main game.)
 				const plane = !! driver.aircraft?.on;
-				progress.drive( dt, { speed: plane ? 0 : Math.abs( driver.speed ), air: ! plane && ! driver.grounded && ! driver.flying, boost: plane ? null : driver.boost, together: false, where: plane || ! city()?.data?.origin ? () => ( {} ) : () => whereIs( driver.east, driver.north ), vehicle: ride().vehicle?.id ?? null } );
+				progress.drive( dt, { speed: plane ? 0 : Math.abs( driver.speed ), air: ! plane && ! driver.grounded && ! driver.flying, boost: plane ? null : driver.boost, together: together(), where: plane || ! city()?.data?.origin ? () => ( {} ) : () => whereIs( driver.east, driver.north ), vehicle: ride().vehicle?.id ?? null } );
 
 			}
 
@@ -598,6 +612,12 @@ export function createYou( { scene, camera, driver, hud, chase, game, ride, city
 		get visit() {
 
 			return visit;
+
+		},
+		// What /api/config said, or null.
+		get config() {
+
+			return config;
 
 		},
 	};

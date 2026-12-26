@@ -448,6 +448,7 @@ varying float vWild;
 flat varying vec2 vLay;
 varying vec3 vSlope;`,
 	colour: /* glsl */`
+		float wild = min( vWild, 1.0 );
 		vec3 tint = vColor.rgb;
 		float n1 = gNoise( at / 23.0 + 3.0 ), n2 = gNoise( at / 5.3 + 11.0 ), n3 = gNoise( at / 1.1 );
 		vec4 w = vSplat;
@@ -466,7 +467,7 @@ varying vec3 vSlope;`,
 		float total = 0.0, best = max( max( max( w.x, w.y ), max( w.z, w.w ) ), ragPaved );
 		vec2 lean = vec2( 0.0 );
 		if ( w.x > best - 0.35 ) {
-			tile = vWild > 0.5 ? G_TILE( at, 1.9, 7.0 ) : G_TILE( at, 0.6, 2.0 );
+			tile = wild > 0.5 ? G_TILE( at, 1.9, 7.0 ) : G_TILE( at, 0.6, 2.0 );
 			#ifndef GROUND_SMALL
 				vec4 broad = G_TILE( mat2( 0.6, 0.8, -0.8, 0.6 ) * at, 9.1, 7.0 );
 				tile.r += ( broad.r - 0.5 ) * 0.35;
@@ -476,11 +477,11 @@ varying vec3 vSlope;`,
 			turf = mix( turf, turf * vec3( 1.45, 1.12, 0.72 ), smoothstep( 0.50 - 0.4 * turfDry, 0.85 - 0.3 * turfDry, n1 ) * ( 0.45 + 0.4 * turfDry ) );
 			turf = mix( turf, turf * vec3( 0.68, 0.84, 0.62 ), smoothstep( 0.5, 0.85, gNoise( at / 13.0 + 41.0 ) ) * 0.6 );
 			turf *= 0.86 + 0.28 * n2;
-			turf *= 1.0 + 0.07 * ( smoothstep( 0.42, 0.58, abs( fract( dot( at, vec2( - vLay.y, vLay.x ) ) / 1.9 ) * 2.0 - 1.0 ) ) - 0.5 ) * ( 1.0 - vWild ) * ( 1.0 - smoothstep( 0.3, 0.9, px ) );
-			turf = mix( turf, turf * ( 0.55 + 0.9 * n3 ) * vec3( 1.08, 1.0, 0.85 ), vWild * 0.8 );
-			turf = gLit( turf, tile, mix( 0.24, 0.5, vWild ), 1.1 );
+			turf *= 1.0 + 0.07 * ( smoothstep( 0.42, 0.58, abs( fract( dot( at, vec2( - vLay.y, vLay.x ) ) / 1.9 ) * 2.0 - 1.0 ) ) - 0.5 ) * ( 1.0 - wild ) * ( 1.0 - smoothstep( 0.3, 0.9, px ) );
+			turf = mix( turf, turf * ( 0.55 + 0.9 * n3 ) * vec3( 1.08, 1.0, 0.85 ), wild * 0.8 );
+			turf = gLit( turf, tile, mix( 0.24, 0.5, wild ), 1.1 );
 			float s = max( w.x + tile.r * 0.3 - best + 0.05, 0.0 );
-			c += turf * s; lean += ( tile.gb - 0.5 ) * mix( 0.6, 1.3, vWild ) * s; total += s;
+			c += turf * s; lean += ( tile.gb - 0.5 ) * mix( 0.6, 1.3, wild ) * s; total += s;
 		}
 		if ( w.y > best - 0.35 ) {
 			tile = G_TILE( at, 1.9, 3.0 );
@@ -557,6 +558,18 @@ varying vec3 vSlope;`,
 		}
 		c /= max( total, 0.001 );
 		bump = lean / max( total, 0.001 );
+		// Under a standing crop (pavement.js: over 1, corn 2), from where farms.js no longer sets it out: the crop's own colour, and the shade in corn's rows from above.
+		if ( vWild > 1.0 ) {
+			vec3 sees = cameraPosition - vGroundAt;
+			#ifdef GROUND_SMALL
+				float beyond = smoothstep( 110.0, 190.0, length( sees.xz ) );
+			#else
+				float beyond = smoothstep( 200.0, 300.0, length( sees.xz ) );
+			#endif
+			beyond *= smoothstep( 1.0, 1.4, vWild );
+			c = mix( c, tint * vec3( 0.9, 0.92, 0.82 ) * ( 1.0 - 0.32 * clamp( vWild * 2.0 - 3.0, 0.0, 1.0 ) * smoothstep( 0.25, 0.65, abs( normalize( sees ).y ) ) ), beyond );
+			bump *= 1.0 - beyond;
+		}
 		diffuseColor.rgb = max( c, vec3( 0.004 ) ) * diffuse;`,
 } );
 

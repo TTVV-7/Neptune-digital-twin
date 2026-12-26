@@ -1,11 +1,13 @@
 // Farms by what's grown (src/drive-app/city/farm-plan.js), and their shapes (farms.js).
 import assert from 'node:assert/strict';
 import { test } from 'node:test';
-import { Scene } from 'three';
+import { Scene, Texture } from 'three';
 import { cropAsk, cropTile, SIDE } from '../worker/drive/crops.js';
 import { CLASSES, cropMap, cropMaps, cropSpot } from '../src/drive-app/city/crop-map.js';
 import { FARMS, farmId, farmOf, rowsIn, sow, turnOf } from '../src/drive-app/city/farm-plan.js';
+import { BESIDE, cropKind, cropShape, Trodden } from '../src/drive-app/city/crop-art.js';
 import { createFarms } from '../src/drive-app/city/farms.js';
+import { groundLook } from '../src/drive-app/city/pavement.js';
 
 const use = ( cls, tags, subtype = 'agriculture' ) => ( { class: cls, subtype, ...tags && { source_tags: JSON.stringify( tags ) } } );
 
@@ -142,5 +144,81 @@ test( 'a crop map names plain fields and tilled ground, and leaves the open map\
 	assert.deepEqual( [ ...farm ], [ corn, vines, corn, 0, 0, pasture ] );
 	assert.equal( n, 3 );
 	assert.equal( turn[ 2 ], 45 );
+
+} );
+
+// (A stand-in for the plants from Blender: one upright leaf.)
+const art = () => ( { map: new Texture(), plants: [ { position: [ 0, 0, 0, 0.1, 1, 0, 0, 2.3, 0 ], color: [ 0, 1, 0, 0, 1, 0, 0, 1, 0 ], index: [ 0, 1, 2 ] } ] } );
+const triangles = shape => shape.index.count / 3;
+
+test( 'corn, wheat and what flowers are drawn from the pictures, and get plainer further off', () => {
+
+	const kind = id => cropKind( FARMS[ farmId( id ) ] )?.kind ?? null;
+	assert.deepEqual( [ 'corn', 'sugarcane', 'grain', 'canola', 'flowers', 'vineyard', 'field' ].map( kind ), [ 'corn', 'corn', 'wheat', 'flower', 'flower', null, null ] );
+	assert.equal( cropKind( null ), null );
+	for ( const id of [ 'corn', 'grain', 'canola' ] ) {
+
+		const farm = FARMS[ farmId( id ) ], [ beside, near, far ] = [ 'beside', 'near', 'far' ].map( level => cropShape( cropKind( farm ), farm, level, art().plants, false ) );
+		assert.ok( triangles( far ) <= 12, `${ id } far ${ triangles( far ) }` );
+		assert.ok( triangles( near ) > triangles( far ) && triangles( near ) < 130, `${ id } near ${ triangles( near ) }` );
+		assert.ok( triangles( beside ) > 0 );
+		for ( const shape of [ beside, near, far ] ) {
+
+			for ( const x of shape.attributes.position.array ) assert.ok( Number.isFinite( x ) );
+			for ( const u of shape.attributes.uv.array ) assert.ok( u >= 0 && u <= 1 );
+			shape.computeBoundingBox();
+			assert.ok( shape.boundingBox.min.y >= 0 && shape.boundingBox.max.y < 3 );
+
+		}
+
+	}
+
+} );
+
+test( 'a crop lies down where it is driven over, and only there', () => {
+
+	const trodden = new Trodden( 64, 400 ), at = ( x, z ) => { const { x: i, y: j } = trodden.window.value; return trodden.data[ ( ( Math.floor( z * 2 ) - j ) * 64 + Math.floor( x * 2 ) - i ) * 4 + 2 ]; };
+	trodden.update( 0, 0 );
+	trodden.press( 0, 0, 1, 0 );
+	trodden.update( 0, 0 );
+	assert.equal( at( 0.2, 0.2 ), 255 );
+	assert.equal( at( 0.2, 3 ), 0 );
+	// (Still there once the picture has moved along with the car.)
+	trodden.update( 8, 0 );
+	assert.equal( at( 0.2, 0.2 ), 255 );
+	// (And no more's kept than there's room for.)
+	for ( let i = 0; i < 200; i ++ ) trodden.press( i * 3, 40, 1, 0 );
+	assert.ok( trodden.cells.size <= 400 );
+	trodden.clear();
+	trodden.update( 8, 0 );
+	assert.equal( at( 0.2, 0.2 ), 0 );
+
+} );
+
+test( 'the plants stand round a camera low in the corn, and it lies where the car went', async () => {
+
+	const side = 41, corn = farmId( 'corn' ), scene = new Scene();
+	const ground = { columns: side, rows: side, spacing: 10, west: - 200, north: 200, farm: new Uint8Array( side * side ).fill( corn ), farmTurn: new Uint8Array( side * side ), heights: new Float32Array( side * side ) };
+	let warmed = 0;
+	const farms = createFarms( { scene, squares: () => [ { key: 'a', ground } ], heightIn: () => 0, clear: () => true, crops: async () => art(), ready: async () => { warmed ++; } } );
+	farms.update( 0, 0, { high: 2 } );
+	await new Promise( r => setTimeout( r, 10 ) );
+	assert.equal( warmed, 1 );
+	for ( let i = 0; i < 40; i ++ ) farms.update( 0, 0, { high: 2, ride: { east: 5, north: 0, heading: 90 } } );
+	const beside = () => farms.group.children.find( mesh => mesh.name === 'farm corn beside' );
+	assert.ok( beside().visible && beside().count > Math.PI * BESIDE ** 2 / ( 3 * 2.4 ) * 0.8, `${ beside().count }` );
+	assert.ok( beside().material.name === 'crops' );
+	farms.update( 0, 0, { high: 80 } );
+	assert.equal( beside().visible, false );
+	farms.dispose();
+	assert.equal( scene.children.length, 0 );
+
+} );
+
+test( 'the ground under a standing crop knows it', () => {
+
+	const n = 4, ground = { columns: 2, rows: 2, spacing: 10, west: - 5, north: 5, kinds: new Uint8Array( n ), farm: Uint8Array.from( [ 0, farmId( 'corn' ), farmId( 'grain' ), farmId( 'vineyard' ) ] ) };
+	const { lay } = groundLook( ground, [ 'crop' ], [], { paving: new Float32Array( n ) } );
+	assert.deepEqual( [ 0, 1, 2, 3 ].map( i => Math.round( lay[ i * 3 + 2 ] * 10 ) / 10 ), [ 0.7, 2, 1.5, 0.7 ] );
 
 } );

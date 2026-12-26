@@ -1305,6 +1305,47 @@ body.touch #pause kbd {
 	width: 110px;
 }
 
+/* The time of day and the weather to pick on the real 3D Earth (sky-pick.js), over the switches. */
+#pause .sky-pick {
+	display: grid;
+	gap: 12px;
+	margin-top: 16px;
+}
+
+#pause .sky-pick[hidden],
+#pause .sky-pick:not( .locked ) .sky-star {
+	display: none;
+}
+
+#pause .sky-row {
+	display: flex;
+	flex-wrap: wrap;
+	gap: 6px;
+}
+
+#pause .sky-row h3 {
+	flex: 1 0 100%;
+	margin: 0;
+}
+
+#pause .sky-row button {
+	min-height: 40px;
+	padding: 0 11px;
+	border: 1px solid var( --line );
+	border-radius: 999px;
+	background: none;
+	color: var( --ink );
+	font: 700 14px/1 var( --font );
+	cursor: pointer;
+	touch-action: manipulation;
+}
+
+#pause .sky-row button[aria-checked='true'] {
+	border-color: var( --accent );
+	background: var( --accent );
+	color: #14181f;
+}
+
 /* The globe panel's music switch (music.js), under the rides. */
 #globe-ui .music-setting {
 	display: inline-flex;
