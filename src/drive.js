@@ -2854,6 +2854,8 @@ export class Driver {
 			// Ink is left on the road only on its wheels; supersonic, streaks of air go past it.
 			grounded: this.grounded && ! this.flying && ! this.air,
 			supersonic: this.supersonic,
+			// Two streams of light off its back corners in a jump (not a drift's little hop, nor flying).
+			jumping: ! this.grounded && ! this.flying && ! this.aircraft?.on && ! this.driftHop && ! this.machine,
 			// A hovercraft on water throws up spray as it goes.
 			water: this.floats && this.onWater && this.grounded && ! this.flying ? { level: this.y, spray: MathUtils.clamp( Math.abs( this.speed ) / 25, 0, 1 ) } : null,
 			// Floored from a standstill, smoke off the rear tyres (not a hovercraft's, on its skirt).

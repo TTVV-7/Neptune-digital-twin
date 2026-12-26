@@ -26,6 +26,7 @@ import {
 	SpriteMaterial,
 	Vector3,
 } from 'three';
+import { createAirTrails } from './drive-air-trails.js';
 import { dressFlame, dressPuff, fxArt } from './drive-fx-art.js';
 import { createBoostStyle, createSupersonic, styleEmber, styleFlame, styleTint } from './drive-boosts.js';
 import { createBursts } from './drive-bursts.js';
@@ -37,7 +38,8 @@ import { createGrains } from './drive-grains.js';
 // flash where it hits something, sparks while it scrapes along a wall and dust where it comes down
 // hard. An app can colour the flame or swap it for a boost style of drive-boosts.js (plasma,
 // lightning, bubbles, a comet's tail...), and add a trail behind the vehicle while it boosts or
-// flies (World Drive's Garage): smoke, sparkles, fire, stars, a rainbow or neon. Going supersonic
+// flies (World Drive's Garage): smoke, sparkles, fire, stars, a rainbow or neon. In a jump, two thin
+// streams of light come off its back corners (drive-air-trails.js). Going supersonic
 // (drive.js; overdrive, World Drive calls it) adds a sonic boom in the ride's colour with a collar
 // of vapour, streaks of air past it, and its flame burning longer and white-hot with shock diamonds
 // down it. The moments in between have bursts of their own (drive-bursts.js): the booster lighting
@@ -92,6 +94,7 @@ export const FLAMES = {
 // be too (its `deep`, in drive-boosts.js).
 const DEEP = new Set( [ 'red' ] );
 const RAINBOW_TURN = 1.6;
+const AIR_TINT = 0x4fb4ff;
 // Trails. Smoke: a puff every SMOKE_TRAIL_STEP s that lasts SMOKE_TRAIL_LIFE s. Sparkles: one every
 // SPARKLE_STEP s, twinkling, in these colours. Fire: a tongue every FIRE_STEP s, cooling through
 // FIRE_COLOURS over FIRE_LIFE s. Shooting stars: one every STAR_STEP s, tossed up, spinning and
@@ -490,6 +493,11 @@ export function createDriveFx( world, { boost = 'classic', flame: flameName = 'o
 	const shootingStars = trailKind === 'stars' ? pool( STAR_POOL, () => new SpriteMaterial( { map: shooting, color: 0xffffff, transparent: true, depthWrite: false } ) ) : null;
 	const ribbon = trailKind === 'ribbon' ? makeRibbon( root, RAINBOW ) : trailKind === 'neon' ? makeRibbon( root, NEON ) : null;
 	const smokeColour = new Color( trail?.colour ?? 0xffffff );
+	// A jump's two streams of light: in its boost's colour if it has one of its own, or an ice blue (the
+	// plain flame's orange looks like tail lights).
+	const airTint = new Color().copy( tint );
+	if ( ! style && flameName === 'orange' ) airTint.set( AIR_TINT );
+	const airTrails = createAirTrails( root, airTint );
 
 	// Blender's flame, smoke and fire (drive-fx-art.js), on in place of these as soon as they've
 	// loaded: what runs the flame's licks down it (outer, core), and whether the puffs are dressed.
@@ -930,14 +938,14 @@ export function createDriveFx( world, { boost = 'classic', flame: flameName = 'o
 	return {
 
 		// Each frame, with the vehicle's pivot and size and what it's doing:
-		// { pivot, size: { width, height, length, rear, scale }, wheels: [ local points of the rear
+		// { jumping: in the air off a jump (not flying), pivot, size: { width, height, length, rear, scale }, wheels: [ local points of the rear
 		// tyres on the ground ], velocity: its own (m/s, world), flame: 0..1 (booster 1, a drift
 		// boost less), drifting, level: 0..3, scrape: { at, normal } where it's scraping along a wall
 		// (world) or null, grounded (on its wheels: ink is left on the road), supersonic, water: null
 		// or in it, { level: the surface's height (world), sinking, spray: 0..1 }, burnout: 0..1, how
 		// hard its rear tyres spin floored from a standstill, preview: on the Garage's turntable (a
 		// ribbon trail's drawn out there as if it drove on), dt }.
-		update( { pivot, size, wheels, velocity, flame: power, trail: trailPower = 0, drifting, level, scrape = null, grounded = true, supersonic = false, water: wet = null, burnout = 0, dusty = null, dustColour: thrown = null, preview = false, dt } ) {
+		update( { pivot, size, wheels, velocity, flame: power, trail: trailPower = 0, drifting, level, scrape = null, grounded = true, supersonic = false, jumping = false, water: wet = null, burnout = 0, dusty = null, dustColour: thrown = null, preview = false, dt } ) {
 
 			flicker += dt;
 			setFrame( pivot, size, velocity, power, grounded, dt );
@@ -1175,6 +1183,8 @@ export function createDriveFx( world, { boost = 'classic', flame: flameName = 'o
 			crashes.update( frame, crashDt );
 			ageDebris( crashDt );
 			updateTrail( pivot, size, velocity, trailPower, dt, preview );
+			if ( hued ) airTint.setHSL( flicker / RAINBOW_TURN % 1, 1, 0.6 );
+			airTrails.update( pivot, size, velocity.length(), jumping, dt );
 			if ( surface ) updateWater( pivot, size, velocity, wet, dt );
 
 		},
@@ -1391,6 +1401,7 @@ export function createDriveFx( world, { boost = 'classic', flame: flameName = 'o
 
 			grains?.transform( matrix );
 			ribbon?.transform( matrix );
+			airTrails.transform( matrix );
 			surface?.transform( matrix, _turn );
 			for ( const point of [ frame.nozzle, frame.lastNozzle, frame.middle, frame.ground ] ) point.applyMatrix4( matrix );
 			for ( const batch of batches ) batch.transform( matrix );
