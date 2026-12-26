@@ -3314,6 +3314,20 @@ City Drive's sights and goals, on the real 3D Earth too, for everyone (src/drive
 
 `npm run test:earth-tour` (rules, seconds), `npm run test:earth-tour-ui` (in a browser, desktop and phone; `TEST_SCREENSHOTS=<folder>`; `--test-name-pattern` runs a part). `node scripts/shots-earth-tour.mjs <folder>` takes the pictures, REAL=1 with Google's tiles.
 
+## Stunt ramps and police on the 3D Earth
+
+City Drive's jump ramps and police chases, on the real 3D Earth too, for everyone. Both are part of `earth-tour.js`'s chunk; the police's own (`city/chase.js`) is only fetched once they're switched on.
+
+- **Ramps** (src/drive-app/earth-stunts.js, rules in earth-stunt-rules.js): the same ramp and yellow beam (green once jumped, kept in `world-drive.earth-stunts`), at most one to a neighbourhood (a sixteenth of a z14 tile). Where one could stand is from the open map alone (parks' grass, beaches, long straight car park and service lanes, clear of buildings, water, woods, schools and cemeteries). Once it's within 650 m, Google's ground there is looked at from above, 8 looks a frame: a true run in, nothing under it, nothing in the way beyond.
+- Google's ground is coarse from afar (a tree in it is all but flat), so from 160 m in it's looked at again every 2 s, and a ramp the finer ground rules out is taken down and that neighbourhood's other spots tried. `SURVEY=8 REAL=1 node scripts/shots-earth-stunts.mjs <folder>` says how that comes out in a place: the test pad can't show it.
+- What's hit is a plain shape, solid from outside only (`rampSolid`): on slow frames a fast car sinks into the wedge a moment, and a back wall felt from inside stopped it dead.
+- A first jump pays 500 points, and again 100. "Jump a ramp" is a goal too, where there's one near.
+- **Police**: off until switched on (pause menu, "Police chase you when you smash things up", the same setting as City Drive's), offered once after a few smashes. Smashing the made-up traffic brings them; they follow the way you drove, over Google's ground, and can't follow onto water. Stop beside them and you're caught; get away and you're paid. Everything's as in City Drive (`city/chase.js`).
+- Neither shows in a challenge's run or off the Earth.
+- Counted as the `earth` stats: `ramp`, `police_on`, `chase`, `chase_lost`, `busted`.
+
+`npm run test:earth-stunts` (rules, seconds), `npm run test:earth-stunts-ui` (in a browser; PHONE=1). `node scripts/shots-earth-stunts.mjs <folder>` takes the pictures, REAL=1 with Google's tiles.
+
 ## Real ships
 
 Driving on the Earth round the Gulf of Finland, the Åland Sea or the Gulf of Bothnia, the ships really out on the water there now are on the sea, for everyone: from AIS, as Finland's Digitraffic hears it (Fintraffic's open data, CC BY 4.0, credited on the About page "Source: Fintraffic / digitraffic.fi"). The Worker's `GET /api/ships` (worker/drive/ships.js) asks Digitraffic for every ship its receivers heard in the last 20 minutes and who each is (name, AIS type, length and beam, destination), at most once a minute (and `SHIPS_DAILY_CAP` times a UTC day, 1,500 if unset) for everyone, kept in D1's `feed_cells` (feed `ships`, cell `all`); anything that goes wrong is a 204. The page (src/drive-app/ships.js, its rules in ships-rules.js) only asks while the car is inside the box Digitraffic covers (57-67° N, 15-32° E), once a minute.
