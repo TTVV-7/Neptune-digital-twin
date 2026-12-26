@@ -230,7 +230,7 @@ export const ICON_PLACES = [
 	{ id: 'dominion-building', lat: 49.28298, lon: - 123.109698, reach: 20, heading: 15.4, size: [ 38, 27 ], clear: [ - 20, - 5, 3, 14 ] },
 	{ id: 'vancouver-city-hall', lat: 49.260888, lon: - 123.113957, reach: 38, heading: 91.3, size: [ 77, 38 ], clear: [ - 36, - 20, 36, 20 ] },
 	{ id: 'vancouver-house', lat: 49.274937, lon: - 123.131021, reach: 26, heading: 18.3, size: [ 52, 45 ], clear: [ - 12, - 6, 10, 4 ] },
-	{ id: 'planetarium', lat: 49.276256, lon: - 123.144447, reach: 24, heading: 154.7, size: [ 44, 44 ], clear: [ - 5, - 5, 5, 5 ] },
+	{ id: 'planetarium', lat: 49.276256, lon: - 123.144447, reach: 62, heading: 90, size: [ 160, 160 ], clear: [ - 54, - 54, 54, 33 ], also: [ [ 58, 75, 72, 100 ] ], summit: 0.47, flat: [ - 57, - 57, 57, 36 ], bare: [ - 57, - 57, 57, 36 ], stand: [ - 16, 52, 0, 0 ], open: 8 },
 	{ id: 'bloedel-conservatory', lat: 49.242065, lon: - 123.113768, reach: 23, heading: 0, size: [ 46, 46 ], clear: [ - 5, - 5, 5, 5 ] },
 	{ id: 'burrard-bridge', lat: 49.27552, lon: - 123.136816, reach: 0, heading: 63.7, size: [ 105, 40 ] },
 	// The Capilano Suspension Bridge: the open map's footpath over the canyon, wide enough here to drive.
