@@ -168,47 +168,6 @@ def sun_tower():
     return k.node("sun-tower", 6.0, 0.45, 14)
 
 
-def marine_building():
-    # Art deco: buff brick trimmed in pale terracotta, piers running unbroken up a tower that steps in
-    # to a copper-green pyramid with gold at its edges.
-    k = Kit()
-    buff = mat("oldbrick", 0xC0A584, 0.9)
-    trim = mat("stone", 0xE3D8C2, 0.85)
-    copper = mat("copper", 0x7FAE97, 0.6, 0.1)
-    gold = mat("mb_gold", 0xD8B45E, 0.35, 0.6)
-    dark = glass(0x36454C)
-    roof = mat("mb_roof", 0x98948B, 0.95)
-
-    def tier(w, l, y0, y1, bays):
-        for ax, az, half, far in ((1, 0, l, w), (-1, 0, l, w), (0, 1, w, l), (0, -1, w, l)):
-            F = Frame((ax * far, 0, az * far), (-az, ax), (ax, az))
-            n = max(2, round(bays * half / 9))
-            k.facade(buff, dark, F, -half, half, y0, y1, n, max(1, round((y1 - y0) / 3.6)), (0.26, 0.2), 0.45)
-            for i in range(n + 1):
-                k.box(buff if i % 2 else trim, (0.8, y1 - y0 + 1.6, 0.8), (mix(-half, half, i / n), y0, 0.1), F, 0.92)
-            k.box(trim, (half * 2 + 0.6, 1.3, 0.7), (0, y1 - 1.0, 0.1), F)
-            for i in range(n * 2):
-                k.box(trim, (0.5, 1.0, 0.5), (mix(-half, half, (i + 0.5) / n / 2), y1 + 0.3, 0.1), F, 0.5)
-        k.poly(roof, (w, y1, l), (-w, y1, l), (-w, y1, -l), (w, y1, -l))
-
-    tier(13.2, 13.2, 0, 40, 7)
-    tier(11.2, 11.2, 40, 62, 6)
-    tier(8.8, 8.8, 62, 74, 6)
-    tier(6.6, 6.6, 74, 83, 6)
-    k.grid(copper, [[(a * q, y, b * q) for a, b in ((1, 1), (-1, 1), (-1, -1), (1, -1))] for q, y in ((6.0, 83.6), (4.4, 87), (2.2, 92), (0.5, 96.5))], True, 20)
-    for a, b in ((1, 1), (-1, 1), (-1, -1), (1, -1)):
-        k.pipe(gold, [(a * q, y, b * q) for q, y in ((6.0, 83.7), (4.4, 87.1), (2.2, 92.1), (0.5, 96.6))], 0.22, 5)
-    k.pipe(gold, [(0, 96, 0), (0, 101, 0)], 0.16, 5, 0.05)
-    # The great arched door on Burrard, its rays of terracotta.
-    for ax, az in ((0, -1), (-1, 0)):
-        F = Frame((ax * 13.2, 0, az * 13.2), (-az, ax), (ax, az))
-        k.arch(trim, lambda s, y, d=0, F=F: F(s, y, d + 1.1), -4.6, 4.6, 0, 13, 0, 3.0, 7.4, None, 1.0, 10, (0.8, 0.4), gold)
-        for i in range(7):
-            a = math.pi * (i + 0.5) / 7
-            k.pipe(gold, [F(math.cos(a) * 3.1, 7.4 + math.sin(a) * 3.1, 1.4), F(math.cos(a) * 4.3, 7.4 + math.sin(a) * 4.3, 1.4)], 0.13, 4)
-    return k.node("marine-building", 6.0, 0.45, 14)
-
-
 def dominion_building():
     # Vancouver's first skyscraper: red brick and yellow terracotta, its top storeys one tall mansard.
     k = Kit()
@@ -523,7 +482,7 @@ def cement_silos():
     return k.node("cement-silos", 8.0, 0.5, 12)
 
 
-BUILD = {f.__name__.replace("_", "-"): f for f in (public_library, sun_tower, marine_building, dominion_building, vancouver_house, bloedel_conservatory, rogers_arena, cement_silos)}
+BUILD = {f.__name__.replace("_", "-"): f for f in (public_library, sun_tower, dominion_building, vancouver_house, bloedel_conservatory, rogers_arena, cement_silos)}
 BUILD["vancouver-city-hall"] = city_hall
 
 if __name__ == "__main__":
