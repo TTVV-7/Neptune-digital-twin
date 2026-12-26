@@ -127,119 +127,6 @@ def public_library():
     return k.node("public-library", 7.0, 0.45, 12)
 
 
-def sun_tower():
-    # Eight storeys of brick and stone with nine caryatids under the cornice, a six-sided tower on it,
-    # and the steel dome painted the green of old copper.
-    k = Kit()
-    brick = mat("oldbrick", 0xB08A6C, 0.92)
-    stone = mat("stone", 0xCDBFA6, 0.88)
-    copper = mat("copper", 0x6FA28C, 0.6, 0.1)
-    dark = glass(0x3D4B50)
-    roof = mat("st_roof", 0x8B8780, 0.95)
-    base = [(-15, -11.6), (1.6, -9.3), (11.1, -8.2), (18.3, 11.6), (-18.2, 11.6)]
-    block(k, stone, dark, scaled(base, 1.0), 0, 6.5, 3.6, 6.5, (0.16, 0.12), 0.6, None, 0.4)
-    block(k, brick, dark, base, 6.5, 29, 2.8, 3.7, (0.28, 0.24), 0.4, roof, 0)
-    for i, p in enumerate(base):
-        F, h = wall(p, base[(i + 1) % 5], (0, 0))
-        k.cornice(stone, F, -h - 1.2, h + 1.2, [(0, 27.6), (0.5, 28), (0.6, 28.8), (1.5, 29.4), (1.6, 30.2), (0.2, 30.4), (-0.5, 30.4), (-0.5, 29)])
-        for j in range(round(h)):
-            k.box(stone, (0.4, 0.9, 1.0), (mix(-h, h, (j + 0.5) / round(h)), 28.3, 0.5), F)
-    hexa = [(-4.1, -2.2), (1.6, -9.3), (11.1, -8.2), (14.2, 0.8), (8.5, 7.5), (-0.7, 6.4)]
-    c = middle(hexa)
-    block(k, brick, dark, hexa, 29, 62, 2.4, 3.6, (0.27, 0.24), 0.35, roof, 0)
-    block(k, stone, dark, hexa, 62, 66, 2.4, 4.0, (0.22, 0.16), 0.5, roof, 0)
-    for i, p in enumerate(hexa):
-        F, h = wall(p, hexa[(i + 1) % 6], c)
-        for y, d in ((32, 0.35), (61.4, 0.7), (65.6, 1.3)):
-            k.cornice(stone, F, -h - d * 0.58, h + d * 0.58, [(0, y - d * 0.8), (d, y), (d, y + 0.7), (0, y + 0.8)])
-    # The dome: a drum of round windows, ribs drawn up to a lantern.
-    r = 7.6
-    k.turned(copper, [(r + 0.5, 66), (r + 0.5, 67), (r, 67.2), (r, 70)], 24, (c[0], 0, c[1]))
-    for i in range(12):
-        F = around(TAU * (i + 0.5) / 12, r, 0, c[0], c[1])
-        k.arch(copper, F, -1.9, 1.9, 67.2, 71.6, 0, 0.95, 69.4, 67.7, 0.4, 6, (0.35, 0.35), dark)
-    dome = [(r + 0.3, 71.2), (r + 0.4, 71.8), (7.3, 72.4), (6.95, 74), (6.1, 76), (4.8, 77.8), (3.2, 79), (1.9, 79.6)]
-    k.turned(copper, dome, 36, (c[0], 0, c[1]))
-    for i in range(12):
-        a = TAU * i / 12
-        k.pipe(copper, [(c[0] + math.cos(a) * q, y + 0.05, c[1] + math.sin(a) * q) for q, y in dome[2:]], 0.2, 5)
-    k.turned(copper, [(1.9, 79.6), (2.1, 79.8), (1.5, 80.1), (1.4, 82.2), (1.8, 82.4), (1.2, 83.4), (0.3, 84.4), (0.2, 86)], 12, (c[0], 0, c[1]))
-    k.pipe(stone, [(c[0], 86, c[1]), (c[0], 92, c[1])], 0.12, 5)
-    return k.node("sun-tower", 6.0, 0.45, 14)
-
-
-def marine_building():
-    # Art deco: buff brick trimmed in pale terracotta, piers running unbroken up a tower that steps in
-    # to a copper-green pyramid with gold at its edges.
-    k = Kit()
-    buff = mat("oldbrick", 0xC0A584, 0.9)
-    trim = mat("stone", 0xE3D8C2, 0.85)
-    copper = mat("copper", 0x7FAE97, 0.6, 0.1)
-    gold = mat("mb_gold", 0xD8B45E, 0.35, 0.6)
-    dark = glass(0x36454C)
-    roof = mat("mb_roof", 0x98948B, 0.95)
-
-    def tier(w, l, y0, y1, bays):
-        for ax, az, half, far in ((1, 0, l, w), (-1, 0, l, w), (0, 1, w, l), (0, -1, w, l)):
-            F = Frame((ax * far, 0, az * far), (-az, ax), (ax, az))
-            n = max(2, round(bays * half / 9))
-            k.facade(buff, dark, F, -half, half, y0, y1, n, max(1, round((y1 - y0) / 3.6)), (0.26, 0.2), 0.45)
-            for i in range(n + 1):
-                k.box(buff if i % 2 else trim, (0.8, y1 - y0 + 1.6, 0.8), (mix(-half, half, i / n), y0, 0.1), F, 0.92)
-            k.box(trim, (half * 2 + 0.6, 1.3, 0.7), (0, y1 - 1.0, 0.1), F)
-            for i in range(n * 2):
-                k.box(trim, (0.5, 1.0, 0.5), (mix(-half, half, (i + 0.5) / n / 2), y1 + 0.3, 0.1), F, 0.5)
-        k.poly(roof, (w, y1, l), (-w, y1, l), (-w, y1, -l), (w, y1, -l))
-
-    tier(13.2, 13.2, 0, 40, 7)
-    tier(11.2, 11.2, 40, 62, 6)
-    tier(8.8, 8.8, 62, 74, 6)
-    tier(6.6, 6.6, 74, 83, 6)
-    k.grid(copper, [[(a * q, y, b * q) for a, b in ((1, 1), (-1, 1), (-1, -1), (1, -1))] for q, y in ((6.0, 83.6), (4.4, 87), (2.2, 92), (0.5, 96.5))], True, 20)
-    for a, b in ((1, 1), (-1, 1), (-1, -1), (1, -1)):
-        k.pipe(gold, [(a * q, y, b * q) for q, y in ((6.0, 83.7), (4.4, 87.1), (2.2, 92.1), (0.5, 96.6))], 0.22, 5)
-    k.pipe(gold, [(0, 96, 0), (0, 101, 0)], 0.16, 5, 0.05)
-    # The great arched door on Burrard, its rays of terracotta.
-    for ax, az in ((0, -1), (-1, 0)):
-        F = Frame((ax * 13.2, 0, az * 13.2), (-az, ax), (ax, az))
-        k.arch(trim, lambda s, y, d=0, F=F: F(s, y, d + 1.1), -4.6, 4.6, 0, 13, 0, 3.0, 7.4, None, 1.0, 10, (0.8, 0.4), gold)
-        for i in range(7):
-            a = math.pi * (i + 0.5) / 7
-            k.pipe(gold, [F(math.cos(a) * 3.1, 7.4 + math.sin(a) * 3.1, 1.4), F(math.cos(a) * 4.3, 7.4 + math.sin(a) * 4.3, 1.4)], 0.13, 4)
-    return k.node("marine-building", 6.0, 0.45, 14)
-
-
-def dominion_building():
-    # Vancouver's first skyscraper: red brick and yellow terracotta, its top storeys one tall mansard.
-    k = Kit()
-    brick = mat("oldbrick", 0xA8573F, 0.92)
-    cream = mat("stone", 0xD9BE8C, 0.88)
-    slate = mat("db_mansard", 0x7E3B30, 0.75)
-    dark = glass(0x3C464A)
-    roof = mat("db_roof", 0x84807A, 0.95)
-    plan = [(-12.8, -13.4), (12.2, 0), (5.6, 13.4), (-25, 13.4), (-26.4, 10)]
-    c = middle(plan)
-    block(k, cream, dark, plan, 0, 11.5, 3.6, 5.7, (0.16, 0.16), 0.6, None, 0)
-    block(k, brick, dark, plan, 11.5, 38, 2.7, 3.55, (0.3, 0.24), 0.4, None, 0)
-    block(k, cream, dark, plan, 38, 42, 2.7, 4, (0.24, 0.2), 0.5, roof, 0)
-    top = scaled(plan, 0.84, c)
-    k.grid(slate, [[(x, y, z) for x, z in scaled(plan, q, c)] for q, y in ((1.0, 43), (0.95, 46), (0.88, 50.4), (0.84, 51.5))], True, 20)
-    k.poly(roof, *[(x, 51.5, z) for x, z in top])
-    for i, p in enumerate(plan):
-        F, h = wall(p, plan[(i + 1) % 5], c)
-        for y, d in ((11.4, 0.7), (37.8, 0.6), (42, 1.7)):
-            k.cornice(cream, F, -h - d * 0.5, h + d * 0.5, [(0, y - d * 0.7), (d * 0.5, y - 0.3), (d, y), (d, y + 0.6), (0, y + 1)])
-        n = max(1, round(2 * h / 4.2))
-        for j in range(n):
-            s = mix(-h, h, (j + 0.5) / n)
-            k.box(cream, (2.0, 3.6, 2.6), (s, 43.4, -1.7), F)
-            k.poly(dark, F(s - 0.65, 44, -0.38), F(s + 0.65, 44, -0.38), F(s + 0.65, 46.4, -0.38), F(s - 0.65, 46.4, -0.38))
-            k.box(cream, (2.5, 0.5, 3.0), (s, 47, -1.6), F, 0.7)
-        for s in ((-h, h) if h > 5 else ()):
-            k.box(brick, (1.0, 26.5, 0.5), (s * 0.97, 11.5, 0.1), F)
-    return k.node("dominion-building", 6.0, 0.45, 14)
-
-
 def city_hall():
     # Vancouver City Hall: a white, symmetrical stack of blocks in deco piers, a clock high on each side.
     k = Kit()
@@ -523,7 +410,7 @@ def cement_silos():
     return k.node("cement-silos", 8.0, 0.5, 12)
 
 
-BUILD = {f.__name__.replace("_", "-"): f for f in (public_library, sun_tower, marine_building, dominion_building, vancouver_house, bloedel_conservatory, rogers_arena, cement_silos)}
+BUILD = {f.__name__.replace("_", "-"): f for f in (public_library, vancouver_house, bloedel_conservatory, rogers_arena, cement_silos)}
 BUILD["vancouver-city-hall"] = city_hall
 
 if __name__ == "__main__":
