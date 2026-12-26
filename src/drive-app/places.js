@@ -36,6 +36,72 @@ export const SPOTS = [
 	{ id: 'vegas', name: 'Las Vegas Strip', region: 'Nevada, USA', lat: 36.1129, lon: - 115.1728, heading: 1 },
 ];
 
+// The Earth's quick row under Surprise me (panel.js): QUICK_SHOWN of these at a time, the next ones
+// each time the page is opened (quickPlaces). Start spots by their ids, and places City Drive has
+// ready (city/ready-spots.js), which have no id: they aren't start spots, so they count as none.
+// Kept in runs of QUICK_SHOWN, each a mix of cities and roads, with no two names alike in a run.
+export const QUICK_SHOWN = 6;
+
+const spot = ( id, label ) => ( { label, place: SPOTS.find( s => s.id === id ) } );
+const extra = ( label, name, region, lat, lon ) => ( { label, place: { name, region, lat, lon } } );
+
+export const QUICK_PLACES = [
+	spot( 'manhattan', '🗽 New York' ),
+	extra( '🏔️ Vancouver', 'Vancouver', 'British Columbia, Canada', 49.2827, - 123.1207 ),
+	spot( 'golden-gate', '🌉 Golden Gate' ),
+	spot( 'grand-canyon', '🏜️ Grand Canyon' ),
+	spot( 'monaco', '🏎️ Monaco' ),
+	spot( 'shibuya', '🏮 Tokyo' ),
+
+	extra( '🎡 London', 'Westminster', 'London, England', 51.50074, - 0.12462 ),
+	spot( 'arc', '🥐 Paris' ),
+	spot( 'sydney', '🦘 Sydney' ),
+	spot( 'vegas', '🎰 Las Vegas' ),
+	extra( '💦 Niagara Falls', 'Niagara Falls', 'Ontario, Canada', 43.0797, - 79.0781 ),
+	extra( '🏛️ Rome', 'Vatican City', 'Rome, Italy', 41.90224, 12.4568 ),
+
+	extra( '🏖️ Rio', 'Ipanema', 'Rio de Janeiro, Brazil', - 22.98474, - 43.20496 ),
+	extra( '🐪 Pyramids', 'Pyramids of Giza', 'Cairo, Egypt', 29.9753, 31.1388 ),
+	spot( 'stelvio', '⛰️ Stelvio Pass' ),
+	extra( '🎬 Hollywood', 'Hollywood', 'Los Angeles, USA', 34.10142, - 118.32604 ),
+	spot( 'lions-gate', '🦁 Lions Gate' ),
+	extra( '🦙 Machu Picchu', 'Machu Picchu', 'Peru', - 13.16534, - 72.54465 ),
+
+	extra( '🌴 Miami', 'Miami Beach', 'Florida, USA', 25.77467, - 80.19307 ),
+	extra( '🍁 Toronto', 'Toronto', 'Ontario, Canada', 43.65326, - 79.38318 ),
+	spot( 'nordschleife', '🏁 Nürburgring' ),
+	extra( '🌲 Yosemite', 'Yosemite Valley', 'California, USA', 37.74668, - 119.58954 ),
+	spot( 'sea-to-sky', '🌊 Sea-to-Sky' ),
+	spot( 'big-sur', '🛣️ Big Sur' ),
+
+	extra( '🌮 Mexico City', 'Mexico City', 'Mexico', 19.4329, - 99.1354 ),
+	extra( '💃 Buenos Aires', 'Buenos Aires', 'Argentina', - 34.6048, - 58.3816 ),
+	spot( 'spa', '🏎️ Spa' ),
+	spot( 'furka', '🏔️ Furka Pass' ),
+	extra( '🗼 Eiffel Tower', 'Eiffel Tower', 'Paris, France', 48.85837, 2.29448 ),
+	spot( 'neptune', '⚓ Neptune Terminals' ),
+];
+
+const QUICK_KEY = 'world-drive.quick-next';
+
+// The quick row for this opening of the page; the one after gets the next run. Without storage, a
+// run picked at random.
+export function quickPlaces( random = Math.random ) {
+
+	const count = QUICK_PLACES.length;
+	const kept = storage( () => {
+
+		const from = Number( localStorage.getItem( QUICK_KEY ) ?? 0 );
+		const start = Number.isInteger( from ) && from >= 0 ? from % count : 0;
+		localStorage.setItem( QUICK_KEY, String( ( start + QUICK_SHOWN ) % count ) );
+		return start;
+
+	} );
+	const start = kept ?? Math.floor( random() * count / QUICK_SHOWN ) * QUICK_SHOWN;
+	return Array.from( { length: QUICK_SHOWN }, ( _, i ) => QUICK_PLACES[ ( start + i ) % count ] );
+
+}
+
 // The Earth's recent places; each other world's are kept apart, six of its own
 // ("world-drive.recent-moon", "world-drive.recent-mars").
 const RECENT_KEY = 'world-drive.recent';
