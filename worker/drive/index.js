@@ -29,6 +29,7 @@ import { getWeather } from './weather.js';
 import { getPlanes, getWaves } from './live-feeds.js';
 import { getSeaIce } from './sea-feeds.js';
 import { getAurora, getSatellites, getSwarm } from './sky-feeds.js';
+import { addFriend, listFriends, removeFriend } from './friends.js';
 import { drivenStreets, postStreets } from './streets.js';
 import { getShips } from './ships.js';
 import { getEvents, getFires } from './earth-events.js';
@@ -86,6 +87,7 @@ export { DriveRoom } from './live.js';
 //                         (20 if unset) and scores (1500) a day per visitor
 //   ARENAS_PER_VISITOR_DAILY   planet courses' scores a day per visitor (300 if unset; arenas.js)
 //   DEEDS_PER_VISITOR_DAILY   City Drive's tasks and landmarks: posts a day per visitor (1000 if unset; deeds.js)
+//   FRIENDS_PER_VISITOR_DAILY Friends asked, answered or let go: a day per visitor (60 if unset; friends.js)
 //   STREETS_PER_VISITOR_DAILY City Drive's streets driven: posts a day per visitor (3000 if unset; streets.js)
 //   LOADING_PER_VISITOR_DAILY   the loading games' scores a day per visitor (300 if unset; loading-bests.js)
 //   PLACES_KEY_PER_VISITOR_DAILY   askings for the place search's key a day per visitor (50 if unset)
@@ -230,6 +232,9 @@ const ROUTES = [
 	{ method: 'GET', path: '/api/arena', handler: arenaBoard },
 	{ method: 'POST', path: '/api/deeds', handler: postDeeds },
 	{ method: 'GET', path: '/api/deeds', handler: deedsBoard },
+	{ method: 'POST', path: '/api/friends', handler: listFriends },
+	{ method: 'POST', path: '/api/friends/add', handler: addFriend },
+	{ method: 'POST', path: '/api/friends/remove', handler: removeFriend },
 	{ method: 'POST', path: '/api/streets', handler: postStreets },
 	{ method: 'POST', path: '/api/streets/driven', handler: drivenStreets },
 	{ method: 'POST', path: '/api/loading-best', handler: postLoadingBest },

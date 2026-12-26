@@ -547,6 +547,7 @@ export function createYou( { scene, camera, driver, hud, chase, game, ride, city
 
 	return {
 		start, openSheet, openBoard, toGlobe, goals, deeds, streetBoards,
+		pickName: ( name, say ) => board?.pickName( name, say ) ?? false,
 		// Something hit, by its name (main.js's scoreHit); a stunt spot jumped.
 		hit: name => events.push( { kind: 'hit', name } ),
 		// (Told at once: it's done with the Workshop's sheet open, when nothing's driven and events are let go.)

@@ -150,6 +150,8 @@ export const METRICS = {
 	garage_edit: { key: key => PARTS.has( key ) ? key : null, most: 200 },
 	// Parties: made (Invite friends) and joined (a party's link opened).
 	party: { key: oneOf( [ 'made', 'joined' ] ), most: 5 },
+	// Friends (friend-list.js): asked, made (one said yes), and Go to pressed on one.
+	friend: { key: oneOf( [ 'asked', 'made', 'go' ] ), most: 60 },
 	// How far the visit got (FUNNEL), each step once; and what it's on (deviceOf), once.
 	funnel: { key: oneOf( FUNNEL ), most: FUNNEL.length },
 	device: { key: oneOf( DEVICES ), most: 1 },

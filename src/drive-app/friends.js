@@ -1,6 +1,7 @@
 import { hornAudio, hornsOn, playHorn, setHornsOn } from './horns.js';
 import { goldName } from './gold-name.js';
 import { EARTH, FLAGS, cellOf, isLiveWorld, placeWorld } from './live-protocol.js';
+import { createFriendList } from './friend-list.js';
 import { hideKeys, toast } from './screens.js';
 import { listOf, onWorld } from './worlds.js';
 
@@ -46,7 +47,9 @@ const NEARBY_TOASTS = 10000;
 // onInvite(): Invite friends made a party (for the play stats); page: where it all goes, for City Drive
 // (city/others.js): { chip, list, roots: [ [ element, inPause ]... ], link( code ): the party's link,
 // menu: where Invite friends is, in words, onOpen(): the list has opened }. It has no banner and its horn is its own.
-export function setUpFriends( { live, ghosts, vehicles, mode, goTo, onInvite = () => {}, page = null } ) {
+// people: { player, pickName, goTo( friend ), canGo( friend ), stats }: your friends, kept from one visit
+// to the next (friend-list.js), shown in the list and in Drive with friends; without it, none of that.
+export function setUpFriends( { live, ghosts, vehicles, mode, goTo, onInvite = () => {}, page = null, people = null } ) {
 
 	const $ = id => document.getElementById( id );
 	const { chip, list, horn = null, hornKey = null, banner = null, roots, link: partyLink, menu, onOpen } = page ?? {
@@ -61,6 +64,7 @@ export function setUpFriends( { live, ghosts, vehicles, mode, goTo, onInvite = (
 		onOpen: hideKeys,
 	};
 	const rides = new Map( vehicles.map( vehicle => [ vehicle.id, vehicle.name ] ) );
+	const pals = people && createFriendList( { live, free: () => [ 'driving', 'globe', 'paused' ].includes( mode() ), ...people } );
 	const areas = roots.map( ( [ root, inPause ] ) => makeArea( root, inPause ) );
 	let audio = null;
 	let beeps = 0;
@@ -227,6 +231,14 @@ export function setUpFriends( { live, ghosts, vehicles, mode, goTo, onInvite = (
 		chip.setAttribute( 'aria-expanded', String( open ) );
 		if ( ! open ) return;
 		onOpen?.();
+		if ( mine ) {
+
+			if ( pals.friends.length + pals.asked.length ) list.prepend( mine );
+			else rows.after( mine );
+			pals.ask();
+
+		}
+
 		showList();
 
 	}
@@ -246,6 +258,14 @@ export function setUpFriends( { live, ghosts, vehicles, mode, goTo, onInvite = (
 	const rows = document.createElement( 'ul' );
 	const rowOf = new Map();
 	list.append( heading, empty, rows );
+	// (Your friends first, once there are any: above the drivers who happen to be near.)
+	const mine = pals && document.createElement( 'section' );
+	if ( mine ) {
+
+		list.append( mine );
+		pals.show( mine, { watched: () => ! list.hidden } );
+
+	}
 
 	function showList() {
 
@@ -298,7 +318,15 @@ export function setUpFriends( { live, ghosts, vehicles, mode, goTo, onInvite = (
 			showList();
 
 		} );
-		li.append( who, go, hide );
+		const add = button( 'Add friend', 'befriend', async () => {
+
+			add.disabled = true;
+			toast( await pals.add( name ), 6000 );
+			add.disabled = false;
+			showList();
+
+		} );
+		li.append( who, go, add, hide );
 		return {
 			li,
 			fill( p, distance ) {
@@ -311,6 +339,9 @@ export function setUpFriends( { live, ghosts, vehicles, mode, goTo, onInvite = (
 				const says = `${ rides.get( p.vehicle ) ?? 'Go-kart' } · ${ where }`;
 				if ( what.textContent !== says ) what.textContent = says;
 				go.disabled = ! canGo( p );
+				// (A guest has no nickname to be found by.)
+				add.hidden = ! pals || p.level === null || ! pals.canAdd( name );
+				add.setAttribute( 'aria-label', `Add ${ name } as a friend` );
 				const hiddenHere = ghosts.isHidden( name );
 				if ( hide.textContent !== ( hiddenHere ? 'Show' : 'Hide' ) ) hide.textContent = hiddenHere ? 'Show' : 'Hide';
 				hide.title = hiddenHere ? 'Show them again' : 'Hide them for this visit';
@@ -367,11 +398,18 @@ export function setUpFriends( { live, ghosts, vehicles, mode, goTo, onInvite = (
 		party.append( code, row, members, leave );
 		const nearby = setting( 'Show me to drivers nearby', live.nearby, on => live.setNearby( on ) );
 		// Being shown nearby is being counted on the globe too (online.js): the switch says so.
-		const counted = Object.assign( document.createElement( 'p' ), { className: 'note', textContent: 'Also counts you, with no name, on the globe\'s map of who\'s driving.' } );
+		const counted = Object.assign( document.createElement( 'p' ), { className: 'note', textContent: `Also counts you, with no name, on the globe's map of who's driving.${ pals ? ' Off, your friends can\'t see where you are either.' : '' }` } );
 		const parts = [ title, invite, party, nearby.label, counted ];
 		const hornSetting = inPause ? setting( 'Horn sounds', hornsOn(), setHornsOn ) : null;
 		if ( hornSetting ) parts.push( hornSetting.label );
 		root.replaceChildren( ...parts );
+		if ( pals ) {
+
+			const own = document.createElement( 'div' );
+			nearby.label.before( own );
+			pals.show( own );
+
+		}
 
 		return {
 			refresh( off ) {
@@ -498,7 +536,7 @@ export function setUpFriends( { live, ghosts, vehicles, mode, goTo, onInvite = (
 	refresh();
 
 	return {
-		honk,
+		honk, pals,
 		joinParty: code => live.joinParty( code ),
 		refresh,
 		// How many horns have sounded, and the last one's, for the tests.
