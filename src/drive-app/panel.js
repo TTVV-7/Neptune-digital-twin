@@ -2,7 +2,7 @@ import { searchPlaces } from './api.js';
 import { STREET_ONLY_DRIVE, rankedPlaces, searchCredit, streetOnly } from '../search-results.js';
 import { DEFAULT_RIDE } from './catalog.js';
 import { EARTH_ONCE } from './earth-free.js';
-import { cityCan, cityUrl, formatLatLon, parseLatLon, recentPlaces, SPOTS, storage } from './places.js';
+import { cityCan, cityUrl, formatLatLon, parseLatLon, quickPlaces, recentPlaces, SPOTS, storage } from './places.js';
 import { searchWorld, SPOTS_ON } from './world-places.js';
 import { pickSurprise } from './surprise-rules.js';
 import { EARTH, OnWorld, TheWorld, WORLD_IDS, WORLDS } from './worlds.js';
@@ -22,9 +22,6 @@ import { drivers } from './online.js';
 // spots and recent places are its own (world-places.js), and who's driving now is that world's.
 
 const VEHICLE_KEY = 'world-drive.vehicle';
-
-// The Earth's famous few on the quick row (start spots' ids, places.js), with a short label each.
-const QUICK = [ [ 'manhattan', '🗽 Times Square' ], [ 'golden-gate', '🌉 Golden Gate' ], [ 'grand-canyon', '🏜️ Grand Canyon' ] ];
 
 // What the panel says on each world: its tagline and the search's hint.
 const WORDS = {
@@ -71,6 +68,9 @@ export function setUpPanel( { root, vehicles, flyTo, onDrive, onClearPin, onWorl
 	// now (online.js's, null when that isn't known).
 	let busy = null;
 	let count = null;
+	// The Earth's quick row for this opening of the page (places.js): the same however often the
+	// globe turns to another world and back.
+	const earthQuick = quickPlaces();
 
 	// --- the Earth or another world ---
 
@@ -255,8 +255,8 @@ export function setUpPanel( { root, vehicles, flyTo, onDrive, onClearPin, onWorl
 
 		const spots = SPOTS_ON[ world ] ?? SPOTS;
 		$( '.spots' ).replaceChildren( ...spots.map( spot => item( spot.name, spot.region, () => flyTo( spot ) ) ) );
-		// The quick row's famous few: the Earth's chosen ones (QUICK), another world's first three.
-		const quick = world === EARTH ? QUICK.map( ( [ id, label ] ) => [ spots.find( spot => spot.id === id ), label ] ).filter( ( [ spot ] ) => spot ) : spots.slice( 0, 3 ).map( spot => [ spot, spot.name ] );
+		// The quick row: this opening's run of the Earth's (places.js), another world's first three.
+		const quick = world === EARTH ? earthQuick.map( ( { place, label } ) => [ place, label ] ) : spots.slice( 0, 3 ).map( spot => [ spot, spot.name ] );
 		$( '.quick-spots' ).replaceChildren( ...quick.map( ( [ spot, label ] ) => {
 
 			const li = document.createElement( 'li' );

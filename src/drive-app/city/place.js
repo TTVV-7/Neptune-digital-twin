@@ -12,7 +12,7 @@ import { boatsAfloat } from './river-boats.js';
 import { riverSpans, spanHeight } from './river-bridges.js';
 import { PARK_BRIDGES, parkSpan, walkLine } from './park-bridges.js';
 import { ICON_PLACES, deckLevel, evenGround, inPit, inYard, isleGround, isleHeight, ownAxes, partOf, standOf, throughArch, throughShut, upNow, viewOf, yardOf } from './icon-places.js';
-import { PMTiles } from 'pmtiles';
+import { archiveOf, layersOf, release, reopen, steadily } from './archive.js';
 import { FARMS, farmOf, sow, turnOf } from './farm-plan.js';
 import { cropMap } from './crop-map.js';
 import { VectorTile } from '@mapbox/vector-tile';
@@ -50,6 +50,8 @@ import { asItIs } from './as-it-lies.js';
 import { peaked } from './peaks.js';
 import { HIGHWAY, LINKS, SLIP, highwayProfiles, highwayWidth } from './highways.js';
 
+export { archiveOf, layersOf, release, steadily };
+
 // A place built where it's asked for, in the browser, from open map tiles: what scripts/make-city.py
 // makes ahead of time for a listed city (the same record: buildings, roads, the ground and what each
 // spot of it is, trees and street furniture), for a square round any latitude and longitude. The map
@@ -63,7 +65,6 @@ const R = 6371008.8;
 // (A square flown to past the date line: the map's tiles go round.)
 const wrapX = ( x, z ) => ( x % 2 ** z + 2 ** z ) % 2 ** z;
 const FLOOR = 3.2;
-const BUCKET = 'https://overturemaps-extras-us-west-2.s3.us-west-2.amazonaws.com';
 const ELEVATION = 'https://s3.amazonaws.com/elevation-tiles-prod/terrarium';
 // How far along ( progress ) a place is once its map's all fetched, and only being worked out.
 export const MAP_HERE = 0.5;
@@ -396,81 +397,11 @@ function tidy( ring, least = 0.15 ) {
 
 }
 
-let latest = null;
-const RELEASE_KEY = 'world-drive.city-map-release';
-// Each theme's archive, kept so the next square over needn't read its directory again.
-const archives = new Map();
-export function archiveOf( version, theme ) {
-
-	const url = `${ BUCKET }/tiles/${ version }/${ theme }.pmtiles`;
-	if ( ! archives.has( url ) ) archives.set( url, new PMTiles( url ) );
-	return archives.get( url );
-
-}
-
-// A map tile, with another go or two when the connection drops it or leaves it hanging: a place is a
-// dozen or more of them, and it can't be built with one missing. (Its archive is opened afresh for that:
-// it keeps a directory that failed.)
-const TRIES = 3, PATIENCE = 25000;
-export async function steadily( ask, { again = () => {}, tries = TRIES, patience = PATIENCE, pause = 700 } = {} ) {
-
-	for ( let n = 1; ; n ++ ) {
-
-		let timer;
-		try {
-
-			return await Promise.race( [ ask(), new Promise( ( _, reject ) => { timer = setTimeout( () => reject( new Error( 'the map took too long' ) ), patience ); } ) ] );
-
-		} catch ( err ) {
-
-			if ( n >= tries ) throw err;
-			again();
-			await new Promise( done => setTimeout( done, pause * n ) );
-
-		} finally { clearTimeout( timer ); }
-
-	}
-
-}
 // The map's layers a place is made from, and how far past its square (m) their shapes still count for anything.
 const LAYERS = new Set( [ 'building', 'building_part', 'segment', 'infrastructure', 'land', 'land_cover', 'land_use', 'water' ] );
 const PAST = { building: 10, building_part: 400, land: 100, land_use: 100 };
 const STATION = /^(subway_station|railway_station|railway_halt)$/;
 const TOWER = 'pylon';	// (a cableway's)
-
-// A map tile's layers.
-export const layersOf = data => new VectorTile( new Pbf( new Uint8Array( data ) ) ).layers;
-const reopen = ( version, theme ) => archives.delete( `${ BUCKET }/tiles/${ version }/${ theme }.pmtiles` );
-
-// The newest release of Overture's tiles (they keep a few months of them).
-export async function release( fetcher ) {
-
-	if ( latest ) return latest;
-	// (Kept in the browser for a day: asking is a round trip to another continent for some, before a
-	// single map tile can be.)
-	try {
-
-		const [ kept, at ] = JSON.parse( localStorage.getItem( RELEASE_KEY ) );
-		if ( /^\d{4}-\d{2}-\d{2}\.\d+$/.test( kept ) && Math.abs( Date.now() - at ) < 86400000 ) return latest = kept;
-
-	} catch { /* none kept, or nowhere to keep it (a Worker, node) */ }
-
-	try {
-
-		const text = await ( await fetcher( `${ BUCKET }/?list-type=2&prefix=tiles/&delimiter=/` ) ).text();
-		const all = [ ...text.matchAll( /tiles\/(\d{4}-\d{2}-\d{2}\.\d+)\//g ) ].map( m => m[ 1 ] ).sort();
-		if ( all.length ) {
-
-			latest = all[ all.length - 1 ];
-			try { localStorage.setItem( RELEASE_KEY, JSON.stringify( [ latest, Date.now() ] ) ); } catch { /* nowhere to keep it */ }
-
-		}
-
-	} catch { /* the one known when this was written */ }
-
-	return latest ??= '2026-12-16.0';
-
-}
 
 // lat, lon: the middle; half: the square's half side (m), or with none asked, `most` at the widest; decodeElevation( url ) -> { width, height,
 // data } (RGBA bytes); progress( share, label ). Answers the city as loadCity gives it (the ground
