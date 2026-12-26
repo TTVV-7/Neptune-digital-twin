@@ -12,8 +12,9 @@ import { findSpots, fits, fitsAt, LOOKS } from './earth-stunt-rules.js';
 const KEY = 'world-drive.earth-stunts', KEPT = 600;
 // How near (m) a neighbourhood's looked at, and how far off its ramp's taken down again.
 const NEAR = 650, FAR = 1100;
-// Never put up this close to the ride (m), and looked at again, the finer ground, from this near.
-const CLEAR = 50, AGAIN = 160;
+// Never put up this close to the ride (m). From AGAIN in, looked at again every LOOK s: Google's ground is
+// coarse from afar (a tree in it all but flat), and the finer rules some out. Not taken down nearer than LAST.
+const CLEAR = 50, AGAIN = 160, LAST = 25, LOOK = 2;
 const LOOKS_A_FRAME = 8;
 // The ground's not in yet there: asked for again after this long (s). Not fit from afar: again, nearer.
 const WAIT = 4;
@@ -68,7 +69,8 @@ export function createEarthStunts( { scene, driver, ground, roads, spotOf } ) {
 		geometry.setAttribute( 'position', new Float32BufferAttribute( position, 3 ) );
 		geometry.setAttribute( 'color', new Float32BufferAttribute( color, 3 ) );
 		geometry.computeVertexNormals();
-		const beam = hex => new MeshBasicMaterial( { color: new Color( hex ), transparent: true, opacity: 0.32, depthWrite: false, side: DoubleSide, fog: false } );
+		// (Drawn from outside only: the camera goes through it after a jump, and would be all yellow a moment.)
+		const beam = hex => new MeshBasicMaterial( { color: new Color( hex ), transparent: true, opacity: 0.5, depthWrite: false, side: FrontSide, fog: false } );
 		const solid = new BufferGeometry();
 		solid.setAttribute( 'position', new Float32BufferAttribute( rampSolid(), 3 ) );
 		return { ramp: geometry, solid, felt: new MeshBasicMaterial( { side: FrontSide } ), paint: new MeshLambertMaterial( { vertexColors: true, side: DoubleSide } ), beam: new CylinderGeometry( 0.7, 0.7, 60, 10, 1, true ).translate( 0, 30, 0 ), yellow: beam( YELLOW ), green: beam( GREEN ) };
@@ -108,12 +110,12 @@ export function createEarthStunts( { scene, driver, ground, roads, spotOf } ) {
 
 	}
 
-	function takeDown( cell, state = 'new' ) {
+	function takeDown( cell ) {
 
 		cell.spot.ramp.removeFromParent();
 		cell.spot.beam.removeFromParent();
 		spots.splice( spots.indexOf( cell.spot ), 1 );
-		Object.assign( cell, { state, spot: null, again: clock + WAIT } );
+		Object.assign( cell, { state: 'new', spot: null, again: clock + LOOK } );
 
 	}
 
@@ -159,17 +161,12 @@ export function createEarthStunts( { scene, driver, ground, roads, spotOf } ) {
 		if ( cell.spot ) {
 
 			const fit = yield* survey( cell.spot );
-			cell.again = clock + WAIT;
-			// (Never from under the ride, nor before its eyes.)
-			if ( fit === undefined || ! cell.spot || awayFrom( cell.spot.e, cell.spot.n ) < CLEAR ) return;
-			if ( ! fit ) takeDown( cell, 'shut' );
-			else {
-
-				if ( Math.abs( fit.low - cell.spot.low ) + Math.abs( fit.high - cell.spot.high ) > 0.1 ) seat( cell.spot, fit );
-				cell.sure = true;
-
-			}
-
+			cell.again = clock + LOOK;
+			// (Never from under the ride.)
+			if ( fit === undefined || ! cell.spot || awayFrom( cell.spot.e, cell.spot.n ) < LAST ) return;
+			// (Its neighbourhood's other spots are tried then, on the finer ground.)
+			if ( ! fit ) takeDown( cell );
+			else if ( Math.abs( fit.low - cell.spot.low ) + Math.abs( fit.high - cell.spot.high ) > 0.1 ) seat( cell.spot, fit );
 			return;
 
 		}
@@ -183,7 +180,6 @@ export function createEarthStunts( { scene, driver, ground, roads, spotOf } ) {
 			if ( fit === undefined ) waiting = true;
 			if ( ! fit ) continue;
 			if ( awayFrom( e, n ) < CLEAR ) { waiting = true; continue; }
-			cell.sure = false;
 			putUp( cell, { e, n, heading: spot.heading, where: spot.where }, fit );
 			return;
 
@@ -204,7 +200,7 @@ export function createEarthStunts( { scene, driver, ground, roads, spotOf } ) {
 			const away = awayFrom( ...cell.spot ? [ cell.spot.e, cell.spot.n ] : middle( cell ) );
 			if ( cell.spot && away > FAR ) { takeDown( cell ); continue; }
 			if ( away > least || clock < cell.again ) continue;
-			if ( cell.state === 'up' ? cell.sure || away > AGAIN : cell.state === 'shut' && ! ( away < cell.from * 0.5 ) ) continue;
+			if ( cell.state === 'up' ? away > AGAIN : cell.state === 'shut' && ! ( away < cell.from * 0.5 ) ) continue;
 			least = away;
 			best = cell;
 

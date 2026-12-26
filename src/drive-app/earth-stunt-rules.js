@@ -13,7 +13,7 @@ export const LENGTH = 7.5, RUN = 30, LAND = 38;
 // A neighbourhood: this many to a tile's side (a z14 tile's 1.6 km at Vancouver, 2.4 km at the equator).
 export const CELLS = 4;
 // The most spots to try in each.
-const TRIES = 10;
+const TRIES = 24;
 // The tile as a grid this many to a side (3 to 5 m each): what's there.
 const GRID = 512;
 export const NONE = 0, GREEN = 1, SAND = 2, ROAD = 3, SHUT = 4;
