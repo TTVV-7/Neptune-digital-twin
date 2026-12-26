@@ -11,6 +11,8 @@ export const CITIES = [
 		file: '/cities/vancouver.json',
 		near: [ 49.28455, - 123.12258 ],
 		look: 'pacific-northwest',
+		// (Its low shores are seawalls, level to the edge: shore.js.)
+		quays: true,
 		moreSources: 'Microsoft, City of Vancouver',
 	},
 	// A trial of the generator somewhere else: opened by its link (/city/?city=losangeles), not listed.

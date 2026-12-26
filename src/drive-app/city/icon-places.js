@@ -238,6 +238,10 @@ export const ICON_PLACES = [
 	{ id: 'vancouver-christ-church', lat: 49.284507, lon: - 123.120388, reach: 32, heading: 44.8, size: [ 52, 32 ], clear: [ - 26, - 11, 26, 17 ], foot: [ - 36, 0 ] },
 	{ id: 'vancouver-block', lat: 49.281916, lon: - 123.118659, reach: 40, heading: 44.1, size: [ 25, 62 ], clear: [ - 13, - 9, 13, 32 ], foot: [ 0, - 14 ] },
 	{ id: 'holy-rosary', lat: 49.281941, lon: - 123.114553, reach: 40, heading: 43.7, size: [ 52, 34 ], clear: [ - 24, - 17, 24, 16 ], foot: [ 30, 0 ] },
+	{ id: 'law-courts', lat: 49.280698, lon: - 123.123672, reach: 75, heading: 44.5, size: [ 146, 77 ], clear: [ - 72, - 37, 69, 37 ], foot: [ 0, 39 ] },
+	{ id: 'robson-square', lat: 49.281699, lon: - 123.122165, reach: 92, heading: 44.5, size: [ 182, 72 ], clear: [ - 88, - 38, 91, 34 ], foot: [ - 22, 39 ], yard: [ - 54, - 36, 89, 33 ], bare: [ - 56, - 37, 89, 33 ], flat: [ [ - 54, - 36, 36, 28 ], [ 36, - 36, 84, 28 ] ], evened: true, level: 29.6, pits: [ [ 48.3, - 1.4, 81.9, 24.9, 6 ] ] },
+	{ id: 'polygon-gallery', lat: 49.310343, lon: - 123.080803, reach: 24, heading: 124.3, size: [ 40, 38 ], clear: [ - 19, - 15, 22.5, 24 ], foot: [ 0, 26 ] },
+	{ id: 'lonsdale-quay-market', lat: 49.310195, lon: - 123.081945, reach: 78, heading: 33.6, size: [ 126, 56 ], clear: [ - 45, - 46, 80, 16 ], foot: [ 20, 17 ], flat: [ [ 60, 20, 90, 45 ], [ - 48, - 36, 80, 20 ] ], evened: true },
 	{ id: 'art-gallery', lat: 49.28295, lon: - 123.12047, reach: 45, heading: 44.8, size: [ 98, 64 ], clear: [ [ - 70, - 28, - 28, 0 ], [ - 30, - 28, 24, 37 ] ], yard: [ [ - 72, - 4, - 8, 42 ], [ 16, - 28, 66, 40 ] ] },
 	{ id: 'vancouver-city-hall', lat: 49.260888, lon: - 123.113957, reach: 38, heading: 91.3, size: [ 77, 38 ], clear: [ - 36, - 20, 36, 20 ] },
 	{ id: 'vancouver-house', lat: 49.274937, lon: - 123.131021, reach: 26, heading: 18.3, size: [ 134, 54 ], clear: [ - 14, - 8, 12, 14 ] },
@@ -1747,7 +1751,7 @@ export function iconsIn( city ) {
 
 		const e = ( icon.lon - lon0 ) * Math.PI / 180 * 6371008.8 * cos, n = ( icon.lat - lat0 ) * Math.PI / 180 * 6371008.8;
 		if ( had.has( icon.id ) || icon.kit || icon.placed || ! upNow( icon ) || Math.abs( e ) > w / 2 - icon.reach || Math.abs( n ) > h / 2 - icon.reach ) continue;
-		landmarks.push( { id: icon.id, ...( icon.as ? { as: icon.as } : {} ), code: true, at: [ + e.toFixed( 1 ), + n.toFixed( 1 ) ], heading: icon.heading, size: icon.size ?? [ icon.reach * 2, icon.reach * 2 ], summit: icon.summit, ...( icon.afloat ? { afloat: true } : {} ), ...( icon.deck ? { deck: true } : {} ), ...( icon.foot ? { foot: icon.foot } : {} ), ...( icon.yard ? { yard: icon.yard } : {} ), ...( icon.evened ? { evened: icon.flat } : {} ), ...( icon.bare ? { bare: icon.bare } : {} ), ...( icon.works ? { works: icon.works } : {} ), view: viewOf( icon, e, n ) ?? undefined } );
+		landmarks.push( { id: icon.id, ...( icon.as ? { as: icon.as } : {} ), code: true, at: [ + e.toFixed( 1 ), + n.toFixed( 1 ) ], heading: icon.heading, size: icon.size ?? [ icon.reach * 2, icon.reach * 2 ], summit: icon.summit, ...( icon.afloat ? { afloat: true } : {} ), ...( icon.deck ? { deck: true } : {} ), ...( icon.foot ? { foot: icon.foot } : {} ), ...( icon.yard ? { yard: icon.yard } : {} ), ...( icon.evened ? { evened: icon.flat, level: icon.level } : {} ), ...( icon.pits ? { pits: icon.pits } : {} ), ...( icon.bare ? { bare: icon.bare } : {} ), ...( icon.works ? { works: icon.works } : {} ), view: viewOf( icon, e, n ) ?? undefined } );
 		city.buildings.forEach( ( [ ring ], index ) => {
 
 			const far = Math.max( 400, icon.reach + 100 );

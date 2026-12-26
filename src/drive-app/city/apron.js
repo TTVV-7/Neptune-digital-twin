@@ -67,8 +67,8 @@ export function apronSlabs( ring, ground, skip = null ) {
 
 	const slabs = [];
 	if ( ( x1 - x0 ) * ( y1 - y0 ) > 4e6 ) return slabs;
-	const { columns, rows, spacing, west, north, kinds, walled } = ground;
-	const heights = walled ? toTheWall( ground ) : ground.heights, out = seaDistance( ground ), sea = ( ground.kinds_names ?? [ 'land', 'sea' ] ).indexOf( 'sea' );
+	const { columns, rows, spacing, west, north, kinds, walled, quays } = ground;
+	const heights = walled || quays ? toTheWall( ground ) : ground.heights, out = seaDistance( ground ), sea = ( ground.kinds_names ?? [ 'land', 'sea' ] ).indexOf( 'sea' );
 	const c0 = Math.max( 0, Math.floor( ( x0 - REACH - west ) / spacing ) ), c1 = Math.min( columns - 2, Math.ceil( ( x1 + REACH - west ) / spacing ) );
 	const r0 = Math.max( 0, Math.floor( ( north - y1 - REACH ) / spacing ) ), r1 = Math.min( rows - 2, Math.ceil( ( north - y0 + REACH ) / spacing ) );
 	for ( let r = r0; r <= r1; r ++ ) for ( let c = c0; c <= c1; c ++ ) {
