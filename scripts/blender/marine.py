@@ -10,27 +10,20 @@ sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
 import bpy  # noqa: E402,F401
 import numpy as np  # noqa: E402
 from angkor import Painted  # noqa: E402
+from brickwork import bar, edge, lit, mass as massed, panes, rect, sheet  # noqa: E402
 from grand import ashlar, bricks, copper  # noqa: E402
 from hatley import Skin  # noqa: E402
 from lib import export, join, mat, reset  # noqa: E402
 from mason import shade  # noqa: E402
-from painted import blur, look, noise, picture, rgb  # noqa: E402
+from painted import look, noise, picture, rgb  # noqa: E402
 
-V = np.array
 CLAY = 0xe6dcc8
 A, B, C = 66.3, 70.3, 74.1                                     # the three steps of the shoulders
 BASE = 13.8                                                    # the stone at the foot, on Burrard
 FOOT = -3.0
 
 
-def lit(high, colour, deep=1.0):
-    """A cast clay relief: heights 0 to 1 to a picture lit from its top left."""
-    gy, gx = np.gradient(blur(high, 1))
-    c = rgb(colour) * np.clip(0.93 - deep * (gx * 2.2 + gy * 3.4) - 0.16 * (1 - high), 0.35, 1.25)[..., None]
-    return np.clip(c, 0, 1)
-
-
-def frieze():
+def frieze(name="mar_frieze", colour=CLAY):
     """Scallops over a run of flowers and waves, 3.2 m by 1.6."""
     H, W = 256, 512
     rnd = np.random.default_rng(4)
@@ -49,38 +42,8 @@ def frieze():
     s = np.hypot((x % 64) - 32, y - 78)
     h = np.where(top, np.where((s < 32) & (s % 11 < 6), 0.95, 0.35), h)
     h = np.where((y < 12) | (y > 240) | (np.abs(y - 84) < 5), 1, h)
-    c = lit(h, CLAY, 0.8) * (1 + 0.05 * noise((H, W), 40, 60, rnd))[..., None]
-    return picture("mar_frieze", np.clip(c, 0, 1), 0.7)
-
-
-def panes():
-    """Eight sash windows and, under them, four tall ones; each with the shade of its reveal and its sill."""
-    H, W = 768, 1024
-    rnd = np.random.default_rng(8)
-    c = np.ones((H, W, 3)) * rgb(0xd8ccb4)
-    for i in range(8):
-        a = c[0:256, 128 * i:128 * (i + 1)]
-        y, x = np.mgrid[0:256, 0:128]
-        g = rgb(0x6f8797) + (rgb(0x1d252c) - rgb(0x6f8797)) * np.clip(y / 235, 0, 1)[..., None] ** 0.6
-        g = g * (1 + 0.16 * noise((256, 128), 60, 40, rnd))[..., None]
-        if i % 8 in (1, 2, 4, 5, 7):
-            g = np.where((y < rnd.uniform(60, 190))[..., None], rgb(0xb9b3a2) * rnd.uniform(0.78, 1.0), g)
-        a[:238] = g[:238]
-        bar = (x < 9) | (x > 118) | (y < 8) | (np.abs(y - 122) < 5) | (y > 229)
-        a[bar & (y < 238)] = rgb(0x4a4238)
-        a[(y < 16) | ((x < 7) & (y < 238))] *= 0.45
-        a[250:] *= 0.62
-    for i in range(4):
-        a = c[256:, 256 * i:256 * (i + 1)]
-        y, x = np.mgrid[0:512, 0:256]
-        g = rgb(0x637a88) + (rgb(0x1a2026) - rgb(0x637a88)) * np.clip(y / 500, 0, 1)[..., None]
-        g = g * (1 + 0.2 * noise((512, 256), 90, 60, rnd))[..., None]
-        a[:] = g
-        a[(x < 10) | (x > 246) | (np.abs(x % 82 - 4) < 4) | (y % 100 < 7) | (y > 500)] = rgb(0x4b4334)
-        panel = (y > 215) & (y < 300)
-        a[panel] = (rgb(0x5d6a55) * (0.9 + 0.3 * (np.abs((x + y) % 40 - 20) / 20))[..., None])[panel]
-        a[(y < 14) | (x < 9)] *= 0.45
-    return picture("mar_panes", np.clip(c, 0, 1), 0.24)
+    c = lit(h, colour, 0.8) * (1 + 0.05 * noise((H, W), 40, 60, rnd))[..., None]
+    return picture(name, np.clip(c, 0, 1), 0.7)
 
 
 def door():
@@ -122,42 +85,8 @@ def build(name):
     top = Skin(picture("mar_top", np.clip(np.ones((64, 64, 3)) * rgb(0x8d8a83) * (1 + 0.08 * noise((64, 64), 9, 9, rnd))[..., None], 0, 1), 0.95), 9.0)
     dark = mat("mar_dark", 0x3b3a36, 0.6)
 
-    def edge(a, b):
-        """A wall's own frame going a to b in ( x, z ), its outside on the left: s along from its middle, y, d out of it."""
-        a, b = V(a, float), V(b, float)
-        t = (b - a) / np.linalg.norm(b - a)
-        out, mid = V((t[1], -t[0])), (a + b) / 2
-        F = lambda s, y, d=0.0: (mid[0] + t[0] * s + out[0] * d, y, mid[1] + t[1] * s + out[1] * d)  # noqa: E731
-        F.long = float(np.linalg.norm(b - a))
-        return F
-
-    def sheet(skin, F, s0, s1, y0, y1, d, u0, u1, v0, v1):
-        i = len(skin.pts)
-        skin.pts += [F(s0, y0, d), F(s1, y0, d), F(s1, y1, d), F(s0, y1, d)]
-        skin.at += [(u0, v0), (u1, v0), (u1, v1), (u0, v1)]
-        skin.faces.append((i + 3, i + 2, i + 1, i))
-
-    def bar(skin, F, s0, s1, y0, y1, d0, d1, under=True):
-        """A block on a wall from d0 out to d1: its front, sides, top and underside."""
-        skin.poly(F(s1, y0, d1), F(s0, y0, d1), F(s0, y1, d1), F(s1, y1, d1))
-        skin.poly(F(s0, y0, d1), F(s0, y0, d0), F(s0, y1, d0), F(s0, y1, d1))
-        skin.poly(F(s1, y0, d0), F(s1, y0, d1), F(s1, y1, d1), F(s1, y1, d0))
-        skin.poly(F(s0, y1, d0), F(s1, y1, d0), F(s1, y1, d1), F(s0, y1, d1))
-        if under:
-            skin.poly(F(s0, y0, d1), F(s1, y0, d1), F(s1, y0, d0), F(s0, y0, d0))
-
     def mass(skin, ring, y0, y1, roof=True, drop=0.0):
-        """A block over a plan that runs with its outside on the left ( clockwise seen from above, z down the page )."""
-        for a, b in zip(ring, ring[1:] + ring[:1]):
-            F = edge(a, b)
-            h = F.long / 2
-            skin.poly(F(h, y0), F(-h, y0), F(-h, y1), F(h, y1))
-        if roof:
-            for tri in ([0, 1, 2, 3],) if len(ring) == 4 else roof:
-                top.poly(*[(ring[i][0], y1 - drop, ring[i][1]) for i in reversed(tri)])
-
-    def rect(x0, x1, z0, z1):
-        return [(x0, z0), (x1, z0), (x1, z1), (x0, z1)]
+        massed(skin, ring, y0, y1, roof, drop, top)
 
     def window(F, s, y, d, w=1.3, h=2.1):
         i = int(rnd.integers(8))
