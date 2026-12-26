@@ -222,7 +222,7 @@ export const ICON_PLACES = [
 	// Vancouver (models: scripts/blender/vancouver.py, and city-landmarks.py's, `kit`).
 	{ id: 'bc-place', lat: 49.276701, lon: - 123.112005, reach: 100, heading: 51.2, size: [ 232, 193 ], clear: [ - 70, - 60, 70, 60 ], kit: true },
 	{ id: 'canada-place', lat: 49.288632, lon: - 123.111035, reach: 70, heading: 61.5, size: [ 522, 109 ], clear: [ - 255, - 42, 262, 42 ], kit: true },
-	{ id: 'harbour-centre', lat: 49.284693, lon: - 123.111932, reach: 40, heading: 134.3, size: [ 83, 81 ], clear: [ - 34, - 34, 34, 34 ], kit: true },
+	{ id: 'harbour-centre', lat: 49.284693, lon: - 123.111932, reach: 40, heading: 134.3, size: [ 83, 81 ], clear: [ - 38, - 42, 40, 40 ] },
 	{ id: 'science-world', lat: 49.273373, lon: - 123.103654, reach: 50, heading: 65.3, size: [ 100, 81 ], clear: [ - 42, - 38, 42, 38 ], kit: true },
 	{ id: 'steam-clock', lat: 49.284384, lon: - 123.108889, reach: 3, heading: 30, size: [ 2, 2 ], clear: [ - 2, - 2, 2, 2 ], kit: true },
 	{ id: 'public-library', lat: 49.279725, lon: - 123.115577, reach: 55, heading: 44.8, size: [ 150, 80 ], clear: [ - 76, - 42, 75, 42 ] },
