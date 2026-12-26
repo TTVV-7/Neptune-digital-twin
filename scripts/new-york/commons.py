@@ -68,7 +68,7 @@ def ask( **q ):
 		i = ( p.get( 'imageinfo' ) or [ {} ] )[ 0 ]
 		if not i.get( 'mime', '' ).startswith( 'image/' ):
 			continue
-		known = lambda k: re.sub( '<[^>]+>', '', html.unescape( i.get( 'extmetadata', {} ).get( k, {} ).get( 'value', '' ) ) ).strip()
+		known = lambda k: re.sub( '<[^>]+>', '', html.unescape( ( i.get( 'extmetadata' ) or {} ).get( k, {} ).get( 'value', '' ) ) ).strip()
 		found.append( dict( title = p[ 'title' ].removeprefix( 'File:' ), size = [ i[ 'width' ], i[ 'height' ] ], licence = known( 'LicenseShortName' ), author = known( 'Artist' )[ :80 ], date = known( 'DateTimeOriginal' )[ :20 ], about = known( 'ImageDescription' )[ :160 ].replace( '\n', ' ' ) ) )
 	return found
 
