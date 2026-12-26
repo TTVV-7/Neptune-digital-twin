@@ -41,9 +41,13 @@ const BEAM_FAR = 5000;
  * @param buildAt ( { lat, lon, name }, more ) => void, that new place, wherever it is
  * @param map () => the big map's (worldmap.js), or null; openMap( open ) => void
  * @param onStart () => void: a trip's begun
- * @param stats the play stats
+ * @param stats the play stats, counted as `metric`
+ * @param ground how the real 3D Earth's differs (earth-tour.js), none of it the city's: no map to pick on, so only where
+ *   to is asked for; lift, how far the line's laid over the ground (m); prepare( way ) => the way as it's to be laid;
+ *   lay( way, piece, here ), each frame, looking for the ground under it. The line's the whole way itself, as the
+ *   finder has it (its streets are to a couple of metres near the car), not one down streets that are built
  */
-export function createTrips( { scene, camera, driver, hud, game, city, outskirts, streets, whereIs, spotOf, afloat, goTo, buildAt, map, openMap, onStart = () => {}, stats, visit = () => null } ) {
+export function createTrips( { scene, camera, driver, hud, game, city, outskirts, streets, whereIs, spotOf, afloat, goTo, buildAt, map, openMap, onStart = () => {}, stats, visit = () => null, metric = 'city', ground = null } ) {
 
 	const $ = id => document.getElementById( id );
 	const panel = $( 'trip' ), line = $( 'trip-way' ), sum = panel.querySelector( '.sum' ), found = panel.querySelector( '.found' ), begin = panel.querySelector( '.begin' ), jump = panel.querySelector( '.jump' );
@@ -104,7 +108,7 @@ export function createTrips( { scene, camera, driver, hud, game, city, outskirts
 		const mine = ++ turn;
 		plan = null;
 		draw();
-		if ( ! ends.to ) return say( ends.from ? 'Now where to?' : 'Type a place, or tap it on the map' );
+		if ( ! ends.to ) return say( ends.from ? 'Now where to?' : ground ? 'Type a place or an address' : 'Type a place, or tap it on the map' );
 		const from = fromNow();
 		// No road, just the point: why is what the finder said of it, if it was asked.
 		const point = ( words, why = null ) => {
@@ -171,8 +175,8 @@ export function createTrips( { scene, camera, driver, hud, game, city, outskirts
 		const body = res && /json/.test( res.headers.get( 'Content-Type' ) ?? '' ) ? await res.json().catch( () => null ) : null;
 		if ( mine !== looked ) return;
 		if ( res?.status === 429 ) return note( 'Lots of people are searching. Try again in a moment.' );
-		if ( ! res?.ok || ! Array.isArray( body?.results ) ) return note( 'Search isn\'t answering. Tap the place on the map instead.' );
-		if ( ! body.results.length ) return note( 'Nothing found by that name. Try it with its city, or tap it on the map.' );
+		if ( ! res?.ok || ! Array.isArray( body?.results ) ) return note( ground ? 'Search isn\'t answering. Try again in a moment.' : 'Search isn\'t answering. Tap the place on the map instead.' );
+		if ( ! body.results.length ) return note( 'Nothing found by that name. Try it with its city' + ( ground ? '.' : ', or tap it on the map.' ) );
 		found.replaceChildren( ...body.results.slice( 0, 5 ).map( ( { lat, lon, name } ) => {
 
 			const button = Object.assign( document.createElement( 'button' ), { type: 'button', textContent: name } );
@@ -187,7 +191,8 @@ export function createTrips( { scene, camera, driver, hud, game, city, outskirts
 	// (Typing here isn't driving.)
 	for ( const type of [ 'keydown', 'keyup' ] ) panel.addEventListener( type, e => {
 
-		e.stopPropagation();
+		// (A key held from the drive and let go of here, the drive's to know of.)
+		if ( type === 'keydown' || ! ground ) e.stopPropagation();
 		if ( type === 'keydown' && e.key === 'Escape' ) { document.activeElement?.blur(); show( false ); }
 
 	} );
@@ -206,7 +211,7 @@ export function createTrips( { scene, camera, driver, hud, game, city, outskirts
 		const { to } = ends;
 		jump.blur();
 		openMap( false );
-		stats.add( 'city', 'route_go' );
+		stats.add( metric, 'route_go' );
 		goTo( to, 450 );
 
 	} );
@@ -228,7 +233,7 @@ export function createTrips( { scene, camera, driver, hud, game, city, outskirts
 		if ( ! plan ) return;
 		const { from } = ends, chosen = plan;
 		openMap( false );
-		stats.add( 'city', 'route_go' );
+		stats.add( metric, 'route_go' );
 		ends.from = null;
 		const more = { to: `${ chosen.to.lat.toFixed( 5 ) },${ chosen.to.lon.toFixed( 5 ) }`, toname: chosen.to.name };
 		// (A city of its own file, Vancouver's or Los Angeles', ends at its edge: a way that goes past it is
@@ -245,11 +250,11 @@ export function createTrips( { scene, camera, driver, hud, game, city, outskirts
 	function show( open = panel.hidden, to = null ) {
 
 		panel.hidden = ! open;
-		$( 'bigmap' ).classList.toggle( 'tripping', open );
+		$( 'bigmap' )?.classList.toggle( 'tripping', open );
 		found.replaceChildren();
 		looked ++;
 		if ( ! open ) { turn ++; map()?.trip( trip ? { to: trip.to, line: lineLeft(), point: ! trip.far } : null ); return; }
-		stats.add( 'city', 'route' );
+		stats.add( metric, 'route' );
 		ends.from = null;
 		ends.to = to ?? trip?.to ?? null;
 		picking = 'to';
@@ -260,8 +265,8 @@ export function createTrips( { scene, camera, driver, hud, game, city, outskirts
 
 	// --- driving it -----------------------------------------------------------------------------------
 
-	let trip = null, of = null, pending = tripIn( location.search );
-	const trail = makeTrail( BLUE ), beam = makeBeam( BLUE );
+	let trip = null, of = null, pending = ground ? null : tripIn( location.search );
+	const trail = makeTrail( BLUE, ground?.lift ), beam = makeBeam( BLUE );
 	trail.mesh.name = 'trip-trail';
 	beam.name = 'trip-beam';
 	scene.add( trail.mesh, beam );
@@ -278,7 +283,7 @@ export function createTrips( { scene, camera, driver, hud, game, city, outskirts
 	function start( to, way = null ) {
 
 		const [ east, north ] = spotOf( to.lat, to.lon );
-		trip = { to, spot: { east, north }, far: null, on: null, seconds: 0, metres: 0, sure: Infinity, driven: 0, way: null, at: null, whole: false, point: !! way?.point, turns: [], next: null, left: metresApart( hereNow(), to ), rest: 0, wait: 0, off: 0, drawn: 0, asking: false, askAgain: 0, squares: - 1 };
+		trip = { to, spot: { east, north }, far: null, on: null, seconds: 0, metres: 0, sure: Infinity, driven: 0, way: null, at: null, near: null, whole: false, point: !! way?.point, turns: [], next: null, left: metresApart( hereNow(), to ), rest: 0, wait: 0, off: 0, drawn: 0, asking: false, askAgain: 0, squares: - 1 };
 		// (No road to it, looked for a moment ago: not at once again. On the water it wasn't, so on landing it is.)
 		if ( way?.point ) trip.askAgain = way.why ? 40 : 0; else if ( way ) lay( way );
 		onStart();
@@ -288,7 +293,9 @@ export function createTrips( { scene, camera, driver, hud, game, city, outskirts
 	function lay( { line: spots, metres, seconds, sure } ) {
 
 		const here = game.here() ?? driver;
-		Object.assign( trip, { far: placed( spots ), farTurns: [], metres, seconds, sure, wait: 0, way: null } );
+		// (From street to street: not over the lawn to the door.)
+		const far = placed( ground && spots.length > 3 ? spots.slice( 1, - 1 ) : spots );
+		Object.assign( trip, { far, farTurns: [], metres, seconds, sure, wait: 0, way: null, near: null } );
 		if ( trip.far.length < 2 ) trip.far = null;
 		if ( trip.far ) trip.farTurns = turnsOn( trip.far );
 		trip.on = trip.far && along( trip.far, here.east, here.north, 0, 1e9 );
@@ -344,7 +351,7 @@ export function createTrips( { scene, camera, driver, hud, game, city, outskirts
 		trip.squares = outskirts()?.ready.length ?? 0;
 		trip.way = null;
 		trip.whole = false;
-		if ( ! of.data.roads || afloat() ) return;
+		if ( ground || ! of.data.roads || afloat() ) return;
 		const ways = streets(), { spot, far } = trip;
 		let goal = null;
 		// (Near enough the end to look for a way all along the streets that are built.)
@@ -383,6 +390,24 @@ export function createTrips( { scene, camera, driver, hud, game, city, outskirts
 
 	}
 
+	// (Made again only once it's further off than the way itself: a car in a field is far from both.)
+	// The whole way's next stretch, its ground looked for a few spots a frame, as far as it's been found.
+	function laid( here ) {
+
+		if ( ! trip.near || trip.near.at.off > Math.max( OFF, trip.on.off + 8 ) || trip.near.at.left < AHEAD && trip.on.left > trip.near.at.left + 60 ) {
+
+			const next = ground.prepare( stretch( trip.far, trip.on, AHEAD * 2, 6 ) );
+			if ( next.length < 2 ) return [];
+			trip.near = { way: next, at: along( next, here.east, here.north, 0, 1e9 ) };
+
+		} else trip.near.at = along( trip.near.way, here.east, here.north, trip.near.at.k );
+
+		ground.lay( trip.near.way, trip.near.at.k, here );
+		const spots = stretch( trip.near.way, trip.near.at, AHEAD, EVERY ), end = spots.findIndex( spot => spot.h === null );
+		return end < 0 ? spots : spots.slice( 0, end );
+
+	}
+
 	const leftOn = on => on?.left ?? 0;
 	const flying = () => driver.active && ( !! driver.aircraft?.on || !! driver.flying );
 
@@ -399,7 +424,7 @@ export function createTrips( { scene, camera, driver, hud, game, city, outskirts
 		}
 
 		// The whole of it: none yet, well off it, or on to where only the bigger roads were looked at.
-		if ( ! air && ! afloat() && ! trip.asking && trip.askAgain <= 0 && away < FURTHEST && ( ! trip.far || ( trip.on.off > LOST && ! trip.whole ) || ( trip.driven > trip.sure - LOOK - 500 && trip.on.left > LOOK * 2 ) ) ) again();
+		if ( ! air && ! afloat() && ! trip.asking && trip.askAgain <= 0 && away < FURTHEST && ( ! trip.far || ( trip.on.off > ( ground ? OFF : LOST ) && ! trip.whole ) || ( trip.driven > trip.sure - LOOK - 500 && trip.on.left > LOOK * 2 ) ) ) again();
 		if ( trip.way ) {
 
 			trip.at = along( trip.way, here.east, here.north, trip.at.k );
@@ -413,11 +438,12 @@ export function createTrips( { scene, camera, driver, hud, game, city, outskirts
 		// What's drawn on the road: that, or where there's none the whole way as the map has it.
 		const way = trip.way ?? trip.far, at = trip.way ? trip.at : trip.on;
 		trip.left = air || ! at ? away : Math.max( away, at.left + ( trip.way ? trip.rest : 0 ) );
+		const spots = ground && trip.far && ! air ? laid( here ) : null;
 		if ( ( trip.drawn -= dt ) <= 0 ) {
 
 			trip.drawn = 0.15;
 			trail.mesh.visible = !! way && ! air && ! afloat() && at.left > 8;
-			if ( trail.mesh.visible ) trail.draw( stretch( way, at, AHEAD, EVERY ), at.left, ( e, n ) => of.heightAt( e, n ) );
+			if ( trail.mesh.visible ) trail.draw( spots ?? stretch( way, at, AHEAD, EVERY ), at.left, ( e, n ) => of.heightAt( e, n ) );
 			// (Further off than can be seen, it stands on the way there; and it's as wide as it needs to be to show.)
 			const near = Math.min( 1, BEAM_FAR / Math.max( away, 1 ) ), east = here.east + ( spot.east - here.east ) * near, north = here.north + ( spot.north - here.north ) * near;
 			beam.visible = true;
@@ -428,12 +454,12 @@ export function createTrips( { scene, camera, driver, hud, game, city, outskirts
 
 		trail.flow( dt );
 		tell( here, air, way, at );
-		const end = trip.whole && trip.way?.at( - 1 );
+		const end = ( ground && trip.far?.at( - 1 ) ) || ( trip.whole && trip.way?.at( - 1 ) );
 		if ( air ? away < THERE_AIR : Math.abs( here.speed ?? 0 ) < 60 && ( away < ( afloat() ? THERE_BOAT : THERE ) || ( end && Math.hypot( end.east - here.east, end.north - here.north ) < BESIDE ) ) ) {
 
 			const { name } = trip.to;
 			stop();
-			stats.add( 'city', 'route_done' );
+			stats.add( metric, 'route_done' );
 			hud.flash?.( `You're there: ${ name }` );
 
 		}
@@ -463,7 +489,7 @@ export function createTrips( { scene, camera, driver, hud, game, city, outskirts
 			// (Set off, or gone past it, facing the wrong way.)
 			if ( Math.cos( heading * Math.PI / 180 ) < - 0.6 && at.off < OFF ) { icon = 'back'; text = 'Turn round'; }
 			else if ( next ) { icon = `${ next.how }-${ next.side }`; text = turnText( next ); count = longText( Math.max( 10, to ) ); }
-			else if ( trip.whole ) text = 'Straight on to the end';
+			else if ( trip.whole || ground ) text = 'Straight on to the end';
 			else text = way[ at.k + 1 ].name ? `Stay on ${ way[ at.k + 1 ].name }` : 'Follow the blue line';
 
 		}
@@ -517,7 +543,7 @@ export function createTrips( { scene, camera, driver, hud, game, city, outskirts
 	}
 
 	line.querySelector( 'button' ).addEventListener( 'click', e => { e.currentTarget.blur(); stop(); } );
-	for ( const button of document.querySelectorAll( '[data-do="route"]' ) ) button.addEventListener( 'click', () => { button.blur(); openMap( true ); show( true ); } );
+	for ( const button of document.querySelectorAll( '[data-do="route"]' ) ) button.addEventListener( 'click', () => { button.blur(); openMap( true ); show( ground ? undefined : true ); } );
 
 	return {
 		start, stop, show, find,

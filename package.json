@@ -326,6 +326,7 @@
     "test:earth-tour-ui": "node --test scripts/test-earth-tour-ui.mjs",
     "test:earth-stunts": "node --test scripts/test-earth-stunts.mjs",
     "test:earth-stunts-ui": "node --test scripts/test-earth-stunts-ui.mjs",
+    "test:earth-trips-ui": "node --test scripts/test-earth-trips-ui.mjs",
     "test:earth-gold": "node --test scripts/test-earth-gold.mjs",
     "test:earth-gold-ui": "node --test scripts/test-earth-gold-ui.mjs",
     "test:sky-pick": "node --test scripts/test-sky-pick.mjs",

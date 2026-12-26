@@ -9,7 +9,7 @@ body {
 	--goal-width: auto;
 }
 
-#earth-tour :is( #goal, #goal .arrow, .sights-open, #wanted )[hidden] {
+#earth-tour :is( #goal, #goal .arrow, .sights-open, .route-open, #trip label, #trip .swap, #wanted )[hidden] {
 	display: none !important;
 }
 
@@ -138,7 +138,7 @@ body.touring:not( .touch ) #drive-ui .xp-pops {
 }
 
 /* The way in: under Rocket, down the left. */
-.sights-open {
+:is( .sights-open, .route-open ) {
 	position: fixed;
 	left: max( 12px, env( safe-area-inset-left, 0px ) );
 	top: calc( 168px + env( safe-area-inset-top, 0px ) );
@@ -161,8 +161,45 @@ body.touring:not( .touch ) #drive-ui .xp-pops {
 	color: #ff5c97;
 }
 
+.route-open {
+	top: calc( 220px + env( safe-area-inset-top, 0px ) );
+}
+
+.route-open svg {
+	color: #5b9dff;
+}
+
+:is( .sights-open, .route-open ) kbd {
+	margin-left: 1px;
+}
+
+/* Where to: on the left, by its button; the drive goes on beside it. */
+#earth-tour #trip {
+	position: fixed;
+	top: calc( 272px + env( safe-area-inset-top, 0px ) );
+	left: max( 12px, env( safe-area-inset-left, 0px ) );
+	z-index: 60;
+	width: 320px;
+	max-height: calc( 100vh - 290px );
+}
+
+#earth-tour #trip .ends {
+	grid-template-columns: minmax( 0, 1fr ) 58px;
+}
+
+#earth-tour #trip .seek {
+	background: #2f80ff;
+	font-weight: 800;
+	color: #fff;
+}
+
+#earth-top > #trip-way {
+	pointer-events: auto;
+}
+
+
 /* The look round: only it, and Google's own credit. */
-body.sighting :is( #drive-ui, #live-tags, .sights-open, #earth-top ) {
+body.sighting :is( #drive-ui, #live-tags, .sights-open, .route-open, #trip, #earth-top ) {
 	display: none !important;
 }
 
@@ -196,7 +233,39 @@ body.touch:not( [data-live='off'] ):has( #drive-ui .horn:not( [hidden] ) ) .sigh
 	top: calc( 166px + env( safe-area-inset-top, 0px ) );
 }
 
-body.touch .sights-open :is( span, kbd ) {
+/* And Directions a row down, under Rocket; beside Sights when that's there. */
+body.touch .route-open {
+	left: var( --side-left );
+	top: calc( 166px + env( safe-area-inset-top, 0px ) );
+	justify-content: center;
+	width: 46px;
+	height: 44px;
+	padding: 0;
+	border-radius: 12px;
+}
+
+body.touch:not( [data-live='off'] ):has( #drive-ui .horn:not( [hidden] ) ) .route-open {
+	left: calc( var( --side-left ) + 52px );
+}
+
+body.touch #earth-tour #trip {
+	top: calc( 12px + env( safe-area-inset-top, 0px ) );
+	left: 50%;
+	width: min( 360px, calc( 100vw - 24px ) );
+	max-height: calc( 100vh - 24px );
+	translate: -50% 0;
+}
+
+/* (Where it is, the readouts are: they wait.) */
+body.touch:has( #earth-tour #trip:not( [hidden] ) ) :is( #hud, #drive-ui, #earth-top, .sights-open, .route-open ) {
+	visibility: hidden;
+}
+
+body.touch #earth-top > #trip-way {
+	width: auto;
+}
+
+body.touch :is( .sights-open, .route-open ) :is( span, kbd ) {
 	display: none;
 }
 
@@ -230,8 +299,8 @@ body.touch #goal .skip::after {
 	body.touch { --row-top: calc( 214px + env( safe-area-inset-top, 0px ) ); }
 	body.touch #earth-top { max-width: calc( 100vw - 24px ); }
 	body.touring.touch #drive-ui :is( .weather-chip, .feed-chips ) { margin-top: 90px; }
-	body.touch:not( .touring ) #drive-ui .feed-chips:has( > .gold-chip:not( [hidden] ) ) { margin-top: 36px; }
-	body.touch:not( .touring, [data-live='off'] ):has( .sights-open:not( [hidden] ) ) #drive-ui:has( .horn:not( [hidden] ) ) :is( .weather-chip, .feed-chips ) { margin-top: 50px; }
+	/* (Clear of the buttons' third row, and the speed.) */
+	body.touch:not( .touring ):has( .route-open:not( [hidden] ) ) #drive-ui :is( .weather-chip, .feed-chips ) { margin-top: 50px; }
 	/* What the drive says (tricks, points, XP) goes under the stamp's card while it's up. */
 	body.touch:has( #sight-card:not( [hidden] ) ) :is( #hud .dhud-flash, #hud .dhud-tricks, #drive-ui .xp-pops ) { margin-top: 160px; }
 }
