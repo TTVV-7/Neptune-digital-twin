@@ -177,6 +177,7 @@
     "test:city-ferries": "node --test scripts/test-city-ferries.mjs",
     "test:city-stayed-bridges": "node --test scripts/test-city-stayed-bridges.mjs",
     "test:city-yards": "node --test scripts/test-city-yards.mjs",
+    "test:city-works-yards": "node --test scripts/test-city-works-yards.mjs",
     "test:city-golden-gate": "node --test scripts/test-city-golden-gate.mjs",
     "test:city-lions-gate": "node --test scripts/test-city-lions-gate.mjs",
     "test:city-paris": "node --test scripts/test-city-paris.mjs",
