@@ -188,7 +188,7 @@ export function setUpSitePicker( site, { toast } ) {
 	root.className = 'site-picker';
 	root.innerHTML = `
 		<div class="site-bar">
-			<a class="site-home" href="/build/" title="Your projects and plan">Projects</a>
+			<a class="site-home" href="/build/?projects" title="Your projects and plan">Projects</a>
 			<button type="button" class="site-current" aria-expanded="false" title="Where this project is: click to move it"><span class="site-label">Site</span> <span class="site-name"></span></button>
 			<span class="project-status" id="project-status" role="status" hidden></span>
 		</div>
