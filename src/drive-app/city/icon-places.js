@@ -705,9 +705,10 @@ export const ICON_PLACES = [
 	// Burnaby Mountain: SFU's Academic Quadrangle, on the open map's own corners.
 	{ id: 'sfu-quadrangle', lat: 49.278927, lon: - 122.916537, flat: true, reach: 95, heading: 90, size: [ 162, 162 ], clear: [ - 45, - 45, 45, 45 ], stand: [ 20, 38, - 20, - 40 ] },
 	// Surrey City Centre: the library, City Hall and Central City's tower, on their mapped corners.
-	{ id: 'surrey-library', lat: 49.190655, lon: - 122.849395, flat: true, reach: 45, heading: 90, size: [ 56, 84 ], clear: [ - 16, - 26, 16, 26 ], stand: [ - 55, 25, 0, 0 ] },
-	{ id: 'surrey-hall', lat: 49.19124, lon: - 122.849282, flat: true, reach: 65, heading: 90, size: [ 124, 68 ], clear: [ - 45, - 22, 45, 16 ] },
-	{ id: 'surrey-tower', lat: 49.187827, lon: - 122.849676, flat: true, reach: 45, far: 500, heading: 90, size: [ 50, 80 ], clear: [ - 16, - 22, 16, 22 ] },
+	{ id: 'surrey-library', lat: 49.190655, lon: - 122.849395, flat: [ - 30, - 42, 30, 43 ], reach: 50, heading: 90, size: [ 58, 84 ], clear: [ - 20, - 34, 48, 46 ], stand: [ - 55, 25, 0, 0 ] },
+	{ id: 'surrey-hall', lat: 49.19124, lon: - 122.849282, flat: [ - 60, - 32, 60, 32 ], reach: 66, heading: 90, size: [ 120, 62 ], clear: [ - 50, - 26, 56, 32 ], yard: [ [ - 38, 4, 62, 50 ], [ 18, 50, 62, 104 ] ] },
+	// (All of Central City: the tower, its hall and offices, and the galleria, each a mapped building of its own; the mall round them stays the map's.)
+	{ id: 'surrey-tower', lat: 49.187827, lon: - 122.849676, flat: [ - 40, - 50, 40, 60 ], reach: 130, far: 500, heading: 90, size: [ 170, 250 ], clear: [ [ - 34, - 16, - 18, 0 ], [ 10, - 32, 68, 50 ], [ 36, 98, 66, 132 ], [ - 6, - 8, 9, 6 ] ] },
 	// Roberts Bank (scripts/blender/deltaport.py): Deltaport's container yard and cranes, the coal yard beside it, and the ships in.
 	{ id: 'deltaport-cranes', lat: 49.0215, lon: - 123.1590, reach: 60, far: 2500, heading: 90, size: [ 1900, 2000 ], clear: [ 0, 0, 0, 0 ], works: [ [ - 920, - 290, 250, 860 ], [ 100, - 190, 440, 420 ], [ 350, - 300, 620, 20 ], [ 600, - 340, 780, - 200 ], [ 200, - 470, 420, - 250 ] ], flat: [ - 900, - 300, 780, 860 ], level: 4, stand: [ 170, 80, 560, - 40 ] },
 	{ id: 'deltaport-stacks', lat: 49.021501, lon: - 123.1590, reach: 9, far: 2500, heading: 90, size: [ 1400, 1100 ], clear: [ 0, 0, 0, 0 ], flat: [ - 900, - 300, 780, 860 ], level: 4 },
