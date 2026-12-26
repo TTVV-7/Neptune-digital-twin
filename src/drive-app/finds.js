@@ -8,7 +8,7 @@ import { RUSH, countsOf, unlockLine, unlockedBy } from './find-rewards.js';
 import { BUFF_AT, buffOf, buffUnlocked, buffUnlockedBy, keepWorn, readWorn } from './planet-buffs.js';
 import {
 	STORAGE, approachFor, cardOf, collectable, countIn, dataLine, destination, distance, formatDistance, missing, nearOnPlacing, nearestMissing, placeOf, reachOf,
-	readStored, stillNear, writeStored,
+	readStored, ringClock, stillNear, writeStored,
 } from './finds-rules.js';
 import { WORLDS, listOf } from './worlds.js';
 import { CUBES, NEAR as CUBE_NEAR, SIDES, createFindCube, scaleFor as cubeScale, sideUrl } from './finds-cube.js';
@@ -220,10 +220,11 @@ export function createFinds( { root = document.body, camera, bodyOf = () => null
 		cube?.spin( clock );
 		if ( ring ) {
 
-			ring.material.uniforms.time.value = clock;
 			// How near the car is: 0 from RING_GLOW out, 1 at its edge and inside.
 			const edge = ringAt && car ? distance( ringAt.place, car, WORLDS[ world ].radius ) - ringAt.reach : Infinity;
-			ring.material.uniforms.near.value = clamp( 1 - edge / scaleOf( world ).glow, 0, 1 );
+			const closer = clamp( 1 - edge / scaleOf( world ).glow, 0, 1 );
+			ring.material.uniforms.near.value = closer;
+			ring.material.uniforms.time.value = ringClock( ring.material.uniforms.time.value, dt, closer );
 
 		}
 
@@ -447,21 +448,21 @@ export function createFinds( { root = document.body, camera, bodyOf = () => null
 					#include <logdepthbuf_fragment>
 					float u = vUv.x;
 					float h = vUv.y;
-					float pace = 1.0 + 1.5 * near;
+					// ('time' is the ring's own, already quicker for the car being near: ringClock.)
 					// A soft glow, brightest low down.
 					float glow = pow( 1.0 - h, 2.4 ) * 0.28;
 					// The edge: a bright line just over the ground (its foot is sunk), dashes marching round.
 					float line = exp( - pow( h - 0.09, 2.0 ) / 0.0004 );
-					float dash = smoothstep( 0.35, 0.45, fract( u * 72.0 - time * 0.3 * pace ) ) * smoothstep( 0.95, 0.85, fract( u * 72.0 - time * 0.3 * pace ) );
+					float dash = smoothstep( 0.35, 0.45, fract( u * 72.0 - time * 0.3 ) ) * smoothstep( 0.95, 0.85, fract( u * 72.0 - time * 0.3 ) );
 					float edge = line * ( 0.45 + 0.9 * dash );
 					// Streaks rising up it, each lane at its own time.
 					float lane = floor( u * 90.0 );
 					float phase = fract( sin( lane * 12.9898 ) * 43758.5453 );
 					float across = 1.0 - abs( fract( u * 90.0 ) - 0.5 ) * 2.0;
-					float rise = fract( h * 0.9 - time * 0.45 * pace + phase );
+					float rise = fract( h * 0.9 - time * 0.45 + phase );
 					float streak = pow( rise, 14.0 ) * smoothstep( 0.4, 1.0, across ) * step( 0.45, phase ) * ( 1.0 - h );
 					// A band sweeping up now and then.
-					float band = exp( - pow( h - fract( time * 0.22 * pace ), 2.0 ) / 0.0015 ) * ( 1.0 - h ) * 0.5;
+					float band = exp( - pow( h - fract( time * 0.22 ), 2.0 ) / 0.0015 ) * ( 1.0 - h ) * 0.5;
 					// Faded where the camera is close to it: driving through it, it doesn't fill the screen.
 					float close = smoothstep( 4.0, 70.0, distance( vWorld, cameraPosition ) );
 					float light = ( glow + edge + streak * 1.2 + band ) * ( 0.55 + 0.6 * near ) * close;
