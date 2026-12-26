@@ -54,6 +54,7 @@
 // TEST_DRIVE_LIVE_PORT=8950 moves the four wrangler servers (that port and the next three).
 
 import assert from 'node:assert/strict';
+import { readFileSync } from 'node:fs';
 import { createHash, randomBytes } from 'node:crypto';
 import { register } from 'node:module';
 import { createRequire } from 'node:module';
@@ -5690,6 +5691,22 @@ describe( 'The globe\'s "Driving now" (src/drive-app/online.js), here on stand-i
 		answers[ '/api/online' ] = { on: false, total: 0, areas: [] };
 		await online.refresh();
 		assert.equal( shown(), null );
+
+	} );
+
+	test( 'an area by no start spot is named after its town, or its country, once the towns are here; never by coordinates', async () => {
+
+		const area = ( lat, lon, count ) => ( { lat, lon, height: 0, count } );
+		const { online, shown } = globe( { answers: { '/api/online': { on: true, total: 6, areas: [ area( 45.76, 4.84, 3 ), area( 43.6, 104.5, 2 ), area( - 48.9, - 123.4, 1 ) ] } } } );
+		const answered = globalThis.fetch;
+		let give;
+		const file = new Promise( done => { give = done; } );
+		globalThis.fetch = async url => url === '/places/towns.tsv' ? file : answered( url );
+		await online.refresh();
+		assert.deepEqual( shown().rows, [ 'Somewhere on the Earth · 3 drivers', 'Somewhere on the Earth · 2 drivers', 'Somewhere on the Earth · 1 driver' ] );
+		give( new Response( readFileSync( new URL( '../drive/public/places/towns.tsv', import.meta.url ) ) ) );
+		await new Promise( done => setTimeout( done, 100 ) );
+		assert.deepEqual( shown().rows, [ 'Near Lyon, France · 3 drivers', 'Near Dalandzadgad, Mongolia · 2 drivers', 'Far from any town · 1 driver' ] );
 
 	} );
 

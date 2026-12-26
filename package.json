@@ -280,6 +280,7 @@
     "test:drive-seo": "node --test scripts/test-drive-seo.mjs",
     "test:build-seo": "node --test scripts/test-build-seo.mjs",
     "test:drive-friends": "node --test scripts/test-drive-friends.mjs",
+    "test:drive-towns": "node --test scripts/test-drive-towns.mjs",
     "test:drive-live": "node --test scripts/test-drive-live.mjs",
     "test:drive-live-ui": "node --test scripts/test-drive-live-ui.mjs",
     "test:drive-levels": "node --test scripts/test-drive-levels.mjs",

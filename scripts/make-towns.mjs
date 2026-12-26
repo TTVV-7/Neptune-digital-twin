@@ -2,7 +2,8 @@
 // towns and cities World Drive names the places people drop in by (worker/drive/dropins.js, for the
 // owner's admin page: "12 km NE of Lyon"), so naming them costs nothing per look: no lookup sent
 // anywhere, just this file, which the Worker reads (through its ASSETS binding) when it's asked, and
-// the admin page's map shows as it's zoomed in. The game itself never loads it.
+// the admin page's map shows as it's zoomed in. The game reads it too, to say which
+// town somebody's driving near (src/drive-app/towns.js), only when there's somebody to name.
 //
 // It's Natural Earth's populated places at 1:10 million (public domain, https://www.naturalearthdata.com):
 // 7,342 towns and cities, every country's capital and its regions' among them, from its GeoJSON copy

@@ -91,7 +91,8 @@ import { CRASHED_AT, CRASHES, CITY_LEFT, CITY_PROBLEMS, CITY_WHY, DEVICES, FUNNE
 import { LOOK_PARTS, checkLook } from '../src/drive-app/live-protocol.js';
 import { SPOTS } from '../src/drive-app/places.js';
 import { CELL, PLACES_PER_POST, cellMiddle, cellOf, checkCell, checkPlaces, metresOn } from '../src/drive-app/dropin-cells.js';
-import { VISITOR_PREFIX, nameCell, readTowns, topCells, topPlaces, townsFor } from '../worker/drive/dropins.js';
+import { VISITOR_PREFIX, nameCell, topCells, topPlaces, townsFor } from '../worker/drive/dropins.js';
+import { readTowns } from '../src/drive-app/towns.js';
 import { createStats } from '../src/drive-app/stats.js';
 import { countedHere, leaveCounted } from '../src/drive-app/visit-counted.js';
 import {
