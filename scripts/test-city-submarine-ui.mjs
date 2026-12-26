@@ -99,6 +99,8 @@ test( 'on the harbour the boat dives, down through the surface', async () => {
 	const now = await state();
 	console.log( JSON.stringify( now ) );
 	assert.ok( now.under && now.machine && ! now.ride && ! now.sea && now.y < - 1.5 && now.fog < 100, JSON.stringify( now ) );
+	// (No further than the water lets it: the town on the shore would flicker through the surface.)
+	assert.ok( now.far < 200, JSON.stringify( now ) );
 	await shot( '1-under' );
 
 } );
