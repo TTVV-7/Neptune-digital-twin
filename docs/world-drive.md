@@ -4779,6 +4779,8 @@ others:
 On the Moon, Mars, Vesta and Ceres it's the same, each in rooms of its own (see [Driving with others
 on the Moon](#driving-with-others-on-the-moon), the first, and [on every world](#on-every-world)).
 
+In City Drive it's the same again, in rooms of its own on the Earth ([below](#driving-with-others-in-city-drive)).
+
 And on the globe, **who's driving now**: a glowing dot wherever people are driving in an area's
 room, with how many (see [On the globe: who's driving now](#on-the-globe-whos-driving-now)).
 
@@ -5029,6 +5031,36 @@ each area's room with drivers (rows read: Free 5 million a day). Every ask that 
 is a Worker request (Free: 100,000 a day): a page on the globe asks every 20 s, and the browser
 answers any ask within 30 s of the last itself.
 
+### Driving with others in City Drive
+
+Since 2026-12-26 (`src/drive-app/city/others.js`): the others' cars, names, honks and points, parties and
+the list, all the main game's own modules (`live.js`, `ghosts.js`, `friends.js`) on City Drive's page.
+
+- **Rooms of its own**: `city:BAND.COL`, on the Earth's grid and the Earth's budget (`CITY_AREA`). City
+  Drive's ground is built from the open map and stands at other heights than Google's, so those in the same
+  spot on Google's Earth are in another room (`near:`). A party has both: its place says `city: true`, and
+  whoever's on the other sort of ground is in the list ("in City Drive", "on the 3D map") but not drawn
+  (`live.js`'s `alike`). From the main game, Go to and Join take you to them in City Drive, party and all;
+  from City Drive there's no Go to the other way, only the globe, which the party goes back to with you.
+- **What's sent** is Earth-centred, as ever, with the height **over the page's own ground**, and each page adds
+  its own ground's back: two pages count heights from their own squares' sea levels, and may have squares
+  centred streets apart. A car near by on its wheels is then stood on what's under it (a bridge's deck, a
+  kerb) by a ray down, one a frame for all of them (`stand`).
+- **On a phone** 5 cars are drawn at most, 2 with effects (12 and 6 on a computer). A model's shaders are made
+  before it's first drawn, as everything in City Drive's are. None are drawn past 2.5 km, in the picture from
+  above, or while a place opens.
+- **The chip** is over the buttons down the left (on a phone, a light and the count beside the board's chip).
+  Its list has **Driving elsewhere now** too: up to 4 places with drivers in City Drive, with "Go there"
+  (counted as `city` `meet`). They're `/api/online`'s, whose dots say how many are in City Drive (`city`),
+  asked as the list opens and, while you're on your own, 12 s into the first drive and every 3 minutes; the
+  first time there's someone, a toast says so.
+- **The party** goes from page to page in the tab (`CITY_PARTY`) and in the address (`party=`); its link opens
+  City Drive at your spot.
+- **What it costs**: nothing is sent while nobody else is there to see it. A room with anyone in it is about
+  120 requests an hour, and a driver with others in sight about 900 ([What it costs](#what-it-costs)), all of
+  it within `LIVE_DAILY_BUDGET` with the main game's.
+- `npm run test:city-others-ui`.
+
 ### The rooms
 
 Each room is one Durable Object (`DriveRoom`, `worker/drive/live.js`) on the WebSocket Hibernation
@@ -5111,7 +5143,7 @@ height against its own lowest and highest (`PLACE_HEIGHTS`).
 
 | World | Rooms | Bands | Area | A car between (from the middle) | Day's budget |
 | --- | --- | --- | --- | --- | --- |
-| Earth | `near:BAND.COL` | 0.1° | 11.1 km | 6,340 to 6,400 km | `LIVE_DAILY_BUDGET`, 40,000 |
+| Earth | `near:BAND.COL`, City Drive `city:BAND.COL` | 0.1° | 11.1 km | 6,340 to 6,400 km | `LIVE_DAILY_BUDGET`, 40,000 |
 | Moon | `moon:BAND.COL` | 0.36° | 10.9 km | 1,725.4 to 1,767.4 km | `LIVE_MOON_DAILY_BUDGET`, 20,000 |
 | Mars | `mars:BAND.COL` | 0.18° | 10.6 km | 3,377 to 3,442 km | `LIVE_MARS_DAILY_BUDGET`, 4,000 |
 | Vesta | `vesta:BAND.COL` | 2.4° | 11.0 km | 207.7 to 334.7 km | `LIVE_VESTA_DAILY_BUDGET`, 3,000 |

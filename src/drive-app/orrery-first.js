@@ -203,6 +203,8 @@ export function hadEarth() {
 // This visit's token, left in the tab (sessionStorage) on the way to City Drive, whose page has no
 // robot check of its own: what it counts (stats.js) goes with it (city/main.js).
 export const CITY_VISIT = 'world-drive.city-visit';
+// And the party's code, for a tab in one (friends.js): City Drive carries on in it (city/others.js).
+export const CITY_PARTY = 'world-drive.city-party';
 
 // This browser was last signed in to an account with the Supporter Pass (supporter.js writes it,
 // with the account's name, while one is signed in; another account signed in without it clears it).

@@ -143,6 +143,7 @@ import { carryOn, watchGraphics } from './graphics-lost.js';
 import { createFloor, drawRatio, MOST_PIXELS } from './picture-size.js';
 import { couldNotOpen, createGuard, keepSpot, lastSpot, watchWait } from './hold-up.js';
 import { createYou } from './you.js';
+import { createOthers } from './others.js';
 import { tyreGround } from './tyre-ground.js';
 import { createUncover } from './uncover.js';
 import { createPipes } from './pipes.js';
@@ -412,7 +413,7 @@ const walker = { keys: new Set(), enabled: false, yaw: 0, pitch: 0, setPose() {}
 const keysCard = createKeysCard( { keyOpens: () => ! driver.aircraft?.on, handbrake: () => driver.handbrake } );
 const driver = new Driver( {
 	camera, models, controls: walker, getColliders: carGrounds, hud, onStop: () => { you.stopped(); if ( ! game.stopped() ) showMenu( true ); },
-	onScore: run => you.scored( run ),
+	onScore: run => { you.scored( run ); others.scored( run ); },
 	fly: false, booster: true, drift: true, crash: 'launch', walls: 'slide', plane: true, effects: { detail: 1, calm: false },
 } );
 // (A great flight of steps is driven up, however steep: its risers aren't walls. icon-art.js marks them.)
@@ -510,6 +511,7 @@ const game = createMainGame( {
 	open: inHole, veils: () => insides.panels(),
 	ride: () => state,
 	onPad: () => you.pad(),
+	onHonk: () => others.honk(),
 	echo: () => Math.max( below.state.share, halls.ride * 0.8 ),
 	crowd: () => halls.crowd,
 	hideMenu: () => { $( 'menu' ).hidden = true; },
@@ -1945,6 +1947,7 @@ async function drive( put = null ) {
 		game.put( vehicle );
 		you.dropped();
 		resume();
+		others.dropped();
 
 	} finally {
 
@@ -2630,7 +2633,7 @@ function showNear() {
 }
 // Your level, coins, name and account, City Drive's leaderboard, the way back to the globe and the
 // goals (you.js): the main game's own, and none of them in the way of driving.
-const you = createYou( { scene, camera, driver, hud, chase, game, ride: () => state, city: () => city, vehicles: () => everyRide, whereIs, streets: () => chart.of === city ? chart.points : null, stats, resume: () => resume(), quiet: () => sights.busy || trips.on, workshop: () => workshop, areaNow: () => uncover.area } );
+const you = createYou( { scene, camera, driver, hud, chase, game, ride: () => state, city: () => city, vehicles: () => everyRide, whereIs, streets: () => chart.of === city ? chart.points : null, stats, resume: () => resume(), quiet: () => sights.busy || trips.on, workshop: () => workshop, areaNow: () => uncover.area, together: () => others.together, onWho: () => others.rehello(), partyNow: () => others.party } );
 you.onRides( refreshRides );
 // Uncover the Earth (uncover.js): the streets you've driven stay lit, on the road, on the small map and
 // in the city from above (U).
@@ -2688,7 +2691,22 @@ const doors = createDoors( { scene, insides, colliders: grounds, small: touch, g
 const sights = createSights( { scene, camera, driver, hud, game, city: () => city, outskirts: () => outskirts, whereIs, spotOf, streetsAt, afloat: () => float.on, goTo, named, resume: () => resume(), stats, later: () => workshop.store.lent || trips.on, onGuide: () => trips.stop(), deeds: you.deeds } );
 // Directions from one place to another, anywhere (trips.js).
 const trips = createTrips( { scene, camera, driver, hud, game, city: () => city, outskirts: () => outskirts, streets: () => sights.ways, whereIs, spotOf, afloat: () => float.on, goTo, buildAt, map: () => world.map, openMap: open => toggleChart( open ), onStart: () => sights.stop(), stats, visit: () => you.visit } );
-you.start().catch( err => console.warn( 'City Drive: no account', err?.message ?? err ) );
+// The others driving here, their cars, and driving with friends (others.js): once the visit's known.
+const others = createOthers( {
+	scene, camera, driver, loader: models.loader, vehicles: everyRide, small: touch, whereIs, spotOf, grounds, blocks, stats, drive, buildAt,
+	name: () => city?.spec.name, ride: () => state, mode: () => game.here() ? 'driving' : 'paused',
+	groundAt: ( east, north ) => outskirts?.heightAt( east, north ) ?? city?.heightAt( east, north ),
+	built: ( east, north ) => Math.max( Math.abs( east ), Math.abs( north ) ) < city.data.size[ 0 ] / 2 - 5 || !! outskirts?.under( east, north ),
+	shown: () => !! city && ! view.opening && ! uncover.on && ! sights.on,
+	async ready( pivot ) {
+
+		shine.dress( pivot );
+		if ( shadows ) pivot.traverse( o => { if ( o.isMesh ) o.castShadow = true; } );
+		await arrivals.ready( pivot, breath ).catch( err => console.warn( 'City Drive: shaders not readied', err?.message ?? err ) );
+
+	},
+} );
+you.start().catch( err => console.warn( 'City Drive: no account', err?.message ?? err ) ).then( () => others.start( { visit: you.visit, config: you.config, player: () => you.board?.player ?? null } ) );
 
 const timer = new Timer();
 const ahead = new Vector3();
@@ -2881,6 +2899,7 @@ renderer.setAnimationLoop( time => {
 
 	} );
 	guard( 'traffic', () => city?.traffic?.update( camera.position, dt, driver, city.walkers, city.trains, game.walking ? here : null ) );
+	guard( 'others', () => others.update( dt ) );
 	guard( 'signals', () => city?.signals?.update( camera.position, dt, city.traffic?.clock ?? 0 ) );
 	guard( 'animals', () => animals( dt, here, flood.sea ) );
 	// (Well down a tunnel, only what may be seen at its end.)
@@ -2950,7 +2969,7 @@ renderer.setAnimationLoop( time => {
 } );
 
 // For the tests, and poking around from the console.
-window.cityDrive = { guard, submarine, flood, flooding, below, game, gamepad, coach, you, chase, damage, uncover, pipes, sights, trips, workshop, insides, doors, styles, weather, daytime, scene, camera, driver, models, renderer, get city() {
+window.cityDrive = { guard, submarine, flood, flooding, below, game, gamepad, coach, you, chase, damage, uncover, pipes, sights, trips, workshop, others, insides, doors, styles, weather, daytime, scene, camera, driver, models, renderer, get city() {
 
 	return city;
 

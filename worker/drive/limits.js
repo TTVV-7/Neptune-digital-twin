@@ -1,6 +1,6 @@
 import { DurableObject } from 'cloudflare:workers';
 import { isObject, sha256Hex } from '../http.js';
-import { busiest, checkDot, EARTH, isLiveWorld, LIVE_WORLD_IDS, MOON_WORLD, parseRoom, ROOM_DOTS, worldOfRoom } from '../../src/drive-app/live-protocol.js';
+import { busiest, checkDot, EARTH, isCityRoom, isLiveWorld, LIVE_WORLD_IDS, MOON_WORLD, parseRoom, ROOM_DOTS, worldOfRoom } from '../../src/drive-app/live-protocol.js';
 import { WORLD_IDS } from '../../src/drive-app/worlds.js';
 
 // One of these for everyone (named "global", see index.js): it counts the day's visits, in all and
@@ -547,6 +547,8 @@ export class DriveLimits extends DurableObject {
 					const area = areas.get( key );
 					if ( area ) area.count += dot.count;
 					else areas.set( key, { ...dot } );
+					// How many of them are in City Drive, for its own list of where others are (city/others.js).
+					if ( isCityRoom( row.room ) ) areas.get( key ).city = ( areas.get( key ).city ?? 0 ) + dot.count;
 
 				}
 
