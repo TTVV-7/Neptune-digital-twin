@@ -7,6 +7,8 @@
 // - Rotate: about A's corner by a typed 90°: its heading and where it is, exactly.
 // - Mirror (kept): a copy mirrored in a north-south line, the original left.
 // - Array: a row of three copies 3 m apart east.
+// - Array spacing: starts at the item's size along the row plus a small gap, follows which way until
+//   it's typed; in feet and inches too; and on the C32 pedestals' pours.
 // - Units: feet and inches on the clearances, typed there too.
 // - Survey grid: UTM against PROJ, tied to a control point, a site grid; DXF on the grid.
 // - Keep: a distance locked on the clearance is kept when the other moves.
@@ -18,7 +20,7 @@
 // pictures.
 
 import assert from 'node:assert/strict';
-import { mkdirSync } from 'node:fs';
+import { mkdirSync, readFileSync } from 'node:fs';
 import { createRequire } from 'node:module';
 import { join } from 'node:path';
 import { after, before, test } from 'node:test';
@@ -298,6 +300,139 @@ test( 'array: three copies in a row, 3 m apart east', async () => {
 	assert.equal( await active(), null );
 	const easts = ( await all() ).filter( e => e.name !== 'B' ).map( e => e.east ).sort( ( x, y ) => x - y );
 	assert.deepEqual( easts, [ 0, 3, 6, 9 ] );
+
+} );
+
+test( 'array spacing: the item\'s own size and a small gap, following which way until it\'s typed', async () => {
+
+	const { a } = await setUp();
+	const wide = maxOf( a, 0 ) - minOf( a, 0 ), long = maxOf( a, 1 ) - minOf( a, 1 );
+	assert.ok( await start( 'array' ) );
+	const form = page.locator( '.transform-card .array-form' );
+	const spacing = form.locator( 'input[name="spacing"]' );
+	const dir = form.locator( 'select[name="dir"]' );
+	const fits = async ( size, what ) => {
+
+		const value = Number( await spacing.inputValue() );
+		assert.ok( value >= size + 0.1 && value <= size + 0.55, `${ what }: ${ value } for ${ size }` );
+
+	};
+
+	await fits( wide, 'east' );
+	await shot( 'array-spacing' );
+	await dir.selectOption( 'north' );
+	await fits( long, 'north' );
+	await dir.selectOption( 'angle' );
+	await form.locator( 'input[name="bearing"]' ).fill( '90' );
+	await fits( wide, 'bearing 90' );
+	// Typed: it stays, whichever way. Emptied: back to the item's own.
+	await spacing.fill( '4' );
+	await dir.selectOption( 'north' );
+	assert.equal( await spacing.inputValue(), '4' );
+	await spacing.fill( '' );
+	await dir.selectOption( 'east' );
+	await fits( wide, 'emptied' );
+	// Made as it stands: none over the one beside it.
+	await form.locator( 'button[type="submit"]' ).click();
+	await settle( 900 );
+	const easts = ( await all() ).filter( e => e.name !== 'B' ).map( e => e.east ).sort( ( x, y ) => x - y );
+	assert.equal( easts.length, 4 );
+	for ( let i = 1; i < easts.length; i ++ ) assert.ok( easts[ i ] - easts[ i - 1 ] >= wide + 0.099, JSON.stringify( easts ) );
+
+	// Turned 90°: east is its long way, its front its long way too.
+	await setUp();
+	await page.evaluate( () => {
+
+		const { models } = window.twin;
+		const e = models.entries.find( x => x.state.name === 'A' );
+		e.state.heading = 90;
+		models.apply( e );
+
+	} );
+	await settle( 200 );
+	assert.ok( await start( 'array' ) );
+	await fits( long, 'turned, east' );
+	await dir.selectOption( 'right' );
+	await fits( wide, 'turned, its right' );
+	await page.evaluate( () => window.twin.transform.stop() );
+
+} );
+
+test( 'array spacing in feet and inches, and changed with the units', async () => {
+
+	const { a } = await setUp();
+	const wide = maxOf( a, 0 ) - minOf( a, 0 );
+	assert.ok( await start( 'array' ) );
+	const form = page.locator( '.transform-card .array-form' );
+	const spacing = form.locator( 'input[name="spacing"]' );
+	await form.locator( 'select[name="dir"]' ).selectOption( 'east' );
+	try {
+
+		await page.click( '#units-toggle' );
+		const text = await spacing.inputValue();
+		const found = text.match( /^(\d+)'-(\d+)"$/ );
+		assert.ok( found, `whole inches: ${ text }` );
+		const metres = Number( found[ 1 ] ) * 0.3048 + Number( found[ 2 ] ) * 0.0254;
+		assert.ok( metres >= wide + 0.1 && metres <= wide + 0.55, `${ text } for ${ wide }` );
+		assert.match( await form.locator( 'label:has(input[name="spacing"])' ).textContent(), /ft/ );
+		// A typed one is the same length in the other units.
+		await spacing.fill( '10' );
+		await page.click( '#units-toggle' );
+		assert.equal( await spacing.inputValue(), '3.048' );
+		await form.locator( 'input[name="count"]' ).fill( '1' );
+		await form.locator( 'button[type="submit"]' ).click();
+		await settle( 700 );
+		const easts = ( await all() ).filter( e => e.name !== 'B' ).map( e => e.east ).sort( ( x, y ) => x - y );
+		assert.deepEqual( easts, [ 0, 3.048 ] );
+
+	} finally {
+
+		if ( await page.textContent( '#units-toggle' ) === 'ft-in' ) await page.click( '#units-toggle' );
+
+	}
+
+} );
+
+test( 'array spacing on the C32 pedestals: every pour clears its own copy', async () => {
+
+	await setUp( { select: null } );
+	const items = JSON.parse( readFileSync( new URL( './fixtures/c32-pedestals.json', import.meta.url ), 'utf8' ) );
+	const names = await page.evaluate( async items => {
+
+		const { models } = window.twin;
+		for ( const entry of [ ...models.entries ] ) models.remove( entry );
+		for ( const item of items ) await models.load( item );
+		return models.entries.filter( e => e.kind === 'extrude' ).map( e => e.state.name );
+
+	}, items.items ?? items );
+	assert.ok( names.length > 1, JSON.stringify( names ) );
+	const form = page.locator( '.transform-card .array-form' );
+	for ( const name of names ) {
+
+		await page.evaluate( name => {
+
+			const { sidebar, models } = window.twin;
+			sidebar.deselect();
+			sidebar.select( models.entries.find( e => e.state.name === name ) );
+
+		}, name );
+		await settle( 100 );
+		assert.ok( await start( 'array' ), name );
+		await form.locator( 'select[name="dir"]' ).selectOption( 'east' );
+		const width = await page.evaluate( name => {
+
+			// Its own outline, turned by its heading.
+			const e = window.twin.models.entries.find( x => x.state.name === name );
+			const r = e.state.heading * Math.PI / 180;
+			const easts = e.params.points.map( ( [ u, v ] ) => u * Math.cos( r ) + v * Math.sin( r ) );
+			return Math.max( ...easts ) - Math.min( ...easts );
+
+		}, name );
+		const value = Number( await form.locator( 'input[name="spacing"]' ).inputValue() );
+		assert.ok( value >= width + 0.1 - 1e-6 && value <= width + 0.55, `${ name }: ${ value } for ${ width }` );
+		await page.evaluate( () => window.twin.transform.stop() );
+
+	}
 
 } );
 

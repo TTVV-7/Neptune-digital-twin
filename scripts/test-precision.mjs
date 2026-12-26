@@ -131,7 +131,7 @@ test( 'clearances inside a pit reach its walls; turned items measure along their
 
 } );
 
-import { linearArray, mirrorOwnPoints, mirrorPlacement, offsetOutline, polarTurns, reflectPoint, rotatePlacement, turnBetween } from '../src/precision.js';
+import { arrayPitch, linearArray, mirrorOwnPoints, mirrorPlacement, offsetOutline, polarTurns, reflectPoint, rotatePlacement, turnBetween } from '../src/precision.js';
 
 test( 'rotate about a point, and the turn between two directions', () => {
 
@@ -159,6 +159,28 @@ test( 'arrays: a row and round a centre', () => {
 	assert.deepEqual( polarTurns( 4 ), [ 90, 180, 270 ] );
 	assert.deepEqual( polarTurns( 3, 90 ), [ 45, 90 ] );
 	assert.deepEqual( polarTurns( 1 ), [] );
+
+} );
+
+test( 'array spacing: the size along the row plus a small gap, on a neat figure', () => {
+
+	const container = [ [ - 1.219, - 3.029 ], [ 1.219, - 3.029 ], [ 1.219, 3.029 ], [ - 1.219, 3.029 ] ];
+	// 2.438 m across, a tenth of that clear, up to the next 50 mm; the same going west.
+	assert.equal( arrayPitch( container, 90 ), 2.7 );
+	assert.equal( arrayPitch( container, 270 ), 2.7 );
+	// 6.058 m long: the gap is never more than 0.5 m.
+	assert.equal( arrayPitch( container, 0 ), 6.6 );
+	// On a slant, what it covers along the row.
+	assert.equal( arrayPitch( [ [ 0, 0 ], [ 1, 0 ], [ 1, 1 ], [ 0, 1 ] ], 45 ), 1.6 );
+	// Something small still gets 0.1 m; a neat figure isn't pushed up by rounding.
+	assert.equal( arrayPitch( [ [ 0, 0 ], [ 0.02, 0 ] ], 90 ), 0.15 );
+	assert.equal( arrayPitch( [ [ 0, 0 ], [ 2, 0 ] ], 90 ), 2.2 );
+	// In whole inches for feet and inches: 2.6818 m is 105.6".
+	assert.ok( Math.abs( arrayPitch( container, 90, 0.0254 ) - 106 * 0.0254 ) < 1e-9 );
+	// No size that way (a note, a line across the row): none to go by.
+	assert.equal( arrayPitch( [ [ 3, 3 ] ], 90 ), null );
+	assert.equal( arrayPitch( [ [ 0, 0 ], [ 0, 5 ] ], 90 ), null );
+	assert.equal( arrayPitch( [], 90 ), null );
 
 } );
 
