@@ -17,8 +17,10 @@ const load = () => library ??= Promise.all( [ import( 'maplibre-gl' ), import( '
 //   show( { lat, lon, heading, area } )   centre on the ride; area: the built ground's corners, [ lon, lat ] each
 //   move( { lat, lon, heading } )         the ride's arrow
 //   clear()                               take the pin away
+// A friend pressed is picked too: { friend: name, lat, lon, name: null }.
 //   trip( { from, to, line, point } | null )  a way between two spots ({ lat, lon } each, `line` of them), or none;
 //                                         point: no road, so it's dotted
+//   friends( [ { name, lat, lon, where } ] )  your friends, by name where they are, and along the top to be found by
 export async function createWorldMap( { holder, onPick = () => {} } ) {
 
 	const lib = await load();
@@ -81,8 +83,66 @@ export async function createWorldMap( { holder, onPick = () => {} } ) {
 
 	} );
 
+	// --- your friends ---
+	const strip = document.createElement( 'div' ), marks = new Map();
+	strip.className = 'map-friends';
+	strip.hidden = true;
+	holder.append( strip );
+	const pickFriend = friend => {
+
+		if ( pinned ) pin.remove();
+		pinned = false;
+		onPick( { friend: friend.name, lat: friend.lat, lon: friend.lon, name: null } );
+
+	};
+	// (A press on a name isn't one on the map under it.)
+	const nameButton = ( onPress, className ) => {
+
+		const b = Object.assign( document.createElement( 'button' ), { type: 'button', className } );
+		b.addEventListener( 'click', e => { e.stopPropagation(); onPress(); } );
+		return b;
+
+	};
+
 	return {
 		map,
+		friends( list ) {
+
+			for ( const [ name, mark ] of marks ) if ( ! list.some( friend => friend.name === name ) ) {
+
+				mark.marker.remove();
+				mark.chip.remove();
+				marks.delete( name );
+
+			}
+
+			for ( const friend of list ) {
+
+				let mark = marks.get( friend.name );
+				if ( ! mark ) {
+
+					mark = { friend };
+					mark.button = nameButton( () => pickFriend( mark.friend ), 'map-friend' );
+					mark.button.textContent = friend.name;
+					mark.button.setAttribute( 'aria-label', `${ friend.name }, on the map` );
+					mark.marker = new lib.Marker( { element: mark.button, anchor: 'bottom' } ).setLngLat( [ friend.lon, friend.lat ] ).addTo( map );
+					mark.chip = nameButton( () => { map.flyTo( { center: [ mark.friend.lon, mark.friend.lat ], zoom: Math.max( 13, map.getZoom() ), duration: 1500 } ); pickFriend( mark.friend ); }, '' );
+					mark.chip.append( document.createElement( 'b' ), document.createElement( 'span' ) );
+					strip.append( mark.chip );
+					marks.set( friend.name, mark );
+
+				}
+
+				mark.friend = friend;
+				mark.marker.setLngLat( [ friend.lon, friend.lat ] );
+				mark.chip.firstChild.textContent = friend.name;
+				mark.chip.lastChild.textContent = friend.where;
+
+			}
+
+			strip.hidden = ! list.length;
+
+		},
 		show( { lat, lon, heading = 0, area = null } ) {
 
 			map.resize();

@@ -7,7 +7,8 @@ import { BufferGeometry, CylinderGeometry, DoubleSide, Float32BufferAttribute, G
 // The ramps are solid (they go in the colliders); jumped() says when the car has taken one.
 
 export const LENGTH = 7.5, WIDTH = 4.4;
-const HEIGHT = 2.1, STEPS = 7;
+export const HEIGHT = 2.1;
+const STEPS = 7;
 // A neighbourhood, m: one spot in each square of the city that has room for one.
 const SQUARE = 650;
 const RUN = 30, LAND = 38;
@@ -181,15 +182,38 @@ export function buildStunts( extras, at, size, { built = () => false, roadsNear 
 	group.add( beams );
 
 	// --- jumped ---------------------------------------------------------------------------
-	// On a ramp, going up it, then off the ground for a moment or more: that spot's jumped.
-	let on = null, air = null;
+	const jumped = watchJumps( spots );
 	function update( car ) {
+
+		const jump = jumped( car );
+		if ( ! jump ) return null;
+		const { spot, seconds } = jump, first = ! spot.found;
+		spot.found = true;
+		paint( spot, spots.indexOf( spot ) );
+		beams.instanceColor.needsUpdate = true;
+		return { spot, first, seconds, found: spots.filter( spot => spot.found ).length, of: spots.length };
+
+	}
+
+	const count = { spots: spots.length };
+	for ( const spot of spots ) count[ spot.where ] = ( count[ spot.where ] ?? 0 ) + 1;
+	return { group, colliders, spots, update, count, keys: () => spots.filter( spot => spot.found ).map( spot => spot.key ) };
+
+}
+
+// Which ramp's been jumped: on it, going up it, then off the ground for a moment or more. Asked each
+// frame with the ride: { spot, seconds } as it lands, else null. spots: [ { e, n, heading, wide } ].
+// (The real 3D Earth's ramps, earth-stunts.js, go by it too.)
+export function watchJumps( spots ) {
+
+	let on = null, air = null;
+	return car => {
 
 		if ( ! car.active ) { on = air = null; return null; }
 		if ( car.grounded ) {
 
 			const flown = air && car.clock - air.left;
-			const done = air && flown > 0.55 ? air.spot : null;
+			const done = air && flown > 0.55 ? { spot: air.spot, seconds: flown } : null;
 			air = null;
 			on = null;
 			for ( const spot of spots ) {
@@ -202,22 +226,13 @@ export function buildStunts( extras, at, size, { built = () => false, roadsNear 
 
 			}
 
-			if ( ! done ) return null;
-			const first = ! done.found;
-			done.found = true;
-			paint( done, spots.indexOf( done ) );
-			beams.instanceColor.needsUpdate = true;
-			return { spot: done, first, seconds: flown, found: spots.filter( spot => spot.found ).length, of: spots.length };
+			return done;
 
 		}
 
 		if ( on && ! air && car.clock - on.at < 0.6 ) air = { spot: on.spot, left: car.clock };
 		return null;
 
-	}
-
-	const count = { spots: spots.length };
-	for ( const spot of spots ) count[ spot.where ] = ( count[ spot.where ] ?? 0 ) + 1;
-	return { group, colliders, spots, update, count, keys: () => spots.filter( spot => spot.found ).map( spot => spot.key ) };
+	};
 
 }

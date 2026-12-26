@@ -205,6 +205,8 @@ export function hadEarth() {
 export const CITY_VISIT = 'world-drive.city-visit';
 // And the party's code, for a tab in one (friends.js): City Drive carries on in it (city/others.js).
 export const CITY_PARTY = 'world-drive.city-party';
+// Whom City Drive's page is opened to find ({ name, at: ms }), to be put beside once it's built (others.js).
+export const CITY_MEET = 'world-drive.city-meet';
 
 // This browser was last signed in to an account with the Supporter Pass (supporter.js writes it,
 // with the account's name, while one is signed in; another account signed in without it clears it).

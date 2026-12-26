@@ -19,7 +19,8 @@ import { levelFrame, levelled } from './level.js';
 import { createBody, LOOKS, setSkyRenderer } from './body.js';
 import { EARTH, FALLBACK, FREE_EARTH_DROPS, freeWorlds, MOON, OFF_EARTH, isWorld, listOf, onWorld, TheWorld, WORLD_IDS, WORLDS } from './worlds.js';
 import { PLACES_ON, SPOTS_ON, worldSpot } from './world-places.js';
-import { CITY_PARTY, CITY_VISIT, earthUrl, hadEarth, writeStored } from './orrery-first.js';
+import { named, spotOfFriend, waitFor } from './friend-list.js';
+import { CITY_MEET, CITY_PARTY, CITY_VISIT, earthUrl, hadEarth, writeStored } from './orrery-first.js';
 import { EARTH_ONCE } from './earth-free.js';
 import { createWeather, patchGround } from './weather.js';
 import { createDaylight, now as dayNow, patchNight } from './daylight.js';
@@ -85,7 +86,7 @@ import { LEFT_IDLE, LEFT_PROBLEM, METRICS, deviceOf, dropinBucket, leftDrove } f
 import { createGhosts, ghostModels } from './ghosts.js';
 import { BUDGET_TOAST, budgetToast, setUpFriends } from './friends.js';
 import { createOnline } from './online.js';
-import { cleanPartyCode, FLAGS, toGeodetic } from './live-protocol.js';
+import { cleanPartyCode, FLAGS, parseRoom, toGeodetic } from './live-protocol.js';
 import { send } from './api.js';
 import { createMusic } from './music.js';
 import { createRideMode } from './ride-mode.js';
@@ -801,7 +802,9 @@ export async function start( { key, left = null, visit: token = null, earthVisit
 	// (On the Earth before its tiles, with no test pad either, nothing: nothing's driven there then.)
 	// (On the worlds made in the page, the landers and rovers people left there are hit too: hardware's
 	// boxes, world-hardware.js.)
-	const grounds = () => offEarth() ? [ body().terrain, ...hardware ? [ hardware.colliders ] : [], ...boulders ? [ boulders.colliders ] : [], ...homeGarage ? [ homeGarage.colliders ] : [], ...moonBase ? [ moonBase.colliders ] : [], ...marsColony && world === COLONY.world ? [ marsColony.colliders ] : [], ...arenas ? [ arenas.colliders ] : [], ...ballRoll ? [ ballRoll.colliders ] : [] ] : [ tiles ? tiles.group : pad, ...sea.shown && ! bare ? [ sea.mesh ] : [] ].filter( Boolean );
+	// (On the Earth, its stunt ramps too: earth-tour.js, once it's come.)
+	let earthTour = null;
+	const grounds = () => offEarth() ? [ body().terrain, ...hardware ? [ hardware.colliders ] : [], ...boulders ? [ boulders.colliders ] : [], ...homeGarage ? [ homeGarage.colliders ] : [], ...moonBase ? [ moonBase.colliders ] : [], ...marsColony && world === COLONY.world ? [ marsColony.colliders ] : [], ...arenas ? [ arenas.colliders ] : [], ...ballRoll ? [ ballRoll.colliders ] : [] ] : [ tiles ? tiles.group : pad, ...sea.shown && ! bare ? [ sea.mesh ] : [], earthTour?.colliders ].filter( Boolean );
 	const globe = new GlobeView( { camera, canvas, earth, surface: earth, ellipsoid, pin: $( 'pin' ) } );
 	scene.add( globe.air );
 	// The globe as each world has it (GlobeView.setBody): the Earth's, and each other world's, its
@@ -2538,13 +2541,12 @@ export async function start( { key, left = null, visit: token = null, earthVisit
 			// A jolt through the camera (not with reduced motion).
 			if ( driver.motion !== false ) driver.shake = Math.max( driver.shake ?? 0, hard || kind === 'bus' ? 0.3 : 0.15 );
 			stats.add( 'earth', kind === 'bus' ? 'smash_bus' : 'smash' );
-			earthTour?.smashed();
+			earthTour?.smashed( kind );
 
 		},
 	} );
 	// The sights round the car and the goals to go for on the Earth, for everyone (earth-tour.js), as
 	// in City Drive: its own chunk, fetched the first time the Earth's driven. Not in a challenge's run.
-	let earthTour = null;
 	let earthTourLoading = false;
 	const inRun = () => !! challenges?.run && [ 'countdown', 'racing' ].includes( challenges.run.phase );
 	function loadEarthTour() {
@@ -2554,7 +2556,7 @@ export async function start( { key, left = null, visit: token = null, earthVisit
 		import( './earth-tour.js' ).then( module => {
 
 			earthTour = module.createEarthTour( {
-				scene, camera, driver, hud, ground, roads: earthRoads, stats, earth, ellipsoid,
+				scene, camera, driver, hud, ground, water, roads: earthRoads, stats, earth, ellipsoid,
 				frame: () => offEarth() ? null : origin,
 				mode: () => state.mode,
 				walker: () => onFoot.active ? onFoot.position : null,
@@ -2582,6 +2584,10 @@ export async function start( { key, left = null, visit: token = null, earthVisit
 				place: () => placeLabel( state.place ),
 				traffic: () => $( 'pause' ).querySelector( '.traffic-toggle' ).checked,
 				toggle: $( 'pause' ).querySelector( '.goals-toggle' ),
+				police: $( 'pause' ).querySelector( '.police-toggle' ),
+				cars: () => traffic.near,
+				say: ( ...word ) => screens.toast( ...word ),
+				small: () => phoneScreen,
 			} );
 
 		} ).catch( err => {
@@ -2969,7 +2975,8 @@ export async function start( { key, left = null, visit: token = null, earthVisit
 	// (On a world without driving with others, they're told it's that world's, as if not on the
 	// globe or driving: nothing of who's driving is for there.)
 	const liveMode = () => liveHere() ? state.mode : world;
-	const friends = live && setUpFriends( { live, ghosts, vehicles, mode: liveMode, goTo, onInvite: () => stats.add( 'party', 'made' ) } );
+	const friends = live && setUpFriends( { live, ghosts, vehicles, mode: liveMode, goTo, onInvite: () => stats.add( 'party', 'made' ),
+		people: { player: () => board.player, pickName: ( ...args ) => board.pickName( ...args ), goTo: goToFriend, stats } } );
 	// Where people are driving now, on the globe (online.js): with driving with others, and nothing
 	// of it without; on each world's globe, that world's. Its row for drivers on two or more other
 	// worlds opens the orrery (onOthers), and each world's count (onCounts, null without) goes on the
@@ -4770,12 +4777,13 @@ export async function start( { key, left = null, visit: token = null, earthVisit
 
 	}
 
-	// Off to City Drive at `place` (its own menu without one), counted, this visit's token left for
-	// its page to count its driving with.
-	function toCity( place ) {
+	// Off to City Drive at `place` (its own menu without one), to be put beside the driver `whom`
+	// there, counted, this visit's token left for its page to count its driving with.
+	function toCity( place, whom = null ) {
 
 		stats.openedCity();
 		leaveForCity();
+		writeStored( CITY_MEET, whom && JSON.stringify( { name: whom, at: Date.now() } ), globalThis.sessionStorage );
 		location.assign( cityUrl( place ) );
 
 	}
@@ -5133,12 +5141,41 @@ export async function start( { key, left = null, visit: token = null, earthVisit
 		if ( other.place?.city ) {
 
 			const { lat, lon } = other.s ? toGeodetic( ...other.s ) : other.place;
-			toCity( { lat, lon, name: other.place.name } );
+			toCity( { lat, lon, name: other.place.name }, other.name );
 			return;
 
 		}
 
 		await goBeside( other );
+
+	}
+
+	// To a friend (friend-list.js), who needn't be in this page's room: into their party, if that's where
+	// they are; else to where they're driving, whichever game or world that's in.
+	async function goToFriend( friend ) {
+
+		const inRoom = named( friend.name );
+		const here = inRoom( [ ...live.players.values() ] );
+		if ( here && ! here.away ) return goTo( here.pid );
+		const room = parseRoom( friend.room );
+		if ( room?.kind === 'party' ) {
+
+			const was = live.party;
+			live.joinParty( room.code );
+			const p = await waitFor( live, inRoom );
+			if ( p && ! p.away ) return goTo( p.pid );
+			screens.toast( p ? `You're in ${ friend.name }'s party. They're on the globe just now.` : `${ friend.name } has just stopped driving.`, 7000 );
+			if ( ! p ) if ( was ) live.joinParty( was ); else live.leaveParty();
+			return;
+
+		}
+
+		const spot = spotOfFriend( friend );
+		if ( ! spot ) return;
+		// (Theirs is an area's room: in a party, this page wouldn't be in it.)
+		live.leaveParty();
+		if ( spot.city ) return toCity( { lat: spot.lat, lon: spot.lon, name: spot.name }, friend.name );
+		await goBeside( { world: spot.world, s: friend.at?.s ?? null, place: { name: spot.name, lat: spot.lat, lon: spot.lon, height: spot.height } } );
 
 	}
 

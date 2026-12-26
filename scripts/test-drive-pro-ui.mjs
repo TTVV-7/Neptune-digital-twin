@@ -530,7 +530,7 @@ describe( 'Supporter Pass, without it', () => {
 		assert.equal( await sheet.locator( '.weather .sky' ).first().evaluate( tile => getComputedStyle( tile ).backgroundImage.includes( 'gradient' ) ), true );
 		// World Drive Build, new: the pass's plan there (build-plans.js's LIMITS.supporter), with a link.
 		assert.match( ( await sheet.locator( '.perks > li.build' ).textContent() ).trim(), /^New[\s\S]*World Drive Build, unlocked[\s\S]*The whole library and sets, 5 saved projects, 50 3D map views a month, share links and Build with Claude\./ );
-		assert.equal( await sheet.locator( '.build .build-link' ).getAttribute( 'href' ), '/build/' );
+		assert.equal( await sheet.locator( '.build .build-link' ).getAttribute( 'href' ), '/build/app/' );
 		// The Garage's real colours, a leaderboard row with the name in gold, and XP and drives as numbers.
 		assert.ok( await sheet.locator( '.garage .swatch' ).count() >= 20 );
 		assert.equal( await sheet.locator( '.board-row .gold-name' ).textContent(), 'You' );

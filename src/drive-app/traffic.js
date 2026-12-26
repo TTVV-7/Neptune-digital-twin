@@ -472,6 +472,14 @@ export function createTraffic( { scene, earth, ellipsoid, ground, roads = create
 
 		},
 
+		// Those on the road, in metres east and north of the scene's middle: [ { e, n, on } ] (the
+		// police steer round them: earth-tour.js).
+		get near() {
+
+			return cars.map( c => ( { on: !! c.position && ! c.knocked && !! c.edge && c.y !== null, e: - ( c.position?.x ?? 0 ), n: c.position?.z ?? 0 } ) );
+
+		},
+
 		// The cars drawn now (for tests): [ { kind, knocked, speed, position (scene) } ].
 		get shown() {
 

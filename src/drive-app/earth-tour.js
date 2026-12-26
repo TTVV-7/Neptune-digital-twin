@@ -3,14 +3,19 @@ import { Matrix4, Vector3 } from 'three';
 import { createDeeds } from './city/deeds.js';
 import { createGoals, progressText } from './city/goals.js';
 import { createSights, makeBeam } from './city/sights.js';
+import { createEarthStunts } from './earth-stunts.js';
 import { between, layWay, middleOf, nearestStreet, prepareWay, someStreet, squareOf } from './earth-roads.js';
 
-// Sights and goals on the real 3D Earth (docs/world-drive.md, "Sights and goals on the 3D Earth"), as in
+// Sights, goals, stunt ramps and police on the real 3D Earth (docs/world-drive.md, "Sights and goals on the 3D Earth"), as in
 // City Drive and by its own code: the real places round you from Wikipedia, with a fact, a look round
 // and a pink line down the streets to each (city/sights.js); and one small thing to go for at a time
 // (city/goals.js). What's here is what differs: the streets come from the open map's tiles
 // (earth-roads.js), the ground from looks down at Google's 3D, and there's no map of either, as
 // Google's terms allow no other map beside theirs. Fetched the first time the Earth's driven on.
+//
+// Stunt ramps to jump (earth-stunts.js), and the police after you once you've smashed enough of the
+// traffic (city/chase.js, City Drive's own, fetched once they're switched on in the pause menu; off till
+// then, as there).
 //
 // The stamps and how far each goal's got are the same as City Drive's, kept in this browser, and both
 // count on the same boards. None of it during a challenge's run.
@@ -18,13 +23,19 @@ import { between, layWay, middleOf, nearestStreet, prepareWay, someStreet, squar
 const GOALS_KEY = 'world-drive.city-goals', GOALS_ON_KEY = 'world-drive.city-goals-on';
 const BLUE = 0x3ec1ff;
 // What there is to do here first: somewhere to go, then what the 3D Earth has.
-const FIRST = [ 'reach', 'traffic', 'fast', 'race', 'air', 'flip', 'drive' ];
+const FIRST = [ 'reach', 'traffic', 'stunt', 'fast', 'race', 'air', 'flip', 'drive' ];
 const NEXT_GOAL = 3;
 // The roads round the ride are asked for this far off (m), for goals to be picked on.
 const ROADS_REACH = 1300;
 // How far down the ground's looked for, under this far over the scene's middle (m).
 const SKY = 4000, DEPTH = 9000;
 const RAD = Math.PI / 180;
+// What a car and a bus knocked flying are worth to the police (city/chase.js's points of damage: 500
+// for the first star), and how many go by before a word that there are police to switch on.
+const HEAT = { car: 180, bus: 350 }, WORD = 4;
+const POLICE_KEY = 'city-police', WORD_KEY = 'world-drive.police-word';
+// Pays for a ramp jumped, the first time and again.
+const RAMP = { first: 500, again: 100 };
 
 const storage = fn => { try { return fn(); } catch { return null; } };
 
@@ -33,6 +44,7 @@ const HTML = `
 	<div id="earth-top">
 		<div id="goal" hidden><i class="arrow" hidden aria-hidden="true"></i><span class="what"></span><b class="count"></b><button type="button" class="skip" title="Another goal" aria-label="Another goal">Skip</button></div>
 		<div id="sight-way" hidden><i class="arrow" aria-hidden="true"></i><span class="what"></span><b class="count"></b><button type="button"></button></div>
+		<div id="wanted" hidden role="status"><b></b><span></span></div>
 	</div>
 	<button type="button" class="sights-open" data-do="sights" hidden aria-label="Sights round here" title="The sights round here, and the way to them (I)">${ PIN }<span>Sights</span> <kbd>I</kbd></button>
 	<section id="sight-card" hidden role="status">
@@ -65,6 +77,7 @@ const HTML = `
 
 /**
  * @param scene, camera, driver, hud, ground (spawn.js's Ground), roads (earth-roads.js's), stats: the page's
+ * @param water water.js's, to know the sea or a river from the street: the police can't follow there
  * @param earth, ellipsoid the Earth's group and shape
  * @param frame () => the scene's middle, { lat, lon, height }, another object each time it's moved; null off the Earth
  * @param mode () => 'driving', 'walking', 'paused'...; walker () => where the one on foot is (scene), or null
@@ -75,9 +88,11 @@ const HTML = `
  * @param goTo ( { lat, lon, name } ) => void, a drop-in there; mayGo () => whether one's to be had (else it says why)
  * @param player () => the leaderboard's player, or null; visit () => this visit's token; place () => as the boards have it
  * @param traffic () => whether there's traffic to smash (traffic.js's switch)
- * @param toggle the pause menu's switch for the goals
+ * @param toggle the pause menu's switch for the goals; police: its switch for the police
+ * @param cars () => the traffic's cars near by, [ { e, n, on } ], for the police to steer round
+ * @param say ( text, ms, { label, onClick } ) => void, a word at the foot of the screen; small () => a phone
  */
-export function createEarthTour( { scene, camera, driver, hud, ground, roads, stats, earth, ellipsoid, frame, mode, walker, name, quiet, busy = () => false, pause, resume, goTo, mayGo, player, visit, place, traffic = () => true, toggle } ) {
+export function createEarthTour( { scene, camera, driver, hud, ground, water = null, roads, stats, earth, ellipsoid, frame, mode, walker, name, quiet, busy = () => false, pause, resume, goTo, mayGo, player, visit, place, traffic = () => true, toggle, police = null, cars = () => [], say = () => {}, small = () => false } ) {
 
 	const root = Object.assign( document.createElement( 'div' ), { id: 'earth-tour', innerHTML: HTML } );
 	document.body.append( root );
@@ -244,6 +259,8 @@ export function createEarthTour( { scene, camera, driver, hud, ground, roads, st
 	function has( need ) {
 
 		if ( need === 'places' ) return ready().length > 0;
+		if ( need === 'stunts' ) return stunts.spots.length > 0;
+		if ( need === 'police' ) return !! chase?.on && traffic();
 		return need === 'traffic' && traffic();
 
 	}
@@ -305,7 +322,16 @@ export function createEarthTour( { scene, camera, driver, hud, ground, roads, st
 	if ( tricks ) hud.tricks = ( told, ...rest ) => {
 
 		// (Points lost aren't tricks landed.)
-		if ( ! told?.lost ) for ( const trick of told?.lines ?? [] ) events.push( { kind: 'trick', name: trick } );
+		if ( ! told?.lost ) for ( const trick of told?.lines ?? [] ) {
+
+			events.push( { kind: 'trick', name: trick } );
+			// (chase.js's own two.)
+			if ( trick === 'Police car wrecked' ) events.push( { kind: 'wreck' } );
+			const stars = trick.startsWith( 'Lost the police' ) ? trick.split( '★' ).length - 1 : 0;
+			if ( stars ) events.push( { kind: 'lost', level: stars } );
+
+		}
+
 		return tricks.call( hud, told, ...rest );
 
 	};
@@ -369,15 +395,121 @@ export function createEarthTour( { scene, camera, driver, hud, ground, roads, st
 
 	}
 
+	// --- the stunt ramps -----------------------------------------------------------------------------
+
+	const stunts = createEarthStunts( { scene, driver, ground, roads, spotOf } );
+	function stuntFrame( dt ) {
+
+		// (A run's course has none on it; none are looked for from the globe.)
+		const jump = stunts.update( dt, of ? quiet() || busy() ? false : from : null );
+		if ( ! jump ) return;
+		if ( jump.first ) hud.flash?.( `Stunt ramp found · ${ jump.found } on Earth` );
+		stats.add( 'earth', 'ramp' );
+		events.push( { kind: 'stunt' } );
+		driver.payTricks( [ { name: jump.first ? 'Stunt ramp found' : 'Stunt ramp', points: jump.first ? RAMP.first : RAMP.again } ] );
+
+	}
+
+	// --- the police ----------------------------------------------------------------------------------
+
+	let chase = null, calling = false, after = false, counts = null, smashes = 0, wet = false, felt = 0;
+	if ( police ) {
+
+		police.checked = storage( () => localStorage.getItem( POLICE_KEY ) ) === 'on';
+		police.addEventListener( 'change', () => {
+
+			storage( () => localStorage.setItem( POLICE_KEY, police.checked ? 'on' : 'off' ) );
+			if ( police.checked ) stats.add( 'earth', 'police_on' );
+			if ( chase ) chase.on = police.checked;
+
+		} );
+
+	}
+
+	function callPolice() {
+
+		if ( calling || chase ) return;
+		calling = true;
+		import( './city/chase.js' ).then( ( { startChase } ) => {
+
+			chase = startChase( {
+				parent: scene, camera, driver, hud, stars: root.querySelector( '#wanted' ), small: small(), traffic: cars, afloat: () => wet,
+				ground: ( east, north, top ) => ground.heightAt( - east, north, top, 40 ),
+			} );
+			chase.on = police.checked;
+
+		} ).catch( err => {
+
+			// (Nobody after you, then; asked for again in a minute.)
+			setTimeout( () => calling = false, 60000 );
+			console.warn( 'The police didn\'t load', err?.message ?? err );
+
+		} );
+
+	}
+
+	function policeFrame( dt ) {
+
+		const on = !! of && ! quiet() && ! busy();
+		if ( on && police?.checked && driver.active ) callPolice();
+		if ( ! chase ) return;
+		if ( ! on ) {
+
+			// (Reset once, not each frame of a run.)
+			if ( after ) chase.reset();
+			after = false;
+			return;
+
+		}
+
+		after = true;
+		// Out on the water (every ride drives on it): looked at once a second, while they're after you.
+		if ( ! chase.state.on ) wet = false;
+		else if ( ( felt -= dt ) <= 0 ) {
+
+			felt = 1;
+			wet = driver.grounded && !! water && water.look( driver.east, driver.north, driver.y ).level !== null;
+
+		}
+
+		camera.getWorldDirection( facing );
+		if ( mode() !== 'driving' && driver.active ) return chase.hush();
+		chase.update( dt, { e: - facing.x, n: facing.z } );
+		const { state } = chase, now = { on: state.on, escapes: state.escapes, busts: state.busts };
+		if ( counts ) {
+
+			if ( now.on && ! counts.on ) stats.add( 'earth', 'chase' );
+			if ( now.escapes > counts.escapes ) stats.add( 'earth', 'chase_lost' );
+			if ( now.busts > counts.busts ) stats.add( 'earth', 'busted' );
+
+		}
+
+		counts = now;
+
+	}
+
+	// A car or a bus knocked flying (traffic.js).
+	function smashed( kind = 'car' ) {
+
+		events.push( { kind: 'smashed' } );
+		chase?.heat( HEAT[ kind ] ?? HEAT.car );
+		if ( ! police || police.checked || quiet() || ++ smashes !== WORD || storage( () => localStorage.getItem( WORD_KEY ) ) ) return;
+		storage( () => localStorage.setItem( WORD_KEY, '1' ) );
+		say( 'Want the police after you when you smash things up?', 9000, { label: 'Switch them on', onClick: () => police.click() } );
+
+	}
+
 	// --- each frame ----------------------------------------------------------------------------------
 
 	let asked = 0;
 	return {
-		sights, goals, deeds,
+		sights, goals, deeds, stunts,
+		get chase() { return chase; },
+		// What there is here to be driven on besides the ground (main.js's grounds): the ramps.
+		get colliders() { return stunts.colliders.parent ? stunts.colliders : null; },
 		get beam() { return beam; },
 		get squares() { return ready(); },
-		// A car or a bus knocked flying (traffic.js).
-		smashed: () => events.push( { kind: 'smashed' } ),
+		smashed,
 		// Every frame, whatever's going on, before the camera's place is read for the frame.
 		update( dt ) {
 
@@ -398,10 +530,12 @@ export function createEarthTour( { scene, camera, driver, hud, ground, roads, st
 			if ( sights.on && mode() !== 'paused' ) sights.close( { on: false } );
 			sights.update( dt );
 			if ( sights.on ) sights.look( dt );
+			stuntFrame( dt );
+			policeFrame( dt );
 			goalFrame( dt );
 			const free = !! of && ! quiet() && !! at();
 			if ( opener.hidden === free ) opener.hidden = ! free;
-			const talking = ! line.hidden || ! root.querySelector( '#sight-way' ).hidden;
+			const talking = ! line.hidden || ! root.querySelector( '#sight-way' ).hidden || ! root.querySelector( '#wanted' ).hidden;
 			if ( document.body.classList.contains( 'touring' ) !== talking ) document.body.classList.toggle( 'touring', talking );
 
 		},

@@ -3,8 +3,9 @@ import './others.css';
 import { createLive, flagsOf, velocityOf, worldsOf } from '../live.js';
 import { createGhosts } from '../ghosts.js';
 import { setUpFriends } from '../friends.js';
-import { CITY_AREA, EARTH, FLAGS, ONLINE_AREAS, cellOf, checkDot, cleanPartyCode, toEcef, toGeodetic } from '../live-protocol.js';
-import { CITY_PARTY, readStored, writeStored } from '../orrery-first.js';
+import { CITY_AREA, EARTH, FLAGS, ONLINE_AREAS, cellOf, checkDot, cleanPartyCode, parseRoom, toEcef, toGeodetic } from '../live-protocol.js';
+import { named, spotOfFriend, waitFor } from '../friend-list.js';
+import { CITY_MEET, CITY_PARTY, readStored, writeStored } from '../orrery-first.js';
 import { formatLatLon, metresBetween, spotNear } from '../places.js';
 import { lookOf } from '../vehicles.js';
 
@@ -35,6 +36,9 @@ const ASK_GAP = 20000;
 const PLACES_MOST = 4;
 // "By the ..." of a known spot this near (m).
 const NAMED_WITHIN = 30000;
+// Come to find someone: put beside them unless this near already (m), and only this long (ms) after setting off.
+const BESIDE = 25;
+const MEET_WITHIN = 5 * 60000;
 
 const _carto = {};
 const _v = new Vector3();
@@ -50,8 +54,8 @@ const _move = new Matrix4();
 // metres and the Earth; groundAt( east, north ): its bare ground's height (m), and grounds() what's stood on
 // (blocks: the hits that count); built( east, north ): whether that's ground to be put down on. ride(): { vehicle, entry }; mode(): 'driving' (on foot too) or 'paused'; shown(): whether the city's
 // the picture now; drive( { at, heading } ): put down there; buildAt( { lat, lon, name } ): the page opened
-// there; ready( pivot ): a model dressed and its shaders made.
-export function createOthers( { scene, camera, driver, loader, vehicles, small, name, whereIs, spotOf, groundAt, grounds, blocks, ride, mode, shown, built, drive, buildAt, ready, stats } ) {
+// there; pickName( name, say ): a nickname made (leaderboard.js); ready( pivot ): a model dressed and its shaders made.
+export function createOthers( { scene, camera, driver, loader, vehicles, small, name, whereIs, spotOf, groundAt, grounds, blocks, ride, mode, shown, built, drive, buildAt, ready, stats, pickName } ) {
 
 	const $ = id => document.getElementById( id );
 	const chip = $( 'others' ), list = $( 'players' );
@@ -196,7 +200,12 @@ export function createOthers( { scene, camera, driver, loader, vehicles, small, 
 	function goThere( dot ) {
 
 		stats.add( 'city', 'meet' );
-		buildAt( { lat: dot.lat, lon: dot.lon, name: nameOf( dot ) ?? '' } );
+		const far = p => { const { lat, lon } = p.s ? toGeodetic( ...p.s ) : p.place; return metresBetween( lat, lon, dot.lat, dot.lon ); };
+		return meet( {
+			spot: { lat: dot.lat, lon: dot.lon, name: nameOf( dot ) ?? '' },
+			find: players => players.filter( p => ! p.away && live.alike( p ) && ( p.s || p.place ) ).sort( ( a, b ) => far( a ) - far( b ) )[ 0 ],
+			gone: 'They\'ve just left. Try somewhere else in the list.',
+		} );
 
 	}
 
@@ -225,6 +234,81 @@ export function createOthers( { scene, camera, driver, loader, vehicles, small, 
 
 	// --- getting to a driver ------------------------------------------------------------------------
 
+	const say = ( text, ms = 7000 ) => import( '../screens.js' ).then( ( { toast } ) => toast( text, ms ) );
+
+	// To someone not in this page's room: into theirs first, where you hear exactly where they are (or that
+	// they've gone, before a place is built for nothing), then beside them. spot: about where; shard: which of
+	// its area's rooms; party: or their party's code; find( players ): them; gone: what to say if they aren't.
+	let meeting = false;
+	async function meet( { spot = null, shard = 0, party = null, find, gone } ) {
+
+		if ( meeting ) return;
+		// (With nearby off this page is in no area's room, so there's nobody to ask: to about where they are.)
+		if ( ! party && ! live.nearby ) return void ( spot && buildAt( spot ) );
+		meeting = true;
+		const was = live.party;
+		say( 'Finding them…', 9000 );
+		if ( party ) live.joinParty( party );
+		else {
+
+			live.leaveParty();
+			live.setPlace( { name: spot.name, lat: spot.lat, lon: spot.lon, height: 0, city: true }, shard );
+
+		}
+
+		const p = await waitFor( live, find );
+		meeting = false;
+		if ( p && ! p.away && live.alike( p ) && p.world === EARTH ) return goTo( p.pid );
+		if ( p ) say( `${ p.name } is ${ p.away ? 'on the globe just now' : 'not in City Drive just now' }.` );
+		// (Not let in, as when it's full or the day's budget has gone: there all the same, to look for them.)
+		else if ( p === undefined && spot ) return buildAt( spot );
+		else say( gone );
+		// Back where this page's car is, and in the party it was in (or the one just joined, with them in it).
+		if ( ! p && was !== live.party ) if ( was ) live.joinParty( was ); else live.leaveParty();
+		dropped();
+		askedAt = - Infinity;
+		ask();
+
+	}
+
+	function goToFriend( friend ) {
+
+		const room = parseRoom( friend.room );
+		if ( ! room || ! live ) return;
+		const here = named( friend.name )( [ ...live.players.values() ] );
+		if ( here && ! here.away && live.alike( here ) ) return goTo( here.pid );
+		return meet( {
+			spot: spotOfFriend( friend ), shard: room.shard, party: room.kind === 'party' ? room.code : null,
+			find: named( friend.name ), gone: `${ friend.name } has just stopped driving.`,
+		} );
+
+	}
+
+	// (Those on Google's Earth or another world aren't this page's to go to. A party's says where once in it.)
+	function canGoToFriend( friend ) {
+
+		const room = parseRoom( friend.room ), spot = spotOfFriend( friend );
+		return !! room && ( spot ? spot.city && spot.world === EARTH : room.kind === 'party' && ! friend.at?.away );
+
+	}
+
+	// Come to find someone (goTo, or the main game's): beside them, once this place is built and they're
+	// heard, wherever they've driven on to meanwhile.
+	async function arrive() {
+
+		const { name: whom, at } = JSON.parse( readStored( CITY_MEET, globalThis.sessionStorage ) ?? '{}' ) ?? {};
+		if ( ! whom ) return;
+		writeStored( CITY_MEET, null, globalThis.sessionStorage );
+		if ( ! ( Date.now() - at < MEET_WITHIN ) ) return;
+		const p = await waitFor( live, players => players.find( one => one.name === whom ), 15000 );
+		if ( ! p || p.away || ! live.alike( p ) ) return void say( `${ whom } isn't here any more.` );
+		const { lat, lon } = p.s ? toGeodetic( ...p.s ) : p.place, [ east, north ] = spotOf( lat, lon );
+		if ( Math.hypot( east - driver.east, north - driver.north ) < BESIDE ) return;
+		if ( built( east, north ) ) goTo( p.pid );
+		else import( '../screens.js' ).then( ( { toast } ) => toast( `${ whom } has driven on.`, 12000, { label: 'Go to', onClick: () => goTo( p.pid ) } ) );
+
+	}
+
 	// Beside them, facing as they do, where the ground's already built; anywhere else, the place built there.
 	function goTo( pid ) {
 
@@ -232,7 +316,13 @@ export function createOthers( { scene, camera, driver, loader, vehicles, small, 
 		if ( ! p || p.away || ! live.alike( p ) || p.world !== EARTH ) return;
 		const { lat, lon } = p.s ? toGeodetic( ...p.s ) : p.place;
 		const [ east, north ] = spotOf( lat, lon );
-		if ( ! built( east, north ) ) return buildAt( { lat, lon, name: p.place?.name ?? '' } );
+		if ( ! built( east, north ) ) {
+
+			writeStored( CITY_MEET, JSON.stringify( { name: p.name, at: Date.now() } ), globalThis.sessionStorage );
+			return buildAt( { lat, lon, name: p.place?.name ?? '' } );
+
+		}
+
 		let heading = driver.heading;
 		if ( p.s ) {
 
@@ -265,6 +355,7 @@ export function createOthers( { scene, camera, driver, loader, vehicles, small, 
 		live.on( 'party', code => writeStored( CITY_PARTY, code ?? null, globalThis.sessionStorage ) );
 		friends = setUpFriends( {
 			live, ghosts, vehicles, mode, goTo, onInvite: () => stats.add( 'party', 'made' ),
+			people: { player, pickName, stats, goTo: goToFriend, canGo: canGoToFriend },
 			page: { chip, list, roots: [ [ document.querySelector( '#menu .friends' ), false ] ], link: partyLink, menu: 'the menu', onOpen: () => { showAway(); ask(); } },
 		} );
 		list.append( away );
@@ -302,11 +393,12 @@ export function createOthers( { scene, camera, driver, loader, vehicles, small, 
 		const { east, north } = driver;
 		live.setPlace( { name: name() ?? '', ...whereIs( east, north ), height: 0, city: true } );
 		if ( askNext === Infinity ) askNext = performance.now() + FIRST_ASK;
+		arrive().catch( err => console.warn( 'City Drive: not met', err?.message ?? err ) );
 
 	}
 
 	return {
-		start, dropped, goTo, ask,
+		start, dropped, goTo, goToFriend, ask,
 		honk() {
 
 			if ( live && mode() === 'driving' && live.honk() ) ghosts.honkSelf();
@@ -337,7 +429,8 @@ export function createOthers( { scene, camera, driver, loader, vehicles, small, 
 			velocityOf( driver, _v );
 			// (Its height's over the ground, so a car on a hill goes neither up nor down.)
 			if ( flags & FLAGS.grounded ) _v.y = 0;
-			live.update( { pivot, velocity: _v, flags } );
+			// (Not while it's off finding someone: it would be taken back to where the car is.)
+			live.update( meeting ? null : { pivot, velocity: _v, flags } );
 			camera.updateMatrixWorld();
 			ghosts.update( dt, on );
 			stand();

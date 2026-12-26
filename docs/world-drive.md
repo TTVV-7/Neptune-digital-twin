@@ -2087,11 +2087,12 @@ going round and turning (none of it with the system asking for less motion), dra
 sky (**Its look**, below). It opens on the whole of it. **A world you can drive on, tapped or clicked** (its button, its
 tag or its body in the scene, which a drag turns and a scroll or pinch zooms), **is driven to at
 once**: the orrery closes on that world's globe, where you pick a place, with no sheet in between
-(the Earth too, unless this visit's Earth drives are spent: then its sheet opens, saying so). But
-**the Earth or Mars tapped in the scene** (or its tag, or the Moon's or Phobos's) **first frames that
-planet with its moons** (since 2026-12-08, back at the owner's asking: `tappedInScene`, `systemOf`):
-seen from well above, out to its farthest moon, its sheet beside it listing them, so the Moon or
-Phobos, too small to hit beside its planet from out there, can be picked; once in, a tap on either
+(the Earth too, from the scene as from its button, since 2026-12-26 at the owner's asking; unless
+this visit's Earth drives are spent: then its sheet opens, saying so). But
+**Mars tapped in the scene** (or its tag, or Phobos's, or the Moon's) **first frames that planet with
+its moons** (since 2026-12-08, back at the owner's asking: `tappedInScene`, `systemOf`):
+seen from well above, out to its farthest moon, its sheet beside it listing them, so Phobos, too
+small to hit beside its planet from out there, can be picked; once in, a tap on either
 drives it. The worlds' buttons still go straight to it (the Moon and Phobos have their own). The
 arrow keys along the worlds still pick, the sheet following, and Enter drives. Anything else picked
 (the Sun, a planet with no ground) is flown to, with a sheet beside it (under it on a
@@ -3312,6 +3313,20 @@ City Drive's sights and goals, on the real 3D Earth too, for everyone (src/drive
 - Counted as the `earth` stats: `goal`, `sights` (look round opened), `sight_go`, `sight`.
 
 `npm run test:earth-tour` (rules, seconds), `npm run test:earth-tour-ui` (in a browser, desktop and phone; `TEST_SCREENSHOTS=<folder>`; `--test-name-pattern` runs a part). `node scripts/shots-earth-tour.mjs <folder>` takes the pictures, REAL=1 with Google's tiles.
+
+## Stunt ramps and police on the 3D Earth
+
+City Drive's jump ramps and police chases, on the real 3D Earth too, for everyone. Both are part of `earth-tour.js`'s chunk; the police's own (`city/chase.js`) is only fetched once they're switched on.
+
+- **Ramps** (src/drive-app/earth-stunts.js, rules in earth-stunt-rules.js): the same ramp and yellow beam (green once jumped, kept in `world-drive.earth-stunts`), at most one to a neighbourhood (a sixteenth of a z14 tile). Where one could stand is from the open map alone (parks' grass, beaches, long straight car park and service lanes, clear of buildings, water, woods, schools and cemeteries). Once it's within 650 m, Google's ground there is looked at from above, 8 looks a frame: a true run in, nothing under it, nothing in the way beyond.
+- Google's ground is coarse from afar (a tree in it is all but flat), so from 160 m in it's looked at again every 2 s, and a ramp the finer ground rules out is taken down and that neighbourhood's other spots tried. `SURVEY=8 REAL=1 node scripts/shots-earth-stunts.mjs <folder>` says how that comes out in a place: the test pad can't show it.
+- What's hit is a plain shape, solid from outside only (`rampSolid`): on slow frames a fast car sinks into the wedge a moment, and a back wall felt from inside stopped it dead.
+- A first jump pays 500 points, and again 100. "Jump a ramp" is a goal too, where there's one near.
+- **Police**: off until switched on (pause menu, "Police chase you when you smash things up", the same setting as City Drive's), offered once after a few smashes. Smashing the made-up traffic brings them; they follow the way you drove, over Google's ground, and can't follow onto water. Stop beside them and you're caught; get away and you're paid. Everything's as in City Drive (`city/chase.js`).
+- Neither shows in a challenge's run or off the Earth.
+- Counted as the `earth` stats: `ramp`, `police_on`, `chase`, `chase_lost`, `busted`.
+
+`npm run test:earth-stunts` (rules, seconds), `npm run test:earth-stunts-ui` (in a browser; PHONE=1). `node scripts/shots-earth-stunts.mjs <folder>` takes the pictures, REAL=1 with Google's tiles.
 
 ## Real ships
 
@@ -5099,6 +5114,34 @@ the list, all the main game's own modules (`live.js`, `ghosts.js`, `friends.js`)
   120 requests an hour, and a driver with others in sight about 900 ([What it costs](#what-it-costs)), all of
   it within `LIVE_DAILY_BUDGET` with the main game's.
 - `npm run test:city-others-ui`.
+
+### Friends
+
+Since 2026-12-26 (`src/drive-app/friend-list.js`, `worker/drive/friends.js`, migration `0041`): two leaderboard
+players who have both said yes are friends, kept from one visit to the next, unlike a party. Each sees whether
+the other's driving and where, with a **Go to**: in the list of who's driving with you, in Drive with friends,
+and by name on City Drive's big map.
+
+- **Adding one** takes a nickname: theirs typed in the box, "Add friend" on a driver in the list, or your own
+  friend link (`/?friend=NAME`), which puts your name in their box. They're asked in a toast and in their list;
+  if both ask, that's a yes. Turned down, the one who asked isn't told, and asking again does nothing (the other
+  still may). At most 50 friends (`FRIENDS_MOST`), and 60 asked or let go a day a visitor
+  (`FRIENDS_PER_VISITOR_DAILY`).
+- **Who sees where you are**: your friends, nobody else, and only while you're in a room: with "Show me to
+  drivers nearby" off and no party, they see "Not driving now". A friend in a party can be joined in it.
+- **How it's known**: a page with a nickname posts `/api/friends` once a minute with friends (every 3 minutes
+  without; 30 s with the list on the screen, 10 s while the list of drivers or the map is open), saying which
+  room it's in (`friend_rooms`, one row a player, no history), and hears its friends' rooms. Only with the list
+  or map showing are the rooms themselves asked exactly where they are (`DriveRoom.whereAre`), which is a
+  request each, counted in the day's budget: at most 10 rooms, once in 5 s a player. A car alone in its room
+  sends no states, so the room asks its page (`where`, answered `at`), and keeps the answer for friends only.
+- **Go to** in City Drive goes into their room first, so a place isn't built for someone who's gone, and learns
+  exactly where they are; then puts you beside them, or opens the place there and puts you beside them once it's
+  built (`CITY_MEET`), wherever they've driven to meanwhile. "Go there" under Driving elsewhere now does the same
+  with whoever's nearest. From City Drive there's no going to one on the 3D map or another world.
+- Counted as `friend`: `asked`, `made`, `go`. An account's two players made one keep both's friends
+  (`mergeFriends`).
+- `npm run test:drive-friends` (the Worker) and `npm run test:city-friends-ui` (the page).
 
 ### The rooms
 
