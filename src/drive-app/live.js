@@ -1,6 +1,6 @@
 import { MathUtils, Matrix4, Quaternion, Vector3 } from 'three';
 import {
-	BUDGET_SPENT, CLOSE, EARTH, FLAGS, HONK_GAP, KEEPALIVE_MS, LIVE_WORLD_IDS, MOON_WORLD, NEARBY_SHARDS, PAGE_PROTOCOLS, PARTY_MAX, PING, PONG, SEND_HZ, SHARE_SPENT,
+	BUDGET_SPENT, CITY_AREA, CLOSE, EARTH, FLAGS, HONK_GAP, KEEPALIVE_MS, LIVE_WORLD_IDS, MOON_WORLD, NEARBY_SHARDS, PAGE_PROTOCOLS, PARTY_MAX, PING, PONG, SEND_HZ, SHARE_SPENT,
 	STALE_MS, WORLD_OFF, STILL_HZ, cellOf, checkLook, checkPlace, checkState, checkTrick, checkVehicle, cleanPartyCode, knows, makePartyCode, packState, placeWorld, shardOf,
 	versionOf, worldOfRoom,
 } from './live-protocol.js';
@@ -89,10 +89,12 @@ const _carto = {};
 // (main.js's LIVE_WORLDS). visit: the visit's token. player(): the leaderboard's player ({ id,
 // secret, name }) or null. ride: { vehicle, look }, what's driven to begin with. closed: the worlds
 // whose budget for the day /api/config said was spent (or switched off); config: what it said, if
-// the page has it already.
+// the page has it already. area: CITY_AREA for City Drive's page (city/others.js), whose Earth areas are
+// its own (city:BAND.COL): its drivers and those on Google's Earth, where the ground is at other
+// heights, meet only in a party, and there they're listed but not drawn (alike).
 export function createLive( {
 	earth, ellipsoid, bodies = {}, moon = null, world = () => EARTH, liveWorlds = LIVE_WORLD_IDS, visit, player = () => null, ride: firstRide, closed: closedAtFirst = [],
-	config: firstConfig = null,
+	config: firstConfig = null, area = null,
 } ) {
 
 	const listeners = new Map();
@@ -792,10 +794,17 @@ export function createLive( {
 	}
 
 	// Whether anyone else in the room can see this page's car: someone driving, not on the globe, on
-	// the same world.
+	// the same world and the same ground (alike).
 	function watched() {
 
-		return [ ...players.values() ].some( p => ! p.away && p.world === here() );
+		return [ ...players.values() ].some( p => ! p.away && p.world === here() && alike( p ) );
+
+	}
+
+	// Whether a player's on the same sort of ground as this page's car: City Drive's, or not.
+	function alike( p ) {
+
+		return ( p.place?.city === true ) === ( area === CITY_AREA );
 
 	}
 
@@ -867,22 +876,22 @@ export function createLive( {
 		if ( party || ! nearby || ! cell ) return;
 		const on = here();
 		frames[ on ].ellipsoid.getPositionToCartographic( _p, _carto );
-		const area = cellOf( _carto.lat * MathUtils.RAD2DEG, _carto.lon * MathUtils.RAD2DEG, on );
-		if ( area === cell ) {
+		const found = cellOf( _carto.lat * MathUtils.RAD2DEG, _carto.lon * MathUtils.RAD2DEG, on, area );
+		if ( found === cell ) {
 
 			other = null;
 			return;
 
 		}
 
-		if ( area !== other ) {
+		if ( found !== other ) {
 
-			other = area;
+			other = found;
 			otherSince = now;
 
 		} else if ( now - otherSince >= SWITCH_MS ) {
 
-			cell = area;
+			cell = found;
 			shard = 0;
 			busy = null;
 			other = null;
@@ -964,10 +973,10 @@ export function createLive( {
 			// A new area, or one where this page isn't with others in a room of it (back on the globe past
 			// the minute, alone in one of its shards, or it was busy): from the area's first room again.
 			// With others in a shard, within the minute, it stays with them.
-			const area = cellOf( place.lat, place.lon, placeWorld( place ) );
-			if ( area !== cell || party || ! room || ! players.size ) {
+			const next = cellOf( place.lat, place.lon, placeWorld( place ), area );
+			if ( next !== cell || party || ! room || ! players.size ) {
 
-				cell = area;
+				cell = next;
 				shard = 0;
 				busy = null;
 
@@ -1164,6 +1173,14 @@ export function createLive( {
 		get away() {
 
 			return away;
+
+		},
+		// Whether this page draws a player, driving on its world: one on the same sort of ground.
+		alike,
+		// CITY_AREA on City Drive's page, else null.
+		get area() {
+
+			return area;
 
 		},
 		get place() {

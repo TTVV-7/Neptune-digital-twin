@@ -2587,7 +2587,7 @@ describe( 'World Drive, the day\'s budget for driving with others spent', () => 
 		// only every 30 s, so they spend little). The Moon's is its own, and isn't spent. (Every
 		// connection here is from one address, so its share is the whole budget: one address's share
 		// of a small one would turn it away first, as too many from here.)
-		const toast = 'Lots of drivers on the Earth today: driving with others there is back after midnight UTC. You can still drive with others on the Moon, Mars, Vesta, Ceres, Mercury, Venus, Phobos, Pluto, Charon and Enceladus.';
+		const toast = 'Lots of drivers on the Earth today: driving with others there is back after midnight UTC. You can still drive with others on the Moon, Mars, Vesta, Ceres, Mercury, Venus, Phobos, Pluto, Charon, Enceladus, Deimos and Bennu.';
 		await restartWorker( { LIVE_DAILY_BUDGET: '40', LIVE_ADDRESS_SHARE: '1' } );
 		const page = await livePage( { token: await visitToken() } );
 		assert.ok( await page.locator( '#globe-ui .friends' ).isVisible() );

@@ -63,7 +63,7 @@ test( 'each kind can be done, asks for more the next time, and is kept', () => {
 
 	const events = {
 		parked: { kind: 'hit', name: 'Parked car' }, street: { kind: 'hit', name: 'Bin' }, air: { kind: 'air', seconds: 9 }, flip: { kind: 'trick', name: 'Backflip!' },
-		fast: { kind: 'speed', kmh: 230 }, stunt: { kind: 'stunt' }, lose: { kind: 'lost', level: 3 }, wreck: { kind: 'wreck' }, through: { kind: 'hit', name: 'Through a building' }, build: { kind: 'built' }, drive: { kind: 'drove', km: 0.7 },
+		fast: { kind: 'speed', kmh: 230 }, stunt: { kind: 'stunt' }, lose: { kind: 'lost', level: 3 }, wreck: { kind: 'wreck' }, through: { kind: 'hit', name: 'Through a building' }, build: { kind: 'built' }, drive: { kind: 'drove', km: 0.7 }, traffic: { kind: 'smashed' },
 	};
 	const goals = createGoals( { pickPlace: () => PLACE, nextBuild: () => BAR } );
 	const asked = {};
