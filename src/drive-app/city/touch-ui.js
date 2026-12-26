@@ -1,6 +1,7 @@
 import { fillHudIcons, watchHudIcons } from '../hud-icons.js';
 import { storage } from '../places.js';
 import { rideUnlock, unlockChip } from '../vehicles.js';
+import { secondFingerTaps } from './second-finger.js';
 
 // What City Drive has of its own on a touch screen (its look is the end of drive/city/index.html's
 // styles, under body.touch): the tray behind the "more" button, which walking, the horn, the weather
@@ -43,6 +44,9 @@ export function createTouchUi( { hud, vehicles, toast, locked = () => [], onRide
 		flash( message, kind );
 
 	};
+
+	// Menu, your level and the rest while a thumb's on GAS or the stick (second-finger.js).
+	secondFingerTaps();
 
 	// --- Safari's own gestures ---
 
