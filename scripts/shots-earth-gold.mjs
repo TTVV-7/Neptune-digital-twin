@@ -89,7 +89,7 @@ async function pictures() {
 	await page.setViewportSize( FULL );
 	await page.waitForTimeout( 5000 );
 	await shot( 'street' );
-	await page.waitForTimeout( 10000 );
+	await page.waitForFunction( () => /driven$/.test( document.querySelector( '.gold-chip' ).textContent ), null, { timeout: 60000 } ).catch( () => console.log( 'no percent' ) );
 	console.log( JSON.stringify( await page.evaluate( () => {
 
 		const { gold } = window.drive.earthTour, whole = gold.area && gold.areas.whole( gold.area );
@@ -98,9 +98,5 @@ async function pictures() {
 	} ) ) );
 	await page.evaluate( () => { const { driver } = window.drive; driver.view = driver.heading; } );
 	await shot( 'percent' );
-	// From the air: more of them at once.
-	await page.evaluate( () => { const { driver } = window.drive; driver.update = () => {}; driver.y += 45; } );
-	await page.waitForTimeout( 6000 );
-	await shot( 'above' );
 
 }

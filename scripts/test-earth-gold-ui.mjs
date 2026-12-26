@@ -180,6 +180,37 @@ describe( 'gold streets on the 3D Earth', () => {
 
 	} );
 
+	test( 'with the goals off, the chip is clear of the speed', async () => {
+
+		// (Measured in one go: the page puts the class back at the next frame.)
+		const [ chip, speed ] = await page.evaluate( () => { document.body.classList.remove( 'touring' ); return [ '.gold-chip', '#hud .dhud-cluster' ].map( name => { const r = document.querySelector( name ).getBoundingClientRect(); return [ r.left, r.top, r.right, r.bottom ].map( Math.round ); } ); } );
+		assert.ok( chip[ 2 ] > chip[ 0 ] && ( chip[ 2 ] <= speed[ 0 ] || chip[ 0 ] >= speed[ 2 ] || chip[ 3 ] <= speed[ 1 ] || chip[ 1 ] >= speed[ 3 ] ), `chip ${ chip }, speed ${ speed }` );
+
+	} );
+
+	test( 'others near: the horn, Sights and the rest of the left side are clear of each other', { skip: ! process.env.PHONE }, async () => {
+
+		const over = await page.evaluate( () => {
+
+			const horn = document.querySelector( '#drive-ui .horn' ), was = horn.hidden, out = [];
+			horn.hidden = false;
+			for ( const touring of [ true, false ] ) {
+
+				document.body.classList.toggle( 'touring', touring );
+				const seen = [ '.horn', '.sights-open', '.rocket-launch', '.get-out', '.gold-chip', '#goal' ].map( name => [ name, document.querySelector( name ) ] ).filter( ( [ name, el ] ) => el && ( touring || name !== '#goal' ) ).map( ( [ name, el ] ) => [ name, el.getBoundingClientRect() ] ).filter( ( [ , r ] ) => r.width );
+				if ( ! [ '.horn', '.sights-open' ].every( name => seen.some( one => one[ 0 ] === name ) ) ) out.push( 'not both shown' );
+				seen.forEach( ( [ a, p ], i ) => seen.slice( i + 1 ).forEach( ( [ b, q ] ) => { if ( p.left < q.right && q.left < p.right && p.top < q.bottom && q.top < p.bottom ) out.push( `${ a } over ${ b }${ touring ? ', touring' : '' }` ); } ) );
+
+			}
+
+			horn.hidden = was;
+			return out;
+
+		} );
+		assert.deepEqual( over, [] );
+
+	} );
+
 	test( 'no page errors', () => assert.deepEqual( page.errors, [] ) );
 
 } );

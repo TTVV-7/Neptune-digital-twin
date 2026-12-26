@@ -203,7 +203,7 @@ export function createEarthGold( { scene, driver, hud, stats, ground, squares, w
 
 	}
 
-	const mesh = new Mesh( new BufferGeometry(), new MeshBasicMaterial( { color: GOLD, transparent: true, opacity: 0.52, vertexColors: true, depthWrite: false, side: DoubleSide, polygonOffset: true, polygonOffsetFactor: - 2, polygonOffsetUnits: - 2 } ) );
+	const mesh = new Mesh( new BufferGeometry(), new MeshBasicMaterial( { color: GOLD, transparent: true, opacity: 0.42, vertexColors: true, depthWrite: false, side: DoubleSide, polygonOffset: true, polygonOffsetFactor: - 2, polygonOffsetUnits: - 2 } ) );
 	mesh.name = 'gold-streets';
 	mesh.frustumCulled = false;
 	mesh.renderOrder = 2;
