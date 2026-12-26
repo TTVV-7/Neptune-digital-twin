@@ -127,52 +127,6 @@ def public_library():
     return k.node("public-library", 7.0, 0.45, 12)
 
 
-def city_hall():
-    # Vancouver City Hall: a white, symmetrical stack of blocks in deco piers, a clock high on each side.
-    k = Kit()
-    white = mat("cast", 0xDCDAD2, 0.85)
-    trim = mat("stone", 0xECEAE3, 0.85)
-    dark = glass(0x4A5B63)
-    roof = mat("ch_roof", 0xA9A79F, 0.95)
-    face = mat("ch_clock", 0x24343E, 0.5)
-    neon = mat("ch_neon", 0xE8533C, 0.5, 0, 0xE8533C, 1.4)
-
-    def stack(x0, x1, z0, z1, y0, y1):
-        for p, q in ((0, 1), (1, 2), (2, 3), (3, 0)):
-            pts = oblong(x0, x1, z0, z1)
-            F, h = wall(pts[p], pts[q], middle(pts))
-            n = max(1, round(2 * h / 3.0))
-            k.facade(white, dark, F, -h, h, y0, y1 - 1.6, n, max(1, round((y1 - y0 - 1.6) / 3.7)), (0.27, 0.2), 0.45)
-            k.poly(white, F(-h, y1 - 1.6), F(h, y1 - 1.6), F(h, y1), F(-h, y1))
-            for i in range(n + 1):
-                k.box(trim, (0.7, y1 - y0, 0.6), (mix(-h, h, i / n), y0, 0.05), F)
-            k.cornice(trim, F, -h, h, [(0, y1 - 0.4), (0.35, y1), (0.35, y1 + 0.9), (-0.4, y1 + 0.9), (-0.4, y1)], False)
-        k.poly(roof, *[(x, y1, z) for x, z in oblong(x0, x1, z0, z1)])
-
-    stack(-38, 38, -7, 13, 0, 14)
-    stack(-33, 33, -13, 17, 0, 10)
-    stack(-29.5, 29.5, -7.6, 7.4, 10, 20.5)
-    stack(-15, 15, -6.6, 6.2, 20.5, 34)
-    stack(-6.8, 6.8, -9.8, 9.6, 0, 50)
-    stack(-5, 5, -6, 6, 50, 56)
-    k.box(trim, (4.6, 3.4, 6.6), (0, 56, 0), taper=0.8)
-    k.pipe(trim, [(0, 59, 0), (0, 70, 0)], 0.16, 5)
-    for ax, az, far in ((1, 0, 5.1), (-1, 0, 5.1), (0, 1, 6.1), (0, -1, 6.1)):
-        F = Frame((ax * far, 53, az * far), (-az, ax), (ax, az))
-        disc = lambda r, d: [F(math.cos(TAU * i / 24) * r, math.sin(TAU * i / 24) * r, d) for i in range(24)]  # noqa: E731
-        k.poly(trim, *disc(2.5, 0.42))
-        k.grid(trim, [disc(2.5, 0), disc(2.5, 0.42)], True)
-        k.poly(face, *disc(2.2, 0.5))
-        for i in range(12):
-            a = TAU * i / 12
-            k.box(neon, (0.2, 0.42, 0.06), (math.sin(a) * 1.8, math.cos(a) * 1.8 - 0.2, 0.55), F)
-        k.pipe(neon, [F(0, 0, 0.6), F(0, 1.45, 0.6)], 0.07, 4)
-        k.pipe(neon, [F(0, 0, 0.6), F(0.95, -0.5, 0.6)], 0.09, 4)
-    for i in range(6):
-        k.box(trim, (12 + i * 0.7, 0.35, 0.8), (0, 2.1 - i * 0.35, -13.4 - i * 0.8))
-    return k.node("vancouver-city-hall", 6.0, 0.5, 14)
-
-
 def vancouver_house():
     # The tower that starts as a thin triangle squeezed beside the bridge and twists out, floor by
     # floor, to a full rectangle 49 storeys up: a honeycomb of white boxes round copper balconies.
@@ -411,7 +365,6 @@ def cement_silos():
 
 
 BUILD = {f.__name__.replace("_", "-"): f for f in (public_library, vancouver_house, bloedel_conservatory, rogers_arena, cement_silos)}
-BUILD["vancouver-city-hall"] = city_hall
 
 if __name__ == "__main__":
     out, *ids = sys.argv[1:]
