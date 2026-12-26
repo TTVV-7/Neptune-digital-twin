@@ -7,7 +7,8 @@
 //   { id, shape: { city, look, exclude, extras, only } }   one whose map is made already: as buildCity takes them
 //   { id, beside: { lat, lon, half, dx, dy }, core }   the square dx east, dy north of the first's middle; core: the first one's
 //                                             scale, how its ground was moved down, its part of the world, its walls' styles, its look
-//   { id, blocks: { dx, dy, side, lat0, lon0, cos, small } }   the plain blocks of the buildings of a square far off (skyline.js)
+//   { id, blocks: { dx, dy, side, lat0, lon0, cos, small } }   the plain blocks of the buildings of a square far off (skyline.js),
+//                                             or { blocks: { tile: [ z, x, y ], lat0, lon0, cos } }   those of a map tile, for from-above.js
 // and answers { id, progress }, { id, city, took, counts }, and last { id, city, made } (its arrays handed over, not
 // copied: square-shapes.js) or { id, error }.
 let parts = null;
@@ -31,13 +32,14 @@ async function answer( { id, open, shape, beside, core, blocks } ) {
 
 	if ( blocks ) {
 
-		const { archiveOf, blocksIn, heightOf, layersOf, release, steadily } = await parts, version = await release( fetch );
-		const made = await blocksIn( { ...blocks, heightOf }, async ( z, x, y ) => {
+		const { archiveOf, blocksIn, heightOf, tileBlocks, layersOf, release, steadily } = await parts, version = await release( fetch );
+		const tileOf = async ( z, x, y ) => {
 
 			const tile = await steadily( () => archiveOf( version, 'buildings' ).getZxy( z, x, y ) );
 			return tile?.data ? { layers: layersOf( tile.data ), bytes: tile.data.byteLength } : null;
 
-		}, blocksKept );
+		};
+		const made = blocks.tile ? await tileBlocks( blocks, tileOf, heightOf ) : await blocksIn( { ...blocks, heightOf }, tileOf, blocksKept );
 		self.postMessage( { id, ...made }, [ made.blocks.buffer ] );
 		return;
 

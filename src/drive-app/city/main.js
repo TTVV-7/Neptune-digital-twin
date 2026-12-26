@@ -67,7 +67,7 @@ import { buildExtras, loadExtras } from './extras.js';
 import { buildShops, loadShops } from './shops.js';
 import { placeShops, within } from './place-shops.js';
 import { buildFar, cleared, landsEnd, loadFar, placeFar } from './far.js';
-import { createSoaring, createWideLand, heightOn } from './wide-land.js';
+import { createSoaring, createWideLand, easedFall, heightOn } from './wide-land.js';
 import { tileCity } from './tiles.js';
 import { fileSquares } from './nearby.js';
 import { cityLook } from './look.js';
@@ -86,6 +86,7 @@ import { loadReady } from './ready-spots.js';
 import { askAhead, packed } from './packed.js';
 import { buildSigns } from './signs.js';
 import { createOutskirts } from './outskirts.js';
+import { createFromAbove } from './from-above.js';
 import { createSkyline } from './skyline.js';
 import { readBlocks, readySkyline } from './skyline-files.js';
 import { createFarTowers, famousAt, farCityAt, towersFile } from './far-towers.js';
@@ -375,7 +376,7 @@ const view = {
 	},
 };
 // Past a built place's square: the squares next to it, loaded as the ride nears them (outskirts.js).
-let wideLand = null, landFloor = null;
+let wideLand = null, landFloor = null, fromAbove = null;
 const soaring = createSoaring();
 let skyline = null, farLand = null, farTowers = null, skylineOff = false;
 // A wonder's country (wonder-land.js), and the clear air it's seen through: to the horizon, not the draw range.
@@ -1242,7 +1243,8 @@ async function openCity( id, { hold = false } = {} ) {
 		farTowers?.dispose();
 		skyline = farLand = farTowers = null;
 		wideLand?.dispose();
-		wideLand = landFloor = null;
+		fromAbove?.dispose();
+		wideLand = landFloor = fromAbove = null;
 		aloft.set( 0, 0 );
 		wonder?.drive?.dispose();
 		wonder?.dispose();
@@ -1811,9 +1813,12 @@ async function openCity( id, { hold = false } = {} ) {
 				// the map's own building tiles, megabytes a player isn't asked to load.
 				const [ lat0, lon0 ] = data.origin, asked = new URLSearchParams( location.search ).get( 'skyline' );
 				const farBlocks = asked === '0' || data.wonder || lastPage.kills ? null : readySkyline( { lat0, lon0, small: touch } );
+				const cos = data.cos ?? Math.cos( lat0 * Math.PI / 180 );
+				// (And from a plane, the buildings below: from-above.js.)
+				if ( asked !== '0' && ! data.wonder && ! lastPage.kills ) fromAbove = createFromAbove( { scene, small: touch, at: { lat0, lon0, cos }, ask: askBlocks, ground: landUnder, skip: famousAt( { lat0, lon0 } ),
+					ready: mesh => arrivals.ready( { traverse: fn => fn( mesh ) }, async () => true, { shadersOnly: true } ) } );
 				if ( farBlocks || asked === '1' && ! touch ) {
 
-					const cos = data.cos ?? Math.cos( lat0 * Math.PI / 180 );
 					skyline = createSkyline( { scene, half: data.size[ 0 ] / 2, side: outskirts.side, small: touch, shown: () => outskirts?.shown ?? [],
 						ready: them => arrivals.ready( them, async () => true, { shadersOnly: true } ),
 						ask: farBlocks ?? ( square => askBlocks( { ...square, lat0, lon0, cos } ) ), skip: famousAt( { lat0, lon0 } ),
@@ -2094,7 +2099,7 @@ function showChart( dt ) {
 function landUnder( east, north ) {
 
 	if ( ! farLand ) return null;
-	const own = city?.data?.size && Math.max( Math.abs( east ), Math.abs( north ) ) < city.data.size[ 0 ] / 2 ? null : heightOn( farLand, east, north );
+	const own = heightOn( city?.data?.size && farLand.floor && Math.max( Math.abs( east ), Math.abs( north ) ) < city.data.size[ 0 ] / 2 ? farLand.floor : farLand, east, north );
 	return own ?? wideLand?.heightAt( east, north ) ?? null;
 
 }
@@ -2106,13 +2111,18 @@ driver.landUnder = landUnder;
 const SEES = { near: camera.near, far: camera.far };
 function soar( at, driving, dt ) {
 
-	const flying = driving && !! driver.aircraft?.on && ! game.walking && !! farLand && !! outskirts && ! wonder && ! uncover.on && ! sights.on;
-	const { high } = soaring.update( { flying, height: driver.aircraft?.height ?? 0, speed: at.speed ?? 0, range: DRAW_RANGE, dt } );
-	const up = flying ? ( driver.aircraft.height / DRAW_RANGE - 0.7 ) / 0.35 : 0, clear = Math.min( 1, Math.max( 0, up ) );
+	const falling = !! driver.bailing && ! driver.grounded && ! driver.aircraft?.on;
+	const flying = driving && ( !! driver.aircraft?.on || falling ) && ! game.walking && !! farLand && !! outskirts && ! wonder && ! uncover.on && ! sights.on;
+	const height = ! flying ? 0 : falling ? Math.max( 0, driver.y - ( landUnder( at.east, at.north ) ?? 0 ) ) : driver.aircraft.height;
+	const { high, asking } = soaring.update( { flying, falling, height, speed: at.speed ?? 0, range: DRAW_RANGE, dt } );
+	const up = flying ? ( height / DRAW_RANGE - 0.7 ) / 0.35 : 0, clear = Math.min( 1, Math.max( 0, up ) );
 	cleared.value = clear * clear * ( 3 - 2 * clear );
 	const out = Math.max( Math.abs( at.east ), Math.abs( at.north ) ) > 25000;
 	wideLand?.update( { east: at.east, north: at.north, wanted: flying || out } );
 	if ( landFloor ) landFloor.visible = high;
+	// (Below that height too, going too fast for the streets to be built: past the ones that are.)
+	fromAbove?.update( { east: at.east, north: at.north, height, speed: at.speed ?? 0, wanted: flying && ( ! asking || height > DRAW_RANGE * 0.6 ), shown: flying && ( high || ! asking || falling ),
+		covered: high ? null : ( east, north, side ) => Math.max( Math.abs( east ), Math.abs( north ) ) < ( city.data.size[ 0 ] + side ) / 2 || outskirts.shown.some( tile => Math.max( Math.abs( tile.dx - east ), Math.abs( tile.dy - north ) ) < ( outskirts.side + side ) / 2 ) } );
 	landsEnd.value = wideLand && ( flying || out ) ? wideLand.reach : 1e9;
 	if ( wonder ) return;
 	// (Nothing's nearer than the ride itself: the depth reaches further for it.)
@@ -2169,13 +2179,19 @@ function holdAtEdge() {
 
 	}
 
-	if ( built ) { edge.aloft = !! driver.aircraft?.on; if ( driver.grounded ) edge.spot = { east: driver.east, north: driver.north, y: driver.y }; return; }
+	// In the air there's no holding: out of the plane it falls, slower over ground that's still to come, down to that.
+	const land = landUnder( driver.east, driver.north ) ?? 0, over = driver.y - land;
+	if ( driver.bailing && ! driver.grounded && ! built ) driver.vy = Math.max( driver.vy, - easedFall( over ) );
+	if ( built ) { edge.aloft = !! driver.aircraft?.on || edge.aloft && ! driver.grounded; if ( driver.grounded ) edge.spot = { east: driver.east, north: driver.north, y: driver.y }; return; }
 	if ( driver.aircraft?.on ) { edge.aloft = true; return; }
 	if ( edge.aloft ) {
 
+		if ( over > 1.5 && ! driver.grounded ) return;
+		if ( driver.air ) { driver.air = null; hud.setPending?.( null ); }
+		Object.assign( driver, { grounded: true, pitch: 0, roll: 0, airTime: 0 } );
 		edge.aloft = false;
 		edge.down = true;
-		edge.spot = { east: driver.east, north: driver.north, y: landUnder( driver.east, driver.north ) ?? driver.y };
+		edge.spot = { east: driver.east, north: driver.north, y: land };
 
 	}
 
@@ -2928,7 +2944,7 @@ window.cityDrive = { guard, submarine, flood, flooding, below, game, gamepad, co
 
 	return city;
 
-}, soaring, get wideLand() { return wideLand; }, get skyline() { return skyline; }, get farTowers() { return farTowers; }, get outskirts() {
+}, soaring, get wideLand() { return wideLand; }, get fromAbove() { return fromAbove; }, get skyline() { return skyline; }, get farTowers() { return farTowers; }, get outskirts() {
 
 	return outskirts;
 
