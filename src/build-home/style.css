@@ -103,6 +103,8 @@ button, input {
 }
 
 .google-button {
+	/* Google's button is a frame of its own: on a dark page it draws with a white box round it. */
+	color-scheme: light;
 	font-size: 12px;
 	color: var( --muted );
 	max-width: 260px;
@@ -123,9 +125,24 @@ button, input {
 
 @media ( max-width: 560px ) {
 
+	/* Under the button, not squeezed into what's left beside it. */
+	.account {
+		flex-wrap: wrap;
+		justify-content: flex-end;
+		row-gap: 4px;
+		min-width: 0;
+	}
+
 	.agree-note {
-		max-width: 130px;
+		flex-basis: 100%;
+		max-width: none;
+		margin: 0;
+		text-align: right;
 		font-size: 10px;
+	}
+
+	.brand {
+		white-space: nowrap;
 	}
 
 }
@@ -487,10 +504,17 @@ h2 {
 	gap: 12px;
 }
 
+/* The card takes what the links under it leave: at the row's full height they ran under the next row. */
+.project-list li {
+	display: flex;
+	flex-direction: column;
+}
+
 .project {
 	display: grid;
+	flex: 1;
+	align-content: start;
 	gap: 4px;
-	height: 100%;
 	padding: 16px;
 	border-radius: 10px;
 	background: var( --panel );

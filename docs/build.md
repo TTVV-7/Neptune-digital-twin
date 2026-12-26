@@ -5,6 +5,11 @@ anyone, on World Drive's site and accounts, with a free plan and a paid one, **B
 trial for now: the same app as the Neptune twin, built a second way, kept apart from both the game
 and the Neptune twin.
 
+**Straight to the map** (December 2026): a browser that has had the editor open skips the dashboard:
+`/build/` goes on to `/build/app/` (with `?item=` kept), which opens at the site it had last. The
+dashboard is at `/build/?projects` (the editor's Projects button). Any other parameter or a `#part`
+stays on it, and a first visit or a search engine, with nothing kept, sees the page as before (redirecting those too would drop the page from search). The game's pass sheet links straight to `/build/app/`.
+
 **In search** (November 2026): `/build/` itself is open to search engines, an offshoot of World
 Drive rather than a site of its own (a subdomain or printyours.ca were weighed and left for later).
 Its page has its own title, description, canonical address, `WebApplication` and breadcrumb

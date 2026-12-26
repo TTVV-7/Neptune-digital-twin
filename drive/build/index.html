@@ -2,6 +2,27 @@
 <html lang="en">
 	<head>
 		<meta charset="utf-8" />
+		<!-- A browser that has had the editor open goes straight back to the map, at the site it had
+		     last (product.js keeps it), and not to this page first. ?projects (the editor's Projects
+		     button), any other parameter but ?item=, or a #part stays here; so do a first visit and
+		     search engines, which have nothing kept. -->
+		<script>
+			( () => {
+
+				const asked = new URLSearchParams( location.search );
+				if ( location.hash || [ ...asked.keys() ].some( key => key !== 'item' ) ) return;
+				try {
+
+					if ( localStorage.getItem( 'world-drive-build.site' ) ) location.replace( `/build/app/${ location.search }` );
+
+				} catch {
+
+					// No storage: this page.
+
+				}
+
+			} )();
+		</script>
 		<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover" />
 		<title>World Drive Build – Lay Out a Construction Site on a 3D Map</title>
 		<meta name="description" content="Type an address and lay out a construction site on a 3D map of it: real-scale equipment, cranes, trailers, fencing and earthworks, in your browser. Free to start." />

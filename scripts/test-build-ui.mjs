@@ -570,7 +570,7 @@ test( 'moving the project\'s site by address', async () => {
 
 async function dashboard() {
 
-	await page.goto( `${ server.base }/build/` );
+	await page.goto( `${ server.base }/build/?projects` );
 	await page.waitForSelector( 'body[data-loaded]', { timeout: 30000 } );
 
 }
@@ -629,9 +629,33 @@ test( 'the dashboard signed out: find a site, the two plans, and sign in to keep
 
 } );
 
+test( '/build/ goes straight to the map once the editor has been open here; ?projects stays on the dashboard', async () => {
+
+	await page.context().clearCookies();
+	await dashboard();
+	await page.evaluate( () => localStorage.removeItem( 'world-drive-build.site' ) );
+	await page.goto( `${ server.base }/build/` );
+	await page.waitForSelector( 'body[data-loaded]', { timeout: 30000 } );
+	assert.equal( new URL( page.url() ).pathname, '/build/', 'a first visit sees the page' );
+
+	await open( '/build/app/?at=43.65,-79.38&place=Somewhere+Else' );
+	await page.goto( `${ server.base }/build/` );
+	await page.waitForFunction( () => window.twin?.SITE, null, { timeout: 60000 } );
+	assert.equal( new URL( page.url() ).pathname, '/build/app/' );
+	assert.equal( await page.evaluate( () => window.twin.SITE.name ), 'Somewhere Else', 'the place had last' );
+
+	await page.goto( `${ server.base }/build/?item=crane-all-terrain` );
+	await page.waitForURL( '**/build/app/?item=crane-all-terrain', { waitUntil: 'commit' } );
+	await dashboard();
+	assert.equal( new URL( page.url() ).pathname, '/build/' );
+
+} );
+
 test( 'from an item\'s page in the equipment library (?item=): the dashboard carries it into the editor, whose library opens on that item, placing nothing', async () => {
 
 	await page.context().clearCookies();
+	// A first visit: with a place kept, /build/?item= goes straight on to the editor.
+	await page.evaluate( () => localStorage.removeItem( 'world-drive-build.site' ) );
 	await page.goto( `${ server.base }/build/?item=crane-all-terrain` );
 	await page.waitForSelector( 'body[data-loaded]', { timeout: 30000 } );
 	assert.equal( await page.isVisible( '#linked-item' ), true );
@@ -641,6 +665,7 @@ test( 'from an item\'s page in the equipment library (?item=): the dashboard car
 	await page.click( '#find-go' );
 	await page.waitForSelector( '#results a strong:has-text("CN Tower")' );
 	assert.equal( new URL( await page.getAttribute( '#results a', 'href' ), server.base ).searchParams.get( 'item' ), 'crane-all-terrain' );
+	await page.evaluate( () => localStorage.removeItem( 'world-drive-build.site' ) );
 	await page.goto( `${ server.base }/build/?item=../../evil` );
 	await page.waitForSelector( 'body[data-loaded]', { timeout: 30000 } );
 	assert.equal( await page.isVisible( '#linked-item' ), false );
@@ -668,7 +693,7 @@ test( 'from an item\'s page in the equipment library (?item=): the dashboard car
 
 test( 'the dashboard signed in: the plan with its views, and projects that open in the editor', async () => {
 
-	await page.goto( `${ server.base }/build/` );
+	await page.goto( `${ server.base }/build/?projects` );
 	const signed = await signInAs( { sub: 'ui-dash', email: 'dash@example.com', name: 'Dana Dash' } );
 	assert.equal( signed.plan.tier, 'free' );
 	// A project saved at Toronto (as the editor saves one: the layout with its site's lat and lon).
@@ -709,11 +734,11 @@ test( 'the dashboard signed in: the plan with its views, and projects that open 
 	await Promise.all( [ page.waitForNavigation(), page.click( '.project' ) ] );
 	await page.waitForFunction( () => window.twin?.models?.entries.some( e => e.library === 'traffic-cone' ), null, { timeout: 30000 } );
 	assert.equal( await page.evaluate( () => window.twin.SITE.lat ), 43.6426 );
-	assert.equal( await page.evaluate( () => document.querySelector( '.site-picker .site-home' ).getAttribute( 'href' ) ), '/build/' );
+	assert.equal( await page.evaluate( () => document.querySelector( '.site-picker .site-home' ).getAttribute( 'href' ) ), '/build/?projects' );
 	// On our city model it takes none of the plan's map views; on Google's map, one.
 	const views = async () => {
 
-		await page.goto( `${ server.base }/build/` );
+		await page.goto( `${ server.base }/build/?projects` );
 		await page.waitForSelector( 'body[data-loaded]' );
 		return page.evaluate( () => document.querySelector( '.meter-value' ).textContent );
 
@@ -790,7 +815,7 @@ test( 'opening a project: not mixed with this browser\'s layout, the newer versi
 
 test( 'starting a project from the dashboard, moving it, and renaming and deleting it', async () => {
 
-	await page.goto( `${ server.base }/build/` );
+	await page.goto( `${ server.base }/build/?projects` );
 	await signInAs( { sub: 'ui-start', email: 'start@example.com', name: 'Sam Start' } );
 	await dashboard();
 	assert.match( await page.textContent( '#projects-empty' ), /Start a project here/ );
@@ -1115,7 +1140,7 @@ test( 'below ground on a map site: Google\'s tiles (a stand-in tileset) see-thro
 
 test( 'a blank project from the dashboard: no 3D map view, placing and flattening on it, its slope, and the free plan\'s one project', async () => {
 
-	await page.goto( `${ server.base }/build/` );
+	await page.goto( `${ server.base }/build/?projects` );
 	await signInAs( { sub: 'ui-blank', email: 'blank@example.com', name: 'Bo Blank' } );
 	await dashboard();
 	assert.equal( await page.isVisible( '#blank-open' ), false );
@@ -1236,7 +1261,7 @@ test( 'a blank project from the dashboard: no 3D map view, placing and flattenin
 
 test( 'going Build Pro from the dashboard: Stripe\'s checkout, back until it shows, Manage billing, and the notices', async () => {
 
-	await page.goto( `${ server.base }/build/` );
+	await page.goto( `${ server.base }/build/?projects` );
 	await page.context().clearCookies();
 	await signInAs( { sub: 'ui-buyer', email: 'buyer@example.com', name: 'Bea Buyer' } );
 	await dashboard();
