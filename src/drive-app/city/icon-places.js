@@ -743,7 +743,7 @@ export const ICON_PLACES = [
 	{ id: 'vanterm-yard', placed: true, lat: 49.288, lon: - 123.0715, far: 1200, reach: 20, heading: 90, size: [ 500, 300 ], clear: [ 0, 0, 0, 0 ] },
 	{ id: 'vanterm-quay', placed: true, lat: 49.288001, lon: - 123.0715, far: 1400, reach: 20, heading: 90, size: [ 700, 250 ], clear: [ 0, 0, 0, 0 ], stand: [ -150, 200 ] },
 	// Steveston (scripts/blender/steveston.py): the Gulf of Georgia Cannery on its wharf, and the fishing fleet tied along the floats.
-	{ id: 'steveston-cannery', lat: 49.124617, lon: - 123.186789, reach: 40, far: 400, heading: 90, size: [ 75, 90 ], clear: [ - 40, - 57, 36, 33 ] },
+	{ id: 'steveston-cannery', lat: 49.124617, lon: - 123.186789, reach: 40, far: 400, heading: 90, size: [ 75, 100 ], clear: [ - 40, - 68, 39, 33 ], flat: [ - 41, - 69, 42, 32 ] },
 	{ id: 'steveston-boats', lat: 49.1234, lon: - 123.1855, afloat: 0, far: 600, reach: 9, heading: 90, size: [ 220, 160 ], clear: [ 0, 0, 0, 0 ] },
 	// Kingman, on Route 66: the locomotive in its park, the old powerhouse, and the shield a car drives through.
 	{ id: 'kingman-steam', lat: 35.189645, lon: - 114.05798, flat: true, reach: 24, heading: 15, size: [ 46, 8 ], clear: [ - 26, - 6, 24, 6 ], stand: [ - 41, - 26, 0, 0 ], open: 12 },

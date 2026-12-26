@@ -196,11 +196,12 @@ function canvasTexture( size, draw ) {
 }
 
 // A footbridge's: its planks across the lower half, 2 m of them along; the railing in the upper, posts and rails with daylight between.
-const footMaterial = timber => {
+// ( old: a pier's, gone grey in the salt, with two rails rather than three. )
+const footMaterial = ( timber, old = false ) => {
 
 	const map = typeof document === 'undefined' ? null : canvasTexture( 256, ( ctx, n ) => {
 
-		const half = n / 2, wood = [ '#8a745a', '#7d684f', '#967f63', '#84705a' ], post = timber ? '#6f5a43' : '#59605f', rail = timber ? '#8a7154' : '#6d7574';
+		const half = n / 2, wood = old ? [ '#8d867d', '#7f7971', '#989187', '#86807a' ] : [ '#8a745a', '#7d684f', '#967f63', '#84705a' ], post = old ? '#77736c' : timber ? '#6f5a43' : '#59605f', rail = old ? '#86827a' : timber ? '#8a7154' : '#6d7574';
 		ctx.clearRect( 0, 0, n, n );
 		// ( The canvas's bottom half is v 0 to 0.5. )
 		for ( let i = 0; i < 12; i ++ ) {
@@ -213,7 +214,7 @@ const footMaterial = timber => {
 		}
 
 		ctx.fillStyle = rail;
-		for ( const [ y, high ] of timber ? [ [ 0, 0.11 ], [ 0.34, 0.09 ], [ 0.62, 0.09 ] ] : [ [ 0, 0.07 ], [ 0.88, 0.05 ] ] ) ctx.fillRect( 0, y * half, n, high * half );
+		for ( const [ y, high ] of old ? [ [ 0, 0.12 ], [ 0.42, 0.13 ], [ 0.88, 0.12 ] ] : timber ? [ [ 0, 0.11 ], [ 0.34, 0.09 ], [ 0.62, 0.09 ] ] : [ [ 0, 0.07 ], [ 0.88, 0.05 ] ] ) ctx.fillRect( 0, y * half, n, high * half );
 		if ( ! timber ) for ( let i = 0; i < 16; i ++ ) ctx.fillRect( i * n / 16, 0, n / 90, half * 0.93 );
 		ctx.fillStyle = post;
 		ctx.fillRect( 0, 0, n * ( timber ? 0.055 : 0.035 ), half );
@@ -440,6 +441,7 @@ const MATERIALS = {
 MATERIALS.plaza = plazaMaterial;
 // (A footbridge's planks and its railing, of timber out of town and of steel in it.)
 MATERIALS[ 'foot-timber' ] = () => footMaterial( true );
+MATERIALS[ 'foot-pier' ] = () => footMaterial( true, true );
 MATERIALS[ 'foot-steel' ] = () => footMaterial( false );
 MATERIALS.lot = lotMaterial;
 // (An airport's, each drawn over the one before: airfield-shapes.js.)
@@ -808,7 +810,7 @@ function buildRoads( city, colliders, group, at, close = null ) {
 	const walks = new Builder();
 	const decks = new Builder();
 	// (A footbridge's planks and railings, where the region has places of its own: timber out of town, steel in it.)
-	const foot = { timber: new Builder( { uv: true } ), steel: new Builder( { uv: true } ) };
+	const foot = { timber: new Builder( { uv: true } ), steel: new Builder( { uv: true } ), pier: new Builder( { uv: true } ) };
 	// (The squares of 12 m with a raised road in them: a sidewalk on a road's own bridge isn't of timber, whatever is under it.)
 	const aloft = new Set(), squareAt = ( x, y ) => Math.floor( x / 12 ) * 65536 + Math.floor( y / 12 );
 	if ( close?.built.town ) for ( const [ flat, , kind, up ] of city.roads ) if ( up && kind !== 'path' ) for ( let i = 2; i < flat.length; i += 2 ) {
@@ -1205,6 +1207,7 @@ function buildRoads( city, colliders, group, at, close = null ) {
 		// (Each street's wear starts somewhere of its own along the pattern.)
 		let along = ( roadNumber * 37.7 ) % 600;
 		const footed = kind === 'path' && !! heights && !! close?.built.town, timber = footed && ! besideDeck( p );
+		const planks = city.piers?.includes( roadNumber - 1 ) ? 'pier' : 'timber';
 		for ( let i = 0; i < p.length - 1; i ++ ) {
 
 			const a = p[ i ], b = p[ i + 1 ];
@@ -1250,7 +1253,7 @@ function buildRoads( city, colliders, group, at, close = null ) {
 			} else if ( timber && Math.max( clear[ i ], clear[ i + 1 ] ) > 0.35 && townAt( ( a.x + b.x ) / 2, ( a.y + b.y ) / 2 ) < 0.4 ) {
 
 				const u0 = along / 2, u1 = ( along + length ) / 2;
-				foot.timber.quad( ...corners, [ [ u0, 0.01 ], [ u0, 0.49 ], [ u1, 0.49 ], [ u1, 0.01 ] ] );
+				foot[ planks ].quad( ...corners, [ [ u0, 0.01 ], [ u0, 0.49 ], [ u1, 0.49 ], [ u1, 0.01 ] ] );
 
 			} else target.quad( ...corners, kind === 'path' ? PAVED_WALK : target.uv ? [ [ 0, along / tile ], [ width / tile, along / tile ], [ width / tile, ( along + length ) / tile ], [ 0, ( along + length ) / tile ] ] : null );
 			if ( walk ) {
@@ -1302,7 +1305,7 @@ function buildRoads( city, colliders, group, at, close = null ) {
 
 				} else {
 
-					const under = wood ? foot.timber : decks, uv = wood ? [ [ 0.1, 0.1 ], [ 0.13, 0.1 ], [ 0.13, 0.2 ], [ 0.1, 0.2 ] ] : null;
+					const under = wood ? foot[ planks ] : decks, uv = wood ? [ [ 0.1, 0.1 ], [ 0.13, 0.1 ], [ 0.13, 0.2 ], [ 0.1, 0.2 ] ] : null;
 					under.quad( c0, c3, down( c3 ), down( c0 ), uv );
 					under.quad( c1, c2, down( c2 ), down( c1 ), uv );
 					under.quad( down( c0 ), down( c1 ), down( c2 ), down( c3 ), uv );
@@ -1325,7 +1328,7 @@ function buildRoads( city, colliders, group, at, close = null ) {
 						if ( k > start && kind === 'path' ) {
 
 							const p0 = mix( start / pieces ), p1 = mix( k / pieces ), u0 = ( along + length * start / pieces ) / 2, u1 = ( along + length * k / pieces ) / 2;
-							if ( footed ) foot[ wood ? 'timber' : 'steel' ].quad( p0, p1, up( p1, 1.05 ), up( p0, 1.05 ), [ [ u0, 0.505 ], [ u1, 0.505 ], [ u1, 0.995 ], [ u0, 0.995 ] ] );
+							if ( footed ) foot[ wood ? planks : 'steel' ].quad( p0, p1, up( p1, 1.05 ), up( p0, 1.05 ), [ [ u0, 0.505 ], [ u1, 0.505 ], [ u1, 0.995 ], [ u0, 0.995 ] ] );
 							else decks.quad( p0, p1, up( p1, 0.9 ), up( p0, 0.9 ) );
 
 						}
@@ -1641,7 +1644,7 @@ function buildRoads( city, colliders, group, at, close = null ) {
 		add( colliders, roads.mesh( materialOf( 'road' ) ), 'roads' );
 		for ( const kind of [ 1, 2, 3, 4 ] ) if ( laid[ kind ].flush(), laid[ kind ].position.length ) add( colliders, laid[ kind ].mesh( materialOf( `laid-${ kind }` ) ), 'roads' );
 		add( colliders, paths.mesh( materialOf( 'path' ) ), 'paths' );
-		for ( const k of [ 'timber', 'steel' ] ) if ( foot[ k ].position.length ) add( colliders, foot[ k ].mesh( materialOf( `foot-${ k }` ) ), 'bridges' );
+		for ( const k of [ 'timber', 'steel', 'pier' ] ) if ( foot[ k ].position.length ) add( colliders, foot[ k ].mesh( materialOf( `foot-${ k }` ) ), 'bridges' );
 		add( colliders, decks.mesh( materialOf( region?.bank ? 'deck-stone' : 'deck' ) ), 'bridges' );	// (Stone in a city of quays.)
 		add( group, lines.yellow.mesh( materialOf( 'paint-yellow' ) ), 'lines' );
 		add( group, lines.white.mesh( materialOf( 'paint-white' ) ), 'lines' );

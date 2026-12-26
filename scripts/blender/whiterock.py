@@ -18,46 +18,91 @@ DECK = 6.12                                                                     
 
 def paints():
     return {
-        "iron": mat("wr_iron", 0x17191D, 0.45, 0.5), "timber": mat("wr_timber", 0x4A3A2A, 0.9), "lamp": mat("wr_lamp", 0xF6EFD2, 0.4), "sign": mat("wr_sign", 0x1C2433, 0.6),
+        "iron": mat("wr_iron", 0x17191D, 0.45, 0.5), "timber": mat("wr_timber", 0x5A5148, 0.9), "lamp": mat("wr_lamp", 0xF6EFD2, 0.4), "sign": mat("wr_sign", 0x1C2433, 0.6),
         "white": mat("wr_white", 0xECEBE2, 0.85), "rock": mat("wr_rock", 0xF1F0EA, 0.95), "shade": mat("wr_shade", 0xD9D8D0, 0.95), "green": mat("wr_green", 0x2F6B57, 0.7),
+        "blue": mat("wr_blue", 0x2C8FD6, 0.5), "board": mat("wr_board", 0x88847D, 0.85),
         "roof": mat("wr_roof", 0x55585C, 0.9), "glass": mat("wr_glass", 0x2A3A44, 0.25, 0.4), "bronze": mat("wr_bronze", 0x5C5A4A, 0.5, 0.6), "brick": mat("wr_brick", 0x9C8A7C, 0.95),
     }
 
 
 def arch(k, p, x, sign=False):
-    for z in (-1.9, 1.9):
+    for z in (-2.45, 2.45):
         k.pipe(p["iron"], [(x, DECK - 0.7, z), (x, DECK + 3.7, z)], 0.11, 6)
         k.pipe(p["iron"], [(x, DECK + 3.7, z), (x, DECK + 4.0, z)], 0.04, 5)
         k.ball(p["lamp"], 0.24, (x, DECK + 4.1, z), (1, 1.15, 1), 8, 6)
         k.pipe(p["iron"], [(x, DECK + 4.36, z), (x, DECK + 4.55, z)], 0.12, 6, 0.01)
-    top = [(x, DECK + 3.3 + 0.75 * math.sin(math.pi * i / 12), -1.9 + 3.8 * i / 12) for i in range(13)]
+    top = [(x, DECK + 3.3 + 0.75 * math.sin(math.pi * i / 12), -2.45 + 4.9 * i / 12) for i in range(13)]
     k.pipe(p["iron"], top, 0.07, 5)
     for side in (-1, 1):                                                                     # the scrolls at its crown
         k.pipe(p["iron"], [(x, DECK + 4.05 + 0.22 * math.sin(TAU * i / 10), side * 0.28 + 0.22 * math.cos(TAU * i / 10)) for i in range(11)], 0.03, 4)
     if not sign:
         k.box(p["timber"], (0.3, 0.2, 4.1), (x, DECK - 0.8, 0))
     if sign:
-        k.box(p["sign"], (0.1, 0.55, 3.55), (x, DECK + 2.75, 0))
+        k.box(p["sign"], (0.1, 0.55, 4.5), (x, DECK + 2.75, 0))
         k.box(p["sign"], (0.1, 0.34, 2.6), (x, DECK + 2.32, 0))
         for side in (-1, 1):
-            letters(k, p["lamp"], facing(x + side * 0.11, 0, side, 0), "WHITE ROCK B.C.", 0, DECK + 2.87, 0.3, 0.02, wide=3.3)
+            letters(k, p["lamp"], facing(x + side * 0.11, 0, side, 0), "WHITE ROCK B.C.", 0, DECK + 2.87, 0.34, 0.02, wide=4.2)
             letters(k, p["lamp"], facing(x + side * 0.11, 0, side, 0), "CANADA", 0, DECK + 2.39, 0.22, 0.02)
 
 
+def lamp(k, p, x, z, face):
+    """One of the pier's lamp posts: square, bright blue, a black lantern on it."""
+    k.box(p["blue"], (0.34, 0.5, 0.34), (x, DECK, z))
+    k.box(p["blue"], (0.17, 4.3, 0.17), (x, DECK, z))
+    k.box(p["blue"], (0.24, 0.55, 0.07), (x, DECK + 2.7, z + face * 0.11))
+    top = DECK + 4.3
+    k.turned(p["iron"], [(0.07, 0), (0.14, 0.05), (0.14, 0.09), (0.09, 0.12)], 6, (x, top, z))
+    k.turned(p["lamp"], [(0.12, 0.12), (0.18, 0.42)], 6, (x, top, z))
+    for i in range(6):
+        a = TAU * i / 6
+        k.pipe(p["iron"], [(x + 0.125 * math.cos(a), top + 0.12, z + 0.125 * math.sin(a)), (x + 0.185 * math.cos(a), top + 0.42, z + 0.185 * math.sin(a))], 0.014, 4)
+    k.turned(p["iron"], [(0.0, 0.42), (0.27, 0.42), (0.26, 0.46), (0.12, 0.58), (0.05, 0.62), (0.03, 0.70), (0.0, 0.72)], 6, (x, top, z))
+
+
+def bench(k, p, x, z, face):
+    """A bench of grey boards on blue iron, its back to the railing. ( face: +1, looking to +z. )"""
+    for i in range(4):
+        k.box(p["board"], (1.8, 0.045, 0.10), (x, DECK + 0.43, z + face * (0.12 + i * 0.12)))
+    for i in range(3):
+        k.box(p["board"], (1.8, 0.10, 0.045), (x, DECK + 0.55 + i * 0.13, z + face * (0.03 - i * 0.03)))
+    for s in (-0.65, 0.65):
+        for d in (0.12, 0.46):
+            k.box(p["blue"], (0.06, 0.43, 0.06), (x + s, DECK, z + face * d))
+        k.pipe(p["blue"], [(x + s, DECK + 0.42, z + face * 0.06), (x + s, DECK + 0.92, z - face * 0.05)], 0.025, 5)
+        k.pipe(p["blue"], [(x + s, DECK + 0.64, z), (x + s, DECK + 0.68, z + face * 0.44), (x + s, DECK + 0.43, z + face * 0.48)], 0.022, 5)
+
+
 def pier():
+    """What stands on the pier and what it stands on; the deck and its railings are the game's (build.js's foot-pier), 4.8 m wide along the map's own line."""
     k, p = Kit(), paints()
-    for i in range(1, 9):
-        arch(k, p, -195.0 + i * 46.0)
+    mid = lambda x: 0.1 + 1.1 * (x + 237) / 463  # noqa: E731
+    for i in range(16):                                                                      # lamps, a side about
+        x = -214.0 + i * 27.5
+        s = -1 if i % 2 else 1
+        lamp(k, p, x, mid(x) + s * 2.18, -s)
+        bench(k, p, x + 9.0, mid(x) + s * 2.2, -s)
     x = -186.0
-    while x <= 196.0:                                                                        # the bents under the deck
-        for z in (-1.35, 1.35):
-            k.pipe(p["timber"], [(x, -1.5, z * 1.25), (x, DECK - 0.8, z)], 0.17, 6)
-        k.box(p["timber"], (0.35, 0.3, 3.5), (x, DECK - 0.85, 0))
-        k.pipe(p["timber"], [(x, 0.6, -1.6), (x, DECK - 1.1, 1.38)], 0.07, 4)
-        k.pipe(p["timber"], [(x, 0.6, 1.6), (x, DECK - 1.1, -1.38)], 0.07, 4)
-        for z in (-1.5, 1.5):
-            k.pipe(p["timber"], [(x, 2.6, z), (x + 8.0, 2.6, z)], 0.07, 4)
+    while x <= 222.0:                                                                        # the bents under the deck
+        c = mid(x)
+        for z in (-2.1, 0.0, 2.1):
+            k.pipe(p["timber"], [(x, -1.5, c + z * 1.18), (x, DECK - 0.8, c + z)], 0.18, 7)
+        k.box(p["timber"], (0.35, 0.3, 5.2), (x, DECK - 0.88, c))
+        k.pipe(p["timber"], [(x + 0.2, 0.6, c - 2.4), (x + 0.2, DECK - 1.1, c + 2.1)], 0.07, 4)
+        k.pipe(p["timber"], [(x - 0.2, 0.6, c + 2.4), (x - 0.2, DECK - 1.1, c - 2.1)], 0.07, 4)
+        if x < 216:
+            for z in (-1.7, 0.0, 1.7):
+                k.box(p["timber"], (8.0, 0.24, 0.16), (x + 4.0, DECK - 0.72, c + z))
         x += 8.0
+    for z in (-9.0, -16.0, -23.0):                                                           # the arm out to the float
+        for d in (-2.1, 2.1):
+            k.pipe(p["timber"], [(204.5 + d * 1.15, -1.5, z), (204.5 + d, DECK - 0.6, z)], 0.18, 7)
+        k.box(p["timber"], (5.2, 0.3, 0.35), (204.5, DECK - 0.88, z))
+    for y in (0.08, 0.5, 0.95):                                                              # the rails across the two ends
+        k.box(p["board"], (0.07, 0.13, 4.8), (225.9, DECK + y, mid(226)))
+        k.box(p["board"], (4.8, 0.13, 0.07), (204.5, DECK + y, -23.5))
+    for d in (-2.38, -0.8, 0.8, 2.38):
+        k.box(p["board"], (0.11, 1.08, 0.11), (225.9, DECK, mid(226) + d))
+        k.box(p["board"], (0.11, 1.08, 0.11), (204.5 + d, DECK, -23.5))
     return k.node("whiterock-pier", 2.0, ground=False)
 
 
