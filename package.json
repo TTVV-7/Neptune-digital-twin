@@ -314,6 +314,7 @@
     "test:tides-ui": "node --test scripts/test-tides-ui.mjs",
     "test:drive-feeds": "node --test scripts/test-drive-feeds.mjs",
     "test:drive-surprise": "node --test scripts/test-drive-surprise.mjs",
+    "test:drive-quick": "node --test scripts/test-drive-quick.mjs",
     "test:drive-feeds-ui": "node --test scripts/test-drive-feeds-ui.mjs",
     "test:drive-sky": "node --test scripts/test-drive-sky.mjs",
     "test:drive-meteors": "node --test scripts/test-drive-meteors.mjs",
