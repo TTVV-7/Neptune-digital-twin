@@ -1,4 +1,4 @@
-import { archiveOf, layersOf, release, steadily } from './place.js';
+import { archiveOf, layersOf, release, steadily } from './archive.js';
 import { NAMES_ZOOM, STEP, STREETS_ZOOM, TILES, areaOf, createWhole, latOf, lonOf, outlinesFor, readNames, readStreets, tileX, tileY } from './area-rules.js';
 import { gridAt } from './uncover-rules.js';
 

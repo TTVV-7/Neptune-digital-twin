@@ -3328,6 +3328,18 @@ City Drive's jump ramps and police chases, on the real 3D Earth too, for everyon
 
 `npm run test:earth-stunts` (rules, seconds), `npm run test:earth-stunts-ui` (in a browser; PHONE=1). `node scripts/shots-earth-stunts.mjs <folder>` takes the pictures, REAL=1 with Google's tiles.
 
+## Gold streets on the 3D Earth
+
+City Drive's gold streets, on the real 3D Earth too, for everyone (src/drive-app/earth-gold.js, its rules in earth-gold-rules.js, part of `earth-tour.js`'s chunk): every street driven turns gold for good, and the chip at the top says how much of the neighbourhood that is.
+
+- **One memory with City Drive**: the same grid cells in the same localStorage (`world-drive.lit.`, `world-drive.driven.`) and the same switch (pause menu, `world-drive.gold-streets`), so a street driven in one is gold in both, and counts once on the streets' boards (`city/driven.js`).
+- The streets are OpenFreeMap's, the squares the traffic and goals already have (earth-roads.js). Not marked: anything jumped or flown over, a challenge's run, a rocket.
+- The gold is a strip of our own laid on the ground round the car, its heights looked up on Google's ground a few looks a frame. Nothing's traced from Google's tiles, and no map is drawn.
+- Areas' names and lengths are Overture's, read as City Drive reads them (`city/areas.js`). A quarter, a half, three quarters and all of an area say so and pay points. The tile readers were split out of the big `city/place.js` into `city/archive.js`, so this mode needn't fetch City Drive's builder.
+- Counted as the `earth` stat `gold` (an area's quarter reached).
+
+`npm run test:earth-gold` (rules, seconds), `npm run test:earth-gold-ui` (in a browser; PHONE=1). `REAL=1 node scripts/shots-earth-gold.mjs <folder>` takes the pictures with Google's tiles.
+
 ## Real ships
 
 Driving on the Earth round the Gulf of Finland, the Åland Sea or the Gulf of Bothnia, the ships really out on the water there now are on the sea, for everyone: from AIS, as Finland's Digitraffic hears it (Fintraffic's open data, CC BY 4.0, credited on the About page "Source: Fintraffic / digitraffic.fi"). The Worker's `GET /api/ships` (worker/drive/ships.js) asks Digitraffic for every ship its receivers heard in the last 20 minutes and who each is (name, AIS type, length and beam, destination), at most once a minute (and `SHIPS_DAILY_CAP` times a UTC day, 1,500 if unset) for everyone, kept in D1's `feed_cells` (feed `ships`, cell `all`); anything that goes wrong is a 204. The page (src/drive-app/ships.js, its rules in ships-rules.js) only asks while the car is inside the box Digitraffic covers (57-67° N, 15-32° E), once a minute.

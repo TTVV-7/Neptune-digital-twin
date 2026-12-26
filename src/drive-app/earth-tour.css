@@ -28,6 +28,12 @@ body {
 	pointer-events: none;
 }
 
+/* How much of where you are is driven (earth-gold.js), and for a moment how much new street. */
+.gold-chip b { color: #ffc531; font-variant-numeric: tabular-nums; }
+.gold-chip i { font-style: normal; }
+#drive-ui .feed-chips > .gold-chip.fresh { background: #ffc531; color: #1d1500; text-shadow: none; }
+.gold-chip.fresh b { color: inherit; }
+
 /* The police after you (city/chase.js): how wanted, and what to do about it. As City Drive's. */
 #wanted {
 	padding: 5px 16px 7px;
@@ -184,6 +190,12 @@ body.touch .sights-open {
 	border-radius: 12px;
 }
 
+/* Others near: the horn's there then (friends.js), so it's a row down, under Rocket. */
+body.touch:not( [data-live='off'] ):has( #drive-ui .horn:not( [hidden] ) ) .sights-open {
+	left: var( --side-left );
+	top: calc( 166px + env( safe-area-inset-top, 0px ) );
+}
+
 body.touch .sights-open :is( span, kbd ) {
 	display: none;
 }
@@ -218,6 +230,15 @@ body.touch #goal .skip::after {
 	body.touch { --row-top: calc( 214px + env( safe-area-inset-top, 0px ) ); }
 	body.touch #earth-top { max-width: calc( 100vw - 24px ); }
 	body.touring.touch #drive-ui :is( .weather-chip, .feed-chips ) { margin-top: 90px; }
+	body.touch:not( .touring ) #drive-ui .feed-chips:has( > .gold-chip:not( [hidden] ) ) { margin-top: 36px; }
+	body.touch:not( .touring, [data-live='off'] ):has( .sights-open:not( [hidden] ) ) #drive-ui:has( .horn:not( [hidden] ) ) :is( .weather-chip, .feed-chips ) { margin-top: 50px; }
 	/* What the drive says (tricks, points, XP) goes under the stamp's card while it's up. */
 	body.touch:has( #sight-card:not( [hidden] ) ) :is( #hud .dhud-flash, #hud .dhud-tricks, #drive-ui .xp-pops ) { margin-top: 160px; }
+}
+
+/* With the gold streets' the row can be wide: between the buttons down the sides, on two lines if it has to be. */
+@media ( min-width: 761px ), ( orientation: landscape ) {
+
+	#drive-ui .feed-chips { width: max-content; max-width: calc( 100vw - 320px ); flex-wrap: wrap; justify-content: center; }
+
 }

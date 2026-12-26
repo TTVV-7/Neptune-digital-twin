@@ -3,6 +3,8 @@ import { Matrix4, Vector3 } from 'three';
 import { createDeeds } from './city/deeds.js';
 import { createGoals, progressText } from './city/goals.js';
 import { createSights, makeBeam } from './city/sights.js';
+import { createDriven } from './city/driven.js';
+import { createEarthGold } from './earth-gold.js';
 import { createEarthStunts } from './earth-stunts.js';
 import { between, layWay, middleOf, nearestStreet, prepareWay, someStreet, squareOf } from './earth-roads.js';
 
@@ -16,6 +18,8 @@ import { between, layWay, middleOf, nearestStreet, prepareWay, someStreet, squar
 // Stunt ramps to jump (earth-stunts.js), and the police after you once you've smashed enough of the
 // traffic (city/chase.js, City Drive's own, fetched once they're switched on in the pause menu; off till
 // then, as there).
+//
+// And the streets driven turn gold, with how much of where you are is driven (earth-gold.js).
 //
 // The stamps and how far each goal's got are the same as City Drive's, kept in this browser, and both
 // count on the same boards. None of it during a challenge's run.
@@ -89,10 +93,11 @@ const HTML = `
  * @param player () => the leaderboard's player, or null; visit () => this visit's token; place () => as the boards have it
  * @param traffic () => whether there's traffic to smash (traffic.js's switch)
  * @param toggle the pause menu's switch for the goals; police: its switch for the police
+ * @param gold { chip, toggle }: the page's place for how much of the area's driven, and its switch
  * @param cars () => the traffic's cars near by, [ { e, n, on } ], for the police to steer round
  * @param say ( text, ms, { label, onClick } ) => void, a word at the foot of the screen; small () => a phone
  */
-export function createEarthTour( { scene, camera, driver, hud, ground, water = null, roads, stats, earth, ellipsoid, frame, mode, walker, name, quiet, busy = () => false, pause, resume, goTo, mayGo, player, visit, place, traffic = () => true, toggle, police = null, cars = () => [], say = () => {}, small = () => false } ) {
+export function createEarthTour( { scene, camera, driver, hud, ground, water = null, roads, stats, earth, ellipsoid, frame, mode, walker, name, quiet, busy = () => false, pause, resume, goTo, mayGo, player, visit, place, traffic = () => true, toggle, police = null, gold: golden = {}, cars = () => [], say = () => {}, small = () => false } ) {
 
 	const root = Object.assign( document.createElement( 'div' ), { id: 'earth-tour', innerHTML: HTML } );
 	document.body.append( root );
@@ -499,11 +504,30 @@ export function createEarthTour( { scene, camera, driver, hud, ground, water = n
 
 	}
 
+	// --- the gold streets ----------------------------------------------------------------------------
+
+	// (On the streets' boards too, once there's a player and a visit to send them with.)
+	const driven = createDriven( { player, visit } );
+	const gold = createEarthGold( { scene, driver, hud, stats, ground, squares: ready, whereIs, boards: driven, ...golden } );
+	let sender = '';
+	function goldFrame( dt ) {
+
+		if ( asked === 2 ) {
+
+			const who = `${ player()?.id ?? '' }|${ visit() ? 1 : 0 }`;
+			if ( who !== sender ) { sender = who; driven.changed(); }
+
+		}
+
+		gold.update( dt, of ? from : null, driver.active && mode() === 'driving' && ! quiet() );
+
+	}
+
 	// --- each frame ----------------------------------------------------------------------------------
 
 	let asked = 0;
 	return {
-		sights, goals, deeds, stunts,
+		sights, goals, deeds, stunts, gold,
 		get chase() { return chase; },
 		// What there is here to be driven on besides the ground (main.js's grounds): the ramps.
 		get colliders() { return stunts.colliders.parent ? stunts.colliders : null; },
@@ -533,6 +557,7 @@ export function createEarthTour( { scene, camera, driver, hud, ground, water = n
 			stuntFrame( dt );
 			policeFrame( dt );
 			goalFrame( dt );
+			goldFrame( dt );
 			const free = !! of && ! quiet() && !! at();
 			if ( opener.hidden === free ) opener.hidden = ! free;
 			const talking = ! line.hidden || ! root.querySelector( '#sight-way' ).hidden || ! root.querySelector( '#wanted' ).hidden;
