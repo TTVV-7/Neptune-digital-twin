@@ -801,7 +801,9 @@ export async function start( { key, left = null, visit: token = null, earthVisit
 	// (On the Earth before its tiles, with no test pad either, nothing: nothing's driven there then.)
 	// (On the worlds made in the page, the landers and rovers people left there are hit too: hardware's
 	// boxes, world-hardware.js.)
-	const grounds = () => offEarth() ? [ body().terrain, ...hardware ? [ hardware.colliders ] : [], ...boulders ? [ boulders.colliders ] : [], ...homeGarage ? [ homeGarage.colliders ] : [], ...moonBase ? [ moonBase.colliders ] : [], ...marsColony && world === COLONY.world ? [ marsColony.colliders ] : [], ...arenas ? [ arenas.colliders ] : [], ...ballRoll ? [ ballRoll.colliders ] : [] ] : [ tiles ? tiles.group : pad, ...sea.shown && ! bare ? [ sea.mesh ] : [] ].filter( Boolean );
+	// (On the Earth, its stunt ramps too: earth-tour.js, once it's come.)
+	let earthTour = null;
+	const grounds = () => offEarth() ? [ body().terrain, ...hardware ? [ hardware.colliders ] : [], ...boulders ? [ boulders.colliders ] : [], ...homeGarage ? [ homeGarage.colliders ] : [], ...moonBase ? [ moonBase.colliders ] : [], ...marsColony && world === COLONY.world ? [ marsColony.colliders ] : [], ...arenas ? [ arenas.colliders ] : [], ...ballRoll ? [ ballRoll.colliders ] : [] ] : [ tiles ? tiles.group : pad, ...sea.shown && ! bare ? [ sea.mesh ] : [], earthTour?.colliders ].filter( Boolean );
 	const globe = new GlobeView( { camera, canvas, earth, surface: earth, ellipsoid, pin: $( 'pin' ) } );
 	scene.add( globe.air );
 	// The globe as each world has it (GlobeView.setBody): the Earth's, and each other world's, its
@@ -2538,13 +2540,12 @@ export async function start( { key, left = null, visit: token = null, earthVisit
 			// A jolt through the camera (not with reduced motion).
 			if ( driver.motion !== false ) driver.shake = Math.max( driver.shake ?? 0, hard || kind === 'bus' ? 0.3 : 0.15 );
 			stats.add( 'earth', kind === 'bus' ? 'smash_bus' : 'smash' );
-			earthTour?.smashed();
+			earthTour?.smashed( kind );
 
 		},
 	} );
 	// The sights round the car and the goals to go for on the Earth, for everyone (earth-tour.js), as
 	// in City Drive: its own chunk, fetched the first time the Earth's driven. Not in a challenge's run.
-	let earthTour = null;
 	let earthTourLoading = false;
 	const inRun = () => !! challenges?.run && [ 'countdown', 'racing' ].includes( challenges.run.phase );
 	function loadEarthTour() {
@@ -2554,7 +2555,7 @@ export async function start( { key, left = null, visit: token = null, earthVisit
 		import( './earth-tour.js' ).then( module => {
 
 			earthTour = module.createEarthTour( {
-				scene, camera, driver, hud, ground, roads: earthRoads, stats, earth, ellipsoid,
+				scene, camera, driver, hud, ground, water, roads: earthRoads, stats, earth, ellipsoid,
 				frame: () => offEarth() ? null : origin,
 				mode: () => state.mode,
 				walker: () => onFoot.active ? onFoot.position : null,
@@ -2582,6 +2583,10 @@ export async function start( { key, left = null, visit: token = null, earthVisit
 				place: () => placeLabel( state.place ),
 				traffic: () => $( 'pause' ).querySelector( '.traffic-toggle' ).checked,
 				toggle: $( 'pause' ).querySelector( '.goals-toggle' ),
+				police: $( 'pause' ).querySelector( '.police-toggle' ),
+				cars: () => traffic.near,
+				say: ( ...word ) => screens.toast( ...word ),
+				small: () => phoneScreen,
 			} );
 
 		} ).catch( err => {

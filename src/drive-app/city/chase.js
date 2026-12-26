@@ -464,6 +464,8 @@ export function startChase( { parent, camera, driver, hud, stars, ground, traffi
 
 	return {
 		state, cars, trail, reset,
+		// The siren let die down, each frame the drive's paused with them still after you.
+		hush: () => wail( 0 ),
 		get ready() { return !! model; },
 		get on() { return enabled; },
 		set on( yes ) {

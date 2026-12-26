@@ -13,6 +13,9 @@ export function createEarthRoads() {
 
 	// Each tile's roads by "z/x/y" (traffic-rules.js's roadsOf), or null while it's being fetched.
 	const tiles = new Map();
+	// The tiles themselves, for what else is in them (earth-stunts.js's parks and lanes), till they're
+	// taken; the last few only.
+	const whole = new Map();
 	let template = null, came = 0;
 
 	async function fetchTile( key, { x, y, z } ) {
@@ -32,6 +35,8 @@ export function createEarthRoads() {
 			}
 
 			tiles.set( key, bytes ? roadsOf( bytes, { x, y, z } ) : [] );
+			if ( bytes ) whole.set( key, bytes );
+			if ( whole.size > 8 ) whole.delete( whole.keys().next().value );
 
 		} catch {
 
@@ -48,6 +53,15 @@ export function createEarthRoads() {
 		tiles,
 		// How many have come: a new number when there are more.
 		get came() { return came; },
+		// One that's come and hasn't been taken: { key, bytes }, or null.
+		take() {
+
+			const [ first ] = whole;
+			if ( ! first ) return null;
+			whole.delete( first[ 0 ] );
+			return { key: first[ 0 ], bytes: first[ 1 ] };
+
+		},
 		// Those within `reach` m of a spot, fetched if they haven't been: their keys.
 		want( lat, lon, reach ) {
 

@@ -9,7 +9,7 @@ body {
 	--goal-width: auto;
 }
 
-#earth-tour :is( #goal, #goal .arrow, .sights-open )[hidden] {
+#earth-tour :is( #goal, #goal .arrow, .sights-open, #wanted )[hidden] {
 	display: none !important;
 }
 
@@ -26,6 +26,44 @@ body {
 	max-width: min( 520px, calc( 100vw - 340px ) );
 	translate: -50% 0;
 	pointer-events: none;
+}
+
+/* The police after you (city/chase.js): how wanted, and what to do about it. As City Drive's. */
+#wanted {
+	padding: 5px 16px 7px;
+	border-radius: 12px;
+	background: rgba( 10, 14, 22, 0.72 );
+	text-align: center;
+	color: #fff;
+	animation: wanted 0.9s steps( 2, jump-none ) infinite;
+}
+
+#wanted b {
+	display: block;
+	font-size: 20px;
+	line-height: 1.1;
+	letter-spacing: 0.12em;
+	color: #ffd60a;
+}
+
+#wanted span {
+	font: 700 11px var( --font );
+	letter-spacing: 0.06em;
+	text-transform: uppercase;
+}
+
+/* (Its line's where the chips are: they wait till it's over.) */
+body:has( #wanted:not( [hidden] ) ) #drive-ui :is( .weather-chip, .feed-chips ) {
+	display: none;
+}
+
+@keyframes wanted {
+	from { box-shadow: 0 0 0 2px #2f6bff, 0 0 22px rgba( 47, 107, 255, 0.55 ); }
+	to { box-shadow: 0 0 0 2px #ff3b30, 0 0 22px rgba( 255, 59, 48, 0.55 ); }
+}
+
+@media ( prefers-reduced-motion: reduce ) {
+	#wanted { animation: none; }
 }
 
 #goal {
