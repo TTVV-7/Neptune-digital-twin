@@ -171,7 +171,7 @@ body.touch:has( :is( #gained, #pipes-card, #flood-card, #haul ):not( [hidden] ) 
 	padding: 12px 14px;
 	border: 1px solid var( --line );
 	border-radius: 14px;
-	background: rgba( 11, 19, 34, 0.92 );
+	background: rgba( 11, 19, 34, 0.97 );
 	font: 14px/1.35 var( --font );
 	color: var( --ink );
 	overscroll-behavior: contain;

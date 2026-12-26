@@ -141,7 +141,7 @@ before( async () => {
 	worker = await startWorker( { port: WORKER_PORT, config: 'wrangler.drive.jsonc', vars: { GOOGLE_MAPS_API_KEY: '', GOOGLE_CLIENT_ID: '', TURNSTILE_SECRET: SECRET, TURNSTILE_SITE_KEY: '1x00000000000000000000AA', NAMES_PER_VISITOR_DAILY: '1000' } } );
 	vite = await startVite( PORT, { DRIVE_API: worker.base }, 'vite.drive.config.js' );
 	browser = await chromium.launch( { args: [ '--use-gl=angle', '--use-angle=swiftshader', '--enable-unsafe-swiftshader' ] } );
-	desk = await open( { viewport: { width: 1280, height: 760 } } );
+	desk = await open( { viewport: { width: 1280, height: 760 }, deviceScaleFactor: SHOTS ? 2 : 1 } );
 
 } );
 
