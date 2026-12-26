@@ -2087,11 +2087,12 @@ going round and turning (none of it with the system asking for less motion), dra
 sky (**Its look**, below). It opens on the whole of it. **A world you can drive on, tapped or clicked** (its button, its
 tag or its body in the scene, which a drag turns and a scroll or pinch zooms), **is driven to at
 once**: the orrery closes on that world's globe, where you pick a place, with no sheet in between
-(the Earth too, unless this visit's Earth drives are spent: then its sheet opens, saying so). But
-**the Earth or Mars tapped in the scene** (or its tag, or the Moon's or Phobos's) **first frames that
-planet with its moons** (since 2026-12-08, back at the owner's asking: `tappedInScene`, `systemOf`):
-seen from well above, out to its farthest moon, its sheet beside it listing them, so the Moon or
-Phobos, too small to hit beside its planet from out there, can be picked; once in, a tap on either
+(the Earth too, from the scene as from its button, since 2026-12-26 at the owner's asking; unless
+this visit's Earth drives are spent: then its sheet opens, saying so). But
+**Mars tapped in the scene** (or its tag, or Phobos's, or the Moon's) **first frames that planet with
+its moons** (since 2026-12-08, back at the owner's asking: `tappedInScene`, `systemOf`):
+seen from well above, out to its farthest moon, its sheet beside it listing them, so Phobos, too
+small to hit beside its planet from out there, can be picked; once in, a tap on either
 drives it. The worlds' buttons still go straight to it (the Moon and Phobos have their own). The
 arrow keys along the worlds still pick, the sheet following, and Enter drives. Anything else picked
 (the Sun, a planet with no ground) is flown to, with a sheet beside it (under it on a

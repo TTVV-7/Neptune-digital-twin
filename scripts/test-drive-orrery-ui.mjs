@@ -302,6 +302,44 @@ describe( 'World Drive\'s orrery: where it opens from', () => {
 
 	} );
 
+	test( 'the Earth tapped in the scene goes straight to its globe in one click; Mars tapped there frames it with its moon first', async () => {
+
+		const page = await newPage();
+		try {
+
+			await openGlobe( page );
+			const tag = id => page.locator( `#orrery [data-tag="${ id }"]` );
+			const open = async () => {
+
+				await page.keyboard.press( 'KeyM' );
+				await page.locator( '#orrery[open] .orrery-worlds [role=radio]' ).first().waitFor( { timeout: 60000 } );
+				// (The camera glides in as it opens: the tags move with it.)
+				await page.waitForTimeout( 5000 );
+
+			};
+
+			await open();
+			await tag( 'mars' ).click( { force: true } );
+			assert.equal( await worldsOpen( page ), true );
+			assert.equal( await sheetShown( page ), true );
+			await page.keyboard.press( 'KeyM' );
+			await closed( page );
+
+			await open();
+			await tag( 'earth' ).click( { force: true } );
+			await closed( page );
+			assert.equal( await page.evaluate( () => window.drive.world ), 'earth' );
+			assert.equal( await page.evaluate( () => window.drive.mode ), 'globe' );
+			assert.deepEqual( page.errors, [] );
+
+		} finally {
+
+			await page.context().close();
+
+		}
+
+	} );
+
 	test( '?worlds=1 opens it as the page loads, then it\'s out of the address; so does the dev server\'s seam; a drop-in closes it', async () => {
 
 		const page = await newPage();
