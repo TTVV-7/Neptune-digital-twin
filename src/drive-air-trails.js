@@ -1,4 +1,4 @@
-import { BufferAttribute, BufferGeometry, Color, DoubleSide, DynamicDrawUsage, Mesh, MeshBasicMaterial, Vector3 } from 'three';
+import { BufferAttribute, BufferGeometry, Color, DoubleSide, DynamicDrawUsage, Matrix4, Mesh, MeshBasicMaterial, Vector3 } from 'three';
 
 // Two thin streams of light off a car's back corners while it's in the air (drive-fx.js makes one
 // for every ride): a white line in a glow of the ride's colour, drawn out along the way each corner
@@ -27,7 +27,69 @@ const NEAR = [ 1.2, 5 ];
 // And from this near (m) they get no wider in the picture, so they stay thin streams.
 const THIN = 9;
 
+// How high up it (shares of its height) its back corners are looked for, in turn: about where tail lights are.
+const LEVELS = [ 0.48, 0.4, 0.55, 0.32, 0.24, 0.65 ];
+// Lower still, only for what has nothing back there higher up: a scooter's back wheel, under who's standing on it.
+const LOW = [ 0.16, 0.1 ];
+
 const _dir = new Vector3();
+const _into = new Matrix4();
+const _matrix = new Matrix4();
+const _p = new Vector3();
+
+// Where a ride's back corners really are, in its pivot's frame: [ left, right ], each { x, y, z }. Its box won't
+// do: it's as wide as its mirrors, a blade or its fenders, and as long as a spoiler, and a rounded
+// tail's corners are well inside it. The body's cut across at one height after another, and a corner is
+// the point furthest out and back at once, each side's its own (a ladder or a hose is on one). The box's own
+// if there's nothing to cut there.
+export function backCorners( pivot, size ) {
+
+	const s = size.scale;
+	// (Only its back quarter: not what's wide further forward.)
+	const from = ( size.rear - ( size.length ?? size.rear * 2 ) * 0.28 ) / s;
+	const cuts = [ ...LEVELS, ...LOW ].map( level => ( { y: level * size.height / s, sides: [ 0, 1 ].map( () => ( { best: - Infinity, x: 0, z: 0 } ) ) } ) );
+	pivot.updateWorldMatrix( true, true );
+	_into.copy( pivot.matrixWorld ).invert();
+	pivot.traverseVisible( mesh => {
+
+		const at = mesh.geometry?.attributes?.position;
+		// (Glows and glass sheets round it aren't its body, nor what's not in triangles.)
+		if ( ! mesh.isMesh || mesh.isInstancedMesh || ! at || [ mesh.material ].flat().every( m => m.transparent || m.visible === false ) ) return;
+		_matrix.multiplyMatrices( _into, mesh.matrixWorld );
+		const points = new Float32Array( at.count * 3 );
+		for ( let i = 0; i < at.count; i ++ ) _p.fromBufferAttribute( at, i ).applyMatrix4( _matrix ).toArray( points, i * 3 );
+		const index = mesh.geometry.index;
+		const count = index ? index.count : at.count;
+		for ( let i = 0; i + 2 < count; i += 3 ) for ( let k = 0; k < 3; k ++ ) {
+
+			const a = ( index ? index.getX( i + k ) : i + k ) * 3;
+			const b = ( index ? index.getX( i + ( k + 1 ) % 3 ) : i + ( k + 1 ) % 3 ) * 3;
+			if ( points[ a + 2 ] < from && points[ b + 2 ] < from ) continue;
+			const ya = points[ a + 1 ], yb = points[ b + 1 ];
+			for ( const cut of cuts ) {
+
+				if ( ( ya < cut.y ) === ( yb < cut.y ) ) continue;
+				const t = ( cut.y - ya ) / ( yb - ya );
+				const z = points[ a + 2 ] + ( points[ b + 2 ] - points[ a + 2 ] ) * t;
+				if ( z < from ) continue;
+				const x = points[ a ] + ( points[ b ] - points[ a ] ) * t;
+				const side = cut.sides[ x < 0 ? 0 : 1 ];
+				if ( Math.abs( x ) + z > side.best ) Object.assign( side, { best: Math.abs( x ) + z, x, z } );
+
+			}
+
+		}
+
+	} );
+	// The first height whose corner is about as far out as any's (a flatbed's is its low deck's).
+	const reach = cut => Math.min( cut.sides[ 0 ].best, cut.sides[ 1 ].best );
+	const body = cuts.slice( 0, LEVELS.length );
+	const most = Math.max( ...body.map( reach ) );
+	const cut = ( most > - Infinity ? body : cuts ).find( cut => reach( cut ) > - Infinity && reach( cut ) > most - size.width * 0.12 / s );
+	if ( ! cut ) return [ - 1, 1 ].map( side => ( { x: side * size.width * 0.43 / s, y: size.height * 0.4 / s, z: size.rear / s } ) );
+	return cut.sides.map( ( { x, z } ) => ( { x, y: cut.y, z } ) );
+
+}
 
 export function createAirTrails( root, tint ) {
 
@@ -91,6 +153,8 @@ export function createAirTrails( root, tint ) {
 	let due = 0;
 	// The jump it's in: { time: s so far, shown: 0 to 1 }.
 	let jump = null;
+	// The ride's own back corners, found once.
+	let corners = null;
 
 	function write( row, line, at, half, alpha ) {
 
@@ -119,6 +183,7 @@ export function createAirTrails( root, tint ) {
 		update( pivot, size, speed, jumping, dt ) {
 
 			clock += dt;
+			corners ??= backCorners( pivot, size );
 			if ( jumping ) {
 
 				if ( ! jump ) {
@@ -143,7 +208,14 @@ export function createAirTrails( root, tint ) {
 				// The newest stays on the car till the next is laid, so the lines are joined to it.
 				const point = points[ head ];
 				point.strength = Math.min( 1, speed / SLOW );
-				for ( let line = 0; line < 2; line ++ ) pivot.localToWorld( point.at[ line ].set( ( line ? 1 : - 1 ) * size.width * 0.43 / size.scale, size.height * 0.32 / size.scale, ( size.rear + 0.02 ) / size.scale ) );
+				// (Its white core's edge on the car's own, not its middle: the glow alone is outside.)
+				const inset = Math.min( 0.5 * Math.abs( corners[ 1 ].x - corners[ 0 ].x ), HALF * 0.35 / size.scale );
+				for ( let line = 0; line < 2; line ++ ) {
+
+					const { x, y, z } = corners[ line ];
+					pivot.localToWorld( point.at[ line ].set( x + ( line ? - inset : inset ), y, z ) );
+
+				}
 
 			} else jump = null;
 
