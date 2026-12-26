@@ -252,6 +252,7 @@
     "test:foot-follow": "node --test scripts/test-foot-follow.mjs",
     "test:foot-solids": "node --test scripts/test-foot-solids.mjs",
     "test:city-you-ui": "node --test scripts/test-city-you-ui.mjs",
+    "test:city-others-ui": "node --test scripts/test-city-others-ui.mjs",
     "test:build-worker": "node --test scripts/test-build-worker.mjs",
     "test:build-admin": "node --test scripts/test-build-admin.mjs",
     "test:build-ui": "node --test scripts/test-build-ui.mjs",

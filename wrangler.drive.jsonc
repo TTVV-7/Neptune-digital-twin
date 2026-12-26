@@ -79,7 +79,11 @@
 		// Its budget: the Durable Object requests a day it may use (UTC days), then it switches itself
 		// off until midnight UTC, the same way, with a toast that it's back then. Rooms are billed by
 		// the message: an hour driving with others is about 900 requests (5 a second, billed 20 to a
-		// request), and a driver alone in a room sends only a keepalive. On the Free plan every
+		// request), and a driver alone in a room sends only a keepalive. City Drive's drivers
+		// (city:, since 2026-12-26) are on this budget too. The account is on Workers Paid since
+		// 2026-12-26: a million requests a month included, then $0.15 a million, so all of this budget
+		// every day (1.2 million a month) is about $0.15, and the rooms' running time at most one
+		// more unit of it ($12.50). The budget's the lid on the bill. On the Free plan every
 		// Durable Object fails for the rest of the day once all of them together pass 100,000,
 		// DriveLimits' visit counts included, and then nobody could start a drive: 40,000 (with the other
 		// worlds' below, 83,000) leaves the rest for those, with room for the minute the rooms' counts

@@ -1,0 +1,408 @@
+/* The others driving in City Drive (others.js): the names over their cars, the chip with how many there
+   are and the list it opens, and Drive with friends in the menu. The main game's look (../style.css), whose
+   page this isn't; the colours are you.css's. */
+
+#live-tags {
+	position: fixed;
+	inset: 0;
+	z-index: 3;
+	overflow: hidden;
+	pointer-events: none;
+}
+
+#live-tags[hidden],
+:is( #live-tags, #others, #players, #menu .friends ) [hidden],
+:is( #others, #players, #menu .friends )[hidden] {
+	display: none !important;
+}
+
+.live-tag {
+	position: absolute;
+	top: 0;
+	left: 0;
+	display: flex;
+	flex-direction: column;
+	align-items: center;
+	gap: 2px;
+	translate: -50% -100%;
+	font-family: var( --font );
+	color: var( --ink );
+	white-space: nowrap;
+}
+
+.live-tag .label {
+	padding: 2px 8px;
+	border-radius: 8px;
+	background: rgba( 9, 15, 27, 0.72 );
+	font-size: 12px;
+	font-weight: 800;
+	text-shadow: 0 1px 2px rgba( 0, 0, 0, 0.6 );
+}
+
+.live-tag .star {
+	margin-left: 3px;
+	font-size: 11px;
+}
+
+.live-tag .level {
+	padding: 0 6px;
+	border-radius: 6px;
+	background: rgba( 9, 15, 27, 0.55 );
+	color: var( --accent );
+	font-size: 10px;
+	font-weight: 800;
+	text-shadow: 0 1px 2px rgba( 0, 0, 0, 0.7 );
+}
+
+/* Your own car's has no name: only its honk. */
+.live-tag.self .label {
+	display: none;
+}
+
+.live-tag .honk {
+	font-size: 26px;
+	line-height: 1;
+	filter: drop-shadow( 0 2px 4px rgba( 0, 0, 0, 0.5 ) );
+}
+
+.live-tag .pop {
+	font: 900 italic 18px/1 var( --font );
+	color: var( --accent );
+	text-shadow: 0 2px 6px rgba( 0, 0, 0, 0.7 );
+}
+
+.live-tag .go {
+	animation: live-rise 0.5s ease-out;
+}
+
+@keyframes live-rise {
+	from { transform: translateY( 10px ) scale( 0.6 ); opacity: 0; }
+}
+
+/* --- the chip: over the buttons down the left; on a touch screen, beside the board's chip ---------- */
+
+#others {
+	display: flex;
+	align-items: center;
+	gap: 7px;
+	white-space: nowrap;
+}
+
+#others::before {
+	content: '';
+	flex: none;
+	width: 8px;
+	height: 8px;
+	border-radius: 50%;
+	background: var( --muted );
+}
+
+#others.on::before {
+	background: #3ce05a;
+	box-shadow: 0 0 8px #3ce05a;
+}
+
+#others .short {
+	display: none;
+}
+
+body.touch #others {
+	position: fixed;
+	top: calc( var( --row-top ) + 38px );
+	left: calc( var( --l ) + var( --map ) + 6px );
+	z-index: 6;
+	height: 32px;
+	box-sizing: border-box;
+	padding: 0 11px;
+	border: 0;
+	border-radius: 999px;
+	background: rgba( 10, 14, 22, 0.74 );
+	font: 700 13px/1 var( --font );
+	color: #fff;
+	touch-action: manipulation;
+}
+
+body.touch:not( [data-mode='driving'], [data-mode='walking'] ) #others {
+	display: none;
+}
+
+/* (A thumb's height to press.) */
+body.touch #others::after {
+	content: '';
+	position: absolute;
+	inset: -3px -3px -9px;
+}
+
+body.touch #others .long {
+	display: none;
+}
+
+body.touch #others .short {
+	display: inline;
+}
+
+body.touch #others .short:empty {
+	display: none;
+}
+
+/* What's said there for a moment has the place meanwhile, as with the board's chip. */
+body.touch:has( :is( #gained, #pipes-card, #flood-card, #haul ):not( [hidden] ) ) #others {
+	visibility: hidden;
+}
+
+@media ( max-height: 480px ) {
+	body.touch #others {
+		top: var( --row-top );
+		left: calc( var( --goal-left ) + var( --goal-width ) + 106px );
+	}
+}
+
+/* --- the list -------------------------------------------------------------------------------------- */
+
+#players {
+	position: fixed;
+	top: calc( 48px + env( safe-area-inset-top, 0px ) );
+	right: 12px;
+	z-index: 8;
+	box-sizing: border-box;
+	width: min( 340px, calc( 100vw - 24px ) );
+	max-height: calc( 100dvh - 150px );
+	overflow-y: auto;
+	padding: 12px 14px;
+	border: 1px solid var( --line );
+	border-radius: 14px;
+	background: rgba( 11, 19, 34, 0.92 );
+	font: 14px/1.35 var( --font );
+	color: var( --ink );
+	overscroll-behavior: contain;
+}
+
+body.touch #players {
+	top: var( --row-top );
+	left: var( --l );
+	right: auto;
+	z-index: 9;
+	background: rgba( 11, 19, 34, 0.96 );
+	max-height: calc( 100dvh - var( --row-top ) - var( --b ) );
+}
+
+/* (Held upright, clear of the small buttons down the edge.) */
+@media ( orientation: portrait ) and ( max-width: 520px ) {
+	body.touch #players {
+		width: calc( 100vw - var( --l ) - var( --r ) - 56px );
+	}
+}
+
+@media ( max-height: 480px ) {
+	body.touch #players {
+		top: var( --t );
+		left: auto;
+		right: var( --r );
+		max-height: calc( 100dvh - 2 * var( --t ) );
+	}
+}
+
+#players h3 {
+	margin: 0 0 8px;
+	font-size: 12px;
+	letter-spacing: 1.2px;
+	text-transform: uppercase;
+	color: var( --muted );
+}
+
+#players .away h3 {
+	margin-top: 14px;
+}
+
+#players ul {
+	display: grid;
+	gap: 6px;
+	margin: 0;
+	padding: 0;
+	list-style: none;
+}
+
+#players li {
+	display: flex;
+	align-items: center;
+	gap: 8px;
+	padding: 8px 10px;
+	border-radius: 10px;
+	background: var( --chip );
+}
+
+#players .who {
+	display: flex;
+	flex: 1;
+	flex-direction: column;
+	min-width: 0;
+}
+
+#players .who > * {
+	overflow: hidden;
+	white-space: nowrap;
+	text-overflow: ellipsis;
+}
+
+#players .what {
+	font-size: 12px;
+	color: var( --muted );
+}
+
+#players button {
+	flex: none;
+	padding: 6px 10px;
+	border: 1px solid var( --line );
+	border-radius: 8px;
+	background: var( --chip );
+	font: 800 12px/1.3 var( --font );
+	color: inherit;
+	cursor: pointer;
+	touch-action: manipulation;
+}
+
+body.touch #players button {
+	min-height: 40px;
+	padding-inline: 13px;
+}
+
+#players button.go {
+	border-color: transparent;
+	background: var( --accent );
+	color: var( --accent-ink );
+}
+
+#players button:disabled {
+	opacity: 0.4;
+	cursor: default;
+}
+
+#players .empty {
+	margin: 0 0 4px;
+	font-size: 13px;
+	color: var( --muted );
+}
+
+/* --- Drive with friends, in the menu -------------------------------------------------------------- */
+
+#menu .friends {
+	margin-top: 16px;
+}
+
+body.touch #menu .friends {
+	order: 5;
+	margin: 0;
+}
+
+@media ( max-height: 480px ) {
+	body.touch #menu .friends {
+		grid-column: 1 / -1;
+	}
+}
+
+#menu .friends h2 {
+	margin: 0 0 8px;
+	font-size: 13px;
+	color: #9fb0bf;
+}
+
+#menu .friends button {
+	flex: none;
+	min-height: 38px;
+	padding: 0 12px;
+	border-radius: 9px;
+	font: 700 14px/1.2 var( --font );
+}
+
+#menu .friends .invite {
+	width: 100%;
+	border: 1px solid rgba( 62, 193, 255, 0.45 );
+	background: var( --chip );
+	color: var( --sky );
+}
+
+#menu .friends .party {
+	display: grid;
+	gap: 8px;
+}
+
+#menu .friends .code {
+	margin: 0;
+	font-size: 13px;
+	color: #9fb0bf;
+}
+
+#menu .friends .link-row {
+	display: flex;
+	gap: 6px;
+}
+
+#menu .friends .link-text {
+	flex: 1;
+	min-width: 0;
+	box-sizing: border-box;
+	padding: 8px 10px;
+	border: 1px solid #2c3b49;
+	border-radius: 8px;
+	background: #17222e;
+	font: 13px var( --font );
+	color: inherit;
+	text-overflow: ellipsis;
+}
+
+#menu .friends .link-row button {
+	background: var( --sky );
+	color: #04121f;
+}
+
+#menu .friends .members {
+	display: grid;
+	gap: 2px;
+	margin: 0;
+	padding: 0;
+	list-style: none;
+	font-size: 13px;
+}
+
+#menu .friends .leave {
+	justify-self: start;
+	min-height: 32px;
+	padding: 0;
+	background: none;
+	color: #9fd3ff;
+	font-weight: 600;
+}
+
+#menu .friends .setting {
+	display: flex;
+	align-items: center;
+	gap: 8px;
+	margin: 10px 0 0;
+	font-size: 13px;
+	letter-spacing: 0;
+	text-transform: none;
+	color: #dbe5ec;
+}
+
+#menu .friends .setting input {
+	flex: none;
+	width: 17px;
+	height: 17px;
+	margin: 0;
+	accent-color: #ffd60a;
+}
+
+#menu .friends .note {
+	margin: 4px 0 0 26px;
+	font-size: 12px;
+	color: #9fb0bf;
+}
+
+body.touch #menu .friends button {
+	min-height: 44px;
+}
+
+body.touch #menu .friends .setting {
+	min-height: 44px;
+	font-size: 15px;
+}

@@ -19,7 +19,7 @@ import { levelFrame, levelled } from './level.js';
 import { createBody, LOOKS, setSkyRenderer } from './body.js';
 import { EARTH, FALLBACK, FREE_EARTH_DROPS, freeWorlds, MOON, OFF_EARTH, isWorld, listOf, onWorld, TheWorld, WORLD_IDS, WORLDS } from './worlds.js';
 import { PLACES_ON, SPOTS_ON, worldSpot } from './world-places.js';
-import { CITY_VISIT, earthUrl, hadEarth, writeStored } from './orrery-first.js';
+import { CITY_PARTY, CITY_VISIT, earthUrl, hadEarth, writeStored } from './orrery-first.js';
 import { EARTH_ONCE } from './earth-free.js';
 import { createWeather, patchGround } from './weather.js';
 import { createDaylight, now as dayNow, patchNight } from './daylight.js';
@@ -83,7 +83,7 @@ import { LEFT_IDLE, LEFT_PROBLEM, METRICS, deviceOf, dropinBucket, leftDrove } f
 import { createGhosts, ghostModels } from './ghosts.js';
 import { BUDGET_TOAST, budgetToast, setUpFriends } from './friends.js';
 import { createOnline } from './online.js';
-import { cleanPartyCode, FLAGS } from './live-protocol.js';
+import { cleanPartyCode, FLAGS, toGeodetic } from './live-protocol.js';
 import { send } from './api.js';
 import { createMusic } from './music.js';
 import { createRideMode } from './ride-mode.js';
@@ -1090,7 +1090,7 @@ export async function start( { key, left = null, visit: token = null, earthVisit
 		onCity: () => {
 
 			stats.openedCity();
-			if ( visit ) writeStored( CITY_VISIT, visit, globalThis.sessionStorage );
+			leaveForCity();
 
 		},
 		// Surprise me's dice on another world: the play stats, and (from a used-up Earth) a word why.
@@ -4713,8 +4713,16 @@ export async function start( { key, left = null, visit: token = null, earthVisit
 	function toCity( place ) {
 
 		stats.openedCity();
-		if ( visit ) writeStored( CITY_VISIT, visit, globalThis.sessionStorage );
+		leaveForCity();
 		location.assign( cityUrl( place ) );
+
+	}
+
+	// What's left in the tab for City Drive's page: this visit's token, and the party you're in.
+	function leaveForCity() {
+
+		if ( visit ) writeStored( CITY_VISIT, visit, globalThis.sessionStorage );
+		writeStored( CITY_PARTY, live?.party ?? null, globalThis.sessionStorage );
 
 	}
 
@@ -4997,7 +5005,7 @@ export async function start( { key, left = null, visit: token = null, earthVisit
 	// (Nobody is while this world's rooms are closed today and a party's room is another world's.)
 	function withOthers() {
 
-		return !! live && liveHere() && live.world === world && [ ...live.players.values() ].some( p => ! p.away && p.world === world );
+		return !! live && liveHere() && live.world === world && [ ...live.players.values() ].some( p => ! p.away && p.world === world && live.alike( p ) );
 
 	}
 
@@ -5055,6 +5063,15 @@ export async function start( { key, left = null, visit: token = null, earthVisit
 
 		const other = live.players.get( pid );
 		if ( ! other || other.away ) return;
+		// (In City Drive, whose page is another: there, with the party.)
+		if ( other.place?.city ) {
+
+			const { lat, lon } = other.s ? toGeodetic( ...other.s ) : other.place;
+			toCity( { lat, lon, name: other.place.name } );
+			return;
+
+		}
+
 		await goBeside( other );
 
 	}
