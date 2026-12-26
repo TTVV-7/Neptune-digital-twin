@@ -173,6 +173,8 @@ export function createWeather( { scene, camera, renderer, driver, lights, base, 
 	} );
 
 	let answer = null;
+	// The Worker's answered this visit: only a pass holder's or the owner's it does.
+	let answered = false;
 	// The answer drawn: the Worker's, or a storm's (stormWeather) over it.
 	let drawn = null;
 	let cell = null;
@@ -202,6 +204,7 @@ export function createWeather( { scene, camera, renderer, driver, lights, base, 
 			const res = await fetch( `/api/weather?lat=${ car.lat.toFixed( 4 ) }&lon=${ car.lon.toFixed( 4 ) }`, { credentials: 'same-origin' } );
 			const body = res.status === 200 ? await res.json() : null;
 			answer = body?.kind ? body : null;
+			answered ||= !! answer;
 			askAgain = Date.now() + ( answer?.until ? Math.max( 60e3, answer.until - Date.now() ) : RETRY );
 
 		} catch {
@@ -218,14 +221,15 @@ export function createWeather( { scene, camera, renderer, driver, lights, base, 
 
 	// Each frame: car { lat, lon } driving on the Earth (null otherwise); altitude, the camera's over
 	// the ground (m).
-	// storm: events.js's stormHere round the car, or null.
-	function update( dt, { car, altitude = 0, storm = null } ) {
+	// storm: events.js's stormHere round the car, or null; pick: the weather picked over the real one
+	// (sky-pick.js: { answer }, no answer for a clear sky), or null.
+	function update( dt, { car, altitude = 0, storm = null, pick = null } ) {
 
 		time += dt;
-		const on = !! car && settings.weather && allowed();
+		const on = !! car && ! pick && settings.weather && allowed();
 		if ( shouldAsk( { on, asking, cell, at: on ? cellOf( car.lat, car.lon ) : null, now: Date.now(), askAgain, lastAsk, altitude } ) ) ask( car );
-		const stormy = car && settings.weather ? stormWeather( storm ) : null;
-		drawn = stormy ?? ( on ? answer : null );
+		const stormy = car && ! pick && settings.weather ? stormWeather( storm ) : null;
+		drawn = pick ? car && pick.answer || null : stormy ?? ( on ? answer : null );
 		target = drawn ? lookOf( drawn ) : null;
 		const fade = 1 - MathUtils.smoothstep( altitude, ...FADE );
 		const goal = target ? fade : 0;
@@ -506,6 +510,12 @@ export function createWeather( { scene, camera, renderer, driver, lights, base, 
 				// The map's shading: the shadows' strength, the share shaded, the whitening, the saturation.
 				ground: ground.wShade.value.toArray(),
 			};
+
+		},
+		// Whether the weather's theirs: the pass's, or the owner's.
+		get theirs() {
+
+			return hasPass() || answered;
 
 		},
 		get answer() {
