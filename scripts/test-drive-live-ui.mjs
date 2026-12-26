@@ -1737,7 +1737,7 @@ describe( 'World Drive, who\'s driving now on the globe', () => {
 		const card = b.locator( '#globe-ui .pin-card' );
 		await card.waitFor();
 		assert.equal( await card.locator( '.name' ).textContent(), '1 driver here' );
-		assert.equal( await card.locator( '.coords' ).textContent(), 'Near Golden Gate Bridge · 37.7600° N, 122.4700° W' );
+		assert.equal( await card.locator( '.coords' ).textContent(), 'Near Golden Gate Bridge' );
 		// The flight down to it, the pin over the dot.
 		await b.waitForFunction( () => ! window.drive.globe.flight, null, { timeout: 10000 } );
 		await shot( b, 'online-3-pinned' );

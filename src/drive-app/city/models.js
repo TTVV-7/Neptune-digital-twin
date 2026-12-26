@@ -11,6 +11,7 @@ const ROAD_WORKS = false;
 import { PAINTS, carGeometry } from './extras.js';
 import { smashing } from './smash.js';
 import { fleetFor, fleetPaint, HIRED, loadFleet } from './fleet.js';
+import { worksSpots } from './works-yards.js';
 import { asian, carless, eastern, european, indian, japanese } from './regions.js';
 import { EAST_PARKED } from './fleet-east.js';
 import { SOUTHEAST_PARKED } from './fleet-southeast.js';
@@ -283,7 +284,7 @@ export function kerbStand( { width, length }, along, taken, postsBy = null ) {
  * @param dx, dy how far east and north the places given are of the scene's own (dress.js's squares)
  * @param packed whether cars fill the kerbs of streets with buildings right along them (a built place)
  */
-export function buildModels( models, extras, at, footprints, { skip = null, roadsNear = () => false, nearestRoad = () => null, onWalk = null, postsBy = null, roads = [], stops = null, carCells = [], lanes = [], packed = false, city = null, dx = 0, dy = 0 } = {} ) {
+export function buildModels( models, extras, at, footprints, { skip = null, roadsNear = () => false, nearestRoad = () => null, onWalk = null, postsBy = null, roads = [], stops = null, carCells = [], lanes = [], claimed = () => false, packed = false, city = null, dx = 0, dy = 0 } = {} ) {
 
 	const { kinds } = models, hand = drivesOn( city?.origin );
 	const parkedAt = ( e, n ) => parkedAs( e, n, city?.region ), nobody = carless( city?.region );
@@ -662,6 +663,19 @@ export function buildModels( models, extras, at, footprints, { skip = null, road
 
 	}
 
+	// --- warehouse yards ----------------------------------------------------------------
+	// Trailers at the loading bays, goods along the walls (works-yards.js); a port's stacks have their own.
+	const stacks = ( extras?.industrial ?? [] ).filter( ( [ , kind ] ) => kind === 'containers' ).map( ( [ ring ] ) => points( ring ) );
+	const taken = ( e, n, by ) => built( e, n, null, by ) || roadsNear( e, n, by ) || !! skip?.( e, n ) || claimed( e, n ) || stacks.some( p => inside( p, e, n ) ) || stands( e, n ) || !! postsBy?.( e, n, by + 0.6 )?.length;
+	const yard = worksSpots( footprints, { at, taken, has: name => !! kinds[ name ] } );
+	for ( const [ name, e, n, heading ] of yard ) {
+
+		put( name, e, n, heading );
+		// (So no garden or café table is laid out under it.)
+		keepStand( [ e, n, heading, kinds[ name ].width, kinds[ name ].length ] );
+
+	}
+
 	// --- building sites -----------------------------------------------------------------
 	// Where OpenStreetMap has a building site: a painted hoarding round it, a tower crane, cabins,
 	// machines, trucks, heaps and stacks, and a crew; a concrete frame going up where there's room.
@@ -955,7 +969,7 @@ export function buildModels( models, extras, at, footprints, { skip = null, road
 	};
 
 	return {
-		group, used, stands, parked: carCells,
+		group, used, stands, yard, parked: carCells,
 		// More parked cars to swap for models close up (parkade.js's, built after these).
 		addCars( square ) {
 

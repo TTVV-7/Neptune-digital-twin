@@ -4992,7 +4992,7 @@ spot, again until none overlap (so from far out the San Francisco and Las Vegas 
 two as you come down). A dot isn't drawn round the back of the Earth, off the screen, or under the
 panel, the pin's card or the party banner. Tapping (or clicking) a dot of one area flies the globe
 there as a search result does and pins it, its card saying "3 drivers here" (or "1 driver here"),
-with "Near Golden Gate Bridge" and the coordinates under it, and **Drive here**: dropping in there
+with "Near Golden Gate Bridge" under it, and **Drive here**: dropping in there
 puts you in that area's nearby room (each dot is kept inside its room's area), so you see them.
 The card's count follows each new answer. Tapping a dot that's several areas drawn as one doesn't
 pin anything: the globe flies straight down over them (their mean, weighted by how many drive in
@@ -5009,6 +5009,14 @@ at all while driving with others is off (no Worker, `LIVE` off, the day's budget
 this visit, or the visit run out: then the page doesn't even ask). Each dot is a button, for the
 keyboard and screen readers, whose label says "3 drivers driving here", or for several areas "3
 drivers driving round here: show them".
+
+An area by no start spot (25 km) is named after the nearest town within 50 km, with its country ("Near
+Lyon, France"), else by the country of the nearest town within 500 km ("Mongolia"), else "Far from any
+town": never by its coordinates (`src/drive-app/towns.js`, on the towns the admin page's drop-ins are
+named by). City Drive's **Driving elsewhere now**, the friends list, the party's list and banner say it
+the same way for a dropped pin. The towns (116 KB as they're sent) are fetched once, when there's
+somebody to name; till then it's "Somewhere on the Earth". The other worlds, with no towns, keep
+coordinates where no named place is near. The leaderboard still keeps a pin by its coordinates.
 
 **Where a dot drops you in.** A dot's place is the start spot's own (its name and region, so its
 leaderboard is the spot's) when the dot is within 2 km of it; otherwise it's a pin, which the
@@ -8927,7 +8935,8 @@ is their country alone ("Vietnam"); the script stops if a "?" is left in any nam
 Worker reads it through its `ASSETS` binding, the site's own files, once per Worker instance (about
 2.5 ms of CPU to read; naming 25 places is a fraction of a millisecond, and a featured place's cells
 are worked out once per instance), so a look asks nothing of anyone. The admin page fetches it only
-once the Earth's map is zoomed in. The game never loads it. Natural Earth is sparse in places
+once the Earth's map is zoomed in, and the game only to name where somebody's driving by no start
+spot (`src/drive-app/towns.js`). Natural Earth is sparse in places
 (France's towns at that scale are its cities), so "35 km E of Geneva" can be a village's own name in
 a fuller atlas.
 

@@ -11,7 +11,7 @@
 
 import { readFile, writeFile } from 'node:fs/promises';
 import { join } from 'node:path';
-import { Document, NodeIO } from '@gltf-transform/core';
+import { Document, getBounds, NodeIO } from '@gltf-transform/core';
 import { ALL_EXTENSIONS } from '@gltf-transform/extensions';
 import { dedup, flatten, join as joinMeshes, mergeDocuments, meshopt, palette, prune, simplify, textureCompress, unpartition, weld } from '@gltf-transform/functions';
 import { MeshoptDecoder, MeshoptEncoder, MeshoptSimplifier } from 'meshoptimizer';
@@ -220,6 +220,11 @@ function place( doc, item, name, into, scene ) {
 	}
 
 	from.addChild( holder );
+	// (A rigged model loses its bones' scale here and comes out the size of a matchbox, as the trailer did:
+	// one far off the library's size is brought to it.)
+	const d = item.dimensions, { min, max } = getBounds( holder );
+	const off = d ? Math.hypot( d.length, d.width, d.height ) / Math.hypot( ...max.map( ( v, i ) => v - min[ i ] ) ) : 1;
+	if ( off > 2 || off < 0.5 ) holder.setScale( holder.getScale().map( v => v * off ) );
 	const map = mergeDocuments( into, doc );
 	scene.addChild( map.get( holder ) );
 	for ( const extra of into.getRoot().listScenes() ) if ( extra !== scene ) extra.dispose();
