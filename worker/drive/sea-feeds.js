@@ -21,6 +21,9 @@ import { allowed, cached, cap, cellOf, where } from './live-feeds.js';
 export const ICE_FRESH = 6 * 3600e3;
 export const ICE_CELL = 1;
 const ICE_CAP = 600;
+// How long one lookup waits for NOAA, all its asks together (ms). Its server can sit for two minutes
+// before failing, far longer than a page waits, and a request the page gave up on keeps nothing.
+export const ICE_WAIT = 15000;
 // One file a year, a day a step along its time axis (the year's days so far).
 const ICE_URL = year => `https://psl.noaa.gov/thredds/dodsC/Datasets/noaa.oisst.v2.highres/icec.day.mean.${ year }.nc`;
 // A square's share of ice in tenths: 0 to 10.
@@ -35,12 +38,12 @@ const east180 = lon => lon > 180 ? lon - 360 : lon;
 
 // The newest day there is at `now`: { url, day (its index) }, from the year's file's own description
 // (its time axis's length); the year before's in the new year's first days, before its file is out.
-export async function latestIce( now, fetch = globalThis.fetch ) {
+export async function latestIce( now, fetch = globalThis.fetch, signal = AbortSignal.timeout( ICE_WAIT ) ) {
 
 	const year = new Date( now ).getUTCFullYear();
 	for ( const y of [ year, year - 1 ] ) {
 
-		const res = await fetch( `${ ICE_URL( y ) }.dds`, { headers: HEADERS } );
+		const res = await fetch( `${ ICE_URL( y ) }.dds`, { headers: HEADERS, signal } );
 		if ( ! res.ok ) continue;
 		const days = Number( /time\s*=\s*(\d+)/.exec( await res.text() )?.[ 1 ] );
 		if ( days > 0 ) return { url: ICE_URL( y ), day: days - 1 };
@@ -164,8 +167,9 @@ export async function iceAllFor( { env, now, fetch = globalThis.fetch } ) {
 		stale: 7 * 86400e3,
 		ask: async () => {
 
-			const latest = await latestIce( now, fetch );
-			const res = latest && await fetch( iceAllUrl( latest ), { headers: HEADERS } );
+			const signal = AbortSignal.timeout( ICE_WAIT );
+			const latest = await latestIce( now, fetch, signal );
+			const res = latest && await fetch( iceAllUrl( latest ), { headers: HEADERS, signal } );
 			return res?.ok ? iceAllOf( await res.text() ) : null;
 
 		},
@@ -183,8 +187,9 @@ export async function iceFor( { env, now, lat, lon, fetch = globalThis.fetch } )
 		fresh: () => now + ICE_FRESH,
 		ask: async () => {
 
-			const latest = await latestIce( now, fetch );
-			const res = latest && await fetch( iceUrl( latest, lat, lon ), { headers: HEADERS } );
+			const signal = AbortSignal.timeout( ICE_WAIT );
+			const latest = await latestIce( now, fetch, signal );
+			const res = latest && await fetch( iceUrl( latest, lat, lon ), { headers: HEADERS, signal } );
 			return res?.ok ? iceOf( await res.text() ) : null;
 
 		},
