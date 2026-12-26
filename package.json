@@ -38,6 +38,7 @@
     "dev:api": "node scripts/dev-api.mjs",
     "dev:drive-api": "node scripts/dev-drive-api.mjs",
     "test:heist": "node --test scripts/test-heist.mjs",
+    "test:sfx": "node --test scripts/test-sfx.mjs",
     "test:vancouver": "node --test scripts/test-vancouver.mjs",
     "test:surrey": "node --test scripts/test-surrey.mjs",
     "test:worker": "node --test scripts/test-worker.mjs",
