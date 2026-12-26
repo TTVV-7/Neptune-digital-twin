@@ -11,7 +11,7 @@ export const CITIES = [
 		file: '/cities/vancouver.json',
 		near: [ 49.28455, - 123.12258 ],
 		look: 'pacific-northwest',
-		// (Its built shores are quays, level to the edge: shore.js.)
+		// (Its low shores are seawalls, level to the edge: shore.js.)
 		quays: true,
 		moreSources: 'Microsoft, City of Vancouver',
 	},
