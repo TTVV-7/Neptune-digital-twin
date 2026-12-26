@@ -2127,7 +2127,8 @@ function soar( at, driving, dt ) {
 	fromAbove?.update( { east: at.east, north: at.north, height, speed: at.speed ?? 0, wanted: flying && ( ! asking || height > DRAW_RANGE * 0.6 ), shown: flying && ( high || ! asking || falling ),
 		covered: high ? null : ( east, north, side ) => Math.max( Math.abs( east ), Math.abs( north ) ) < ( city.data.size[ 0 ] + side ) / 2 || outskirts.shown.some( tile => Math.max( Math.abs( tile.dx - east ), Math.abs( tile.dy - north ) ) < ( outskirts.side + side ) / 2 ) } );
 	landsEnd.value = wideLand && ( flying || out ) ? wideLand.reach : 1e9;
-	if ( wonder ) return;
+	// (Under water it's for underwater.js to say how far is seen: the town would show through the sea.)
+	if ( wonder || submarine.under ) return;
 	// (Nothing's nearer than the ride itself: the depth reaches further for it.)
 	const near = high ? 3 : SEES.near, far = high ? wideLand?.reach ?? SEES.far : SEES.far;
 	if ( camera.near !== near || camera.far !== far ) { Object.assign( camera, { near, far } ); camera.updateProjectionMatrix(); }

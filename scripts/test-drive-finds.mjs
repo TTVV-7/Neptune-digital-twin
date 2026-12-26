@@ -13,7 +13,7 @@ import { FINDS, FINDS_ON, FIND_DATA, FIND_IDS, KINDS } from '../src/drive-app/fi
 import { FIND_HEIGHTS } from '../src/drive-app/finds-heights.js';
 import {
 	APPROACH, ARM, REACH, approachFor, bearing, cardOf, collectable, countIn, dataLine, destination, distance, gridSize, heightLine, missing,
-	nearOnPlacing, nearestMissing, overUnder, placeOf, readStored, reliefLine, stillNear, writeStored,
+	nearOnPlacing, nearestMissing, overUnder, placeOf, readStored, reliefLine, ringClock, RING_ROUND, stillNear, writeStored,
 } from '../src/drive-app/finds-rules.js';
 import { levelRadius } from '../src/drive-app/level.js';
 import { PLACES_ON, SPOTS_ON } from '../src/drive-app/world-places.js';
@@ -526,6 +526,28 @@ describe( 'planet buffs (planet-buffs.js)', async () => {
 		}
 
 		assert.ok( CAPS.air <= 1.4 );
+
+	} );
+
+} );
+
+describe( 'the ring round a find', () => {
+
+	test( 'its light runs quicker near the find, and never leaps on as the car drives up to it', () => {
+
+		// Four minutes far off, then 7 s up to it: each frame moves it on by a frame's worth, however long it's been.
+		let time = 0;
+		for ( let i = 0; i < 240 * 60; i ++ ) time = ringClock( time, 1 / 60, 0 );
+		for ( let i = 1; i <= 420; i ++ ) {
+
+			const next = ringClock( time, 1 / 60, i / 420 ), on = ( next - time + RING_ROUND ) % RING_ROUND;
+			assert.ok( on >= 1 / 60 - 1e-9 && on <= 2.5 / 60 + 1e-9, `${ on } s on at ${ i }` );
+			time = next;
+
+		}
+
+		// Back round without a jump: the dashes, the streaks and the band have all gone a whole number of times.
+		for ( const pace of [ 0.3, 0.45, 0.22 ] ) assert.ok( Math.abs( pace * RING_ROUND - Math.round( pace * RING_ROUND ) ) < 1e-9 );
 
 	} );
 
