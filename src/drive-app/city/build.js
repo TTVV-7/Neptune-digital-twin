@@ -417,10 +417,10 @@ export function groundHeight( ground, east, north ) {
 	const i = r0 * columns + c0;
 	// On the same two triangles a grid square is drawn as (buildGround's a d b and b d e), so what's
 	// set on the ground sits exactly on it rather than on a smoother surface cutting through it.
-	const on = ( { [ i ]: a, [ i + 1 ]: b, [ i + columns ]: d, [ i + columns + 1 ]: e } ) => fc + fr <= 1 ? a + ( b - a ) * fc + ( d - a ) * fr : e + ( d - e ) * ( 1 - fc ) + ( b - e ) * ( 1 - fr );
 	if ( ground.walled ) {
 
 		// (Level to the river's wall, and straight down there: shore.js.)
+		const on = ( { [ i ]: a, [ i + 1 ]: b, [ i + columns ]: d, [ i + columns + 1 ]: e } ) => fc + fr <= 1 ? a + ( b - a ) * fc + ( d - a ) * fr : e + ( d - e ) * ( 1 - fc ) + ( b - e ) * ( 1 - fr );
 		const { kinds } = ground, sea = 1, wet = ( kinds[ i ] === sea ) + ( kinds[ i + 1 ] === sea ) + ( kinds[ i + columns ] === sea ) + ( kinds[ i + columns + 1 ] === sea );
 		if ( wet && wet < 4 ) return on( seaDistance( ground ) ) <= 0 ? on( toTheWall( ground ) ) : Math.min( on( heights ), - 0.7 );
 

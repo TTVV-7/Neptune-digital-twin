@@ -81,7 +81,7 @@ import { createFootSolids } from './foot-solids.js';
 import { startSmash } from './smash.js';
 import { GLASS, HARD, SMASH, startDamage } from './damage.js';
 import { startWeather } from './weather.js';
-import { buildPlace, snowLineAt } from './place.js';
+import { MAP_HERE, buildPlace, snowLineAt } from './place.js';
 import { loadReady } from './ready-spots.js';
 import { askAhead, packed } from './packed.js';
 import { buildSigns } from './signs.js';
@@ -1139,8 +1139,9 @@ async function openCity( id, { hold = false } = {} ) {
 		// Everything that's fetched, asked for at once and side by side with the map, not one after
 		// another as each is come to below (each is kept, so asking here only starts it): the models,
 		// and a listed city's own side files, null for one it hasn't got. A built place has none.
-		// (On a phone's thinner line a built place's map comes first, alone: nothing starts without it, and the
-		// rest has the time its streets and buildings are being shaped in.)
+		// (A built place's map comes first, alone, with the worker that makes it: nothing starts without them, and the
+		// 12 MB of the rest, asked for beside them, held them back for 3 s on a 30 Mbit line. The rest has the time
+		// the streets and buildings are being shaped in.)
 		const fetchRest = () => {
 
 			// (Going straight in: the ride too, else it's only asked for once everything else is there.)
@@ -1149,10 +1150,18 @@ async function openCity( id, { hold = false } = {} ) {
 			for ( const start of [ () => loadModels( { place: !! spec.place } ), loadProps, loadCrowd, ...( GROUND ? [ loadGround ] : [] ), ...( spec.place ? [] : [ loadLandmarks ] ) ] ) start().catch( () => {} );
 
 		};
-		const mapFirst = touch && spec.place;
-		if ( ! mapFirst ) fetchRest();
-		if ( spec.place ) warmUp();
+		if ( spec.place ) warmUp(); else fetchRest();
 		const asking = performance.now();
+		let shopsComing = null, restAsked = false;
+		const askRest = ( { shops = true } = {} ) => {
+
+			if ( restAsked ) return;
+			restAsked = true;
+			fetchRest();
+			// (3 MB more: not on a phone's line this slow, and the shops' names are made up, as past the first square.)
+			if ( shops && ! ( touch && performance.now() - asking >= SLOW_MAP ) ) shopsComing = placeShops( spec.place, { small: touch } );
+
+		};
 		const side = async name => {
 
 			if ( spec.place ) return null;
@@ -1178,19 +1187,25 @@ async function openCity( id, { hold = false } = {} ) {
 
 		// (What the background couldn't shape is shaped here.)
 		const orHere = shapes => shapes?.catch( err => { console.warn( 'City Drive: shaping it on the page', err?.message ?? err ); if ( touch ) stopMaking(); return null; } ) ?? null;
-		let data, from = 'listed', shopsComing = null, shapes = null;
+		let data, from = 'listed', shapes = null;
 		if ( spec.place ) {
 
 			// (A famous one's ready ahead of time: one small file. ?ready=0 builds it here all the same.)
 			// Its map, streets and buildings are made in the background (square-maker.js), so the page is free to
 			// get everything else ready and the loading game never stops; or on the page, where that can't be.
-			const place = { ...spec.place, name: spec.name }, progress = ( share, label ) => { waiting.heard(); load?.progress( 0.04 + share * 0.08, label ); };
+			const place = { ...spec.place, name: spec.name }, progress = ( share, label ) => {
+
+				waiting.heard();
+				load?.progress( 0.04 + share * 0.08, label );
+				// (The map's all here, and only being worked out now. A phone waits for that too: it hasn't the memory for both.)
+				if ( ! touch && share >= MAP_HERE ) askRest();
+
+			};
 			// (A ready one is the usual size: not where a smaller square's asked for.)
 			let made = params.get( 'ready' ) !== '0' && ! place.half ? await loadReady( place ) : null;
 			if ( made ) shapes = shapeCity( { city: made.city, look: placeLook( place.lat, place.lon, made.city.raised, made.city.dry ) } );
 			else {
 
-				if ( ! mapFirst ) shopsComing = placeShops( spec.place, { small: touch } );
 				const make = () => { const making = makePlace( place, progress, city => placeLook( place.lat, place.lon, city.raised, city.dry ) ); shapes = making.shapes; return making.map; };
 				made = await make().catch( err => {
 
@@ -1210,13 +1225,7 @@ async function openCity( id, { hold = false } = {} ) {
 
 			}
 
-			if ( mapFirst ) {
-
-				fetchRest();
-				// (3 MB more: not on a line this slow, and the shops' names are made up, as past the first square.)
-				if ( ! made.counts.ready && performance.now() - asking < SLOW_MAP ) shopsComing = placeShops( spec.place, { small: touch } );
-
-			}
+			askRest( { shops: ! made.counts.ready } );
 
 			shapes = orHere( shapes );
 			// (The walls' pictures can be coming meanwhile.)
