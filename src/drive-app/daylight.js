@@ -1,6 +1,7 @@
 import { Color, LinearFilter, LinearMipmapLinearFilter, MathUtils, Matrix3, Matrix4, Vector3, Vector4 } from 'three';
 import { loadPicture } from './pictures.js';
 import { dayShare, goldenShare, sunDirection, TWILIGHT } from './sun-rules.js';
+import { timeOf } from './sky-pick-rules.js';
 
 // Day and night on the Earth, by the real sun (sun-rules.js) at this moment (2026-12-10). On the globe
 // the side of the Earth facing the sun is lit and the far side is night, with its cities' lights on
@@ -218,16 +219,23 @@ export function createDaylight( { earth, lights, base, earthLight, toggle, thrif
 	}
 
 	let asked = null;
+	// The time picked (sky-pick.js), worked out once for a place: { key, at }.
+	let set = null, lit = on;
 	const sky = new Color();
 	const state = { height: 90, day: 1 };
 
 	// Every frame on the Earth. mode: main.js's; camera; altitude (m over the ground); car: { position,
 	// ahead } in the scene while driving, else null. Returns the sky's colour for under the sky's
-	// height (main.js fades it to space above), or null for a night sky (the page's stars).
-	function update( { camera, altitude, car } ) {
+	// height (main.js fades it to space above), or null for a night sky (the page's stars). pick: a time
+	// of day picked over the real one ({ id, lat, lon }), or null: the sun's where it is there then,
+	// with the switch off too.
+	function update( { camera, altitude, car, pick = null } ) {
 
-		uniforms.dnLook.value.x = on ? 1 : 0;
-		if ( ! on ) {
+		const key = pick && `${ pick.id } ${ pick.lat.toFixed( 1 ) } ${ pick.lon.toFixed( 1 ) }`;
+		if ( set?.key !== key ) set = pick ? { key, at: timeOf( pick.id, pick.lat, pick.lon, now() ) } : null;
+		lit = on || !! set;
+		uniforms.dnLook.value.x = lit ? 1 : 0;
+		if ( ! lit ) {
 
 			state.height = 90;
 			state.day = 1;
@@ -255,7 +263,7 @@ export function createDaylight( { earth, lights, base, earthLight, toggle, thrif
 
 		// The sun's way in the scene, the Earth's middle, and the turn back to the Earth's frame.
 		earth.updateMatrixWorld();
-		_sun.fromArray( sunDirection( now() ) ).transformDirection( earth.matrixWorld );
+		_sun.fromArray( sunDirection( set?.at ?? now() ) ).transformDirection( earth.matrixWorld );
 		uniforms.dnSun.value.copy( _sun );
 		uniforms.dnCentre.value.setFromMatrixPosition( earth.matrixWorld );
 		uniforms.dnTurn.value.setFromMatrix4( _m.copy( earth.matrixWorld ).invert() );
@@ -348,13 +356,13 @@ export function createDaylight( { earth, lights, base, earthLight, toggle, thrif
 		},
 		get on() {
 
-			return on;
+			return lit;
 
 		},
 		// How high the sun is (degrees) where the camera was last, and how much day that is (0..1).
 		get sun() {
 
-			return { ...state, on };
+			return { ...state, on: lit };
 
 		},
 	};
