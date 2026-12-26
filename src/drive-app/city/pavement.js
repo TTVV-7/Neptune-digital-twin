@@ -442,8 +442,8 @@ export function groundLook( ground, names, roads, built, gravel = false ) {
 		lay[ i * 3 ] = 1;
 		lay[ i * 3 + 2 ] = m[ 4 ];
 		// (Under a standing crop: over 1, and 2 for corn's deep rows. From further off than farms.js sets it out, it's the crop's colour.)
-		const crop = FARMS[ ground.farm?.[ i ] ?? 0 ]?.shape;
-		if ( crop === 'corn' || crop === 'crop' ) lay[ i * 3 + 2 ] = crop === 'corn' ? 2 : 1.5;
+		const farm = FARMS[ ground.farm?.[ i ] ?? 0 ];
+		if ( farm?.closed ) lay[ i * 3 + 2 ] = farm.shape === 'corn' ? 2 : 1.5;
 
 	}
 

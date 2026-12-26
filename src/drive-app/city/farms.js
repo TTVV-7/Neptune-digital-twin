@@ -1,11 +1,12 @@
 // The farms round the ride (farm-plan.js): vine rows, orchard trees, glasshouses, paddies and each crop in its rows.
 // Only what's near is made, a square of 96 m at a time and one a frame, and let go of again behind: further off a farm
 // is its ground's colour (build.js). Each shape is set out many times over (one instanced mesh a shape and square), so it
-// costs little to hold, a phone too. Nothing here is solid: a crop's driven through. Corn, wheat and what's sown like
-// them are crop-art.js's, once its picture's here; their shapes below are for till then, or if it can't be had.
+// costs little to hold, a phone too. Nothing here is solid: a crop's driven through. They're drawn
+// by crop-art.js and farm-art.js, once their pictures are here; the shapes below are for till then, or if those can't be had.
 import { BoxGeometry, BufferAttribute, Color, ConeGeometry, CylinderGeometry, DoubleSide, Group, IcosahedronGeometry, InstancedMesh, Matrix4, MeshLambertMaterial, Object3D, OctahedronGeometry, PlaneGeometry, SphereGeometry } from 'three';
 import { mergeGeometries } from 'three/examples/jsm/utils/BufferGeometryUtils.js';
-import { BESIDE, cropArt, cropColour, cropKind, cropShape, loadCrops } from './crop-art.js';
+import { BESIDE, cropArt, cropColour, cropKind, cropSense, cropShape, loadCrops } from './crop-art.js';
+import { farmKind, farmShape } from './farm-art.js';
 import { FARMS, cellAt, rowsIn } from './farm-plan.js';
 
 const SIDE = 96;
@@ -142,11 +143,11 @@ const SHAPES = {
 		return parts;
 
 	},
-	// One round plant.
+	// Round plants.
 	bush( { tint, step } ) {
 
-		const r = Math.min( 0.75, step * 0.4 );
-		return [ part( ball, tint, 0, r * 0.62, 0, { sx: r, sy: r * 0.82, sz: r } ), part( ball, shade( tint, 1.18 ), r * 0.25, r * 1.05, 0, { sx: r * 0.55, sy: r * 0.45, sz: r * 0.55, ry: 1 } ) ];
+		const n = Math.round( step / 1.8 ), r = 0.7;
+		return Array.from( { length: n }, ( _, i ) => [ part( ball, tint, ( ( i + 0.5 ) / n - 0.5 ) * step, r * 0.62, 0, { sx: r, sy: r * 0.82, sz: r } ), part( ball, shade( tint, 1.18 ), ( ( i + 0.5 ) / n - 0.5 ) * step + r * 0.25, r * 1.05, 0, { sx: r * 0.55, sy: r * 0.45, sz: r * 0.55, ry: 1 } ) ] ).flat();
 
 	},
 	hedge( { tint, step } ) {
@@ -166,6 +167,7 @@ const SHAPES = {
 		return [ part( new CylinderGeometry( 0.75, 0.75, 1.3, 10 ), tint, 0, 0.72, 0, { rx: Math.PI / 2 } ), part( new CylinderGeometry( 0.42, 0.42, 1.34, 8 ), shade( tint, 0.82 ), 0, 0.72, 0, { rx: Math.PI / 2 } ) ];
 
 	},
+	stack: ( { tint } ) => [ part( box, tint, - 0.6, 1.2, 0, { sx: 3.2, sy: 2.4, sz: 2.4 } ), part( box, shade( tint, 0.9 ), 1.8, 0.8, 0, { sx: 1.6, sy: 1.6, sz: 2.3 } ) ],
 	silo() {
 
 		return [ part( new CylinderGeometry( 2.3, 2.3, 9, 12, 1, true ), 0xc7cbcb, 0, 4.5 ), part( new SphereGeometry( 2.3, 12, 4, 0, Math.PI * 2, 0, Math.PI / 2 ), 0x9aa3a8, 0, 9 ), ...[ 2.2, 4.6, 7 ].map( y => part( new CylinderGeometry( 2.34, 2.34, 0.14, 12, 1, true ), 0x8d9497, 0, y ) ) ];
@@ -190,7 +192,7 @@ const PLAIN = {
 	furrow: ( { tint, step } ) => [ part( box, tint, 0, 0.14, 0, { sx: step, sy: 0.24, sz: 0.7 } ) ],
 	corn: ( { tint, step } ) => [ part( box, tint, 0, 0.95, 0, { sx: step, sy: 1.9, sz: 0.6 } ) ],
 	sunflower: ( { tint, flower, step } ) => [ part( box, tint, 0, 0.6, 0, { sx: step, sy: 1.2, sz: 0.35 } ), part( box, flower, 0, 1.36, 0, { sx: step * 0.9, sy: 0.3, sz: 0.3 } ) ],
-	bush: ( { tint, step } ) => { const r = Math.min( 0.8, step * 0.44 ); return [ part( gem, tint, 0, r * 0.62, 0, { sx: r, sy: r * 0.9, sz: r } ) ]; },
+	bush: ( { tint, step } ) => [ part( gem, tint, 0, 0.5, 0, { sx: step / 2, sy: 0.72, sz: 0.8 } ) ],
 	hop: ( { tint } ) => [ part( spike, tint, 0.7, 2.2, 0, { sx: 0.6, sy: 4.4, sz: 0.6 } ), part( spike, tint, - 0.8, 2, 0, { sx: 0.55, sy: 4, sz: 0.55 } ) ],
 };
 
@@ -203,50 +205,66 @@ export function createFarms( { scene, small = false, squares, heightIn, clear, r
 	const material = new MeshLambertMaterial( { vertexColors: true, side: DoubleSide } );
 	const shapes = new Map(), made = new Map(), dummy = new Object3D(), white = new Color( 0xffffff );
 	const range = small ? RANGE.small : RANGE.large, fine = small ? FINE.small : FINE.large, loose = small ? 1.3 : 1;
-	// (crop-art.js's, once a field of them is near; and the plants right by the camera, a mesh a kind.)
-	let art = null, asked = false, gone = false, town = null;
-	const kinds = FARMS.map( cropKind ), beside = new Map();
-	const isCrop = ( name, id ) => !! kinds[ id ] && name === FARMS[ id ].shape;
-	const cropAt = ( id, level ) => {
+	// (What draws them, a sheet of pictures at a time, once a farm on it is near; and the plants right by the camera, a mesh a kind.)
+	const arts = new Map(), sense = cropSense(), beside = new Map(), known = new Map();
+	let gone = false, town = null;
+	// How a named shape of a kind of farm is drawn, or null: the plain shapes'.
+	const kindOf = ( name, id ) => {
 
-		const key = `art:${ id }:${ level }`;
-		if ( ! shapes.has( key ) ) shapes.set( key, cropShape( kinds[ id ], { step: FARMS[ id ].step, gap: FARMS[ id ].gap * loose }, level, art.plants, small ) );
+		const key = `${ name }:${ id }`;
+		if ( ! known.has( key ) ) known.set( key, ( FARMS[ id ]?.shape === name && cropKind( FARMS[ id ] ) ) || farmKind( FARMS[ id ], name ) );
+		return known.get( key );
+
+	};
+	const grown = id => !! FARMS[ id ] && !! kindOf( FARMS[ id ].shape, id );
+	const artOf = kind => kind && arts.get( kind.sheet ?? 'crops' )?.art;
+	const drawnShape = ( name, id, level ) => {
+
+		const key = `art:${ name }:${ id }:${ level }`, kind = kindOf( name, id ), size = { step: FARMS[ id ].step, gap: FARMS[ id ].gap * loose };
+		if ( ! shapes.has( key ) ) shapes.set( key, kind.sheet ? farmShape( kind, size, level, small ) : cropShape( kind, size, level, artOf( kind ).plants, small ) );
 		return shapes.get( key );
 
 	};
+	const nearOf = kind => kind ? kind.beside ?? BESIDE : 0;
 
-	const besideOf = id => {
+	const besideOf = ( name, id ) => {
 
-		if ( beside.has( id ) ) return beside.get( id );
-		const { step, gap } = FARMS[ id ], most = Math.ceil( Math.PI * ( BESIDE + 2 ) ** 2 / ( step * gap * loose ) ) + 12;
-		const mesh = new InstancedMesh( cropAt( id, 'beside' ), art.material, most );
+		const key = `${ name }:${ id }`;
+		if ( beside.has( key ) ) return beside.get( key );
+		const { step, gap } = FARMS[ id ], kind = kindOf( name, id ), most = Math.ceil( Math.PI * ( nearOf( kind ) + 2 ) ** 2 / ( step * gap * loose ) ) + 12;
+		const mesh = new InstancedMesh( drawnShape( name, id, 'beside' ), artOf( kind ).material, most );
 		mesh.setColorAt( 0, white );
 		mesh.count = 0;
 		mesh.frustumCulled = false;
 		mesh.matrixAutoUpdate = false;
+		// (A tree by you throws its shade; the crops lie too close for theirs to tell.)
+		mesh.castShadow = !! kind.tree && ! small;
 		mesh.name = `farm ${ FARMS[ id ].id } beside`;
 		group.add( mesh );
-		beside.set( id, mesh );
+		beside.set( key, mesh );
 		return mesh;
 
 	};
 
-	function wantArt() {
+	function wantArt( kind ) {
 
-		if ( asked ) return;
-		asked = true;
-		crops().then( async got => {
+		const sheet = kind.sheet ?? 'crops';
+		if ( arts.has( sheet ) ) return;
+		const own = { art: null };
+		arts.set( sheet, own );
+		crops( sheet ).then( async got => {
 
 			if ( ! got || gone ) return;
-			const made_ = cropArt( got ), sample = new InstancedMesh( cropShape( kinds.find( Boolean ), { step: 1, gap: 1 }, 'far' ), made_.material, 1 );
+			const art = cropArt( got, sense ), sample = new InstancedMesh( kind.sheet ? farmShape( kind, { step: 1, gap: 1 }, 'far' ) : cropShape( kind, { step: 1, gap: 1 }, 'far' ), art.material, 1 );
 			sample.setColorAt( 0, white );
+			sample.castShadow = sheet === 'farm-trees' && ! small;
 			try { await ready( sample ); } catch { /* drawn all the same */ }
 			sample.geometry.dispose();
 			sample.dispose();
-			if ( gone ) return made_.dispose();
-			art = made_;
+			if ( gone ) return art.material.dispose();
+			own.art = art;
 			// (What stands in the plain shapes is set out again, a square a frame.)
-			for ( const [ key, chunk ] of [ ...made ] ) if ( chunk.group?.children.some( mesh => isCrop( mesh.userData.name, mesh.userData.id ) ) ) drop( key );
+			for ( const [ key, chunk ] of [ ...made ] ) if ( chunk.group?.children.some( ( { userData: { name, id } } ) => { const its = kindOf( name, id ); return its && ( its.sheet ?? 'crops' ) === sheet; } ) ) drop( key );
 
 		} );
 
@@ -254,7 +272,7 @@ export function createFarms( { scene, small = false, squares, heightIn, clear, r
 
 	const shapeOf = ( name, id, near ) => {
 
-		if ( art && isCrop( name, id ) ) return cropAt( id, near ? 'near' : 'far' );
+		if ( artOf( kindOf( name, id ) ) ) return drawnShape( name, id, near ? 'near' : 'far' );
 
 		const plain = ! near && PLAIN[ name ], key = `${ name }:${ id }${ plain ? ':far' : '' }`;
 		if ( ! shapes.has( key ) ) shapes.set( key, mergeGeometries( ( plain || SHAPES[ name ] )( { ...FARMS[ id ], gap: FARMS[ id ].gap * loose } ) ) );
@@ -270,9 +288,9 @@ export function createFarms( { scene, small = false, squares, heightIn, clear, r
 		for ( const item of rowsIn( ground, [ i * SIDE, j * SIDE, ( i + 1 ) * SIDE, ( j + 1 ) * SIDE ], { loose } ) ) {
 
 			const type = FARMS[ item.farm ];
-			const reach = type.shape === 'house' ? 5 : type.shape === 'yard' ? 4 : kinds[ item.farm ] ? Math.hypot( type.step, type.gap * loose ) / 2 : Math.min( 2.5, type.step / 2 );
+			const reach = type.shape === 'house' ? 5 : type.shape === 'yard' ? 4 : /^(tree|palm|banana|bale)$/.test( type.shape ) ? Math.min( 2.5, type.step / 2 ) : kindOf( type.shape, item.farm ) ? Math.hypot( type.step, type.gap * loose ) / 2 : Math.min( 2.5, type.step / 2 );
 			if ( ! clear( item.e + dx, item.n + dy, reach ) ) continue;
-			if ( type.shape === 'yard' ) add( item.roll < 0.35 ? 'silo' : 'bale', item.roll < 0.35 ? item.farm : 2, item );
+			if ( type.shape === 'yard' ) { const what = item.roll < 0.35 ? 'silo' : item.roll < 0.6 ? 'stack' : 'bale'; add( what, what === 'silo' ? item.farm : 2, item ); }
 			else add( type.shape, item.farm, item );
 			if ( type.shape === 'tuft' ) add( 'water', item.farm, item );
 
@@ -282,11 +300,11 @@ export function createFarms( { scene, small = false, squares, heightIn, clear, r
 		const chunk = new Group();
 		for ( const { name, id, items } of lists.values() ) {
 
-			const type = FARMS[ id ], crop = isCrop( name, id ), drawn = crop && !! art, mesh = new InstancedMesh( shapeOf( name, id, false ), drawn ? art.material : material, items.length );
-			if ( crop ) wantArt();
+			const type = FARMS[ id ], kind = kindOf( name, id ), drawn = artOf( kind ), mesh = new InstancedMesh( shapeOf( name, id, false ), drawn ? drawn.material : material, items.length );
+			if ( kind ) wantArt( kind );
 			mesh.userData = { name, id, near: false };
 			// (Plants differ a little; a row of the same thing doesn't.)
-			const grows = /^(tree|palm|banana|bush|bale)$/.test( name );
+			const grows = /^(tree|palm|banana|bale)$/.test( name );
 			for ( let k = 0; k < items.length; k ++ ) {
 
 				const { e, n, angle, across, roll } = items[ k ];
@@ -294,7 +312,7 @@ export function createFarms( { scene, small = false, squares, heightIn, clear, r
 				dummy.position.set( - ( e + dx ), y, n + dy );
 				// (The world's x runs west: a row's way is mirrored, and tips with the slope it runs up.)
 				const half = items[ k ].along / 2, c = Math.cos( angle ), s = Math.sin( angle );
-				const rise = grows || name === 'silo' ? 0 : Math.atan2( heightIn( ground, e + c * half, n + s * half ) - heightIn( ground, e - c * half, n - s * half ), half * 2 );
+				const rise = grows || name === 'silo' || name === 'stack' ? 0 : Math.atan2( heightIn( ground, e + c * half, n + s * half ) - heightIn( ground, e - c * half, n - s * half ), half * 2 );
 				dummy.rotation.set( 0, Math.atan2( - s, - c ), rise, 'YZX' );
 				if ( grows ) dummy.rotation.y += roll * 6.28;
 				dummy.scale.setScalar( grows ? 0.82 + roll * 0.34 : 1 );
@@ -303,7 +321,7 @@ export function createFarms( { scene, small = false, squares, heightIn, clear, r
 				if ( drawn ) {
 
 					// (A flower farm's rows are each one colour, a band of several rows at a time.)
-					mesh.setColorAt( k, cropColour( type.bands ? type.bands[ ( ( Math.floor( across / 4 ) % type.bands.length ) + type.bands.length ) % type.bands.length ] : kinds[ id ].tint, roll ) );
+					mesh.setColorAt( k, cropColour( type.bands ? type.bands[ ( ( Math.floor( across / 4 ) % type.bands.length ) + type.bands.length ) % type.bands.length ] : kind.tint, kind.still ? 0.5 + ( roll - 0.5 ) * 0.4 : roll ) );
 					continue;
 
 				}
@@ -330,32 +348,34 @@ export function createFarms( { scene, small = false, squares, heightIn, clear, r
 	const at4 = new Matrix4(), tone = new Color();
 	function tend( e, n, high, way, ride ) {
 
-		const { eye, trodden } = art, radius = high < BESIDE * 1.5 ? BESIDE : 0;
-		eye.set( - e, n, radius, high );
-		art.ride.z = 0;
+		const { trodden } = sense, eye = sense.eye.value, by = sense.ride.value, low = high < 20;
+		eye.set( - e, n, low ? 1 : 0, high );
+		by.z = 0;
 		if ( ride ) {
 
 			const h = ride.heading * Math.PI / 180;
 			// (Only a camera low behind it; and only a crop is laid down.)
-			if ( Math.hypot( ride.east - e, ride.north - n ) < 14 ) art.ride.set( - ride.east, ride.north, 1, 0 );
-			if ( kinds[ api.at( ride.east, ride.north ) ] ) trodden.press( - ride.east, ride.north, - Math.sin( h ), Math.cos( h ), ride.wide, ride.long );
+			if ( Math.hypot( ride.east - e, ride.north - n ) < 14 ) by.set( - ride.east, ride.north, 1, 0 );
+			if ( grown( api.at( ride.east, ride.north ) ) ) trodden.press( - ride.east, ride.north, - Math.sin( h ), Math.cos( h ), ride.wide, ride.long );
 
 		}
 
 		eye.w += heightNow( e, n );
 		trodden.update( - e, n );
 		for ( const mesh of beside.values() ) mesh.count = 0;
-		if ( radius ) for ( const chunk of made.values() ) {
+		if ( low ) for ( const chunk of made.values() ) {
 
-			if ( ! chunk.group || Math.abs( e - chunk.x ) > SIDE / 2 + radius + 3 || Math.abs( n - chunk.y ) > SIDE / 2 + radius + 3 ) continue;
+			if ( ! chunk.group ) continue;
+			const off = Math.max( Math.abs( e - chunk.x ), Math.abs( n - chunk.y ) ) - SIDE / 2 - 3;
 			for ( const from of chunk.group.children ) {
 
-				if ( ! isCrop( from.userData.name, from.userData.id ) ) continue;
-				const to = besideOf( from.userData.id ), list = from.instanceMatrix.array, room = to.instanceMatrix.count;
+				const { name, id } = from.userData, kind = kindOf( name, id ), radius = nearOf( kind );
+				if ( ! radius || off > radius || ! artOf( kind ) ) continue;
+				const to = besideOf( name, id ), behind = kind.tree ? - 9 : - 3.5, close = ( kind.close ?? 0 ) ** 2, list = from.instanceMatrix.array, room = to.instanceMatrix.count;
 				for ( let k = 0; k < from.count && to.count < room; k ++ ) {
 
 					const x = list[ k * 16 + 12 ] + e, z = list[ k * 16 + 14 ] - n;
-					if ( x * x + z * z >= radius * radius || way && x * way[ 0 ] + z * way[ 1 ] < - 3.5 ) continue;
+					if ( x * x + z * z >= radius * radius || x * x + z * z < close || way && x * way[ 0 ] + z * way[ 1 ] < behind ) continue;
 					from.getMatrixAt( k, at4 );
 					from.getColorAt( k, tone );
 					to.setMatrixAt( to.count, at4 );
@@ -402,7 +422,7 @@ export function createFarms( { scene, small = false, squares, heightIn, clear, r
 
 			const list = squares(), wanted = new Map();
 			// (Another place: nothing's been driven over in it.)
-			if ( town !== ( list[ 0 ]?.ground ?? null ) ) { town = list[ 0 ]?.ground ?? null; art?.trodden.clear(); }
+			if ( town !== ( list[ 0 ]?.ground ?? null ) ) { town = list[ 0 ]?.ground ?? null; sense.trodden.clear(); }
 			for ( const square of list ) {
 
 				const { ground, dx = 0, dy = 0, key } = square;
@@ -421,10 +441,12 @@ export function createFarms( { scene, small = false, squares, heightIn, clear, r
 			for ( const chunk of made.values() ) {
 
 				if ( ! chunk.group ) continue;
-				const away = Math.hypot( e - chunk.x, n - chunk.y ) - SIDE * 0.5;
+				const across = Math.hypot( e - chunk.x, n - chunk.y ) - SIDE * 0.5;
+				// (Flying over, they'd be a plainly finer square round what's below: the higher, the less of them.)
+				const aloft = Math.hypot( across, high * 1.5 );
 				for ( const mesh of chunk.group.children ) {
 
-					const near = away < fine + ( mesh.userData.near ? 12 : 0 );
+					const near = aloft < fine + ( mesh.userData.near ? 12 : 0 );
 					if ( near === mesh.userData.near ) continue;
 					mesh.userData.near = near;
 					mesh.geometry = shapeOf( mesh.userData.name, mesh.userData.id, near );
@@ -441,7 +463,7 @@ export function createFarms( { scene, small = false, squares, heightIn, clear, r
 
 			}
 
-			if ( art ) tend( e, n, high, way, ride );
+			if ( [ ...arts.values() ].some( one => one.art ) ) tend( e, n, high, way, ride );
 			let next = null, key = null;
 			for ( const [ name, one ] of wanted ) if ( ! made.has( name ) && ( ! next || one.away < next.away ) ) { next = one; key = name; }
 			if ( ! next ) return;
@@ -469,7 +491,8 @@ export function createFarms( { scene, small = false, squares, heightIn, clear, r
 			gone = true;
 			for ( const mesh of beside.values() ) { mesh.removeFromParent(); mesh.dispose(); }
 			beside.clear();
-			art?.dispose();
+			for ( const { art } of arts.values() ) art?.material.dispose();
+			sense.trodden.dispose();
 			for ( const geometry of shapes.values() ) geometry.dispose();
 			material.dispose();
 			group.removeFromParent();

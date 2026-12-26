@@ -1,4 +1,4 @@
-// How a field of corn, wheat or a crop in flower is drawn (farms.js sets the fields out): plants modelled in Blender
+// How a field of corn, wheat or a crop in flower is drawn (farms.js sets the fields out; farm-art.js has every other farm): plants modelled in Blender
 // (scripts/blender/city-crops.py), three ways by how far off they are:
 // - right beside the camera, plant by plant: corn's real leaves, stalks and tassels, or small cards of a few stems;
 // - round about, rows of cards with a row's picture on each, both ways, and the tops laid over them;
@@ -8,16 +8,18 @@
 import { BufferAttribute, BufferGeometry, Color, DataTexture, DoubleSide, LinearFilter, MeshLambertMaterial, RGBAFormat, SRGBColorSpace, TextureLoader, Vector3, Vector4 } from 'three';
 import { GLTFLoader } from 'three/examples/jsm/loaders/GLTFLoader.js';
 import { MeshoptDecoder } from 'three/examples/jsm/libs/meshopt_decoder.module.js';
+import { ROW_CELLS, TREE_CELLS } from './farm-cells.js';
 import { WIND } from './wind.js';
 
 const TOUCH = typeof navigator !== 'undefined' && navigator.maxTouchPoints > 0;
-const KIT = '/cities/kit/crops';
+const KIT = '/cities/kit/';
 // How far round the camera (m) plants stand one by one.
 export const BESIDE = TOUCH ? 8 : 13;
 
 // Where each picture is on the sheet (px of 2048: left, top, wide, high) and what it shows (m).
 const SHEET = 2048;
-const CELLS = {
+export const CELLS = {
+	...ROW_CELLS, ...TREE_CELLS,
 	corn: { at: [ 0, 0, 1024, 896 ], long: 3, tall: 2.625 }, corn2: { at: [ 1024, 0, 1024, 896 ], long: 3, tall: 2.625 }, cornTop: { at: [ 0, 1408, 640, 512 ] },
 	wheat: { at: [ 0, 896, 1024, 512 ], long: 2, tall: 1 }, wheatTop: { at: [ 704, 1408, 512, 512 ] },
 	flower: { at: [ 1024, 896, 1024, 512 ], long: 2, tall: 1 }, flowerTop: { at: [ 1280, 1408, 512, 512 ] },
@@ -42,19 +44,22 @@ export function cropKind( type ) {
 // How light the plants beside the camera are, their colours not being a picture's with its shade in it.
 const PLANT = [ 0.73, 0.79, 0.6 ];
 
-function random( seed ) { return () => ( seed = seed * 16807 % 2147483647 ) / 2147483647; }
+export function random( seed ) { return () => ( seed = seed * 16807 % 2147483647 ) / 2147483647; }
 
 // Points as they're gathered. root: where a plant (or that bit of a card) stands, which it sways and lies down about;
 // look: 1 a picture whose whites are the flowers' colour; 1 solid, nothing seen through, and 0.5 one lying flat (either's
 // root is the middle of its picture, whose colour it fades to far off; DEEP's for corn, whose shade shows from above);
-// 1 left out right by the camera.
-const DEEP = { solid: 0.8, lid: 0.35 };
-class Points {
+// how near the camera (m, over 255) it's left out for the plants there; and how stiff it is: 0.45 a tree, 0.55 a vine on its
+// wires: they only stir, and fall over when they're driven into, 1 a thing that stands as it is.
+const UP = [ 0, 1, 0 ];
+export const DEEP = { solid: 0.8, lid: 0.35 };
+export class Points {
 
-	constructor( look ) { this.position = []; this.uv = []; this.color = []; this.root = []; this.look = []; this.index = []; this.own = look; }
-	add( x, y, z, u, v, colour, rx, rz, solid = 0 ) {
+	constructor( look ) { this.position = []; this.uv = []; this.color = []; this.root = []; this.look = []; this.normal = []; this.index = []; this.own = look; }
+	add( x, y, z, u, v, colour, rx, rz, solid = 0, normal = UP ) {
 
-		this.position.push( x, y, z ); this.uv.push( u, v ); this.color.push( ...colour ); this.root.push( rx, rz ); this.look.push( this.own[ 0 ], solid, this.own[ 1 ] );
+		this.position.push( x, y, z ); this.uv.push( u, v ); this.color.push( ...colour ); this.root.push( rx, rz ); this.look.push( this.own[ 0 ], solid, this.own[ 1 ], this.own[ 2 ] ?? 0 );
+		for ( const n of normal ) this.normal.push( Math.round( n * 127 ) );
 		return this.position.length / 3 - 1;
 
 	}
@@ -63,11 +68,11 @@ class Points {
 
 		const geometry = new BufferGeometry(), bytes = list => Uint8Array.from( list, x => Math.round( Math.min( 1, Math.max( 0, x ) ) * 255 ) );
 		geometry.setAttribute( 'position', new BufferAttribute( new Float32Array( this.position ), 3 ) );
-		geometry.setAttribute( 'normal', new BufferAttribute( Int8Array.from( this.position, ( _, i ) => i % 3 === 1 ? 127 : 0 ), 3, true ) );
+		geometry.setAttribute( 'normal', new BufferAttribute( new Int8Array( this.normal ), 3, true ) );
 		geometry.setAttribute( 'uv', new BufferAttribute( new Float32Array( this.uv ), 2 ) );
 		geometry.setAttribute( 'color', new BufferAttribute( bytes( this.color ), 3, true ) );
 		geometry.setAttribute( 'root', new BufferAttribute( new Float32Array( this.root ), 2 ) );
-		geometry.setAttribute( 'look', new BufferAttribute( bytes( this.look ), 3, true ) );
+		geometry.setAttribute( 'look', new BufferAttribute( bytes( this.look ), 4, true ) );
 		geometry.setIndex( this.index );
 		return geometry;
 
@@ -75,18 +80,18 @@ class Points {
 
 }
 
-const uvAt = ( name, u, v ) => { const [ x, y, w, h ] = CELLS[ name ].at; return [ ( x + 1.5 + u * ( w - 3 ) ) / SHEET, ( y + 1.5 + ( 1 - v ) * ( h - 3 ) ) / SHEET ]; };
-const grey = k => [ k, k, k ];
+export const uvAt = ( name, u, v ) => { const [ x, y, w, h ] = CELLS[ name ].at; return [ ( x + 1.5 + u * ( w - 3 ) ) / SHEET, ( y + 1.5 + ( 1 - v ) * ( h - 3 ) ) / SHEET ]; };
+export const grey = k => [ k, k, k ];
 
 // A standing card from (x0, z0) to (x1, z1), its picture from u0 to u1; root: where it stands, else each end by itself.
-function card( p, name, x0, z0, x1, z1, u0, u1, { foot, scale, light = 1, root = null, solid = 0, tall = CELLS[ name ].tall, lean = [ 0, 0 ] } ) {
+export function card( p, name, x0, z0, x1, z1, u0, u1, { foot, scale, light = 1, root = null, solid = 0, tall = CELLS[ name ].tall, lean = [ 0, 0 ] } ) {
 
 	const v = tall / CELLS[ name ].tall, put = ( x, z, u, up ) => p.add( x + lean[ 0 ] * up, up * tall * scale, z + lean[ 1 ] * up, ...uvAt( name, u, up * v ), grey( light * ( up ? 1 : foot ) ), ...solid ? uvAt( name, 0.5, 0.7 ) : root ?? [ x, z ], solid );
 	p.quad( put( x0, z0, u0, 0 ), put( x1, z1, u1, 0 ), put( x1, z1, u1, 1 ), put( x0, z0, u0, 1 ) );
 
 }
 
-function lid( p, name, x0, z0, x1, z1, y, light, solid = 0 ) {
+export function lid( p, name, x0, z0, x1, z1, y, light, solid = 0 ) {
 
 	const put = ( x, z, u, v ) => p.add( x, y, z, ...uvAt( name, u, v ), grey( light ), ...uvAt( name, 0.5, 0.5 ), solid || 0.5 );
 	p.quad( put( x0, z0, 0, 0 ), put( x1, z0, 1, 0 ), put( x1, z1, 1, 1 ), put( x0, z1, 0, 1 ) );
@@ -97,7 +102,7 @@ function lid( p, name, x0, z0, x1, z1, y, light, solid = 0 ) {
 export function cropShape( { kind, scale }, { step, gap }, level, plants = null, sparse = TOUCH ) {
 
 	const { side, top, crown, foot, high } = KINDS[ kind ], corn = kind === 'corn', bloom = kind === 'flower' ? 1 : 0;
-	const p = new Points( [ bloom, level === 'near' ? 1 : 0 ] ), roll = random( 77 );
+	const p = new Points( [ bloom, level === 'near' ? BESIDE / 255 : 0 ] ), roll = random( 77 );
 	if ( level === 'far' ) {
 
 		const y = crown * scale, x = step / 2, z = gap / 2, sides = { foot, scale, solid: corn ? DEEP.solid : 1, tall: crown };
@@ -223,7 +228,7 @@ export class Trodden {
 
 }
 
-// The crops' material. eye: the camera's spot (x, z) and how far round it plants stand one by one; ride: the car's.
+// The crops' material. eye: the camera's spot (x, z) and whether plants stand one by one round it; ride: the car's.
 function cropMaterial( map, trodden, eye, ride ) {
 
 	const material = new MeshLambertMaterial( { map, side: DoubleSide, alphaTest: 0.42, vertexColors: true } );
@@ -237,13 +242,13 @@ function cropMaterial( map, trodden, eye, ride ) {
 uniform float windTime;
 uniform vec2 windPush;
 uniform float windSpeed;
-// (eye: the camera's x and z, how far plants stand one by one, and its height; ride: the car's x and z, 1 when there's one.)
+// (eye: the camera's x and z, 1 where plants stand one by one round it, and its height; ride: the car's x and z, 1 when there's one.)
 uniform vec4 cropEye;
 uniform vec4 cropRide;
 uniform sampler2D cropTrod;
 uniform vec4 cropWindow;
 attribute vec2 root;
-attribute vec3 look;
+attribute vec4 look;
 varying vec3 vBloom;
 varying vec3 vLook;
 varying vec2 vMiddle;` )
@@ -262,23 +267,24 @@ mat4 cropWorld = modelMatrix;
 	cropWorld = modelMatrix * instanceMatrix;
 #endif
 vMiddle = root;
-vec3 stands = ( cropWorld * ( look.y > 0.25 ? vec4( position.x, 0.0, position.z, 1.0 ) : vec4( root.x, 0.0, root.y, 1.0 ) ) ).xyz;
+vec3 stands = ( cropWorld * ( look.w > 0.25 && look.w < 0.5 ? vec4( 0.0, 0.0, 0.0, 1.0 ) : look.y > 0.25 ? vec4( position.x, 0.0, position.z, 1.0 ) : vec4( root.x, 0.0, root.y, 1.0 ) ) ).xyz;
 // Taller here and shorter there, over tens of metres, and greener or paler with it.
 float patchy = sin( stands.x * 0.051 + 1.7 * sin( stands.z * 0.037 ) ) * sin( stands.z * 0.043 + 1.3 * sin( stands.x * 0.029 ) );
-transformed.y *= 1.0 + 0.07 * patchy;
+float stiff = look.w;
+transformed.y *= 1.0 + 0.07 * patchy * ( 1.0 - stiff );
 float tall = max( transformed.y, 0.0 );
 // The gusts run over the field in waves, and what bends over shines a little.
 float along = dot( stands.xz, windPush ), side = dot( stands.xz, vec2( - windPush.y, windPush.x ) );
 float gust = 0.5 + 0.5 * sin( windTime * 1.1 - along * 0.16 + 1.4 * sin( side * 0.05 ) );
 float quiver = sin( windTime * 3.1 - along * 0.9 + side * 1.7 );
-vec2 sway = windPush * tall * tall / ( tall + 1.2 ) * ( 0.02 + 0.014 * windSpeed ) * ( 0.35 + gust + 0.18 * quiver );
+vec2 sway = windPush * tall * tall / ( tall + 1.2 ) * ( 0.02 + 0.014 * windSpeed ) * ( 0.35 + gust + 0.18 * quiver ) * ( stiff > 0.75 ? 0.0 : stiff > 0.25 ? 0.22 : 1.0 );
 vColor.rgb *= 1.0 + 0.09 * patchy + 0.09 * ( gust - 0.5 ) * min( 1.0, windSpeed / 5.0 );
 // Where it's been driven over it lies the way the car went.
 vec4 trod = texture2D( cropTrod, ( stands.xz * 2.0 - cropWindow.xy ) / cropWindow.z );
-float flat_ = trod.b;
+float flat_ = stiff > 0.75 ? 0.0 : trod.b;
 vec2 lies = trod.rg * 2.0 - 1.0;
 // (And it's parted between the car and a camera low behind it.)
-if ( cropRide.z > 0.5 ) {
+if ( cropRide.z > 0.5 && stiff < 0.25 ) {
 	vec2 line = cropRide.xy - cropEye.xy, from = stands.xz - cropEye.xy;
 	float t = clamp( dot( from, line ) / max( dot( line, line ), 0.01 ), 0.0, 1.0 );
 	vec2 off = from - line * t;
@@ -287,13 +293,19 @@ if ( cropRide.z > 0.5 ) {
 	if ( parted > flat_ ) { flat_ = parted; lies = normalize( line + vec2( 0.001 ) ) * 0.8 + normalize( off + vec2( 0.001 ) ) * 0.4; }
 }
 vec2 pushed = mix( sway, lies * tall, flat_ );
-transformed.y = transformed.y * ( 1.0 - 0.86 * flat_ ) + 0.04 * flat_;
+if ( stiff > 0.25 && flat_ > 0.0 ) {
+	// (A tree goes over whole, about its foot, and what would be under the ground is crushed on it.)
+	vec2 fall = normalize( lies + vec2( 0.001 ) ), out_ = ( cropWorld * vec4( position, 1.0 ) ).xz - stands.xz;
+	float turn = flat_ * 1.5, reach = dot( out_, fall ), up = tall * cos( turn ) - reach * sin( turn );
+	pushed = sway * ( 1.0 - flat_ ) + fall * ( reach * cos( turn ) + tall * sin( turn ) - reach );
+	transformed.y = up > 0.0 ? up : 0.05 - up * 0.12;
+} else transformed.y = transformed.y * ( 1.0 - 0.86 * flat_ ) + 0.04 * flat_;
 vColor.rgb *= 1.0 - 0.22 * flat_;
 transformed += transpose( mat3( cropWorld ) ) * vec3( pushed.x, 0.0, pushed.y );` )
 			.replace( '#include <project_vertex>', `#include <project_vertex>
 // (Beside the camera its plants stand there instead.)
 // (And corn's laid tops are for looking down on: from low they're only flat strips among the leaves.)
-if ( look.z > 0.5 && distance( cropWorld[ 3 ].xz, cropEye.xy ) < cropEye.z || abs( look.y - 0.35 ) < 0.05 && cropEye.w - stands.y < 9.0 ) gl_Position = vec4( 2.0, 2.0, 2.0, 1.0 );` );
+if ( look.z > 0.0 && distance( cropWorld[ 3 ].xz, cropEye.xy ) < cropEye.z * look.z * 255.0 || abs( look.y - 0.35 ) < 0.05 && cropEye.w - stands.y < 9.0 ) gl_Position = vec4( 2.0, 2.0, 2.0, 1.0 );` );
 		shader.fragmentShader = shader.fragmentShader
 			.replace( '#include <common>', '#include <common>\nvarying vec3 vBloom;\nvarying vec3 vLook;\nvarying vec2 vMiddle;' )
 			.replace( '#include <map_fragment>', `
@@ -315,28 +327,29 @@ diffuseColor.rgb *= cropTexel.rgb * mix( vec3( 1.0 ), vBloom * 1.05, petal );` )
 			.replace( '#include <normal_fragment_begin>', 'vec3 normal = normalize( vNormal );\nvec3 nonPerturbedNormal = normal;' );
 
 	};
-	material.customProgramCacheKey = () => 'crops:2';
+	material.customProgramCacheKey = () => 'crops:4';
 	return material;
 
 }
 
-let loading = null;
+const loading = new Map();
 
-// The picture and the plants, once: { map, plants }, or null where they can't be had (farms.js's plain shapes, then).
-export function loadCrops() {
+// A sheet's picture, and with the field crops' the plants, once each: { map, plants }, or null where they can't be had
+// (farms.js's plain shapes, then). sheet: 'crops', 'farm-rows' or 'farm-trees'.
+export function loadCrops( sheet = 'crops' ) {
 
 	if ( typeof document === 'undefined' ) return Promise.resolve( null );
-	return loading ??= Promise.all( [
-		new TextureLoader().loadAsync( `${ KIT }${ TOUCH ? '-small' : '' }.webp` ),
-		new GLTFLoader().setMeshoptDecoder( MeshoptDecoder ).loadAsync( `${ KIT }.glb` ),
+	if ( ! loading.has( sheet ) ) loading.set( sheet, Promise.all( [
+		new TextureLoader().loadAsync( `${ KIT }${ sheet }${ TOUCH ? '-small' : '' }.webp` ),
+		sheet === 'crops' ? new GLTFLoader().setMeshoptDecoder( MeshoptDecoder ).loadAsync( `${ KIT }${ sheet }.glb` ) : null,
 	] ).then( ( [ map, gltf ] ) => {
 
 		map.flipY = false;
 		map.colorSpace = SRGBColorSpace;
 		map.anisotropy = TOUCH ? 2 : 8;
 		const plants = [], at = new Vector3();
-		gltf.scene.updateMatrixWorld( true );
-		gltf.scene.traverse( o => {
+		gltf?.scene.updateMatrixWorld( true );
+		gltf?.scene.traverse( o => {
 
 			if ( ! o.isMesh ) return;
 			const { position, color } = o.geometry.attributes, one = { position: [], color: [], index: [ ...o.geometry.index.array ] };
@@ -347,17 +360,14 @@ export function loadCrops() {
 		} );
 		return { map, plants };
 
-	} ).catch( err => { console.warn( 'City Drive: no crops', err?.message ?? err ); loading = null; return null; } );
+	} ).catch( err => { console.warn( `City Drive: no ${ sheet }`, err?.message ?? err ); loading.delete( sheet ); return null; } ) );
+	return loading.get( sheet );
 
 }
 
-// What draws the fields: the material, and what it goes by as you drive.
-export function cropArt( { map, plants } ) {
-
-	const trodden = new Trodden(), eye = { value: new Vector4( 0, 0, 0, 0 ) }, ride = { value: new Vector4() };
-	return { material: cropMaterial( map, trodden, eye, ride ), plants, trodden, eye: eye.value, ride: ride.value, dispose() { this.material.dispose(); trodden.dispose(); } };
-
-}
+// What the fields go by as you drive, whichever sheet they're drawn from: where they've been driven over, the camera and the car.
+export const cropSense = () => ( { trodden: new Trodden(), eye: { value: new Vector4() }, ride: { value: new Vector4() } } );
+export const cropArt = ( { map, plants }, { trodden, eye, ride } ) => ( { material: cropMaterial( map, trodden, eye, ride ), plants } );
 
 const mixed = new Color();
 // A length of crop's own colour. roll: 0 to 1, its own.
