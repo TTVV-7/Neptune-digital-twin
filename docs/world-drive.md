@@ -684,6 +684,21 @@ taken down after a moment of silence, so nothing runs while it's quiet. **Engine
 pause menu (kept in this browser, on unless switched off) turns it all off. On the dev server it's
 off unless a test asks for it (`window.worldDriveMusicTest`, as the music).
 
+### Recorded sounds (City Drive and Hometown Heist)
+
+Besides what's made in code, a few recordings in `drive/public/sounds/` (src/drive-app/sfx.js). They were
+generated through Higgsfield on a paid plan: the effects with Mirelo SFX 2.0, the Heist's track with
+ElevenLabs Music v2.5. ElevenLabs' music terms allow a game like this as an "Indie Game" (under US$500,000
+from the game since its release and under US$1,000,000 from all games last financial year); past that,
+the track needs another plan or has to go within 60 days.
+
+- **Crashes:** a wall, a window, through a building with the ram, street things knocked over, wrecked.
+- **Rewards:** a coin for a bonus, a new sight or stunt spot, a stunt landed, a goal done, a level up.
+- **Water, air and sky:** the boat going in, a jump landing, rain and thunder.
+
+They go off with **Engine sounds** in the pause menu. Hometown Heist's music plays during a run and goes
+off with **SOUND OFF**. Tests: `npm run test:sfx`.
+
 ### The car's shadow and the feel of speed (since 2026-12-09)
 
 Google's tiles are drawn as photographed and nothing casts a shadow on them, so the car looked

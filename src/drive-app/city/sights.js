@@ -167,6 +167,7 @@ export function createSights( { scene, camera, driver, hud, game, city, outskirt
 		if ( guided ) stop();
 		if ( ! stamps.add( sight.id, sight.name ) ) return void ( guided && hud.flash?.( `${ sight.name }: you're there` ) );
 		stats.add( 'city', 'sight' );
+		game.sfx?.play( 'discovery' );
 		offer = 0;
 		const seen = seenHere(), all = seen === list.length && list.length >= 4, paid = ! jumped.has( sight.id ) && driver.active;
 		if ( paid ) driver.payTricks( [ { name: 'Sight reached', points: PAY }, ...( all ? [ { name: 'Every sight here', points: PAY_ALL } ] : [] ) ], { boost: false } );

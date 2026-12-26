@@ -507,6 +507,8 @@ const state = { vehicle: null, entry: null, start: null };
 const game = createMainGame( {
 	renderer, scene, camera, canvas: renderer.domElement, driver, hud, walker, grounds: footGrounds, showMenu, resumeDrive: () => resume(), solids: createFootSolids( { city: () => city, outskirts: () => outskirts, insides: () => insides } ),
 	open: inHole, veils: () => insides.panels(),
+	// How loud the rain is (sfx.js): as it's drawn, and none under a roof. (The weather's made further up or down.)
+	rain: () => ( weather.state.rain > 0 && ! below.state.zone ? weather.state.shown * Math.min( 1, 0.4 + weather.state.rain / 4000 ) : 0 ),
 	ride: () => state,
 	onPad: () => you.pad(),
 	echo: () => Math.max( below.state.share, halls.ride * 0.8 ),
@@ -965,6 +967,7 @@ function hurtCar( by ) {
 		driver.mult = 1;
 		driver.showScore();
 		hud.flash?.( 'Wrecked! Patching it up…', 'crash' );
+		game.sfx?.play( 'wreck' );
 
 	}
 
@@ -972,8 +975,25 @@ function hurtCar( by ) {
 
 }
 
+// A jump come down (more than a hop), and a stunt's tricks landed with it (drive.js's landedAt).
+let flying = 0, landed = - Infinity, flashed = false;
+function hearJumps() {
+
+	if ( driver.grounded && flying > 0.5 && ! float.on && ! driver.aircraft?.on ) game.sfx?.play( 'landing', Math.min( 1, 0.4 + flying / 3 ) );
+	flying = driver.airTime;
+	if ( driver.landedAt > landed ) game.sfx?.play( 'trick' );
+	landed = driver.landedAt;
+
+}
+
 // Into a steel column of a raised railway (elevated.js), so fast (m/s).
-function struckColumn( into ) { if ( into > HARD ) hurtCar( ( into - HARD ) / 85 ); }
+function struckColumn( into ) {
+
+	if ( into <= HARD ) return;
+	game.sfx?.play( 'wall', Math.min( 1, 0.35 + into / 25 ) );
+	hurtCar( ( into - HARD ) / 85 );
+
+}
 
 let thrownBack = null;
 const PLAIN_WALLS = new Set( [ 'tunnels', 'landmarks', 'bridgeworks', 'parkades', 'front steps' ] );
@@ -991,6 +1011,15 @@ driver.onWall = ( into, wall ) => {
 	for ( let o = hit?.object; o; o = o.parent ) if ( PLAIN_WALLS.has( o.name ) ) glass = false;
 	// (Broken into: workshop.js's opened a hole there.)
 	if ( ! wall.brokeIn ) damage.wall( hit ? hit.point : point, wallNormal, into, glass );
+	// (Into a building: the wall coming down. Else the thud, as hard as it was met, and its window.)
+	if ( wall.brokeIn ) game.sfx?.play( 'building' );
+	else {
+
+		game.sfx?.play( 'wall', Math.min( 1, 0.35 + into / 25 ) );
+		if ( glass && into >= GLASS ) game.sfx?.play( 'window' );
+
+	}
+
 	if ( glass && into >= GLASS ) scoreHit( 'Window smashed', 50 );
 	if ( into >= SMASH ) {
 
@@ -1034,6 +1063,9 @@ function scoreHit( name, points ) {
 	stats.once( 'city', 'first_hit' );
 	you.hit( name );
 	workshop.hit( name );
+	// (A window's and a wall's own sounds are played where they're met.)
+	if ( name === 'Through a building' ) game.sfx?.play( 'building' );
+	else if ( name !== 'Window smashed' && name !== 'Wall smashed' ) game.sfx?.play( 'bins', Math.min( 1, 0.55 + points / 300 ) );
 	cheer( Math.min( 1.2, 0.4 + points / 200 ) );
 	// (Cars and the heavier things hurt the car a little too.)
 	if ( points >= 100 && name !== 'Wall smashed' ) hurtCar( ( points >= 200 ? 0.07 : 0.035 ) * ( driver.power?.hurt ?? 1 ) );
@@ -2533,7 +2565,12 @@ function afloat( dt ) {
 	if ( ! boat ) return;
 	// (Flooded, as high as the flood is: deep enough, and not up on a bridge over it.)
 	const { kind, land } = waterAt( driver.east, driver.north ), flooded = flooding.depth > ( float.on ? 0.65 : 0.85 ) && driver.y < land + flooding.depth + 0.6;
-	if ( float.update( dt, { grounded: driver.grounded, y: driver.y, ground: land, flooded, under: !! below.state.zone, pond: kind === 'lake' } ) ) hud.flash?.( float.on ? 'Boat mode' : 'Back on land' );
+	if ( float.update( dt, { grounded: driver.grounded, y: driver.y, ground: land, flooded, under: !! below.state.zone, pond: kind === 'lake' } ) ) {
+
+		hud.flash?.( float.on ? 'Boat mode' : 'Back on land' );
+		if ( float.on ) game.sfx?.play( 'splash' );
+
+	}
 
 	if ( boat.mesh.parent !== entry.pivot ) {
 
@@ -2696,6 +2733,7 @@ renderer.setAnimationLoop( time => {
 	if ( driver.active ) {
 
 		guard( 'driver', () => driver.update( dt ) );
+		guard( 'jumps', hearJumps );
 		guard( 'count', () => countDriving( dt ) );
 
 	}
@@ -2758,6 +2796,7 @@ renderer.setAnimationLoop( time => {
 			}
 
 			you.stunt();
+			if ( jump.first ) game.sfx?.play( 'discovery' );
 			driver.payTricks( [ { name: jump.first ? 'Stunt spot found' : 'Stunt spot', points: jump.first ? 500 : 100 } ] );
 
 		}
@@ -2865,6 +2904,9 @@ renderer.setAnimationLoop( time => {
 
 		weather.shelter( !! ( below.state.eye?.roofed || below.state.zone?.roofed || submarine.under || halls.eye > 0.3 || halls.glazed || insides.state.inside ) );
 		weather.update( dt );
+		// Thunder, a moment after the lightning.
+		if ( weather.flashing && ! flashed ) game.sfx?.play( 'thunder', 1, 0.6 + Math.random() );
+		flashed = weather.flashing;
 
 	} );
 	guard( 'light', () => light( dt ) );
