@@ -58,7 +58,7 @@ def cladding():
     """Split blocks in cream and buff, in low uneven rows."""
     N = 768
     rnd = np.random.default_rng(2)
-    c = np.ones((N, N, 3)) * rgb(0xb7a88c)
+    c = np.ones((N, N, 3)) * rgb(0xc8ba9e)
     y = 0
     grain = 0.09 * noise((N, N), 6, 7, rnd) + 0.07 * noise((N, N), 2, 2, rnd)
     while y < N:
@@ -68,7 +68,7 @@ def cladding():
         while x < N + first - 12:
             w = int(h * rnd.uniform(1.2, 4.0))
             w = N + first - x if N + first - x - w < 30 else w
-            col = rgb([0xd9cba9, 0xcfbd96, 0xe3d8bd, 0xc8b08a, 0xd6c6a4][rnd.integers(5)]) * (1 + rnd.uniform(-0.07, 0.07))
+            col = rgb([0xe9dcbb, 0xe0cfa8, 0xf0e6cd, 0xd9c29b, 0xe6d7b6][rnd.integers(5)]) * (1 + rnd.uniform(-0.07, 0.07))
             v, u = np.mgrid[0:h, 0:w]
             near = np.minimum(np.minimum(v, h - 1 - v), np.minimum(u, w - 1 - u))
             at = np.ix_(np.arange(y, y + h), np.arange(x, x + w) % N)
@@ -358,7 +358,7 @@ def church():
     def flag(*ring):
         paving.poly(*[(x, 0.07, z) for x, z in ring])
         k.band(trim, list(ring), -0.1, 0.19, 0.07)
-    flag((16.0, 1.9), (50.9, 1.9), (48.3, -1.9), (16.0, -1.9))
+    flag((16.0, 1.9), (54.4, 1.9), (51.8, -1.9), (16.0, -1.9))
     for z, s in ((3.0, 1), (-3.0, 2)):
         for x in (20.0, 27.5, 35.0):
             k.bed(soil, blooms, x, z, 4.6, 0.9, s + int(x))
