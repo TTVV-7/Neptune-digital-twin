@@ -100,7 +100,7 @@ import { raiseSquare } from './square-shapes.js';
 import { buildAirport } from './airport.js';
 import { airfieldTest } from './airfields.js';
 import { createAirfields } from './airfield-flight.js';
-import { evenGround, iconsIn, inYard, squareLights } from './icon-places.js';
+import { evenGround, iconsIn, inYard, paveYards, squareLights } from './icon-places.js';
 import { lionYards } from './own-bridges.js';
 import { drawnBeyond, floodLies, seaMoves } from './water.js';
 import { createFlood, wading } from './flood.js';
@@ -1406,6 +1406,8 @@ async function openCity( id, { hold = false } = {} ) {
 		if ( icons?.landmarks.length ) data.landmarks = [ ...data.landmarks ?? [], ...icons.landmarks ];
 		// (Its own ground level, under one that lies on it with a pool and a square: `evened`.)
 		for ( const icon of icons?.landmarks ?? [] ) if ( icon.evened && data.ground?.heights ) evenGround( { e: icon.at[ 0 ], n: icon.at[ 1 ], heading: icon.heading, flat: icon.evened }, data.ground, i => data.ground.kinds?.[ i ] === 1, 0 );
+		// (And its own paved ground, where the map has it as a park.)
+		if ( icons?.landmarks.length && data.ground ) paveYards( icons.landmarks, data.ground, ( data.ground.kinds_names ?? [ 'land', 'sea', 'green' ] ).indexOf( 'green' ) );
 		// The overhead wires the map has (scripts/make-wires.py).
 		const wires = await sides.wires;
 

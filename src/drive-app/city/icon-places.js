@@ -231,6 +231,8 @@ export const ICON_PLACES = [
 	{ id: 'marine-building', lat: 49.287452, lon: - 123.117143, reach: 20, heading: 43.8, size: [ 65, 45 ], clear: [ [ - 26, - 11, 5, 15 ], [ 5, - 14, 41, 17 ] ] },
 	{ id: 'sun-tower', lat: 49.281, lon: - 123.108474, reach: 20, heading: 36.5, size: [ 37, 24 ], clear: [ [ - 17, - 11, 11, 11 ], [ 10, - 4, 15, 11 ] ] },
 	{ id: 'dominion-building', lat: 49.28298, lon: - 123.109698, reach: 20, heading: 15.4, size: [ 53, 27 ], clear: [ [ - 20, - 4, 3, 12 ], [ 13, - 2, 22, 9 ] ] },
+	{ id: 'hotel-vancouver', lat: 49.28389, lon: - 123.12095, reach: 45, heading: 44.8, size: [ 82, 80 ], clear: [ - 58, - 34, 22, 42 ] },
+	{ id: 'art-gallery', lat: 49.28295, lon: - 123.12047, reach: 45, heading: 44.8, size: [ 98, 64 ], clear: [ [ - 70, - 28, - 28, 0 ], [ - 30, - 28, 24, 37 ] ], yard: [ [ - 64, 0, - 8, 37 ], [ 16, - 28, 66, 40 ] ] },
 	{ id: 'vancouver-city-hall', lat: 49.260888, lon: - 123.113957, reach: 38, heading: 91.3, size: [ 77, 38 ], clear: [ - 36, - 20, 36, 20 ] },
 	{ id: 'vancouver-house', lat: 49.274937, lon: - 123.131021, reach: 26, heading: 18.3, size: [ 134, 54 ], clear: [ - 14, - 8, 12, 14 ] },
 	{ id: 'planetarium', lat: 49.276256, lon: - 123.144447, reach: 62, heading: 90, size: [ 160, 160 ], clear: [ - 54, - 54, 54, 33 ], also: [ [ 58, 75, 72, 100 ] ], summit: 0.47, flat: [ - 57, - 57, 57, 36 ], evened: true, bare: [ - 57, - 57, 57, 36 ], stand: [ - 16, 52, 0, 0 ], open: 8 },
@@ -1567,6 +1569,23 @@ export function upNow( { season }, now = new Date() ) {
 // Whether a spot is in one of a city's landmarks' yards (or where it's `bare`), or only whether it's `bare`.
 // ( `tracks`: whether a railway's kept off it, which it isn't in a port's `works`.)
 export const onBare = ( landmarks, east, north ) => inYard( landmarks, east, north, true );
+// A landmark's paved ground in a ready-made city, whose map may have it as a park: its lawn (`green`, by its number) made plain land, which is paved
+// among buildings. The city's own `ground` is changed.
+export function paveYards( landmarks, { columns, rows, spacing, west, north, kinds }, green, land = 0 ) {
+
+	for ( const { yard, at, heading } of landmarks ) if ( yard && kinds ) {
+
+		const [ c, r ] = [ ( at[ 0 ] - west ) / spacing, ( north - at[ 1 ] ) / spacing ], reach = 200 / spacing;
+		for ( let y = Math.max( 0, Math.ceil( r - reach ) ); y < Math.min( rows, r + reach ); y ++ ) for ( let x = Math.max( 0, Math.ceil( c - reach ) ); x < Math.min( columns, c + reach ); x ++ ) {
+
+			if ( kinds[ y * columns + x ] === green && inYard( [ { yard, at, heading } ], west + x * spacing, north - y * spacing ) ) kinds[ y * columns + x ] = land;
+
+		}
+
+	}
+
+}
+
 export function inYard( landmarks, east, north, bareOnly = false, tracks = false ) {
 
 	for ( const { yard: paved, bare, works, at, heading } of landmarks ?? [] ) if ( bare || ! bareOnly && ( paved || works ) ) {
