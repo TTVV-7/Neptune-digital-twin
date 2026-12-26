@@ -1,12 +1,12 @@
 // How long City Drive takes to open on a phone's connection, and what it downloads meanwhile.
 //   npm run build:drive && node scripts/time-city-on-phone.mjs 'place=40.758,-73.9855&go=1' ['place=…' …]
 // The built site at a phone's size, everything (map tiles too) sharing one made-up line. Nothing is drawn.
-// The tiles come from CITY_TILE_CACHE, which profile-city.mjs fills: run that for the same spot first.
+// The map's tiles are kept in CITY_TILE_CACHE (profile-city.mjs's too): a place's first run fetches them, so go by its second.
 // MBPS=9 and LAT=85 (ms): the line; D=<folder> another build; DESK=1 a computer's size; LIST=20 the biggest
-// files, each with when it was asked for and had; PORT.
+// files, each with when it was asked for and had; STAGES=1 when each part of the opening began; PORT.
 import { execFileSync } from 'node:child_process';
 import { createHash } from 'node:crypto';
-import { existsSync, mkdtempSync, readFileSync } from 'node:fs';
+import { existsSync, mkdirSync, mkdtempSync, readFileSync, writeFileSync } from 'node:fs';
 import { createSecureServer } from 'node:http2';
 import { createRequire } from 'node:module';
 import { homedir, tmpdir } from 'node:os';
@@ -45,7 +45,9 @@ setInterval( () => {
 }, 10 );
 const line = n => new Promise( done => setTimeout( () => live.add( { n, done } ), LAT ) );
 
-let got = [], began = 0;
+let got = [], began = 0, fetched = 0;
+const had = new Set();
+mkdirSync( CACHE, { recursive: true } );
 const note = ( name, bytes, from ) => got.push( { name, bytes, from: Math.round( from - began ), to: Math.round( performance.now() - began ) } );
 
 // The site, over HTTP/2 as Cloudflare serves it, its scripts packed.
@@ -66,8 +68,9 @@ createSecureServer( { key: readFileSync( key ), cert: readFileSync( cert ), allo
 
 	}
 
-	await line( bytes );
-	note( file.replace( D, '' ), bytes, from );
+	// (A script asked for again, as each worker on a phone does, comes from a real browser's own store. Playwright's is turned off.)
+	if ( ! /\/assets\//.test( file ) || ! had.has( file ) ) { await line( bytes ); note( file.replace( D, '' ), bytes, from ); }
+	had.add( file );
 	res.writeHead( 200, { 'content-type': TYPES[ kind ] ?? 'application/octet-stream' } );
 	res.end( body );
 
@@ -79,11 +82,37 @@ for ( const at of process.argv.slice( 2 ) ) {
 	const context = await browser.newContext( { ignoreHTTPSErrors: true, ...process.env.DESK ? { viewport: { width: 1280, height: 720 } } : { viewport: { width: 390, height: 844 }, deviceScaleFactor: 1.5, hasTouch: true, isMobile: true } } );
 	const page = await context.newPage();
 	await context.addInitScript( () => { for ( const name of [ 'drawElements', 'drawArrays', 'drawElementsInstanced', 'drawArraysInstanced' ] ) WebGL2RenderingContext.prototype[ name ] = () => {}; } );
+	if ( process.env.STAGES ) await context.addInitScript( () => {
+
+		// (The cover's own words, as they're said: cityLoad is made by the page after this.)
+		let load;
+		window.stagesHeard = [];
+		Object.defineProperty( window, 'cityLoad', { configurable: true, get: () => load, set( value ) {
+
+			load = value;
+			const progress = load.progress;
+			load.progress = ( ...now ) => { window.stagesHeard.push( [ Math.round( performance.now() ), ...now ] ); return progress.apply( load, now ); };
+
+		} } );
+
+	} );
+	page.on( 'console', m => process.env.STAGES && / place \{/.test( m.text() ) && console.log( '  ', m.text().slice( 0, 70 ) ) );
 	await context.route( url => ! url.href.startsWith( `https://localhost:${ PORT }` ), async route => {
 
 		const from = performance.now(), url = route.request().url(), range = route.request().headers().range ?? '';
 		const file = join( CACHE, createHash( 'sha1' ).update( `${ url } ${ range }` ).digest( 'hex' ) );
-		if ( ! existsSync( file + '.json' ) ) return route.abort();
+		if ( ! existsSync( file + '.json' ) ) {
+
+			// (A place's first time: not one to go by, as its tiles are being fetched.)
+			if ( ! /overturemaps-extras|elevation-tiles-prod/.test( url ) ) return route.abort();
+			const res = await fetch( url, range ? { headers: { range } } : {} ).catch( () => null );
+			if ( ! res || res.status >= 500 ) return route.abort();
+			fetched ++;
+			writeFileSync( file, Buffer.from( await res.arrayBuffer() ) );
+			writeFileSync( file + '.json', JSON.stringify( { status: res.status, headers: { ...Object.fromEntries( res.headers ), 'access-control-allow-origin': '*', 'access-control-expose-headers': '*' } } ) );
+
+		}
+
 		const { status, headers } = JSON.parse( readFileSync( file + '.json' ) ), body = readFileSync( file );
 		delete headers[ 'content-encoding' ];
 		await line( body.length );
@@ -92,10 +121,13 @@ for ( const at of process.argv.slice( 2 ) ) {
 
 	} );
 	got = [];
+	fetched = 0;
+	had.clear();
 	began = performance.now();
 	await page.goto( `https://localhost:${ PORT }/city/?${ at }`, { timeout: 90000 } );
 	await page.waitForFunction( () => window.cityDrive?.driver?.active, null, { timeout: 110000 } );
-	console.log( `${ at }: driving after ${ ( await page.evaluate( () => performance.now() ) / 1000 ).toFixed( 1 ) } s, ${ ( got.reduce( ( sum, g ) => sum + g.bytes, 0 ) / 1e6 ).toFixed( 1 ) } MB` );
+	console.log( `${ at }: driving after ${ ( await page.evaluate( () => performance.now() ) / 1000 ).toFixed( 1 ) } s, ${ ( got.reduce( ( sum, g ) => sum + g.bytes, 0 ) / 1e6 ).toFixed( 1 ) } MB${ fetched ? ' (its map fetched for the first time: run it again)' : '' }` );
+	if ( process.env.STAGES ) console.log( ( await page.evaluate( () => window.stagesHeard ) ).map( ( [ at, share, label ] ) => `  ${ at } ms  ${ Number( share ).toFixed( 2 ) }  ${ label }` ).join( '\n' ) );
 	const files = new Map();
 	for ( const { name, bytes, from, to } of got ) {
 

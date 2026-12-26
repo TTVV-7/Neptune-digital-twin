@@ -3062,7 +3062,7 @@ and caps are times the effects' detail (0.6 on a touch screen). The boost's flam
 meshopt's filters (level 'high': octahedral normals in the same int8 layout as before) and simplifies
 any mesh over 160k triangles (the hi3D garages were ~690k). Run it after adding or remaking a model.
 KTX2 textures were tried and dropped: ETC1S/UASTC made every car bigger to download than its WebP
-textures. `drive/public/_headers` keeps built `/assets/*` for a year (hashed names) and models, pictures,
+textures. `drive/public/_headers` keeps built `/assets/*` for a year (hashed names), City Drive's `/city/assets/*` for an hour, and models, pictures,
 sounds and measured data an hour, then stale-while-revalidate for a week (City Drive's cities the hour
 only; `library.json` and the pages not at all).
 
