@@ -225,7 +225,7 @@ export const ICON_PLACES = [
 	{ id: 'harbour-centre', lat: 49.284693, lon: - 123.111932, reach: 40, heading: 134.3, size: [ 83, 81 ], clear: [ - 34, - 34, 34, 34 ], kit: true },
 	{ id: 'science-world', lat: 49.273373, lon: - 123.103654, reach: 50, heading: 65.3, size: [ 100, 81 ], clear: [ - 42, - 38, 42, 38 ], kit: true },
 	{ id: 'steam-clock', lat: 49.284384, lon: - 123.108889, reach: 3, heading: 30, size: [ 2, 2 ], clear: [ - 2, - 2, 2, 2 ], kit: true },
-	{ id: 'public-library', lat: 49.279725, lon: - 123.115577, reach: 55, heading: 44.8, size: [ 148, 78 ], clear: [ - 76, - 42, 33, 42 ] },
+	{ id: 'public-library', lat: 49.279725, lon: - 123.115577, reach: 55, heading: 44.8, size: [ 150, 80 ], clear: [ - 76, - 42, 75, 42 ] },
 	{ id: 'rogers-arena', lat: 49.277786, lon: - 123.108774, reach: 70, heading: 127.2, size: [ 140, 115 ], clear: [ - 25, - 25, 40, 20 ] },
 	{ id: 'convention-centre', lat: 49.28909, lon: - 123.116013, reach: 100, heading: 113.1, size: [ 214, 173 ], afloat: true, floats: true, clear: [ [ - 97, 22, 73, 72 ], [ - 80, - 28, 88, 22 ], [ - 54, - 86, 112, - 28 ] ] },
 	{ id: 'marine-building', lat: 49.287452, lon: - 123.117143, reach: 20, heading: 43.8, size: [ 65, 45 ], clear: [ [ - 26, - 11, 5, 15 ], [ 5, - 14, 41, 17 ] ] },

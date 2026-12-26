@@ -62,71 +62,6 @@ def scaled(pts, q, c=None):
     return [(c[0] + (x - c[0]) * q, c[1] + (z - c[1]) * q) for x, z in pts]
 
 
-def public_library():
-    # The Central Library: a glass box of books inside an oval, colonnaded wall the colour of sandstone,
-    # broken open at its corners, with a second arm of the wall sweeping round the square's far side.
-    k = Kit()
-    sand = mat("travertine", 0xC79F86, 0.9)
-    pale = mat("lib_cap", 0xD8B79F, 0.9)
-    inner = glass(0x54727A)
-    dark = mat("lib_dark", 0x4B3F39, 0.9)
-    frame = mat("lib_frame", 0xA9B4B4, 0.5, 0.2)
-    roof = mat("lib_roof", 0xA8A096, 0.95)
-    green = mat("lib_garden", 0x6E8A4E, 1.0)
-    cx, cz = -4.5, -4.5
-
-    def ring(points, tall, thick, tiers):
-        """A stretch of the colonnade: tiers of paired columns with deep openings, both faces."""
-        n = len(points) - 1
-        for i in range(n):
-            p, q = points[i], points[i + 1]
-            F, h = wall(p, q, (cx, cz))
-            y = 0.0
-            for t, (high, wide) in enumerate(tiers):
-                bays = 1 if t == 0 else 2
-                for b in range(bays):
-                    a0, a1 = mix(-h, h, b / bays), mix(-h, h, (b + 1) / bays)
-                    mid, half = (a0 + a1) / 2, (a1 - a0) / 2 * wide
-                    top = y + high
-                    # Its piers, its lintel, the dark behind.
-                    for s0, s1 in ((a0, mid - half), (mid + half, a1)):
-                        k.box(sand, (s1 - s0, high - 1.0, thick), ((s0 + s1) / 2, y, -thick / 2), F)
-                    k.box(sand, (a1 - a0 + 0.02, 1.0, thick), (mid, top - 1.0, -thick / 2), F)
-                    if t:
-                        k.poly(dark, F(mid - half, y, -thick * 0.8), F(mid + half, y, -thick * 0.8), F(mid + half, top - 1, -thick * 0.8), F(mid - half, top - 1, -thick * 0.8))
-                        k.box(pale, (half * 2, 0.35, 0.5), (mid, y, -0.1), F)
-                k.box(pale, (h * 2 + 0.3, 0.55, thick + 0.9), (0, y + high - 0.45, -thick / 2), F)
-                y += high
-            k.box(pale, (h * 2 + 0.35, 1.1, thick + 1.5), (0, y - 0.3, -thick / 2), F)
-
-    tiers = [(8.6, 0.72), (6.2, 0.6), (6.2, 0.6), (6.2, 0.6), (6.2, 0.6), (5.6, 0.62)]
-    oval = lambda a, r=1.0: (cx + math.cos(a) * 47 * r, cz + math.sin(a) * 34.5 * r)  # noqa: E731
-    arc = lambda a, b, r=1.0: [oval(mix(a, b, i / max(1, round((b - a) * 41 / 5.4))), r) for i in range(max(1, round((b - a) * 41 / 5.4)) + 1)]  # noqa: E731
-    deg = math.radians
-    ring(arc(deg(-128), deg(-52), 1.0), 39, 1.6, tiers)
-    ring(arc(deg(-42), deg(48), 1.0), 39, 1.6, tiers)
-    ring(arc(deg(132), deg(222), 1.0), 39, 1.6, tiers)
-    # The reading galleries between the oval and the box: glass, with bridges over a gap.
-    for a, b in ((-126, -54), (-40, 46), (134, 220)):
-        pts = arc(deg(a), deg(b), 0.93)
-        for p, q in zip(pts, pts[1:]):
-            F, h = wall(p, q, (cx, cz))
-            k.facade(frame, inner, F, -h, h, 0, 36.5, 2, 9, (0.06, 0.1), 0.2)
-        k.poly(roof, *[(x, 36.5, z) for x, z in pts])
-    # The box itself, its garden on top.
-    box = oblong(-35.5, 25.5, -27, 17.5)
-    block(k, frame, inner, box, 0, 34, 4.4, 3.8, (0.07, 0.14), 0.3, green, 1.2)
-    block(k, frame, inner, oblong(-34.5, 24.5, -18, 12), 34, 38, 4.4, 4, (0.07, 0.14), 0.3, roof, 0.8)
-    # The arm that sweeps round, and the glass concourse between it and the library.
-    arm = [(-73, -4), (-69.5, 3), (-65, 9.6), (-59.5, 15.6), (-53, 21), (-45.5, 26), (-37, 30.4), (-28, 34), (-18.5, 36.6), (-9, 38), (0.5, 38.2), (10, 37), (19, 34.6), (27.5, 31)]
-    ring(arm, 24, 1.8, tiers[:4])
-    back = [p for p in arm if p[0] > -48]
-    k.grid(inner, [[(x, 21.5, z - 1.8) for x, z in back], [(x * 0.86 - 1, 24.5, 17.5) for x, z in back]], angle=20)
-    for x, z in back:
-        k.pipe(frame, [(x, 21.6, z - 1.8), (x * 0.86 - 1, 24.7, 17.5)], 0.22, 4)
-    return k.node("public-library", 7.0, 0.45, 12)
-
-
 def vancouver_house():
     # The tower that starts as a thin triangle squeezed beside the bridge and twists out, floor by
     # floor, to a full rectangle 49 storeys up: a honeycomb of white boxes round copper balconies.
@@ -364,7 +299,7 @@ def cement_silos():
     return k.node("cement-silos", 8.0, 0.5, 12)
 
 
-BUILD = {f.__name__.replace("_", "-"): f for f in (public_library, vancouver_house, bloedel_conservatory, rogers_arena, cement_silos)}
+BUILD = {f.__name__.replace("_", "-"): f for f in (vancouver_house, bloedel_conservatory, rogers_arena, cement_silos)}
 
 if __name__ == "__main__":
     out, *ids = sys.argv[1:]
