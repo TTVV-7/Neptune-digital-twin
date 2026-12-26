@@ -8091,7 +8091,14 @@ the browser builds from a pick on the globe (`src/drive-app/city/place.js`). A f
   clear of haze, and past its 30 km more of the same in 20 km pieces round the plane (a point every 500 m). One
   elevation picture and one cover tile, about 100 km across, serve several pieces. Where no ground is built
   yet, the plane goes by the simple land's height (`driver.landUnder`), and a ride that lands there waits for
-  its square. Test: `npm run test:city-wide-land`.
+  its square. Out of the plane (`driver.bailing`) it falls all the way: where it lands is asked for at once, and
+  over ground that isn't built yet it's slowed under 1,500 m (`easedFall`). Test: `npm run test:city-wide-land`.
+- **The buildings below a plane** (`from-above.js`) are all that's shown on that simple ground: plain blocks, up to
+  9,000 m (6,000 m on a phone), over which they can't be made out. They come from the open map's own building tiles, never
+  our Worker, and mostly from its smaller copies: one z12 tile does for about 50 km2 and z13 is read nearer. Those
+  have no heights, so a building's is guessed from the ground it covers (`guessed` in `skyline.js`); the full z14
+  tiles, with heights, are only read nearer than 2,600 m and slower than 540 km/h. Off with `?skyline=0`. Test:
+  `npm run test:city-from-above`.
 - **`panes`** in `regions.js`: the colours of a region's glass, where its towers are paler than most.
 - **Buildings read from photos** (New York; `scripts/new-york/`, `real-looks.js`): photos on Wikimedia Commons are
   lined up with the open map, and what each building in them is made of, its colour, its shape and its

@@ -205,6 +205,7 @@
     "test:city-farms": "node --test scripts/test-city-farms.mjs",
     "test:city-far": "node --test scripts/test-city-far.mjs",
     "test:city-wide-land": "node --test scripts/test-city-wide-land.mjs",
+    "test:city-from-above": "node --test scripts/test-city-from-above.mjs",
     "test:city-deeds": "node --test scripts/test-city-deeds.mjs",
     "test:loading-games": "node --test scripts/test-loading-games.mjs",
     "test:mini-boards": "node --test scripts/test-mini-boards.mjs",
