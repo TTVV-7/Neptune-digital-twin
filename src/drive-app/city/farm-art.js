@@ -12,14 +12,14 @@ const ROWS = 'farm-rows', WOODS = 'farm-trees';
 
 // The row crops. lanes: rows to a strip; wide: a plant's width (m); closed: they meet, and hide the ground; turn: how far its
 // plants are turned, where they all face one way; wall: a hedge or a trellis, the same from beside (clipped: its top's flat); foot: the shade at its foot;
-// top: how far up its laid tops are, and shine: how light; mixed: its plants aren't all one kind, and the picture of some by themselves has them all.
+// low: seen from over it even close by, so its laid top's there too; top: how far up its laid tops are, and shine: how light; mixed: its plants aren't all one kind, and the picture of some by themselves has them all.
 const LANES = {
 	field: { cell: 'field', lanes: 6, wide: 0.6, every: 0.32, closed: true, foot: 0.5, top: 0.62 },
 	soybeans: { cell: 'soy', lanes: 3, wide: 0.75, every: 0.3, closed: true, foot: 0.4 },
 	pulses: { cell: 'pulse', lanes: 4, wide: 0.6, every: 0.28, closed: true, foot: 0.45 },
 	potatoes: { cell: 'potato', lanes: 3, wide: 0.75, every: 0.3, foot: 0.45 },
 	rice: { cell: 'rice', lanes: 5, wide: 0.5, every: 0.27, closed: true, foot: 0.72, shine: 0.84 },
-	vegetables: { cell: 'lettuce', lanes: 3, wide: 0.42, every: 0.35, foot: 0.7 },
+	vegetables: { cell: 'lettuce', lanes: 3, wide: 0.42, every: 0.35, foot: 0.7, low: true },
 	lavender: { cell: 'lavender', lanes: 2, wide: 1.1, every: 0.5, foot: 0.7, top: 0.52 },
 	cotton: { cell: 'cotton', lanes: 2, wide: 0.86, every: 0.34, foot: 0.6 },
 	berries: { cell: 'berry', lanes: 1, wide: 1.3, every: 0.8, foot: 0.6 },
@@ -54,7 +54,7 @@ export function farmKind( type, name = type?.shape ) {
 // A length of rows, `step` along x and `gap` across.
 function rowShape( { id }, { step, gap }, level, sparse ) {
 
-	const { cell, lanes, wide, every, closed, turn, mixed, wall, clipped, stiff = 0, foot, top: top_, shine = 1.12 } = LANES[ id ], sides = mixed ? `${ cell }One` : cell, side = CELLS[ sides ], top = CELLS[ `${ cell }Top` ];
+	const { cell, lanes, wide, every, closed, turn, mixed, wall, clipped, stiff = 0, foot, low, top: top_, shine = 1.12 } = LANES[ id ], sides = mixed ? `${ cell }One` : cell, side = CELLS[ sides ], top = CELLS[ `${ cell }Top` ];
 	// (By themselves, where there's a picture of that.)
 	const alone = CELLS[ `${ cell }One` ] ? `${ cell }One` : cell, own = CELLS[ alone ];
 	const p = new Points( [ 0, level === 'near' ? ( ! wall ? BESIDE : clipped ? 0 : CLOSE ) / 255 : 0, stiff ] ), roll = random( 77 ), look = { foot, scale: 1 }, share = step / side.long;
@@ -112,6 +112,7 @@ function rowShape( { id }, { step, gap }, level, sparse ) {
 	}
 
 	// Plant by plant: a few cards each, every way round, or as they face.
+	if ( low ) for ( let i = 0; i < 2; i ++ ) lid( p, `${ cell }Top`, ( i / 2 - 0.5 ) * step, - gap / 2, i / 2 * step, gap / 2, side.tall * 0.6, 1 );
 	const n = Math.max( 1, Math.round( step / ( every * ( sparse ? 1.35 : 1 ) ) ) ), cards = closed ? 2 : 3;
 	for ( let r = 0; r < lanes; r ++ ) for ( let i = 0; i < n; i ++ ) {
 
