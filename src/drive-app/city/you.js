@@ -384,6 +384,8 @@ export function createYou( { scene, camera, driver, hud, chase, game, ride, city
 	function has( need ) {
 
 		if ( need === 'police' ) return chase.on;
+		// (The real 3D Earth's: earth-tour.js.)
+		if ( need === 'traffic' ) return false;
 		if ( need === 'stunts' ) return ( of?.stunts?.spots.length ?? 0 ) > 0;
 		// (On the car's own level: the ones on roofs were counted once, on a street with none.)
 		if ( need === 'parked' || need === 'things' ) return nearest( of?.smash?.near( driver.east, driver.north, need === 'parked' ? 250 : 150 ) ?? [], wantedBy( { id: need === 'parked' ? 'parked' : 'street' } ), driver, 8 ).length >= 8;

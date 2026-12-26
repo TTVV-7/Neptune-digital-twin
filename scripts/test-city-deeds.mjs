@@ -117,7 +117,7 @@ describe( 'the Worker: /api/deeds', () => {
 	test( 'turned away: odd numbers, another world, no visit, someone else\'s, too soon', async () => {
 
 		const base = d1(), a = player( base ), b = player( base ), visit = await visitAt( T0 );
-		for ( const [ change, status ] of [ [ { tasks: 0 }, 400 ], [ { tasks: - 1 }, 400 ], [ { tasks: 1.5 }, 400 ], [ { tasks: 51 }, 400 ], [ { tasks: '3' }, 400 ], [ { landmarks: [ [ 'x', 'y' ] ] }, 400 ], [ { landmarks: [ 4 ] }, 400 ], [ { landmarks: {} }, 400 ], [ { place: 'Furka Pass' }, 400 ], [ { place: 5 }, 400 ], [ { visit: 'nope' }, 403 ], [ { secret: 'x'.repeat( 32 ) }, 403 ] ] ) assert.equal( ( await post( base, a, visit, { tasks: 1, ...change }, T0 ) ).status, status, JSON.stringify( change ) );
+		for ( const [ change, status ] of [ [ { tasks: 0 }, 400 ], [ { tasks: - 1 }, 400 ], [ { tasks: 1.5 }, 400 ], [ { tasks: 51 }, 400 ], [ { tasks: '3' }, 400 ], [ { landmarks: [ [ 'x', 'y' ] ] }, 400 ], [ { landmarks: [ 4 ] }, 400 ], [ { landmarks: {} }, 400 ], [ { place: 'Tycho crater (Moon)' }, 400 ], [ { place: 5 }, 400 ], [ { visit: 'nope' }, 403 ], [ { secret: 'x'.repeat( 32 ) }, 403 ] ] ) assert.equal( ( await post( base, a, visit, { tasks: 1, ...change }, T0 ) ).status, status, JSON.stringify( change ) );
 		assert.equal( ( await post( base, a, visit, { tasks: 1 }, T0 ) ).status, 200 );
 		assert.equal( ( await post( base, a, visit, { tasks: 1 }, T0 + 1000 ) ).status, 429 );
 		assert.equal( ( await post( base, b, visit, { tasks: 1 }, T0 + GAP * 1000 ) ).status, 403 );
