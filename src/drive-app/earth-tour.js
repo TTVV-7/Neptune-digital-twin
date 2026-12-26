@@ -4,6 +4,7 @@ import { createDeeds } from './city/deeds.js';
 import { createGoals, progressText } from './city/goals.js';
 import { createSights, makeBeam } from './city/sights.js';
 import { createDriven } from './city/driven.js';
+import { createTrips } from './city/trips.js';
 import { createEarthGold } from './earth-gold.js';
 import { createEarthStunts } from './earth-stunts.js';
 import { between, layWay, middleOf, nearestStreet, prepareWay, someStreet, squareOf } from './earth-roads.js';
@@ -18,6 +19,8 @@ import { between, layWay, middleOf, nearestStreet, prepareWay, someStreet, squar
 // Stunt ramps to jump (earth-stunts.js), and the police after you once you've smashed enough of the
 // traffic (city/chase.js, City Drive's own, fetched once they're switched on in the pause menu; off till
 // then, as there).
+//
+// Directions to anywhere typed, by road (city/trips.js): a blue line on the road and the next turn.
 //
 // And the streets driven turn gold, with how much of where you are is driven (earth-gold.js).
 //
@@ -44,13 +47,29 @@ const RAMP = { first: 500, again: 100 };
 const storage = fn => { try { return fn(); } catch { return null; } };
 
 const PIN = '<svg viewBox="0 0 24 24" width="20" height="20" fill="none" stroke="currentColor" stroke-width="2" stroke-linejoin="round" aria-hidden="true"><path d="M12 21s-6.5-6-6.5-11a6.5 6.5 0 0 1 13 0c0 5-6.5 11-6.5 11z"/><circle cx="12" cy="10" r="2.2"/></svg>';
+const WAY = '<svg viewBox="0 0 24 24" width="20" height="20" fill="none" stroke="currentColor" stroke-width="2.6" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M6 21v-8a4 4 0 0 1 4-4h9M14 4l5 5-5 5"/></svg>';
 const HTML = `
 	<div id="earth-top">
 		<div id="goal" hidden><i class="arrow" hidden aria-hidden="true"></i><span class="what"></span><b class="count"></b><button type="button" class="skip" title="Another goal" aria-label="Another goal">Skip</button></div>
 		<div id="sight-way" hidden><i class="arrow" aria-hidden="true"></i><span class="what"></span><b class="count"></b><button type="button"></button></div>
+		<div id="trip-way" hidden><svg viewBox="0 0 24 24" aria-hidden="true"><path class="t-on" d="M12 21V4M6 10l6-6 6 6"/><path class="t-turn" d="M6 21v-8a4 4 0 0 1 4-4h9M14 4l5 5-5 5"/><path class="t-bear" d="M8 21v-7l8.5-8.5M10 5h7v7"/><path class="t-back" d="M17 21V9a5 5 0 0 0-10 0v9M3 14l4 4 4-4"/></svg><span class="next"><b class="count"></b><span class="what"></span></span><span class="all"></span><button type="button" title="Stop the directions">Stop</button></div>
 		<div id="wanted" hidden role="status"><b></b><span></span></div>
 	</div>
 	<button type="button" class="sights-open" data-do="sights" hidden aria-label="Sights round here" title="The sights round here, and the way to them (I)">${ PIN }<span>Sights</span> <kbd>I</kbd></button>
+	<button type="button" class="route-open" data-do="route" hidden aria-label="Directions" title="Directions to a place, by road (O)">${ WAY }<span>Directions</span> <kbd>O</kbd></button>
+	<form id="trip" hidden aria-label="Directions" autocomplete="off">
+		<header>Where to? <button type="button" class="shut" aria-label="Close directions">✕</button></header>
+		<div class="ends">
+			<label hidden><input id="trip-from" type="text" tabindex="-1" /><button type="button" class="mine" tabindex="-1"></button></label>
+			<label><span>To</span><input id="trip-to" type="text" enterkeyhint="search" maxlength="120" placeholder="A place or an address" /></label>
+			<button type="submit" class="seek">Find</button>
+			<button type="button" class="swap" hidden></button>
+		</div>
+		<div class="found" role="status"></div>
+		<p class="sum" role="status"></p>
+		<button type="button" class="begin" disabled>Start</button>
+		<button type="button" class="jump" hidden>Skip the trip and go there now</button>
+	</form>
 	<section id="sight-card" hidden role="status">
 		<b></b><span class="stamp" aria-hidden="true">Seen</span>
 		<p class="fact"></p>
@@ -101,7 +120,7 @@ export function createEarthTour( { scene, camera, driver, hud, ground, water = n
 
 	const root = Object.assign( document.createElement( 'div' ), { id: 'earth-tour', innerHTML: HTML } );
 	document.body.append( root );
-	const line = root.querySelector( '#goal' ), opener = root.querySelector( '.sights-open' );
+	const line = root.querySelector( '#goal' ), opener = root.querySelector( '.sights-open' ), router = root.querySelector( '.route-open' );
 
 	// --- where things are ----------------------------------------------------------------------------
 
@@ -154,7 +173,7 @@ export function createEarthTour( { scene, camera, driver, hud, ground, water = n
 			known.clear();
 			heights.clear();
 			came = - 1;
-			of = { data: { origin: [ now.lat, now.lon ], roads: [] }, spec: { get name() { return name(); } }, heightAt, lowest: - Infinity };
+			of = { data: { id: 'place', origin: [ now.lat, now.lon ], roads: [] }, spec: { get name() { return name(); } }, heightAt, lowest: - Infinity };
 
 		}
 
@@ -207,11 +226,12 @@ export function createEarthTour( { scene, camera, driver, hud, ground, water = n
 	// --- the sights ----------------------------------------------------------------------------------
 
 	const deeds = createDeeds( { player, visit, place } );
+	const layOn = ( way, k, spot ) => layWay( way, k, { y: spot.y, now: clock, look: ( east, north, top, depth ) => ground.heightAt( - east, north, top, depth ) } );
 	const sights = createSights( {
 		scene, camera, driver, hud, stats, metric: 'earth', deeds,
 		game: { here: () => quiet() ? null : at(), get walking() { return mode() === 'walking'; }, pause },
 		city: here, outskirts: () => ( { ready: ready() } ), whereIs, spotOf, streetsAt, afloat: () => false, resume,
-		goTo: spot => mayGo() && goTo( spot ), named: () => {},
+		goTo: spot => mayGo() && goTo( spot ), named: () => {}, onGuide: () => trips.stop(),
 		ground: {
 			lift: 0.3,
 			// (Over the roofs that way: looked for from the sky, further apart the further off.)
@@ -235,8 +255,32 @@ export function createEarthTour( { scene, camera, driver, hud, ground, water = n
 
 			},
 			prepare: prepareWay,
-			lay: ( way, k, spot ) => layWay( way, k, { y: spot.y, now: clock, look: ( east, north, top, depth ) => ground.heightAt( - east, north, top, depth ) } ),
+			lay: layOn,
 		},
+	} );
+
+	// --- directions ----------------------------------------------------------------------------------
+
+	// City Drive's own, to anywhere typed, with no map (Google's terms allow no other beside theirs): the way
+	// from the open map's roads, the line laid on Google's ground.
+	const trips = createTrips( {
+		scene, camera, driver, hud, stats, metric: 'earth', visit,
+		game: { here: () => { const spot = quiet() ? null : at(); return spot && { ...spot, heading: driver.heading }; } },
+		city: here, whereIs, spotOf, afloat: () => false, streets: () => null, outskirts: () => null,
+		goTo: spot => mayGo() && goTo( spot ), buildAt: () => {}, map: () => null, openMap: () => {},
+		onStart: () => sights.stop(),
+		ground: { lift: 0.3, prepare: prepareWay, lay: layOn },
+	} );
+	const tripPanel = root.querySelector( '#trip' ), tripBox = root.querySelector( '#trip-to' );
+	router.addEventListener( 'click', () => ! tripPanel.hidden && tripBox.focus() );
+	tripPanel.querySelector( '.begin' ).addEventListener( 'click', () => trips.on && trips.show( false ) );
+	addEventListener( 'keydown', e => {
+
+		if ( e.code !== 'KeyO' || e.repeat || e.ctrlKey || e.metaKey || e.altKey || router.hidden || /^(INPUT|TEXTAREA|SELECT)$/.test( e.target?.tagName ?? '' ) || mode() !== 'driving' ) return;
+		// (The letter isn't typed into the box it opens.)
+		e.preventDefault();
+		router.click();
+
 	} );
 
 	// --- the goals -----------------------------------------------------------------------------------
@@ -366,7 +410,7 @@ export function createEarthTour( { scene, camera, driver, hud, ground, water = n
 
 		}
 
-		if ( ! of || ! wanted() || ! driver.active || mode() !== 'driving' || quiet() || busy() || sights.on || sights.busy ) {
+		if ( ! of || ! wanted() || ! driver.active || mode() !== 'driving' || quiet() || busy() || sights.on || sights.busy || trips.on ) {
 
 			events.length = 0;
 			return showGoal( false );
@@ -527,7 +571,7 @@ export function createEarthTour( { scene, camera, driver, hud, ground, water = n
 
 	let asked = 0;
 	return {
-		sights, goals, deeds, stunts, gold,
+		sights, goals, deeds, stunts, gold, trips,
 		get chase() { return chase; },
 		// What there is here to be driven on besides the ground (main.js's grounds): the ramps.
 		get colliders() { return stunts.colliders.parent ? stunts.colliders : null; },
@@ -550,17 +594,20 @@ export function createEarthTour( { scene, camera, driver, hud, ground, water = n
 
 			// A run begun: nothing in its way.
 			if ( quiet() && sights.guide ) sights.stop();
+			if ( quiet() && trips.on ) trips.stop();
 			// (Paused to look round, then off the Earth or into a new ride: down again.)
 			if ( sights.on && mode() !== 'paused' ) sights.close( { on: false } );
 			sights.update( dt );
 			if ( sights.on ) sights.look( dt );
+			trips.update( dt );
 			stuntFrame( dt );
 			policeFrame( dt );
 			goalFrame( dt );
 			goldFrame( dt );
 			const free = !! of && ! quiet() && !! at();
-			if ( opener.hidden === free ) opener.hidden = ! free;
-			const talking = ! line.hidden || ! root.querySelector( '#sight-way' ).hidden || ! root.querySelector( '#wanted' ).hidden;
+			if ( opener.hidden === free ) opener.hidden = router.hidden = ! free;
+			if ( ! free && ! tripPanel.hidden ) trips.show( false );
+			const talking = ! line.hidden || ! root.querySelector( '#sight-way' ).hidden || ! root.querySelector( '#trip-way' ).hidden || ! root.querySelector( '#wanted' ).hidden;
 			if ( document.body.classList.contains( 'touring' ) !== talking ) document.body.classList.toggle( 'touring', talking );
 
 		},

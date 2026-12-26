@@ -3299,7 +3299,7 @@ On the Earth, made-up cars and the odd bus drive the real roads round you, for e
 - Driven into at 4 m/s or more, a car is knocked flying, tumbling and bouncing, and lies 6 s before another takes its place; it slows you a little (a bus, a lot more) and jolts the camera. Counted as `smash` / `smash_bus` in the Earth's stats. The crash (src/drive-app/crash-fx.js, plain three.js: the Earth doesn't load three.quarks): chunks of its paint, glass and trim tumbling and bouncing, sparks, a puff of smoke, its body crumpled, and sparks again where it lands; hit at 50 km/h or more, a fireball, and the wreck lies burnt black, burning with black smoke over it. (`worldDriveTrafficTest.ahead`, e.g. `[ 20, 'b50' ]`: cars, or a bus, stopped dead that far ahead, for clips.)
 - None in a challenge run. The pause menu's "Traffic on the roads" switch turns them off (kept in this browser, `world-drive.traffic`).
 
-Drawn as two instanced meshes (cars, buses) of simple boxes in a few paints. `npm run test:drive-traffic` tests the rules on a made-up road tile (scripts/lib/road-tile.mjs); `node scripts/shots-traffic.mjs <folder> [lat lon heading]` takes pictures downtown in Vancouver with road tiles from scripts/fixtures/traffic-vancouver (made by scripts/make-traffic-fixture.mjs from a BBBike extract, as the cloud can't reach OpenFreeMap), REAL=1 with Google's real tiles, FRAMES=n for a clip.
+Drawn as City Drive's own cars and buses (src/drive-app/traffic-look.js: city/fleet.js's models with wheels that roll and steer, city/car-shadows.js under them), tilted to the ground and eased from one look at it to the next; plain boxes in a few paints until the models have loaded. `npm run test:drive-traffic` tests the rules on a made-up road tile (scripts/lib/road-tile.mjs); `node scripts/shots-traffic.mjs <folder> [lat lon heading]` takes pictures downtown in Vancouver with road tiles from scripts/fixtures/traffic-vancouver (made by scripts/make-traffic-fixture.mjs from a BBBike extract, as the cloud can't reach OpenFreeMap), REAL=1 with Google's real tiles, FRAMES=n for a clip.
 
 ## Sights and goals on the 3D Earth
 
@@ -3339,6 +3339,17 @@ City Drive's gold streets, on the real 3D Earth too, for everyone (src/drive-app
 - Counted as the `earth` stat `gold` (an area's quarter reached).
 
 `npm run test:earth-gold` (rules, seconds), `npm run test:earth-gold-ui` (in a browser; PHONE=1). `REAL=1 node scripts/shots-earth-gold.mjs <folder>` takes the pictures with Google's tiles.
+
+## Directions on the 3D Earth
+
+City Drive's directions (city/trips.js, the same code and route finder, handed the Earth's things by earth-tour.js), for everyone: the Directions button or `O`, type a place or an address, Find, Start. A blue line lies on the road ahead, with the next turn, how far and how long at the top, and a beam at the end. Off the way it finds a new one by itself.
+
+- **No map to pick on**: Google's terms, as for the sights above. So it's only where to, by name; it always sets off from the car.
+- The line's the finder's own way, laid on Google's ground a few spots a frame (the median of three looks down, as the sights' line), so it stops short where the ground isn't in yet and grows. Turns have no street names: OpenFreeMap's roads at the finder's zoom carry none.
+- One line at a time: directions put away a sight's line and the goals, a sight set off for puts away the directions. A challenge's run ends them.
+- Counted as the `earth` stats `route` (panel opened), `route_go`, `route_done`.
+
+`npm run test:earth-trips-ui` (PHONE=1 for the phone size) tests it on the pad with road tiles from scripts/fixtures/trips; `node scripts/shots-earth-trips.mjs <folder>` takes the pictures, REAL=1 with Google's tiles, TRAFFIC=1 for the cars.
 
 ## Real ships
 
