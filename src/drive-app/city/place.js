@@ -65,6 +65,8 @@ const wrapX = ( x, z ) => ( x % 2 ** z + 2 ** z ) % 2 ** z;
 const FLOOR = 3.2;
 const BUCKET = 'https://overturemaps-extras-us-west-2.s3.us-west-2.amazonaws.com';
 const ELEVATION = 'https://s3.amazonaws.com/elevation-tiles-prod/terrarium';
+// How far along ( progress ) a place is once its map's all fetched, and only being worked out.
+export const MAP_HERE = 0.5;
 export const PLACE_CREDIT = 'Map data © OpenStreetMap contributors, Overture Maps Foundation (ODbL, CDLA) · Elevation: Mapzen Terrain Tiles (SRTM, NED and others)';
 const KINDS = [ 'land', 'sea', 'green', 'sand', 'lake', 'forest', 'scrub', 'meadow', 'crop', 'rock', 'snow', 'tundra', 'marsh', 'bare', 'frost' ];
 const FLOWS = /^(canal|river|water)$/;
@@ -525,8 +527,9 @@ export async function buildPlace( { lat, lon, half: asked, most = Infinity, name
 	};
 	// (The other themes' directories, read while the buildings are counted.)
 	for ( const theme of [ 'transportation', 'base' ] ) archiveOf( version, theme ).getHeader().catch( () => {} );
-	// A small town gets a wider square than a city's middle: about 11,000 buildings' worth, from
-	// 2.2 to 6 km across, by the most built-up of the nine map tiles around the spot.
+	// A small town gets a wider square than a city's middle: about 5,500 buildings' worth, from
+	// 2.2 to 6 km across, by the most built-up of the nine map tiles around the spot. (Twice that took a
+	// computer up to 20 s to shape in a suburb, before anyone could drive; the squares past its edge load as they're neared.)
 	if ( ! asked && ! wonder?.drive ) try {
 
 		const z = 14, x = Math.floor( tileX( lon, z ) ), y = Math.floor( tileY( lat, z ) );
@@ -538,7 +541,7 @@ export async function buildPlace( { lat, lon, half: asked, most = Infinity, name
 		} ) ) );
 		const side = 2 * Math.PI * R * cos0 / 2 ** z / 1000;
 		const density = Math.max( 1, Math.max( ...counts ) / ( side * side ) );
-		half = Math.min( most, Math.round( Math.max( 1100, Math.min( REGIONS[ region ]?.square ?? 3000, Math.sqrt( 11000 / density ) * 500 ) ) / 100 ) * 100 );
+		half = Math.min( most, Math.round( Math.max( 1100, Math.min( REGIONS[ region ]?.square ?? 3000, Math.sqrt( 5500 / density ) * 500 ) ) / 100 ) * 100 );
 		frame();
 
 	} catch { /* the usual size */ }
@@ -626,7 +629,7 @@ export async function buildPlace( { lat, lon, half: asked, most = Infinity, name
 	if ( airfield ) clearAirfield();
 	// (The tiles themselves have been read.)
 	tiles.clear();
-	progress( 0.5, 'Raising the buildings' );
+	progress( MAP_HERE, 'Raising the buildings' );
 	const inFrame = ( x, y ) => Math.abs( x ) <= half && Math.abs( y ) <= half;
 	// The city's own records of the buildings here (records.js): which is whose, the height of one the map measured before
 	// it stood there, and the ones it hasn't got.
@@ -856,7 +859,7 @@ export async function buildPlace( { lat, lon, half: asked, most = Infinity, name
 			// (And in any old town of Europe's: a church's tower or a gate's, not a block of flats.)
 			else if ( european( region ) && region !== 'london' && ( ! wall || top - floor > 32 ) && area < 170 && top - floor > 20 && top - floor > 2.2 * Math.sqrt( area ) && /^(glass|tower|slabs|balcony|concrete|ribbon|mies)/.test( look.style ) ) { look.style = 'plain'; look.colour = hex( p.facade_color ) ?? [ '#cbbd9d', '#bbae92', '#d4c8ad' ][ hash( String( whose ) ) % 3 ]; look.pitched = null; }
 			// (Little and by itself beside one of its great buildings: a lodge or a ticket office of the same stone, not a cottage.)
-			else if ( european( region ) && ! part_.attics && ( look.house || /^house_/.test( look.style ) ) && ! part && area < ( wall ? 60 : 200 ) && top < 8.5 && landmarks.some( icon => Math.hypot( ring[ 0 ][ 0 ] - icon.e, ring[ 0 ][ 1 ] - icon.n ) < 90 + Math.max( ...icon.size ?? [ 60 ] ) / 2 ) ) { look.style = 'plain'; look.colour = hex( p.facade_color ) ?? [ '#cfc4a8', '#c4bca8', '#d6cdb6' ][ h % 3 ]; look.pitched = [ 'hipped', 0.42, '#6a6f73' ]; look.house = false; top = floor + Math.min( top - floor, 4.4 ); }
+			else if ( european( region ) && ! part_.attics && ! part_.cottages && ( look.house || /^house_/.test( look.style ) ) && ! part && area < ( wall ? 60 : 200 ) && top < 8.5 && landmarks.some( icon => Math.hypot( ring[ 0 ][ 0 ] - icon.e, ring[ 0 ][ 1 ] - icon.n ) < 90 + Math.max( ...icon.size ?? [ 60 ] ) / 2 ) ) { look.style = 'plain'; look.colour = hex( p.facade_color ) ?? [ '#cfc4a8', '#c4bca8', '#d6cdb6' ][ h % 3 ]; look.pitched = [ 'hipped', 0.42, '#6a6f73' ]; look.house = false; top = floor + Math.min( top - floor, 4.4 ); }
 			// (Round a race track: pits, garages, stands and stores, whatever its villages' houses are like.)
 			if ( wonder?.drive === 'race' && ( area > 350 || drive.near( ring[ 0 ][ 0 ], ring[ 0 ][ 1 ], 70 ) ) ) { look.style = 'industrial'; look.house = false; look.pitched = null; look.colour = [ '#d9dbdb', '#c9cdce', '#e4e4e0', '#b9bfc2' ][ hash( String( whose ) ) % 4 ]; }
 			// (A grain elevator's silos and its headhouse: bare concrete, however high.)

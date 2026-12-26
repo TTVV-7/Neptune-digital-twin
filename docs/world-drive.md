@@ -3077,7 +3077,7 @@ and caps are times the effects' detail (0.6 on a touch screen). The boost's flam
 meshopt's filters (level 'high': octahedral normals in the same int8 layout as before) and simplifies
 any mesh over 160k triangles (the hi3D garages were ~690k). Run it after adding or remaking a model.
 KTX2 textures were tried and dropped: ETC1S/UASTC made every car bigger to download than its WebP
-textures. `drive/public/_headers` keeps built `/assets/*` for a year (hashed names) and models, pictures,
+textures. `drive/public/_headers` keeps built `/assets/*` for a year (hashed names), City Drive's `/city/assets/*` for an hour, and models, pictures,
 sounds and measured data an hour, then stale-while-revalidate for a week (City Drive's cities the hour
 only; `library.json` and the pages not at all).
 
@@ -3288,6 +3288,19 @@ On the Earth, made-up cars and the odd bus drive the real roads round you, for e
 - None in a challenge run. The pause menu's "Traffic on the roads" switch turns them off (kept in this browser, `world-drive.traffic`).
 
 Drawn as two instanced meshes (cars, buses) of simple boxes in a few paints. `npm run test:drive-traffic` tests the rules on a made-up road tile (scripts/lib/road-tile.mjs); `node scripts/shots-traffic.mjs <folder> [lat lon heading]` takes pictures downtown in Vancouver with road tiles from scripts/fixtures/traffic-vancouver (made by scripts/make-traffic-fixture.mjs from a BBBike extract, as the cloud can't reach OpenFreeMap), REAL=1 with Google's real tiles, FRAMES=n for a clip.
+
+## Sights and goals on the 3D Earth
+
+City Drive's sights and goals, on the real 3D Earth too, for everyone (src/drive-app/earth-tour.js, its own chunk, fetched at the first drive there). Same code, handed the Earth's things: `city/sights.js`, `city/goals.js`, `city/deeds.js`; same stamps and progress (localStorage), same task and landmark boards.
+
+- **Sights** (the button under Rocket, `I`): places with a Wikipedia article round the car, fetched by the page itself. The look round lifts the camera and names them (the drive's paused, with no menu); "Take me there" lays a pink line down the streets, "Jump there" is a new drop-in, so it counts against a free visitor's drop-ins (`earthDropAllowed`). Reached: a stamp, the fact, 500 points.
+- **Goals**: one small thing at a time at the top (reach a place, smash cars in traffic, speed, air, a flip, a race against the clock...), skippable, and off with the pause menu's "Goals to go for while you drive". Only those that need nothing of City Drive's.
+- Neither shows in a challenge's run, in ride mode (goals), in a rocket, or off the Earth.
+- The streets are OpenFreeMap's, the traffic's own tiles (src/drive-app/earth-roads.js, one fetch for both), made into the squares City Drive's route finder reads. The line's height is the median of three looks down at the ground, a few spots a frame, so it stays on the street under a bridge or by a parked car.
+- **No OpenStreetMap map is drawn in this mode**: Google Maps Platform's terms (3.2.3(e)) forbid a non-Google map with or near Google's. Nothing's traced from Google's tiles either, and Google's credit stays up in the look round.
+- Counted as the `earth` stats: `goal`, `sights` (look round opened), `sight_go`, `sight`.
+
+`npm run test:earth-tour` (rules, seconds), `npm run test:earth-tour-ui` (in a browser, desktop and phone; `TEST_SCREENSHOTS=<folder>`; `--test-name-pattern` runs a part). `node scripts/shots-earth-tour.mjs <folder>` takes the pictures, REAL=1 with Google's tiles.
 
 ## Real ships
 
@@ -4794,6 +4807,8 @@ others:
 On the Moon, Mars, Vesta and Ceres it's the same, each in rooms of its own (see [Driving with others
 on the Moon](#driving-with-others-on-the-moon), the first, and [on every world](#on-every-world)).
 
+In City Drive it's the same again, in rooms of its own on the Earth ([below](#driving-with-others-in-city-drive)).
+
 And on the globe, **who's driving now**: a glowing dot wherever people are driving in an area's
 room, with how many (see [On the globe: who's driving now](#on-the-globe-whos-driving-now)).
 
@@ -5044,6 +5059,36 @@ each area's room with drivers (rows read: Free 5 million a day). Every ask that 
 is a Worker request (Free: 100,000 a day): a page on the globe asks every 20 s, and the browser
 answers any ask within 30 s of the last itself.
 
+### Driving with others in City Drive
+
+Since 2026-12-26 (`src/drive-app/city/others.js`): the others' cars, names, honks and points, parties and
+the list, all the main game's own modules (`live.js`, `ghosts.js`, `friends.js`) on City Drive's page.
+
+- **Rooms of its own**: `city:BAND.COL`, on the Earth's grid and the Earth's budget (`CITY_AREA`). City
+  Drive's ground is built from the open map and stands at other heights than Google's, so those in the same
+  spot on Google's Earth are in another room (`near:`). A party has both: its place says `city: true`, and
+  whoever's on the other sort of ground is in the list ("in City Drive", "on the 3D map") but not drawn
+  (`live.js`'s `alike`). From the main game, Go to and Join take you to them in City Drive, party and all;
+  from City Drive there's no Go to the other way, only the globe, which the party goes back to with you.
+- **What's sent** is Earth-centred, as ever, with the height **over the page's own ground**, and each page adds
+  its own ground's back: two pages count heights from their own squares' sea levels, and may have squares
+  centred streets apart. A car near by on its wheels is then stood on what's under it (a bridge's deck, a
+  kerb) by a ray down, one a frame for all of them (`stand`).
+- **On a phone** 5 cars are drawn at most, 2 with effects (12 and 6 on a computer). A model's shaders are made
+  before it's first drawn, as everything in City Drive's are. None are drawn past 2.5 km, in the picture from
+  above, or while a place opens.
+- **The chip** is over the buttons down the left (on a phone, a light and the count beside the board's chip).
+  Its list has **Driving elsewhere now** too: up to 4 places with drivers in City Drive, with "Go there"
+  (counted as `city` `meet`). They're `/api/online`'s, whose dots say how many are in City Drive (`city`),
+  asked as the list opens and, while you're on your own, 12 s into the first drive and every 3 minutes; the
+  first time there's someone, a toast says so.
+- **The party** goes from page to page in the tab (`CITY_PARTY`) and in the address (`party=`); its link opens
+  City Drive at your spot.
+- **What it costs**: nothing is sent while nobody else is there to see it. A room with anyone in it is about
+  120 requests an hour, and a driver with others in sight about 900 ([What it costs](#what-it-costs)), all of
+  it within `LIVE_DAILY_BUDGET` with the main game's.
+- `npm run test:city-others-ui`.
+
 ### The rooms
 
 Each room is one Durable Object (`DriveRoom`, `worker/drive/live.js`) on the WebSocket Hibernation
@@ -5126,7 +5171,7 @@ height against its own lowest and highest (`PLACE_HEIGHTS`).
 
 | World | Rooms | Bands | Area | A car between (from the middle) | Day's budget |
 | --- | --- | --- | --- | --- | --- |
-| Earth | `near:BAND.COL` | 0.1° | 11.1 km | 6,340 to 6,400 km | `LIVE_DAILY_BUDGET`, 40,000 |
+| Earth | `near:BAND.COL`, City Drive `city:BAND.COL` | 0.1° | 11.1 km | 6,340 to 6,400 km | `LIVE_DAILY_BUDGET`, 40,000 |
 | Moon | `moon:BAND.COL` | 0.36° | 10.9 km | 1,725.4 to 1,767.4 km | `LIVE_MOON_DAILY_BUDGET`, 20,000 |
 | Mars | `mars:BAND.COL` | 0.18° | 10.6 km | 3,377 to 3,442 km | `LIVE_MARS_DAILY_BUDGET`, 4,000 |
 | Vesta | `vesta:BAND.COL` | 2.4° | 11.0 km | 207.7 to 334.7 km | `LIVE_VESTA_DAILY_BUDGET`, 3,000 |
@@ -8074,7 +8119,14 @@ the browser builds from a pick on the globe (`src/drive-app/city/place.js`). A f
   clear of haze, and past its 30 km more of the same in 20 km pieces round the plane (a point every 500 m). One
   elevation picture and one cover tile, about 100 km across, serve several pieces. Where no ground is built
   yet, the plane goes by the simple land's height (`driver.landUnder`), and a ride that lands there waits for
-  its square. Test: `npm run test:city-wide-land`.
+  its square. Out of the plane (`driver.bailing`) it falls all the way: where it lands is asked for at once, and
+  over ground that isn't built yet it's slowed under 1,500 m (`easedFall`). Test: `npm run test:city-wide-land`.
+- **The buildings below a plane** (`from-above.js`) are all that's shown on that simple ground: plain blocks, up to
+  9,000 m (6,000 m on a phone), over which they can't be made out. They come from the open map's own building tiles, never
+  our Worker, and mostly from its smaller copies: one z12 tile does for about 50 km2 and z13 is read nearer. Those
+  have no heights, so a building's is guessed from the ground it covers (`guessed` in `skyline.js`); the full z14
+  tiles, with heights, are only read nearer than 2,600 m and slower than 540 km/h. Off with `?skyline=0`. Test:
+  `npm run test:city-from-above`.
 - **`panes`** in `regions.js`: the colours of a region's glass, where its towers are paler than most.
 - **Buildings read from photos** (New York; `scripts/new-york/`, `real-looks.js`): photos on Wikimedia Commons are
   lined up with the open map, and what each building in them is made of, its colour, its shape and its

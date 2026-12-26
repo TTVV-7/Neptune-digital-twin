@@ -3,6 +3,11 @@
 /assets/*
   Cache-Control: public, max-age=31536000, immutable
 
+# City Drive's too, but by the hour: they were checked again on every opening, and by each of a phone's workers in
+# turn. (Not for a year: one asked for in the middle of a new version going out can be a 404, and that's kept as well.)
+/city/assets/*
+  Cache-Control: public, max-age=3600, stale-while-revalidate=604800
+
 # Models keep their names when remade: an hour fresh, then used while the browser checks for a new
 # one, so a second drive in a day doesn't wait on them.
 /cars/*

@@ -1,11 +1,11 @@
-// City Drive's other boards (docs/world-drive.md, "The leaderboard"): how many of its tasks
+// City Drive's other boards, the real 3D Earth's too (docs/world-drive.md, "The leaderboard"): how many of its tasks
 // (city/goals.js) and of its landmarks (city/sights.js, each once) a player's done, and how much of
 // its streets. Shared by the page
 // (city/deeds.js, leaderboard.js) and the Worker (worker/drive/deeds.js); nothing is imported.
 
 export const DEEDS = {
-	tasks: { one: 'task done', many: 'tasks done', note: 'How many City Drive tasks each driver has done. One comes up at a time while you drive, in every city.' },
-	landmarks: { one: 'landmark found', many: 'landmarks found', note: 'How many different landmarks each driver has reached in City Drive. Press Sights to find the ones near you.' },
+	tasks: { one: 'task done', many: 'tasks done', note: 'How many tasks each driver has done, in City Drive and on the real 3D Earth. One comes up at a time while you drive.' },
+	landmarks: { one: 'landmark found', many: 'landmarks found', note: 'How many different landmarks each driver has reached, in City Drive and on the real 3D Earth. Press Sights to find the ones near you.' },
 	// (Counted in metres; posted by itself: city-streets.js.)
 	streets: { one: 'streets driven', many: 'streets driven', note: 'How much of the world\'s streets each driver has driven in City Drive. Each street counts once, and flying over it doesn\'t.' },
 };

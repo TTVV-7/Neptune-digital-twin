@@ -62,11 +62,11 @@ import { serialize } from 'node:v8';
 import { after, before, describe, mock, test } from 'node:test';
 import { CLIENT_ID, makeKey, makeToken, serveKeys, startWorker } from './worker-harness.mjs';
 import {
-	BUDGET_SPENT, BURST, CLOSE, WORLD_OFF, DOT_SPREAD, FLAGS, FLUSH_MS, HELLO_MS, HONK_GAP, IDLE_MS, KEEPALIVE_MS, MAX_HELLO, MAX_MESSAGE, MOON_CELL_DEG, MOON_RADIUS,
+	BUDGET_SPENT, BURST, CITY_AREA, CLOSE, WORLD_OFF, DOT_SPREAD, FLAGS, FLUSH_MS, HELLO_MS, HONK_GAP, IDLE_MS, KEEPALIVE_MS, MAX_HELLO, MAX_MESSAGE, MOON_CELL_DEG, MOON_RADIUS,
 	NEARBY_SHARDS, ONLINE_AREAS, PARTY_MAX, PING, PONG, PROTOCOL, PROTOCOL_WORLDS, ROOM_DOTS, SEND_HZ, STILL_HZ, VIEW_RANGE,
 	boundsOf, cellOf, checkDot, checkPlace, checkState, checkVehicle, dotsOf, fromMoonFrame, makePartyCode, packState, parseRoom, shardOf, toEcef, toGeodetic, toMoonFrame,
 	CELL_DEGS, KNOWN_WORLDS, LIVE_WORLD_IDS, PAGE_PROTOCOLS, PLACE_HEIGHTS, PROTOCOL_ALL, PROTOCOL_DEIMOS, PROTOCOL_ENCELADUS, PROTOCOL_MERCURY, PROTOCOL_PHOBOS, PROTOCOL_PLUTO, PROTOCOL_VENUS, SHARE_SPENT, STATE_RADII,
-	fromFrame, knows, placeWorld, toBodyFrame, toFrame, versionOf, worldOfRoom,
+	fromFrame, isCityRoom, knows, placeWorld, toBodyFrame, toFrame, versionOf, worldOfRoom,
 } from '../src/drive-app/live-protocol.js';
 import { pointOn } from '../src/drive-app/level.js';
 import { WORLDS } from '../src/drive-app/worlds.js';
@@ -652,6 +652,30 @@ describe( 'Driving with others', () => {
 		await lurker.close();
 		assert.deepEqual( await alice.drain( 200 ), [] );
 		await alice.close();
+
+	} );
+
+	test( 'City Drive has areas of its own on the Earth: its drivers meet each other there, not those on Google\'s Earth in the same spot, and a party has both', async () => {
+
+		const city = cellOf( FURKA.lat, FURKA.lon, 'earth', CITY_AREA );
+		const place = { ...FURKA, height: 0, city: true };
+		const google = await join( server, FURKA_AREA );
+		const alice = await join( server, city, { place }, { all: true } );
+		assert.deepEqual( [ alice.welcome.room, alice.welcome.players ], [ city, [] ] );
+		const bob = await join( server, city, { place: { ...place, name: 'Up the road' } }, { all: true } );
+		assert.deepEqual( bob.welcome.players.map( p => [ p.pid, p.place.city ] ), [ [ alice.pid, true ] ] );
+		assert.equal( ( await alice.take( 'join' ) ).player.pid, bob.pid );
+		// Seen moving, as anyone is: where they are on the Earth, over City Drive's own ground.
+		bob.send( { t: 's', s: carAt( FURKA.lat, FURKA.lon, { north: 40, speed: 12 } ) } );
+		assert.equal( ( await alice.take( 'S' ) ).s[ 0 ][ 0 ], bob.pid );
+		assert.deepEqual( await google.drain( 100 ), [] );
+		await Promise.all( [ google.close(), alice.close(), bob.close() ] );
+
+		const room = partyRoom();
+		const [ here, there ] = [ await join( server, room, {}, { all: true } ), await join( server, room, { place }, { all: true } ) ];
+		assert.deepEqual( there.welcome.players.map( p => p.place.city ), [ undefined ] );
+		assert.equal( ( await here.take( 'join' ) ).player.place.city, true );
+		await Promise.all( [ here.close(), there.close() ] );
 
 	} );
 
@@ -5964,6 +5988,17 @@ describe( 'Six worlds on the wire (live-protocol.js v3 and v4): areas, bands, fr
 
 		}
 
+		// City Drive's areas: the Earth's, on the same grid; none on any other world.
+		const city = cellOf( FURKA.lat, FURKA.lon, 'earth', CITY_AREA );
+		assert.equal( city, FURKA_AREA.replace( 'near:', 'city:' ) );
+		assert.deepEqual( parseRoom( `${ city }#2` ), { ...parseRoom( `${ FURKA_AREA }#2` ), cell: city } );
+		assert.deepEqual( [ worldOfRoom( city ), boundsOf( city ), shardOf( city, 3 ) ], [ 'earth', boundsOf( FURKA_AREA ), `${ city }#3` ] );
+		assert.deepEqual( [ isCityRoom( `${ city }#1` ), isCityRoom( FURKA_AREA ), isCityRoom( null ) ], [ true, false, false ] );
+		assert.equal( cellOf( GALE.lat, GALE.lon, 'mars', CITY_AREA ), GALE_AREA );
+		for ( const bad of [ 'city:1800.0', `${ city }#4`, 'City:1.1' ] ) assert.equal( parseRoom( bad ), null, bad );
+		// A place in City Drive says so, and only as true, only on the Earth.
+		assert.equal( checkPlace( { ...FURKA, city: true } ).city, true );
+		for ( const bad of [ { ...FURKA, city: 'yes' }, { ...FURKA, city: false }, { ...GALE, city: true } ] ) assert.equal( 'city' in checkPlace( bad ), false );
 		assert.match( GALE_AREA, /^mars:\d+\.\d+$/ );
 		assert.match( RHEASILVIA_AREA, /^vesta:\d+\.\d+$/ );
 		assert.match( OCCATOR_AREA, /^ceres:\d+\.\d+$/ );
@@ -6185,6 +6220,18 @@ describe( 'DriveLimits keeping who\'s driving now, here on SQLite', () => {
 	const ask = ( limits, at = now, budget = 1000 ) => limits.liveOnline( { now: at, budget, ttl: TTL, most: ONLINE_AREAS } );
 	const report = ( limits, room, dots, { at = now, budget = 1000, amount = 1 } = {} ) => limits.liveSpent( amount, { now: at, budget, online: { room, dots } } );
 	const TIMES_AREA = cellOf( TIMES.lat, TIMES.lon );
+
+	test( 'City Drive\'s drivers are counted with the rest at a spot, and how many of them there are in City Drive said beside', async () => {
+
+		const limits = fresh();
+		const city = cellOf( FURKA.lat, FURKA.lon, 'earth', CITY_AREA );
+		await report( limits, FURKA_AREA, [ FURKA_DOT ] );
+		await report( limits, city, [ { ...FURKA_DOT, count: 2 } ] );
+		await report( limits, shardOf( city, 1 ), [ FURKA_DOT ] );
+		await report( limits, TIMES_AREA, [ TIMES_DOT ] );
+		assert.deepEqual( ask( limits ), { open: true, total: 5, areas: [ { ...FURKA_DOT, count: 4, city: 3 }, TIMES_DOT ], elsewhere: 0 } );
+
+	} );
 
 	test( 'each area\'s room\'s dots as it last reported them, one row a room, those at one spot one area; none lets go of them; a party\'s, or what isn\'t a dot, kept nowhere', async () => {
 

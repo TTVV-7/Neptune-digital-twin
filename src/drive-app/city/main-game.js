@@ -54,7 +54,7 @@ const keep = ( key, on ) => storage( () => localStorage.setItem( `world-drive.${
 // a street, not water; free(): nothing's open over the view; showMenu( paused ), hideMenu(),
 // closeMap(): true if it was open; chased(): the police are after you; walker: the Driver's stand-in walk controller, told where you
 // step out; solids: what's walked round (foot-solids.js); open, veils: on-foot.js's.
-export function createMainGame( { renderer, scene, camera, canvas, driver, hud, walker, ride, grounds, dry, free, chased, showMenu, hideMenu, closeMap, resumeDrive, onPad = () => {}, echo = () => 0, crowd = () => null, rain = () => 0, solids = null, open = null, veils = null } ) {
+export function createMainGame( { renderer, scene, camera, canvas, driver, hud, walker, ride, grounds, dry, free, chased, showMenu, hideMenu, closeMap, resumeDrive, onPad = () => {}, onHonk = () => {}, echo = () => 0, crowd = () => null, rain = () => 0, solids = null, open = null, veils = null } ) {
 
 	const root = document.getElementById( 'foot' );
 	const settings = document.getElementById( 'settings' );
@@ -179,6 +179,7 @@ export function createMainGame( { renderer, scene, camera, canvas, driver, hud, 
 		honked = now;
 		api.honks ++;
 		if ( hornsOn() ) playHorn( hornAudio(), lookOf( vehicle )?.horn );
+		onHonk();
 
 	}
 

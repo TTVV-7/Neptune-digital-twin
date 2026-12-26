@@ -662,9 +662,9 @@ export class Sheet {
 		this.side = new Numbers( Int32Array );
 		this.index = new Numbers( Uint32Array );
 		this.extra = extra.map( ( [ name, size ] ) => ( { name, size, list: new Numbers() } ) );
-		// The points by what they are: a table of their numbers + 1, and each point's place in it before it's cut to size.
-		this.table = new Uint32Array( 4096 );
-		this.hashes = new Numbers( Int32Array );
+		// The points by what they are: a table of each one's number + 1 and its hash, side by side (kept apart, each look
+		// was a second trip to memory, a fifth of all the time the sidewalks took).
+		this.table = new Int32Array( 8192 );
 
 	}
 
@@ -686,18 +686,19 @@ export class Sheet {
 
 	corner( p, side, nx, ny, nz ) {
 
-		const { extra, position, lean } = this;
+		const { extra, position, lean, table } = this, last = table.length - 2;
 		let hash = side;
 		for ( let k = 0; k < p.length; k ++ ) hash = Math.imul( hash ^ Math.round( p[ k ] / SAME ), 0x9e3779b1 ) ^ ( hash >>> 15 );
-		let at = ( hash ^ ( hash >>> 16 ) ) & ( this.table.length - 1 ), i;
-		for ( ; ( i = this.table[ at ] - 1 ) >= 0; at = ( at + 1 ) & ( this.table.length - 1 ) ) if ( this.hashes.list[ i ] === hash && this.side.list[ i ] === side && this.same( i, p ) ) break;
+		let at = ( ( hash ^ ( hash >>> 16 ) ) << 1 ) & last, i;
+		for ( ; ( i = table[ at ] - 1 ) >= 0; at = ( at + 2 ) & last ) if ( table[ at + 1 ] === hash && this.side.list[ i ] === side && this.same( i, p ) ) break;
 		if ( i < 0 ) {
 
 			i = this.side.length;
 			position.three( p[ 0 ], p[ 1 ], p[ 2 ] );
 			lean.three( 0, 0, 0 );
-			this.side.list[ this.side.add( 1 ) ] = side;
-			this.hashes.list[ this.hashes.add( 1 ) ] = hash;
+			// (Room made first: `list` is another one once it's grown.)
+			this.side.add( 1 );
+			this.side.list[ i ] = side;
 			for ( let e = 0, n = 3; e < extra.length; e ++ ) {
 
 				const { size, list } = extra[ e ], to = list.add( size );
@@ -705,8 +706,9 @@ export class Sheet {
 
 			}
 
-			this.table[ at ] = i + 1;
-			if ( i * 2 > this.table.length ) this.grow();
+			table[ at ] = i + 1;
+			table[ at + 1 ] = hash;
+			if ( i * 4 > table.length ) this.grow();
 
 		}
 
@@ -733,12 +735,15 @@ export class Sheet {
 
 	grow() {
 
-		const table = new Uint32Array( this.table.length * 2 ), last = table.length - 1, { list, length } = this.hashes;
-		for ( let i = 0; i < length; i ++ ) {
+		const old = this.table, table = new Int32Array( old.length * 2 ), last = table.length - 2;
+		for ( let k = 0; k < old.length; k += 2 ) {
 
-			let at = ( list[ i ] ^ ( list[ i ] >>> 16 ) ) & last;
-			while ( table[ at ] ) at = ( at + 1 ) & last;
-			table[ at ] = i + 1;
+			if ( ! old[ k ] ) continue;
+			const hash = old[ k + 1 ];
+			let at = ( ( hash ^ ( hash >>> 16 ) ) << 1 ) & last;
+			while ( table[ at ] ) at = ( at + 2 ) & last;
+			table[ at ] = old[ k ];
+			table[ at + 1 ] = hash;
 
 		}
 
@@ -765,8 +770,8 @@ export class Sheet {
 
 		}
 
-		this.table = new Uint32Array( 4096 );
-		for ( const list of [ this.lean, this.side, this.hashes ] ) list.empty();
+		this.table = new Int32Array( 8192 );
+		for ( const list of [ this.lean, this.side ] ) list.empty();
 		geometry.setAttribute( 'position', new BufferAttribute( taken( this, 'position' ), 3 ) );
 		geometry.setAttribute( 'normal', new BufferAttribute( normal, 4, true ) );
 		for ( const extra of this.extra ) geometry.setAttribute( extra.name, new BufferAttribute( taken( extra, 'list' ), extra.size ) );
@@ -817,6 +822,7 @@ export function buildPavement( { roads, size, crossings, field, built, land, at,
 	const edge = size.map( v => v / 2 - 14 );
 
 	// The dips at crossings, by 16 m squares; and by street.
+	const dipKey = ( cx, cy ) => ( cx + 32768 ) * 65536 + cy + 32768;
 	const dips = new Map(), across = new Map();
 	for ( const c of crossings ) { if ( ! across.has( c[ 6 ] ) ) across.set( c[ 6 ], [] ); across.get( c[ 6 ] ).push( c ); }
 	for ( const [ x, y, turn, width ] of crossings ) {
@@ -824,7 +830,7 @@ export function buildPavement( { roads, size, crossings, field, built, land, at,
 		const h = turn / 1800 * Math.PI, dip = { x: x / 10, y: y / 10, ux: Math.sin( h ), uy: Math.cos( h ), half: width / 20 };
 		for ( let dx = - 1; dx <= 1; dx ++ ) for ( let dy = - 1; dy <= 1; dy ++ ) {
 
-			const k = `${ Math.floor( x / 160 ) + dx },${ Math.floor( y / 160 ) + dy }`;
+			const k = dipKey( Math.floor( x / 160 ) + dx, Math.floor( y / 160 ) + dy );
 			if ( ! dips.has( k ) ) dips.set( k, [] );
 			dips.get( k ).push( dip );
 
@@ -835,7 +841,8 @@ export function buildPavement( { roads, size, crossings, field, built, land, at,
 	const dipAt = ( x, y, out ) => {
 
 		let most = 0;
-		for ( const d of dips.get( `${ Math.floor( x / 16 ) },${ Math.floor( y / 16 ) }` ) ?? [] ) {
+		const list = dips.get( dipKey( Math.floor( x / 16 ), Math.floor( y / 16 ) ) );
+		if ( list ) for ( const d of list ) {
 
 			const dx = x - d.x, dy = y - d.y, along = Math.abs( dx * d.ux + dy * d.uy ), across = Math.abs( dx * d.uy - dy * d.ux );
 			if ( along > 2.4 || across > d.half + 3.2 ) continue;

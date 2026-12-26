@@ -137,10 +137,14 @@ export const CELL_DEG = 0.1;
 export const MOON_CELL_DEG = 0.36;
 export const CELL_DEGS = Object.freeze( { [ EARTH ]: CELL_DEG, [ MOON_WORLD ]: MOON_CELL_DEG, mars: 0.18, vesta: 2.4, ceres: 1.25, mercury: 0.25, venus: 0.1, phobos: 60, pluto: 0.5, charon: 1, enceladus: 2.5, deimos: 90, bennu: 180 } );
 const GRIDS = Object.fromEntries( LIVE_WORLD_IDS.map( world => [ world, { prefix: world === EARTH ? 'near' : world, deg: CELL_DEGS[ world ], bands: Math.round( 180 / CELL_DEGS[ world ] ) } ] ) );
-const NEAR = /^(near|moon|mars|vesta|ceres|mercury|venus|phobos|pluto|charon|enceladus|deimos|bennu):(\d{1,4})\.(\d{1,5})(?:#(\d))?$/;
+// City Drive (src/drive-app/city/) has areas of its own on the Earth, on the same grid: city:BAND.COL.
+// Its ground is built from the open map and stands at other heights than Google's, so its drivers and
+// those on Google's Earth (near:) couldn't see each other rightly. Both are the Earth's, on its budget.
+export const CITY_AREA = 'city';
+const NEAR = /^(near|city|moon|mars|vesta|ceres|mercury|venus|phobos|pluto|charon|enceladus|deimos|bennu):(\d{1,4})\.(\d{1,5})(?:#(\d))?$/;
 const PARTY = /^party:([A-Z0-9]+)$/;
 // Which world each prefix is.
-const WORLD_OF = Object.fromEntries( LIVE_WORLD_IDS.map( world => [ GRIDS[ world ].prefix, world ] ) );
+const WORLD_OF = { ...Object.fromEntries( LIVE_WORLD_IDS.map( world => [ GRIDS[ world ].prefix, world ] ) ), [ CITY_AREA ]: EARTH };
 
 // A new party code from `random`, a function filling a Uint8Array and returning it: bytes =>
 // crypto.getRandomValues( bytes ) (passed bare, getRandomValues has lost its crypto and throws).
@@ -175,15 +179,22 @@ function columns( band, grid = GRIDS[ EARTH ] ) {
 
 // The nearby room for a spot (degrees, planetocentric off the Earth) on `world` (one of
 // LIVE_WORLD_IDS: any other throws, never taken for the Earth), shard 0: e.g. 'near:1277.1088', or
-// on the Moon 'moon:126.330'.
-export function cellOf( lat, lon, world = EARTH ) {
+// on the Moon 'moon:126.330'. `area`: CITY_AREA for City Drive's ('city:1277.1088'), on the Earth only.
+export function cellOf( lat, lon, world = EARTH, area = null ) {
 
 	const grid = GRIDS[ world ];
 	if ( ! isLiveWorld( world ) ) throw unknownWorld( world );
 	const band = Math.min( grid.bands - 1, Math.max( 0, Math.floor( ( lat + 90 ) / grid.deg ) ) );
 	const wrapped = ( ( lon + 180 ) % 360 + 360 ) % 360;
 	const col = Math.min( columns( band, grid ) - 1, Math.floor( wrapped / columnDeg( band, grid ) ) );
-	return `${ grid.prefix }:${ band }.${ col }`;
+	return `${ world === EARTH && area === CITY_AREA ? CITY_AREA : grid.prefix }:${ band }.${ col }`;
+
+}
+
+// Whether a room's name is one of City Drive's areas.
+export function isCityRoom( room ) {
+
+	return typeof room === 'string' && room.startsWith( `${ CITY_AREA }:` );
 
 }
 
@@ -219,7 +230,7 @@ export function boundsOf( cell ) {
 }
 
 // { kind: 'party', code, max, world: null } or { kind: 'near', world, cell, shard, max } for a
-// room's name (world: 'earth' for near:..., and the prefix's world for moon:, mars:, vesta: and
+// room's name (world: 'earth' for near:... and city:..., and the prefix's world for moon:, mars:, vesta: and
 // ceres:), or null for anything that isn't one.
 export function parseRoom( text ) {
 
@@ -234,7 +245,7 @@ export function parseRoom( text ) {
 	const col = Number( near[ 3 ] );
 	const shard = near[ 4 ] === undefined ? 0 : Number( near[ 4 ] );
 	if ( band >= grid.bands || col >= columns( band, grid ) || shard >= NEARBY_SHARDS ) return null;
-	return { kind: 'near', world, cell: `${ grid.prefix }:${ band }.${ col }`, shard, max: NEARBY_MAX };
+	return { kind: 'near', world, cell: `${ near[ 1 ] }:${ band }.${ col }`, shard, max: NEARBY_MAX };
 
 }
 
@@ -524,7 +535,8 @@ export const PLACE_LENGTH = 60;
 // A PLACE as sent, if it's one, else null. Its world is one of the others than the Earth (moon,
 // mars, vesta, ceres) only as that world's id, its height checked against that world's ground;
 // anything else is the Earth's (as a page from before the Moon had drivers sends no world), and an
-// Earth place has none, so it's as it always was.
+// Earth place has none, so it's as it always was. `city`: true for one in City Drive, whose heights are
+// over its own ground (city/others.js), not the ellipsoid.
 export function checkPlace( place ) {
 
 	if ( ! place || typeof place !== 'object' ) return null;
@@ -535,7 +547,7 @@ export function checkPlace( place ) {
 	if ( ! Number.isFinite( height ) || height < low || height > high ) return null;
 	// Only a string: anything else (an object with its own toString) is no name.
 	const name = [ ...( typeof place.name === 'string' ? place.name : '' ).replace( PLACE_TEXT, ' ' ).replace( /\s+/g, ' ' ).trim() ].slice( 0, PLACE_LENGTH ).join( '' ).trim();
-	return { name, lat: round( lat, 6 ), lon: round( lon, 6 ), height: round( height, 1 ), ...( world === EARTH ? {} : { world } ) };
+	return { name, lat: round( lat, 6 ), lon: round( lon, 6 ), height: round( height, 1 ), ...( world !== EARTH ? { world } : place.city === true ? { city: true } : {} ) };
 
 }
 
@@ -573,7 +585,8 @@ export function checkTrick( score ) {
 // show them all from the one ask; left out when every world is off. A page from before the Moon had
 // drivers reads none of it but on, total and areas.
 // DOT: { lat, lon, height, count }: where (degrees, to DOT_PLACES decimals: about a kilometre; and
-//   metres above the ellipsoid, to DOT_HEIGHT), and how many are driving there.
+//   metres above the ellipsoid, to DOT_HEIGHT), and how many are driving there. city: how many of them
+//   are in City Drive (left out for none), whose dots' heights are over its own ground.
 
 // The drivers in a room this near each other (m) are one dot (greedily: each joins the nearest dot
 // begun within this of it, or begins one), with at most ROOM_DOTS a room (past that, each joins the

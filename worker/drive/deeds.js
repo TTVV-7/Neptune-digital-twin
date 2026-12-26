@@ -35,7 +35,8 @@ export async function postDeeds( { request, env, url, now, limits } ) {
 	const { id, secret } = credentials( body );
 	const place = cleanPlace( body.place );
 	const { tasks = 0, landmarks = [] } = body;
-	if ( ! place || worldOfPlace( place ) !== CITY ) throw bad();
+	// (City Drive's, and the real 3D Earth's.)
+	if ( ! place || ! [ CITY, 'earth' ].includes( worldOfPlace( place ) ) ) throw bad();
 	if ( ! Number.isSafeInteger( tasks ) || tasks < 0 || tasks > MOST.tasks ) throw bad();
 	if ( ! Array.isArray( landmarks ) || landmarks.length > MOST.landmarks || ! landmarks.every( one => Array.isArray( one ) && Number.isSafeInteger( one[ 0 ] ) && one[ 0 ] > 0 && typeof one[ 1 ] === 'string' ) ) throw bad();
 	if ( ! tasks && ! landmarks.length ) throw bad();

@@ -295,6 +295,12 @@ export function cardOf( id ) {
 
 }
 
+// The clock of the ring round a find (finds.js), dt s on: up to two and a half times as quick as the car comes near
+// (0 to 1). Added up frame by frame: the whole clock times its pace leaps on with each metre closer, and the ring's
+// light flickers. Back round every RING_ROUND s, when all that moves in the ring is where it began.
+export const RING_ROUND = 100;
+export const ringClock = ( time, dt, near ) => ( time + dt * ( 1 + 1.5 * near ) ) % RING_ROUND;
+
 // --- kept in this browser ---
 
 // The finds kept in `text` (localStorage's, as written), { id: ms }, those that aren't finds (any

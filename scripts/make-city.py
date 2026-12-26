@@ -261,7 +261,7 @@ ROOF_SHAPES = { 'gabled': 'gabled', 'hipped': 'hipped', 'half-hipped': 'hipped',
 # Landmarks that are a point, not a building: (id, lat, lon, heading in degrees), placed whatever
 # OpenStreetMap has there. The Gastown Steam Clock is a hi3D model (scripts/blender/hi3d-prop.py).
 POINT_LANDMARKS = [ ( 'steam-clock', 49.284384, -123.10889, 30 ) ]
-LANDMARKS = { 'Harbour Centre': 'harbour-centre', 'Canada Place': 'canada-place', 'Science World': 'science-world', 'BC Place': 'bc-place' }
+LANDMARKS = { 'Canada Place': 'canada-place', 'Science World': 'science-world', 'BC Place': 'bc-place' }
 
 
 def style_of( tags, top, area, latlon, seed ):

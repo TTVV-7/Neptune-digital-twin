@@ -43,9 +43,13 @@ const storageOf = ( where, key ) => ( {
  * @param stats the play stats
  * @param onGuide () => void: the player's asked to be taken to one
  * @param deeds deeds.js's: the landmarks' board
+ * @param metric which of the play stats' it's counted under
+ * @param ground how the real 3D Earth's differs (earth-tour.js), none of it the city's: overTop( here, way (°),
+ *   least, most ) => how high to look round from; toward( sight, here ), as one's set off for; prepare( way ) =>
+ *   the way as it's to be laid, and lay( way, piece, here ), each frame, looking for the ground under it
  * @param later () => whether the offer of them waits: a new player's first minute is the ram's (workshop.js)
  */
-export function createSights( { scene, camera, driver, hud, game, city, outskirts, whereIs, spotOf, streetsAt, afloat, goTo, named, resume, stats, later = () => false, onGuide = () => {}, deeds = { landmark() {}, counted: () => true } } ) {
+export function createSights( { scene, camera, driver, hud, game, city, outskirts, whereIs, spotOf, streetsAt, afloat, goTo, named, resume, stats, later = () => false, onGuide = () => {}, deeds = { landmark() {}, counted: () => true }, metric = 'city', ground = null } ) {
 
 	const $ = id => document.getElementById( id );
 	const view = $( 'sights' ), line = $( 'sight-way' ), card = $( 'sight-card' );
@@ -115,7 +119,7 @@ export function createSights( { scene, camera, driver, hud, game, city, outskirt
 			// (Nothing to do with the drive: said when the sights are opened, and asked again then.)
 			if ( mine !== turn ) return;
 			if ( ! list.length ) { state = 'failed'; asked = first ? null : asked; since = - 60; }
-			console.info( 'City Drive: no sights', err?.message ?? err );
+			console.info( 'No sights', err?.message ?? err );
 
 		}
 
@@ -166,7 +170,7 @@ export function createSights( { scene, camera, driver, hud, game, city, outskirt
 		const guided = guide?.sight.id === sight.id;
 		if ( guided ) stop();
 		if ( ! stamps.add( sight.id, sight.name ) ) return void ( guided && hud.flash?.( `${ sight.name }: you're there` ) );
-		stats.add( 'city', 'sight' );
+		stats.add( metric, 'sight' );
 		game.sfx?.play( 'discovery' );
 		offer = 0;
 		const seen = seenHere(), all = seen === list.length && list.length >= 4, paid = ! jumped.has( sight.id ) && driver.active;
@@ -202,7 +206,7 @@ export function createSights( { scene, camera, driver, hud, game, city, outskirt
 	// --- the way there -------------------------------------------------------------------------------
 
 	let ways = null, known = new Set(), guide = null, offer = 0;
-	const trail = makeTrail(), beam = makeBeam();
+	const trail = makeTrail( undefined, ground?.lift ), beam = makeBeam();
 	scene.add( trail.mesh, beam );
 
 	// The streets there are now: the city's own, and each square past it as it comes.
@@ -235,6 +239,7 @@ export function createSights( { scene, camera, driver, hud, game, city, outskirt
 		guide.way = of?.data?.roads && ! afloat() ? streets().route( here, guide.sight.beside ?? guide.sight ) : null;
 		guide.squares = outskirts()?.ready.length ?? 0;
 		if ( ! guide.way ) return;
+		if ( ground ) guide.way = ground.prepare( guide.way );
 		const end = guide.way.at( - 1 );
 		guide.gap = Math.hypot( end.east - guide.sight.east, end.north - guide.sight.north );
 		guide.at = along( guide.way, here.east, here.north, 0, 1e9 );
@@ -246,8 +251,9 @@ export function createSights( { scene, camera, driver, hud, game, city, outskirt
 		const here = game.here() ?? driver;
 		guide = { sight, way: null, at: null, gap: 0, squares: 0, wait: 0, off: 0, drawn: 0 };
 		offer = 0;
+		ground?.toward( sight, here );
 		plan( here );
-		if ( ! quietly ) { stats.add( 'city', 'sight_go' ); onGuide(); }
+		if ( ! quietly ) { stats.add( metric, 'sight_go' ); onGuide(); }
 
 	}
 
@@ -255,6 +261,15 @@ export function createSights( { scene, camera, driver, hud, game, city, outskirt
 
 		guide = null;
 		trail.mesh.visible = beam.visible = false;
+
+	}
+
+	// The way's next stretch, as far as its ground's been found.
+	function ahead() {
+
+		const spots = stretch( guide.way, guide.at, AHEAD, EVERY );
+		const end = ground ? spots.findIndex( spot => spot.h === null ) : - 1;
+		return end < 0 ? spots : spots.slice( 0, end );
 
 	}
 
@@ -273,11 +288,12 @@ export function createSights( { scene, camera, driver, hud, game, city, outskirt
 		// Off it, or a way that stopped short and there's more of the streets now: found again.
 		const more = guide.squares !== ( outskirts()?.ready.length ?? 0 ) && ( ! guide.way || guide.gap > 160 );
 		if ( guide.wait <= 0 && ! air && ( guide.off > 0.6 || more ) ) plan( here );
+		if ( guide.way && ! air ) ground?.lay( guide.way, guide.at.k, here );
 		if ( ( guide.drawn -= dt ) <= 0 ) {
 
 			guide.drawn = 0.15;
 			trail.mesh.visible = !! guide.way && ! air && ! afloat() && guide.at.left > 12;
-			if ( trail.mesh.visible ) trail.draw( stretch( guide.way, guide.at, AHEAD, EVERY ), guide.at.left, ( e, n ) => of.heightAt( e, n ) );
+			if ( trail.mesh.visible ) trail.draw( ahead(), guide.at.left, ( e, n ) => of.heightAt( e, n ) );
 			beam.visible = true;
 			beam.position.set( - sight.east, of.heightAt( sight.east, sight.north ) || 0, sight.north );
 
@@ -349,7 +365,7 @@ export function createSights( { scene, camera, driver, hud, game, city, outskirt
 		looking.pitch = looking.tall = 0;
 		looking.from.copy( camera.position );
 		game.pause();
-		$( 'menu' ).hidden = true;
+		if ( $( 'menu' ) ) $( 'menu' ).hidden = true;
 		document.body.classList.add( 'sighting' );
 		view.hidden = false;
 		view.querySelector( '.place' ).textContent = of.spec.name;
@@ -363,12 +379,12 @@ export function createSights( { scene, camera, driver, hud, game, city, outskirt
 			box.classList.toggle( 'seen', stamps.has( sight.id ) );
 			box.addEventListener( 'click', () => choose( k ) );
 			box.hidden = true;
-			return { box, sight, y: Math.max( 0, of.heightAt( sight.east, sight.north ) || 0 ) + 30, at: null, wide: 0 };
+			return { box, sight, y: Math.max( of.lowest ?? 0, of.heightAt( sight.east, sight.north ) || 0 ) + 30, at: null, wide: 0 };
 
 		} );
 		tags.replaceChildren( ...looking.labels.map( label => label.box ) );
 		choose( looking.k );
-		stats.add( 'city', 'sights' );
+		stats.add( metric, 'sights' );
 
 	}
 
@@ -376,7 +392,7 @@ export function createSights( { scene, camera, driver, hud, game, city, outskirt
 
 		looking.k = MathUtils.euclideanModulo( k, looking.order.length );
 		looking.to = bearing( looking.order[ looking.k ], looking.here );
-		looking.high = heightOver( [ of, ...outskirts()?.ready ?? [] ], looking.here, looking.to, looking.ground + OVER, looking.ground + OVER_MOST );
+		looking.high = ( ground?.overTop ?? ( ( ...over ) => heightOver( [ of, ...outskirts()?.ready ?? [] ], ...over ) ) )( looking.here, looking.to, looking.ground + OVER, looking.ground + OVER_MOST );
 		looking.held = false;
 		looking.labels.forEach( ( label, i ) => label.box.classList.toggle( 'on', i === looking.k ) );
 		fillCard();
@@ -419,7 +435,7 @@ export function createSights( { scene, camera, driver, hud, game, city, outskirt
 		const sight = looking.order[ looking.k ];
 		jumped.add( sight.id );
 		jumps.set( [ ...jumped ].filter( Boolean ).slice( - 60 ).join( ',' ) );
-		stats.add( 'city', 'sight_go' );
+		stats.add( metric, 'sight_go' );
 		close();
 		if ( guide ) stop();
 		const { lat, lon } = sight.door ?? sight;
@@ -508,7 +524,7 @@ export function createSights( { scene, camera, driver, hud, game, city, outskirt
 			e.stopImmediatePropagation();
 			if ( ! e.repeat ) KEYS[ e.code ]();
 
-		} else if ( e.code === 'KeyI' && ! e.repeat && ! isTyping( e ) && game.here() && $( 'bigmap' ).hidden && ! document.querySelector( 'dialog[open]' ) ) open();
+		} else if ( e.code === 'KeyI' && ! e.repeat && ! isTyping( e ) && game.here() && $( 'bigmap' )?.hidden !== false && ! document.querySelector( 'dialog[open]' ) ) open();
 
 	}, true );
 
@@ -628,7 +644,7 @@ export function createSights( { scene, camera, driver, hud, game, city, outskirt
 const namesOf = ( { names, street } ) => names ?? street?.names ?? null;
 
 // The line on the road: a strip along the street with arrow heads down it, clear at both ends.
-export function makeTrail( colour = '#ff3d81' ) {
+export function makeTrail( colour = '#ff3d81', lift = LIFT ) {
 
 	const most = Math.ceil( AHEAD / EVERY ) + 2, places = new Float32Array( most * 6 ), colors = new Float32Array( most * 8 ).fill( 1 ), uvs = new Float32Array( most * 4 ), index = [];
 	for ( let i = 0; i + 1 < most; i ++ ) index.push( i * 2, i * 2 + 1, i * 2 + 2, i * 2 + 1, i * 2 + 3, i * 2 + 2 );
@@ -674,7 +690,7 @@ export function makeTrail( colour = '#ff3d81' ) {
 				for ( const [ k, side ] of [ [ 0, - 1 ], [ 1, 1 ] ] ) {
 
 					const e = spot.east + right[ 0 ] * side, m = spot.north + right[ 1 ] * side, v = i * 2 + k;
-					places.set( [ - e, ( spot.h ?? heightAt( e, m ) ) + LIFT, m ], v * 3 );
+					places.set( [ - e, ( spot.h ?? heightAt( e, m ) ) + lift, m ], v * 3 );
 					uvs.set( [ k, ( spot.s - from ) / step ], v * 2 );
 					colors[ v * 4 + 3 ] = 0.92 * MathUtils.smoothstep( spot.s, 5, 16 ) * ( 1 - MathUtils.smoothstep( spot.s, AHEAD * 0.55, AHEAD ) );
 

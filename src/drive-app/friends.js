@@ -43,21 +43,25 @@ const NEARBY_TOASTS = 10000;
 
 // live, ghosts: live.js's and ghosts.js's; vehicles: loadVehicles()', for the rides' names; mode():
 // main.js's mode; goTo( pid ): drive to where that driver is (next to them, or dropping in there);
-// onInvite(): Invite friends made a party (for the play stats).
-export function setUpFriends( { live, ghosts, vehicles, mode, goTo, onInvite = () => {} } ) {
+// onInvite(): Invite friends made a party (for the play stats); page: where it all goes, for City Drive
+// (city/others.js): { chip, list, roots: [ [ element, inPause ]... ], link( code ): the party's link,
+// menu: where Invite friends is, in words, onOpen(): the list has opened }. It has no banner and its horn is its own.
+export function setUpFriends( { live, ghosts, vehicles, mode, goTo, onInvite = () => {}, page = null } ) {
 
 	const $ = id => document.getElementById( id );
-	const driveUi = $( 'drive-ui' );
-	const chip = driveUi.querySelector( '.live-chip' );
-	const list = driveUi.querySelector( '.players' );
-	const horn = driveUi.querySelector( '.horn' );
-	const hornKey = driveUi.querySelector( '.live-key' );
-	const banner = $( 'globe-ui' ).querySelector( '.party-banner' );
+	const { chip, list, horn = null, hornKey = null, banner = null, roots, link: partyLink, menu, onOpen } = page ?? {
+		chip: $( 'drive-ui' ).querySelector( '.live-chip' ),
+		list: $( 'drive-ui' ).querySelector( '.players' ),
+		horn: $( 'drive-ui' ).querySelector( '.horn' ),
+		hornKey: $( 'drive-ui' ).querySelector( '.live-key' ),
+		banner: $( 'globe-ui' ).querySelector( '.party-banner' ),
+		roots: [ [ $( 'globe-ui' ).querySelector( '.friends' ), false ], [ $( 'pause' ).querySelector( '.friends' ), true ] ],
+		link: code => `${ location.origin }/?party=${ code }`,
+		menu: 'the pause menu',
+		onOpen: hideKeys,
+	};
 	const rides = new Map( vehicles.map( vehicle => [ vehicle.id, vehicle.name ] ) );
-	const areas = [
-		makeArea( $( 'globe-ui' ).querySelector( '.friends' ), false ),
-		makeArea( $( 'pause' ).querySelector( '.friends' ), true ),
-	];
+	const areas = roots.map( ( [ root, inPause ] ) => makeArea( root, inPause ) );
 	let audio = null;
 	let beeps = 0;
 	let lastHorn = null;
@@ -68,7 +72,7 @@ export function setUpFriends( { live, ghosts, vehicles, mode, goTo, onInvite = (
 	let bannerKey = null;
 
 	chip.addEventListener( 'click', () => openList( list.hidden ) );
-	horn.addEventListener( 'click', () => honk() );
+	horn?.addEventListener( 'click', () => honk() );
 	// The list closes on a click anywhere else.
 	window.addEventListener( 'pointerdown', e => {
 
@@ -136,8 +140,9 @@ export function setUpFriends( { live, ghosts, vehicles, mode, goTo, onInvite = (
 		// A friend dropping in where you're driving (as Join does, beside you) needs no Join; on the
 		// globe, the banner says it already if it's them. (Their area on their world: the Moon's are
 		// their own.)
-		const here = ! live.away && live.place && cellOf( place.lat, place.lon, placeWorld( place ) ) === cellOf( live.place.lat, live.place.lon, placeWorld( live.place ) );
+		const here = ! live.away && live.place && live.alike( p ) && cellOf( place.lat, place.lon, placeWorld( place ) ) === cellOf( live.place.lat, live.place.lon, placeWorld( live.place ) );
 		if ( here ) toast( `${ p.name } dropped in near you.`, 4000 );
+		else if ( ! canGo( p ) ) toast( `${ p.name } went to ${ place.name || 'a new place' }.`, 4000 );
 		else if ( mode() !== 'globe' || bannerPid !== pid ) toast( `${ p.name } went to ${ place.name || 'a new place' }.`, 8000, { label: 'Join', onClick: () => goTo( pid ) } );
 
 	} );
@@ -176,7 +181,7 @@ export function setUpFriends( { live, ghosts, vehicles, mode, goTo, onInvite = (
 		// Nor the horn with nearby off and no party, as there's nobody to hear it.
 		const off = !! live.ended || ! live.world || ( !! live.closedHere && ! inParty() );
 		for ( const area of areas ) area.refresh( off );
-		hornKey.hidden = horn.hidden = off || live.status === 'off';
+		if ( horn ) hornKey.hidden = horn.hidden = off || live.status === 'off';
 		showChip();
 		showBanner();
 		// The list is for driving: paused or gone, it closes.
@@ -221,7 +226,7 @@ export function setUpFriends( { live, ghosts, vehicles, mode, goTo, onInvite = (
 		list.hidden = ! open;
 		chip.setAttribute( 'aria-expanded', String( open ) );
 		if ( ! open ) return;
-		hideKeys();
+		onOpen?.();
 		showList();
 
 	}
@@ -247,7 +252,7 @@ export function setUpFriends( { live, ghosts, vehicles, mode, goTo, onInvite = (
 		heading.textContent = inParty() ? `Party ${ live.party }` : 'Drivers nearby';
 		const shown = others();
 		empty.hidden = shown.length > 0;
-		const says = inParty() ? 'Nobody else here yet. Invite friends from the pause menu.'
+		const says = inParty() ? `Nobody else here yet. Invite friends from ${ menu }.`
 			: live.status === 'busy' ? 'This area is full just now, so you\'re driving on your own here.'
 				: 'Nobody else driving near here yet.';
 		if ( empty.textContent !== says ) empty.textContent = says;
@@ -301,11 +306,11 @@ export function setUpFriends( { live, ghosts, vehicles, mode, goTo, onInvite = (
 				if ( p.name !== name ) who.firstChild.replaceWith( nameOf( p ) );
 				name = p.name;
 				const paused = p.s && p.s[ 10 ] & FLAGS.paused;
-				const where = p.away ? onGlobe( p ) : elsewhere( p ) ?? ( paused ? 'paused' : distance !== null ? far( distance ) : p.place?.name ? `at ${ p.place.name }` : 'driving' );
+				const where = p.away ? onGlobe( p ) : elsewhere( p ) ?? apart( p ) ?? ( paused ? 'paused' : distance !== null ? far( distance ) : p.place?.name ? `at ${ p.place.name }` : 'driving' );
 				// (Each written only when it changes, as the list refreshes twice a second.)
 				const says = `${ rides.get( p.vehicle ) ?? 'Go-kart' } · ${ where }`;
 				if ( what.textContent !== says ) what.textContent = says;
-				go.disabled = p.away || ( ! p.s && ! p.place );
+				go.disabled = ! canGo( p );
 				const hiddenHere = ghosts.isHidden( name );
 				if ( hide.textContent !== ( hiddenHere ? 'Show' : 'Hide' ) ) hide.textContent = hiddenHere ? 'Show' : 'Hide';
 				hide.title = hiddenHere ? 'Show them again' : 'Hide them for this visit';
@@ -321,6 +326,7 @@ export function setUpFriends( { live, ghosts, vehicles, mode, goTo, onInvite = (
 	// Made again only when what it says changes: it's a live region, read out each time it is.
 	function showBanner() {
 
+		if ( ! banner ) return;
 		const show = inParty() && mode() === 'globe' && ! live.ended && !! live.world;
 		banner.hidden = ! show;
 		const driving = show ? [ ...live.players.values() ].find( p => ! p.away && ( p.s || p.place ) ) : null;
@@ -378,7 +384,7 @@ export function setUpFriends( { live, ghosts, vehicles, mode, goTo, onInvite = (
 				if ( hornSetting ) hornSetting.input.checked = hornsOn();
 				if ( party.hidden ) return;
 				code.textContent = `Your party: ${ live.party }. Anyone with the link can join you.`;
-				link.value = `${ location.origin }/?party=${ live.party }`;
+				link.value = partyLink( live.party );
 				// You, by the name the others see (a guest has no other way to know it).
 				const you = document.createElement( 'li' );
 				you.append( 'You' );
@@ -386,7 +392,7 @@ export function setUpFriends( { live, ghosts, vehicles, mode, goTo, onInvite = (
 				members.replaceChildren( you, ...[ ...live.players.values() ].map( p => {
 
 					const li = document.createElement( 'li' );
-					li.append( nameOf( p ), ` · ${ p.away ? onGlobe( p ) : elsewhere( p ) ?? ( p.place?.name ? `at ${ p.place.name }` : 'driving' ) }` );
+					li.append( nameOf( p ), ` · ${ p.away ? onGlobe( p ) : elsewhere( p ) ?? apart( p ) ?? ( p.place?.name ? `at ${ p.place.name }` : 'driving' ) }` );
 					return li;
 
 				} ) );
@@ -402,6 +408,23 @@ export function setUpFriends( { live, ghosts, vehicles, mode, goTo, onInvite = (
 
 		const theirs = isLiveWorld( p.world ) ? p.world : EARTH;
 		return theirs === here() ? null : onWorld( theirs );
+
+	}
+
+	// One on this world but not on this page's sort of ground, so not to be seen from here: in City
+	// Drive, or (from City Drive) on Google's Earth; null for one who is.
+	function apart( p ) {
+
+		if ( live.alike( p ) ) return null;
+		return p.place?.city ? 'in City Drive' : 'on the 3D map';
+
+	}
+
+	// Whether there's a way to a driver from here. (City Drive has none to another world or to Google's
+	// Earth; the main game goes to any, City Drive among them.)
+	function canGo( p ) {
+
+		return ! p.away && !! ( p.s || p.place ) && ( ! live.area || ( ! elsewhere( p ) && live.alike( p ) ) );
 
 	}
 

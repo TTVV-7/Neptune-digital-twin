@@ -32,6 +32,8 @@ export const KINDS = {
 	air: { steps: [ 2, 3, 4.5 ], text: n => `Stay in the air for ${ n } seconds`, best: e => e.kind === 'air' ? e.seconds : 0, unit: 's' },
 	flip: { steps: [ 1, 3, 6 ], text: n => `Land ${ n === 1 ? 'a flip or a roll' : `${ n } flips or rolls` }`, add: e => e.kind === 'trick' ? turnsOver( e.name ) : 0 },
 	fast: { steps: [ 120, 160, 200 ], text: n => `Hit ${ n } km/h`, best: e => e.kind === 'speed' ? e.kmh : 0, unit: 'km/h' },
+	// The real 3D Earth's made-up cars and buses (traffic.js), knocked flying.
+	traffic: { steps: [ 3, 8, 20 ], text: n => `Smash ${ n } cars in traffic`, add: e => e.kind === 'smashed' ? 1 : 0, needs: 'traffic' },
 	stunt: { steps: [ 1, 2, 4 ], text: n => `Jump ${ n } stunt ramp${ s( n ) } (the yellow beams)`, add: e => e.kind === 'stunt' ? 1 : 0, needs: 'stunts' },
 	lose: { steps: [ 1, 2, 3 ], text: n => n === 1 ? 'Get chased, then lose the police' : `Lose the police at ${ '★'.repeat( n ) }`, best: e => e.kind === 'lost' ? e.level : 0, needs: 'police' },
 	wreck: { steps: [ 1, 2, 4 ], text: n => `Wreck ${ n } police car${ s( n ) }`, add: e => e.kind === 'wreck' ? 1 : 0, needs: 'police' },
@@ -45,8 +47,8 @@ const FIRST = [ 'through', 'street', 'build', 'parked', 'reach', 'air', 'race', 
 
 // has( need ): whether the city here has what a kind needs ('parked', 'stunts', 'police',
 // 'places', 'things', 'ram', 'build'); nextBuild(): what 'build' is for, or null; pickPlace( { timed } ): somewhere to go, { name, east, north, away (m) }, or null;
-// saved: what save() gave, from an earlier visit; random: 0 to 1.
-export function createGoals( { has = () => true, pickPlace = () => null, nextBuild = () => null, saved = null, random = Math.random } = {} ) {
+// saved: what save() gave, from an earlier visit; random: 0 to 1; first: the kinds to go through first.
+export function createGoals( { has = () => true, pickPlace = () => null, nextBuild = () => null, saved = null, random = Math.random, first = FIRST } = {} ) {
 
 	const done = {};
 	for ( const id of Object.keys( KINDS ) ) done[ id ] = Math.max( 0, Math.floor( Number( saved?.done?.[ id ] ) || 0 ) );
@@ -78,7 +80,7 @@ export function createGoals( { has = () => true, pickPlace = () => null, nextBui
 	function next() {
 
 		const ids = Object.keys( KINDS );
-		const fresh = FIRST.filter( id => ! done[ id ] && ! asked[ id ] );
+		const fresh = first.filter( id => ! done[ id ] && ! asked[ id ] );
 		const rest = ids.filter( id => ! last.includes( id ) ).map( id => [ id, done[ id ] + ( asked[ id ] ?? 0 ) + random() * 2 ] ).sort( ( a, b ) => a[ 1 ] - b[ 1 ] ).map( ( [ id ] ) => id );
 		goal = null;
 		for ( const id of new Set( [ ...fresh, ...rest, ...ids ] ) ) if ( goal = make( id ) ) break;

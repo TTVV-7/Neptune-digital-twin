@@ -167,6 +167,9 @@ export const METRICS = {
 	start_test_play: { key: oneOf( START_ARMS ), most: 600 },
 	start_test_step: { key: oneOf( START_ARMS.flatMap( arm => FUNNEL.slice( 1 ).map( step => `${ arm }_${ step }` ) ) ), most: FUNNEL.length },
 	start_test_buy: { key: oneOf( START_ARMS ), most: 20 },
+	// The real 3D Earth's: the made-up traffic knocked flying (traffic.js), and its goals done, its look
+	// round opened, a sight set off for (or jumped to) and one reached (earth-tour.js).
+	earth: { key: oneOf( [ 'smash', 'smash_bus', 'goal', 'sights', 'sight_go', 'sight' ] ), most: 600 },
 	// City Drive (/city/, the free Earth): opened from the game (a pin's card, the used-up notice), and
 	// on its own page, for a visit that came that way: driving begun, seconds driven, and 1, 10 and 30
 	// minutes passed.
@@ -175,7 +178,7 @@ export const METRICS = {
 	// place after its first. 'both_...': a step of the funnel's the visit had got to in the game as well
 	// (for 'both_dropin', a drop-in there before City Drive was opened), so the two can be added up
 	// without counting that visit twice.
-	city: { key: oneOf( [ ...CITY_BOTH, 'again', 'open', 'driving', 'play', 'drove_1m', 'drove_10m', 'drove_30m', 'offer', 'offer_open', 'goal', 'board', 'you', 'globe', 'uncover', 'pipes', 'sights', 'sight_go', 'sight', 'route', 'route_go', 'route_done', 'workshop', 'flood', 'dive', 'fitting', 'ramp', ...names( CITY_DROVE ), 'first_hit', 'through', 'loan' ] ), most: 600 },
+	city: { key: oneOf( [ ...CITY_BOTH, 'again', 'open', 'driving', 'play', 'drove_1m', 'drove_10m', 'drove_30m', 'offer', 'offer_open', 'goal', 'board', 'you', 'globe', 'uncover', 'pipes', 'sights', 'sight_go', 'sight', 'route', 'route_go', 'route_done', 'workshop', 'flood', 'dive', 'fitting', 'ramp', ...names( CITY_DROVE ), 'first_hit', 'through', 'loan', 'meet' ] ), most: 600 },
 	// How long City Drive took from opening its page to its cover lifted ('phone 10-20 s': the device,
 	// then the drop-ins' buckets); and where the city came from: a file made ahead (ready-spots.js), the
 	// open map on the spot, or one of its own listed cities.
