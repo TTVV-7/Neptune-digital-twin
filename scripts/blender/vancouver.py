@@ -328,40 +328,6 @@ def vancouver_house():
     return k.node("vancouver-house", 3.0, 0.5, 8, True)
 
 
-def planetarium():
-    # The planetarium: a white concrete cone shaped like a Haida woven hat, on the museum's round hall.
-    k = Kit()
-    white = mat("cast", 0xE9E7E0, 0.75)
-    grey = mat("pl_grey", 0xC9C6BD, 0.85)
-    dark = glass(0x4B626B)
-    k.turned(grey, [(20.5, 0), (20.5, 1.2)], 60)
-    n = 40
-    for i in range(n):
-        F = around(TAU * i / n, 20.2)
-        w = 20.2 * math.tan(math.pi / n)
-        k.facade(white, dark, F, -w, w, 1.2, 8.2, 1, 1, (0.18, 0.06), 0.8)
-        k.box(white, (0.7, 8.2, 1.6), (-w, 0, 0.5), F)
-    k.turned(white, [(20, 8.2), (22.4, 8.4), (22.6, 9.6), (21.8, 9.8), (17.2, 11.2), (13.8, 13.2), (11.2, 15.8), (9.3, 18.8), (7.9, 21.6), (7.0, 23.4), (6.7, 24.4), (6.3, 24.4), (6.0, 23.4), (0, 23.0)], 72, angle=30)
-    for i in range(36):
-        a = TAU * i / 36
-        k.pipe(white, [(math.cos(a) * r, y + 0.04, math.sin(a) * r) for r, y in ((21.8, 9.8), (17.2, 11.2), (13.8, 13.2), (11.2, 15.8), (9.3, 18.8), (7.9, 21.6), (7.0, 23.4))], 0.1, 4)
-    # The steel crab in its pool before the door.
-    steel = mat("pl_steel", 0xC7CDD1, 0.25, 0.7)
-    water = mat("pl_water", 0x5E8EA0, 0.1, 0.2)
-    at = (24, 24)
-    k.turned(grey, [(8, 0), (8, 0.8), (7.4, 0.8), (7.4, 0.5)], 40, (at[0], 0, at[1]))
-    k.turned(water, [(7.4, 0.55), (0, 0.55)], 40, (at[0], 0, at[1]))
-    k.pipe(grey, [(at[0], 0.5, at[1]), (at[0], 2.4, at[1])], 1.0, 8, 0.7)
-    k.ball(steel, 1.7, (at[0], 3.6, at[1]), (1.3, 0.5, 1), 14, 8)
-    for s in (-1, 1):
-        for j in range(4):
-            q = -0.9 + j * 0.62
-            k.pipe(steel, [(at[0] + s * 1.6, 3.5, at[1] + q * 0.8), (at[0] + s * 3.0, 4.5, at[1] + q * 1.7), (at[0] + s * 4.2, 2.4, at[1] + q * 2.3)], [0.2, 0.17, 0.05], 5)
-        k.pipe(steel, [(at[0] + s * 1.2, 3.8, at[1] - 1.2), (at[0] + s * 2.5, 5.0, at[1] - 2.6), (at[0] + s * 1.5, 6.6, at[1] - 3.2)], [0.26, 0.34, 0.1], 6)
-        k.pipe(steel, [(at[0] + s * 2.4, 5.0, at[1] - 2.6), (at[0] + s * 2.6, 6.4, at[1] - 3.4)], [0.28, 0.06], 6)
-    return k.node("planetarium", 6.0, 0.5, 16)
-
-
 def bloedel_conservatory():
     # The Bloedel Conservatory: a clear dome of triangles over a jungle, on the park's hilltop plaza.
     k = Kit()
@@ -522,55 +488,6 @@ def burrard_bridge():
     return k.node("burrard-bridge", 6.0, 0.5, 14, False)
 
 
-def capilano_bridge():
-    # The Capilano Suspension Bridge, 1956 on ropes first strung in 1889: a cedar walk 137 m long that sags between the canyon's
-    # rims, two steel cables at hand height, two more under the planks, wire rope down from one to the other, mesh to the elbow.
-    # y = 0 is the river; the walk is wide enough here to drive.
-    k = Kit()
-    cedar = [mat("cb_cedar%d" % i, c, 0.9) for i, c in enumerate((0x8E7A63, 0x7D6A55, 0x9A8770))]
-    dark = mat("cb_beam", 0x54463A, 0.92)
-    steel = mat("cb_cable", 0x8F9497, 0.5, 0.4)
-    wire = mat("cb_wire", 0x6E7376, 0.6, 0.3)
-    cast = mat("cast", 0x9C978C, 0.92)
-    L, A, B, MID, half = 72.0, 49.2, 47.6, 44.4, 1.72
-    deck = lambda x: A + (B - A) * (x + L) / (2 * L) + (MID - (A + B) / 2) * (1 - (x / L) ** 2)  # noqa: E731
-    # (The hand cables hang a little flatter than the walk: chest high at the rims, waist high in the middle.)
-    hand = lambda x: deck(x) + 1.14 + 0.42 * (x / L) ** 2  # noqa: E731
-    n = 48
-    xs = [mix(-L, L, i / n) for i in range(n + 1)]
-    for side in (-1, 1):
-        k.pipe(steel, [(x, hand(x), side * half) for x in xs], 0.055, 6)
-        k.pipe(steel, [(x, deck(x) - 0.3, side * (half - 0.35)) for x in xs], 0.06, 5)
-        for y in (0.28, 0.72):
-            k.pipe(wire, [(x, mix(deck(x), hand(x), y), side * half) for x in xs[::2]], 0.014, 3)
-        m = 116
-        for i in range(m + 1):
-            x = mix(-L + 0.6, L - 0.6, i / m)
-            k.pipe(wire, [(x, deck(x) - 0.2, side * (half - 0.06)), (x, hand(x), side * half)], 0.016 if i % 4 else 0.028, 3, caps=False)
-    # The planks: laid across in runs of a colour, their ends out past the roadway; a beam under every other.
-    m = 240
-    for i in range(m):
-        x = mix(-L, L, (i + 0.5) / m)
-        k.box(cedar[(i * 7 + i // 5) % 3], (2 * L / m - 0.05, 0.09, 2 * half - 0.1), (x, deck(x) - 0.16, 0))
-        if i % 4 == 0:
-            k.box(dark, (0.14, 0.16, 2 * half + 0.1), (x, deck(x) - 0.33, 0))
-    # The ends: a pair of heavy posts, the cables down over them into the block that holds them.
-    for end in (-1, 1):
-        x, y = end * L, deck(end * L)
-        for side in (-1, 1):
-            z = side * (half + 0.24)
-            k.box(dark, (0.42, 4.4, 0.42), (x, y - 1.9, z))
-            k.box(cedar[1], (0.56, 0.12, 0.56), (x, y + 2.5, z))
-            k.box(cast, (3.0, 2.6, 1.0), (x + end * 5.6, y - 1.9, z + side * 0.4))
-            k.pipe(steel, [(x, hand(x), side * half), (x + end * 1.6, y + 1.2, z), (x + end * 4.6, y + 0.35, z + side * 0.3)], 0.055, 5)
-            # (A rail of poles along the way on to it.)
-            for j in range(3):
-                k.box(dark, (0.16, 1.5, 0.16), (x + end * (1.2 + j * 1.5), y - 0.3, z + side * 0.1))
-            k.box(cedar[0], (4.6, 0.1, 0.14), (x + end * 2.4, y + 1.1, z + side * 0.1))
-        k.box(cast, (2.2, 3.0, 2 * half + 1.4), (x + end * 0.9, y - 3.2, 0))
-    return k.node("capilano-bridge", 3.0, 0.7, 10, False)
-
-
 def cement_silos():
     # The cement works on Granville Island: six silos 22 m tall in a row, painted all round, a conveyor along their heads, the grey
     # bins past them, the batching tower and its steel silos behind. (Theirs is a mural by two artists; these patterns are our own.)
@@ -694,7 +611,7 @@ def cement_silos():
     return k.node("cement-silos", 8.0, 0.5, 12)
 
 
-BUILD = {f.__name__.replace("_", "-"): f for f in (public_library, sun_tower, marine_building, dominion_building, vancouver_house, planetarium, bloedel_conservatory, rogers_arena, convention_centre, burrard_bridge, capilano_bridge, cement_silos)}
+BUILD = {f.__name__.replace("_", "-"): f for f in (public_library, sun_tower, marine_building, dominion_building, vancouver_house, bloedel_conservatory, rogers_arena, convention_centre, burrard_bridge, cement_silos)}
 BUILD["vancouver-city-hall"] = city_hall
 
 if __name__ == "__main__":

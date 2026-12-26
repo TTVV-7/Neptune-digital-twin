@@ -106,7 +106,7 @@ test( 'Vancouver\'s landmarks stand in the listed city, each with its model', ()
 	const ids = landmarks.map( l => l.id );
 	for ( const id of [ 'public-library', 'sun-tower', 'marine-building', 'rogers-arena', 'vancouver-house', 'burrard-bridge', 'neptune-berths', 'neptune-coal', 'neptune-potash', 'cement-silos' ] ) assert.ok( ids.includes( id ), id );
 	assert.ok( ! ids.includes( 'bc-place' ), 'not twice' );
-	assert.ok( replaced.size > 5 && replaced.size < 80, `${ replaced.size } buildings` );
+	assert.ok( replaced.size > 5 && replaced.size < 90, `${ replaced.size } buildings` );
 	const list = readFileSync( new URL( 'src/drive-app/city/landmarks.js', root ), 'utf8' );
 	for ( const icon of ICON_PLACES ) if ( Math.abs( icon.lat - 49.28 ) < 0.1 && ! icon.kit ) {
 

@@ -173,7 +173,7 @@ def build(name):
     for s in (-1, 1):                                                                  # a ramp either side of the pool
         a = FRONT + s * math.radians(35)
         a0, a1 = a - math.radians(4.4), a + math.radians(4.4)
-        q = [P(a0, 20.8, FLOOR), P(a1, 20.8, FLOOR), P(a1, 28.5, 0.03), P(a0, 28.5, 0.03)]
+        q = [P(a0, 20.8, FLOOR), P(a1, 20.8, FLOOR), P(a1, 28.5, 0.21), P(a0, 28.5, 0.21)]
         face(floor, (0, 1, 0), *q)
         for e, i, j in ((a0, 0, 3), (a1, 1, 2)):
             u, v = q[i], q[j]
@@ -184,14 +184,14 @@ def build(name):
             face(white, (-math.sin(e) * (1 if e == a1 else -1), 0, math.cos(e) * (1 if e == a1 else -1)), (u[0], -0.6, u[2]), (v[0], -0.6, v[2]), v, u)
     # ---- the pool: a slice of a ring, a low kerb round it, dark under the parapet
     p0, p1 = FRONT - near, FRONT + near
-    k.turned(water, [(28.6, 0.20), (18.0, 0.20)], 30, a0=p0, a1=p1)
+    k.turned(water, [(28.6, 0.54), (18.0, 0.54)], 30, a0=p0, a1=p1)
     ring(dark, 18.2, 0.0, 18.2, 0.95, p0, p1, 20)
-    k.turned(floor, [(29.15, 0.0), (29.15, 0.42), (28.6, 0.42), (28.6, 0.1)], 30, a0=p0, a1=p1)
+    k.turned(floor, [(29.15, 0.0), (29.15, 0.74), (28.6, 0.74), (28.6, 0.1)], 30, a0=p0, a1=p1)
     for a in (p0, p1):
         F = (math.cos(a), math.sin(a))
-        k.pipe(floor, [(F[0] * 20.9, 0.2, F[1] * 20.9), (F[0] * 28.9, 0.2, F[1] * 28.9)], 0.26, 4)
+        k.pipe(floor, [(F[0] * 20.9, 0.52, F[1] * 20.9), (F[0] * 28.9, 0.52, F[1] * 28.9)], 0.26, 4)
     # ---- the crab: bent plates of steel, its claws up and almost touching
-    cr, bed = 24.9, 0.2
+    cr, bed = 24.9, 0.50
     C = lambda s, y, d: (math.cos(FRONT) * (cr + d) - math.sin(FRONT) * s, bed + y, math.sin(FRONT) * (cr + d) + math.cos(FRONT) * s)  # noqa: E731
 
     def plate(m, a, b, wide, fold=0.35, tip=0.15):
@@ -264,7 +264,7 @@ def build(name):
     for i in range(-1, 2, 2):                                                          # its shutter
         k.pipe(flat, [(ox + 4.55 * math.cos(j * math.pi / 16) * -0.42 + i * 0.75 * 0.91, 4.85 + 4.55 * math.sin(j * math.pi / 16), oz - 4.55 * math.cos(j * math.pi / 16) * 0.91 - i * 0.75 * 0.42 * -1) for j in range(1, 9)], 0.07, 4)
     # ---- benches and planters on the square, bowls of flowers
-    k.turned(floor, [(35.0, -0.6), (35.0, 0.07), (28.4, 0.07)], 36, a0=FRONT - math.radians(41), a1=FRONT + math.radians(41))
+    k.turned(floor, [(35.0, -0.6), (35.0, 0.20), (28.4, 0.20)], 36, a0=FRONT - math.radians(41), a1=FRONT + math.radians(41))
     green, pots = mat("sc_leaf", 0x55742e, 0.9), mat("sc_pots", 0x9a958a, 0.95)
     blooms = [mat("sc_pink", 0xc2568a, 0.8), mat("sc_gold", 0xd9b233, 0.8)]
     for i, g in enumerate((-24, -8, 8, 24)):
@@ -272,17 +272,17 @@ def build(name):
         x, _, z = P(a, 31.2, 0)
         t = (-math.sin(a), math.cos(a))
         F = lambda s, y, d: (x + t[0] * s + math.cos(a) * d, y, z + t[1] * s + math.sin(a) * d)  # noqa: E731,B023
-        k.box(rail, (2.6, 0.09, 0.5), (0, 0.42, 0), F)
+        k.box(rail, (2.6, 0.09, 0.5), (0, 0.55, 0), F)
         for s in (-1, 1):
-            k.box(roof, (0.3, 0.42, 0.42), (s, 0, 0), F)
+            k.box(roof, (0.3, 0.42, 0.42), (s, 0.13, 0), F)
     for g in (-32, -16, 0, 16, 32):
         a = FRONT + math.radians(g)
         x, _, z = P(a, 31.2, 0)
-        k.turned(pots, [(0.42, 0), (0.78, 0.35), (0.86, 0.72), (0.74, 0.72), (0.0, 0.62)], 14, (x, 0, z))
+        k.turned(pots, [(0.42, 0), (0.78, 0.35), (0.86, 0.72), (0.74, 0.72), (0.0, 0.62)], 14, (x, 0.15, z))
         for j in range(9):
             b = j * 2.4
             r = 0.16 * math.sqrt(j) * 1.35
-            k.ball(green if j % 3 == 0 else blooms[j % 2], 0.21, (x + r * math.cos(b), 0.80 + 0.05 * (j % 3), z + r * math.sin(b)), (1, 0.8, 1), 6, 4)
+            k.ball(green if j % 3 == 0 else blooms[j % 2], 0.21, (x + r * math.cos(b), 0.95 + 0.05 * (j % 3), z + r * math.sin(b)), (1, 0.8, 1), 6, 4)
 
     parts = [white.solid("cast"), ribs.solid("screens")]
     for kind, m in (("gallery", panes("gallery", 8, 1, curtain=0.18)), ("doors", panes("doors", 5, 4))):

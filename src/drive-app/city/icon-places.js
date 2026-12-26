@@ -15,6 +15,7 @@ import { NORTHERN_PLACES } from './icon-places-north.js';
 // begins, and the spot it faces (its middle, if not said), for one with a view of it that everybody knows.
 // low: [ within so many metres of it, a building whose height isn't mapped is no higher than this ]: the close round a temple or a mosque.
 // below: [ x0, z0, x1, z1, no building in it is higher than this (m) ]: the roofs under a viewpoint, which must not stand in the view.
+// cabins: those buildings are timber lodges, whatever the map calls them.
 // as: another's model, for one of several alike.
 // deck: [ how far either way from its middle (m) it carries the road, how high over the water, how far to either side is its own (12 m
 // if not said), how high at the end behind it and the end before it (as high as in the middle) ], for a bridge: the road there runs so,
@@ -25,6 +26,7 @@ import { NORTHERN_PLACES } from './icon-places-north.js';
 // asl: true: those heights are over the sea, not over the water there (for a town with none: rothenburg-rathaus).
 // grit: [ [ x0, z0, x1, z1 ], ... ], gravel or dust there, whatever park the map has: a palace garden's walks, a bare hilltop (its lawns stay).
 // way: the footpath over such a bridge is a road this wide (m), since you'd want to drive it.
+// boards: the footways the map has as bridges within this many metres are boardwalks on the forest floor, not decks up in the air (those it gives a layer of their own are up there).
 // yard: the box (as `clear` is; or a list of them), or how far round it, of paved ground that's its own: no lawn, trees or street things there.
 // placed: only in a place built on demand, not a listed city (which draws it itself).
 // works: boxes (as `clear` is) of a port's or a works' own ground: paved, with no trees, street things, parked cars, containers or moored
@@ -44,6 +46,7 @@ import { NORTHERN_PLACES } from './icon-places-north.js';
 // flat: the ground in its `yard`, or its `clear`, is made level (a number: and that many metres round it); or in a box of its own (as `clear` is), where a pond or a garden is to stay as it is. (A fifth number: so much higher or lower than the middle of it, for a terrace cut into a hill.)
 // A list of boxes: all of them, at the level of the first ( ruins spread over a wide site, on one model ).
 // walls: it has the city walls of its own, so none of the map's (city-walls.js) are drawn within this many metres.
+// evened: its `flat` box is made level in a city from the list too, whose ground is otherwise as its file has it.
 // hollow: [ x0, z0, x1, z1, how deep ], ground that falls away beside it, below its own level (a ravine full of trees is a slope on the height map).
 // shut: the map takes streets through it, as tunnels: an avenue goes on through its model, on the ground, but a lane isn't there (no way in).
 // foot: [ x, z ], the spot whose ground it stands on, not the lowest round its middle: where the height map has a building there as a hill.
@@ -230,11 +233,11 @@ export const ICON_PLACES = [
 	{ id: 'dominion-building', lat: 49.28298, lon: - 123.109698, reach: 20, heading: 15.4, size: [ 38, 27 ], clear: [ - 20, - 5, 3, 14 ] },
 	{ id: 'vancouver-city-hall', lat: 49.260888, lon: - 123.113957, reach: 38, heading: 91.3, size: [ 77, 38 ], clear: [ - 36, - 20, 36, 20 ] },
 	{ id: 'vancouver-house', lat: 49.274937, lon: - 123.131021, reach: 26, heading: 18.3, size: [ 52, 45 ], clear: [ - 12, - 6, 10, 4 ] },
-	{ id: 'planetarium', lat: 49.276256, lon: - 123.144447, reach: 62, heading: 90, size: [ 160, 160 ], clear: [ - 54, - 54, 54, 33 ], also: [ [ 58, 75, 72, 100 ] ], summit: 0.47, flat: [ - 57, - 57, 57, 36 ], bare: [ - 57, - 57, 57, 36 ], stand: [ - 16, 52, 0, 0 ], open: 8 },
+	{ id: 'planetarium', lat: 49.276256, lon: - 123.144447, reach: 62, heading: 90, size: [ 160, 160 ], clear: [ - 54, - 54, 54, 33 ], also: [ [ 58, 75, 72, 100 ] ], summit: 0.47, flat: [ - 57, - 57, 57, 36 ], evened: true, bare: [ - 57, - 57, 57, 36 ], stand: [ - 16, 52, 0, 0 ], open: 8 },
 	{ id: 'bloedel-conservatory', lat: 49.242065, lon: - 123.113768, reach: 23, heading: 0, size: [ 46, 46 ], clear: [ - 5, - 5, 5, 5 ] },
 	{ id: 'burrard-bridge', lat: 49.27552, lon: - 123.136816, reach: 0, heading: 63.7, size: [ 105, 40 ] },
 	// The Capilano Suspension Bridge: the open map's footpath over the canyon, wide enough here to drive.
-	{ id: 'capilano-bridge', lat: 49.342901, lon: - 123.115105, far: 300, reach: 80, heading: 107.4, size: [ 156, 8 ], clear: [ - 76, - 5, 76, 5 ], deck: [ 72, 44.4, 3.2, 49.2, 47.6, 2 ], way: 3.2, stand: [ 84, 0, 0, 0 ], open: 6 },
+	{ id: 'capilano-bridge', lat: 49.342901, lon: - 123.115105, far: 300, reach: 80, heading: 107.4, size: [ 156, 8 ], clear: [ - 76, - 5, 76, 5 ], deck: [ 72, 44.4, 3.2, 49.2, 47.6, 2 ], way: 3.2, boards: 190, below: [ 30, - 75, 128, 105, 5 ], cabins: true, bare: [ - 76, - 7, 76, 7 ], stand: [ 84, 0, 0, 0 ], open: 6 },
 	// The cement works on Granville Island, its six silos painted all round (patterns of our own; measured off lidar).
 	{ id: 'cement-silos', lat: 49.27137, lon: - 123.1328, far: 260, reach: 60, heading: 142, size: [ 92, 50 ], clear: [ - 46, - 13, 46, 39 ], yard: [ - 48, - 14, 46, 42 ], flat: [ - 46, - 1, 46, 40 ], stand: [ - 20, 62, 0, 0 ], open: 8 },
 	// Neptune Terminals on the North Shore (models: scripts/blender/neptune.py): the coal yard, the potash sheds, the berths, and the ships in at them.
@@ -1712,7 +1715,7 @@ export function iconsIn( city ) {
 
 		const e = ( icon.lon - lon0 ) * Math.PI / 180 * 6371008.8 * cos, n = ( icon.lat - lat0 ) * Math.PI / 180 * 6371008.8;
 		if ( had.has( icon.id ) || icon.kit || icon.placed || ! upNow( icon ) || Math.abs( e ) > w / 2 - icon.reach || Math.abs( n ) > h / 2 - icon.reach ) continue;
-		landmarks.push( { id: icon.id, ...( icon.as ? { as: icon.as } : {} ), code: true, at: [ + e.toFixed( 1 ), + n.toFixed( 1 ) ], heading: icon.heading, size: icon.size ?? [ icon.reach * 2, icon.reach * 2 ], summit: icon.summit, ...( icon.afloat ? { afloat: true } : {} ), ...( icon.deck ? { deck: true } : {} ), ...( icon.yard ? { yard: icon.yard } : {} ), ...( icon.bare ? { bare: icon.bare } : {} ), ...( icon.works ? { works: icon.works } : {} ), view: viewOf( icon, e, n ) ?? undefined } );
+		landmarks.push( { id: icon.id, ...( icon.as ? { as: icon.as } : {} ), code: true, at: [ + e.toFixed( 1 ), + n.toFixed( 1 ) ], heading: icon.heading, size: icon.size ?? [ icon.reach * 2, icon.reach * 2 ], summit: icon.summit, ...( icon.afloat ? { afloat: true } : {} ), ...( icon.deck ? { deck: true } : {} ), ...( icon.yard ? { yard: icon.yard } : {} ), ...( icon.evened ? { evened: icon.flat } : {} ), ...( icon.bare ? { bare: icon.bare } : {} ), ...( icon.works ? { works: icon.works } : {} ), view: viewOf( icon, e, n ) ?? undefined } );
 		city.buildings.forEach( ( [ ring ], index ) => {
 
 			const far = Math.max( 400, icon.reach + 100 );
