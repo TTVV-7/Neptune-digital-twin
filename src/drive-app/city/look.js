@@ -1,5 +1,6 @@
 import { waterMirror } from './water.js';
 import { GRADE } from './grade.js';
+import { streetMirror } from './street-mirror.js';
 import { rushParts } from '../screen-fx.js';
 import { HalfFloatType, MathUtils, NoToneMapping, Uniform, Vector2, Vector3 } from 'three';
 
@@ -14,9 +15,10 @@ import { HalfFloatType, MathUtils, NoToneMapping, Uniform, Vector2, Vector3 } fr
 // Loaded on demand; if anything fails the page draws as before.
 //
 // dark(): how dark it is (0 to 1), for the lamps' glow.
+// wet(): how wet the streets are (0 to 1), for what's mirrored in them (street-mirror.js) and a rainy night's colours.
 // sun: toward the sun (world space), moved by the time of day; sunShare: how much of the sun's disc shows (weather.js's, 0 to 1).
 
-export async function cityLook( renderer, scene, camera, { small = false, sun = null, sunShare = () => 1, dark = () => 0 } = {} ) {
+export async function cityLook( renderer, scene, camera, { small = false, sun = null, sunShare = () => 1, dark = () => 0, wet = () => 0 } = {} ) {
 
 	if ( small || new URLSearchParams( location.search ).get( 'look' ) === '0' ) return null;
 	try {
@@ -31,6 +33,10 @@ export async function cityLook( renderer, scene, camera, { small = false, sun = 
 			halfRes: true, depthAwareUpsampling: true, gammaCorrection: false, transparencyAware: false,
 		} );
 		composer.addPass( ao );
+		// What stands along the streets, mirrored in them when they're wet (street-mirror.js). Before the water's: every pass
+		// ends by cutting the picture's alpha off at 1, and over 1 is how the road says how much it mirrors.
+		const streets = streetMirror( pp, camera );
+		if ( streets ) composer.addPass( streets.pass );
 		// The shore, the skyline and boats mirrored in the water (water.js), only with water in view.
 		const mirror = waterMirror( pp, camera, scene );
 		if ( mirror ) composer.addPass( mirror.pass );
@@ -72,8 +78,15 @@ export async function cityLook( renderer, scene, camera, { small = false, sun = 
 		const smearPass = new pp.ShaderPass( smear.material, 'tView' );
 		composer.addPass( smearPass );
 		const grade = new pp.Effect( 'CityGrade', `uniform float exposure;
+uniform float rainyNight;
 ${ GRADE }
-void mainImage( const in vec4 inputColor, const in vec2 uv, out vec4 outputColor ) { outputColor = vec4( cityGrade( inputColor.rgb * exposure ), inputColor.a ); }`, { blendFunction: pp.BlendFunction.NORMAL, uniforms: new Map( [ [ 'exposure', new Uniform( 1 ) ] ] ) } );
+void mainImage( const in vec4 inputColor, const in vec2 uv, out vec4 outputColor ) {
+	vec3 c = cityGrade( inputColor.rgb * exposure );
+	// A wet night as a film has it: the shade a little blue-green, the lamplight a little warmer against it.
+	float lit = dot( c, vec3( 0.2126, 0.7152, 0.0722 ) );
+	vec3 split = mix( vec3( 0.86, 1.03, 1.16 ), vec3( 1.06, 1.0, 0.92 ), smoothstep( 0.03, 0.4, lit ) );
+	outputColor = vec4( mix( c, clamp( c * split, 0.0, 1.0 ), rainyNight ), inputColor.a );
+}`, { blendFunction: pp.BlendFunction.NORMAL, uniforms: new Map( [ [ 'exposure', new Uniform( 1 ) ], [ 'rainyNight', new Uniform( 0 ) ] ] ) } );
 		const effects = new pp.EffectPass( camera,
 			grade,
 			new pp.VignetteEffect( { offset: 0.35, darkness: 0.28 } ),
@@ -85,6 +98,7 @@ void mainImage( const in vec4 inputColor, const in vec2 uv, out vec4 outputColor
 			composer,
 			ao,
 			mirror,
+			streets,
 			rays,
 			// The graphics card's shaders are made for the kind of picture they're drawn into (compileAsync asks which).
 			get target() { return composer.inputBuffer; },
@@ -95,6 +109,7 @@ void mainImage( const in vec4 inputColor, const in vec2 uv, out vec4 outputColor
 				plain = true;
 				ao.enabled = bloom.enabled = false;
 				if ( mirror ) mirror.off = true;
+				if ( streets ) streets.off = true;
 				if ( rays ) rays.pass.enabled = false;
 
 			},
@@ -103,8 +118,10 @@ void mainImage( const in vec4 inputColor, const in vec2 uv, out vec4 outputColor
 
 				if ( ! plain ) rays?.update();
 				mirror?.update( first );
+				streets?.update( wet(), first );
 				grade.uniforms.get( 'exposure' ).value = renderer.toneMappingExposure;
 				const lamps = MathUtils.smoothstep( dark(), 0.02, 0.8 );
+				grade.uniforms.get( 'rainyNight' ).value = lamps * Math.min( 1, wet() );
 				bloom.enabled = ! plain && ( first || lamps > 0.001 );
 				glows.intensity = GLOWS * lamps;
 				// (On for the first picture too, doing nothing, so the first boost doesn't wait for its shader.)

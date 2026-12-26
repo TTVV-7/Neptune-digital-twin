@@ -1,4 +1,5 @@
 import { BufferAttribute, BufferGeometry, CanvasTexture, Mesh, MeshLambertMaterial, RepeatWrapping, SRGBColorSpace } from 'three';
+import { mirrorsWet } from './ground-materials.js';
 import { LAID, laidUniforms } from './laid-streets.js';
 import { NEWEST } from '../fetch-again.js';
 
@@ -269,6 +270,8 @@ vec2 walkSlab = floor( vWalk / 1.5 );
 slab.rgb *= 1.0 + 0.1 * step( 0.93, walkHash( walkSlab + 2.2 ) ) * step( walkTile, 0.86 );
 slab.rgb *= 1.0 - 0.3 * step( 0.965, walkNoise( vWalk * 9.0 ) ) * step( 0.5, walkNoise( vWalk / 4.0 + 9.0 ) );
 diffuseColor *= slab;` );
+
+		mirrorsWet( shader, 'vWalk' );
 
 	};
 	return material;

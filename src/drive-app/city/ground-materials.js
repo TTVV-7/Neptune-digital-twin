@@ -79,12 +79,7 @@ export function loadGround() {
 
 }
 
-const GLSL = /* glsl */`
-${ TOUCH ? '#define GROUND_SMALL' : '' }
-uniform highp sampler2DArray groundTiles;
-uniform float flatGround;
-varying vec3 vGroundAt;
-// (No sin() of big numbers: not every graphics card agrees on those.)
+const NOISE = /* glsl */`// (No sin() of big numbers: not every graphics card agrees on those.)
 float gHash( vec2 p ) {
 	vec3 q = fract( vec3( p.xyx ) * 0.1031 );
 	q += dot( q, q.yzx + 33.33 );
@@ -95,7 +90,18 @@ float gNoise( vec2 p ) {
 	f = f * f * ( 3.0 - 2.0 * f );
 	return mix( mix( gHash( i ), gHash( i + vec2( 1.0, 0.0 ) ), f.x ), mix( gHash( i + vec2( 0.0, 1.0 ) ), gHash( i + vec2( 1.0, 1.0 ) ), f.x ), f.y );
 }
-// The same noise with its slope: how far a spot is from its middle value's winding line, for cracks.
+`;
+
+const GLSL = /* glsl */`
+${ TOUCH ? '#define GROUND_SMALL' : '' }
+uniform highp sampler2DArray groundTiles;
+uniform float flatGround;
+uniform float groundMirrored;
+// How much of a mirror it is, wet (WET sets it): 0 dry, 1 a puddle. lighting.js reads it too.
+#define GROUND_MIRROR
+float groundMirror = 0.0;
+varying vec3 vGroundAt;
+${ NOISE }// The same noise with its slope: how far a spot is from its middle value's winding line, for cracks.
 float gLine( vec2 p ) {
 	vec2 i = floor( p ), f = fract( p ), u = f * f * ( 3.0 - 2.0 * f ), du = 6.0 * f * ( 1.0 - f );
 	float a = gHash( i ), b = gHash( i + vec2( 1.0, 0.0 ) ), c = gHash( i + vec2( 0.0, 1.0 ) ), d = gHash( i + vec2( 1.0, 1.0 ) );
@@ -116,6 +122,59 @@ float gBand( float off, float halfWide, float px ) {
 }
 `;
 
+// Set each frame the finishing pass mirrors the city in the wet streets (street-mirror.js); 0 without it.
+export const groundMirrored = { value: 0 };
+
+// How much of the view a wet spot throws back: by how flat it's seen, and only on what lies level.
+const BOUNCE = 'groundMirror * ( 0.2 + 0.8 * pow( 1.0 - clamp( - vFogRel.y / max( length( vFogRel ), 1e-3 ), 0.0, 1.0 ), 3.0 ) ) * smoothstep( 0.7, 0.92, inverseTransformDirection( normalize( vNormal ), viewMatrix ).y * ( gl_FrontFacing ? 1.0 : - 1.0 ) )';
+// A phone's ground has no picture of the sky to mirror: the air's colour at the horizon stands for it.
+const SHEEN = /* glsl */`
+	#if defined( GROUND_SMALL ) && defined( USE_FOG )
+	if ( groundMirror > 0.0 ) {
+		#ifdef TONE_MAPPING
+			vec3 groundSky = sRGBTransferEOTF( vec4( fogColor, 1.0 ) ).rgb;
+		#else
+			vec3 groundSky = fogColor;
+		#endif
+		outgoingLight = mix( outgoingLight, groundSky, 0.75 * ${ BOUNCE } );
+	}
+	#endif`;
+// For the finishing pass, the picture's alpha: 1 and the share of the pixel that's mirrored on top (the
+// water's goes below 1: water.js), less what the air between hides.
+const MIRRORED = /* glsl */`
+	#if ! defined( GROUND_SMALL ) && defined( USE_FOG )
+	gl_FragColor.a = 1.0;
+	if ( groundMirrored > 0.0 && groundMirror > 0.0 ) gl_FragColor.a += groundMirrored * ( 1.0 - clamp( fogFactor, 0.0, 1.0 ) ) * ${ BOUNCE };
+	#endif`;
+
+// Paving that isn't shiny in itself (a town's yards, streets.js's sidewalks), wet: the street lamps' own number
+// (lighting.js) says how much. of: how much of it is paved.
+const WET_STONE = of => /* glsl */`
+	#ifdef CITY_LIGHTS
+	if ( cityNight.y > 0.02 ) {
+		float pool = smoothstep( 0.56, 0.66, gNoise( at * 0.33 ) * 0.7 + gNoise( at * 1.3 + 7.0 ) * 0.2 + 0.05 ) * cityNight.y * ${ of };
+		diffuseColor.rgb *= 1.0 - 0.45 * pool;
+		groundMirror = mix( 0.5 * ${ of }, 1.0, pool ) * cityNight.y;
+	}
+	#endif`;
+
+// The same for a material that isn't one of these. at: where a spot is on the ground (x, z), in its shader.
+export function mirrorsWet( shader, at ) {
+
+	shader.uniforms.groundMirrored = groundMirrored;
+	shader.fragmentShader = shader.fragmentShader
+		.replace( 'void main() {', `${ TOUCH ? '#define GROUND_SMALL' : '' }
+uniform float groundMirrored;
+#define GROUND_MIRROR
+float groundMirror = 0.0;
+${ NOISE }
+void main() {` )
+		.replace( '#include <color_fragment>', `#include <color_fragment>\n{ vec2 at = ${ at };${ WET_STONE( '1.0' ) }\n}` )
+		.replace( '#include <opaque_fragment>', `${ SHEEN }\n#include <opaque_fragment>` )
+		.replace( '#include <dithering_fragment>', `#include <dithering_fragment>\n${ MIRRORED }` );
+
+}
+
 // Puts the ground's own code into a material: colour( ... ) sets diffuseColor.rgb, bump (the lean, world x
 // and z) and shine (what its roughness is multiplied by). street: one that keeps its gold once driven
 // (lit-road.js).
@@ -124,7 +183,7 @@ function dressed( name, options, { attributes = '', vertex = '', pars = '', colo
 	const material = TOUCH ? new MeshLambertMaterial( { side: DoubleSide, ...options } ) : new MeshStandardMaterial( { side: DoubleSide, roughness: 0.95, metalness: 0, ...options } );
 	material.onBeforeCompile = shader => {
 
-		Object.assign( shader.uniforms, uniforms, laidUniforms, street ? litUniforms : {}, { groundTiles: { value: groundTiles() }, flatGround } );
+		Object.assign( shader.uniforms, uniforms, laidUniforms, street ? litUniforms : {}, { groundTiles: { value: groundTiles() }, flatGround, groundMirrored } );
 		shader.vertexShader = shader.vertexShader
 			.replace( '#include <common>', `#include <common>\nvarying vec3 vGroundAt;\n${ attributes }` )
 			.replace( '#include <begin_vertex>', `#include <begin_vertex>\nvGroundAt = ( modelMatrix * vec4( position, 1.0 ) ).xyz;\n${ vertex }` );
@@ -145,7 +204,9 @@ function dressed( name, options, { attributes = '', vertex = '', pars = '', colo
 			.replace( '#include <normal_fragment_maps>', `#include <normal_fragment_maps>
 	#ifndef GROUND_SMALL
 	normal = normalize( normal + ( viewMatrix * vec4( bump.x, 0.0, bump.y, 0.0 ) ).xyz );
-	#endif` );
+	#endif` )
+			.replace( '#include <opaque_fragment>', `${ SHEEN }\n#include <opaque_fragment>` )
+			.replace( '#include <dithering_fragment>', `#include <dithering_fragment>\n${ MIRRORED }` );
 		after?.( shader );
 
 	};
@@ -154,10 +215,18 @@ function dressed( name, options, { attributes = '', vertex = '', pars = '', colo
 
 }
 
-// How wet it is, from the roughness the weather gives the material (weather.js: 0.95 dry, 0.32 soaked),
-// and the puddles that stand in it.
+// How wet it is, from the roughness the weather gives the material (weather.js: 0.95 dry, 0.32 soaked; a
+// phone's material has none: the street lamps' own number, lighting.js), and the puddles that stand in it.
 const WET = /* glsl */`
-	#ifndef GROUND_SMALL
+	#ifdef GROUND_SMALL
+		#ifdef CITY_LIGHTS
+		if ( cityNight.y > 0.02 ) {
+			float pool = smoothstep( 0.54, 0.66, gNoise( at * 0.33 ) * 0.8 + 0.14 * tile.r ) * cityNight.y;
+			diffuseColor.rgb *= 1.0 - 0.45 * pool;
+			groundMirror = mix( 0.4, 1.0, pool ) * cityNight.y;
+		}
+		#endif
+	#else
 	{
 		float wet = clamp( ( 0.95 - roughness ) / 0.63, 0.0, 1.0 );
 		if ( wet > 0.02 ) {
@@ -165,6 +234,7 @@ const WET = /* glsl */`
 			diffuseColor.rgb *= 1.0 - 0.45 * pool;
 			bump *= 1.0 - 0.94 * pool;
 			shine = mix( shine, 0.18, pool );
+			groundMirror = wet * mix( 0.55, 1.0, pool );
 		}
 	}
 	#endif`;
@@ -464,7 +534,7 @@ varying vec3 vSlope;`,
 		w = ragged;
 		vec4 tile = vec4( 0.5 );
 		vec3 c = vec3( 0.0 );
-		float total = 0.0, best = max( max( max( w.x, w.y ), max( w.z, w.w ) ), ragPaved );
+		float total = 0.0, stone_ = 0.0, best = max( max( max( w.x, w.y ), max( w.z, w.w ) ), ragPaved );
 		vec2 lean = vec2( 0.0 );
 		if ( w.x > best - 0.35 ) {
 			tile = wild > 0.5 ? G_TILE( at, 1.9, 7.0 ) : G_TILE( at, 0.6, 2.0 );
@@ -555,6 +625,7 @@ varying vec3 vSlope;`,
 			}
 			float s = max( ragPaved + tile.r * 0.1 - best + 0.15, 0.0 );
 			c += slab * s; lean += ( tile.gb - 0.5 ) * 0.8 * s; total += s;
+			stone_ = s;
 		}
 		c /= max( total, 0.001 );
 		bump = lean / max( total, 0.001 );
@@ -570,7 +641,10 @@ varying vec3 vSlope;`,
 			c = mix( c, tint * vec3( 0.9, 0.92, 0.82 ) * ( 1.0 - 0.32 * clamp( vWild * 2.0 - 3.0, 0.0, 1.0 ) * smoothstep( 0.25, 0.65, abs( normalize( sees ).y ) ) ), beyond );
 			bump *= 1.0 - beyond;
 		}
-		diffuseColor.rgb = max( c, vec3( 0.004 ) ) * diffuse;`,
+		diffuseColor.rgb = max( c, vec3( 0.004 ) ) * diffuse;
+		stone_ = smoothstep( 0.3, 0.8, stone_ / max( total, 0.001 ) ) * ( 1.0 - steep );
+		if ( stone_ > 0.0 ) {${ WET_STONE( 'stone_' ) }
+		}`,
 } );
 
 // The same in a wonder's country (wonders.js): coloured as that is, with stones, grit and what's fallen from the trees close to.

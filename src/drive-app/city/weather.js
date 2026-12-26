@@ -1,6 +1,7 @@
 import { Color, MathUtils, Vector3 } from 'three';
 import { lookOf, windOf } from '../weather-rules.js';
 import { flakes, splashes, streaks } from '../weather.js';
+import { RISE, VALUES } from './lighting.js';
 import { visitNote } from './visit.js';
 
 // City Drive's weather: the main game's looks (weather-rules.js: the same skies, fog, light, rain
@@ -34,6 +35,37 @@ export function roadOf( answer ) {
 	const entry = answer ? ROAD[ answer.kind ] : null;
 	if ( ! entry ) return { grip: 1, oversteer: 0, wet: 0, white: 0 };
 	return { wet: 0, white: 0, ...( entry.grip ? entry : entry[ answer.strength ] ?? entry.moderate ) };
+
+}
+
+// The drops light up where they fall through a lamp's light or the ride's headlights (lighting.js's numbers).
+function rainInLight( material ) {
+
+	Object.assign( material.uniforms, Object.fromEntries( [ 'cityLamps', 'cityLampAt', 'cityNight', 'cityBeamAt', 'cityBeamTo' ].map( key => [ key, { value: VALUES[ key ] } ] ) ) );
+	material.vertexShader = material.vertexShader
+		.replace( '#include <common>', /* glsl */`#include <common>
+uniform sampler2D cityLamps;
+uniform vec4 cityLampAt;
+uniform vec4 cityNight;
+uniform vec3 cityBeamAt;
+uniform vec3 cityBeamTo;
+varying vec3 vCaught;` )
+		.replace( 'vec3 along =', /* glsl */`vCaught = vec3( 0.0 );
+				if ( cityNight.x > 0.01 ) {
+					vec4 lamps = textureLod( cityLamps, ( p.xz - cityLampAt.xy ) * cityLampAt.w + 0.5, 0.0 );
+					// (Narrower the higher: only near under the lamp itself, up by its head.)
+					float up = p.y - cityLampAt.z - ( lamps.a - 0.5 ) * ${ ( RISE * 2 ).toFixed( 1 ) }, most = max( lamps.r, lamps.b );
+					vCaught = lamps.rgb * smoothstep( 0.0, 0.25, most - 0.25 - 0.07 * max( up, 0.0 ) ) * ( 1.0 - smoothstep( 7.0, 8.6, up ) ) * 1.1;
+					vec3 toP = p - cityBeamAt;
+					float far = length( toP ), ahead = dot( toP / max( far, 0.01 ), cityBeamTo );
+					vCaught += vec3( 1.0, 0.95, 0.84 ) * cityNight.z * smoothstep( 0.93, 0.99, ahead ) * 1.8 / ( 1.0 + far * far / 160.0 );
+					// (Not the few right at the eye, which are as long as the picture.)
+					vCaught *= min( 1.0, cityNight.x * 1.6 ) * smoothstep( 3.0, 16.0, distance( p, cameraPosition ) );
+				}
+				vec3 along =` );
+	material.fragmentShader = material.fragmentShader
+		.replace( 'uniform float day;', 'uniform float day;\nvarying vec3 vCaught;' )
+		.replace( /\}\s*$/, '\tgl_FragColor.rgb += vCaught;\n\tgl_FragColor.a = min( 1.0, gl_FragColor.a * ( 1.0 + 1.0 * max( vCaught.r, vCaught.b ) ) );\n}\n' );
 
 }
 
@@ -84,6 +116,7 @@ export function startWeather( { scene, camera, lights, sky, driver, fog, where, 
 		// (Drops catch what light there is: faint streaks after dark, not white ones.)
 		parts.rain.material.uniforms.day = { value: 1 };
 		parts.rain.material.fragmentShader = parts.rain.material.fragmentShader.replace( '#include <common>', 'uniform float day;\n#include <common>' ).replace( /gl_FragColor = .*;/, 'gl_FragColor = vec4( vec3( 0.89, 0.92, 0.94 ) * mix( 0.45, 1.0, day ), 0.42 * mix( 0.5, 1.0, day ) * vFade );' );
+		rainInLight( parts.rain.material );
 		parts.snow = flakes();
 		parts.splash = splashes();
 		scene.add( parts.rain, parts.snow, parts.splash );
@@ -228,6 +261,7 @@ export function startWeather( { scene, camera, lights, sky, driver, fog, where, 
 		update,
 		// In a tunnel, or out of it.
 		shelter( yes ) { sheltered = yes; },
+		get sheltered() { return sheltered; },
 		// The clear sky's numbers, for the time of day (daytime.js) to change.
 		base,
 		// Whether lightning's lighting the sky just now.
@@ -240,6 +274,12 @@ export function startWeather( { scene, camera, lights, sky, driver, fog, where, 
 		get wet() {
 
 			return road.wet * shown;
+
+		},
+		// How much the air itself shows a light's beam: rain, snow and fog do, clear air doesn't. 0 to 1.
+		get thick() {
+
+			return look ? shown * ( { fog: 1, rain: 0.8, storm: 1, snow: 0.7 }[ drawn?.kind ] ?? 0 ) : 0;
 
 		},
 		// How white with snow, 0 to 1.
