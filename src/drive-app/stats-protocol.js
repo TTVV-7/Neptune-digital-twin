@@ -172,7 +172,7 @@ export const METRICS = {
 	// The real 3D Earth's: the made-up traffic knocked flying (traffic.js), and its goals done, its look
 	// round opened, a sight set off for (or jumped to) and one reached (earth-tour.js), a time of day or a weather
 	// picked (sky-pick.js).
-	earth: { key: oneOf( [ 'smash', 'smash_bus', 'goal', 'sights', 'sight_go', 'sight', 'pick_time', 'pick_weather', 'ramp', 'police_on', 'chase', 'chase_lost', 'busted', 'gold' ] ), most: 600 },
+	earth: { key: oneOf( [ 'smash', 'smash_bus', 'goal', 'sights', 'sight_go', 'sight', 'pick_time', 'pick_weather', 'ramp', 'police_on', 'chase', 'chase_lost', 'busted', 'gold', 'route', 'route_go', 'route_done' ] ), most: 600 },
 	// City Drive (/city/, the free Earth): opened from the game (a pin's card, the used-up notice), and
 	// on its own page, for a visit that came that way: driving begun, seconds driven, and 1, 10 and 30
 	// minutes passed.

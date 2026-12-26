@@ -7,6 +7,7 @@
 import { describe, test } from 'node:test';
 import assert from 'node:assert/strict';
 import { roadTile } from './lib/road-tile.mjs';
+import { rideOver } from '../src/drive-app/traffic-look.js';
 import { ROADS, driveOn, drivesLeft, nextEdge, placeOn, roadNetwork, roadsOf, startEdge, tileOf, tilesNear } from '../src/drive-app/traffic-rules.js';
 
 const M = 111320;
@@ -133,6 +134,28 @@ describe( 'World Drive: made-up traffic', () => {
 		// (On the very road the player's on, too: a long one through the middle.)
 		const close = Array.from( { length: 40 }, () => startEdge( network, 0, 0, 5, 40, random ) ).filter( Boolean );
 		assert.ok( close.length > 0 );
+
+	} );
+
+	test( 'on the road: smooth between looks at the ground, tipped up a hill, level over a parked car in the picture', () => {
+
+		// 10 m/s up 1 in 10, looked at 5 times a second, 60 frames a second.
+		let ride = null, most = 0;
+		const drive = ( ground, from, to ) => { for ( let f = from; f < to; f ++ ) { const x = f / 6, seen = Math.floor( f / 12 ) * 12, was = ride?.y; ride = rideOver( ride, { x: 0, z: x, y: ground( seen / 6 ), looked: seen / 60, heading: 0, speed: 10 }, 1 / 60 ); if ( was !== undefined ) most = Math.max( most, Math.abs( ride.y - was ) ); } };
+		drive( z => z / 10, 0, 300 );
+		assert.ok( Math.abs( ride.y - 5 ) < 0.25 && most < 0.05, `${ ride.y }, ${ most }` );
+		assert.ok( Math.abs( ride.pitch - Math.atan( 0.1 ) ) < 0.02 );
+		assert.ok( Math.abs( ride.gone - 50 ) < 0.5 && ! ride.brake );
+		drive( z => 5 + ( z > 60 ? 1.6 : 0 ), 300, 380 );
+		assert.ok( Math.abs( ride.pitch ) < 0.12 );
+		ride = rideOver( ride, { x: 0, z: ride.z + 0.1, y: ride.y, looked: 99, heading: 0, speed: 6 }, 1 / 60 );
+		assert.ok( ride.brake );
+		// Round a corner: turned through it, not all at once, its wheels that way.
+		ride = rideOver( ride, { x: 0, z: ride.z + 0.1, y: ride.y, looked: 99, heading: 90, speed: 6 }, 1 / 60 );
+		assert.ok( ride.heading > 0.05 && ride.heading < 1 && ride.steer > 0 );
+		// Put down somewhere else: at once.
+		ride = rideOver( ride, { x: 200, z: 0, y: 30, looked: 100, heading: 180, speed: 6 }, 1 / 60 );
+		assert.equal( ride.y, 30 );
 
 	} );
 
