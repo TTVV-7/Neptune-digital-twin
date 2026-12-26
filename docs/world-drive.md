@@ -3274,6 +3274,19 @@ On the Earth, made-up cars and the odd bus drive the real roads round you, for e
 
 Drawn as two instanced meshes (cars, buses) of simple boxes in a few paints. `npm run test:drive-traffic` tests the rules on a made-up road tile (scripts/lib/road-tile.mjs); `node scripts/shots-traffic.mjs <folder> [lat lon heading]` takes pictures downtown in Vancouver with road tiles from scripts/fixtures/traffic-vancouver (made by scripts/make-traffic-fixture.mjs from a BBBike extract, as the cloud can't reach OpenFreeMap), REAL=1 with Google's real tiles, FRAMES=n for a clip.
 
+## Sights and goals on the 3D Earth
+
+City Drive's sights and goals, on the real 3D Earth too, for everyone (src/drive-app/earth-tour.js, its own chunk, fetched at the first drive there). Same code, handed the Earth's things: `city/sights.js`, `city/goals.js`, `city/deeds.js`; same stamps and progress (localStorage), same task and landmark boards.
+
+- **Sights** (the button under Rocket, `I`): places with a Wikipedia article round the car, fetched by the page itself. The look round lifts the camera and names them (the drive's paused, with no menu); "Take me there" lays a pink line down the streets, "Jump there" is a new drop-in, so it counts against a free visitor's drop-ins (`earthDropAllowed`). Reached: a stamp, the fact, 500 points.
+- **Goals**: one small thing at a time at the top (reach a place, smash cars in traffic, speed, air, a flip, a race against the clock...), skippable, and off with the pause menu's "Goals to go for while you drive". Only those that need nothing of City Drive's.
+- Neither shows in a challenge's run, in ride mode (goals), in a rocket, or off the Earth.
+- The streets are OpenFreeMap's, the traffic's own tiles (src/drive-app/earth-roads.js, one fetch for both), made into the squares City Drive's route finder reads. The line's height is the median of three looks down at the ground, a few spots a frame, so it stays on the street under a bridge or by a parked car.
+- **No OpenStreetMap map is drawn in this mode**: Google Maps Platform's terms (3.2.3(e)) forbid a non-Google map with or near Google's. Nothing's traced from Google's tiles either, and Google's credit stays up in the look round.
+- Counted as the `earth` stats: `goal`, `sights` (look round opened), `sight_go`, `sight`.
+
+`npm run test:earth-tour` (rules, seconds), `npm run test:earth-tour-ui` (in a browser, desktop and phone; `TEST_SCREENSHOTS=<folder>`; `--test-name-pattern` runs a part). `node scripts/shots-earth-tour.mjs <folder>` takes the pictures, REAL=1 with Google's tiles.
+
 ## Real ships
 
 Driving on the Earth round the Gulf of Finland, the Åland Sea or the Gulf of Bothnia, the ships really out on the water there now are on the sea, for everyone: from AIS, as Finland's Digitraffic hears it (Fintraffic's open data, CC BY 4.0, credited on the About page "Source: Fintraffic / digitraffic.fi"). The Worker's `GET /api/ships` (worker/drive/ships.js) asks Digitraffic for every ship its receivers heard in the last 20 minutes and who each is (name, AIS type, length and beam, destination), at most once a minute (and `SHIPS_DAILY_CAP` times a UTC day, 1,500 if unset) for everyone, kept in D1's `feed_cells` (feed `ships`, cell `all`); anything that goes wrong is a 204. The page (src/drive-app/ships.js, its rules in ships-rules.js) only asks while the car is inside the box Digitraffic covers (57-67° N, 15-32° E), once a minute.

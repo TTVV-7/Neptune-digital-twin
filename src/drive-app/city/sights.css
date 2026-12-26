@@ -108,7 +108,7 @@ body.touch #sight-way button::after {
 
 #sight-card b {
 	display: block;
-	padding-right: 70px;
+	padding-right: 94px;
 	font-size: 18px;
 	line-height: 1.2;
 }
@@ -153,7 +153,7 @@ body.touch #sight-way button::after {
 /* A rubber stamp, set down a little askew. */
 #sight-card .stamp {
 	position: absolute;
-	top: 12px;
+	top: 9px;
 	right: 42px;
 	padding: 3px 7px 2px;
 	border: 2px solid #ff3d81;

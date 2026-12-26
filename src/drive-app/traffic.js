@@ -1,18 +1,18 @@
 import { BoxGeometry, BufferAttribute, Color, CylinderGeometry, InstancedMesh, Matrix4, MeshStandardMaterial, Object3D, Quaternion, Vector3 } from 'three';
 import { mergeGeometries } from 'three/addons/utils/BufferGeometryUtils.js';
 import { createCrashFx } from './crash-fx.js';
-import { ROADS, driveOn, drivesLeft, placeOn, roadNetwork, roadsOf, startEdge, tilesNear } from './traffic-rules.js';
+import { createEarthRoads } from './earth-roads.js';
+import { ROADS, driveOn, drivesLeft, placeOn, roadNetwork, startEdge } from './traffic-rules.js';
 
 // Made-up traffic on the Earth (docs/world-drive.md, "Made-up traffic"), for everyone: a few simple
 // cars and the odd bus driving the roads round the car, within REACH m of it, on OpenStreetMap's road
-// lines (traffic-rules.js: OpenFreeMap's vector tiles, fetched by the page itself, the tiles under and
+// lines (earth-roads.js: OpenFreeMap's vector tiles, fetched by the page itself, the tiles under and
 // near the car, once each), set down on Google's ground where they are (a ray down each, a few a
 // frame). Bump one hard enough and it's knocked flying, tumbles, lies a few seconds and goes; a new one
 // starts somewhere out of sight. Not in a challenge's run. The pause menu's "Traffic" switch turns it
 // off (kept in this browser).
 
 const KEY = 'world-drive.traffic';
-const TILEJSON = 'https://tiles.openfreemap.org/planet';
 const TEST = import.meta.env?.DEV ? window.worldDriveTrafficTest ?? null : null;
 // Cars within this far (m); new ones start between START m off (out of sight round about) and REACH.
 const REACH = 320;
@@ -127,8 +127,8 @@ function vehicleShape( { length: L, width: W, height: H, cabin, bus } ) {
 // scene; earth: the Earth's group (its frame, the ellipsoid's); ellipsoid: the globe's; ground:
 // spawn.js's Ground (rays down on Google's tiles); toggle: the pause menu's switch (or null);
 // detail(): how much the machine can take (screen-fx.js's, 0 to 1); challengeRunning(); onSmash(): a
-// car knocked flying.
-export function createTraffic( { scene, earth, ellipsoid, ground, toggle = null, detail = () => 1, challengeRunning = () => false, onSmash = () => {} } ) {
+// car knocked flying; roads: earth-roads.js's, shared with the sights.
+export function createTraffic( { scene, earth, ellipsoid, ground, roads = createEarthRoads(), toggle = null, detail = () => 1, challengeRunning = () => false, onSmash = () => {} } ) {
 
 	let wanted = read() !== 'off';
 	if ( toggle ) {
@@ -169,8 +169,9 @@ export function createTraffic( { scene, earth, ellipsoid, ground, toggle = null,
 
 	// The roads: each tile's (by "z/x/y"), as they came, or null while it's being fetched or if it
 	// didn't come; and the network made from them (around `origin`).
-	const tiles = new Map();
-	let template = null;
+	const { tiles } = roads;
+	// (The ones it asked for: the sights ask for others.)
+	const mine = new Set();
 	let network = null;
 	let networkKey = '';
 	let origin = null;
@@ -181,32 +182,6 @@ export function createTraffic( { scene, earth, ellipsoid, ground, toggle = null,
 	const cars = [];
 	let rayTurn = 0;
 	let clock = 0;
-
-	async function fetchTile( key, { x, y, z } ) {
-
-		tiles.set( key, null );
-		try {
-
-			let bytes;
-			if ( TEST?.tile ) bytes = await TEST.tile( { x, y, z } );
-			else {
-
-				template ??= ( await ( await fetch( TILEJSON ) ).json() ).tiles[ 0 ];
-				const res = await fetch( template.replace( '{z}', z ).replace( '{x}', x ).replace( '{y}', y ) );
-				if ( ! res.ok ) throw new Error( `${ res.status }` );
-				bytes = new Uint8Array( await res.arrayBuffer() );
-
-			}
-
-			tiles.set( key, bytes ? roadsOf( bytes, { x, y, z } ) : [] );
-
-		} catch {
-
-			tiles.set( key, [] );
-
-		}
-
-	}
 
 	function clear() {
 
@@ -228,6 +203,7 @@ export function createTraffic( { scene, earth, ellipsoid, ground, toggle = null,
 
 		network = null;
 		networkKey = '';
+		mine.clear();
 		origin = null;
 
 	}
@@ -297,15 +273,8 @@ export function createTraffic( { scene, earth, ellipsoid, ground, toggle = null,
 			left = drivesLeft( lat, lon );
 
 			// The tiles round the car, fetched once each; the network again when there are more.
-			const near = tilesNear( lat, lon, TILES_REACH );
-			for ( const t of near ) {
-
-				const key = `${ t.z }/${ t.x }/${ t.y }`;
-				if ( ! tiles.has( key ) ) fetchTile( key, t );
-
-			}
-
-			const ready = [ ...tiles.entries() ].filter( ( [ , roads ] ) => roads?.length ).map( ( [ key ] ) => key ).sort();
+			for ( const key of roads.want( lat, lon, TILES_REACH ) ) mine.add( key );
+			const ready = [ ...mine ].filter( key => tiles.get( key )?.length ).sort();
 			if ( ready.join() !== networkKey ) {
 
 				networkKey = ready.join();

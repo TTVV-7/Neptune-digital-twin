@@ -27,6 +27,7 @@ import { createAtmosphereSky } from './atmosphere-sky.js';
 import { createPlanes } from './planes.js';
 import { createShips } from './ships.js';
 import { createTraffic } from './traffic.js';
+import { createEarthRoads } from './earth-roads.js';
 import { createSatellites } from './satellites.js';
 import { createSatelliteSwarm } from './satellite-swarm.js';
 import { createAurora } from './aurora.js';
@@ -991,7 +992,7 @@ export async function start( { key, left = null, visit: token = null, earthVisit
 
 	}
 
-	const state = { mode: 'globe', place: null, entry: null, vehicle: null, drop: null, leaving: false, gettingOut: false, walkPaused: false };
+	const state = { mode: 'globe', place: null, entry: null, vehicle: null, drop: null, leaving: false, gettingOut: false, walkPaused: false, sighting: false };
 	// In the scene with a ride: driving it, paused, or out of it on foot.
 	const inScene = () => state.mode === 'driving' || state.mode === 'paused' || state.mode === 'walking';
 	// On foot (on-foot.js): out of the ride (G), walking, running, the jetpack (its tank bigger with
@@ -2518,7 +2519,9 @@ export async function start( { key, left = null, visit: token = null, earthVisit
 	} );
 	// Made-up traffic on the Earth's roads round the car, for everyone (traffic.js): bump one hard and
 	// it's knocked flying. Not in a challenge's run.
+	const earthRoads = createEarthRoads();
 	const traffic = createTraffic( {
+		roads: earthRoads,
 		scene, earth: globe.earth, ellipsoid: globe.ellipsoid, ground,
 		toggle: $( 'pause' ).querySelector( '.traffic-toggle' ),
 		detail: () => driver.effects?.detail ?? 1,
@@ -2529,9 +2532,62 @@ export async function start( { key, left = null, visit: token = null, earthVisit
 			// A jolt through the camera (not with reduced motion).
 			if ( driver.motion !== false ) driver.shake = Math.max( driver.shake ?? 0, hard || kind === 'bus' ? 0.3 : 0.15 );
 			stats.add( 'earth', kind === 'bus' ? 'smash_bus' : 'smash' );
+			earthTour?.smashed();
 
 		},
 	} );
+	// The sights round the car and the goals to go for on the Earth, for everyone (earth-tour.js), as
+	// in City Drive: its own chunk, fetched the first time the Earth's driven. Not in a challenge's run.
+	let earthTour = null;
+	let earthTourLoading = false;
+	const inRun = () => !! challenges?.run && [ 'countdown', 'racing' ].includes( challenges.run.phase );
+	function loadEarthTour() {
+
+		if ( earthTourLoading ) return;
+		earthTourLoading = true;
+		import( './earth-tour.js' ).then( module => {
+
+			earthTour = module.createEarthTour( {
+				scene, camera, driver, hud, ground, roads: earthRoads, stats, earth, ellipsoid,
+				frame: () => offEarth() ? null : origin,
+				mode: () => state.mode,
+				walker: () => onFoot.active ? onFoot.position : null,
+				name: () => state.place?.near || state.place?.name || '',
+				quiet: () => inRun() || !! rocket || !! liftoff,
+				busy: () => !! rideMode.riding,
+				pause: () => {
+
+					state.sighting = true;
+					pauseDrive();
+					state.sighting = false;
+
+				},
+				resume: () => resume(),
+				// A free Earth drive's drop-ins are counted: with none left, the pass's sheet, staying here.
+				mayGo: () => ! earthMetered || isPro() || earthDrops < FREE_EARTH_DROPS || earthDropAllowed( {} ),
+				goTo: place => {
+
+					toGlobe( { moving: true } );
+					dropIn( place );
+
+				},
+				player: () => board.player,
+				visit: () => visit,
+				place: () => placeLabel( state.place ),
+				traffic: () => $( 'pause' ).querySelector( '.traffic-toggle' ).checked,
+				toggle: $( 'pause' ).querySelector( '.goals-toggle' ),
+			} );
+
+		} ).catch( err => {
+
+			// (The drive's no different without it; asked for again in a minute.)
+			setTimeout( () => earthTourLoading = false, 60000 );
+			console.warn( 'The sights didn\'t load', err?.message ?? err );
+
+		} );
+
+	}
+
 	// The live night sky on the Earth, for everyone (satellites.js: the satellites and space stations
 	// really going over, lit by the sun up there in a dark sky; aurora.js: NOAA's forecast of the aurora,
 	// drawn in its real layer), and the pause menu's switch for the sky (kept in this browser). The
@@ -4788,6 +4844,8 @@ export async function start( { key, left = null, visit: token = null, earthVisit
 		// A pause ends a challenge's run (challenges.js: none of it counts, and nothing can be had by it).
 		challenges?.paused();
 		setMode( 'paused' );
+		// (Looking round at the sights, earth-tour.js's own view: no menu.)
+		if ( state.sighting ) return;
 		screens.pause( true );
 		// The rides scroll sideways there: the one being driven in view.
 		$( 'pause' ).querySelector( '.vehicle.picked' )?.scrollIntoView( { block: 'nearest', inline: 'nearest' } );
@@ -4852,6 +4910,7 @@ export async function start( { key, left = null, visit: token = null, earthVisit
 		state.walkPaused = true;
 		onFoot.pause( true );
 		setMode( 'paused' );
+		if ( state.sighting ) return;
 		screens.pause( true );
 		$( 'pause' ).querySelector( '.resume' ).textContent = 'Keep walking';
 
@@ -4917,7 +4976,8 @@ export async function start( { key, left = null, visit: token = null, earthVisit
 
 	// --- back to the globe ---
 
-	function toGlobe( { fromHere = false } = {} ) {
+	// (`moving`: on the way to another place on it, at once.)
+	function toGlobe( { fromHere = false, moving = false } = {} ) {
 
 		if ( state.mode === 'globe' && ! fromHere ) return;
 		const was = carSpot();
@@ -4950,7 +5010,7 @@ export async function start( { key, left = null, visit: token = null, earthVisit
 		// driven a long way from where it dropped in.)
 		const { lat, lon } = ( recentring() && origin ) || state.place || globe.pose();
 		globe.flyTo( globe.orbit( lat, lon ) );
-		if ( leavingEarth ) passNudgeLeaving();
+		if ( leavingEarth && ! moving ) passNudgeLeaving();
 
 	}
 
@@ -5565,6 +5625,8 @@ export async function start( { key, left = null, visit: token = null, earthVisit
 			traffic.update( dt, { player: pivot ? { position: pivot.getWorldPosition( _trafficAt ), speed: state.mode === 'driving' ? Math.abs( driver.speed ) : 0, heading: driver.heading } : null } );
 
 		}
+		if ( ! offEarth() && state.mode === 'driving' ) loadEarthTour();
+		earthTour?.update( dt );
 		globe.update( dt );
 
 		// How high the camera is (over the world it's on) decides the sky, the field of view and, while
@@ -5934,6 +5996,12 @@ export async function start( { key, left = null, visit: token = null, earthVisit
 			return 1 - shade.lit;
 		},
 		// Live planes and the open sea's live waves (planes.js, waves.js).
+		// The sights and goals on the Earth (earth-tour.js), once it's been driven.
+		get earthTour() {
+
+			return earthTour;
+
+		},
 		livePlanes, liveWaves, realShips, traffic, tides, seaIce,
 		// The live night sky (satellites.js, aurora.js).
 		satellites, satelliteSwarm, aurora, meteors,
