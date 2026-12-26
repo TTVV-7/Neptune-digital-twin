@@ -51,7 +51,7 @@ def rounded(ring, r, n=5):
 def build(name):
     rnd = np.random.default_rng(3)
     red = Skin(copper(), 1.0)
-    pale = Skin(curtain("prq_pale", 0xb4c6cc, 0x8ea5ae, 0xc9d3d6, 4, 6, bar_=0.035, blinds=0.4, blind=0xd9dcd2, vary=0.07, band=0x97a9b2, deep=0.10, seed=61, gleam=0.4), 1.0)
+    pale = Skin(curtain("prq_pale", 0xb4c6cc, 0x8ea5ae, 0xc9d3d6, 4, 6, bar_=0.035, blinds=0.28, blind=0xd3dcdc, vary=0.07, band=0x97a9b2, deep=0.10, seed=61, gleam=0.4), 1.0)
     dark = Skin(curtain("prq_dark", 0x5a6c75, 0x242d33, 0x8d989c, 2, 6, bar_=0.045, blinds=0.05, lamps=0.10, vary=0.18, band=0x9aa5a8, deep=0.10, seed=62), 1.0)
     shop = Skin(curtain("prq_shop", 0xa7bcc2, 0x55666d, 0xd7dcdc, 1, 5, bar_=0.03, blinds=0.05, lamps=0.25, seed=63), 1.0)
     white, steel, top = Skin(plain("prq_white", 0xe2e4e2, 0.5), 4.0), Skin(plain("prq_steel", 0x9aa3a7, 0.5), 4.0), Skin(gravel("prq_roof", 0x8f9088), 8.0)

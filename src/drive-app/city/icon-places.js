@@ -244,7 +244,7 @@ export const ICON_PLACES = [
 	{ id: 'wall-centre', lat: 49.280288, lon: - 123.125894, reach: 92, heading: 43.6, size: [ 138, 80 ], clear: [ - 86, - 48, 51, 12 ], foot: [ 53, 0 ] },
 	{ id: 'electra', lat: 49.281099, lon: - 123.124959, reach: 55, heading: 45, size: [ 58, 80 ], clear: [ - 22, - 28, 22, 20 ], foot: [ 0, 34 ] },
 	{ id: 'telus-garden', lat: 49.281158, lon: - 123.116835, reach: 74, heading: 44.4, size: [ 68, 98 ], clear: [ - 38.5, - 66, 26, 23 ], foot: [ 28, 0 ] },
-	{ id: 'parq', lat: 49.275407, lon: - 123.113046, reach: 105, heading: 44.9, size: [ 100, 158 ], clear: [ - 29, - 105, 40, 40 ], foot: [ - 32, 20 ] },
+	{ id: 'parq', lat: 49.275407, lon: - 123.113046, reach: 105, heading: 44.9, size: [ 100, 158 ], clear: [ - 29, - 105, 50, 46 ], foot: [ - 32, 20 ] },
 	{ id: 'polygon-gallery', lat: 49.310343, lon: - 123.080803, reach: 24, heading: 124.3, size: [ 40, 38 ], clear: [ - 19, - 15, 22.5, 24 ], foot: [ 0, 26 ] },
 	{ id: 'lonsdale-quay-market', lat: 49.310195, lon: - 123.081945, reach: 78, heading: 33.6, size: [ 126, 56 ], clear: [ - 45, - 46, 80, 16 ], foot: [ 20, 17 ], flat: [ [ 60, 20, 90, 45 ], [ - 48, - 36, 80, 20 ] ], evened: true },
 	{ id: 'art-gallery', lat: 49.28295, lon: - 123.12047, reach: 45, heading: 44.8, size: [ 98, 64 ], clear: [ [ - 70, - 28, - 28, 0 ], [ - 30, - 28, 24, 37 ] ], yard: [ [ - 72, - 4, - 8, 42 ], [ 16, - 28, 66, 40 ] ] },
