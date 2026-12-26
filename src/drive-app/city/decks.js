@@ -21,7 +21,7 @@ const NEAR = 170;	// how far from a bridge its streets are looked at (a ramp is 
 
 /**
  * @param ways [ { line: [ [ x, y ], ... ], deck: is it a bridge, level, path: a footway, rail, tram: rails in a street, quay: in a city whose quays are level: a footpath on the ground, or a street's bridge (one along the river is a street over a low quay, no higher than the rest), width, rise: its known height over the water, most: how high any there is over it,
- *   pin: ( x, y ) => its height there, for a bridge whose every height is known (own-bridges.js): what joins it comes to it } ]
+ *   pier: whether it's one that ends out over the water; pin: ( x, y ) => its height there, for a bridge whose every height is known (own-bridges.js): what joins it comes to it } ]
  * @param ground ( x, y ) => the ground's height, 0 on water
  * @param wet ( x, y ) => whether that's sea
  * @param open ( x, y ) => whether the map goes on past there unseen (a bridge cut off there isn't at its end)
@@ -105,7 +105,8 @@ export function deckHeights( ways, { ground, wet = () => false, open = () => fal
 		// (One way that joins a bridge part way along, not marked a bridge itself, climbs to it; where a
 		// street runs across from one side to the other, the bridges either side come down to it.)
 		if ( groundAt[ n ] && ( own < 2 || ! wet( X[ n ], Y[ n ] ) && links[ n ].filter( ( [ , e ] ) => ! e.deck && ! e.way.path ).length > 1 ) ) tied[ n ] = 1;
-		else if ( own < 2 && ! open( X[ n ], Y[ n ] ) ) tied[ n ] = 1;
+		// (A pier's far end, out over the water, stays as high as the rest of it.)
+		else if ( own < 2 && ! open( X[ n ], Y[ n ] ) && ! ( wet( X[ n ], Y[ n ] ) && links[ n ].some( ( [ , e ] ) => e.way.pier ) ) ) tied[ n ] = 1;
 		else if ( quay( n ) && ! waterBy( n, 14 ) ) tied[ n ] = 1;
 
 	}

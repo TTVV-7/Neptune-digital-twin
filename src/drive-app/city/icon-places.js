@@ -735,7 +735,7 @@ export const ICON_PLACES = [
 	{ id: 'fraser-ship', lat: 49.182002, lon: - 122.915, afloat: 0, far: 1100, reach: 40, heading: 90, size: [ 120, 240 ], clear: [ 0, 0, 0, 0 ] },
 	{ id: 'cove-boats', lat: 49.3277, lon: - 122.9468, afloat: 0, far: 600, reach: 8, heading: 90, size: [ 200, 130 ], clear: [ 0, 0, 0, 0 ] },
 	// Buildings like nowhere else (scripts/blender/unique.py).
-	{ id: 'chinatown-gate', lat: 49.280675, lon: - 123.10531, far: 500, reach: 3, heading: 205, size: [ 23, 6 ], clear: [ 0, 0, 0, 0 ], stand: [ 0, 44 ] },
+	{ id: 'chinatown-gate', lat: 49.280675, lon: - 123.10531, far: 500, reach: 3, heading: 195.6, size: [ 23, 7 ], clear: [ 0, 0, 0, 0 ], stand: [ 0, 44 ] },
 	{ id: 'richmond-oval', lat: 49.174859, lon: - 123.151722, far: 1200, reach: 20, heading: 90, size: [ 230, 150 ], clear: [ - 108, - 55, 116, 92 ], stand: [ 0, 120 ] },
 	// Downtown's two container terminals (scripts/blender/terminals.py). `placed`: only in a place built on demand, as the listed city draws its own.
 	{ id: 'centerm-yard', placed: true, lat: 49.2885, lon: - 123.0935, far: 1200, reach: 20, heading: 90, size: [ 1000, 500 ], clear: [ 0, 0, 0, 0 ] },
@@ -743,7 +743,7 @@ export const ICON_PLACES = [
 	{ id: 'vanterm-yard', placed: true, lat: 49.288, lon: - 123.0715, far: 1200, reach: 20, heading: 90, size: [ 500, 300 ], clear: [ 0, 0, 0, 0 ] },
 	{ id: 'vanterm-quay', placed: true, lat: 49.288001, lon: - 123.0715, far: 1400, reach: 20, heading: 90, size: [ 700, 250 ], clear: [ 0, 0, 0, 0 ], stand: [ -150, 200 ] },
 	// Steveston (scripts/blender/steveston.py): the Gulf of Georgia Cannery on its wharf, and the fishing fleet tied along the floats.
-	{ id: 'steveston-cannery', lat: 49.124617, lon: - 123.186789, reach: 40, far: 400, heading: 90, size: [ 75, 90 ], clear: [ - 40, - 57, 36, 33 ] },
+	{ id: 'steveston-cannery', lat: 49.124617, lon: - 123.186789, reach: 40, far: 400, heading: 90, size: [ 75, 100 ], clear: [ - 40, - 68, 39, 33 ], flat: [ - 41, - 69, 42, 32 ] },
 	{ id: 'steveston-boats', lat: 49.1234, lon: - 123.1855, afloat: 0, far: 600, reach: 9, heading: 90, size: [ 220, 160 ], clear: [ 0, 0, 0, 0 ] },
 	// Kingman, on Route 66: the locomotive in its park, the old powerhouse, and the shield a car drives through.
 	{ id: 'kingman-steam', lat: 35.189645, lon: - 114.05798, flat: true, reach: 24, heading: 15, size: [ 46, 8 ], clear: [ - 26, - 6, 24, 6 ], stand: [ - 41, - 26, 0, 0 ], open: 12 },
