@@ -3264,6 +3264,17 @@ Since Dec 2026 adsb.lol answers the Worker's plane lookups 429 (it throttles Clo
 - Planes (`madeUpPlanes`), for those live planes are for (the pass and the owner), whenever /api/planes has none to give; live ones are asked for again every 5 minutes and take over once they come. Each 1° square starts 0, 1 or 2 flights every ten minutes: airliners cruising at 30,000 to 41,000 ft, wide-bodies, regional planes at 9,000 to 22,000 ft and the odd light plane, each on a straight line through its square, under made-up call signs (WDA, ZQX...: no real airline's). About 6 within 90 km at a time.
 - Boats (`madeUpBoats`), for everyone, everywhere but the Baltic's Digitraffic box (and there too while it doesn't answer). A square of sea.js's map (1/24°) that's all sea has a boat one time in four: a sailing boat, a motor boat, a fishing boat, a ferry, a tug, a pilot boat, a fast craft, or (where the sea runs 8 km or more along its line) a cargo ship, a tanker or a passenger ship, going to and fro along a line the sea's squares hold, with a made-up name ("Silver Otter"). Never on a coast's square, so never on land; about 6 within 25 km off Vancouver, 12 off San Francisco.
 
+## Picking the time and the weather
+
+In the pause menu on the real 3D Earth, pass holders (and the owner, once `/api/weather` has answered them) pick a time of day (day, sunset, night, dawn) and a weather (clear, cloudy, rain, storm, snow, fog) over the real ones (src/drive-app/sky-pick.js, its rules in sky-pick-rules.js). Anyone else sees them with a ⭐, and a tap opens the pass's sheet.
+
+- A time is a real moment (`timeOf`): the nearest whose sun is at that height at that place, so it goes down where it really does there. Where today has none (near the poles), another season's. Only the sun moves: satellites, planes, tides and ships stay at the real time.
+- A weather stands in for the Worker's answer (`weather.update`'s `pick`), which isn't asked for meanwhile, and wins over a real storm's.
+- For this visit only. The real ones are drawn in a challenge's run and on the globe. A time picked comes with "Real time of day" off too.
+- Counted as the `earth` stats `pick_time` and `pick_weather`.
+
+`npm run test:sky-pick` (rules), `npm run test:sky-pick-ui` (in a browser).
+
 ## Made-up traffic
 
 On the Earth, made-up cars and the odd bus drive the real roads round you, for everyone (src/drive-app/traffic.js, its rules in traffic-rules.js). The roads come from OpenStreetMap, as OpenFreeMap's vector tiles carry them (`https://tiles.openfreemap.org/planet`, the OpenMapTiles "transportation" layer at zoom 14, free with no key, CORS open, credited on the About page); the page fetches the tiles within 700 m of the car once each and joins their motorways, trunk, primary, secondary, tertiary and minor roads (not tunnels, tracks, paths or service roads) into one network, one-way streets kept one way.

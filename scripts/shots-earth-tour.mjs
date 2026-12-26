@@ -1,7 +1,8 @@
 // node scripts/shots-earth-tour.mjs <folder>: pictures of the sights and goals on the 3D Earth
 // (earth-tour.js), downtown in Vancouver with the road tiles from scripts/fixtures/traffic-vancouver
 // and Wikipedia answered here. SETTLE: ms to let the tiles come before a picture. REAL=1 hands the dev server the environment's Maps key (google_api) so
-// Google's real tiles load (one session a run), else the test pad. PHONE=1: a phone held upright.
+// Google's real tiles load (one session a run), else the test pad. PICK=sunset,clear: only that time
+// of day and weather picked (sky-pick.js), as a pass holder. PHONE=1: a phone held upright.
 
 import { mkdirSync, readdirSync, readFileSync } from 'node:fs';
 import { createRequire } from 'node:module';
@@ -25,6 +26,17 @@ const { chromium } = createRequire( import.meta.url )( 'playwright' );
 const browser = await chromium.launch( { args: [ '--use-gl=angle', '--use-angle=swiftshader', '--enable-unsafe-swiftshader' ] } );
 try {
 
+	await pictures();
+
+} finally {
+
+	await browser.close();
+	vite.stop();
+
+}
+
+async function pictures() {
+
 	// (Dropped in with a small window, then at full size for the pictures: without a graphics card
 	// Google's tiles come too slowly at full size for the drop-in's wait.)
 	const FULL = PHONE ? { width: 390, height: 844 } : { width: 1280, height: 720 }, SMALL = PHONE ? { width: 240, height: 420 } : { width: 480, height: 270 };
@@ -44,6 +56,7 @@ try {
 		window.worldDriveTrafficTest = { tile: ( { x, y, z } ) => tiles[ `${ z }-${ x }-${ y }` ] ? new Uint8Array( tiles[ `${ z }-${ x }-${ y }` ] ) : null };
 
 	}, TILES );
+	if ( process.env.PICK ) await page.addInitScript( () => window.worldDriveWeatherTest = { supporter: true } );
 	await page.route( 'https://en.wikipedia.org/w/api.php*', route => route.fulfill( { status: 200, contentType: 'application/json', headers: { 'Access-Control-Allow-Origin': '*' }, body: JSON.stringify( wiki( route.request().url() ) ) } ) );
 	await page.route( /\/api\/(satellites|events|fires|launches|waves|planes|weather|ships|tides)/, route => route.fulfill( { status: 204 } ) );
 	await page.goto( `http://127.0.0.1:${ PORT }/?at=49.2847,-123.1224&heading=128&name=Downtown%20Vancouver` );
@@ -60,6 +73,22 @@ try {
 	await page.setViewportSize( FULL );
 	await page.evaluate( () => document.querySelector( '#drive-ui .keys' )?.setAttribute( 'hidden', '' ) );
 	await page.waitForTimeout( 5000 );
+	if ( process.env.PICK ) {
+
+		await page.waitForTimeout( Number( process.env.SETTLE ?? 12000 ) );
+		for ( const each of process.env.PICK.split( ' ' ) ) {
+
+			const [ time, weather ] = each.split( ',' );
+			await page.evaluate( ids => ids.forEach( ( id, i ) => document.querySelectorAll( '#pause .sky-row' )[ i ].querySelector( `[data-pick="${ id }"]` ).click() ), [ time, weather ] );
+			await page.waitForTimeout( 8000 );
+			await shot( `${ time }-${ weather }` );
+
+		}
+
+		return;
+
+	}
+
 	await page.evaluate( () => document.querySelector( '.sights-open' ).click() );
 	await page.waitForTimeout( Number( process.env.SETTLE ?? 12000 ) );
 	await shot( 'look' );
@@ -79,10 +108,5 @@ try {
 	await page.locator( '#sight-card' ).waitFor( { state: 'visible', timeout: 30000 } );
 	await page.waitForTimeout( 4000 );
 	await shot( 'reached' );
-
-} finally {
-
-	await browser.close();
-	vite.stop();
 
 }

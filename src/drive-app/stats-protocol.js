@@ -168,8 +168,9 @@ export const METRICS = {
 	start_test_step: { key: oneOf( START_ARMS.flatMap( arm => FUNNEL.slice( 1 ).map( step => `${ arm }_${ step }` ) ) ), most: FUNNEL.length },
 	start_test_buy: { key: oneOf( START_ARMS ), most: 20 },
 	// The real 3D Earth's: the made-up traffic knocked flying (traffic.js), and its goals done, its look
-	// round opened, a sight set off for (or jumped to) and one reached (earth-tour.js).
-	earth: { key: oneOf( [ 'smash', 'smash_bus', 'goal', 'sights', 'sight_go', 'sight' ] ), most: 600 },
+	// round opened, a sight set off for (or jumped to) and one reached (earth-tour.js), a time of day or a weather
+	// picked (sky-pick.js).
+	earth: { key: oneOf( [ 'smash', 'smash_bus', 'goal', 'sights', 'sight_go', 'sight', 'pick_time', 'pick_weather' ] ), most: 600 },
 	// City Drive (/city/, the free Earth): opened from the game (a pin's card, the used-up notice), and
 	// on its own page, for a visit that came that way: driving begun, seconds driven, and 1, 10 and 30
 	// minutes passed.
