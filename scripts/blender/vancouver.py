@@ -400,94 +400,6 @@ def rogers_arena():
     return k.node("rogers-arena", 7.0, 0.5, 10)
 
 
-def convention_centre():
-    # The Convention Centre's west hall: six acres of meadow for a roof, folded like the hills behind it,
-    # over walls of clear glass on the water.
-    k = Kit()
-    grass = mat("cc_meadow", 0x7D8A4B, 1.0)
-    grass2 = mat("cc_meadow2", 0x8E9552, 1.0)
-    grass3 = mat("cc_meadow3", 0x6B8045, 1.0)
-    white = mat("cc_white", 0xE6E7E3, 0.6)
-    clear = glass(0x6B94A0)
-    grey = mat("cast", 0xB9B6AE, 0.9)
-    wood = mat("cc_wood", 0xA9794C, 0.8)
-    # Its plan's corners and the roof's height at each.
-    V = {"a": (-52, -67, 17), "b": (15, -68.5, 21), "c": (38, -69, 13), "d": (101, -69, 26), "e": (73.5, 38, 18), "f": (69.5, 71.5, 13), "g": (-40.5, 71.5, 24), "h": (-57, 65, 19), "i": (-100, 49, 12), "j": (-56, 38, 27), "k": (18, 31.5, 15), "l": (40, 33, 22), "m": (12, 71.5, 14)}
-    folds = [("aij", grass3), ("ihj", grass), ("ajk", grass), ("akb", grass2), ("bkl", grass3), ("blc", grass), ("cle", grass2), ("ced", grass), ("jhg", grass2), ("jgm", grass3), ("jmk", grass2), ("kml", grass), ("lmf", grass3), ("lfe", grass)]
-    for names, m in folds:
-        k.poly(m, *[(V[q][0], V[q][2] + 0.9, V[q][1]) for q in names])
-        k.poly(white, *[(V[q][0], V[q][2], V[q][1]) for q in names])
-    rim = "abcdefmghi"
-    for p, q in zip(rim, rim[1:] + rim[:1]):
-        (x0, z0, y0), (x1, z1, y1) = V[p], V[q]
-        k.poly(white, (x0, y0 - 0.2, z0), (x1, y1 - 0.2, z1), (x1, y1 + 1.3, z1), (x0, y0 + 1.3, z0))
-        inset = lambda x, z: (x * 0.965 + 0.3, z * 0.955)  # noqa: E731
-        F, h = wall(inset(x0, z0), inset(x1, z1), (0, 0))
-        flip = (F(h, 0)[0] - inset(x1, z1)[0]) ** 2 + (F(h, 0)[2] - inset(x1, z1)[1]) ** 2 > 1
-        ya, yb = (y1, y0) if flip else (y0, y1)
-        n = max(2, round(h * 2 / 4.6))
-        k.panels(white, lambda u, v, d, F=F, h=h, ya=ya, yb=yb: F(mix(-h, h, u), mix(4.2, mix(ya, yb, u), v), d), n, 3, (0.05, 0.04), 0.3, clear)
-        k.poly(wood, F(-h, 4.2, -5), F(h, 4.2, -5), F(h, yb - 0.5, -5), F(-h, ya - 0.5, -5))
-        k.box(grey, (h * 2 + 6, 4.2, 9), (0, 0, 0), F)
-    k.poly(grey, *[(V[q][0] * 0.98, 4.2, V[q][1] * 0.98) for q in rim])
-    return k.node("convention-centre", 9.0, 0.55, 12)
-
-
-def burrard_bridge():
-    # The Burrard Bridge's gateways: at each end of its steel span a pair of tall concrete towers, joined
-    # over the road by a gallery with lit windows and the city's arms. The deck itself is the map's.
-    k = Kit()
-    cast = mat("cast", 0xCFC7B4, 0.88)
-    trim = mat("stone", 0xDDD6C4, 0.85)
-    dark = glass(0x5A6A6C)
-    red = mat("bb_tile", 0xA4553C, 0.8)
-    lamp = mat("bb_lamp", 0xFFE9BC, 0.5, 0, 0xFFD98A, 1.2)
-    steel = mat("bb_steel", 0x8C968F, 0.6, 0.25)
-    DECK, half, reach = 28.6, 46.0, 11.4
-    for end in (-half, half):
-        for side in (-1, 1):
-            z = side * (reach + 1.6)
-            # The pier in the water, stepped; the tower on it past the deck.
-            k.box(cast, (13, 5, 11), (end, -4, z), taper=0.94)
-            k.box(cast, (9.4, 26, 7.6), (end, 1, z), taper=0.93)
-            k.box(cast, (7.6, 13.5, 4.6), (end, 27, z), taper=0.98)
-            for ax, az, far, w in ((1, 0, 3.8, 1.5), (-1, 0, 3.8, 1.5), (0, side, 2.3, 2.6)):
-                F = Frame((end + ax * far, 27, z + az * far), (-az, ax), (ax, az))
-                for i in range(3 if ax else 5):
-                    k.box(trim, (0.42, 12.6, 0.4), (mix(-w, w, i / (2 if ax else 4)), 0.5, 0), F)
-            k.box(trim, (8.6, 0.9, 5.6), (end, 40.2, z))
-            k.box(cast, (6.6, 2.6, 3.8), (end, 41, z), taper=0.86)
-            k.box(red, (5.8, 1.2, 3.2), (end, 43.6, z), taper=0.4)
-            k.turned(lamp, [(0.05, 34), (0.55, 34.3), (0.7, 35.6), (0.5, 36.4), (0.05, 36.6)], 8, (end + 4.4, 0, z))
-            k.turned(lamp, [(0.05, 34), (0.55, 34.3), (0.7, 35.6), (0.5, 36.4), (0.05, 36.6)], 8, (end - 4.4, 0, z))
-        # The cross walls under the deck, the gallery over it.
-        k.box(cast, (6.4, 3.2, reach * 2), (end, 22.4, 0))
-        for sx in (-1, 1):
-            F = Frame((end + sx * 2.6, 0, 0), (0, sx), (sx, 0))
-            n = 9
-            for i in range(n):
-                a, b = mix(-reach, reach, i / n), mix(-reach, reach, (i + 1) / n)
-                k.arch(cast, F, a, b, 36.6, 41.4, (a + b) / 2, (b - a) * 0.3, 39.2, 37.5, 0.5, 6, None, dark)
-            # A shallow arch under it, over the road.
-            pts = [mix(-reach, reach, i / 20) for i in range(21)]
-            k.grid(cast, [[F(s, 36.6, 0) for s in pts], [F(s, 36.4 - 2.6 * (abs(s) / reach) ** 3, 0) for s in pts], [F(s, 36.4 - 2.6 * (abs(s) / reach) ** 3, -5.2) for s in pts]], angle=20)
-            k.cornice(trim, F, -reach, reach, [(0, 41), (0.5, 41.4), (0.5, 42.3), (-0.3, 42.4)], False)
-            k.box(trim, (4.2, 3.6, 0.7), (0, 40.4, 0.2), F, 0.8)
-        k.box(red, (5.0, 1.4, reach * 2), (end, 42.2, 0), taper=0.96)
-    # The span's steel under the road: two trusses.
-    for z in (-reach + 2, reach - 2):
-        n = 12
-        low = lambda t: DECK - 3 - 6.5 * (1 - 0.45 * math.sin(math.pi * t))  # noqa: E731
-        for i in range(n):
-            x0, x1 = mix(-half + 4, half - 4, i / n), mix(-half + 4, half - 4, (i + 1) / n)
-            y0, y1 = low(i / n), low((i + 1) / n)
-            k.pipe(steel, [(x0, y0, z), (x1, y1, z)], 0.5, 4, angle=30)
-            k.pipe(steel, [(x0, DECK - 2.0, z), (x1, DECK - 2.0, z)], 0.5, 4, angle=30)
-            k.pipe(steel, [(x0, y0, z), (x0, DECK - 2.0, z)], 0.3, 4, angle=30)
-            k.pipe(steel, [(x0, y0, z), (x1, DECK - 2.0, z)] if i < n / 2 else [(x0, DECK - 2.0, z), (x1, y1, z)], 0.32, 4, angle=30)
-    return k.node("burrard-bridge", 6.0, 0.5, 14, False)
-
-
 def cement_silos():
     # The cement works on Granville Island: six silos 22 m tall in a row, painted all round, a conveyor along their heads, the grey
     # bins past them, the batching tower and its steel silos behind. (Theirs is a mural by two artists; these patterns are our own.)
@@ -611,7 +523,7 @@ def cement_silos():
     return k.node("cement-silos", 8.0, 0.5, 12)
 
 
-BUILD = {f.__name__.replace("_", "-"): f for f in (public_library, sun_tower, marine_building, dominion_building, vancouver_house, bloedel_conservatory, rogers_arena, convention_centre, burrard_bridge, cement_silos)}
+BUILD = {f.__name__.replace("_", "-"): f for f in (public_library, sun_tower, marine_building, dominion_building, vancouver_house, bloedel_conservatory, rogers_arena, cement_silos)}
 BUILD["vancouver-city-hall"] = city_hall
 
 if __name__ == "__main__":
