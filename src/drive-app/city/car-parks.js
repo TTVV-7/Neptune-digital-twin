@@ -51,12 +51,28 @@ export function carParks( areas, cut, built ) {
 
 }
 
+const LOTS = 32;
 // Whether a spot's on one of them ( e, n, within ): `within` m or more in from its edge's box is not asked, only the ring.
 export function lotTest( lots ) {
 
 	if ( ! lots?.length ) return null;
 	const all = lots.map( ( [ , ring, ...holes ] ) => { const r = corners( ring ); return { ring: r, box: boxOf( r ), holes: holes.map( corners ) }; } );
-	return ( e, n ) => all.some( ( { ring, box, holes } ) => e > box[ 0 ] && n > box[ 1 ] && e < box[ 2 ] && n < box[ 3 ] && inRing( ring, e, n ) && ! holes.some( hole => inRing( hole, e, n ) ) );
+	// (By 32 m squares: it's asked hundreds of thousands of times, and a big town has a thousand of them.)
+	const near = new Map(), key = ( x, y ) => ( x + 32768 ) * 65536 + y + 32768;
+	for ( const lot of all ) for ( let x = Math.floor( lot.box[ 0 ] / LOTS ); x <= Math.floor( lot.box[ 2 ] / LOTS ); x ++ ) for ( let y = Math.floor( lot.box[ 1 ] / LOTS ); y <= Math.floor( lot.box[ 3 ] / LOTS ); y ++ ) {
+
+		const list = near.get( key( x, y ) );
+		if ( list ) list.push( lot ); else near.set( key( x, y ), [ lot ] );
+
+	}
+
+	return ( e, n ) => {
+
+		const list = near.get( key( Math.floor( e / LOTS ), Math.floor( n / LOTS ) ) );
+		if ( list ) for ( const { ring, box, holes } of list ) if ( e > box[ 0 ] && n > box[ 1 ] && e < box[ 2 ] && n < box[ 3 ] && inRing( ring, e, n ) && ! holes.some( hole => inRing( hole, e, n ) ) ) return true;
+		return false;
+
+	};
 
 }
 
