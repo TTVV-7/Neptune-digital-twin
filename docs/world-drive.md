@@ -11981,6 +11981,10 @@ there are pages for the searches themselves, each with its own words and checked
 - **`drive/site/languages.js`**: the drive-anywhere page at `/es/`, `/de/`, `/fr/`, `/pt/`, `/it/` and
   `/pl/`, tied to the English one with `hreflang`. The game is in English, and each says so.
 
+A city's picture is taken with `scripts/shots-city-looks.mjs`
+(`RIDE=muscle-car VIEWS=chase HALF=700 QUERY='loan=0&at=<east>,<north>,<heading>'`, spot
+`name@lat:lon`), and `PROBE` can print `cityDrive.driver` for the page's `at` and `heading`.
+
 `build.js` makes them (`topicPage`, `cityPage`, `languagePage`). Their pictures are in
 `drive/public/site/` (1200 x 675 WebP, the game's own, never Google's tiles) and their cards are drawn by
 `node scripts/drive-site-images.mjs searches`.
