@@ -238,6 +238,8 @@ export const ICON_PLACES = [
 	{ id: 'vancouver-christ-church', lat: 49.284507, lon: - 123.120388, reach: 32, heading: 44.8, size: [ 52, 32 ], clear: [ - 26, - 11, 26, 17 ], foot: [ - 36, 0 ] },
 	{ id: 'vancouver-block', lat: 49.281916, lon: - 123.118659, reach: 40, heading: 44.1, size: [ 25, 62 ], clear: [ - 13, - 9, 13, 32 ], foot: [ 0, - 14 ] },
 	{ id: 'holy-rosary', lat: 49.281941, lon: - 123.114553, reach: 40, heading: 43.7, size: [ 52, 34 ], clear: [ - 24, - 17, 24, 16 ], foot: [ 30, 0 ] },
+	{ id: 'law-courts', lat: 49.280698, lon: - 123.123672, reach: 75, heading: 44.5, size: [ 146, 77 ], clear: [ - 72, - 37, 69, 37 ], foot: [ 0, 39 ] },
+	{ id: 'polygon-gallery', lat: 49.310343, lon: - 123.080803, reach: 24, heading: 124.3, size: [ 40, 38 ], clear: [ - 19, - 15, 21, 23.5 ], foot: [ 0, 26 ] },
 	{ id: 'art-gallery', lat: 49.28295, lon: - 123.12047, reach: 45, heading: 44.8, size: [ 98, 64 ], clear: [ [ - 70, - 28, - 28, 0 ], [ - 30, - 28, 24, 37 ] ], yard: [ [ - 72, - 4, - 8, 42 ], [ 16, - 28, 66, 40 ] ] },
 	{ id: 'vancouver-city-hall', lat: 49.260888, lon: - 123.113957, reach: 38, heading: 91.3, size: [ 77, 38 ], clear: [ - 36, - 20, 36, 20 ] },
 	{ id: 'vancouver-house', lat: 49.274937, lon: - 123.131021, reach: 26, heading: 18.3, size: [ 134, 54 ], clear: [ - 14, - 8, 12, 14 ] },
