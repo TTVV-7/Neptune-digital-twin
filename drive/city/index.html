@@ -146,6 +146,14 @@
 			#worldmap { width: min( 94vw, 1500px ); height: min( 82vh, 1000px ); border-radius: 14px; border: 1px solid rgba( 255, 255, 255, 0.3 ); overflow: hidden; background: #dfe6ea; cursor: crosshair; }
 			#worldmap[hidden] { display: none; }
 			#worldmap .maplibregl-canvas { cursor: crosshair; }
+			.map-friend { padding: 4px 10px; border: 2px solid #fff; border-radius: 999px; background: #1f9d4d; font: 800 13px system-ui, sans-serif; color: #fff; box-shadow: 0 2px 6px rgba( 0, 0, 0, 0.45 ); cursor: pointer; }
+			.map-friend::after { content: ''; position: absolute; top: 100%; left: 50%; border: 6px solid transparent; border-top-color: #fff; translate: -50% 0; }
+			.map-friends { position: absolute; top: 10px; left: 10px; right: 60px; z-index: 2; display: flex; gap: 6px; overflow-x: auto; pointer-events: none; }
+			.map-friends[hidden], #trip:not( [hidden] ) ~ #worldmap .map-friends { display: none; }
+			.map-friends button { flex: none; display: grid; justify-items: start; padding: 6px 12px; border: 0; border-radius: 10px; background: rgba( 10, 14, 22, 0.86 ); font: 13px/1.3 system-ui, sans-serif; color: #fff; pointer-events: auto; cursor: pointer; }
+			.map-friends b::before { content: ''; display: inline-block; width: 8px; height: 8px; margin-right: 6px; border-radius: 50%; background: #3ce05a; }
+			.map-friends span { font-size: 11px; color: #b7c4cf; }
+			.map-friends span:empty { display: none; }
 			.worldmap-ride { width: 26px; height: 26px; background: #ffd60a; clip-path: polygon( 50% 0, 86% 100%, 50% 74%, 14% 100% ); filter: drop-shadow( 0 0 2px #000 ); pointer-events: none; }
 			#mapgo { background: #ff7a1a !important; border-color: #ff9d57 !important; color: #111 !important; font-weight: 800 !important; }
 			#mapgo[hidden] { display: none; }

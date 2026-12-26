@@ -143,6 +143,7 @@ import { carryOn, watchGraphics } from './graphics-lost.js';
 import { createFloor, drawRatio, MOST_PIXELS } from './picture-size.js';
 import { couldNotOpen, createGuard, keepSpot, lastSpot, watchWait } from './hold-up.js';
 import { createYou } from './you.js';
+import { spotOfFriend } from '../friend-list.js';
 import { createOthers } from './others.js';
 import { tyreGround } from './tyre-ground.js';
 import { createUncover } from './uncover.js';
@@ -2290,7 +2291,7 @@ function showPick( pick ) {
 
 	world.pick = pick;
 	$( 'mapgo' ).hidden = ! pick;
-	$( 'mapgo' ).textContent = pick ? ( pick.name ? `Drive here · ${ pick.name }` : 'Drive here' ) : 'Drive here';
+	$( 'mapgo' ).textContent = pick ? pick.friend ? `Go to ${ pick.friend }` : ( pick.name ? `Drive here · ${ pick.name }` : 'Drive here' ) : 'Drive here';
 	$( 'maphint' ).textContent = world.map ? ( pick ? '' : `${ tapWord() === 'Tap' ? 'Drag' : 'Scroll' } and zoom anywhere · ${ tapWord().toLowerCase() } a spot to pick it` ) : `${ tapWord() } anywhere to go there`;
 
 }
@@ -2302,7 +2303,8 @@ function goToPick() {
 	const pick = world.pick;
 	if ( ! pick || ! city ) return;
 	toggleChart( false );
-	goTo( pick );
+	if ( pick.friend ) others.friends.pals.go( pick.friend );
+	else goTo( pick );
 
 }
 
@@ -2352,13 +2354,28 @@ function named( name ) {
 
 }
 
+// Your friends driving in City Drive, on the map while it's open (friend-list.js).
+let unwatch = null;
+function mapFriends() {
+
+	const pals = others.friends?.pals;
+	if ( ! world.map || ! pals ) return;
+	world.map.friends( pals.friends.map( friend => ( { friend, spot: spotOfFriend( friend ) } ) ).filter( ( { spot } ) => spot?.city ).map( ( { friend, spot } ) => ( { name: friend.name, lat: spot.lat, lon: spot.lon, where: spot.name } ) ) );
+	// (Picked, and gone since.)
+	if ( world.pick?.friend && ! pals.friends.some( friend => friend.name === world.pick.friend && friend.room ) ) showPick( null );
+
+}
+
 function toggleChart( open = $( 'bigmap' ).hidden ) {
 
 	if ( ! game.here() ) open = false;
 	$( 'bigmap' ).hidden = ! open;
 	chart.time = 0;
 	trips.show( false );
+	unwatch?.();
+	unwatch = open ? others.friends?.pals?.watch( mapFriends ) ?? null : null;
 	if ( ! open ) return;
+	mapFriends();
 	world.map?.clear();
 	showPick( null );
 	if ( world.failed || ! city?.data?.origin || new URLSearchParams( location.search ).get( 'worldmap' ) === '0' ) return;
@@ -2369,6 +2386,7 @@ function toggleChart( open = $( 'bigmap' ).hidden ) {
 	world.making ??= import( './worldmap.js' ).then( m => m.createWorldMap( { holder: $( 'worldmap' ), onPick: pick => { if ( ! trips.picking ) return showPick( pick ); world.map.clear(); trips.pick( pick ); } } ) ).then( made => {
 
 		world.map = made;
+		mapFriends();
 		$( 'bigchart' ).hidden = true;
 		showPick( null );
 		if ( ! $( 'bigmap' ).hidden && city ) { made.show( here() ); trips.onOpen(); }
@@ -2390,7 +2408,7 @@ function toggleChart( open = $( 'bigmap' ).hidden ) {
 $( 'map' ).addEventListener( 'click', () => toggleChart( true ) );
 $( 'mapclose' ).addEventListener( 'click', () => toggleChart( false ) );
 $( 'mapgo' ).addEventListener( 'click', goToPick );
-$( 'maproute' ).addEventListener( 'click', () => { const { pick } = world; world.map?.clear(); showPick( null ); trips.show( true, pick && { ...pick, name: pick.name ? `Spot ${ /^near /.test( pick.name ) ? '' : 'in ' }${ pick.name }` : 'Spot on the map' } ); } );
+$( 'maproute' ).addEventListener( 'click', () => { const { pick } = world; world.map?.clear(); showPick( null ); trips.show( true, pick && { ...pick, name: pick.friend ?? ( pick.name ? `Spot ${ /^near /.test( pick.name ) ? '' : 'in ' }${ pick.name }` : 'Spot on the map' ) } ); } );
 $( 'bigmap' ).addEventListener( 'click', e => { if ( e.target === $( 'bigmap' ) ) toggleChart( false ); } );
 $( 'bigchart' ).addEventListener( 'click', e => {
 
@@ -2733,7 +2751,7 @@ const sights = createSights( { scene, camera, driver, hud, game, city: () => cit
 const trips = createTrips( { scene, camera, driver, hud, game, city: () => city, outskirts: () => outskirts, streets: () => sights.ways, whereIs, spotOf, afloat: () => float.on, goTo, buildAt, map: () => world.map, openMap: open => toggleChart( open ), onStart: () => sights.stop(), stats, visit: () => you.visit } );
 // The others driving here, their cars, and driving with friends (others.js): once the visit's known.
 const others = createOthers( {
-	scene, camera, driver, loader: models.loader, vehicles: everyRide, small: touch, whereIs, spotOf, grounds, blocks, stats, drive, buildAt,
+	scene, camera, driver, loader: models.loader, vehicles: everyRide, small: touch, whereIs, spotOf, grounds, blocks, stats, drive, buildAt, pickName: you.pickName,
 	name: () => city?.spec.name, ride: () => state, mode: () => game.here() ? 'driving' : 'paused',
 	groundAt: ( east, north ) => outskirts?.heightAt( east, north ) ?? city?.heightAt( east, north ),
 	built: ( east, north ) => Math.max( Math.abs( east ), Math.abs( north ) ) < city.data.size[ 0 ] / 2 - 5 || !! outskirts?.under( east, north ),

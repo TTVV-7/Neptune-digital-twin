@@ -3,6 +3,7 @@ import { HttpError, isObject, json, noContent, randomToken, readJson, sha256Hex 
 import { SESSION_SECONDS, profileFrom, sessionCookies, testCertsUrl } from '../sessions.js';
 import { PERIODS, forgetBoards } from './boards.js';
 import { authenticate, credentials, database, takeTurn } from './players.js';
+import { mergeFriends } from './friends.js';
 import { mergeStreets } from './streets.js';
 import { NUMBERS, readTallies } from '../../src/drive-app/achievement-rules.js';
 import { purchaseFor, supporterPass } from './supporter.js';
@@ -309,7 +310,7 @@ export async function accountPlayer( context ) {
 // Player `from` folded into player `to` (the account's), then deleted, its nickname free again.
 // `to` keeps its name, title, Garage and anything both have one of (an achievement keeps the
 // earlier day it was earned; a best score on a board, the higher), and takes the rest of `from`'s:
-// discoveries, achievements, best scores (the loading games' too), City Drive's tasks, landmarks and streets driven (the landmarks and streets, all of both), scores, challenge times and their ghosts, and visits. Its
+// discoveries, achievements, best scores (the loading games' too), City Drive's tasks, landmarks and streets driven (the landmarks and streets, all of both), friends, scores, challenge times and their ghosts, and visits. Its
 // XP is the higher of the two, never the sum (each player's caps are its own: added up, players
 // made to be merged would pass them, as an account's players never add up, progress.js's xpOf);
 // the same for the achievements' counts (the rides tried: all of both), and its streak whichever's
@@ -368,6 +369,7 @@ export async function mergePlayers( db, from, to ) {
 		db.prepare( 'UPDATE challenge_times SET player_id = ?2 WHERE player_id = ?1' ).bind( from, to ),
 		db.prepare( 'UPDATE challenge_ghosts SET player_id = ?2 WHERE player_id = ?1' ).bind( from, to ),
 		db.prepare( 'UPDATE visits SET player_id = ?2 WHERE player_id = ?1' ).bind( from, to ),
+		...mergeFriends( db, from, to ),
 		db.prepare( 'UPDATE players SET discoveries = ( SELECT COUNT( * ) FROM discoveries WHERE player_id = ?1 ) WHERE id = ?1' ).bind( to ),
 		db.prepare( 'DELETE FROM players WHERE id = ?' ).bind( from ),
 	] );

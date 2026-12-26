@@ -5115,6 +5115,34 @@ the list, all the main game's own modules (`live.js`, `ghosts.js`, `friends.js`)
   it within `LIVE_DAILY_BUDGET` with the main game's.
 - `npm run test:city-others-ui`.
 
+### Friends
+
+Since 2026-12-26 (`src/drive-app/friend-list.js`, `worker/drive/friends.js`, migration `0041`): two leaderboard
+players who have both said yes are friends, kept from one visit to the next, unlike a party. Each sees whether
+the other's driving and where, with a **Go to**: in the list of who's driving with you, in Drive with friends,
+and by name on City Drive's big map.
+
+- **Adding one** takes a nickname: theirs typed in the box, "Add friend" on a driver in the list, or your own
+  friend link (`/?friend=NAME`), which puts your name in their box. They're asked in a toast and in their list;
+  if both ask, that's a yes. Turned down, the one who asked isn't told, and asking again does nothing (the other
+  still may). At most 50 friends (`FRIENDS_MOST`), and 60 asked or let go a day a visitor
+  (`FRIENDS_PER_VISITOR_DAILY`).
+- **Who sees where you are**: your friends, nobody else, and only while you're in a room: with "Show me to
+  drivers nearby" off and no party, they see "Not driving now". A friend in a party can be joined in it.
+- **How it's known**: a page with a nickname posts `/api/friends` once a minute with friends (every 3 minutes
+  without; 30 s with the list on the screen, 10 s while the list of drivers or the map is open), saying which
+  room it's in (`friend_rooms`, one row a player, no history), and hears its friends' rooms. Only with the list
+  or map showing are the rooms themselves asked exactly where they are (`DriveRoom.whereAre`), which is a
+  request each, counted in the day's budget: at most 10 rooms, once in 5 s a player. A car alone in its room
+  sends no states, so the room asks its page (`where`, answered `at`), and keeps the answer for friends only.
+- **Go to** in City Drive goes into their room first, so a place isn't built for someone who's gone, and learns
+  exactly where they are; then puts you beside them, or opens the place there and puts you beside them once it's
+  built (`CITY_MEET`), wherever they've driven to meanwhile. "Go there" under Driving elsewhere now does the same
+  with whoever's nearest. From City Drive there's no going to one on the 3D map or another world.
+- Counted as `friend`: `asked`, `made`, `go`. An account's two players made one keep both's friends
+  (`mergeFriends`).
+- `npm run test:drive-friends` (the Worker) and `npm run test:city-friends-ui` (the page).
+
 ### The rooms
 
 Each room is one Durable Object (`DriveRoom`, `worker/drive/live.js`) on the WebSocket Hibernation

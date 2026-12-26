@@ -87,7 +87,7 @@ import { purchaseFor, purchaseSettings } from '../worker/drive/supporter.js';
 import { VISIT_HOURS, makeVisit } from '../worker/drive/visits.js';
 import { CITY_CARDS } from '../src/drive-app/city-cards.js';
 import { GAMES } from '../src/drive-app/play-links.js';
-import { CRASHED_AT, CRASHES, CITY_LEFT, CITY_PROBLEMS, CITY_WHY, DEVICES, FUNNEL, LEFT, LEFT_DROVE, MAX_COUNTS, METRICS, PROBLEMS, SEARCHES, START_ARMS, cameFrom, checkCounts, deviceOf, dropinBucket, droveSteps, loadBucket, referrerOf, seenBucket, sourceOf } from '../src/drive-app/stats-protocol.js';
+import { CRASHED_AT, CRASHES, CITY_LEFT, CITY_PROBLEMS, CITY_WHY, DEVICES, FUNNEL, LEFT, LEFT_DROVE, MAX_COUNTS, METRICS, PROBLEMS, SEARCHES, SEEN, START_ARMS, cameFrom, checkCounts, deviceOf, dropinBucket, droveSteps, loadBucket, referrerOf, seenBucket, sourceOf } from '../src/drive-app/stats-protocol.js';
 import { LOOK_PARTS, checkLook } from '../src/drive-app/live-protocol.js';
 import { SPOTS } from '../src/drive-app/places.js';
 import { CELL, PLACES_PER_POST, cellMiddle, cellOf, checkCell, checkPlaces, metresOn } from '../src/drive-app/dropin-cells.js';
@@ -6053,13 +6053,13 @@ describe( 'Play stats\' counts', () => {
 		const keysOf = {
 			load: [ 'a'.repeat( 30 ) + '.' + 'b'.repeat( 33 ) ], source: [ 'a'.repeat( 32 ) ], from: [ 'a'.repeat( 30 ) + '.' + 'b'.repeat( 33 ), 'chatgpt.com', 'direct' ], load_time: [ 'under 2 s', '2-5 s', '5-10 s', '10-20 s', 'over 20 s' ], load_ms: [ 'total' ],
 			dropin: [ ...SPOTS.map( spot => spot.id ), 'other', ...OFF_EARTH ], ride: rides, play: rides, play_with_others: [ 'all' ], garage_open: [ 'all' ], garage_edit: LOOK_PARTS,
-			party: [ 'made', 'joined' ], funnel: FUNNEL, device: DEVICES, world: OFF_EARTH, play_world: WORLD_IDS, search: SEARCHES,
+			party: [ 'made', 'joined' ], friend: [ 'asked', 'made', 'go' ], funnel: FUNNEL, device: DEVICES, seen: SEEN, world: OFF_EARTH, play_world: WORLD_IDS, search: SEARCHES,
 			dropin_time: [ 'under 5 s', '5-10 s', '10-20 s', '20-40 s', 'over 40 s' ], problem: PROBLEMS, board: [ 'open', 'named' ], pass: [ 'open', 'buy' ], level_up: [ 'all' ], ad: [ 'shown', 'blocked' ],
 			challenge: [ 'open', 'start', 'finish', 'posted', 'nudge', 'nudge_open', 'share', 'link', 'link_start' ],
 			rocket: [ 'open', 'launch', 'arrive', 'abort' ], rocket_to: WORLD_IDS,
 			coins: [ 'shop_open', 'home', 'arrive', 'buy_drive', 'buy_decor', 'buy_look', 'buy_pet', 'buy_wear', 'buy_outfit', 'buy_base', 'buy_home', 'poor', 'base_level' ],
 			base: [ 'harvest', 'pickup', 'sell', 'cap', 'panel_go', 'panel_shop', 'globe_pin', 'log_claim' ],
-			storm: [ 'chase', 'paid' ],
+			storm: [ 'chase', 'paid' ], earth: [ 'smash', 'smash_bus', 'goal', 'sights', 'sight_go', 'sight' ],
 			mars: [ 'devil' ], moon: [ 'strike' ],
 			meteor: [ 'fireball' ], ball: [ 'hit', 'kick', 'goal' ],
 			ride_mode: [ 'open', 'pass', 'no_bluetooth', 'power', 'trainer', 'hr', 'cadence', 'sim', 'start', 'route', 'finish', 'fit' ],

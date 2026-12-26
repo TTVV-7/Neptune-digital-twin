@@ -790,6 +790,8 @@ export function createLive( {
 			if ( score ) emit( 'trick', { pid: p.pid, score } );
 
 		} else if ( t === 'honk' && p ) emit( 'honk', { pid: p.pid } );
+		// A friend's asking where this car is, alone in its room (which so has no word of it).
+		else if ( t === 'where' && latest && ! shown()[ 1 ] ) transmit( { t: 'at', s: latest } );
 
 	}
 
@@ -965,7 +967,8 @@ export function createLive( {
 		// Earth): there, and no longer on the globe. A new area's room straight away (the minute back on
 		// the globe was for coming back near). On a world other than here (closed, or without driving
 		// with others), a party's room is told this page is on the globe there (see shown).
-		setPlace( where ) {
+		// (first: which of the area's rooms to try first, 0 unless it's to join someone in another.)
+		setPlace( where, first = 0 ) {
 
 			place = checkPlace( where );
 			if ( ! place ) return;
@@ -974,10 +977,10 @@ export function createLive( {
 			// the minute, alone in one of its shards, or it was busy): from the area's first room again.
 			// With others in a shard, within the minute, it stays with them.
 			const next = cellOf( place.lat, place.lon, placeWorld( place ), area );
-			if ( next !== cell || party || ! room || ! players.size ) {
+			if ( next !== cell || party || ! room || ! players.size || ( first && first !== shard ) ) {
 
 				cell = next;
-				shard = 0;
+				shard = first;
 				busy = null;
 
 			}

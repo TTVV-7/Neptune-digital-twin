@@ -356,6 +356,31 @@ export function getDeedsBoard( { kind, period, place = null, area = null, id = n
 
 }
 
+// --- friends (worker/drive/friends.js) ---
+// As the leaderboard's: none of these throw.
+
+// The player's friends, who has asked and whom they've asked, and where friends are: room: the room this
+// page is in, or null; where: exactly where they are too. body { friends: [ { name, room, at? } ], asked, sent }.
+export function getFriends( { id, secret }, { room = null, where = false } = {} ) {
+
+	return send( 'POST', '/api/friends', { id, secret, room, where } );
+
+}
+
+// Ask the player of that nickname to be friends, or say yes to them: body { name, friends }.
+export function addFriend( { id, secret }, name ) {
+
+	return send( 'POST', '/api/friends/add', { id, secret, name } );
+
+}
+
+// No longer friends; or turn them down, or take the asking back.
+export function removeFriend( { id, secret }, name ) {
+
+	return send( 'POST', '/api/friends/remove', { id, secret, name } );
+
+}
+
 // --- levels (worker/drive/progress.js) ---
 // As the leaderboard's: none of these throw.
 

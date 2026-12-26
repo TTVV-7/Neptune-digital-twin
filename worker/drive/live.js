@@ -1096,8 +1096,19 @@ export class DriveRoom extends DurableObject {
 				if ( ! driver.s ) this.urgent = true;
 				else if ( driver.moved > this.flushed && now - driver.sAt >= FLUSH_MS ) driver.held = { s: driver.s, at: driver.sAt, moved: driver.moved };
 				driver.s = s;
+				delete driver.told;
 				driver.sAt = now;
 				driver.moved = ++ this.moves;
+				return true;
+
+			}
+
+			// Where its car is, asked for by the room (whereAre): only ever told to its friends, and only
+			// while it's alone here; anyone else has its states.
+			case 'at': {
+
+				const s = checkState( m.s, this.worldOf( driver ) );
+				if ( s && this.alone( ws ) ) driver.told = s;
 				return true;
 
 			}
@@ -1144,6 +1155,7 @@ export class DriveRoom extends DurableObject {
 				if ( this.stopped( ws, driver, now ) ) return true;
 				// (A car's last state on the world it's left is no state on this one.)
 				Object.assign( driver, { place, away: false, globe: null } );
+				delete driver.told;
 				if ( driver.s && ! checkState( driver.s, this.worldOf( driver ) ) ) Object.assign( driver, { s: null, held: null } );
 				this.broadcast( to => seenBy( to, driver ) ? { t: 'place', pid, place } : { t: 'away', pid }, ws );
 				return true;
@@ -1852,6 +1864,28 @@ export class DriveRoom extends DurableObject {
 			// Already closing.
 
 		}
+
+	}
+
+	// Where these players (their ids) are, for their friends (friends.js): { [ id ]: { away, world, place, s } }
+	// for those who are here, s as their car's STATE, or null. It's a request, counted as any other. A car
+	// alone in its room says nothing of where it's got to, so it's asked to, for the next time.
+	whereAre( ids ) {
+
+		const found = {};
+		const here = this.helloed();
+		if ( ! here.length ) return found;
+		this.charge( COST.connect );
+		for ( const ws of here ) {
+
+			const driver = this.driver( ws );
+			if ( ! driver.player || ! ids.includes( driver.player ) ) continue;
+			found[ driver.player ] = { away: !! driver.away, world: this.worldOf( driver ), place: driver.place ?? null, s: driver.away ? null : driver.s ?? driver.told ?? null };
+			if ( ! driver.away && ( here.length === 1 || ! driver.s ) ) send( ws, { t: 'where' } );
+
+		}
+
+		return found;
 
 	}
 
