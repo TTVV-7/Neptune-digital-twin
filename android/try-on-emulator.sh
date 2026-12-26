@@ -19,7 +19,12 @@ adb shell dumpsys activity activities | grep -E 'ResumedActivity' | tee screens/
 adb shell am force-stop app.worlddrive; adb shell am force-stop com.android.chrome
 adb shell cmd connectivity airplane-mode enable; sleep 5
 adb shell am start -W -n app.worlddrive/.MainActivity; sleep 5; shot 3-offline
+# The connection comes back with the notice up: the game must open by itself.
 adb shell cmd connectivity airplane-mode disable
+sleep 45; shot 4-back-online
+adb shell dumpsys activity activities | grep -E 'ResumedActivity' | tee screens/on-top-back-online.txt
 adb logcat -d | grep -E 'AndroidRuntime|worlddrive|TWA|digital_asset|OriginVerifier' | tail -200 > screens/log.txt || true
 if grep -q 'Process: app.worlddrive' screens/log.txt; then echo 'The app crashed'; exit 1; fi
-grep -q com.android.chrome screens/on-top.txt
+for seen in on-top on-top-back-online; do
+  grep -q com.android.chrome "screens/$seen.txt" || { echo "The game wasn't on screen ($seen)"; exit 1; }
+done

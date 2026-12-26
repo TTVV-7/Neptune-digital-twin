@@ -2,6 +2,7 @@ package app.worlddrive;
 
 import android.app.AlertDialog;
 import android.net.ConnectivityManager;
+import android.net.Network;
 import android.net.NetworkCapabilities;
 import android.net.Uri;
 import android.os.Bundle;
@@ -14,6 +15,14 @@ import com.google.androidbrowserhelper.trusted.LauncherActivity;
 public class MainActivity extends LauncherActivity {
 
     private boolean offline;
+    private AlertDialog notice;
+    private final ConnectivityManager.NetworkCallback back = new ConnectivityManager.NetworkCallback() {
+        @Override
+        public void onCapabilitiesChanged(Network network, NetworkCapabilities can) {
+            if (can.hasCapability(NetworkCapabilities.NET_CAPABILITY_INTERNET)) runOnUiThread(MainActivity.this::carryOn);
+        }
+    };
+    private boolean listening;
 
     @Override
     protected void onCreate(Bundle state) {
@@ -42,18 +51,49 @@ public class MainActivity extends LauncherActivity {
         return new CustomTabsCallback();
     }
 
+    /** While the notice is on screen, a connection that comes back opens the game without a tap. */
+    @Override
+    protected void onStart() {
+        super.onStart();
+        if (!offline) return;
+        getSystemService(ConnectivityManager.class).registerDefaultNetworkCallback(back);
+        listening = true;
+    }
+
+    @Override
+    protected void onStop() {
+        stopListening();
+        super.onStop();
+    }
+
+    @Override
+    protected void onDestroy() {
+        if (notice != null) notice.dismiss();
+        super.onDestroy();
+    }
+
+    private void stopListening() {
+        if (!listening) return;
+        listening = false;
+        getSystemService(ConnectivityManager.class).unregisterNetworkCallback(back);
+    }
+
+    private void carryOn() {
+        if (!offline || !listening || isFinishing()) return;
+        offline = false;
+        stopListening();
+        notice.dismiss();
+        launchTwa();
+    }
+
     private void sayOffline() {
-        new AlertDialog.Builder(this, android.R.style.Theme_DeviceDefault_Dialog_Alert)
+        notice = new AlertDialog.Builder(this, android.R.style.Theme_DeviceDefault_Dialog_Alert)
                 .setTitle(R.string.offline_title)
                 .setMessage(R.string.offline_message)
                 .setCancelable(false)
                 .setPositiveButton(R.string.offline_retry, (dialog, which) -> {
-                    if (!isOnline()) {
-                        sayOffline();
-                        return;
-                    }
-                    offline = false;
-                    launchTwa();
+                    if (isOnline()) carryOn();
+                    else sayOffline();
                 })
                 .setNegativeButton(R.string.offline_close, (dialog, which) -> finish())
                 .show();
