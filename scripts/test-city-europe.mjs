@@ -101,6 +101,7 @@ const CITIES = {
 	Valletta: [ 35.8985, 14.5125, 'valletta', [ 'carmelite-dome', 'st-pauls-valletta', 'st-johns-valletta' ] ],
 	York: [ 53.9600, - 1.0815, 'york', [ 'york-minster', 'cliffords-tower', 'bootham-bar', 'micklegate-bar' ] ],
 	Bern: [ 46.9475, 7.4480, 'bern', [ 'bundeshaus', 'zytglogge', 'bern-minster', 'bern-fountain', 'bern-fountain-5' ] ],
+	BolintinDeal: [ 44.4530, 25.8240, 'romanianplain', [ 'bolintin-biserica', 'bolintin-primaria', 'bolintin-castel' ] ],
 	Bucharest: [ 44.4450, 26.0870, 'bucharest', [ 'parliament-bucharest', 'athenaeum', 'arcul-de-triumf' ] ],
 	Turin: [ 45.0720, 7.7200, 'turin', [ 'mole', 'palazzo-madama', 'gran-madre', 'superga' ] ],
 	Siena: [ 43.3182, 11.3306, 'siena', [ 'torre-del-mangia', 'duomo-siena' ] ],
@@ -147,7 +148,7 @@ test( 'every landmark has its model, light enough to load, in its own city', () 
 			const glb = readFileSync( file ), { nodes } = JSON.parse( glb.subarray( 20, 20 + glb.readUInt32LE( 12 ) ).toString() );
 			assert.ok( nodes.some( n => n.name === ( place.as ?? id ) ), `${ id }'s model has another name` );
 			// (Not to start inside it: but for a palace round three sides of its own parade ground, and one round its court.)
-			if ( place.stand && place.clear && ! place.deck && ! [ 'palacio-real', 'zwinger' ].includes( id ) ) assert.ok( place.stand[ 0 ] < place.clear[ 0 ] || place.stand[ 0 ] > place.clear[ 2 ] || place.stand[ 1 ] < place.clear[ 1 ] || place.stand[ 1 ] > place.clear[ 3 ], `${ id } starts inside` );
+			if ( place.stand && place.clear && ! place.deck && ! [ 'palacio-real', 'zwinger' ].includes( id ) ) for ( const [ x0, z0, x1, z1 ] of Array.isArray( place.clear[ 0 ] ) ? place.clear : [ place.clear ] ) assert.ok( place.stand[ 0 ] < x0 || place.stand[ 0 ] > x1 || place.stand[ 1 ] < z0 || place.stand[ 1 ] > z1, `${ id } starts inside` );
 
 		}
 
