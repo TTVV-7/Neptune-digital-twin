@@ -3,6 +3,7 @@ import { goldName } from './gold-name.js';
 import { EARTH, FLAGS, cellOf, isLiveWorld, placeWorld } from './live-protocol.js';
 import { createFriendList } from './friend-list.js';
 import { hideKeys, toast } from './screens.js';
+import { isNameless, loadTowns, placeNear, whereAt } from './towns.js';
 import { listOf, onWorld } from './worlds.js';
 
 // Driving with others on screen (live.js has the connection, ghosts.js the cars): the chip by the
@@ -145,9 +146,13 @@ export function setUpFriends( { live, ghosts, vehicles, mode, goTo, onInvite = (
 		// globe, the banner says it already if it's them. (Their area on their world: the Moon's are
 		// their own.)
 		const here = ! live.away && live.place && live.alike( p ) && cellOf( place.lat, place.lon, placeWorld( place ) ) === cellOf( live.place.lat, live.place.lon, placeWorld( live.place ) );
-		if ( here ) toast( `${ p.name } dropped in near you.`, 4000 );
-		else if ( ! canGo( p ) ) toast( `${ p.name } went to ${ place.name || 'a new place' }.`, 4000 );
-		else if ( mode() !== 'globe' || bannerPid !== pid ) toast( `${ p.name } went to ${ place.name || 'a new place' }.`, 8000, { label: 'Join', onClick: () => goTo( pid ) } );
+		if ( here ) return toast( `${ p.name } dropped in near you.`, 4000 );
+		const join = canGo( p );
+		if ( join && mode() === 'globe' && bannerPid === pid ) return;
+		const say = to => toast( `${ p.name } went to ${ to || 'a new place' }.`, join ? 8000 : 4000, join ? { label: 'Join', onClick: () => goTo( pid ) } : null );
+		if ( ! isNameless( place.name ) || placeWorld( place ) !== EARTH ) return say( place.name );
+		// (A dropped pin: the town it's by, once the towns are here, unless they've moved on by then.)
+		loadTowns().then( () => p.place === place && say( placeNear( place.lat, place.lon )?.name ) );
 
 	} );
 	live.on( 'full', ( { max } ) => toast( `That party is full: ${ max } drivers at most.`, 6000 ) );
@@ -334,7 +339,7 @@ export function setUpFriends( { live, ghosts, vehicles, mode, goTo, onInvite = (
 				if ( p.name !== name ) who.firstChild.replaceWith( nameOf( p ) );
 				name = p.name;
 				const paused = p.s && p.s[ 10 ] & FLAGS.paused;
-				const where = p.away ? onGlobe( p ) : elsewhere( p ) ?? apart( p ) ?? ( paused ? 'paused' : distance !== null ? far( distance ) : p.place?.name ? `at ${ p.place.name }` : 'driving' );
+				const where = p.away ? onGlobe( p ) : elsewhere( p ) ?? apart( p ) ?? ( paused ? 'paused' : distance !== null ? far( distance ) : p.place ? whereAt( p.place, refresh ) : 'driving' );
 				// (Each written only when it changes, as the list refreshes twice a second.)
 				const says = `${ rides.get( p.vehicle ) ?? 'Go-kart' } · ${ where }`;
 				if ( what.textContent !== says ) what.textContent = says;
@@ -362,7 +367,8 @@ export function setUpFriends( { live, ghosts, vehicles, mode, goTo, onInvite = (
 		banner.hidden = ! show;
 		const driving = show ? [ ...live.players.values() ].find( p => ! p.away && ( p.s || p.place ) ) : null;
 		bannerPid = driving?.pid ?? null;
-		const key = show && JSON.stringify( driving ? [ driving.pid, driving.name, driving.star, driving.place?.name ] : null );
+		const at = driving?.place && ( driving.place.name || placeWorld( driving.place ) === EARTH ) ? whereAt( driving.place, refresh ) : 'at a spot on the map';
+		const key = show && JSON.stringify( driving ? [ driving.pid, driving.name, driving.star, at ] : null );
 		if ( ! show || key === bannerKey ) return;
 		bannerKey = key;
 		if ( ! driving ) {
@@ -373,7 +379,7 @@ export function setUpFriends( { live, ghosts, vehicles, mode, goTo, onInvite = (
 		}
 
 		const text = document.createElement( 'span' );
-		text.append( nameOf( driving ), ` is driving at ${ driving.place?.name || 'a spot on the map' }` );
+		text.append( nameOf( driving ), ` is driving ${ at }` );
 		banner.replaceChildren( text, button( 'Join', 'primary join', () => goTo( driving.pid ) ) );
 
 	}
@@ -430,7 +436,7 @@ export function setUpFriends( { live, ghosts, vehicles, mode, goTo, onInvite = (
 				members.replaceChildren( you, ...[ ...live.players.values() ].map( p => {
 
 					const li = document.createElement( 'li' );
-					li.append( nameOf( p ), ` · ${ p.away ? onGlobe( p ) : elsewhere( p ) ?? apart( p ) ?? ( p.place?.name ? `at ${ p.place.name }` : 'driving' ) }` );
+					li.append( nameOf( p ), ` · ${ p.away ? onGlobe( p ) : elsewhere( p ) ?? apart( p ) ?? ( p.place ? whereAt( p.place, refresh ) : 'driving' ) }` );
 					return li;
 
 				} ) );
@@ -488,7 +494,7 @@ export function setUpFriends( { live, ghosts, vehicles, mode, goTo, onInvite = (
 	function shareText() {
 
 		const where = mode() !== 'globe' ? live.place?.name : null;
-		return where && ! /°/.test( where ) ? `Drive with me at ${ where } in World Drive` : 'Drive with me in World Drive';
+		return where && ! isNameless( where ) ? `Drive with me at ${ where } in World Drive` : 'Drive with me in World Drive';
 
 	}
 

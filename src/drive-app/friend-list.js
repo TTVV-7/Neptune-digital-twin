@@ -3,6 +3,7 @@ import { addFriend, getFriends, removeFriend } from './api.js';
 import { EARTH, boundsOf, fromFrame, isCityRoom, parseRoom } from './live-protocol.js';
 import { metresBetween, spotNear } from './places.js';
 import { toast } from './screens.js';
+import { isNameless, phraseOf, placeNear } from './towns.js';
 import { onWorld } from './worlds.js';
 
 // Your friends (docs/world-drive.md, "Friends"): other leaderboard players who have said yes to you, or you
@@ -22,8 +23,10 @@ const SAID_AGAIN = 600000;
 // "Near ..." a known spot this close (m), and where they dropped in only this close to where they are.
 const NEAR = 30000;
 
-// Where a friend is, as far as is known: { lat, lon, height, heading, world, city, name, exact } or null.
-export function spotOfFriend( { room, at } ) {
+// Where a friend is, as far as is known: { lat, lon, height, world, city, by, name, exact } or null.
+// (name: a known spot's, or where they dropped in; by: that, or the town or country, towns.js's placeNear,
+// null till it can say, `then` called once it can.)
+export function spotOfFriend( { room, at }, then = null ) {
 
 	const where = parseRoom( room );
 	if ( ! where || at?.away ) return null;
@@ -40,20 +43,21 @@ export function spotOfFriend( { room, at } ) {
 
 	if ( ! spot ) return null;
 	const { lat, lon, height = 0 } = spot, dropped = at?.place;
-	const known = dropped?.name && ! /°|^somewhere$/i.test( dropped.name ) && ( world !== EARTH || metresBetween( lat, lon, dropped.lat, dropped.lon ) < NEAR ) ? dropped.name : null;
-	return { lat, lon, height, world, city, name: known ?? ( world === EARTH ? spotNear( lat, lon, NEAR )?.name : null ) ?? '', exact: !! at };
+	const known = dropped && ! isNameless( dropped.name ) && ( world !== EARTH || metresBetween( lat, lon, dropped.lat, dropped.lon ) < NEAR ) ? dropped.name : null;
+	const by = known ? { name: known, near: true } : world === EARTH ? placeNear( lat, lon, then ) : null;
+	return { lat, lon, height, world, city, by, name: known ?? ( world === EARTH ? spotNear( lat, lon, NEAR )?.name : null ) ?? '', exact: !! at };
 
 }
 
 // ... in words.
-export function whereIsFriend( friend ) {
+export function whereIsFriend( friend, then = null ) {
 
 	const where = parseRoom( friend.room );
 	if ( ! where ) return 'Not driving now';
 	if ( friend.at?.away ) return 'On the globe';
-	const spot = spotOfFriend( friend ), party = where.kind === 'party' ? 'In a party' : null;
+	const spot = spotOfFriend( friend, then ), party = where.kind === 'party' ? 'In a party' : null;
 	if ( ! spot ) return party ?? 'Driving now';
-	const place = spot.world !== EARTH ? onWorld( spot.world ) : `${ spot.city ? 'in City Drive' : 'on the 3D map' }${ spot.name ? `, near ${ spot.name }` : '' }`;
+	const place = spot.world !== EARTH ? onWorld( spot.world ) : `${ spot.city ? 'in City Drive' : 'on the 3D map' }${ spot.by?.name ? `, ${ phraseOf( spot.by ) }` : '' }`;
 	return party ? `${ party }, ${ place }` : `Driving ${ place }`;
 
 }
@@ -309,7 +313,7 @@ export function createFriendList( { live, player, pickName, goTo, canGo = () => 
 
 				}
 
-				const next = JSON.stringify( [ friends.map( friend => [ friend.name, whereIsFriend( friend ), !! friend.room && canGo( friend ) ] ), asked, sent ] );
+				const next = JSON.stringify( [ friends.map( friend => [ friend.name, whereIsFriend( friend, refresh ), !! friend.room && canGo( friend ) ] ), asked, sent ] );
 				if ( next === key ) return;
 				key = next;
 				rows.replaceChildren(
@@ -317,7 +321,7 @@ export function createFriendList( { live, player, pickName, goTo, canGo = () => 
 					...friends.map( friend => {
 
 						const go_ = friend.room && canGo( friend ) ? [ button( 'Go to', 'go', () => go( friend.name ) ) ] : [];
-						return row( friend.name, whereIsFriend( friend ), [ ...go_, dropper( friend.name ) ], friend.room ? 'on' : '' );
+						return row( friend.name, whereIsFriend( friend, refresh ), [ ...go_, dropper( friend.name ) ], friend.room ? 'on' : '' );
 
 					} ),
 					...sent.map( name => row( name, 'Asked, not answered yet', [ button( 'Take back', 'no', () => remove( name ) ) ] ) ),

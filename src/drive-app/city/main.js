@@ -2362,7 +2362,7 @@ function mapFriends() {
 
 	const pals = others.friends?.pals;
 	if ( ! world.map || ! pals ) return;
-	world.map.friends( pals.friends.map( friend => ( { friend, spot: spotOfFriend( friend ) } ) ).filter( ( { spot } ) => spot?.city ).map( ( { friend, spot } ) => ( { name: friend.name, lat: spot.lat, lon: spot.lon, where: spot.name } ) ) );
+	world.map.friends( pals.friends.map( friend => ( { friend, spot: spotOfFriend( friend, mapFriends ) } ) ).filter( ( { spot } ) => spot?.city ).map( ( { friend, spot } ) => ( { name: friend.name, lat: spot.lat, lon: spot.lon, where: spot.by?.name ?? '' } ) ) );
 	// (Picked, and gone since.)
 	if ( world.pick?.friend && ! pals.friends.some( friend => friend.name === world.pick.friend && friend.room ) ) showPick( null );
 

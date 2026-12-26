@@ -1,6 +1,7 @@
 import { MathUtils, Matrix4, Vector3 } from 'three';
 import { busiest, checkDot, DOT_SPREAD, EARTH, fromFrame, LIVE_WORLD_IDS, MOON_WORLD, ONLINE_AREAS, worldOfRoom } from './live-protocol.js';
 import { formatLatLon, metresBetween, spotNear } from './places.js';
+import { placeNear, titleOf } from './towns.js';
 import { SPOTS_ON } from './world-places.js';
 import { OnWorld, WORLDS, onWorld as onTheWorld } from './worlds.js';
 
@@ -103,6 +104,8 @@ export function createOnline( {
 	let total = 0;
 	let areas = [];
 	let shownWorld = EARTH;
+	// What show was last handed.
+	let last = null;
 	let elsewhere = 0;
 	let others = [];
 	let heard = null;
@@ -369,6 +372,7 @@ export function createOnline( {
 
 		const shape = frames[ which ].ellipsoid;
 		shownWorld = which;
+		last = [ found, all, which, listed ];
 		areas = found.map( area => ( {
 			...area,
 			at: shape.getCartographicToPosition( area.lat * DEG, area.lon * DEG, area.height, new Vector3() ),
@@ -422,17 +426,35 @@ export function createOnline( {
 		const spot = nearSpot( area.lat, area.lon, shownWorld );
 		const at = spot && distance( spot.lat, spot.lon, area.lat, area.lon, shownWorld ) <= DOT_SPREAD ? spot : null;
 		return {
-			name: at?.name ?? 'Dropped pin', region: at?.region ?? '', near: spot ? `Near ${ spot.name }` : '', lat: area.lat, lon: area.lon, drivers: area.count,
+			name: at?.name ?? 'Dropped pin', region: at?.region ?? '', near: spot ? `Near ${ spot.name }` : shownWorld === EARTH ? nameOf( area ) : '', lat: area.lat, lon: area.lon, drivers: area.count,
 			// (Off the Earth, its world: a place with none is the Earth's.)
 			...( shownWorld !== EARTH ? { world: shownWorld } : {} ),
 		};
 
 	}
 
+	// The towns have come (towns.js): what was shown without their names, again, and a pin's card.
+	function named() {
+
+		if ( last?.[ 2 ] !== here() ) return;
+		const { pinned } = panel;
+		if ( pinned && 'drivers' in pinned && shownWorld === EARTH ) {
+
+			pinned.near = nameOf( pinned );
+			panel.setPin( pinned );
+
+		}
+
+		show( ...last );
+
+	}
+
 	function nameOf( area ) {
 
 		const spot = nearSpot( area.lat, area.lon, shownWorld );
-		return spot ? `Near ${ spot.name }` : formatLatLon( area.lat, area.lon );
+		if ( spot ) return `Near ${ spot.name }`;
+		// (Another world has no towns. The Earth's come a moment after they're first asked for.)
+		return shownWorld === EARTH ? titleOf( placeNear( area.lat, area.lon, named ) ) : formatLatLon( area.lat, area.lon );
 
 	}
 
