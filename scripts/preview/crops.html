@@ -1,0 +1,39 @@
+<!doctype html><meta charset="utf-8"><title>Fields of a crop, by themselves</title><style>body{margin:0}canvas{display:block}</style>
+<script type="module">
+// City Drive's crops (src/drive-app/city/farms.js) on a plain flat ground: node scripts/preview/crops.mjs <out folder>.
+import { AmbientLight, Color, DirectionalLight, Fog, HemisphereLight, Mesh, MeshLambertMaterial, PerspectiveCamera, PlaneGeometry, Scene, WebGLRenderer } from 'three';
+import { createFarms } from '/src/drive-app/city/farms.js';
+import { FARMS, farmId } from '/src/drive-app/city/farm-plan.js';
+import { cityTone } from '/src/drive-app/city/grade.js';
+import { updateWind } from '/src/drive-app/city/wind.js';
+const renderer = new WebGLRenderer( { antialias: true, preserveDrawingBuffer: true } );
+renderer.toneMapping = cityTone();
+renderer.setSize( innerWidth, innerHeight );
+document.body.append( renderer.domElement );
+let farms = null, scene = null;
+window.show = async ( { crop, at, look, drive = null, wind = 40, plain = false } ) => {
+
+	farms?.dispose();
+	scene = new Scene();
+	scene.background = new Color( 0x9fc4e8 ); scene.fog = new Fog( 0x9fc4e8, 200, 2500 );
+	const sun = new DirectionalLight( 0xfff0d8, 3.1 ); sun.position.set( 40, 60, - 50 );
+	scene.add( sun, new HemisphereLight( 0xcfe2ff, 0x8a7a5a, 1.25 ) );
+	const id = farmId( crop ), plane = new Mesh( new PlaneGeometry( 4000, 4000 ), new MeshLambertMaterial( { color: FARMS[ id ].ground } ) );
+	plane.rotation.x = - Math.PI / 2; scene.add( plane );
+	const side = 81, ground = { columns: side, rows: side, spacing: 10, west: - 400, north: 400, farm: new Uint8Array( side * side ).fill( id ), farmTurn: new Uint8Array( side * side ).fill( 0 ), heights: new Float32Array( side * side ) };
+	farms = createFarms( { scene, squares: () => [ { key: 'own', ground } ], heightIn: () => 0, clear: ( e, n ) => Math.abs( n ) > 5, ...plain && { crops: async () => null } } );
+	const camera = new PerspectiveCamera( 60, innerWidth / innerHeight, 0.1, 5000 );
+	camera.position.set( - at[ 0 ], at[ 2 ], at[ 1 ] ); camera.lookAt( - look[ 0 ], look[ 2 ], look[ 1 ] );
+	const way = [ at[ 0 ] - look[ 0 ], look[ 1 ] - at[ 1 ] ].map( ( x, _, l ) => x / Math.hypot( ...l ) );
+	const step = ride => farms.update( at[ 0 ], at[ 1 ], { high: at[ 2 ], way, ride } );
+	for ( let i = 0; i < 8; i ++ ) { step( null ); await new Promise( r => setTimeout( r, 150 ) ); }
+	for ( let i = 0; i < 60; i ++ ) step( null );
+	updateWind( wind, null );
+	for ( const [ east, north, heading ] of drive ?? [] ) step( { east, north, heading } );
+	renderer.info.reset();
+	renderer.render( scene, camera );
+	return { triangles: renderer.info.render.triangles, calls: renderer.info.render.calls, standing: farms.count };
+
+};
+window.ready = true;
+</script>
