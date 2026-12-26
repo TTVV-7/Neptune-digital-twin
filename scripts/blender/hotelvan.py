@@ -66,7 +66,7 @@ def build(name):
         for a, h in ((1.0, 0.9), (0.66, 1.7), (0.3, 2.4)):
             bar(trim, F, s - w * a / 2, s + w * a / 2, y - 0.4, y + h, d - 0.5, d + 0.25 - 0.06 * a)
         p = F(s, y + 0.75, d + 0.22)
-        k.ball(dark, 0.42, p, (1, 1.2, 1), 8, 6)
+        k.ball(horn, 0.42, p, (1, 1.2, 1), 8, 6)
 
     def beast(x, z, y, ax, az):
         """A stone creature crouching at a corner, looking out."""

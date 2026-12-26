@@ -232,7 +232,9 @@ export const ICON_PLACES = [
 	{ id: 'sun-tower', lat: 49.281, lon: - 123.108474, reach: 20, heading: 36.5, size: [ 37, 24 ], clear: [ [ - 17, - 11, 11, 11 ], [ 10, - 4, 15, 11 ] ] },
 	{ id: 'dominion-building', lat: 49.28298, lon: - 123.109698, reach: 20, heading: 15.4, size: [ 53, 27 ], clear: [ [ - 20, - 4, 3, 12 ], [ 13, - 2, 22, 9 ] ] },
 	{ id: 'hotel-vancouver', lat: 49.28389, lon: - 123.12095, reach: 45, heading: 44.8, size: [ 82, 80 ], clear: [ - 58, - 34, 22, 42 ] },
-	{ id: 'art-gallery', lat: 49.28295, lon: - 123.12047, reach: 45, heading: 44.8, size: [ 98, 64 ], clear: [ [ - 70, - 28, - 28, 0 ], [ - 30, - 28, 24, 37 ] ], yard: [ [ - 64, 0, - 8, 37 ], [ 16, - 28, 66, 40 ] ] },
+	{ id: 'cathedral-place', lat: 49.284153, lon: - 123.119966, reach: 45, heading: 44.8, size: [ 54, 34 ], clear: [ - 25, - 21, 31, 15 ] },
+	{ id: 'waterfront-station', lat: 49.285717, lon: - 123.111793, reach: 70, heading: 44.8, size: [ 46, 120 ], clear: [ [ - 20, - 62, 11, 60 ], [ 9, - 12, 28, 48 ] ], foot: [ - 23, 0 ] },
+	{ id: 'art-gallery', lat: 49.28295, lon: - 123.12047, reach: 45, heading: 44.8, size: [ 98, 64 ], clear: [ [ - 70, - 28, - 28, 0 ], [ - 30, - 28, 24, 37 ] ], yard: [ [ - 72, - 4, - 8, 42 ], [ 16, - 28, 66, 40 ] ] },
 	{ id: 'vancouver-city-hall', lat: 49.260888, lon: - 123.113957, reach: 38, heading: 91.3, size: [ 77, 38 ], clear: [ - 36, - 20, 36, 20 ] },
 	{ id: 'vancouver-house', lat: 49.274937, lon: - 123.131021, reach: 26, heading: 18.3, size: [ 134, 54 ], clear: [ - 14, - 8, 12, 14 ] },
 	{ id: 'planetarium', lat: 49.276256, lon: - 123.144447, reach: 62, heading: 90, size: [ 160, 160 ], clear: [ - 54, - 54, 54, 33 ], also: [ [ 58, 75, 72, 100 ] ], summit: 0.47, flat: [ - 57, - 57, 57, 36 ], evened: true, bare: [ - 57, - 57, 57, 36 ], stand: [ - 16, 52, 0, 0 ], open: 8 },
@@ -1741,7 +1743,7 @@ export function iconsIn( city ) {
 
 		const e = ( icon.lon - lon0 ) * Math.PI / 180 * 6371008.8 * cos, n = ( icon.lat - lat0 ) * Math.PI / 180 * 6371008.8;
 		if ( had.has( icon.id ) || icon.kit || icon.placed || ! upNow( icon ) || Math.abs( e ) > w / 2 - icon.reach || Math.abs( n ) > h / 2 - icon.reach ) continue;
-		landmarks.push( { id: icon.id, ...( icon.as ? { as: icon.as } : {} ), code: true, at: [ + e.toFixed( 1 ), + n.toFixed( 1 ) ], heading: icon.heading, size: icon.size ?? [ icon.reach * 2, icon.reach * 2 ], summit: icon.summit, ...( icon.afloat ? { afloat: true } : {} ), ...( icon.deck ? { deck: true } : {} ), ...( icon.yard ? { yard: icon.yard } : {} ), ...( icon.evened ? { evened: icon.flat } : {} ), ...( icon.bare ? { bare: icon.bare } : {} ), ...( icon.works ? { works: icon.works } : {} ), view: viewOf( icon, e, n ) ?? undefined } );
+		landmarks.push( { id: icon.id, ...( icon.as ? { as: icon.as } : {} ), code: true, at: [ + e.toFixed( 1 ), + n.toFixed( 1 ) ], heading: icon.heading, size: icon.size ?? [ icon.reach * 2, icon.reach * 2 ], summit: icon.summit, ...( icon.afloat ? { afloat: true } : {} ), ...( icon.deck ? { deck: true } : {} ), ...( icon.foot ? { foot: icon.foot } : {} ), ...( icon.yard ? { yard: icon.yard } : {} ), ...( icon.evened ? { evened: icon.flat } : {} ), ...( icon.bare ? { bare: icon.bare } : {} ), ...( icon.works ? { works: icon.works } : {} ), view: viewOf( icon, e, n ) ?? undefined } );
 		city.buildings.forEach( ( [ ring ], index ) => {
 
 			const far = Math.max( 400, icon.reach + 100 );

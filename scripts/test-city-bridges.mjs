@@ -10,7 +10,7 @@ import { buildBridges } from '../src/drive-app/city/bridges.js';
 import { roadGrid } from '../src/drive-app/city/build.js';
 import { CLEAR, deckHeights } from '../src/drive-app/city/decks.js';
 import { deckGates, gateLining, wallAround, wallOpenings } from '../src/drive-app/city/deck-gates.js';
-import { ICON_PLACES, iconsIn, partOf } from '../src/drive-app/city/icon-places.js';
+import { ICON_PLACES, iconsIn, partOf, paveYards } from '../src/drive-app/city/icon-places.js';
 import { fits, heightOf, leftOver, strays } from '../src/drive-app/city/place.js';
 
 const flat = { ground: () => 5 };
@@ -104,9 +104,10 @@ test( 'Vancouver\'s landmarks stand in the listed city, each with its model', ()
 	const root = new URL( '../', import.meta.url ), city = JSON.parse( readFileSync( new URL( 'drive/public/cities/vancouver.json', root ) ) );
 	const { landmarks, replaced } = iconsIn( city );
 	const ids = landmarks.map( l => l.id );
-	for ( const id of [ 'public-library', 'sun-tower', 'marine-building', 'rogers-arena', 'vancouver-house', 'burrard-bridge', 'neptune-berths', 'neptune-coal', 'neptune-potash', 'cement-silos' ] ) assert.ok( ids.includes( id ), id );
+	for ( const id of [ 'public-library', 'sun-tower', 'marine-building', 'rogers-arena', 'vancouver-house', 'burrard-bridge', 'hotel-vancouver', 'art-gallery', 'cathedral-place', 'waterfront-station', 'neptune-berths', 'neptune-coal', 'neptune-potash', 'cement-silos' ] ) assert.ok( ids.includes( id ), id );
 	assert.ok( ! ids.includes( 'bc-place' ), 'not twice' );
-	assert.ok( replaced.size > 5 && replaced.size < 100, `${ replaced.size } buildings` );
+	assert.deepEqual( landmarks.find( l => l.id === 'waterfront-station' ).foot, ICON_PLACES.find( i => i.id === 'waterfront-station' ).foot, 'on its street, not down by the tracks' );
+	assert.ok( replaced.size > 5 && replaced.size < 180, `${ replaced.size } buildings` );
 	const list = readFileSync( new URL( 'src/drive-app/city/landmarks.js', root ), 'utf8' );
 	for ( const icon of ICON_PLACES ) if ( Math.abs( icon.lat - 49.28 ) < 0.1 && ! icon.kit ) {
 
@@ -275,5 +276,17 @@ test( 'nothing that holds a road up stands in a street under it', () => {
 	} );
 	assert.ok( low > 200, `${ low } low corners` );
 	assert.deepEqual( [ ...inWay ], [] );
+
+} );
+
+test( 'a landmark\'s paved ground in a park is plain land, and the park round it keeps its lawn', () => {
+
+	const ground = { columns: 21, rows: 21, spacing: 10, west: - 100, north: 100, kinds: new Uint8Array( 441 ).fill( 2 ) };
+	ground.kinds[ 10 * 21 + 10 ] = 1;
+	paveYards( [ { yard: [ - 25, - 15, 25, 15 ], at: [ 0, 0 ], heading: 90 }, { at: [ 60, 60 ], heading: 0 } ], ground, 2 );
+	const land = [ ...ground.kinds ].flatMap( ( kind, i ) => kind ? [] : [ [ - 100 + i % 21 * 10, 100 - Math.floor( i / 21 ) * 10 ] ] );
+	assert.equal( land.length, 14, 'five by three, but for its pool' );
+	assert.ok( land.every( ( [ e, n ] ) => Math.abs( e ) < 25 && Math.abs( n ) < 15 ) );
+	assert.equal( ground.kinds[ 10 * 21 + 10 ], 1, 'water stays water' );
 
 } );
