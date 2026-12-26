@@ -28,26 +28,31 @@ const HIGH = 0.75, LOW = 0.68, EARLY = 1.5, FALLING = 15, FAST = 250, FAST_FROM 
 /**
  * Whether the ground's drawn simple just now: { high: the squares aren't drawn, asking: whether more are asked for }.
  */
+// (falling: out of the plane, on its way down: where it lands is asked for at once.)
 export function createSoaring() {
 
 	const state = { high: false, asking: true };
 	let was = null, sinking = 0, fast = false;
 	return {
 		state,
-		update( { flying, height = 0, speed = 0, range, dt } ) {
+		update( { flying, falling = false, height = 0, speed = 0, range, dt } ) {
 
 			if ( ! flying ) { was = null; sinking = 0; fast = false; return Object.assign( state, { high: false, asking: true } ); }
 			if ( was !== null && dt > 0 ) sinking += ( ( was - height ) / dt - sinking ) * Math.min( 1, dt * 3 );
 			was = height;
 			state.high = height > range * ( state.high ? LOW : HIGH );
 			fast = height > FAST_FROM && Math.abs( speed ) > ( fast ? SLOWER : FAST );
-			state.asking = ! fast && ( ! state.high || height < range * EARLY && sinking > FALLING );
+			state.asking = falling || ! fast && ( ! state.high || height < range * EARLY && sinking > FALLING );
 			return state;
 
 		},
 	};
 
 }
+
+// How fast (m/s) it may fall at a height (m) over ground that isn't built yet, to give that time to be: a drop's 700 m/s
+// would have it down in seconds.
+export const easedFall = height => height > 1500 ? Infinity : Math.max( 40, height * 0.45 );
 
 /**
  * The heights and cover of the piece ( i, j ) of the country, as buildFar takes them; null for open sea.

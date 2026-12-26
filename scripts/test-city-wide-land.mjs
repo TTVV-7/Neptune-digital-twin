@@ -4,7 +4,7 @@ import assert from 'node:assert/strict';
 import { test } from 'node:test';
 import { openSea } from '../src/drive-app/city/far.js';
 import { WET } from '../src/drive-app/city/land-cover.js';
-import { createSoaring, createWideLand, heightOn, PIECE, wideLand } from '../src/drive-app/city/wide-land.js';
+import { createSoaring, createWideLand, easedFall, heightOn, PIECE, wideLand } from '../src/drive-app/city/wide-land.js';
 
 const R = 6371008.8, RANGE = 2200;
 // A world whose real height is heightAt( lat, lon ), as Terrarium pictures (made once each).
@@ -164,5 +164,16 @@ test( 'pictures that fail are asked for again, but not at once', async t => {
 	broken = false; now += 30000;
 	await step( 80 );
 	assert.ok( shown.size > 5 );
+
+} );
+
+test( 'out of the plane, where it lands is asked for at once, and there\'s time for it to come', () => {
+
+	assert.deepEqual( fly( createSoaring(), 9000, { speed: 700, falling: true } ), { high: true, asking: true } );
+	assert.equal( easedFall( 9000 ), Infinity );
+	let height = 9000, vy = 0, took = 0;
+	for ( ; height > 0; took += 1 / 60 ) { vy = Math.min( vy + 100 / 60, 700, easedFall( height ) ); height -= vy / 60; }
+	assert.ok( took > 15 && took < 30, `${ took }` );
+	assert.ok( vy <= 40 );
 
 } );
