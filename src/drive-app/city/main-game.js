@@ -4,6 +4,7 @@ import { crowdSound } from '../crowd-sound.js';
 import { createEngineSound, engineSoundOn, engineVolume, setEngineSoundOn, setEngineVolume } from '../engine-sound.js';
 import { hornAudio, hornsOn, playHorn, setHornsOn } from '../horns.js';
 import { createMusic } from '../music.js';
+import { createSfx } from '../sfx.js';
 import { createOnFoot, dressOf, JET } from '../on-foot.js';
 import { createBoostPads } from '../pads.js';
 import { groundGlow, liftGlow } from '../underglow.js';
@@ -53,7 +54,7 @@ const keep = ( key, on ) => storage( () => localStorage.setItem( `world-drive.${
 // a street, not water; free(): nothing's open over the view; showMenu( paused ), hideMenu(),
 // closeMap(): true if it was open; chased(): the police are after you; walker: the Driver's stand-in walk controller, told where you
 // step out; solids: what's walked round (foot-solids.js); open, veils: on-foot.js's.
-export function createMainGame( { renderer, scene, camera, canvas, driver, hud, walker, ride, grounds, dry, free, chased, showMenu, hideMenu, closeMap, resumeDrive, onPad = () => {}, onHonk = () => {}, echo = () => 0, crowd = () => null, solids = null, open = null, veils = null } ) {
+export function createMainGame( { renderer, scene, camera, canvas, driver, hud, walker, ride, grounds, dry, free, chased, showMenu, hideMenu, closeMap, resumeDrive, onPad = () => {}, onHonk = () => {}, echo = () => 0, crowd = () => null, rain = () => 0, solids = null, open = null, veils = null } ) {
 
 	const root = document.getElementById( 'foot' );
 	const settings = document.getElementById( 'settings' );
@@ -220,6 +221,8 @@ export function createMainGame( { renderer, scene, camera, canvas, driver, hud, 
 
 	const music = createMusic( { enabled: SOUND } );
 	const engine = createEngineSound( { enabled: SOUND } );
+	// The recorded sounds (sfx.js): off with the ride's sounds, and while nothing's being driven or walked.
+	const sfx = createSfx( { heard: () => SOUND && engineSoundOn() && ( driver.active || !! onFoot?.active && ! walkPaused ) && ! document.hidden } );
 	const pads = createBoostPads( { scene, driver, ground: new Ground( grounds ), water: { clear: ( east, north ) => dry( east, north ) }, onPad } );
 	const lessMotion = window.matchMedia?.( '(prefers-reduced-motion: reduce)' );
 	// The rush at full boost, overdrive's flash, the buffet and fewer sparks on a phone (screen-fx.js),
@@ -310,6 +313,7 @@ export function createMainGame( { renderer, scene, camera, canvas, driver, hud, 
 		screenFx.update( dt, driver.active );
 		engine.update( dt, driver, { heard: driver.active, air: 1, echo: echo() } );
 		hearCrowd();
+		sfx.rain( rain() );
 		pads.update( dt );
 		if ( entry ) {
 
@@ -354,7 +358,7 @@ export function createMainGame( { renderer, scene, camera, canvas, driver, hud, 
 	}
 
 	const api = {
-		onFoot, pads, music, screenFx, honks: 0,
+		onFoot, pads, music, screenFx, sfx, honks: 0,
 		getOut, leaveFoot, resumeWalk, stopped, update, pause, honk, toast,
 		// A touch screen's tray and hints (touch-ui.js), once main.js has made them.
 		touchUi: null,

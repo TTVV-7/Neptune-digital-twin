@@ -319,10 +319,16 @@ export function createYou( { scene, camera, driver, hud, chase, game, ride, city
 		progress = createProgress( {
 			worker, visit: () => visit, player: () => board.player,
 			onChange: render,
-			onPop: ( { text } ) => say( text ),
+			onPop: ( { text, kind } ) => {
+
+				say( text );
+				if ( kind === 'bonus' ) game.sfx?.play( 'coin' );
+
+			},
 			onLevelUp: ( { level, rewards } ) => {
 
 				stats.add( 'level_up', 'all' );
+				game.sfx?.play( 'levelup' );
 				onWho();
 				say( `Level ${ level }!${ rewards.length ? ` Unlocked: ${ rewards.map( reward => reward.name ).join( ', ' ) }` : '' }`, 6000 );
 
@@ -470,6 +476,7 @@ export function createYou( { scene, camera, driver, hud, chase, game, ride, city
 		if ( result.missed ) return void hud.flash?.( 'Out of time' );
 		const { done } = result;
 		hud.flash?.( 'Goal done!' );
+		game.sfx?.play( 'goal' );
 		stats.add( 'city', 'goal' );
 		deeds.task();
 		storage( () => localStorage.setItem( GOALS_KEY, JSON.stringify( goals.save() ) ) );

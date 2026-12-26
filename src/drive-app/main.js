@@ -28,6 +28,7 @@ import { createAtmosphereSky } from './atmosphere-sky.js';
 import { createPlanes } from './planes.js';
 import { createShips } from './ships.js';
 import { createTraffic } from './traffic.js';
+import { createSkyPick } from './sky-pick.js';
 import { createEarthRoads } from './earth-roads.js';
 import { createSatellites } from './satellites.js';
 import { createSatelliteSwarm } from './satellite-swarm.js';
@@ -2451,6 +2452,11 @@ export async function start( { key, left = null, visit: token = null, earthVisit
 		scene, camera, renderer, driver, lights, base: lightBase, supporter,
 		challengeRunning: () => !! challenges?.run && [ 'countdown', 'racing' ].includes( challenges.run.phase ),
 		pause: $( 'pause' ), chip: $( 'drive-ui' ).querySelector( '.weather-chip' ), openPass,
+	} );
+	// The time of day and the weather picked in the pause menu, for supporters (sky-pick.js).
+	const skyPick = createSkyPick( {
+		before: $( 'pause' ).querySelector( '.settings' ), allowed: () => isPro() || weather.theirs, openPass: () => openPass( 'Pick the time of day and the weather anywhere on the real 3D Earth with the Supporter Pass.' ),
+		running: () => inRun(), stats,
 	} );
 	// Live planes on the Earth, for supporters (planes.js: the aircraft really flying near the car,
 	// their lights at night), and the open sea's live waves, for everyone (waves.js: the real sea's
@@ -5708,7 +5714,8 @@ export async function start( { key, left = null, visit: token = null, earthVisit
 			const space = MathUtils.smoothstep( altitude, ...SKY_BELOW );
 			const pivot = ( state.mode === 'driving' || state.mode === 'paused' ) && driver.active ? state.entry?.pivot : null;
 			const car = pivot ? { position: pivot.getWorldPosition( _carAt ), ahead: enuToLocal( Math.sin( driver.heading * MathUtils.DEG2RAD ), Math.cos( driver.heading * MathUtils.DEG2RAD ), 0, _carAhead ) } : null;
-			daySky = daylight.update( { camera, altitude, car } );
+			const picks = [ 'driving', 'paused', 'walking' ].includes( state.mode ) ? skyPick.time : null;
+			daySky = daylight.update( { camera, altitude, car, pick: picks && { id: picks, lat: carto.lat * MathUtils.RAD2DEG, lon: carto.lon * MathUtils.RAD2DEG } } );
 			// The real sky, near the ground with the day and night on; else (and till its tables are
 			// worked out) the time of day's flat colour.
 			const near = ( state.mode === 'driving' || state.mode === 'walking' || state.mode === 'paused' ) && daylight.on && space < 1;
@@ -5725,7 +5732,8 @@ export async function start( { key, left = null, visit: token = null, earthVisit
 		const onEarth = ( state.mode === 'driving' && driver.active || state.mode === 'paused' || state.mode === 'walking' ) && ! offEarth() ? { lat: carto.lat * MathUtils.RAD2DEG, lon: carto.lon * MathUtils.RAD2DEG } : null;
 		// (A real tropical storm round the car, events.js's, brings its own weather, sea and wind.)
 		const stormy = onEarth ? earthEvents.felt.storm : null;
-		weather.update( dt, { car: onEarth, altitude, storm: stormy } );
+		skyPick.update( !! onEarth );
+		weather.update( dt, { car: onEarth, altitude, storm: stormy, pick: skyPick.weather } );
 		// Live planes round the camera, and the open sea's waves round the vehicle (its place: the
 		// camera's lat and lon, its scene x and z).
 		livePlanes.update( dt, { car: onEarth } );
@@ -6051,7 +6059,7 @@ export async function start( { key, left = null, visit: token = null, earthVisit
 			return earthTour;
 
 		},
-		livePlanes, liveWaves, realShips, traffic, tides, seaIce,
+		skyPick, livePlanes, liveWaves, realShips, traffic, tides, seaIce,
 		// The live night sky (satellites.js, aurora.js).
 		satellites, satelliteSwarm, aurora, meteors,
 		// Earthquakes, storms, wildfires and rocket launches (events.js, fires.js, launches.js).

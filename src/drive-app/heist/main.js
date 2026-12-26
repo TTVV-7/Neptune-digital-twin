@@ -111,7 +111,7 @@ $( 'hour' ).addEventListener( 'click', () => setHour( HOURS[ ( HOURS.indexOf( ho
 const muteWords = () => { $( 'mute' ).textContent = sound.muted ? 'SOUND OFF' : 'SOUND ON'; };
 $( 'mute' ).addEventListener( 'click', () => { sound.mute( ! sound.muted ); muteWords(); } );
 muteWords();
-function pause() { if ( mode !== 'play' ) return; mode = 'paused'; $( 'title' ).hidden = false; $( 'hud' ).hidden = true; $( 'play' ).disabled = false; $( 'play' ).textContent = 'KEEP GOING'; drop(); }
+function pause() { if ( mode !== 'play' ) return; mode = 'paused'; $( 'title' ).hidden = false; $( 'hud' ).hidden = true; $( 'play' ).disabled = false; $( 'play' ).textContent = 'KEEP GOING'; drop(); sound.run( { speed: 0, gas: 0, slip: 0, chase: 0, time: clock, on: false } ); }
 $( 'pause' ).addEventListener( 'click', pause );
 document.addEventListener( 'visibilitychange', () => { if ( document.hidden ) pause(); } );
 $( 'share' ).addEventListener( 'click', async () => {

@@ -143,7 +143,7 @@ function build() {
 					<li class="weather">
 						<span class="new">New</span>
 						<b>Live weather on the real Earth</b>
-						<span>The weather where you're driving, now: its clouds, fog, rain, snow and storms, its sky and its light, and the wind pushing you in the air.</span>
+						<span>The weather where you're driving, now: its clouds, fog, rain, snow and storms, its sky and its light, and the wind pushing you in the air. Or pick it yourself, and the time of day: sunset, night, rain or snow anywhere.</span>
 						<p class="weather-chip"></p>
 						<div class="skies"></div>
 					</li>

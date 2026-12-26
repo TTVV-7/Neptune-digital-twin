@@ -684,6 +684,21 @@ taken down after a moment of silence, so nothing runs while it's quiet. **Engine
 pause menu (kept in this browser, on unless switched off) turns it all off. On the dev server it's
 off unless a test asks for it (`window.worldDriveMusicTest`, as the music).
 
+### Recorded sounds (City Drive and Hometown Heist)
+
+Besides what's made in code, a few recordings in `drive/public/sounds/` (src/drive-app/sfx.js). They were
+generated through Higgsfield on a paid plan: the effects with Mirelo SFX 2.0, the Heist's track with
+ElevenLabs Music v2.5. ElevenLabs' music terms allow a game like this as an "Indie Game" (under US$500,000
+from the game since its release and under US$1,000,000 from all games last financial year); past that,
+the track needs another plan or has to go within 60 days.
+
+- **Crashes:** a wall, a window, through a building with the ram, street things knocked over, wrecked.
+- **Rewards:** a coin for a bonus, a new sight or stunt spot, a stunt landed, a goal done, a level up.
+- **Water, air and sky:** the boat going in, a jump landing, rain and thunder.
+
+They go off with **Engine sounds** in the pause menu. Hometown Heist's music plays during a run and goes
+off with **SOUND OFF**. Tests: `npm run test:sfx`.
+
 ### The car's shadow and the feel of speed (since 2026-12-09)
 
 Google's tiles are drawn as photographed and nothing casts a shadow on them, so the car looked
@@ -3263,6 +3278,17 @@ Since Dec 2026 adsb.lol answers the Worker's plane lookups 429 (it throttles Clo
 
 - Planes (`madeUpPlanes`), for those live planes are for (the pass and the owner), whenever /api/planes has none to give; live ones are asked for again every 5 minutes and take over once they come. Each 1° square starts 0, 1 or 2 flights every ten minutes: airliners cruising at 30,000 to 41,000 ft, wide-bodies, regional planes at 9,000 to 22,000 ft and the odd light plane, each on a straight line through its square, under made-up call signs (WDA, ZQX...: no real airline's). About 6 within 90 km at a time.
 - Boats (`madeUpBoats`), for everyone, everywhere but the Baltic's Digitraffic box (and there too while it doesn't answer). A square of sea.js's map (1/24°) that's all sea has a boat one time in four: a sailing boat, a motor boat, a fishing boat, a ferry, a tug, a pilot boat, a fast craft, or (where the sea runs 8 km or more along its line) a cargo ship, a tanker or a passenger ship, going to and fro along a line the sea's squares hold, with a made-up name ("Silver Otter"). Never on a coast's square, so never on land; about 6 within 25 km off Vancouver, 12 off San Francisco.
+
+## Picking the time and the weather
+
+In the pause menu on the real 3D Earth, pass holders (and the owner, once `/api/weather` has answered them) pick a time of day (day, sunset, night, dawn) and a weather (clear, cloudy, rain, storm, snow, fog) over the real ones (src/drive-app/sky-pick.js, its rules in sky-pick-rules.js). Anyone else sees them with a ⭐, and a tap opens the pass's sheet.
+
+- A time is a real moment (`timeOf`): the nearest whose sun is at that height at that place, so it goes down where it really does there. Where today has none (near the poles), another season's. Only the sun moves: satellites, planes, tides and ships stay at the real time.
+- A weather stands in for the Worker's answer (`weather.update`'s `pick`), which isn't asked for meanwhile, and wins over a real storm's.
+- For this visit only. The real ones are drawn in a challenge's run and on the globe. A time picked comes with "Real time of day" off too.
+- Counted as the `earth` stats `pick_time` and `pick_weather`.
+
+`npm run test:sky-pick` (rules), `npm run test:sky-pick-ui` (in a browser).
 
 ## Made-up traffic
 
@@ -12053,6 +12079,10 @@ there are pages for the searches themselves, each with its own words and checked
   left to itself City Drive picks the nearest road, which on the Champs-Élysées is a side street.
 - **`drive/site/languages.js`**: the drive-anywhere page at `/es/`, `/de/`, `/fr/`, `/pt/`, `/it/` and
   `/pl/`, tied to the English one with `hreflang`. The game is in English, and each says so.
+
+A city's picture is taken with `scripts/shots-city-looks.mjs`
+(`RIDE=muscle-car VIEWS=chase HALF=700 QUERY='loan=0&at=<east>,<north>,<heading>'`, spot
+`name@lat:lon`), and `PROBE` can print `cityDrive.driver` for the page's `at` and `heading`.
 
 `build.js` makes them (`topicPage`, `cityPage`, `languagePage`). Their pictures are in
 `drive/public/site/` (1200 x 675 WebP, the game's own, never Google's tiles) and their cards are drawn by
