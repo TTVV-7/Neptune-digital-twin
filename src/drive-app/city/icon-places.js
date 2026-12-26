@@ -19,7 +19,7 @@ import { NORTHERN_PLACES } from './icon-places-north.js';
 // as: another's model, for one of several alike.
 // deck: [ how far either way from its middle (m) it carries the road, how high over the water, how far to either side is its own (12 m
 // if not said), how high at the end behind it and the end before it (as high as in the middle) ], for a bridge: the road there runs so,
-// and everything beside it is the model's (place.js's layAcross).
+// and everything beside it is the model's (place.js's layAcross). How high may be a list of [ m along, how high ] too, for one that isn't an even curve.
 // upper: [ from, to (m along), how high ], for one with a second road over the first: where that one runs, level (which is which is the map's own numbers).
 // lift: [ m along, m to the right, how far round it's whole, how far round it reaches, how high ], hills to put back where the height map has worn them down.
 // sink: the same, for ground to let down: a shore road under a cliff that the height map has smeared out over it.
@@ -235,7 +235,8 @@ export const ICON_PLACES = [
 	{ id: 'vancouver-house', lat: 49.274937, lon: - 123.131021, reach: 26, heading: 18.3, size: [ 52, 45 ], clear: [ - 12, - 6, 10, 4 ] },
 	{ id: 'planetarium', lat: 49.276256, lon: - 123.144447, reach: 62, heading: 90, size: [ 160, 160 ], clear: [ - 54, - 54, 54, 33 ], also: [ [ 58, 75, 72, 100 ] ], summit: 0.47, flat: [ - 57, - 57, 57, 36 ], evened: true, bare: [ - 57, - 57, 57, 36 ], stand: [ - 16, 52, 0, 0 ], open: 8 },
 	{ id: 'bloedel-conservatory', lat: 49.242065, lon: - 123.113768, reach: 23, heading: 0, size: [ 46, 46 ], clear: [ - 5, - 5, 5, 5 ] },
-	{ id: 'burrard-bridge', lat: 49.27552, lon: - 123.136816, reach: 0, heading: 63.7, size: [ 105, 40 ] },
+	// The Burrard Bridge, end to end (scripts/blender/burrard.py): its road as steep as the lidar has it, up to the middle of its arch.
+	{ id: 'burrard-bridge', lat: 49.274965, lon: - 123.138531, afloat: true, far: 1500, reach: 0, heading: 63.7, size: [ 864, 36 ], clear: [ 0, 0, 0, 0 ], deck: [ 434, [ [ - 434, 16 ], [ 79, 31.2 ], [ 99, 31.75 ], [ 139, 32.2 ], [ 179, 31.8 ], [ 199, 31.2 ], [ 434, 24.3 ] ], 15 ], lift: [ [ - 455, 0, 22, 62, 15.6 ] ], stand: [ 150, 330, 139, 0 ], open: 10 },
 	// The Capilano Suspension Bridge: the open map's footpath over the canyon, wide enough here to drive.
 	{ id: 'capilano-bridge', lat: 49.342901, lon: - 123.115105, far: 300, reach: 80, heading: 107.4, size: [ 156, 8 ], clear: [ - 76, - 5, 76, 5 ], deck: [ 72, 44.4, 3.2, 49.2, 47.6, 2 ], way: 3.2, boards: 190, below: [ 30, - 75, 128, 105, 5 ], cabins: true, bare: [ - 76, - 7, 76, 7 ], stand: [ 84, 0, 0, 0 ], open: 6 },
 	// The cement works on Granville Island, its six silos painted all round (patterns of our own; measured off lidar).
@@ -1500,6 +1501,7 @@ export const ICON_PLACES = [
 // (`bow`: 2 a smooth hump, nearer 1 two straight ramps, as the Rialto's).
 export function deckLevel( [ reach, high, , from = high, to = high, bow = 2 ] ) {
 
+	if ( Array.isArray( high ) ) return s => { const i = high.findIndex( ( [ at ] ) => at >= s ); if ( i < 1 ) return high.at( i ? - 1 : 0 )[ 1 ]; const [ a, b ] = high.slice( i - 1, i + 1 ); return a[ 1 ] + ( b[ 1 ] - a[ 1 ] ) * ( s - a[ 0 ] ) / ( b[ 0 ] - a[ 0 ] ); };
 	return s => { const t = Math.min( 1, Math.max( 0, ( s + reach ) / ( 2 * reach ) ) ); return from + ( to - from ) * t + ( high - ( from + to ) / 2 ) * ( 1 - Math.abs( 2 * t - 1 ) ** bow ); };
 
 }
