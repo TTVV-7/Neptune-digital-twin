@@ -1,5 +1,6 @@
 import { BufferAttribute, BufferGeometry, Mesh } from 'three';
 import { drivesOn } from './driving-side.js';
+import { FARMS } from './farm-plan.js';
 import { inYard, ownAxes } from './icon-places.js';
 import { Numbers, taken } from './lists.js';
 import { middleOf, sectionOf } from './street-section.js';
@@ -440,6 +441,9 @@ export function groundLook( ground, names, roads, built, gravel = false ) {
 		for ( let k = 0; k < 4; k ++ ) splat[ i * 4 + k ] = m[ k ] * open;
 		lay[ i * 3 ] = 1;
 		lay[ i * 3 + 2 ] = m[ 4 ];
+		// (Under a standing crop: over 1, and 2 for corn's deep rows. From further off than farms.js sets it out, it's the crop's colour.)
+		const crop = FARMS[ ground.farm?.[ i ] ?? 0 ]?.shape;
+		if ( crop === 'corn' || crop === 'crop' ) lay[ i * 3 + 2 ] = crop === 'corn' ? 2 : 1.5;
 
 	}
 

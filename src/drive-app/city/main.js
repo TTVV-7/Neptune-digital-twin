@@ -851,7 +851,7 @@ const farmSaid = new Map();
 {
 
 	const tests = new WeakMap(), inBuilding = of => tests.get( of ) ?? tests.set( of, buildingTest( of ) ).get( of );
-	farms = createFarms( { scene, small: touch, heightIn: farmHeight,
+	farms = createFarms( { scene, small: touch, heightIn: farmHeight, ready: mesh => arrivals.ready( mesh, breath ),
 		squares: () => city?.data?.ground?.farm || outskirts?.ready.some( tile => tile.ground?.farm ) ? [ { ground: city.data.ground, key: `own ${ city.data.origin }` }, ...( outskirts?.ready ?? [] ).filter( tile => tile.ground ).map( ( { ground, dx, dy } ) => ( { ground, dx, dy, key: `${ city.data.origin } ${ dx },${ dy }` } ) ) ] : [],
 		// (Nothing's sown on a street or through a house.)
 		clear( east, north, by ) {
@@ -867,12 +867,15 @@ const farmSaid = new Map();
 function farming( dt, here ) {
 
 	if ( ! city?.roadsNear ) return;
-	farms.update( - camera.position.x, camera.position.z );
+	const east = - camera.position.x, north = camera.position.z, floor = outskirts?.heightAt( east, north ) ?? city.heightAt( east, north );
+	// (The car, where it's down on the ground: the crop's laid down under it.)
+	const rolls = driver.active && ! float.on && Math.abs( driver.y - ( outskirts?.heightAt( driver.east, driver.north ) ?? city.heightAt( driver.east, driver.north ) ) ) < 1.5;
+	farms.update( east, north, { high: camera.position.y - floor, way: [ ahead.x, ahead.z ], ride: rolls ? { east: driver.east, north: driver.north, heading: driver.heading } : null } );
 	if ( ! here || ( farmLooked += dt ) < 0.5 ) return;
 	farmLooked = 0;
 	// (Beside the road as much as on it: a little to each side of the way ahead.)
-	const h = here.heading * Math.PI / 180, ahead = [ Math.sin( h ), Math.cos( h ) ];
-	const kind = [ [ 0, 0 ], [ 22, 18 ], [ - 22, 18 ] ].map( ( [ side, on ] ) => farms.at( here.east + ahead[ 0 ] * on + ahead[ 1 ] * side, here.north + ahead[ 1 ] * on - ahead[ 0 ] * side ) ).find( id => id > 1 );
+	const h = here.heading * Math.PI / 180, front = [ Math.sin( h ), Math.cos( h ) ];
+	const kind = [ [ 0, 0 ], [ 22, 18 ], [ - 22, 18 ] ].map( ( [ side, on ] ) => farms.at( here.east + front[ 0 ] * on + front[ 1 ] * side, here.north + front[ 1 ] * on - front[ 0 ] * side ) ).find( id => id > 1 );
 	const now = performance.now();
 	// (A plain field's no news; the rest once in a few minutes each, and not on each other's heels.)
 	if ( ! kind || now - ( farmSaid.get( kind ) ?? - Infinity ) < 240000 || now - Math.max( 0, ...farmSaid.values() ) < 12000 ) return;
