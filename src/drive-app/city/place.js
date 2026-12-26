@@ -716,6 +716,7 @@ export async function buildPlace( { lat, lon, half: asked, most = Infinity, name
 		// (And the roofs under a famous viewpoint stay under it.)
 		const under = ! part && landmarks.find( icon => { if ( ! icon.below ) return false; const [ x, z ] = ownAxes( icon, cx - icon.e, cy - icon.n ), [ x0, z0, x1, z1 ] = icon.below; return x > x0 && x < x1 && z > z0 && z < z1; } );
 		if ( under ) top = Math.min( top, floor + under.below[ 4 ] );
+		if ( under?.cabins ) kind = 'lodge';
 		if ( top <= 0 || top <= floor + 0.5 ) return;
 		top = Math.min( top, 830 );
 		const material = { brick: 'brick', glass: 'glass', stone: 'stone', metal: 'metal', wood: 'wood', concrete: '' }[ p.facade_material ] ?? '';
@@ -846,6 +847,8 @@ export async function buildPlace( { lat, lon, half: asked, most = Infinity, name
 			if ( recorded?.length && ! record && ! part && area < 60 && top < 6 && ! ( japanese( region ) && local?.homes === false ) ) made = 'shed';
 			const look = lookOf( region, { record, local, made, kind, subtype, material, top, area, h, row: found[ root( i ) ].h, colour: hex( p.facade_color ), seen: known?.colourOf( whose ) ?? null, joined: !! wall } );
 			if ( ! record && ! mine ) Object.assign( look, airside( ring, area, h ) );
+			// (A canyon park's shops and cafés: dark boards under a green roof.)
+			if ( kind === 'lodge' ) Object.assign( look, { style: 'house_siding', house: true, sheen: null, colour: [ '#6b4d35', '#77573c', '#5f4531' ][ h % 3 ], pitched: [ 'gabled', 0.5, '#46574a' ] } );
 			// (The parts of a palace there, its corner tower too, are all of one stone, and none a tower block.)
 			if ( region === 'paris' && part && top < 60 && /^(tower_white|slabs|concrete_office|haussmann|shuttered)$/.test( look.style ) ) { look.style = 'haussmann'; look.colour = hex( p.facade_color ) ?? [ '#e8dcc3', '#e3d5b9', '#e6dac6' ][ hash( String( p.building_id ?? '' ) ) % 3 ]; }
 			// (Tall, thin and on its own, in Paris: a monument's pillar, the Alexandre III bridge's, not a house one room wide.)
@@ -1516,7 +1519,8 @@ export async function buildPlace( { lat, lon, half: asked, most = Infinity, name
 		const tunnel = ( flags ? flags.tunnel : share( p.road_flags, 'is_tunnel' ) > 0.5 ) && ! ( path && icons.some( icon => throughArch( icon, line.map( q => [ q[ 0 ] - icon.e, q[ 1 ] - icon.n ] ) ) ) );
 		// A bridge (most of its length flagged so): on a deck at heights worked out once the ground's
 		// final, with points every 20 m so a long span can rise and fall.
-		const bridge = ! boards && ( flags ? flags.bridge && ! flags.tunnel : share( p.road_flags, 'is_bridge' ) > 0.3 );
+		const low = path && ! ( levelOf( p, flags?.mid ?? 0.5 ) > 0 ) && icons.some( icon => icon.boards && line.every( q => Math.hypot( q[ 0 ] - icon.e, q[ 1 ] - icon.n ) < icon.boards ) );
+		const bridge = ! boards && ! low && ( flags ? flags.bridge && ! flags.tunnel : share( p.road_flags, 'is_bridge' ) > 0.3 );
 		if ( plazas.length && ( kind === 'pedestrian' || path ) && onPlaza( line ) ) continue;
 		// (A footway up in a park of its own, or a stair to it: sky-parks.js has them.)
 		if ( path && parks.length && ( bridge || levelOf( p, flags?.mid ?? 0.5 ) > 0 || parks.some( park => park.entry.name.test( nameOf( p ) ?? '' ) ) ) && parks.some( park => onPark( park, line ) ) ) continue;
