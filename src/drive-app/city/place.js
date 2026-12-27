@@ -1410,7 +1410,7 @@ export async function buildPlace( { lat, lon, half: asked, most = Infinity, name
 	// (A railway on one of the bridges whose heights are known is on it wherever that's well over the ground, however the map flags it.)
 	const stays = STAYED.map( entry => laySpan( entry, project ) );
 	const knownRails = [ ...KNOWN_RAILS.map( entry => pinRails( entry, project ) ), ...stays.filter( b => b.rail ).map( pinSpan ) ];
-	const onKnown = ( line, p ) => knownRails.some( k => {
+	const onKnown = ( line, p, among = knownRails ) => among.some( k => {
 
 		if ( ! k.test.test( nameOf( p ) ?? '' ) ) return false;
 		const [ x, y ] = line.length > 2 ? line[ line.length >> 1 ] : [ ( line[ 0 ][ 0 ] + line[ 1 ][ 0 ] ) / 2, ( line[ 0 ][ 1 ] + line[ 1 ][ 1 ] ) / 2 ], h = k.pin( x, y );
@@ -1430,7 +1430,9 @@ export async function buildPlace( { lat, lon, half: asked, most = Infinity, name
 			const raised = pinned || ( flags ? flags.bridge && ! flags.tunnel : share( own, 'is_bridge' ) > 0.3 );
 			if ( ! raised ) endings.push( line[ 0 ], line[ line.length - 1 ] );
 			if ( ! pinned && ( flags ? flags.tunnel : share( own, 'is_tunnel' ) > 0.3 ) ) { tunnels.push( { line, kind: 'rail', level: - ( levelOf( p, flags?.mid ?? 0.5 ) ?? - 1 ), name: nameOf( p ), metro: kind === 'subway' || kind === 'light_rail' } ); continue; }
-			if ( raised ) { if ( kind === 'subway' || kind === 'light_rail' || ! steel && kind !== 'tram' && kind !== 'unknown' ) above.push( { line, level: levelOf( p, flags?.mid ?? 0.5 ) ?? 2, name: nameOf( p ) ?? '' } ); else if ( steel ) overs.push( { line, level: levelOf( p, flags?.mid ?? 0.5 ) ?? 1, name: nameOf( p ) ?? '', kind } ); continue; }
+			// (A railway's bridge that's a landmark carries it, not a guideway's piers.)
+			const landmark = pinned && onKnown( line, p, knownRails.filter( k => ! k.stayed ) );
+			if ( raised ) { if ( ! landmark && ( kind === 'subway' || kind === 'light_rail' || ! steel && kind !== 'tram' && kind !== 'unknown' ) ) above.push( { line, level: levelOf( p, flags?.mid ?? 0.5 ) ?? 2, name: nameOf( p ) ?? '' } ); else if ( steel || landmark ) overs.push( { line, level: levelOf( p, flags?.mid ?? 0.5 ) ?? 1, name: nameOf( p ) ?? '', kind } ); continue; }
 			net.push( { line, deck: false, level: 0, path: false, rail: true, tram: kind === 'tram', width: 3 } );
 			for ( const piece of clipLine( line, - half, - half, half, half ) ) if ( piece.length > 1 ) ( kind === 'tram' ? trams : rails ).push( dm( piece ) );
 			continue;
@@ -3045,6 +3047,8 @@ export async function buildPlace( { lat, lon, half: asked, most = Infinity, name
 		const mid = [ ( a[ 0 ] + b[ 0 ] ) / 2, ( a[ 1 ] + b[ 1 ] ) / 2 ];
 		// (Nor one that's held up another way.)
 		if ( mains.some( k => { const [ line ] = roads[ decked[ k ] ]; return stays.some( o => { const [ d, side ] = o.spot( line[ 0 ] / 10, line[ 1 ] / 10 ); return Math.abs( side ) < o.half + 5 && d > o.start && d < o.end; } ); } ) ) return;
+		// (Nor one with a model of its own: a landmark's.)
+		if ( spans.some( icon => { const [ x, z ] = ownAxes( icon, mid[ 0 ] - icon.e, mid[ 1 ] - icon.n ); return Math.abs( x ) < icon.deck[ 0 ] && Math.abs( z ) < ( icon.deck[ 2 ] ?? 12 ) + 5; } ) ) return;
 		if ( suspended.some( o => Math.hypot( ( o.line[ 0 ] + o.line[ 2 ] ) / 2 - mid[ 0 ], ( o.line[ 1 ] + o.line[ 3 ] ) / 2 - mid[ 1 ] ) < 150 ) ) return;
 		const dir = [ ( b[ 0 ] - a[ 0 ] ) / far, ( b[ 1 ] - a[ 1 ] ) / far ];
 		// The deck along it, every 10 m: the nearest main piece's height there; and how wide its
