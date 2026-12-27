@@ -1,4 +1,4 @@
-"""Roberts Bank's port for City Drive: Deltaport's container yard and gantry cranes, the coal terminal's piles, and the ships in.
+"""Roberts Bank's port for City Drive: the coal terminal's heaps, and its berth out in the sea (the container yard beside it is portstacks.py's).
   python deltaport.py OUT id...    ( one id a run; x east, z south of 49.0215, -123.1590; metres; icon-places.js with heading 90 )
 Shapes from the mapped quays, stacking areas and coal yards (OpenStreetMap); photos looked at only. No names or logos."""
 import math
@@ -28,9 +28,6 @@ def paints():
     }
 
 
-BOXES = ("c_red", "c_red", "c_blue", "c_blue", "c_green", "c_orange", "c_white", "c_grey", "c_navy", "c_rust")
-
-
 def slab(k, m, c, u, half_u, half_v, y0, y1, bottom=False):
     """A box centred on c, its sides along u and across it."""
     v = (-u[1], u[0])
@@ -45,115 +42,6 @@ def slab(k, m, c, u, half_u, half_v, y0, y1, bottom=False):
 
 def beam(k, m, a, b, r=0.6, sides=4):
     k.pipe(m, [a, b], r, sides)
-
-
-def pack(k, p, roll, c, u, long, wide, most=4, skip=0.1):
-    """A block of containers filling long x wide round c, its boxes' lengths along u."""
-    v = (-u[1], u[0])
-    nu, nv = max(1, int(long // 12.8)), max(1, int(wide // 5.6))
-    for i in range(nu):
-        a = -long / 2 + (i + 0.5) * long / nu
-        for j in range(nv):
-            if roll.random() < skip:
-                continue
-            b = -wide / 2 + (j + 0.5) * wide / nv
-            q = (c[0] + u[0] * a + v[0] * b, c[1] + u[1] * a + v[1] * b)
-            y = 0.0
-            for _ in range(roll.randint(1, most)):
-                slab(k, p[roll.choice(BOXES)], q, u, 6.05, 2.4, y, y + 2.55)
-                y += 2.6
-
-
-def gantry(k, p, c, u, span, high, m):
-    """A yard crane: two legs a side, a beam over the stacks, its cab under the beam. u is the way the beam runs."""
-    v = (-u[1], u[0])
-
-    def q(a, b, y):
-        return (c[0] + u[0] * a + v[0] * b, y, c[1] + u[1] * a + v[1] * b)
-    for a in (-span / 2, span / 2):
-        for b in (-6.0, 6.0):
-            beam(k, m, q(a, b, 0.6), q(a, b * 0.45, high), 0.55)
-            slab(k, p["black"], (q(a, b, 0)[0], q(a, b, 0)[2]), v, 1.4, 0.7, 0.0, 1.2)
-        beam(k, m, q(a, -6.0, 1.6), q(a, 6.0, 1.6), 0.45)
-    for b in (-2.0, 2.0):
-        beam(k, m, q(-span / 2 - 1, b, high), q(span / 2 + 1, b, high), 0.75)
-    x = span * 0.18
-    slab(k, p["white"], (q(x, 0, 0)[0], q(x, 0, 0)[2]), u, 2.4, 2.6, high - 3.6, high - 0.7, True)
-    slab(k, p["glass"], (q(x, 0, 0)[0], q(x, 0, 0)[2]), u, 2.45, 2.65, high - 3.0, high - 1.8)
-
-
-def stacks():
-    k, p, roll = Kit(), paints(), random.Random(5)
-    # the mapped stacking blocks west of the rail yard: (centre, along, long, wide)
-    blocks = [((-218, -124), (0.85, 0.53), 232, 55), ((-249, -68), (0.85, 0.53), 234, 16), ((-275, -30), (0.85, 0.53), 232, 38), ((-294, 10), (0.85, 0.53), 232, 17),
-              ((-390, 27), (0.87, 0.5), 366, 18), ((-410, 57), (0.87, 0.5), 366, 18), ((-385, 90), (0.87, 0.5), 300, 17), ((489, -238), (0.83, 0.56), 370, 17),
-              ((62, 372), (0.85, 0.53), 98, 36), ((165, 450), (0.85, 0.53), 150, 30), ((256, -26), (0.83, 0.55), 180, 16)]
-    for i, (c, u, long, wide) in enumerate(blocks):
-        pack(k, p, roll, c, u, long, wide, 4, 0.12)
-        if i in (0, 2, 4, 5, 8):
-            u_ = u
-            a = roll.uniform(-long * 0.3, long * 0.3)
-            gantry(k, p, (c[0] + u_[0] * a, c[1] + u_[1] * a), (-u_[1], u_[0]), wide + 8, 21.0, p["crane_red"])
-    # the grid between the rail yard and the berth: rows running out to the quay
-    for j, t in enumerate(range(-190, 640, 46)):
-        for n0, n1 in ((95, 265), (290, 455)):
-            if 20 < t < 150 and n0 > 200 or t > 520 and n0 > 200:
-                continue
-            c = at(t, (n0 + n1) / 2)
-            pack(k, p, roll, c, N, n1 - n0, 22, 3, 0.2)
-            if (j + (n0 > 200)) % 4 == 1:
-                gantry(k, p, at(t, n0 + 40 + (j * 37) % 90), T, 30, 22.0, p["crane_red"])
-    return k.node("deltaport-stacks", 4.0, ground=False)
-
-
-def sts(k, p, t, up):
-    """A ship-to-shore crane at t along the quay: legs on the pier's two rails, its boom out over the ship (or raised)."""
-    w, land, sea = 11.0, 538.0, 568.0
-
-    def q(a, n, y):
-        x, z = at(t + a, n)
-        return (x, y, z)
-    for a in (-w, w):
-        for n in (land, sea):
-            beam(k, p["crane"], q(a, n, 0.8), q(a, n, 46.0), 1.15)
-            slab(k, p["black"], at(t + a, n), N, 2.6, 1.0, 0.0, 1.6)
-        beam(k, p["crane"], q(a, land, 18.0), q(a, sea, 18.0), 0.8)
-        beam(k, p["crane"], q(a, land, 2.0), q(a, sea, 18.0), 0.55)
-    for n in (land, sea):
-        beam(k, p["crane"], q(-w, n, 18.0), q(w, n, 18.0), 0.8)
-        beam(k, p["crane"], q(-w, n, 46.0), q(w, n, 46.0), 1.0)
-    for a in (-3.5, 3.5):                                                                    # the girder over it all, from the back reach to the hinge
-        beam(k, p["crane"], q(a, land - 24, 47.5), q(a, sea + 3, 47.5), 1.0)
-        tip = q(a, sea + 24, 108.0) if up else q(a, sea + 66, 48.0)
-        beam(k, p["crane_red"], q(a, sea + 3, 47.5), tip, 0.95)
-        beam(k, p["crane"], q(a, sea - 2, 47.5), q(a * 0.4, sea - 8, 76.0), 0.75)             # the A-frame
-        beam(k, p["crane"], q(a, land + 4, 47.5), q(a * 0.4, sea - 8, 76.0), 0.6)
-        beam(k, p["steel"], q(a * 0.4, sea - 8, 76.0), q(a, land - 22, 48.5), 0.22)
-        if not up:
-            for reach in (30, 62):
-                beam(k, p["steel"], q(a * 0.4, sea - 8, 76.0), q(a, sea + reach, 48.5), 0.22)
-    beam(k, p["crane"], q(-1.6, sea - 8, 76.0), q(1.6, sea - 8, 76.0), 0.8)
-    slab(k, p["white"], at(t, land - 14), N, 8.0, 5.5, 48.2, 54.5, True)                      # the machinery house
-    if not up:
-        n = sea + 20 + (t * 7) % 30
-        slab(k, p["white"], at(t + 3, n), N, 2.0, 1.8, 43.0, 46.0, True)
-        slab(k, p["glass"], at(t + 3, n), N, 2.05, 1.85, 43.7, 45.0)
-        for a in (-2.0, 2.0):
-            beam(k, p["steel"], q(a, n + 5, 47.0), q(a, n + 5, 26.0), 0.12)
-        slab(k, p["c_blue"], at(t, n + 5), T, 6.1, 1.3, 23.4, 26.0, True)
-
-
-def cranes():
-    k, p = Kit(), paints()
-    for i, t in enumerate((-300, -215, -135, -45, 40, 135, 215, 300, 420, 495)):
-        sts(k, p, float(t), i in (3, 8, 9))
-    a, b = (-190.0, 172.0), (431.0, -834.0)                                                    # the rail yard's cranes, over its tracks
-    u = (b[0] - a[0], b[1] - a[1])
-    long = math.hypot(*u)
-    u = (u[0] / long, u[1] / long)
-    for s in (0.12, 0.3, 0.52, 0.66, 0.86):
-        gantry(k, p, (a[0] + u[0] * long * s, a[1] + u[1] * long * s), (-u[1], u[0]), 56.0, 19.0, p["crane"])
-    return k.node("deltaport-cranes", 4.0, ground=False)
 
 
 PILES = [[(-771, 299), (-702, 189), (-689, 174), (106, 668), (66, 709), (25, 774), (-12, 762)],
@@ -232,23 +120,8 @@ def house(k, p, c, u, beamw, deck, high):
     slab(k, p["hull"], f, u, 3.5, 3.0, deck, deck + high + 5.0)
 
 
-def ships():
-    k, p, roll = Kit(), paints(), random.Random(12)
-    for t, long in ((230.0, 330.0), (-190.0, 290.0)):
-        c = at(t, 603.0)
-        hull(k, p, c, T, long, 46.0, 13.0, p["hull"])
-        aft = -long * 0.3
-        house(k, p, (c[0] + T[0] * aft, c[1] + T[1] * aft), T, 46.0, 13.0, 26.0)
-        for a0, a1 in ((-long * 0.47, aft - 18), (aft + 12, long * 0.36)):
-            x = a0
-            while x + 14 <= a1:
-                for j in range(8):
-                    q = (c[0] + T[0] * (x + 7) + N[0] * (-19.25 + j * 5.5), c[1] + T[1] * (x + 7) + N[1] * (-19.25 + j * 5.5))
-                    y = 13.0
-                    for _ in range(roll.randint(2, 5)):
-                        slab(k, p[roll.choice(BOXES)], q, T, 6.1, 2.6, y, y + 2.6)
-                        y += 2.65
-                x += 14.2
+def bulk():
+    k, p = Kit(), paints()
     # the coal berth: the pier out from the yard, its loader, and a bulk carrier alongside
     u = (0.95, 0.313)
     v = (-u[1], u[0])
@@ -277,10 +150,10 @@ def ships():
     beam(k, p["stacker"], (base[0], 28.0, base[1]), (base[0], 46.0, base[1]), 0.8)
     beam(k, p["steel"], (base[0], 46.0, base[1]), tip, 0.3)
     beam(k, p["stacker"], tip, (tip[0], 16.0, tip[2]), 0.9)
-    return k.node("deltaport-ships", 4.0, ground=False)
+    return k.node("deltaport-bulk", 4.0, ground=False)
 
 
-BUILD = {"deltaport-stacks": stacks, "deltaport-cranes": cranes, "deltaport-coal": coal, "deltaport-ships": ships}
+BUILD = {"deltaport-coal": coal, "deltaport-bulk": bulk}
 
 
 if __name__ == "__main__":

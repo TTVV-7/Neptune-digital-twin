@@ -45,7 +45,7 @@ import { parkWorks } from './park-bridges.js';
 // (scripts/blender/icons.py), fetched only where they stand.
 const URLS = [ '/cities/kit/landmarks.glb', '/cities/kit/steam-clock.glb' ];
 export const ICONS = [
-	'arc-de-triomphe', 'christ-the-redeemer', 'cn-tower', 'colosseum', 'leaning-tower', 'newwest-samson', 'newwest-soldier', 'sfu-quadrangle', 'surrey-hall', 'surrey-library', 'surrey-tower', 'deltaport-cranes', 'deltaport-stacks', 'deltaport-coal', 'deltaport-ships', 'ferry-spirit', 'ferry-coastal', 'ferry-cowichan', 'ferry-salish', 'ferry-queen', 'tsawwassen-berths', 'tsawwassen-queue', 'point-atkinson', 'horseshoe-berths', 'vancouver-sulphur', 'vancouver-shipyard', 'vancouver-sulphur-ship', 'brockton-lighthouse', 'prospect-lighthouse', 'siwash-rock', 'moody-pier', 'moody-sulphur', 'moody-tanker', 'westridge-tankers', 'maritime-museum', 'fraser-stacks', 'fraser-cranes', 'fraser-ship', 'chinatown-gate', 'shwedagon', 'tigers-nest', 'ogopogo', 'kelowna-sails', 'houston-fly-rod', 'petra-treasury', 'mount-rushmore', 'atomium', 'angel-of-the-north', 'totem-poles', 'totem-poles-north', 'yelton-pole', 'girl-in-a-wetsuit', 'nine-oclock-gun', 'bird-him', 'bird-her', 'digital-orca', 'olympic-cauldron', 'english-bay-inukshuk', 'laughing-men', 'peace-arch', 'hatley-castle', 'abu-simbel', 'teo-sun', 'teo-moon', 'teo-platform', 'tikal-temples', 'golden-temple', 'ahu-tongariki', 'potala-palace', 'borobudur', 'himeji-castle', 'nanaimo-bastion', 'fisgard-light', 'craigdarroch-castle', 'britannia-mill', 'kinsol-trestle', 'angkor-wat', 'chichen-itza', 'canada-place-ship', 'coal-floatplanes', 'coal-fuel', 'eye-of-the-wind', 'banff-springs', 'quebec-chateau', 'langley-fort', 'ubc-museum', 'victoria-empress', 'lingyen-temple', 'thrangu-monastery', 'saint-joseph-havre', 'hohenzollern-castle', 'eltz-castle', 'richmond-oval', 'centerm-yard', 'centerm-quay', 'vanterm-yard', 'vanterm-quay', 'steveston-cannery', 'whiterock-pier', 'whiterock-sign', 'whiterock-rock', 'whiterock-station', 'kingman-powerhouse', 'kingman-shield', 'kingman-steam', 'space-needle', 'statue-of-liberty',
+	'arc-de-triomphe', 'christ-the-redeemer', 'cn-tower', 'colosseum', 'leaning-tower', 'newwest-samson', 'newwest-soldier', 'sfu-quadrangle', 'surrey-hall', 'surrey-library', 'surrey-tower', 'deltaport-coal', 'deltaport', 'deltaport-east', 'deltaport-bulk', 'centerm', 'vanterm', 'fraser', 'port-bulker', 'port-crane', 'port-crane-up', 'port-yard-crane', 'port-ship-pale', 'port-ship-black', 'ferry-spirit', 'ferry-coastal', 'ferry-cowichan', 'ferry-salish', 'ferry-queen', 'tsawwassen-berths', 'tsawwassen-queue', 'point-atkinson', 'horseshoe-berths', 'vancouver-sulphur', 'vancouver-shipyard', 'brockton-lighthouse', 'prospect-lighthouse', 'siwash-rock', 'moody-pier', 'moody-sulphur', 'moody-tanker', 'westridge-tankers', 'maritime-museum', 'chinatown-gate', 'shwedagon', 'tigers-nest', 'ogopogo', 'kelowna-sails', 'houston-fly-rod', 'petra-treasury', 'mount-rushmore', 'atomium', 'angel-of-the-north', 'totem-poles', 'totem-poles-north', 'yelton-pole', 'girl-in-a-wetsuit', 'nine-oclock-gun', 'bird-him', 'bird-her', 'digital-orca', 'olympic-cauldron', 'english-bay-inukshuk', 'laughing-men', 'peace-arch', 'hatley-castle', 'abu-simbel', 'teo-sun', 'teo-moon', 'teo-platform', 'tikal-temples', 'golden-temple', 'ahu-tongariki', 'potala-palace', 'borobudur', 'himeji-castle', 'nanaimo-bastion', 'fisgard-light', 'craigdarroch-castle', 'britannia-mill', 'kinsol-trestle', 'angkor-wat', 'chichen-itza', 'canada-place-ship', 'coal-floatplanes', 'coal-fuel', 'eye-of-the-wind', 'banff-springs', 'quebec-chateau', 'langley-fort', 'ubc-museum', 'victoria-empress', 'lingyen-temple', 'thrangu-monastery', 'saint-joseph-havre', 'hohenzollern-castle', 'eltz-castle', 'richmond-oval', 'steveston-cannery', 'whiterock-pier', 'whiterock-sign', 'whiterock-rock', 'whiterock-station', 'kingman-powerhouse', 'kingman-shield', 'kingman-steam', 'space-needle', 'statue-of-liberty',
 	// Vancouver's (scripts/blender/vancouver.py; five more are in landmarks.glb).
 	'art-gallery', 'bloedel-conservatory', 'burrard-bridge', 'cathedral-place', 'convention-centre', 'dominion-building', 'electra', 'harbour-centre', 'hotel-georgia', 'vancouver-christ-church', 'vancouver-block', 'holy-rosary', 'hotel-vancouver', 'law-courts', 'lonsdale-quay-market', 'marine-building', 'paradox', 'parq', 'the-butterfly', 'first-baptist', 'st-andrews-wesley', 'woodwards-w43', 'shangri-la', 'macmillan-bloedel', 'park-place', 'td-tower', 'mnp-tower', 'shaw-tower', 'guinness-tower', 'hastings-1177', 'canaccord-place', 'fortisbc-centre', 'scotia-tower', 'oceanic-plaza', 'georgia-885', 'pacific-rim', 'vancouver-club', 'bentall-one', 'auberge-vancouver', 'planetarium', 'polygon-gallery', 'public-library', 'robson-square', 'rogers-arena', 'sun-tower', 'telus-garden', 'vancouver-city-hall', 'vancouver-house', 'wall-centre', 'waterfront-station',
 	// Neptune Terminals (scripts/blender/neptune.py).
@@ -131,7 +131,7 @@ export async function loadLandmarks( city ) {
 	// (No city yet: Vancouver's own, asked for while its map is still on the way.)
 	const landmarks = city?.landmarks ?? [];
 	const urls = ! city || landmarks.some( l => ! l.code ) || city.bridges?.some( b => ! b.code ) ? [ ...URLS ] : [];
-	for ( const id of new Set( landmarks.filter( l => l.code && ! l.off ).map( l => l.as ?? l.id ) ) ) if ( ICONS.includes( id ) ) urls.push( `/cities/kit/icons/${ id }.glb` );
+	for ( const id of new Set( landmarks.filter( l => l.code && ! l.off ).flatMap( l => [ l.as ?? l.id, ...( l.parts ?? [] ).map( part => part[ 0 ] ) ] ) ) ) if ( ICONS.includes( id ) ) urls.push( `/cities/kit/icons/${ id }.glb` );
 	if ( city?.bridges?.some( b => b.own === 'brooklyn' && b.towers.some( t => t >= b.part[ 0 ] && t < b.part[ 1 ] ) ) ) urls.push( '/cities/kit/icons/brooklyn-tower.glb' );
 	if ( city?.bridges?.some( b => b.own === 'lions-gate' && b.part[ 0 ] < 1 ) ) urls.push( '/cities/kit/icons/lions-gate-lion.glb' );
 	const lists = await Promise.all( urls.map( url => loading[ url ] ??= new GLTFLoader().setMeshoptDecoder( MeshoptDecoder ).loadAsync( url ).then( gltf => gltf.scene.children.map( dress ), err => {
@@ -170,6 +170,18 @@ export function buildLandmarks( city, models, { at } ) {
 		copy.rotation.y = turnToward( Math.sin( heading ), Math.cos( heading ) );
 		copy.name = landmark.id;
 		group.add( copy );
+		// (Others' models set down round it: a dock's cranes and ships.)
+		for ( const [ id, x, z, turn, water ] of landmark.parts ?? [] ) {
+
+			const part = models[ id ]?.clone(), way = heading + turn * Math.PI / 180;
+			if ( ! part ) continue;
+			part.position.set( - ( east + x * Math.sin( heading ) + z * Math.cos( heading ) ), water ?? Math.max( 0, own( x, z ) ), north + x * Math.cos( heading ) - z * Math.sin( heading ) );
+			part.rotation.y = turnToward( Math.sin( way ), Math.cos( way ) );
+			part.name = id;
+			group.add( part );
+
+		}
+
 		// (A hall to drive through, and the people in it.)
 		if ( isHall( landmark.id ) ) {
 
