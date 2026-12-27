@@ -7838,22 +7838,31 @@ cars, taking damage, then back to upgrade the car, and "put it on the main page"
 `/heist/highway/` (`drive/heist/highway/index.html`), next to Hometown Heist (`/heist/`), and shares its
 drawing (`heist/render.js`, `sprites.js`), sounds and car knocks (`bodies.js`). All its art is drawn in code.
 
-- `src/drive-app/heist/highway/jobs.js`: the nine getaways, five cars, six upgrades, the crew and the gadgets, prices, and the save
+- `src/drive-app/heist/highway/jobs.js`: the forty getaways, five cars, six upgrades, the crew and the gadgets, prices, and the save
   (`localStorage`). Plain numbers: this is the file for making it easier or harder.
+- **The jobs** (Tom, 2026-12-27: too easy, "add a lot more levels", "something you can kind of come back
+  to a lot"): `PLACES` is one line a job, and `jobFrom( place, n )` works out how hard it is from where it is in
+  the list (traffic, police, what a knock costs, hijackers, spikes from the helicopter after the 18th). After the fortieth
+  they never end: `jobAt( n )` makes up `w1`, `w2` and on, each a bit worse. A job is open once
+  you've got as far as the one before it (`reached`), so putting one in the middle of the list takes nothing from an old save.
+- **To come back for**: three medals a job (got there, tidy, quick: inside `par`), the last two paid once; and
+  today's job (`todaysJob`), the same road for a whole day, for double and more for each day in a row.
+  What medals and the day's extra pay isn't on the leaderboard (`take.run`).
+- **Hijackers** (`hijack` in `run.js`, purple with a green stripe) sit wide of the car and shoot at it.
 - `road.js` makes a highway from a job (made up, in the spirit of the real one, and much shorter);
   `run.js` is one run: traffic, police, roadblocks, spikes, roadworks, ramps, oil, cash; `main.js` the page.
 - Every upgrade shows on the car, level by level: `dressed()` in `art.js` draws it (one place on the
   sheet, drawn again by `view.redraw` when something's bought). A new upgrade wants its bit there.
 - The crew (Tom: "characters ... shoot out the sides as you got further up"): Dot on the left and Mack on
-  the right. Level 1 only helps (cash from further off, patching the car); from level 2 they shoot at the
-  police on their own side (`GUNS`). The police send more, sooner, after a car with guns in it.
+  the right. They shoot from the day they're hired (`GUNS`), at the
+  police and hijackers on their own side, and at what's straight behind. (At first they only did from level 2, and Tom saw nobody shooting.) The police send more, sooner, after a car with guns in it.
 - The gadgets: springs (jump: X, J, a pad's B) and the shockwave (shove: C, K, a pad's X), each with a wait.
-  Tom likes that it's hard, so they're dear, and the last job is made for them: even with everything the
-  robot should lose it now and then (`test-highway.mjs` checks).
+  Tom likes that it's hard, so they're dear, and the last jobs are made for them: even with everything a
+  sharp robot should lose them about half the time (`test-highway.mjs` checks).
 - Got there: the haul, the cash grabbed and a tidy-car bonus. Wrecked or busted: half the cash grabbed.
 - `node scripts/highway-robot.mjs careers` plays whole careers with no picture, and
   `node scripts/highway-robot.mjs vegas ordinary 20` one job over and over: run them after a change of
-  numbers. The first job should mostly be made in the first car, and a career take about fifteen runs.
+  numbers. The first job should mostly be made in the first car, and forty-five runs get a robot to somewhere round the twenty-fifth job.
 - `npm run test:heist` tests both heists' rules. `scripts/shots-highway.mjs` takes pictures,
   `scripts/art-heist.mjs` the covers and link cards.
 

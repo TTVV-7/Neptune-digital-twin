@@ -1,24 +1,94 @@
+import { hash } from './chance.js';
+
 // Highway Heist's jobs, cars and upgrades (heist/highway/): plain data and the sums on it, no drawing.
 // The highways are made up in the spirit of the real ones between those places, and much shorter.
 
-// lanes: your side's; oncoming: the other side's, with a barrier between when `split`, a painted line when
-// not; left: they drive on the left there; bends: how far the road swings (m); traffic: cars a lane every
-// 100 m; trucks: how many of them are big; heat: how hard the police try (1 to 5); wet: rain, less grip;
-// things: how many of each there are on the way (roadblocks, spikes, roadworks, ramps, oil); long: metres;
-// pay: what the haul's worth.
-export const JOBS = [
-	{ id: 'vegas', from: 'Los Angeles', to: 'Las Vegas', road: 'I-15', haul: 'Casino chips', land: 'desert', hour: 'day', lanes: 3, oncoming: 3, split: true, bends: 16, traffic: 1.15, trucks: 0.2, heat: 1, long: 3000, pay: 2500, things: { block: 1, spikes: 1, works: 3, ramp: 2, oil: 1 } },
-	{ id: 'keywest', from: 'Miami', to: 'Key West', road: 'US-1', haul: 'A yacht\'s silver', land: 'sea', hour: 'day', lanes: 2, oncoming: 2, bends: 18, traffic: 0.85, trucks: 0.15, heat: 2, long: 3400, pay: 4000, things: { block: 1, spikes: 1, works: 2, ramp: 2, oil: 2 } },
-	{ id: 'whistler', from: 'Vancouver', to: 'Whistler', road: 'Highway 99', haul: 'Gallery paintings', land: 'forest', hour: 'day', lanes: 2, oncoming: 1, bends: 40, traffic: 0.9, trucks: 0.28, heat: 2, wet: true, long: 3600, pay: 6500, things: { block: 2, spikes: 1, works: 2, ramp: 2, oil: 2 } },
-	{ id: 'nice', from: 'Paris', to: 'Nice', road: 'A6', haul: 'A jeweller\'s window', land: 'farm', hour: 'dusk', lanes: 3, oncoming: 3, split: true, bends: 26, traffic: 1.15, trucks: 0.25, heat: 3, long: 4000, pay: 9500, things: { block: 2, spikes: 2, works: 4, ramp: 3, oil: 2 } },
-	{ id: 'osaka', from: 'Tokyo', to: 'Osaka', road: 'E1', haul: 'Prototype chips', land: 'city', hour: 'night', lanes: 3, oncoming: 3, split: true, left: true, bends: 26, traffic: 1.35, trucks: 0.22, heat: 3, long: 4200, pay: 14000, things: { block: 2, spikes: 2, works: 4, ramp: 3, oil: 3 } },
-	{ id: 'innsbruck', from: 'Munich', to: 'Innsbruck', road: 'A8', haul: 'Bearer bonds', land: 'snow', hour: 'day', lanes: 2, oncoming: 2, bends: 38, traffic: 1.05, trucks: 0.3, heat: 4, wet: true, long: 4500, pay: 21000, things: { block: 3, spikes: 3, works: 3, ramp: 3, oil: 3 } },
-	{ id: 'boston', from: 'New York', to: 'Boston', road: 'I-95', haul: 'The federal reserve van', land: 'city', hour: 'dusk', lanes: 3, oncoming: 3, split: true, bends: 30, traffic: 1.5, trucks: 0.3, heat: 4, long: 4800, pay: 32000, things: { block: 3, spikes: 3, works: 5, ramp: 4, oil: 3 } },
-	{ id: 'abudhabi', from: 'Dubai', to: 'Abu Dhabi', road: 'E11', haul: 'Forty gold bars', land: 'desert', hour: 'night', lanes: 4, oncoming: 0, split: true, bends: 26, traffic: 1.5, trucks: 0.22, heat: 5, long: 5400, pay: 50000, things: { block: 4, spikes: 4, works: 5, ramp: 4, oil: 4 } },
-	// (Made for a car with a crew and something bolted under it.)
-	{ id: 'detroit', from: 'Chicago', to: 'Detroit', road: 'I-94', haul: 'The whole vault', land: 'city', hour: 'night', lanes: 3, oncoming: 3, split: true, bends: 34, traffic: 1.6, trucks: 0.34, heat: 5, wet: true, long: 6400, pay: 75000, things: { block: 8, spikes: 6, works: 5, ramp: 3, oil: 4 } },
-];
-export const jobOf = id => JOBS.find( job => job.id === id ) ?? JOBS[ 0 ];
+// Every job by where it is and what it's like; how hard it is comes from its place in the list (jobFrom), so
+// one can go in anywhere. After the last there's no end of them (jobAt), each a little worse.
+// id, from, to, road, haul, land, hour, lanes your way, lanes the other, then: s a barrier between (a painted
+// line without), l they drive on the left there, w rain (less grip), f fog (less to see).
+const PLACES = `
+vegas|Los Angeles|Las Vegas|I-15|Casino chips|desert|day|3|3|s
+tahoe|San Francisco|Lake Tahoe|I-80|A ski lodge's safe|forest|day|3|2|s
+keywest|Miami|Key West|US-1|A yacht's silver|sea|day|2|2|
+brighton|London|Brighton|M23|The pier's takings|farm|day|3|3|sl
+whistler|Vancouver|Whistler|Highway 99|Gallery paintings|forest|day|2|1|w
+naples|Rome|Naples|A1|A marble bust|farm|day|3|3|s
+goldcoast|Brisbane|Gold Coast|M1|A surf king's trophies|sea|dusk|3|3|sl
+nice|Paris|Nice|A6|A jeweller's window|farm|dusk|3|3|s
+nashville|Memphis|Nashville|I-40|Forty gold records|farm|night|2|2|
+banff|Calgary|Banff|Highway 1|Dinosaur bones|snow|day|2|2|s
+osaka|Tokyo|Osaka|E1|Prototype chips|city|night|3|3|sl
+marrakesh|Casablanca|Marrakesh|A7|A crate of saffron|desert|dusk|2|2|
+porto|Lisbon|Porto|A1|A very old port|sea|dusk|3|3|sf
+innsbruck|Munich|Innsbruck|A8|Bearer bonds|snow|day|2|2|w
+rio|São Paulo|Rio|BR-116|The carnival crown|city|night|3|3|s
+edinburgh|Glasgow|Edinburgh|M8|Whisky, sixty years old|farm|day|2|2|slf
+phoenix|Tucson|Phoenix|I-10|A bag of turquoise|desert|night|3|3|s
+boston|New York|Boston|I-95|The federal reserve van|city|dusk|3|3|s
+bergen|Oslo|Bergen|E16|A Viking hoard|snow|night|2|1|
+busan|Seoul|Busan|Route 1|A pallet of new phones|city|dusk|4|3|s
+goa|Mumbai|Goa|NH 66|A film star's rubies|sea|day|2|2|lw
+zurich|Milan|Zurich|A2|A banker's briefcase|forest|dusk|2|2|f
+abudhabi|Dubai|Abu Dhabi|E11|Forty gold bars|desert|night|4|0|s
+capetown|George|Cape Town|N2|Uncut diamonds|farm|dusk|2|2|l
+orlando|Miami|Orlando|The Turnpike|A theme park's Saturday|sea|night|3|3|sw
+berlin|Hamburg|Berlin|A24|A stolen masterpiece|forest|night|3|3|s
+singapore|Kuala Lumpur|Singapore|E2|A tower's worth of cash|city|dusk|3|3|slw
+detroit|Chicago|Detroit|I-94|The whole vault|city|night|3|3|sw
+alice|Darwin|Alice Springs|Stuart Highway|A tonne of opal|desert|dusk|2|1|l
+geneva|Lyon|Geneva|A42|Watches, all ticking|snow|day|2|2|sf
+cusco|Lima|Cusco|Route 26|An idol, probably cursed|forest|day|2|2|w
+cairo|Alexandria|Cairo|The Desert Road|A pharaoh's mask|desert|night|4|3|s
+anchorage|Fairbanks|Anchorage|Parks Highway|A gold miner's teeth|snow|night|2|1|w
+barcelona|Valencia|Barcelona|AP-7|A football club's cups|sea|dusk|3|3|s
+istanbul|Ankara|Istanbul|O-4|A sultan's emeralds|city|day|4|3|sf
+taipei|Kaohsiung|Taipei|Freeway 1|A chip factory's secrets|city|night|3|3|sw
+mexicocity|Acapulco|Mexico City|95D|A silver mine's month|forest|dusk|2|2|w
+denver|Salt Lake City|Denver|I-70|The mint's new plates|snow|dusk|3|3|sf
+shanghai|Nanjing|Shanghai|G42|A jade dragon|city|night|4|3|s
+washington|New York|Washington|I-95|The gold reserve|city|night|3|3|sw
+`.trim().split( '\n' ).map( line => { const [ id, from, to, road, haul, land, hour, lanes, oncoming, more ] = line.split( '|' ); return { id, from, to, road, haul, land, hour, lanes: + lanes, oncoming: + oncoming, split: more.includes( 's' ), left: more.includes( 'l' ), wet: more.includes( 'w' ), fog: more.includes( 'f' ) }; } );
+// How hard the nth is (from 0). traffic: cars a lane every 100 m; trucks: how many of them are big; bends: how
+// far the road swings (m); heat: how hard the police try (1 to 5); tough: what a knock costs you, and what they
+// can take; rivals: how many hijackers come after the haul at once; things: how many of each are on the way
+// (roadblocks, spikes, roadworks, ramps, oil); long: metres; pay: what the haul's worth; par: the seconds that
+// count as quick.
+function jobFrom( place, n ) {
+
+	const past = Math.max( 0, n - PLACES.length + 1 ), k = Math.min( n, PLACES.length - 1 ), long = 3000 + k * 80, soon = 1 - Math.exp( - n / 14 ), windy = place.land === 'forest' || place.land === 'snow';
+	return {
+		...place, n, long, heat: Math.min( 5, 1 + Math.floor( n / 5 ) ), bends: ( windy ? 34 : 17 ) + k * 0.35 + ( n * 7 % 9 ),
+		traffic: ( place.lanes < 3 ? 0.95 : 1.15 ) + soon * 0.5 + Math.min( 0.3, past * 0.008 ), trucks: 0.2 + k * 0.004, tough: 1 + soon * 0.65 + n * 0.003, rivals: n < 3 ? 0 : Math.min( 3, 1 + Math.floor( ( n - 3 ) / 13 ) ),
+		things: { block: 1 + Math.floor( Math.min( n, 60 ) / 8 ), spikes: 1 + Math.floor( k / 10 ), works: 3 + Math.floor( k / 13 ), ramp: 2 + n % 2 + Math.floor( k / 20 ), oil: 1 + Math.floor( k / 10 ) },
+		pay: Math.round( 2500 * 1.12 ** k * ( 1 + Math.min( 50, past ) * 0.02 ) / 100 ) * 100, par: Math.round( long / ( 41 + Math.min( 30, k ) * 0.85 ) ),
+	};
+
+}
+export const JOBS = PLACES.map( jobFrom );
+// Any job by its place, past the last of them too: those are made up from the same towns, shuffled, and
+// they're called w1, w2 and so on.
+const LOOT = [ 'Everything that wasn\'t nailed down', 'The last vault\'s spare vault', 'A very heavy box', 'Unmarked, they said', 'Somebody else\'s haul' ];
+export function jobAt( n ) {
+
+	if ( n < JOBS.length ) return JOBS[ n ];
+	const w = n - JOBS.length + 1, at = PLACES[ hash( `wanted${ w }` ) % PLACES.length ], sky = hash( `sky${ w }` );
+	return jobFrom( { ...at, id: `w${ w }`, haul: LOOT[ w % LOOT.length ], hour: [ 'day', 'dusk', 'night' ][ sky % 3 ], wet: ( sky >> 3 ) % 2 > 0, fog: ( sky >> 5 ) % 4 === 0, wanted: w }, n );
+
+}
+export const placeOf = id => { const i = JOBS.findIndex( job => job.id === id ); return i >= 0 ? i : /^w[1-9]\d{0,3}$/.test( id ) ? JOBS.length - 1 + Number( id.slice( 1 ) ) : - 1; };
+export const jobOf = id => jobAt( Math.max( 0, placeOf( id ) ) );
+// Today's job: the same for the whole day, a little harder than wherever you've got to, for double the money
+// and more for each day in a row.
+export const dayOf = ( when = new Date() ) => `${ when.getFullYear() }-${ String( when.getMonth() + 1 ).padStart( 2, '0' ) }-${ String( when.getDate() ).padStart( 2, '0' ) }`;
+const yesterday = day => { const [ y, m, d ] = day.split( '-' ).map( Number ); return dayOf( new Date( y, m - 1, d - 1, 12 ) ); };
+export const streakOf = ( save, day ) => save.day === day || save.day === yesterday( day ) ? save.streak : 0;
+export function todaysJob( save, day = dayOf() ) {
+
+	const turn = hash( `day${ day }` ), row = Math.min( 9, Math.max( 0, streakOf( save, day ) - ( save.day === day ? 1 : 0 ) ) ), job = jobFrom( { ...PLACES[ turn % PLACES.length ], haul: 'Today only', wet: ( turn >> 4 ) % 3 === 0, fog: ( turn >> 7 ) % 4 === 0 }, reached( save ) + 1 );
+	return { ...job, id: 'today', day, plain: job.pay, pay: Math.round( job.pay * ( 2 + row * 0.1 ) / 100 ) * 100 };
+
+}
 // A job done before pays this much of its haul.
 export const AGAIN = 0.6;
 
@@ -33,7 +103,7 @@ export const CARS = [
 ];
 export const carOf = id => CARS.find( car => car.id === id ) ?? CARS[ 0 ];
 
-export const MOST = 5;
+export const MOST = 8;
 export const UPGRADES = [
 	{ id: 'engine', name: 'Engine', line: 'Faster, sooner', price: 900 },
 	{ id: 'armour', name: 'Armour', line: 'Takes more damage', price: 800 },
@@ -43,23 +113,23 @@ export const UPGRADES = [
 	{ id: 'boot', name: 'Boot', line: 'Carries more of the haul', price: 1000 },
 ];
 // Who comes along, and what's bolted on. lines: what each level brings, the next one's on its card. The crew
-// only help at first; from their second level they lean out of their own side and shoot at the police (GUNS).
+// lean out of their own side from the day they're hired, and shoot at whoever's after you (GUNS).
 export const CREW = [
-	{ id: 'dot', name: 'Dot', side: - 1, price: 3500, times: 2.6, lines: [ 'Grabs cash from further off', 'Shoots out of the left', 'Reloads quicker', 'Never misses much' ] },
-	{ id: 'mack', name: 'Mack', side: 1, price: 4500, times: 2.6, lines: [ 'Patches the car as you go', 'Shoots out of the right', 'Reloads quicker', 'Brought a bigger one' ] },
+	{ id: 'dot', name: 'Dot', side: - 1, price: 2500, times: 2.3, lines: [ 'Shoots out of the left', 'Reloads quicker', 'Has been practising', 'Never misses much', 'Brought a friend for it', 'Is a menace' ] },
+	{ id: 'mack', name: 'Mack', side: 1, price: 3000, times: 2.3, lines: [ 'Shoots out of the right', 'Reloads quicker', 'Has read the manual', 'Brought a bigger one', 'Lost the manual', 'Should be stopped' ] },
 ];
 export const GADGETS = [
-	{ id: 'springs', name: 'Springs', price: 6000, times: 2.6, lines: [ 'Jump clean over trouble', 'Higher, and ready sooner', 'Higher, and ready sooner' ] },
-	{ id: 'blast', name: 'Shockwave', price: 8000, times: 2.6, lines: [ 'Shoves everyone off you', 'Reaches further, more often', 'Reaches further, more often' ] },
+	{ id: 'springs', name: 'Springs', price: 6000, times: 2.5, lines: [ 'Jump clean over trouble', ...Array( 4 ).fill( 'Higher, and ready sooner' ) ] },
+	{ id: 'blast', name: 'Shockwave', price: 8000, times: 2.5, lines: [ 'Shoves everyone off you', ...Array( 4 ).fill( 'Reaches further, more often' ) ] },
 ];
 const EXTRAS = [ ...UPGRADES, ...CREW, ...GADGETS ];
 export const extraOf = id => EXTRAS.find( up => up.id === id );
 export const mostOf = id => extraOf( id ).lines?.length ?? MOST;
-// How the crew shoot at each level: seconds between shots, what a hit does (a police car has 62), how often it hits.
-export const GUNS = [ null, null, { every: 1.1, hit: 12, sure: 0.7 }, { every: 0.75, hit: 13, sure: 0.75 }, { every: 0.55, hit: 17, sure: 0.85 } ];
+// How the crew shoot at each level: seconds between shots, what a hit does (a police car has 62, more later on), how often it hits.
+export const GUNS = [ null, { every: 1.1, hit: 10, sure: 0.65 }, { every: 0.85, hit: 12, sure: 0.7 }, { every: 0.7, hit: 14, sure: 0.75 }, { every: 0.55, hit: 16, sure: 0.85 }, { every: 0.45, hit: 19, sure: 0.88 }, { every: 0.36, hit: 22, sure: 0.9 } ];
 // The springs: seconds in the air; the shockwave: metres it reaches; both: seconds till the next.
-export const SPRINGS = [ null, { air: 0.8, again: 17 }, { air: 0.95, again: 14 }, { air: 1.1, again: 11 } ];
-export const BLAST = [ null, { reach: 9, again: 22 }, { reach: 11.5, again: 18 }, { reach: 14, again: 14 } ];
+export const SPRINGS = [ null, { air: 0.8, again: 17 }, { air: 0.95, again: 14 }, { air: 1.05, again: 12 }, { air: 1.15, again: 10.5 }, { air: 1.25, again: 9 } ];
+export const BLAST = [ null, { reach: 9, again: 22 }, { reach: 11.5, again: 18 }, { reach: 13, again: 15.5 }, { reach: 14.5, again: 13.5 }, { reach: 16, again: 12 } ];
 // What the next level of any of them costs, or null when it has them all.
 export function priceOf( id, level ) { const up = extraOf( id ); return level >= mostOf( id ) ? null : Math.round( up.price * ( up.times ?? 2.1 ) ** level / 50 ) * 50; }
 // The cheapest thing the garage has left to sell: { up, price }, or null.
@@ -68,8 +138,9 @@ export function nextBuy( save ) { return EXTRAS.map( up => ( { up, price: priceO
 // The car as it drives, with its upgrades: what run.js needs.
 export function rigOf( car, ups = {} ) {
 
+	// (An engine's last three levels are worth less each: nothing should outrun everybody.)
 	const u = id => Math.max( 0, Math.min( mostOf( id ), ups[ id ] ?? 0 ) );
-	return { dot: u( 'dot' ), mack: u( 'mack' ), springs: u( 'springs' ), blast: u( 'blast' ), seat: car.seat ?? 0, car: car.id, l: car.l, wide: car.wide, m: car.m * ( 1 + u( 'ram' ) * 0.12 ), top: car.top + u( 'engine' ) * 2.6, push: car.push + u( 'engine' ) * 1.7, hp: car.body + u( 'armour' ) * 28, side: ( 11.5 + u( 'tyres' ) * 1.3 ) * car.grip, bite: ( 4.6 + u( 'tyres' ) * 0.8 ) * car.grip, tyres: u( 'tyres' ), tank: 1.8 + u( 'nitro' ) * 0.8, ram: u( 'ram' ), boot: car.boot * ( 1 + u( 'boot' ) * 0.15 ) };
+	return { dot: u( 'dot' ), mack: u( 'mack' ), springs: u( 'springs' ), blast: u( 'blast' ), seat: car.seat ?? 0, car: car.id, l: car.l, wide: car.wide, soak: 1 / ( 1 + u( 'ram' ) * 0.15 ), m: car.m * ( 1 + u( 'ram' ) * 0.12 ), top: car.top + Math.min( 5, u( 'engine' ) ) * 2.6 + Math.max( 0, u( 'engine' ) - 5 ) * 1.2, push: car.push + u( 'engine' ) * 1.7, hp: car.body + u( 'armour' ) * 28, side: ( 11.5 + u( 'tyres' ) * 1.3 ) * car.grip, bite: ( 4.6 + u( 'tyres' ) * 0.8 ) * car.grip, tyres: u( 'tyres' ), tank: 1.8 + u( 'nitro' ) * 0.8, ram: u( 'ram' ), boot: car.boot * ( 1 + u( 'boot' ) * 0.15 ) };
 
 }
 
@@ -85,7 +156,7 @@ export function takeOf( { job, rig, state, before } ) {
 
 // --- what's kept in the browser ---
 
-export const freshSave = () => ( { cash: 0, car: 'banger', cars: [ 'banger' ], ups: {}, done: {}, runs: 0, at: 'vegas' } );
+export const freshSave = () => ( { cash: 0, car: 'banger', cars: [ 'banger' ], ups: {}, done: {}, medals: {}, day: '', streak: 0, runs: 0, at: 'vegas' } );
 export function readSave( text ) {
 
 	const save = freshSave();
@@ -97,22 +168,39 @@ export function readSave( text ) {
 	save.cars = CARS.filter( car => ! car.price || Array.isArray( was.cars ) && was.cars.includes( car.id ) ).map( car => car.id );
 	if ( save.cars.includes( was.car ) ) save.car = was.car;
 	for ( const { id } of EXTRAS ) save.ups[ id ] = whole( was.ups?.[ id ], mostOf( id ) );
-	for ( const { id } of JOBS ) if ( whole( was.done?.[ id ] ) ) save.done[ id ] = whole( was.done[ id ] );
-	if ( openJob( save, was.at ) ) save.at = was.at;
+	for ( const id of Object.keys( was.done ?? {} ) ) if ( placeOf( id ) >= 0 && whole( was.done[ id ] ) ) { save.done[ id ] = whole( was.done[ id ] ); save.medals[ id ] = whole( was.medals?.[ id ], 7 ) | 1; }
+	if ( /^\d{4}-\d\d-\d\d$/.test( was.day ) ) { save.day = was.day; save.streak = whole( was.streak, 9999 ); }
+	save.at = openJob( save, was.at ) ? was.at : jobAt( reached( save ) ).id;
 	return save;
 
 }
-// A job's open once the one before it is done.
-export function openJob( save, id ) { const i = JOBS.findIndex( job => job.id === id ); return i === 0 || i > 0 && !! save.done[ JOBS[ i - 1 ].id ]; }
+// How far you've got: the place of the next job after the furthest one done. Everything up to it is open.
+export const reached = save => Math.max( 0, ...Object.keys( save.done ).map( id => placeOf( id ) + 1 ) );
+export const openJob = ( save, id ) => { const n = placeOf( id ); return n >= 0 && n <= reached( save ); };
 // Buying: each gives whether it went through.
 export function buyUpgrade( save, id ) { const price = priceOf( id, save.ups[ id ] ?? 0 ); if ( price === null || save.cash < price ) return false; save.cash -= price; save.ups[ id ] = ( save.ups[ id ] ?? 0 ) + 1; return true; }
 export function buyCar( save, id ) { const car = CARS.find( c => c.id === id ); if ( ! car ) return false; if ( ! save.cars.includes( id ) ) { if ( save.cash < car.price ) return false; save.cash -= car.price; save.cars.push( id ); } save.car = id; return true; }
-// A run's end, onto the save: its take. seconds: how long it took (a job's best is kept).
+// A job's three medals, as bits: got there, with half the car left, inside its par. The first of each pays.
+export const MEDALS = [ 'Got there', 'Tidy', 'Quick' ];
+export const medalsOf = ( { job, rig, state } ) => state.over !== 'MADE IT' ? 0 : 1 | ( state.hp >= rig.hp / 2 ? 2 : 0 ) | ( state.time <= job.par ? 4 : 0 );
+export const countMedals = bits => [ 1, 2, 4 ].filter( b => bits & b ).length;
+// A run's end, onto the save: its take (`run` is what the road itself paid, for the board; the rest is medals).
 export function bank( save, { job, rig, state } ) {
 
-	const take = takeOf( { job, rig, state, before: !! save.done[ job.id ] } );
-	save.cash += take.total; save.runs ++;
-	if ( state.over === 'MADE IT' ) { const t = Math.max( 1, Math.round( state.time ) ); take.first = ! save.done[ job.id ]; take.best = ! take.first && t < save.done[ job.id ]; save.done[ job.id ] = Math.min( t, save.done[ job.id ] ?? Infinity ); const next = JOBS[ JOBS.indexOf( job ) + 1 ]; if ( take.first && next ) { save.at = next.id; take.next = next; } }
+	const today = job.id === 'today', take = takeOf( { job, rig, state, before: today ? save.day === job.day : !! save.done[ job.id ] } ), made = state.over === 'MADE IT', won = medalsOf( { job, rig, state } );
+	take.run = take.grabbed + Math.round( ( take.haul + take.tidy ) * ( job.plain ?? job.pay ) / job.pay ); // (Today's extra is left off the board, where everyone's day differs.)
+	 take.medals = won; take.extra = 0; take.won = 0; save.runs ++;
+	if ( made && today ) { if ( save.day !== job.day ) { save.streak = streakOf( save, job.day ) + 1; save.day = job.day; take.streak = save.streak; } } else if ( made ) {
+
+		const t = Math.max( 1, Math.round( state.time ) ), was = reached( save ), had = save.medals[ job.id ] ?? 0;
+		take.first = ! save.done[ job.id ]; take.best = ! take.first && t < save.done[ job.id ];
+		save.done[ job.id ] = Math.min( t, save.done[ job.id ] ?? Infinity ); save.medals[ job.id ] = had | won;
+		// (Getting there is its own reward: that one's the haul.)
+		take.won = won & ~ had; take.extra = Math.round( job.pay * 0.3 * countMedals( take.won & 6 ) / 10 ) * 10;
+		if ( reached( save ) > was ) { take.next = jobAt( reached( save ) ); save.at = take.next.id; }
+
+	}
+	take.total += take.extra; save.cash += take.total;
 	return take;
 
 }

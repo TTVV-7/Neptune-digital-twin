@@ -3,7 +3,7 @@ import { createBoard } from '../board.js';
 import { countRun } from '../count.js';
 import { createSound } from '../sound.js';
 import { drawMore, portrait } from './art.js';
-import { bank, BLAST, buyCar, buyUpgrade, CARS, carOf, CREW, GADGETS, jobOf, JOBS, mostOf, nextBuy, openJob, priceOf, readSave, rigOf, SPRINGS, UPGRADES } from './jobs.js';
+import { bank, BLAST, buyCar, buyUpgrade, CARS, carOf, countMedals, CREW, GADGETS, jobAt, jobOf, JOBS, MEDALS, mostOf, nextBuy, openJob, priceOf, reached, readSave, rigOf, SPRINGS, streakOf, todaysJob, UPGRADES } from './jobs.js';
 import { createRoad, LONG } from './road.js';
 import { createRun, steerTo } from './run.js';
 
@@ -64,14 +64,22 @@ const el = ( tag, props = {}, ...kids ) => { const e = Object.assign( document.c
 function paintHideout() {
 
 	$( 'bank' ).textContent = money( save.cash );
-	$( 'jobs' ).replaceChildren( ...JOBS.map( ( j, i ) => {
+	// Every job there is, and past the last of them as far as you've got. (Locked ones say so, five at a time.)
+	const at = reached( save ), row = ( j, open, words, name = `${ j.from } to ${ j.to }` ) => {
 
-		const open = openJob( save, j.id ), best = save.done[ j.id ], b = el( 'button', { type: 'button', disabled: ! open }, `${ j.from } to ${ j.to }`, el( 'b', { textContent: money( j.pay ) } ), el( 'span', { textContent: ! open ? `Do the ${ JOBS[ i - 1 ].to } job first` : best ? `Done in ${ clockOf( best ) }` : `${ j.haul }, ${ j.road }${ j.wet ? ', wet' : j.hour === 'day' ? '' : `, ${ j.hour }` }` } ), el( 'i', { textContent: '★'.repeat( j.heat ), ariaLabel: `${ j.heat } of 5 police` } ) );
-		b.dataset.job = j.id; b.setAttribute( 'aria-pressed', String( j === job ) );
-		b.addEventListener( 'click', () => { save.at = j.id; store(); set( j ); paintHideout(); } );
+		const won = save.medals[ j.id ] ?? 0, b = el( 'button', { type: 'button', disabled: ! open }, el( 'em', {}, name ), el( 'b', { textContent: money( j.pay ) } ), el( 'span', { textContent: words } ), el( 'i', { ariaLabel: `${ j.heat } of 5 police, ${ countMedals( won ) } of 3 medals` }, '★'.repeat( j.heat ), ...( j.id === 'today' ? [] : [ el( 'u', {}, ...[ 1, 2, 4 ].map( bit => el( 's', { className: won & bit ? 'on' : '' } ) ) ) ] ) ) );
+		b.dataset.job = j.id; b.setAttribute( 'aria-pressed', String( j.id === job.id ) );
+		b.addEventListener( 'click', () => { if ( j.id !== 'today' ) { save.at = j.id; store(); } set( j ); paintHideout(); b.isConnected || $( 'jobs-box' ).querySelector( `[data-job="${ j.id }"]` )?.focus( { preventScroll: true } ); } );
 		return b;
 
-	} ) );
+	}, sky = j => [ j.hour === 'day' ? '' : j.hour, j.wet ? 'wet' : '', j.fog ? 'fog' : '' ].filter( Boolean ).map( w => `, ${ w }` ).join( '' );
+	const today = todaysJob( save ), run_ = streakOf( save, today.day ), done = save.day === today.day;
+	$( 'today' ).replaceChildren( row( today, true, done ? `Done. ${ run_ } day${ run_ === 1 ? '' : 's' } in a row, a new one tomorrow` : `Today's job, for double${ run_ ? `. ${ run_ } day${ run_ === 1 ? '' : 's' } in a row so far` : '' }` ) );
+	const was = $( 'jobs' ).scrollTop, across = $( 'jobs' ).scrollLeft;
+	$( 'jobs' ).replaceChildren( ...Array.from( { length: Math.max( JOBS.length, at + 1 ) }, ( _, i ) => { const j = jobAt( i ), open = i <= at, best = save.done[ j.id ]; return row( j, open, ! open ? i === at + 1 ? `Do ${ jobAt( at ).to } first` : `Job ${ i + 1 }` : best ? `Done in ${ clockOf( best ) }, quick is ${ clockOf( j.par ) }` : `${ j.haul }${ sky( j ) }`, `${ i + 1 }. ${ j.from } to ${ j.to }` ); } ) );
+	$( 'jobs' ).scrollTop = was; $( 'jobs' ).scrollLeft = across;
+	const medals = Object.values( save.medals ).reduce( ( a, m ) => a + countMedals( m ), 0 );
+	$( 'far' ).textContent = `${ Object.keys( save.done ).length } done, ${ medals } medal${ medals === 1 ? '' : 's' }`;
 	const i = CARS.findIndex( c => c.id === looking ), car = CARS[ i ], mine = save.cars.includes( car.id );
 	$( 'car-back' ).disabled = i === 0; $( 'car-next' ).disabled = i === CARS.length - 1;
 	$( 'car-words' ).firstElementChild.textContent = car.name; $( 'car-words' ).lastElementChild.textContent = car.line;
@@ -83,7 +91,7 @@ function paintHideout() {
 	g.globalAlpha = mine ? 1 : 0.45;
 	g.drawImage( sheet, s.u0 * sheet.width, ( 1 - s.v1 ) * sheet.height, ( s.u1 - s.u0 ) * sheet.width, ( s.v1 - s.v0 ) * sheet.height, - s.w / 2, - s.h / 2, s.w, s.h );
 	// (Whoever's been hired sits in it, guns out once they have them.)
-	for ( const { id, side } of CREW ) { const n = save.ups[ id ] ?? 0; if ( ! n ) continue; const p = view.art[ `${ id }${ n }` ]; g.save(); g.translate( side * ( car.wide / 2 - ( n > 1 ? 0.02 : 0.22 ) ), - ( car.seat ?? 0 ) ); if ( n > 1 ) g.rotate( side * 0.6 ); g.drawImage( sheet, p.u0 * sheet.width, ( 1 - p.v1 ) * sheet.height, ( p.u1 - p.u0 ) * sheet.width, ( p.v1 - p.v0 ) * sheet.height, - p.w / 2, - p.h / 2, p.w, p.h ); g.restore(); }
+	for ( const { id, side } of CREW ) { const n = Math.min( 3, save.ups[ id ] ?? 0 ); if ( ! n ) continue; const p = view.art[ `${ id }${ n }` ]; g.save(); g.translate( side * ( car.wide / 2 - 0.02 ), - ( car.seat ?? 0 ) ); g.rotate( side * 0.6 ); g.drawImage( sheet, p.u0 * sheet.width, ( 1 - p.v1 ) * sheet.height, ( p.u1 - p.u0 ) * sheet.width, ( p.v1 - p.v0 ) * sheet.height, - p.w / 2, - p.h / 2, p.w, p.h ); g.restore(); }
 	g.restore();
 	const card = up => {
 
@@ -106,9 +114,11 @@ $( 'car-next' ).addEventListener( 'click', () => turnCar( 1 ) );
 $( 'buy-car' ).addEventListener( 'click', () => { if ( buyCar( save, looking ) ) { store(); sound.wake(); sound.till(); set( job ); paintHideout(); } } );
 
 const panels = { hideout: 'title', paused: 'paused', end: 'end', play: 'hud', over: 'hud' };
-function show( m ) { mode = m; for ( const id of [ 'title', 'paused', 'end', 'hud' ] ) $( id ).hidden = panels[ m ] !== id; if ( m === 'hideout' ) $( 'jobs' ).querySelector( '[aria-pressed="true"]' )?.scrollIntoView( { block: 'nearest', inline: 'center' } ); }
+function show( m ) { mode = m; for ( const id of [ 'title', 'paused', 'end', 'hud' ] ) $( id ).hidden = panels[ m ] !== id; if ( m === 'hideout' ) seeJob(); }
+// (Only the list moves, not the hideout it's in.)
+function seeJob() { const box = $( 'jobs' ), b = box.querySelector( '[aria-pressed="true"]' ); if ( ! b ) return; const a = b.getBoundingClientRect(), o = box.getBoundingClientRect(); box.scrollTop += a.top - o.top - ( o.height - a.height ) / 2; box.scrollLeft += a.left - o.left - ( o.width - a.width ) / 2; }
 
-function hideout() { looking = save.car; job = jobOf( save.at ); set( job ); paintHideout(); show( 'hideout' ); }
+function hideout() { looking = save.car; set( job.id === 'today' ? todaysJob( save ) : jobOf( save.at ) ); paintHideout(); show( 'hideout' ); }
 function begin() {
 
 	sound.wake();
@@ -130,18 +140,18 @@ function over() {
 	const done = job, take = bank( save, run );
 	store();
 	// (Only a getaway counts: the haul has to get there.)
-	board.ran( run.state.over === 'MADE IT' ? take.total : 0, run.state.time );
+	board.ran( run.state.over === 'MADE IT' ? take.run : 0, run.state.time );
 	setTimeout( () => {
 
 		if ( mode !== 'over' ) return;
-		const made = run.state.over === 'MADE IT', s = run.state, rows = made ? [ [ done.haul, take.haul ], [ 'Grabbed on the way', take.grabbed ], [ 'Car still in one piece', take.tidy ] ] : [ [ `${ done.haul }, lost`, 0 ], [ 'Half of what you grabbed', take.grabbed ] ];
+		const made = run.state.over === 'MADE IT', s = run.state, rows = made ? [ [ done.haul, take.haul ], [ 'Grabbed on the way', take.grabbed ], [ 'Car still in one piece', take.tidy ], ...( take.extra ? [ [ `New medal: ${ MEDALS.filter( ( _, k ) => k && take.won & 1 << k ).join( ' and ' ).toLowerCase() }`, take.extra ] ] : [] ) ] : [ [ `${ done.haul }, lost`, 0 ], [ 'Half of what you grabbed', take.grabbed ] ];
 		$( 'end' ).classList.toggle( 'made', made );
 		$( 'end' ).querySelector( 'h2' ).textContent = s.over;
-		$( 'end-place' ).textContent = made ? `${ done.from } to ${ done.to } in ${ clockOf( s.time ) }${ take.best ? ', your quickest yet' : '' }. ${ s.close } close shave${ s.close === 1 ? '' : 's' }, ${ s.wrecks } wreck${ s.wrecks === 1 ? '' : 's' }.` : `${ Math.max( 1, Math.round( ( 1 - run.you.y / done.long ) * 100 ) ) }% of the way still to go to ${ done.to }.`;
+		$( 'end-place' ).textContent = made ? `${ done.from } to ${ done.to } in ${ clockOf( s.time ) }${ take.best ? ', your quickest yet' : '' }. ${ countMedals( take.medals ) } of 3 medals, ${ s.close } close shave${ s.close === 1 ? '' : 's' }, ${ s.wrecks } wreck${ s.wrecks === 1 ? '' : 's' }.` : `${ Math.max( 1, Math.round( ( 1 - run.you.y / done.long ) * 100 ) ) }% of the way still to go to ${ done.to }.`;
 		$( 'end-list' ).replaceChildren( ...rows.map( ( [ a, b ] ) => el( 'tr', {}, el( 'td', { textContent: a } ), el( 'td', { textContent: money( b ) } ) ) ) );
 		$( 'end-cash' ).textContent = `+${ money( take.total ) }`;
 		const want = nextBuy( save );
-		$( 'end-next' ).textContent = take.next ? `New job: ${ take.next.from } to ${ take.next.to }, for ${ money( take.next.pay ) }.` : take.first ? 'That was the last job. There\'s nothing left to steal.' : want && save.cash >= want.price ? `You have ${ money( save.cash ) }. ${ want.up.name } costs ${ money( want.price ) }.` : `You have ${ money( save.cash ) }.`;
+		$( 'end-next' ).textContent = take.next ? `New job: ${ take.next.from } to ${ take.next.to }, for ${ money( take.next.pay ) }.` : take.streak ? `${ take.streak } day${ take.streak === 1 ? '' : 's' } in a row. There's a new one tomorrow.` : made && ! ( take.medals & 4 ) && done.id !== 'today' ? `Under ${ clockOf( done.par ) } gets you the quick medal.` : made && ! ( take.medals & 2 ) && done.id !== 'today' ? 'Half the car left gets you the tidy medal.' : want && save.cash >= want.price ? `You have ${ money( save.cash ) }. ${ want.up.name } costs ${ money( want.price ) }.` : `You have ${ money( save.cash ) }.`;
 		show( 'end' ); $( 'again' ).focus( { preventScroll: true } );
 
 	}, run.state.over === 'MADE IT' ? 1500 : 1700 );
@@ -250,6 +260,8 @@ function paintInk( dt ) {
 		pen.stroke();
 
 	}
+	// Fog: the road ahead comes out of it late.
+	if ( job.fog ) { const far = pen.createLinearGradient( 0, 0, 0, H * ( W > H ? 0.6 : 0.62 ) ), c = job.hour === 'night' ? '74,72,104' : job.hour === 'dusk' ? '214,178,168' : '226,232,234'; far.addColorStop( 0, `rgba(${ c },.97)` ); far.addColorStop( 0.42, `rgba(${ c },.86)` ); far.addColorStop( 1, `rgba(${ c },0)` ); pen.fillStyle = far; pen.fillRect( 0, 0, W, H ); }
 	if ( mode !== 'play' && mode !== 'over' ) return;
 	pen.textAlign = 'center'; pen.lineJoin = 'round'; pen.strokeStyle = '#241d3d';
 	for ( const f of run.floats ) {
@@ -265,7 +277,7 @@ function paintInk( dt ) {
 
 	}
 	// Something coming up behind, off the picture: which side it's on.
-	for ( const c of run.cops ) { const y = H / 2 - ( c.y - cam.y ) * k; if ( c.dead || y < H + 10 || c.y < run.you.y - 80 ) continue; const x = W / 2 + ( c.x - cam.x ) * k; pen.globalAlpha = 1; pen.fillStyle = Math.floor( clock * 7 ) % 2 ? '#ff3b30' : '#3a6cff'; pen.lineWidth = 5; pen.beginPath(); pen.moveTo( x, H - 30 ); pen.lineTo( x - 12, H - 9 ); pen.lineTo( x + 12, H - 9 ); pen.closePath(); pen.stroke(); pen.fill(); }
+	for ( const c of run.cops ) { const y = H / 2 - ( c.y - cam.y ) * k; if ( c.dead || y < H + 10 || c.y < run.you.y - 80 ) continue; const x = W / 2 + ( c.x - cam.x ) * k; pen.globalAlpha = 1; pen.strokeStyle = '#241d3d'; pen.fillStyle = c.rival ? '#c6f04a' : Math.floor( clock * 7 ) % 2 ? '#ff3b30' : '#3a6cff'; pen.lineWidth = 5; pen.beginPath(); pen.moveTo( x, H - 30 ); pen.lineTo( x - 12, H - 9 ); pen.lineTo( x + 12, H - 9 ); pen.closePath(); pen.stroke(); pen.fill(); }
 	pen.globalAlpha = 1;
 
 }

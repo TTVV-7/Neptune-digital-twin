@@ -1,7 +1,7 @@
 // Highway Heist's own drawn things, on the same sheet as Hometown Heist's (sprites.js): your five cars, the
 // big trucks, what lies on the road, and what grows beside it.
 
-export function drawMore( { g, put, redo, coach, box, disc, shape, INK, CREAM, GLASS } ) {
+export function drawMore( { g, at, put, redo, coach, box, disc, shape, INK, CREAM, GLASS } ) {
 
 	const RED = '#ff3b30', line = ( pts, w, c = INK ) => { g.beginPath(); pts.forEach( ( p, i ) => g[ i ? 'lineTo' : 'moveTo' ]( ...p ) ); g.lineWidth = w; g.strokeStyle = c; g.stroke(); };
 
@@ -17,44 +17,49 @@ export function drawMore( { g, put, redo, coach, box, disc, shape, INK, CREAM, G
 	// One of them with everything that's been bolted on it, each level something you can see.
 	function dressed( id, ups = {} ) {
 
-		const [ paint, look ] = MINE[ id ], w = look.w, l = look.l, [ c0, c1 ] = look.cab ?? [ - 0.55, 1.35 ], { engine = 0, armour = 0, tyres = 0, nitro = 0, ram = 0, boot = 0, springs = 0, blast = 0 } = ups, both = f => { f( - 1 ); f( 1 ); }, x = w / 2, front = - l / 2, back = l / 2, bolt = ( a, b ) => disc( a, b, 0.055, INK, 0 );
+		const [ paint, look ] = MINE[ id ], w = look.w, l = look.l, [ c0, c1 ] = look.cab ?? [ - 0.55, 1.35 ], KEYS = [ 'engine', 'armour', 'tyres', 'nitro', 'ram', 'boot', 'springs', 'blast' ], [ engine, armour, tyres, nitro, ram, boot, springs, blast ] = KEYS.map( ( k, i ) => Math.min( i > 5 ? 3 : 5, ups[ k ] ?? 0 ) ),
+			// (Past those it's all on there, so it's what it's made of that goes up: copper, blue steel, gold.)
+			metal = ( k, plain, from = 5 ) => [ plain, '#d9824a', '#7fc4ee', '#ffcf3f' ][ Math.max( 0, Math.min( 3, ( ups[ k ] ?? 0 ) - from ) ) ], both = f => { f( - 1 ); f( 1 ); }, x = w / 2, front = - l / 2, back = l / 2, bolt = ( a, b ) => disc( a, b, 0.055, INK, 0 );
 		// Under it: springs at the corners, fat tyres, the shockwave's ring of coils.
-		if ( springs ) both( s => { for ( const y of [ front + 0.55, back - 0.55 ] ) for ( let k = 0; k <= springs; k ++ ) box( s * ( x + 0.1 + k * 0.1 ) - 0.09, y - 0.26, 0.18, 0.52, 0.09, k % 2 ? GOLD : '#ffe14d', 0.07 ); } );
-		if ( tyres ) both( s => { for ( const y of [ - l * 0.31, l * 0.3 ] ) { const fat = 0.3 + tyres * 0.07, long = 0.86 + tyres * 0.05, x0 = s > 0 ? x - 0.16 : - x + 0.16 - fat; box( x0, y - long / 2, fat, long, 0.1, INK, 0 ); if ( tyres > 2 ) for ( let k = 0; k < 4; k ++ ) box( x0, y - long / 2 + 0.08 + k * long / 4, fat, 0.07, 0, IRON, 0 ); } } );
+		if ( springs ) both( s => { for ( const y of [ front + 0.55, back - 0.55 ] ) for ( let k = 0; k <= springs; k ++ ) box( s * ( x + 0.1 + k * 0.1 ) - 0.09, y - 0.26, 0.18, 0.52, 0.09, k % 2 ? GOLD : metal( 'springs', '#ffe14d', 3 ), 0.07 ); } );
+		if ( tyres ) both( s => { for ( const y of [ - l * 0.31, l * 0.3 ] ) { const fat = 0.3 + tyres * 0.07, long = 0.86 + tyres * 0.05, x0 = s > 0 ? x - 0.16 : - x + 0.16 - fat; box( x0, y - long / 2, fat, long, 0.1, INK, 0 ); if ( tyres > 2 ) for ( let k = 0; k < 4; k ++ ) box( x0, y - long / 2 + 0.08 + k * long / 4, fat, 0.07, 0, metal( 'tyres', IRON ), 0 ); } } );
 		// Behind: a pipe for each level, and flames painted round the last of them.
-		for ( let k = 0; k < nitro; k ++ ) { const p = ( k - ( nitro - 1 ) / 2 ) * 0.34; box( p - 0.11, back - 0.12, 0.22, 0.42, 0.05, STEEL, 0.07 ); disc( p, back + 0.24, 0.05, INK, 0 ); }
+		for ( let k = 0; k < nitro; k ++ ) { const p = ( k - ( nitro - 1 ) / 2 ) * 0.34; box( p - 0.11, back - 0.12, 0.22, 0.42, 0.05, metal( 'nitro', STEEL ), 0.07 ); disc( p, back + 0.24, 0.05, INK, 0 ); }
 		coach( paint, look );
 		// Armour: plates down the sides, then over the back, the bonnet and the glass.
-		if ( armour ) both( s => { const n = Math.min( 3, armour ); for ( let k = 0; k < n; k ++ ) { const long = ( l - 1.5 ) / 3, y = - ( l - 1.5 ) / 2 + 0.15 + k * long; box( s > 0 ? x - 0.24 : - x - 0.06, y, 0.3, long - 0.05, 0.04, STEEL, 0.07 ); bolt( s * ( x - 0.09 ), y + 0.13 ); bolt( s * ( x - 0.09 ), y + long - 0.2 ); } } );
-		if ( armour > 3 ) { box( - x + 0.3, c1 + 0.02, w - 0.6, 0.42, 0.05, STEEL, 0.07 ); both( s => bolt( s * ( x - 0.44 ), c1 + 0.22 ) ); }
+		if ( armour ) both( s => { const n = Math.min( 3, armour ); for ( let k = 0; k < n; k ++ ) { const long = ( l - 1.5 ) / 3, y = - ( l - 1.5 ) / 2 + 0.15 + k * long; box( s > 0 ? x - 0.24 : - x - 0.06, y, 0.3, long - 0.05, 0.04, metal( 'armour', STEEL ), 0.07 ); bolt( s * ( x - 0.09 ), y + 0.13 ); bolt( s * ( x - 0.09 ), y + long - 0.2 ); } } );
+		if ( armour > 3 ) { box( - x + 0.3, c1 + 0.02, w - 0.6, 0.42, 0.05, metal( 'armour', STEEL ), 0.07 ); both( s => bolt( s * ( x - 0.44 ), c1 + 0.22 ) ); }
 		if ( armour > 4 ) for ( let k = - 2; k < 3; k ++ ) box( k * 0.27 - 0.035, c0 - 0.62, 0.07, 0.72, 0, INK, 0 );
 		// The engine, coming up through the bonnet.
 		const nose = ( front + c0 - 0.6 ) / 2, deep = Math.max( 0.5, c0 - 0.75 - front );
 		if ( engine === 1 ) both( s => box( s * 0.3 - 0.08, nose - 0.25, 0.16, 0.5, 0.05, INK, 0 ) );
-		if ( engine > 1 ) { const e = Math.min( 0.95, deep * 0.62 ) * ( 0.7 + engine * 0.07 ); if ( engine > 3 ) both( s => { for ( let k = 0; k < 3; k ++ ) box( s > 0 ? 0.3 : - 0.72, nose - e / 2 + 0.03 + k * e / 3, 0.42, e / 3 - 0.09, 0.05, GOLD, 0.05 ); } ); box( - 0.36, nose - e / 2, 0.72, e, 0.08, engine > 2 ? STEEL : IRON, 0.09 ); box( - 0.24, nose - e / 2 + 0.08, 0.48, 0.17, 0.05, INK, 0 ); if ( engine > 2 ) for ( let k = 0; k < 2; k ++ ) box( - 0.24, nose + k * 0.17, 0.48, 0.07, 0, IRON, 0 ); if ( engine > 4 ) both( s => disc( s * 0.17, nose - e / 2 + 0.16, 0.13, RED, 0.06 ) ); }
+		if ( engine > 1 ) { const e = Math.min( 0.95, deep * 0.62 ) * ( 0.7 + engine * 0.07 ); if ( engine > 3 ) both( s => { for ( let k = 0; k < 3; k ++ ) box( s > 0 ? 0.3 : - 0.72, nose - e / 2 + 0.03 + k * e / 3, 0.42, e / 3 - 0.09, 0.05, GOLD, 0.05 ); } ); box( - 0.36, nose - e / 2, 0.72, e, 0.08, engine > 2 ? metal( 'engine', STEEL ) : IRON, 0.09 ); box( - 0.24, nose - e / 2 + 0.08, 0.48, 0.17, 0.05, INK, 0 ); if ( engine > 2 ) for ( let k = 0; k < 2; k ++ ) box( - 0.24, nose + k * 0.17, 0.48, 0.07, 0, IRON, 0 ); if ( engine > 4 ) both( s => disc( s * 0.17, nose - e / 2 + 0.16, 0.13, RED, 0.06 ) ); }
 		// The ram bar.
-		if ( ram ) { const out = 0.1 + ram * 0.05; box( - x + 0.1 - ram * 0.03, front - out, w - 0.2 + ram * 0.06, 0.12 + ram * 0.035, 0.05, ram > 3 ? RED : IRON, 0.08 ); both( s => box( s * 0.5 - 0.07, front - out + 0.05, 0.14, 0.4, 0.03, IRON, 0.05 ) ); if ( ram > 2 ) for ( let k = 0; k < ( ram > 4 ? 5 : 3 ); k ++ ) { const n = ram > 4 ? 5 : 3, p = ( k - ( n - 1 ) / 2 ) * ( w - 0.3 ) / n; shape( [ [ p - 0.16, front - out + 0.03 ], [ p, front - out - 0.34 ], [ p + 0.16, front - out + 0.03 ] ], CREAM, 0.07 ); } }
+		if ( ram ) { const out = 0.1 + ram * 0.05; box( - x + 0.1 - ram * 0.03, front - out, w - 0.2 + ram * 0.06, 0.12 + ram * 0.035, 0.05, ram > 3 ? metal( 'ram', RED ) : IRON, 0.08 ); both( s => box( s * 0.5 - 0.07, front - out + 0.05, 0.14, 0.4, 0.03, IRON, 0.05 ) ); if ( ram > 2 ) for ( let k = 0; k < ( ram > 4 ? 5 : 3 ); k ++ ) { const n = ram > 4 ? 5 : 3, p = ( k - ( n - 1 ) / 2 ) * ( w - 0.3 ) / n; shape( [ [ p - 0.16, front - out + 0.03 ], [ p, front - out - 0.34 ], [ p + 0.16, front - out + 0.03 ] ], CREAM, 0.07 ); } }
 		// What the boot won't hold goes on the roof: a rack, then more and more under a net.
 		const y0 = Math.max( c0 + 0.5, 0.35 ), room = c1 - y0;
 		if ( boot ) { for ( const y of [ y0, y0 + room * 0.85 ] ) box( - x + 0.32, y, w - 0.64, 0.09, 0, INK, 0 ); [ [ - 0.38, 0.22, 0.32, '#6fbf5a' ], [ 0.32, 0.3, 0.3, '#cf8148' ], [ - 0.3, 0.78, 0.29, GOLD ], [ 0.34, 0.8, 0.32, '#6fbf5a' ], [ 0, 0.5, 0.36, '#8fd873' ] ].slice( 0, boot ).forEach( ( [ a, b, r, c ], k ) => { if ( k % 2 ) box( a - r, y0 + b * room - r * 0.8, r * 2, r * 1.6, 0.06, c, 0.08 ); else { disc( a, y0 + b * room, r, c, 0.08 ); box( a - 0.05, y0 + b * room - 0.12, 0.1, 0.24, 0, CREAM, 0 ); } } ); }
 		// The shockwave's dish, behind the glass at the back.
-		if ( blast ) { const y = Math.min( back - 0.42, c1 + 0.62 ), r = 0.24 + blast * 0.05; disc( 0, y, r, TEAL, 0.09 ); disc( 0, y, r * 0.6, '#8fd0dc', 0.06 ); disc( 0, y, r * 0.25, CREAM, 0 ); if ( blast > 1 ) both( s => box( s * ( r + 0.16 ) - 0.07, y - 0.2, 0.14, 0.4, 0.05, TEAL, 0.06 ) ); if ( blast > 2 ) both( s => disc( s * ( r + 0.16 ), y - 0.26, 0.09, '#ffe14d', 0.04 ) ); }
+		if ( blast ) { const y = Math.min( back - 0.42, c1 + 0.62 ), r = 0.24 + blast * 0.05; disc( 0, y, r, metal( 'blast', TEAL, 3 ), 0.09 ); disc( 0, y, r * 0.6, '#8fd0dc', 0.06 ); disc( 0, y, r * 0.25, CREAM, 0 ); if ( blast > 1 ) both( s => box( s * ( r + 0.16 ) - 0.07, y - 0.2, 0.14, 0.4, 0.05, TEAL, 0.06 ) ); if ( blast > 2 ) both( s => disc( s * ( r + 0.16 ), y - 0.26, 0.09, '#ffe14d', 0.04 ) ); }
 
 	}
 	// (Room for the widest and longest of it: put down once here, and drawn again as it's dressed.)
 	put( 'mine', 3.6, 7.4, () => dressed( 'banger' ), 84 );
 
-	// The crew from above, looking up the page: at the wheel's side for a start, then out of the window with
+	// The crew from above, looking up the page: out of the window with
 	// something that gets bigger. Not anybody real.
 	const HAIR = { dot: [ '#d8352f', '#8a4b2a', TEAL ], mack: [ '#3b2a4a', '#c98a4a', '#e98a1c' ] };
-	for ( const id of [ 'dot', 'mack' ] ) for ( let n = 1; n < 5; n ++ ) put( `${ id }${ n }`, 1.5, 3, () => {
+	for ( const id of [ 'dot', 'mack' ] ) for ( let n = 2; n < 5; n ++ ) put( `${ id }${ n - 1 }`, 1.5, 3, () => {
 
 		const [ hat, skin, coat ] = HAIR[ id ];
-		if ( n > 1 ) { const long = [ 0, 0, 0.75, 0.95, 1.1 ][ n ], wide = [ 0, 0, 0.13, 0.15, 0.22 ][ n ]; box( - wide / 2, - 0.35 - long, wide, long, 0.03, n > 3 ? GOLD : IRON, 0.06 ); if ( n > 2 ) box( - 0.13, - 0.62, 0.26, 0.2, 0.05, INK, 0 ); if ( n > 3 ) box( - 0.16, - 0.42 - long, 0.32, 0.14, 0.03, IRON, 0.05 ); for ( const s of [ - 1, 1 ] ) { line( [ [ s * 0.3, 0.02 ], [ s * 0.08, - 0.5 ] ], 0.24 ); line( [ [ s * 0.3, 0.02 ], [ s * 0.08, - 0.5 ] ], 0.14, coat ); disc( s * 0.08, - 0.52, 0.09, skin, 0.04 ); } }
+		{ const long = [ 0, 0, 0.75, 0.95, 1.1 ][ n ], wide = [ 0, 0, 0.13, 0.15, 0.22 ][ n ]; box( - wide / 2, - 0.35 - long, wide, long, 0.03, n > 3 ? GOLD : IRON, 0.06 ); if ( n > 2 ) box( - 0.13, - 0.62, 0.26, 0.2, 0.05, INK, 0 ); if ( n > 3 ) box( - 0.16, - 0.42 - long, 0.32, 0.14, 0.03, IRON, 0.05 ); for ( const s of [ - 1, 1 ] ) { line( [ [ s * 0.3, 0.02 ], [ s * 0.08, - 0.5 ] ], 0.24 ); line( [ [ s * 0.3, 0.02 ], [ s * 0.08, - 0.5 ] ], 0.14, coat ); disc( s * 0.08, - 0.52, 0.09, skin, 0.04 ); } }
 		box( - 0.42, - 0.18, 0.84, 0.42, 0.2, coat, 0.07 ); disc( 0, 0, 0.25, hat, 0.07 );
 		if ( id === 'dot' ) { shape( [ [ - 0.1, 0.18 ], [ 0.1, 0.18 ], [ 0.17, 0.46 ], [ - 0.17, 0.46 ] ], hat, 0.05 ); for ( const [ a, b ] of [ [ - 0.09, - 0.08 ], [ 0.1, 0 ], [ - 0.02, 0.12 ] ] ) disc( a, b, 0.035, CREAM, 0 ); } else { box( - 0.24, - 0.3, 0.48, 0.13, 0.05, hat, 0.05 ); disc( 0, 0, 0.07, '#e98a1c', 0.03 ); }
 
 	}, 100 );
+	// The hijackers' car.
+	put( 'rival0', 2.7, 5, () => coach( '#3a2f58', { w: 2, l: 4.6, roof: '#2c2346', extra: ( w, l ) => { box( - 0.32, - l / 2 + 0.12, 0.64, l - 0.3, 0.05, '#c6f04a', 0 ); box( - w / 2 + 0.02, l / 2 - 0.4, w - 0.04, 0.26, 0.06, '#c6f04a', 0.08 ); } } ) );
+	at.rival1 = at.rival0;
 	put( 'ring', 2.1, 2.1, () => { g.lineWidth = 0.13; g.strokeStyle = '#fff'; g.beginPath(); g.arc( 0, 0, 0.95, 0, 7 ); g.stroke(); }, 120 );
 
 	// The big ones: a cab, and what it pulls. All 2.6 m wide, 13 long.
