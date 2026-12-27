@@ -13,7 +13,7 @@
 			"height": 2.13
 		},
 		"triangles": 22908,
-		"sizeKB": 542,
+		"sizeKB": 599,
 		"source": {
 			"site": "Sketchfab",
 			"id": "7bb309548a094df19757b763f3aa84db",
@@ -513,7 +513,7 @@
 	},
 	{
 		"id": "concrete-boom-pump-38m",
-		"name": "Concrete boom pump truck (38 m, stowed)",
+		"name": "Concrete boom pump truck (38 m), boom stowed, outriggers set (7.9 m across)",
 		"category": "Concrete & batching",
 		"file": "concrete-boom-pump-38m.glb",
 		"thumb": "thumbs/concrete-boom-pump-38m.webp",
@@ -2008,7 +2008,7 @@
 			"height": 3.56
 		},
 		"triangles": 3342,
-		"sizeKB": 161,
+		"sizeKB": 225,
 		"source": {
 			"site": "Sketchfab",
 			"id": "de6263e5400b4a52a795decf84f06575",
@@ -2089,7 +2089,7 @@
 			"height": 0.99
 		},
 		"triangles": 51201,
-		"sizeKB": 637,
+		"sizeKB": 646,
 		"source": {
 			"site": "Sketchfab",
 			"id": "17ab00cb733443a2b552a2b620a68087",
@@ -2532,7 +2532,7 @@
 			"height": 5.39
 		},
 		"triangles": 1000,
-		"sizeKB": 169,
+		"sizeKB": 168,
 		"source": {
 			"site": "Sketchfab",
 			"id": "76b36c015ac3400d8539fc6f7f22d1bd",
@@ -4848,7 +4848,7 @@
 			"height": 1.78
 		},
 		"triangles": 198778,
-		"sizeKB": 3193,
+		"sizeKB": 3134,
 		"source": {
 			"site": "Sketchfab",
 			"id": "b6aa2d7b550d4b3c8a7df5c3b414e5e9",
@@ -5074,7 +5074,7 @@
 			"height": 1.91
 		},
 		"triangles": 21954,
-		"sizeKB": 710,
+		"sizeKB": 1067,
 		"source": {
 			"site": "Sketchfab",
 			"id": "3c6579a8a63b45839351737f31b3082b",
@@ -7519,11 +7519,11 @@
 		"file": "pickup-service-body.glb",
 		"thumb": "thumbs/pickup-service-body.webp",
 		"front": "+x",
-		"scale": 0.968173,
+		"scale": 1.16181,
 		"dimensions": {
-			"length": 5.2,
-			"width": 1.94,
-			"height": 1.6
+			"length": 6.24,
+			"width": 2.33,
+			"height": 1.92
 		},
 		"triangles": 24664,
 		"sizeKB": 1878,
@@ -8160,7 +8160,7 @@
 			"height": 0.75
 		},
 		"triangles": 69901,
-		"sizeKB": 950,
+		"sizeKB": 947,
 		"source": {
 			"site": "Sketchfab",
 			"id": "c304473ac1484db7af09c0e516532f01",

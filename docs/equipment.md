@@ -91,7 +91,7 @@ browser.
 | Telehandler, blue (10,000 lb, 56 ft), boom at 45°, out 5 m | Material handling | 11.4 × 2.6 × 9.66 | 4,272 | `telehandler/step/Genie_GTH-1056_raised_45deg_extended_5m.step` |
 | Telehandler, blue (10,000 lb, 56 ft), boom at 65°, out 10 m | Material handling | 11.1 × 2.6 × 17.04 | 4,272 | `telehandler/step/Genie_GTH-1056_max_65deg_extended_10m.step` |
 | Telehandler, blue (10,000 lb, 56 ft), boom stowed | Material handling | 8.73 × 2.6 × 2.59 | 11,756 | `construction_site/Telehandler_10000lb_56ft.glb` |
-| Concrete boom pump truck (38 m, stowed) | Concrete & batching | 11.67 × 7.9 × 3.94 | 47,996 | `construction_site/Concrete_Boom_Pump_38m.glb` |
+| Concrete boom pump truck (38 m), boom stowed, outriggers set (7.9 m across) | Concrete & batching | 11.67 × 7.9 × 3.94 | 47,996 | `construction_site/Concrete_Boom_Pump_38m.glb` |
 | Concrete line pump, trailer (twin axle) | Concrete & batching | 6.1 × 2.41 × 2.6 | 10,056 | `construction_site/Trailer_Concrete_Line_Pump.glb` |
 | Mixer stand (steel portal frame) | Concrete & batching | 2.15 × 2.15 × 1.55 | 772 | `construction_site/Mixer_Stand.glb` |
 | Planetary concrete mixer (500 L) | Concrete & batching | 1.75 × 1.68 × 1.98 | 6,588 | `construction_site/Planetary_Concrete_Mixer_500L.glb` |

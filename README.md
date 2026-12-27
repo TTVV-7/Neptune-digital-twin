@@ -625,6 +625,15 @@ npm run add-own-asset -- model.glb --id steel-stair --name "Industrial steel sta
 - The card's picture is drawn from the model, which needs Playwright's Chromium (`npm i -D playwright`
   and `npx playwright install chromium`); `--thumb picture.png` uses a picture instead.
 
+After adding or changing anything in the library, run `npm run make-build-catalog` (the sizes the
+MCP server's `search_library` gives) and `npm run test:library-scale`. The test loads every item
+as the editor places it and fails if one is drawn at another size than it's listed at, floats,
+sinks or stands off its spot, or is boxed bigger than it's drawn. It also holds real-world sizes
+for common items (ISO containers, cars, buses, excavators, people), so a model added with a wrong
+`--length` or `--scale` fails too. A model whose parts are turned inside the file gets a box far
+bigger than itself in the editor (a lumber pile 0.75 m high was boxed 2.65 m high and stood 1.3 m
+up): `npm run bake-node-transforms -- <id>` bakes the parts in place, keeping its look and size.
+
 ## Rows: many of an item along a line
 
 A run of jersey barriers, cones every 3 m along a lane, light towers down a haul road, trucks parked
