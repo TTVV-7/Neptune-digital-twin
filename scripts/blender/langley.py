@@ -41,7 +41,7 @@ def shingles(rnd):
     row = y // 16
     u = (x + (row * 37) % 23) // 11
     tone = rnd.random((64, 64))[row % 16, u % 23]
-    c = rgb(0x837a6c) + (rgb(0x5a5147) - rgb(0x837a6c)) * tone[..., None]
+    c = rgb(0xa3998c) + (rgb(0x776d60) - rgb(0xa3998c)) * tone[..., None]
     c = c * (1 + 0.1 * noise((N, N), 3, 2, rnd) + 0.1 * noise((N, N), 50, 50, rnd))[..., None]
     c *= (1 - 0.45 * np.exp(-((y % 16) / 2.0)))[..., None]
     c *= (1 - 0.3 * ((x + (row * 37) % 23) % 11 < 1))[..., None]
@@ -159,17 +159,17 @@ class Fort:
         rnd = self.rnd = np.random.default_rng(11)
         self.k = Kit()
         self.white = timber("fl_white", 0xe9e6dc, 0.05, rnd, 0.16)
-        self.brown = timber("fl_brown", 0x5f4636, 0.4, rnd)
-        self.cedar = timber("fl_cedar", 0x8a6243, 0.5, rnd)
+        self.brown = timber("fl_brown", 0x7b5c48, 0.4, rnd)
+        self.cedar = timber("fl_cedar", 0xa87a55, 0.5, rnd)
         self.dark_wood = timber("fl_under", 0x3b2f27, 0.3, rnd)
         self.deck = timber("fl_walk", 0x8f877b, 0.4, rnd)
         self.shingle = shingles(rnd)
         c = np.ones((128, 128, 3)) * rgb(0x9a8f80) * (1 + 0.2 * noise((128, 128), 9, 12, rnd))[..., None]
         self.stone = Skin(picture("fl_chimney", np.clip(c, 0, 1), 0.95), 2.0)
-        c = np.ones((256, 64, 3)) * rgb(0x93897a) * (1 + 0.16 * noise((256, 64), 70, 2, rnd) + 0.1 * noise((256, 64), 20, 8, rnd))[..., None]
+        c = np.ones((256, 64, 3)) * rgb(0xb5aa9a) * (1 + 0.16 * noise((256, 64), 70, 2, rnd) + 0.1 * noise((256, 64), 20, 8, rnd))[..., None]
         c[200:] *= np.linspace(1, 0.62, 56)[:, None, None]
         self.logs = Skin(picture("fl_logs", np.clip(c, 0, 1), 0.95), 4.6)
-        for n, m, r in (("red", 0x7d2a26, 0.7), ("post", 0x4a372b, 0.95), ("board", 0x6e543f, 0.95), ("iron", 0x232220, 0.6), ("glass", 0x2a3338, 0.15), ("trim", 0x5d5145, 0.95),
+        for n, m, r in (("red", 0x7d2a26, 0.7), ("post", 0x5f493a, 0.95), ("board", 0x866a52, 0.95), ("iron", 0x232220, 0.6), ("glass", 0x2a3338, 0.15), ("trim", 0x5d5145, 0.95),
                         ("ridge", 0x6d6458, 0.95), ("clay", 0xa65f42, 0.9), ("rail", 0x8f877a, 0.95), ("canvas", 0xd9cba6, 0.9), ("bateau", 0x8f3328, 0.8), ("flag", 0xf2f0ea, 0.8),
                         ("maple", 0xc0281f, 0.8), ("barrel", 0x6b4630, 0.85), ("cut", 0xb58f62, 0.95), ("pale_post", 0xdedacd, 0.8)):
             setattr(self, n, mat("fl_" + n, m, r))
@@ -301,6 +301,7 @@ class Fort:
                 ([(26, -18), (32, -14), (22, -1), (16, -6)], False, 3.4, 6.7, None, self.cedar, False, None),            # the theatre
                 ([(-21, -21), (-33, -7), (-40, -12), (-28, -27)], True, 3.6, 7.8, 4.4, self.brown, False, 0.0),          # the servants' quarters
                 ([(38, -52), (33, -45), (20, -55), (26, -61)], False, 3.0, 6.7, None, self.brown, False, 4.5),           # the cooperage
+                ([(-53, 7), (-61, 1), (-65, 7), (-58, 13)], True, 2.7, 5.0, None, self.brown, False, None),
                 ([(50, -47), (56, -42), (52, -36), (45, -41)], True, 2.7, 5.2, None, self.brown, False, -2.0)):          # the blacksmith's
             b = House(self, ring, first)
             b.walls(wall, SINK, eave)
