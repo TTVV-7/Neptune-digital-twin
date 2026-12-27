@@ -7905,6 +7905,17 @@ The Stelvio Pass, the coast road at Big Sur, the Nordschleife and Spa are wonder
 - **Drive them by robot**: `ROAD=1 node scripts/soak-city.mjs spa 60` (`stelvio`, `bigsur`, `nordschleife`;
   `PHONE=1` for a phone's page) says how far it got, and where it left the road or the surface was wrong.
 
+### The Amalfi Coast (since 2026-12-27)
+
+The cliff road from Positano to Amalfi (`amalfi-coast`, 14.5 km), asked for in a comment, is one of these drives, with:
+
+- **Rock tunnels** (`'bores'` in `scripts/wonders/drives.py`): the land is left standing over them, and `throughRock()` in
+  `drive-build.js` draws the rock, the way in and the lining.
+- **Stone** (`masonry`, `stone`, `arches` in `wonders.js`): low walls of stone, walls down to the slope, and `stoneBridge()`
+  for the bridge over the Furore fjord, whose inlet `fjord()` in `mend.py` cuts.
+- **`towns`**: squares opened in Positano and Amalfi keep their own ground, lamps and start; `near` is how close
+  to one of the road's own starts a drive has to be asked for to begin there.
+
 ## City Drive's airports (since 2026-12-24)
 
 Any airport the open map knows is a real one in City Drive: runways, taxiways, aprons and gates where they

@@ -30,6 +30,7 @@ const SPOTS = {
 	london: 'place=51.50074,-0.12462&name=London&go=1',
 	stelvio: 'place=46.533509,10.481822&name=Stelvio&go=1',
 	bigsur: 'place=36.369475,-121.90188&name=Big%20Sur&go=1',
+	amalfi: 'place=40.61394,14.55366&name=Furore&go=1',
 	nordschleife: 'place=50.339892,6.955393&name=Nordschleife&go=1',
 	spa: 'place=50.4436,5.96558&name=Spa&go=1',
 	venice: 'place=45.43710,12.33260&name=Venice&go=1',

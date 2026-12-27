@@ -850,6 +850,11 @@ ${ WONDER }`,
 		c = mix( c, vec3( 0.115, 0.11, 0.10 ), gap );
 		c = mix( c, vec3( 0.10, 0.115, 0.07 ), 0.4 * smoothstep( 0.55, 0.8, gNoise( vStone * 1.1 + 7.0 ) ) );
 		diffuseColor.rgb *= c;
+		` : what === 'rock' ? /* glsl */`
+		// Limestone, grey and ochre, cracked and streaked.
+		vec4 grit = G_TILE( vStone, 3.1, 5.0 ), chips = G_TILE( mat2( 0.8, 0.6, -0.6, 0.8 ) * vStone, 9.7, 5.0 );
+		float stain = gNoise( vStone * vec2( 0.3, 0.11 ) + 3.0 ) * 0.6 + gNoise( vStone * vec2( 0.9, 0.5 ) ) * 0.4;
+		diffuseColor.rgb *= ( 0.55 + 0.5 * grit.r + 0.4 * chips.r ) * mix( vec3( 0.74, 0.75, 0.75 ), vec3( 0.88, 0.79, 0.66 ), smoothstep( 0.4, 0.8, stain ) ) * ( 0.82 + 0.3 * gNoise( vStone * 0.21 + 9.0 ) );
 		` : what === 'concrete' ? /* glsl */`
 		diffuseColor.rgb *= 0.82 + 0.22 * gNoise( vStone * vec2( 0.7, 0.35 ) ) + 0.12 * gNoise( vStone * 5.0 ) - 0.16 * smoothstep( 0.5, 0.8, gNoise( vec2( vStone.x * 2.3, vStone.y * 0.2 ) ) );
 		` : '' }`,
