@@ -17,7 +17,7 @@ export function drawMore( { g, at, put, redo, coach, box, disc, shape, INK, CREA
 	// One of them with everything that's been bolted on it, each level something you can see.
 	function dressed( id, ups = {} ) {
 
-		const [ paint, look ] = MINE[ id ], w = look.w, l = look.l, [ c0, c1 ] = look.cab ?? [ - 0.55, 1.35 ], KEYS = [ 'engine', 'armour', 'tyres', 'nitro', 'ram', 'boot', 'springs', 'blast', 'oil', 'mines', 'rocket' ], [ engine, armour, tyres, nitro, ram, boot, springs, blast, oil, mines, rocket ] = KEYS.map( ( k, i ) => Math.min( i > 5 ? 3 : 5, ups[ k ] ?? 0 ) ),
+		const [ paint, look ] = MINE[ id ], w = look.w, l = look.l, [ c0, c1 ] = look.cab ?? [ - 0.55, 1.35 ], KEYS = [ 'engine', 'armour', 'tyres', 'nitro', 'ram', 'boot', 'springs', 'blast', 'oil', 'mines', 'rocket', 'slam' ], [ engine, armour, tyres, nitro, ram, boot, springs, blast, oil, mines, rocket, slam ] = KEYS.map( ( k, i ) => Math.min( i > 5 ? 3 : 5, ups[ k ] ?? 0 ) ),
 			// (Past those it's all on there, so it's what it's made of that goes up: copper, blue steel, gold.)
 			metal = ( k, plain, from = 5 ) => [ plain, '#d9824a', '#7fc4ee', '#ffcf3f' ][ Math.max( 0, Math.min( 3, ( ups[ k ] ?? 0 ) - from ) ) ], both = f => { f( - 1 ); f( 1 ); }, x = w / 2, front = - l / 2, back = l / 2, bolt = ( a, b ) => disc( a, b, 0.055, INK, 0 );
 		// Under it: springs at the corners, fat tyres, the shockwave's ring of coils.
@@ -42,6 +42,7 @@ export function drawMore( { g, at, put, redo, coach, box, disc, shape, INK, CREA
 		// What you fire: a drum of oil and a rack of mines on the back bumper, and tubes down the bonnet's edges.
 		if ( oil ) { disc( - x + 0.3, back - 0.02, 0.2 + oil * 0.035, INK, 0.06 ); disc( - x + 0.3, back - 0.02, 0.11 + oil * 0.02, '#7a6ea8', 0.04 ); }
 		for ( let k = 0; k < mines; k ++ ) { disc( x - 0.28, back + 0.1 - k * 0.3, 0.16, IRON, 0.06 ); disc( x - 0.28, back + 0.1 - k * 0.3, 0.06, RED, 0 ); }
+		if ( slam ) both( s => box( s > 0 ? x - 0.1 : - x - 0.1 - slam * 0.05, l * 0.02, 0.2 + slam * 0.05, 0.5 + slam * 0.1, 0.05, GOLD, 0.07 ) );
 		if ( rocket ) both( s => { const wide = 0.16 + rocket * 0.04; box( s * ( x - 0.2 ) - wide / 2, front + 0.15, wide, 1.05, 0.05, '#4d8a45', 0.07 ); shape( [ [ s * ( x - 0.2 ) - wide / 2, front + 0.15 ], [ s * ( x - 0.2 ), front - 0.12 ], [ s * ( x - 0.2 ) + wide / 2, front + 0.15 ] ], RED, 0.05 ); } );
 		// The shockwave's dish, behind the glass at the back.
 		if ( blast ) { const y = Math.min( back - 0.42, c1 + 0.62 ), r = 0.24 + blast * 0.05; disc( 0, y, r, metal( 'blast', TEAL, 3 ), 0.09 ); disc( 0, y, r * 0.6, '#8fd0dc', 0.06 ); disc( 0, y, r * 0.25, CREAM, 0 ); if ( blast > 1 ) both( s => box( s * ( r + 0.16 ) - 0.07, y - 0.2, 0.14, 0.4, 0.05, TEAL, 0.06 ) ); if ( blast > 2 ) both( s => disc( s * ( r + 0.16 ), y - 0.26, 0.09, '#ffe14d', 0.04 ) ); }

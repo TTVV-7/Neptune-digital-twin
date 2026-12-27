@@ -7858,21 +7858,26 @@ drawing (`heist/render.js`, `sprites.js`), sounds and car knocks (`bodies.js`). 
   police and hijackers on their own side, and at what's straight behind. (At first they only did from level 2, and Tom saw nobody shooting.) The police send more, sooner, after a car with guns in it.
 - The gadgets: springs (jump: X, J, a pad's B) and the shockwave (shove: C, K, a pad's X), each with a wait.
   Tom likes that it's hard, so they're dear, and the last jobs are made for them: even with everything a
-  sharp robot should lose them about half the time (`test-highway.mjs` checks).
+  sharp robot should lose them more often than not (`test-highway.mjs` checks).
 - **Weapons** (Tom, 2026-12-27: the game from childhood is The Heist, 2008, and its sequel; "I think the weapons is
-  a good idea"): oil, mines and rockets (`WEAPONS`, so many a job in `ARMS`), fired by hand. One button (F, a pad's Y)
-  picks whichever there's somebody for (`pickArm`), and does nothing when there's nobody; 1, 2 and 3 pick for
-  yourself. The police send more after a car with them (`armed`). A police car knocked out pays (`BOUNTY`, up to
-  so much a run, and not onto the leaderboard); an ordinary one is a fine (`FINE`). Not wanted: slow motion ("we still
+  a good idea"; then, "the weapons don't really make any sense if they're all from behind"): rockets for what's in front,
+  side rams (`slam`) for whoever's alongside, mines and oil for whoever's on the bumper (`WEAPONS`, so many a job in `ARMS`).
+  One button (F, a pad's Y) picks whichever there's somebody for (`pickArm`), and does nothing when there's nobody; 1 to 4 pick for
+  yourself. The police send more after a car with them (`armed`). Not wanted: slow motion ("we still
   want it to be difficult"), and planning the robbery, "for now".
-- **You set off with all of it, and lose it** (Tom, 2026-12-27: "you didn't gain money over time ... as your
-  car got hurt, you would lose money", "as you damage your car, you can also lose the crew"): the whole haul's
-  in the boot at the start (`haulOf`), and each knock shakes out as much of it as it took of the car (`SPILL`).
-  Under a third of the car left, the boot won't shut and it blows away by itself (`LEAK`) till a wrench. Nothing
-  on the road pays; near misses fill the nitro. The crew fall out at half and at a quarter of the car (`FALLS`,
-  the notches on its bar), and are back for the next job. Wrecked or busted pays nothing.
+- **Money's picked up on the way, damage is only a health bar** (Tom, 2026-12-27: "it is kind of nice to have the pickups
+  along the way, and it's just a health bar"): bags on the road, near misses, jumps, the wrong side and police cars knocked
+  out all pay (`pay`, more in a run of them), and the haul pays on arrival, with a bit for a car in one piece. Wrecked or busted
+  keeps half of what was picked up. For a few hours before that you set off with all of it and lost it as the car got hurt
+  (Tom had asked for it, and didn't like it: "all negative"): don't bring that back. The crew still fall out at half and at
+  a quarter of the car (`FALLS`, the notches on its bar), and are back for the next job.
+- **The same knock takes the same off both cars** (Tom: "how easily my car is to destroy versus other people's"): `dent( hard )`
+  for yours and theirs, and an ordinary car can take about what the first one of yours can (`SOUND`). A ram bar tips it.
+- **The police keep up** (Tom: "a lot of times the police cars can't catch up"): they always have a bit more speed than you, two
+  in five wait up the road, some sit on your bumper and shunt (`tail`), and one left behind is put back just out of the picture. Cars you've passed
+  are taken off the road behind you, or they'd hold the police up.
 - **The shoulder's no lane** (Tom: "you can just hug the bike lane"; a car that sat on it all the way used to make it 46
-  times in 48): a rumble strip that rattles the haul out (`RATTLE`, `road.rough`), and broken-down cars on it
+  times in 48): a rumble strip that shakes the car to bits (`RATTLE`, `road.rough`), and broken-down cars on it
   (`job.stalls`). The barrier side is too narrow to sit in.
 - **The police** (`POLICE` in `jobs.js`, `special` in `run.js`; Tom: "different types ... don't necessarily follow
   rules ... can also shoot at me"): besides the car that rams, speed traps on the shoulder, motorbikes and roof gunners that
@@ -7886,7 +7891,7 @@ drawing (`heist/render.js`, `sprites.js`), sounds and car knocks (`bodies.js`). 
   signing in (`heist/account.js`, the game's own account panel). Test: `npm run test:heist-carry`.
 - `node scripts/highway-robot.mjs careers` plays whole careers with no picture, and
   `node scripts/highway-robot.mjs vegas ordinary 20` one job over and over: run them after a change of
-  numbers. The first job should mostly be made in the first car, and forty-five runs get a robot to somewhere between the sixteenth job and the twenty-fifth.
+  numbers. The first job should mostly be made in the first car, and forty-five runs get a robot to somewhere between the fifteenth job and the twentieth.
 - `npm run test:heist` tests both heists' rules. `scripts/shots-highway.mjs` takes pictures,
   `scripts/art-heist.mjs` the covers and link cards.
 

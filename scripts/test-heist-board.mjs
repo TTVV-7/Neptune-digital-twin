@@ -71,7 +71,7 @@ async function open( path, { phone = false, wide = false, stored = {} } = {} ) {
 
 }
 // A getaway with this much still in the boot, or one that went wrong.
-const getaway = ( page, cash, how = 'MADE IT' ) => page.evaluate( async ( [ cash, how ] ) => { const h = window.highway; h.byHand(); h.begin(); h.frame( 1 / 30 ); Object.assign( h.run.state, { loot: cash, full: Math.max( cash, h.run.state.full ), over: how, on: false, time: 71.4 } ); h.over(); }, [ cash, how ] ).then( () => page.waitForSelector( '#end:not([hidden])' ) );
+const getaway = ( page, cash, how = 'MADE IT' ) => page.evaluate( async ( [ cash, how ] ) => { const h = window.highway; h.byHand(); h.begin(); h.frame( 1 / 30 ); Object.assign( h.run.state, { cash, over: how, on: false, time: 71.4 } ); h.over(); }, [ cash, how ] ).then( () => page.waitForSelector( '#end:not([hidden])' ) );
 const NAMES = [ 'Getaway Gail', 'Two Lane Tony', 'ferrywoman', 'Slow Eddie', 'Nitro Nan', 'Bumper', 'Marta', 'K-9', 'Late Again', 'Oil Slick', 'Kerb Crawler', 'Sunday Driver', 'Aunt Vera', 'Lefty', 'Hugo', 'Mirrors', 'No Plates', 'Tailgate', 'Pit Stop', 'Zed', 'Clutch', 'Wren' ];
 
 describe( 'the heists\' all-time boards', { timeout: 6 * 60000 }, () => {
@@ -99,7 +99,7 @@ describe( 'the heists\' all-time boards', { timeout: 6 * 60000 }, () => {
 		await page.click( '#top-end' );
 		await page.waitForSelector( '#board li.me' );
 		assert.equal( await page.locator( '#board li' ).count(), 21 );
-		assert.match( await page.textContent( '#board li.me' ), /23Tyre Kicker\$4,3/ );
+		assert.match( await page.textContent( '#board li.me' ), /23Tyre Kicker\$8,3/ );
 		await shot( 'highway-board' );
 		// Esc shuts the board and nothing else.
 		await page.keyboard.press( 'Escape' );
