@@ -1,5 +1,5 @@
-import { BufferAttribute, BufferGeometry, CanvasTexture, DoubleSide, Group, InstancedMesh, Matrix4, Mesh, MeshBasicMaterial, MeshLambertMaterial, BoxGeometry, SRGBColorSpace } from 'three';
-import { crossAt, ease, layRoad, UNDER } from './drive-roads.js';
+import { BufferAttribute, BufferGeometry, CanvasTexture, DoubleSide, Group, InstancedMesh, Matrix4, Mesh, MeshBasicMaterial, MeshLambertMaterial, BoxGeometry, Color, SRGBColorSpace } from 'three';
+import { crossAt, ease, layRoad, ROOF, UNDER } from './drive-roads.js';
 import { besideMaterial, driveMaterial } from './ground-materials.js';
 
 // Draws a famous road or race track (drive-roads.js) from one end to the other, over the squares built from the map and the
@@ -54,12 +54,12 @@ const SURFACE = { way: [ 3 ], what: [ 4, true ] }, STONE = { uv: [ 2 ] }, PAINTE
 const ASPHALT = 0, SHOULDER = 1 / 255, KERB = 2 / 255, SLABS = 3 / 255, GRAVEL = 4 / 255;
 
 /**
- * @param road unpackRoad()'s; wonder: which (its `drive`, `arches`, `boards`)
+ * @param road unpackRoad()'s; wonder: which (its `drive`, `arches`, `masonry`)
  * @param origin, cos the place it's drawn in; natural( east, north ): how high the wonder's own land is there (m over its level; the place's metres)
  */
 export function buildDrive( road, wonder, { origin, cos, natural } ) {
 
-	const laid = layRoad( road, wonder, origin, cos ), { x, y } = laid, n = road.count, { high, half, turn, bank, along, loop } = road, kind = wonder.drive, race = kind === 'race';
+	const laid = layRoad( road, wonder, origin, cos ), { x, y } = laid, n = road.count, { high, half, turn, bank, along, loop } = road, kind = wonder.drive, race = kind === 'race', { slopes } = laid;
 	const group = new Group(), solid = new Group(), lengths = [];
 	group.name = 'drive';
 	solid.name = 'drive-solid';
@@ -82,7 +82,7 @@ export function buildDrive( road, wonder, { origin, cos, natural } ) {
 		const side = across > 0 ? 1 : - 1, off = Math.max( 0, Math.abs( across ) - half[ i ] - ( side > 0 ? road.left : road.right )[ i ] - 3 ), own = natural( x[ i ] + nx[ i ] * across, y[ i ] + ny[ i ] * across );
 		if ( road.bridge[ i ] ) return own;
 		const bed = high[ i ] - UNDER - Math.abs( bank[ i ] ) * half[ i ] - road.bowl[ i ];
-		return Math.min( Math.max( own, bed - off * 1.05 ), bed + off * 1.25 );
+		return Math.min( Math.max( own, bed - off * slopes.bank ), bed + off * slopes.cut );
 
 	};
 
@@ -119,14 +119,15 @@ export function buildDrive( road, wonder, { origin, cos, natural } ) {
 	const kept = [ 0, 1 ].map( s => {
 
 		const out = new Uint8Array( n );
-		for ( let i = 0; i < n; i ++ ) out[ i ] = race || road.bridge[ i ] || drop[ s ][ i ] > ( kind === 'pass' ? 1.7 : 2.6 ) && ( s ? road.right : road.left )[ i ] < 4 ? 1 : 0;
+		for ( let i = 0; i < n; i ++ ) out[ i ] = road.bore[ i ] ? 0 : race || road.bridge[ i ] || drop[ s ][ i ] > ( kind === 'pass' ? 1.7 : 2.6 ) && ( s ? road.right : road.left )[ i ] < 4 ? 1 : 0;
 		// (No gaps of a few metres in it, nor scraps.)
 		for ( const [ fill, least ] of [ [ 1, 18 ], [ 0, 22 ] ] ) for ( let i = 0; i < n; ) { let j = i; while ( j < n && out[ j ] === out[ i ] ) j ++; if ( out[ i ] !== fill && along[ Math.min( n - 1, j ) ] - along[ i ] < least && i > 0 && j < n ) out.fill( fill, i, j ); i = Math.max( j, i + 1 ); }
+		for ( let i = 0; i < n; i ++ ) if ( road.bore[ i ] ) out[ i ] = 0;
 		return out;
 
 	} );
 
-	const surface = driveMaterial( kind ), stone = besideMaterial( 'stone' ), metal = besideMaterial( 'metal', { vertexColors: true, ...! TOUCH && { roughness: 0.55, metalness: 0.35 } } ), concrete = besideMaterial( 'concrete', { vertexColors: true } );
+	const surface = driveMaterial( kind ), stone = besideMaterial( 'stone', wonder.stone ? { color: new Color().setRGB( ...wonder.stone ) } : {} ), metal = besideMaterial( 'metal', { vertexColors: true, ...! TOUCH && { roughness: 0.55, metalness: 0.35 } } ), concrete = besideMaterial( 'concrete', { vertexColors: true } );
 	// (A steel beam's folds lean too far to stop a car, so what does is a plain upright face along it, never drawn.)
 	const unseen = new MeshBasicMaterial( { visible: false, side: DoubleSide } );
 	const posts = [];
@@ -226,7 +227,7 @@ export function buildDrive( road, wonder, { origin, cos, natural } ) {
 
 			} );
 			// And the foot of the slope over it.
-			const over = i => ! road.bridge[ i ] && ! kept[ s ][ i ] && natural( x[ i ] + nx[ i ] * side * ( half[ i ] + 5 ), y[ i ] + ny[ i ] * side * ( half[ i ] + 5 ) ) > high[ i ] + 2.2;
+			const over = i => ! road.bridge[ i ] && ! road.bore[ i ] && ! kept[ s ][ i ] && natural( x[ i ] + nx[ i ] * side * ( half[ i ] + 5 ), y[ i ] + ny[ i ] * side * ( half[ i ] + 5 ) ) > high[ i ] + 2.2;
 			runs( over, ( a, b ) => carry( wall, side, a, b, [ [ 0, - 0.6 ], [ 0.16, 1.15 ], [ 0.6, 1.2 ], [ 1.1, - 0.4 ] ], [ [ - 1, 0.1 ], [ 0, 1 ], [ 1, 0.3 ] ], i => [ edge( i ), half[ i ] + 0.8 ], ( m, u, o, c ) => ( { uv: [ m, c === 2 ? o + 5 : u ] } ) ) );
 			return;
 
@@ -275,6 +276,7 @@ export function buildDrive( road, wonder, { origin, cos, natural } ) {
 	road.spans.forEach( ( [ a, b ], number ) => {
 
 		const total = along[ b ] - along[ a ];
+		if ( wonder.masonry ) return stoneBridge( a, b, wonder.arches?.[ number ] );
 		if ( total < 24 ) return;
 		const arch = wonder.arches?.[ number ], shape = new Shape( PAINTED ), pale = [ 0.62, 0.60, 0.555 ], under = kind === 'coast' ? 1.25 : 0.9;
 		const at = m => { let k = a; while ( k < b - 1 && along[ k + 1 ] < m ) k ++; const t = Math.max( 0, Math.min( 1, ( m - along[ k ] ) / ( along[ k + 1 ] - along[ k ] ) ) ); return { i: k, t, on: ( across, up ) => { const p = spot( k, across, up ), q = spot( k + 1, across, up ); return p.map( ( v, c ) => v + ( q[ c ] - v ) * t ); } }; };
@@ -320,6 +322,8 @@ export function buildDrive( road, wonder, { origin, cos, natural } ) {
 
 	} );
 
+	for ( const bore of road.bores ) throughRock( bore );
+
 	const boards = putBoards();
 	// The rails' posts: near ones only, moved along with the car.
 	const wooden = kind === 'coast', post = posts.length ? new InstancedMesh( new BoxGeometry( wooden ? 0.2 : 0.07, wooden ? 1.7 : 2, wooden ? 0.2 : 0.12 ).translate( 0, wooden ? - 0.1 : 0.1, 0 ), new MeshLambertMaterial( { color: wooden ? 0x6b5a48 : 0x8d9194 } ), Math.min( posts.length, 700 ) ) : null;
@@ -347,13 +351,169 @@ export function buildDrive( road, wonder, { origin, cos, natural } ) {
 		dispose() { group.traverse( o => { o.geometry?.dispose(); } ); group.removeFromParent(); },
 	};
 
+	// A bridge of squared stone: walls down to the ground, open at a round arch (or a few, side by side), each edged with a ring of paler stones.
+	function stoneBridge( a, b, arch ) {
+
+		const from = along[ a ], to = along[ b ], total = to - from, wall = new Shape( STONE ), ring = new Shape( PAINTED ), pale = wonder.ring ?? [ 0.60, 0.54, 0.42 ], out = half[ a ] + 0.62;
+		const at = m => { let k = a; while ( k < b - 1 && along[ k + 1 ] < m ) k ++; const t = ( m - along[ k ] ) / ( along[ k + 1 ] - along[ k ] ); return { i: k, on: ( across, up ) => { const p = spot( k, across, up ), q = spot( k + 1, across, up ); return p.map( ( v, c ) => v + ( q[ c ] - v ) * t ); } }; };
+		const land = ( m, across ) => { const p = at( m ).on( across, 0 ); return natural( p[ 0 ], p[ 2 ] ) - p[ 1 ]; };
+		// How deep it is under the road, and so how big its arches can be.
+		let deep = 0, low = ( from + to ) / 2;
+		for ( let m = from + 1; m < to; m += 1 ) { const v = - Math.min( land( m, out ), land( m, - out ), land( m, 0 ) ) - Math.abs( m - ( from + to ) / 2 ) * 0.1; if ( v > deep ) { deep = v; low = m; } }
+		const many = arch ? 1 : Math.max( 1, Math.round( total / 19 ) ), radius = arch ? arch.wide / 2 : Math.min( total / many * 0.36, Math.max( 1.6, ( deep - 2 ) * 0.7 ) ), crown = - 1.9, spring = crown - radius;
+		const centres = many === 1 ? [ Math.max( from + radius + 1.5, Math.min( to - radius - 1.5, arch?.shift !== undefined ? ( from + to ) / 2 + arch.shift : low ) ) ] : Array.from( { length: many }, ( _, k ) => from + total * ( k + 0.5 ) / many );
+		// (Where its walls are cut: every 1.5 m, and round each arch.)
+		const cuts = new Set( [ from - 0.4, to + 0.4 ] ), STEPS = 20;
+		for ( let m = from; m < to; m += 1.5 ) if ( ! centres.some( c => Math.abs( m - c ) < radius + 0.2 ) ) cuts.add( m );
+		for ( const c of centres ) for ( let k = 0; k <= STEPS; k ++ ) cuts.add( c - radius * Math.cos( Math.PI * k / STEPS ) );
+		const list = [ ...cuts ].sort( ( p, q ) => p - q );
+		for ( const side of [ 1, - 1 ] ) {
+
+			for ( let k = 1; k < list.length; k ++ ) {
+
+				const m0 = list[ k - 1 ], m1 = list[ k ], mid = ( m0 + m1 ) / 2, c = centres.find( v => Math.abs( mid - v ) < radius ), i = at( mid ).i, facing = [ nx[ i ] * side, 0, ny[ i ] * side ];
+				const foot = m => c !== undefined ? spring + Math.sqrt( Math.max( 0, radius ** 2 - ( m - c ) ** 2 ) ) : Math.min( - 2.5, land( m, side * out ) - 2.5 ), put = ( m, up ) => wall.point( at( m ).on( side * out, up ), facing, { uv: [ m, at( m ).on( 0, up )[ 1 ] ] } );
+				wall.quad( put( m0, - 0.6 ), put( m1, - 0.6 ), put( m1, foot( m1 ) ), put( m0, foot( m0 ) ) );
+
+			}
+			for ( const c of centres ) for ( let k = 0; k < STEPS; k ++ ) {
+
+				const i = at( c ).i, facing = [ nx[ i ] * side, 0, ny[ i ] * side ], wide = Math.min( 1, 0.45 + radius * 0.05 );
+				const put = ( q, r ) => { const w = Math.PI * q / STEPS, m = c - Math.cos( w ) * r; return ring.point( at( m ).on( side * ( out + 0.07 ), spring + Math.sin( w ) * r ), facing, { uv: [ q * 0.9, r ], color: pale } ); };
+				ring.quad( put( k, radius - 0.02 ), put( k + 1, radius - 0.02 ), put( k + 1, radius + wide ), put( k, radius + wide ) );
+
+			}
+
+		}
+
+		// The inside of each arch, from one side to the other, and its legs down to the ground.
+		for ( const c of centres ) {
+
+			const i = at( c ).i, ax = [ ny[ i ], - nx[ i ] ];
+			for ( let k = 0; k < STEPS; k ++ ) {
+
+				const put = ( q, across ) => { const w = Math.PI * q / STEPS, m = c - Math.cos( w ) * radius, p = at( m ).on( across, spring + Math.sin( w ) * radius ); return wall.point( p, [ ax[ 0 ] * Math.cos( w ), - Math.sin( w ), ax[ 1 ] * Math.cos( w ) ], { uv: [ across, w * radius ] } ); };
+				wall.quad( put( k, - out ), put( k + 1, - out ), put( k + 1, out ), put( k, out ) );
+
+			}
+			for ( const way of [ - 1, 1 ] ) { const m = c + way * radius, foot = Math.min( spring - 0.5, land( m, 0 ) - 3, land( m, out ) - 3, land( m, - out ) - 3 ), facing = [ - ax[ 0 ] * way, 0, - ax[ 1 ] * way ]; wall.face( [ [ - out, spring ], [ out, spring ], [ out, foot ], [ - out, foot ] ].map( ( [ o, u ] ) => at( m ).on( o, u ) ), facing, q => ( { uv: [ q === 0 || q === 3 ? - out : out, q < 2 ? spring : foot ] } ) ); }
+
+		}
+
+		solid.add( wall.mesh( stone, 'drive-walls' ), ring.mesh( concrete, 'drive-concrete' ) );
+
+	}
+
+	// A tunnel through a spur of the cliff: the rock over the road (the land itself lies open there, under the road), and the bore through it.
+	function throughRock( { from: a, to: b, roof } ) {
+
+		const from = along[ a ] - 1, to = along[ b ] + 1, shape = new Shape( PAINTED ), rows = Math.max( 4, Math.ceil( ( to - from ) / 3 ) );
+		const at = m => { let k = Math.max( 0, a - 1 ); while ( k < Math.min( n - 2, b + 1 ) && along[ k + 1 ] < m ) k ++; const t = ( m - along[ k ] ) / ( along[ k + 1 ] - along[ k ] ); return { i: k, on: ( across, up ) => { const p = spot( k, across, up ), q = spot( k + 1, across, up ); return p.map( ( v, c ) => v + ( q[ c ] - v ) * t ); } }; };
+		const rough = ( ...v ) => { const w = Math.sin( v[ 0 ] * 12.9898 + v[ 1 ] * 78.233 ) * 43758.5453; return ( w - Math.floor( w ) ) * 2 - 1; }, over = ( o, m ) => {
+
+			// The hill's own height over the road there, and the rock left standing over the bore where the map's hill is worn down.
+			const j = Math.max( a, Math.min( b, at( m ).i ) ) - a; let c = 0;
+			while ( c < ROOF.length - 2 && ROOF[ c + 1 ] > o ) c ++;
+			const t = ( ROOF[ c ] - o ) / ( ROOF[ c ] - ROOF[ c + 1 ] ), hill = Math.min( roof[ c ][ j ] + ( roof[ c + 1 ][ j ] - roof[ c ][ j ] ) * t, 34 ), up = roof[ 3 ][ j ] > roof[ 7 ][ j ] ? 1 : - 1;
+			const mid = 1 - Math.abs( ( m - from ) / ( to - from ) * 2 - 1 ), off = o * up;
+			return Math.max( hill, 10 + 3 * Math.sqrt( mid ) - ( off > 12 ? ( off - 12 ) * 0.5 : off < - 9 ? ( - 9 - off ) * 1.2 : 0 ) );
+
+		};
+
+		const W = half[ a ] + 0.85, HIGH = 6.2, SIDE = 3.4, inside = [], N = 14;
+		for ( let k = 0; k <= N; k ++ ) { const w = Math.PI * k / N; inside.push( [ W * Math.cos( w ), SIDE + ( HIGH - SIDE ) * Math.sin( w ) ] ); }
+		const arch = o => Math.abs( o ) >= W ? - 5 : SIDE + ( HIGH - SIDE ) * Math.sqrt( 1 - ( o / W ) ** 2 );
+		const spots = [ ...new Set( [ 30, 26, 22, 18.5, 15, 12, 9, 6.5, W + 0.01, ...inside.slice( 1, - 1 ).map( q => q[ 0 ] ), - W - 0.01, - 6.5, - 9, - 12, - 15, - 18.5, - 22, - 26, - 30 ] ) ].sort( ( p, q ) => q - p );
+		const rock = ( up, seed ) => { const v = 0.92 + 0.16 * rough( seed, 3 ), g = up > 0.75 ? 1 : 0, c = g ? [ 0.24, 0.26, 0.14 ] : [ 0.345, 0.325, 0.29 ]; return c.map( q => Math.min( 1, q * v ) ); };
+		// (Flat faces, each of its own shade, as broken rock is.)
+		const facet = ( corners, toward, seed, dark ) => {
+
+			for ( const [ p, q, r ] of [ [ corners[ 0 ], corners[ 1 ], corners[ 2 ] ], [ corners[ 0 ], corners[ 2 ], corners[ 3 ] ] ] ) {
+
+				const u = q.map( ( v, c ) => v - p[ c ] ), w = r.map( ( v, c ) => v - p[ c ] ), f = [ u[ 1 ] * w[ 2 ] - u[ 2 ] * w[ 1 ], u[ 2 ] * w[ 0 ] - u[ 0 ] * w[ 2 ], u[ 0 ] * w[ 1 ] - u[ 1 ] * w[ 0 ] ], l = Math.hypot( ...f );
+				if ( l < 1e-4 ) continue;
+				const s = f[ 0 ] * toward[ 0 ] + f[ 1 ] * toward[ 1 ] + f[ 2 ] * toward[ 2 ] < 0 ? - 1 / l : 1 / l, facing = f.map( v => v * s ), colour = ( dark ?? rock( facing[ 1 ], seed ) ), corner = v => shape.point( v, facing, { uv: [ v[ 0 ] + v[ 2 ], v[ 1 ] ], color: colour } );
+				// (Turned to face out, whichever way round it came: x goes west in the scene.)
+				const [ i0, i1, i2 ] = [ corner( p ), corner( q ), corner( r ) ];
+				if ( s > 0 ) shape.index.push( i0, i2, i1 ); else shape.index.push( i0, i1, i2 );
+
+			}
+
+		};
+
+		// (The land there, over the road: what the rock comes down to.)
+		const under = ( m, o ) => { const p = at( m ).on( o, 0 ); return natural( p[ 0 ], p[ 2 ] ) - p[ 1 ]; }, skin = [];
+		for ( let r = 0; r <= rows; r ++ ) {
+
+			const m = from + ( to - from ) * r / rows, end = r === 0 || r === rows;
+			skin.push( spots.map( ( o, c ) => {
+
+				const edge = Math.abs( o ) >= 29, tall = edge ? Math.min( over( o, m ) - 5, under( m, o ) - 4 ) : over( o, m ), wild = edge ? 0 : 0.9, k = r * 31 + c;
+				const lean = end ? ( r ? - 1 : 1 ) * Math.min( 2.4, Math.max( 0, tall - arch( o ) ) * 0.16 + 0.5 * rough( k, 5 ) + 0.5 ) : 0;
+				return at( m + lean ).on( o + wild * 0.5 * rough( k, 1 ), Math.max( tall + wild * rough( k, 2 ), Math.abs( o ) < W + 1 ? HIGH + 1.2 : - 90 ) );
+
+			} ) );
+
+		}
+		for ( let r = 1; r <= rows; r ++ ) for ( let c = 1; c < spots.length; c ++ ) facet( [ skin[ r - 1 ][ c - 1 ], skin[ r - 1 ][ c ], skin[ r ][ c ], skin[ r ][ c - 1 ] ], [ 0, 1, 0 ], r * 17 + c );
+		// Its two faces, round the mouths.
+		for ( const [ r, way ] of [ [ 0, - 1 ], [ rows, 1 ] ] ) {
+
+			const m = r ? to : from, here = at( m ), i = here.i, toward = [ ny[ i ] * way, 0.1, - nx[ i ] * way ], foot = o => here.on( o, Math.abs( o ) > W ? Math.min( - 5, under( m, o ) - 3 ) : arch( o ) );
+			for ( let c = 1; c < spots.length; c ++ ) {
+
+				const o0 = spots[ c - 1 ], o1 = spots[ c ], base = [ foot( o0 ), foot( o1 ) ];
+				if ( Math.abs( o0 ) > W && Math.abs( o1 ) < W ) base[ 0 ] = here.on( o0, SIDE );
+				if ( Math.abs( o0 ) < W && Math.abs( o1 ) > W ) base[ 1 ] = here.on( o1, SIDE );
+				const top = [ skin[ r ][ c - 1 ], skin[ r ][ c ] ], mid = top.map( ( t, e ) => t.map( ( v, q ) => ( v + base[ e ][ q ] ) / 2 + ( q === 1 ? 0 : 0.35 * rough( c + e, r + q ) ) ) );
+				if ( Math.min( top[ 0 ][ 1 ] - base[ 0 ][ 1 ], top[ 1 ][ 1 ] - base[ 1 ][ 1 ] ) < 0.2 && Math.max( top[ 0 ][ 1 ] - base[ 0 ][ 1 ], top[ 1 ][ 1 ] - base[ 1 ][ 1 ] ) < 0.2 ) continue;
+				facet( [ base[ 0 ], base[ 1 ], mid[ 1 ], mid[ 0 ] ], toward, c + 40 );
+				facet( [ mid[ 0 ], mid[ 1 ], top[ 1 ], top[ 0 ] ], toward, c + 61 );
+
+			}
+
+		}
+
+		// A ring of squared stone round each mouth.
+		for ( const [ m, way ] of [ [ from, - 1 ], [ to, 1 ] ] ) {
+
+			const here = at( m ), i = here.i, front = [ ny[ i ] * way, 0, - nx[ i ] * way ], out = 0.55, round = [ [ W, - 1 ], ...inside, [ - W, - 1 ] ], wider = ( [ o, u ] ) => [ o + Math.sign( o ) * 0.8 * Math.min( 1, Math.abs( o ) / W * 1.6 ), u + ( u > SIDE ? ( u - SIDE ) / ( HIGH - SIDE ) * 0.85 : 0 ) ];
+			const put = ( [ o, u ], off ) => { const p = here.on( o, u ); return [ p[ 0 ] + front[ 0 ] * off, p[ 1 ], p[ 2 ] + front[ 2 ] * off ]; };
+			for ( let c = 1; c < round.length; c ++ ) {
+
+				const p = round[ c - 1 ], q = round[ c ], shade = [ 0.42, 0.38, 0.30 ].map( v => v * ( 1 + 0.12 * rough( c, 9 ) ) );
+				facet( [ put( p, out ), put( q, out ), put( wider( q ), out ), put( wider( p ), out ) ], front, 0, shade );
+				facet( [ put( wider( p ), out ), put( wider( q ), out ), put( wider( q ), - 1 ), put( wider( p ), - 1 ) ], [ nx[ i ] * ( p[ 0 ] + q[ 0 ] ), p[ 1 ] + q[ 1 ], ny[ i ] * ( p[ 0 ] + q[ 0 ] ) ], 0, shade );
+				facet( [ put( p, out ), put( q, out ), put( q, - 0.2 ), put( p, - 0.2 ) ], [ - nx[ i ] * ( p[ 0 ] + q[ 0 ] ), - Math.max( 0, p[ 1 ] + q[ 1 ] - 2 * SIDE ), - ny[ i ] * ( p[ 0 ] + q[ 0 ] ) ], 0, shade );
+
+			}
+
+		}
+
+		// The bore: rough walls and a vault, darker further in.
+		const ring = [ [ W, - 3 ], ...inside, [ - W, - 3 ] ];
+		for ( let r = 0; r < rows; r ++ ) {
+
+			const m0 = from + ( to - from ) * r / rows, m1 = from + ( to - from ) * ( r + 1 ) / rows, deep = Math.min( ( m0 + m1 ) / 2 - from, to - ( m0 + m1 ) / 2 ), lit = 0.16 + 0.34 * Math.exp( - deep / 7 ), i = at( m0 ).i;
+			for ( let c = 1; c < ring.length; c ++ ) {
+
+				const [ o0, u0 ] = ring[ c - 1 ], [ o1, u1 ] = ring[ c ], p = at( m0 ), q = at( m1 ), v = lit * ( 1 + 0.12 * rough( c, r ) );
+				facet( [ p.on( o0, u0 ), p.on( o1, u1 ), q.on( o1, u1 ), q.on( o0, u0 ) ], [ - nx[ i ] * ( o0 + o1 ), - Math.max( 0, u0 + u1 - 2 * SIDE ), - ny[ i ] * ( o0 + o1 ) ], 0, [ v, v * 0.96, v * 0.88 ] );
+
+			}
+
+		}
+		solid.add( shape.mesh( besideMaterial( 'rock', { vertexColors: true } ), 'drive-rock' ) );
+
+	}
+
 	// Boards by the road: a bend's name coming up to it, a hairpin's number at its outside, a bridge's or a pass's name.
 	function putBoards() {
 
 		if ( typeof document === 'undefined' ) return [];
 		const said = [];
 		if ( race ) for ( const [ i, name ] of road.names ) { let k = i, back = 0; while ( back < 45 && k > 0 ) { k --; back = along[ i ] - along[ k ]; } said.push( { i: k, side: 1, words: [ name ], off: road.left[ k ] + 1.6 } ); }
-		if ( kind === 'pass' ) {
+		if ( kind === 'pass' && wonder.top ) {
 
 			let best = 0;
 			for ( let i = 0; i < n; i ++ ) if ( high[ i ] > high[ best ] ) best = i;
@@ -363,7 +523,7 @@ export function buildDrive( road, wonder, { origin, cos, natural } ) {
 			said.push( { i: best, side: 1, words: [ wonder.top ?? wonder.name, `${ Math.round( high[ best ] + wonder.level ) } m` ], off: 2.2, brown: true } );
 
 		}
-		for ( const [ number, name ] of Object.entries( wonder.bridges ?? {} ) ) { const [ a, b ] = road.spans[ number ]; for ( const [ i, side ] of [ [ a - 3, - 1 ], [ b + 3, 1 ] ] ) said.push( { i: i_( i ), side, words: [ name ], off: 1.9, both: false, green: true, back: side > 0 } ); }
+		for ( const [ number, name ] of Object.entries( wonder.bridges ?? {} ) ) { const [ a, b ] = road.spans[ number ]; for ( const [ i, side ] of [ [ a - 3, - 1 ], [ b + 3, 1 ] ] ) said.push( { i: i_( i ), side, words: [ name ], off: 1.9, both: false, green: ! wonder.masonry, brown: !! wonder.masonry, back: side > 0 } ); }
 		if ( ! said.length ) return [];
 		// All their faces on one picture.
 		const columns = 4, rows = Math.ceil( said.length / columns ), W = TOUCH ? 192 : 384, H = W / 4, canvas = document.createElement( 'canvas' );
