@@ -206,3 +206,52 @@ test( 'tapping Made by and Drawn changes the solid, as the dropdown did', async 
 	assert.deepEqual( errors, [] );
 
 } );
+
+test( 'with ft-in on, length boxes show and take feet and inches; the value stays metres', async () => {
+
+	const box = label => page.locator( '.lil-gui.lil-root .lil-controller:visible', { has: page.locator( '.lil-name', { hasText: new RegExp( `^${ label }$`, 'i' ) } ) } );
+	const height = () => page.evaluate( () => window.twin.sidebar.getSelected().params.height );
+	const type = async ( label, text, key = 'Enter' ) => {
+
+		const input = box( label ).locator( 'input' );
+		await input.click();
+		await input.fill( text );
+		await input.press( key );
+		await settle( 200 );
+
+	};
+	assert.equal( await height(), 1 );
+	await page.click( '#units-toggle' );
+	await settle( 200 );
+	assert.equal( await box( 'Height' ).locator( 'input' ).inputValue(), '3\'-3 3/8"' );
+	// The box says its own unit: no "m" beside it; Heading keeps its degrees.
+	assert.equal( ( await panel() ).rows.find( r => r.label === 'height' ).unit ?? '', '' );
+	assert.equal( await box( 'Height' ).evaluate( r => r.classList.contains( 'has-unit' ) ), false );
+	assert.equal( ( await panel() ).rows.find( r => r.label === 'heading' ).unit, '°' );
+	// Typed as feet and inches, not read as 4 m while typing, and not rounded to a metric step.
+	await type( 'Height', '4\' 6"' );
+	assert.equal( await height(), 1.3716 );
+	assert.equal( await box( 'Height' ).locator( 'input' ).inputValue(), '4\'-6"' );
+	// A bare number is feet; metric typed still works.
+	await type( 'Height', '2', 'Tab' );
+	assert.equal( await height(), 0.6096 );
+	await type( 'Height', '750 mm' );
+	assert.equal( await height(), 0.75 );
+	// Arrow keys go an inch a press.
+	await box( 'Height' ).locator( 'input' ).click();
+	await box( 'Height' ).locator( 'input' ).press( 'ArrowUp' );
+	await box( 'Height' ).locator( 'input' ).press( 'Enter' );
+	await settle( 200 );
+	assert.equal( Math.round( await height() * 1e6 ) / 1e6, 0.7754 );
+	// East is a length too.
+	await type( 'East', '-1\' 0"' );
+	assert.equal( await page.evaluate( () => window.twin.sidebar.getSelected().state.east ), - 0.3048 );
+	await shot( 'imperial' );
+	// Back to metres: the boxes show metres and their unit again.
+	await page.click( '#units-toggle' );
+	await settle( 200 );
+	assert.equal( Number( await box( 'Height' ).locator( 'input' ).inputValue() ), 0.7754 );
+	assert.equal( ( await panel() ).rows.find( r => r.label === 'height' ).unit, 'm' );
+	assert.deepEqual( errors, [] );
+
+} );

@@ -243,7 +243,8 @@ export function createPlacementPanel( models ) {
 		if ( result.points ) {
 
 			const { points, east, north } = recentre( result.points, entry.state );
-			next = { east, north, params: kindParams( kind, kind.resize.withPoints( entry.params, points, { moved: - 1, inserted: result.inserted, removed: result.removed } ) ) };
+			const change = result.inserted !== undefined ? { inserted: result.inserted } : result.removed !== undefined ? { removed: result.removed } : null;
+			next = { east, north, params: kindParams( kind, kind.resize.withPoints( entry.params, points, { moved: - 1, ...change } ) ), change };
 			if ( kind.resize.valid && ! kind.resize.valid( next.params ) ) next = null;
 
 		}

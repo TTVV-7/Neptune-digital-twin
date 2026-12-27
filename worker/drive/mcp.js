@@ -2,6 +2,7 @@ import { HttpError, json, randomToken } from '../http.js';
 import { bearerAccount } from './oauth.js';
 import { ACCOUNT_BYTES, LOG_KEEP_MS, blankColumn, countView, mayView, planOf, projectLimit, projectLimitMessage } from './build.js';
 import { salesOn } from './billing.js';
+import { exportLink, projectIfc } from './build-exports.js';
 import { search } from './search.js';
 import { VIEW_PIXELS, base64, siteView, tilesKey } from './site-view.js';
 import CATALOG from './build-catalog.json' with { type: 'json' };
@@ -26,6 +27,7 @@ import { CEMENTS, PLACEMENTS } from '../../src/form-pressure.js';
 import { BAR_OPTIONS, sizeText } from '../../src/rebar-sizes.js';
 import { DATUM_RANGE, datumText, normaliseDatum, saveDatum } from '../../src/datum.js';
 import { originHeight } from '../../src/origin-design.js';
+import { ESTIMATE_WITHIN, geoidHeight, loadGeoid, mapElevation } from '../../src/geoid.js';
 import { againstOf, facesCompass, facesTouching, pourFaces } from '../../src/against-design.js';
 import { facesOnSite, fixedLevels, isWorkItem, levelsOf, pourWorks, ringsOnSite, tiersOnSite, topRings, touchingOf } from '../../src/pour-works.js';
 import { ADHESIVES } from '../../src/concrete-design.js';
@@ -482,6 +484,10 @@ const TOOLS = [
 		name: 'share_project', title: 'Share a project', description: 'A link anyone can open to see the project (read only).',
 		inputSchema: { type: 'object', properties: { ...project }, required: [ 'project_id' ] }, run: shareProject,
 	},
+	{
+		name: 'export_ifc', title: 'Export an IFC file', description: 'The project\'s concrete as an IFC4 file for BIM software (Revit, Tekla, Navisworks, Solibri), the same file as the editor\'s Export IFC: a download link that works for an hour for anyone who has it, and what\'s in the file. Real elements: footings, walls, slabs, columns and extruded pours, every bar, existing structures and what\'s demolished of them, anchor rods with their plates and grout; metres, x east and y north of the site point, z its EL with a datum set. Not in it: solids drawn in the editor (its own Export IFC has those), equipment, earthworks, trenches, markups, and anything hidden or on a layer that\'s off. phase: only what\'s there in that construction phase. Give the person the link: the file is written from the project as it\'s saved when it\'s opened.',
+		inputSchema: { type: 'object', properties: { ...project, phase: { type: [ 'string', 'number' ], description: 'a construction phase\'s name or number (set_phases)' } }, required: [ 'project_id' ] }, run: exportIfc,
+	},
 ];
 
 class ToolError extends Error {}
@@ -903,6 +909,19 @@ function describe( item, index, layers = null, items = [] ) {
 
 }
 
+// The geoid table (geoid.js), from the site's own files, fetched once per Worker.
+let geoid = null;
+let geoidLoaded = false;
+async function geoidTable( env, url ) {
+
+	if ( geoidLoaded ) return geoid;
+	if ( ! env.ASSETS ) return null;
+	geoid = await loadGeoid( path => env.ASSETS.fetch( new Request( new URL( path, url ?? 'https://worlddrive.app' ).href ) ) );
+	geoidLoaded = geoid !== null;
+	return geoid;
+
+}
+
 async function getProject( { env, account, url }, args ) {
 
 	const row = await ownProject( env, account, args.project_id );
@@ -931,6 +950,10 @@ async function getProject( { env, account, url }, args ) {
 	// has measured it off the map.
 	const origin = row.blank ? null : originHeight( row.layout, { lat: row.lat, lon: row.lon } );
 	const level0 = row.blank ? {} : { level_0: origin === null ? 'the ground at the site point (the editor sets it from the map when it next opens the project)' : `the ground at the site point, ${ origin.toFixed( 2 ) } m over the WGS84 ellipsoid` };
+	// With it, the site point's EL as the map gives it (that less the geoid's height), to help pick
+	// a datum when the drawings' survey EL isn't to hand.
+	const mapEl = origin === null ? null : mapElevation( origin, geoidHeight( await geoidTable( env, url ), row.lat, row.lon ) );
+	if ( mapEl !== null && geoidLoaded ) level0.site_point_el_from_map = { el: mapEl, within_m: ESTIMATE_WITHIN, note: `Google's ground at the site point over the EGM96 geoid: an estimate. ${ el === null ? 'set_datum with the surveyed EL from the drawings (or this, until there is one).' : `The datum set is EL ${ el.toFixed( 3 ) }${ Math.abs( el - mapEl ) > ESTIMATE_WITHIN * 2 ? `, ${ Math.abs( el - mapEl ).toFixed( 1 ) } m from it: check the datum and the drawings' vertical datum` : '' }.` }` };
 	// Things far from the site point: most likely left there by mistake (drawn at another place).
 	const strays = listed.filter( item => Math.hypot( item.east ?? 0, item.north ?? 0 ) > FAR_FROM_SITE ).map( item => ( { index: item.index, name: item.name, east: item.east, north: item.north } ) );
 	return text( { project_id: row.id, name: row.name, site: row.site, ...where, ...level0, ...el === null ? {} : { datum: { site_point_el: el } }, ...strays.length ? { far_from_site: { note: `More than ${ FAR_FROM_SITE / 1000 } km from the site point: most likely put there by mistake. Move or remove them.`, items: strays } } : {}, version: row.updated_at, editor: editorLink( url.origin, row ), ...drawing, ...phases.phases.length ? { phases: phases.phases.map( phase => phase.name ) } : {}, ...sections.length ? { sections } : {}, ...verify.length ? { verify_on_site: verify } : {}, items: listed } );
@@ -4065,6 +4088,25 @@ async function shareProject( { env, account, url }, args ) {
 	siteInLink( link, row );
 	link.searchParams.set( 'view', token );
 	return text( { share: link.href, note: 'Anyone with the link sees the project, read only.' } );
+
+}
+
+// The project's IFC file (build-exports.js) as a link to download it: it's too big to send back here.
+async function exportIfc( context, args ) {
+
+	const { env, account, now } = context;
+	const row = await ownProject( env, account, args.project_id );
+	const phase = args.phase === undefined || args.phase === null || args.phase === '' ? null : phaseArg( normalisePhases( row.layout.extras?.phases ), args.phase, 'phase' );
+	const { counts, summary: said, skipped, hidden, file, text: ifc } = projectIfc( row, row.layout, { phase: phase?.id ?? null, now } );
+	if ( ! counts.elements && ! counts.rods ) throw new ToolError( `Nothing to export to IFC${ phase ? ` in ${ phase.name }` : '' }: no concrete pours, existing structures or anchor rods shown${ skipped.solid ? ' (its solids only go in the editor\'s own Export IFC)' : '' }.` );
+	const link = await exportLink( context, row, { format: 'ifc', phase: phase?.id ?? null } );
+	return text( {
+		download: link.url, file, size_kb: Math.ceil( ifc.length / 1024 ), works_until: new Date( link.expires ).toISOString(), contents: said,
+		...phase ? { phase: phase.name } : {},
+		...hidden ? { hidden_left_out: hidden } : {},
+		...skipped.solid ? { solids: 'The solids aren\'t in this file: Export IFC in the editor\'s library footer writes them too.' } : {},
+		note: 'Anyone with the link can download the file until then. A planning model: the structure is the engineer of record\'s.',
+	} );
 
 }
 

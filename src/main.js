@@ -64,6 +64,7 @@ import { CITY_COVERS, MAP, OWN_MAP, asMapped, inUse, mapTitle, setUpMapChoice, t
 import { OwnMap } from './vancouver/own-map.js';
 import { setUpUtilities } from './vancouver/utilities.js';
 import { setUpGroundLayers } from './ground-layers/ground-layers.js';
+import { geoidHeight, loadGeoid, mapElevation } from './geoid.js';
 
 // Console errors and recent clicks and keys, kept from the start for Report bug (bug-report.js).
 startErrorLog();
@@ -480,14 +481,26 @@ function start( apiKey, keySource, noKeySaying = 'Running without Google tiles: 
 		// World Drive Build on the map: level 0 on the ground at the site point (origin-height.js).
 		originHeight = BUILD_APP ? setUpOriginHeight( { site: SITE, tiles: inUse.own ? null : tiles, layout, models, showBanner: ( message, ms ) => showBanner( message, ms ), toast, flushSaves: () => started[ FEATURES.indexOf( setUpCloud ) ]?.flushSave?.() } ) : null;
 		getDatumEl = () => datumSetting?.el ?? null;
+		// On the map, the datum box offers the site point's EL as the map gives it: level 0's height
+		// over the ellipsoid (the ground there, measured) less the geoid's (geoid.js).
+		if ( originHeight?.height !== null && originHeight?.height !== undefined && datumSetting ) {
+
+			loadGeoid( path => fetch( path ) ).then( table => {
+
+				if ( table ) datumSetting.setEstimate( mapElevation( originHeight.height, geoidHeight( table, SITE.lat, SITE.lon ) ) );
+
+			} );
+
+		}
+
 		// A new datum: the panels that show levels as EL (an underlay's) shown again.
 		datumSetting?.onChange( () => {
 
 			for ( const entry of models.entries ) panel.refresh?.( entry );
 
 		} );
-		// Export IFC (the library's footer): the concrete work as an IFC file for BIM software.
-		const ifcExport = setUpIfcExport( { button: document.querySelector( '#library .export-ifc' ), models, solids, concrete: started[ FEATURES.indexOf( setUpEarthworks ) ]?.concrete ?? null, layers, getDatum: () => getDatumEl(), getProjectName: () => started[ FEATURES.indexOf( setUpCloud ) ]?.projectName ?? null, site: SITE, toast } );
+		// Export IFC (the library's footer): the concrete work and equipment as an IFC file for BIM software.
+		const ifcExport = setUpIfcExport( { button: document.querySelector( '#library .export-ifc' ), models, library, solids, concrete: started[ FEATURES.indexOf( setUpEarthworks ) ]?.concrete ?? null, layers, getDatum: () => getDatumEl(), getProjectName: () => started[ FEATURES.indexOf( setUpCloud ) ]?.projectName ?? null, site: SITE, toast } );
 		if ( window.twin ) window.twin.ifcExport = ifcExport;
 		// Export DXF (beside it): the plan as an AutoCAD drawing.
 		const planExport = setUpPlanExport( { button: document.querySelector( '#library .export-dxf' ), snaps, getProjectName: () => started[ FEATURES.indexOf( setUpCloud ) ]?.projectName ?? null, site: SITE, toast, getGrid: () => survey.grid } );
@@ -502,8 +515,8 @@ function start( apiKey, keySource, noKeySaying = 'Running without Google tiles: 
 		// A drawn rectangle, circle or polygon: Extrude into a solid in its P panel (solids.js).
 		if ( markups ) solids.addOutlineAction( getKind( 'markup' ) );
 		const measure = markups ? setUpMeasureTool( { ...features, markups } ) : null;
-		// The tool bar: Select, Move, Push/Pull, Measure (1-4), each showing only its own handles.
-		tools = setUpTools( { handles: sidebar.handles, sidebar, measure, isDriving: () => driver.active, isWalking: () => controls.mode === 'walk' && controls.enabled, onUpdate: features.onUpdate } );
+		// The tool bar: Select, Move, Push/Pull, Measure (Esc, J, K, M), each showing only its own handles.
+		tools = setUpTools( { handles: sidebar.handles, sidebar, measure, isDriving: () => driver.active, isWalking: () => controls.mode === 'walk' && controls.enabled, isLooking: () => controls.locked, onUpdate: features.onUpdate } );
 		// Section lines anywhere (A-A) and their drawings, from what the earthworks dig and place.
 		const sections = setUpSectionLines( { ...features, earthworks: started[ FEATURES.indexOf( setUpEarthworks ) ] } );
 		// Print sheets (Print, Ctrl+P): the plan at a true scale in a title block, with sections, as a PDF.

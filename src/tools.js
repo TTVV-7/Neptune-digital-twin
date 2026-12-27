@@ -1,10 +1,12 @@
-// The tool bar (left edge, while building, but not while drawing), Shapr3D's way: one tool at a time, and only that
+// The tool bar (left edge, with the library open or something selected, but not while drawing), Shapr3D's way: one tool at a time, and only that
 // tool's handles over what's selected (handles.js TOOL_HANDLES), so nothing moves by accident.
 //   Select (Esc): click to select, Shift+click for more. No handles; dragging moves nothing.
 //   Move (J): the east, north and up arrows and the turning ring; drag the item itself to slide it.
 //   Push/Pull (K): click a face (a side, its top or bottom) for its arrow; the corner and edge grips,
 //     a pit's depth, a row's points and the lengths of an outline's edges.
 //   Measure (M): the Measure tool (measure-tool.js); ending it goes back to Select.
+// With the library closed it comes and goes with the selection, at the left edge of the screen, and
+// its keys with it; M measures either way.
 // (The number keys are the view cube's views.) Esc goes back to Select, as it lets go of what's
 // selected. The tool isn't kept between visits: each
 // visit starts on Select. (window.WD_TOOL, set before the page loads, starts it on another, such
@@ -23,8 +25,9 @@ export const TOOLS = [
 
 // handles: sidebar.handles (setTool). sidebar: for whether building is open, and the Measure tool
 // (getTool, cancelDrawing). measure: measure-tool.js's api, or null. isDriving(): in a vehicle.
-// isWalking(): walking (player.js), where K picks the next character instead.
-export function setUpTools( { handles, sidebar, measure = null, isDriving = () => false, isWalking = () => false, onUpdate } ) {
+// isWalking(): walking (player.js), where K picks the next character instead. isLooking(): the pointer
+// is captured to look around, when nothing's handles show.
+export function setUpTools( { handles, sidebar, measure = null, isDriving = () => false, isWalking = () => false, isLooking = () => false, onUpdate } ) {
 
 	const start = typeof window.WD_TOOL === 'string' && ( window.WD_TOOL === 'all' || TOOL_HANDLES[ window.WD_TOOL ] ) ? window.WD_TOOL : 'select';
 	let tool = start;
@@ -68,6 +71,9 @@ export function setUpTools( { handles, sidebar, measure = null, isDriving = () =
 	}, { passive: false } );
 
 	const measuring = () => !! measure && sidebar.getTool() === measure.tool;
+	// Whether there's something for the tools to work on: the library open (building), or closed with
+	// something selected or being measured.
+	const inUse = () => ! isDriving() && ( sidebar.isOpen() || measuring() || ( sidebar.getSelection().length > 0 && ! isLooking() ) );
 
 	function set( name ) {
 
@@ -101,12 +107,22 @@ export function setUpTools( { handles, sidebar, measure = null, isDriving = () =
 
 	window.addEventListener( 'keydown', e => {
 
-		if ( e.ctrlKey || e.metaKey || e.altKey || e.repeat || isDriving() || ! sidebar.isOpen() || typing( e ) ) return;
+		if ( e.ctrlKey || e.metaKey || e.altKey || e.repeat || isDriving() || typing( e ) ) return;
+		// Esc goes back to Select whether or not the bar's still there: with the library closed, the same
+		// Esc has just let go of what was selected (sidebar.js), and Move left on would slide the next
+		// thing pressed.
+		if ( e.code === 'Escape' ) {
+
+			if ( ( tool === 'move' || tool === 'push' ) && ! handles.busy && ! e.defaultPrevented ) set( 'select' );
+			return;
+
+		}
+
+		if ( ! inUse() ) return;
 		// (M is the Measure tool's own key: the bar follows it. Walking, K is the next character's.)
 		if ( e.code === 'KeyK' && isWalking() ) return;
 		if ( e.code === 'KeyJ' ) set( 'move' );
 		else if ( e.code === 'KeyK' ) set( 'push' );
-		else if ( e.code === 'Escape' && ( tool === 'move' || tool === 'push' ) && ! handles.busy && ! e.defaultPrevented ) set( 'select' );
 
 	} );
 
@@ -114,9 +130,9 @@ export function setUpTools( { handles, sidebar, measure = null, isDriving = () =
 
 		// Out of the way while a drawing tool (a wall, a footing, a markup) takes the clicks: its
 		// points may go anywhere on the map.
-		const shown = sidebar.isOpen() && ! isDriving() && ( ! sidebar.getTool() || measuring() );
+		const shown = inUse() && ( ! sidebar.getTool() || measuring() );
 		if ( root.hidden === shown ) root.hidden = ! shown;
-		// Just right of the library, where it runs down the left.
+		// Just right of the library, where it runs down the left; by the edge with it closed (handles.css).
 		if ( shown ) {
 
 			const library = document.getElementById( 'library' );
