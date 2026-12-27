@@ -64,3 +64,26 @@ test( 'it goes there and back without a jump, no faster than it can, and fades o
 	}
 
 } );
+
+test( 'one a road runs on to takes cars, and comes in at a ramp; the rest at a floating stage', async () => {
+
+	const { buildLandings } = await import( '../src/drive-app/city/ferry-landings.js' ), pieces = [ { name: 'A - B', line: line( [ 0, 340 ], [ 0, - 3000 ] ) } ], up = list => list.map( r => ( { ...r, landings: r.landings.map( l => ( { ...l, y: 3 } ) ) } ) );
+	const [ car ] = planFerries( pieces, { half, wet, driven: ( x, y ) => Math.hypot( x, y - 340 ) < 4 } ), [ foot ] = planFerries( pieces, { half, wet } );
+	assert.equal( car.boat, 'car' );
+	assert.equal( foot.boat, 'cat' );
+	assert.equal( car.landings[ 0 ].piles.length, 6 );
+	for ( const route of [ car, foot ] ) { const [ { shore, bow, gap }, ...more ] = route.landings; assert.equal( more.length, 0 ); assert.ok( Math.abs( shore[ 1 ] - 340 ) < 1 && bow[ 1 ] < 300 && gap > 30 && gap < 90 ); }
+	const { count, solid } = buildLandings( up( [ car, foot ] ) );
+	assert.deepEqual( count, { ramps: 1, stages: car.landings[ 0 ].bow[ 1 ] - foot.landings[ 0 ].bow[ 1 ] > 16 || foot.landings[ 0 ].bow[ 1 ] - car.landings[ 0 ].bow[ 1 ] > 16 ? 1 : 0 } );
+	assert.equal( buildLandings( up( [ foot ] ) ).count.stages, 1 );
+	for ( const { geometry } of solid.children ) for ( const v of geometry.attributes.position.array ) assert.ok( Number.isFinite( v ) );
+
+} );
+
+test( "a landmark's own berth has its own ships: no other car ferry comes in", () => {
+
+	const pieces = [ { name: 'A - B', line: line( [ 0, 340 ], [ 0, - 3000 ] ) } ], driven = ( x, y ) => Math.hypot( x, y - 340 ) < 4, theirs = ( x, y ) => Math.hypot( x, y - 340 ) < 50;
+	assert.equal( planFerries( pieces, { half, wet, driven, theirs } ).length, 0 );
+	assert.equal( planFerries( pieces, { half, wet, theirs } ).length, 1 );
+
+} );
