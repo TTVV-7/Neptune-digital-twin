@@ -8,6 +8,8 @@ export const GAME_COVERS = {
 	'moon-base': '/art/covers/moon-base.webp',
 	'mars-colony': '/art/covers/mars-colony.webp',
 	finds: '/art/covers/finds.webp',
+	'highway-heist': '/art/covers/highway-heist.webp',
+	'hometown-heist': '/art/covers/hometown-heist.webp',
 };
 
 // The corner button (since 2026-12-04): "Account and settings", top right on the globe and in the
@@ -60,7 +62,7 @@ export function setUpMePanel( { buttons, pause, accounts, openPass, openAchievem
 				</section>
 				<section class="part games-part" hidden>
 					<h3>Mini games</h3>
-					<p class="small muted">Games on other worlds that earn coins. More are on the way.</p>
+					<p class="small muted">The ones on other worlds earn coins. More are on the way.</p>
 					<div class="games"></div>
 				</section>
 				<section class="part">

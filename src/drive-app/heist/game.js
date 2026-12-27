@@ -1,3 +1,4 @@
+import { bump, circles } from './bodies.js';
 import { BIT, PROPS } from './look.js';
 
 // Hometown Heist's rules (the 2D game): your car, the town's traffic and people, the police, what's hit and
@@ -10,7 +11,7 @@ const WORTH = { hydrant: 150, bin: 50, bench: 80, lamp: 100, cone: 40, crate: 60
 const WORDS = { cafe: 'TABLE FOR NONE', fruit: 'FRUIT SALAD', hydrant: 'SPLASH', stop: 'BUS STOPPED' };
 const BITS = { hydrant: [ 0.55, 0.85, 0.95 ], fruit: [ 1, 0.55, 0.15 ], cafe: [ 0.95, 0.4, 0.25 ], bin: [ 0.95, 0.9, 0.8 ], crate: [ 0.85, 0.6, 0.35 ], bench: [ 0.8, 0.5, 0.3 ] };
 const STARS = [ 3, 10, 24, 46, 80 ];	// heat for each star
-const POLICE = [ 0, 2, 3, 5, 6, 8 ];
+const POLICE = [ 0, 2, 4, 6, 7, 9 ];
 const KINDS = [ 'car0', 'car1', 'car2', 'car3', 'car4', 'car5', 'taxi', 'taxi', 'pickup', 'van', 'bus' ];
 const SIZE = { swat0: [ 6, 2.4, 2.6 ], bus: [ 11, 2.6, 5 ], van: [ 5.6, 2.2, 1.6 ], pickup: [ 5.1, 2.05, 1.2 ] };
 
@@ -57,11 +58,6 @@ export function createGame( { world, view, sound, say = () => {} } ) {
 
 	function coast( c, dt ) { const k = Math.exp( - 1.5 * dt ); c.vx *= k; c.vy *= k; c.w *= Math.exp( - 2 * dt ); c.x += c.vx * dt; c.y += c.vy * dt; c.a = wrap( c.a + c.w * dt ); }
 
-	const circles = c => { const r = c.wide / 2 * 0.98, n = c.l > 8 ? 4 : c.l > 5.4 ? 3 : 2, reach = c.l / 2 - r, ca = Math.cos( c.a ), sa = Math.sin( c.a ), out = []; for ( let i = 0; i < n; i ++ ) { const o = - reach + 2 * reach * i / ( n - 1 ); out.push( [ c.x + ca * o, c.y + sa * o ] ); } if ( n === 2 ) out.push( [ c.x, c.y ] ); return { r, at: out }; };
-
-	// A push at a point of a car: moves it and turns it.
-	function knock( c, px, py, ix, iy ) { c.vx += ix / c.m; c.vy += iy / c.m; c.w += clamp( ( ( px - c.x ) * iy - ( py - c.y ) * ix ) / ( c.m * c.l * c.l * 0.28 ), - 5, 5 ); }
-
 	// Against the walls: how hard it hit.
 	function walls( c ) {
 
@@ -87,25 +83,6 @@ export function createGame( { world, view, sound, say = () => {} } ) {
 		// (Slipped right inside a building: back out to the last good spot.)
 		if ( world.bits( c.x, c.y ) & BIT.building ) { c.inside = ( c.inside ?? 0 ) + 1; if ( c.inside > 20 && c.good ) { [ c.x, c.y ] = c.good; c.vx = c.vy = 0; c.inside = 0; } } else { c.inside = 0; if ( world.open( c.x, c.y ) && ! hard ) c.good = [ c.x, c.y ]; }
 		return hard ? { hard, x: hx, y: hy } : null;
-
-	}
-
-	// Two cars: how hard they met, or 0.
-	function bump( a, b ) {
-
-		const reach = ( a.l + b.l ) / 2;
-		if ( Math.abs( a.x - b.x ) > reach || Math.abs( a.y - b.y ) > reach ) return null;
-		const A = circles( a ), B = circles( b );
-		let best = null;
-		for ( const p of A.at ) for ( const q of B.at ) { const nx = q[ 0 ] - p[ 0 ], ny = q[ 1 ] - p[ 1 ], d = Math.hypot( nx, ny ) || 0.01, deep = A.r + B.r - d; if ( deep > 0 && ( ! best || deep > best.deep ) ) best = { deep, nx: nx / d, ny: ny / d, x: ( p[ 0 ] + q[ 0 ] ) / 2, y: ( p[ 1 ] + q[ 1 ] ) / 2 }; }
-		if ( ! best ) return null;
-		const { nx, ny, deep, x, y } = best, share = b.m / ( a.m + b.m );
-		a.x -= nx * deep * share; a.y -= ny * deep * share; b.x += nx * deep * ( 1 - share ); b.y += ny * deep * ( 1 - share );
-		const v = ( b.vx - a.vx ) * nx + ( b.vy - a.vy ) * ny;
-		if ( v >= 0 ) return { hard: 0, x, y };
-		const j = - 1.35 * v / ( 1 / a.m + 1 / b.m );
-		knock( a, x, y, - nx * j, - ny * j ); knock( b, x, y, nx * j, ny * j );
-		return { hard: - v, x, y };
 
 	}
 
@@ -234,7 +211,7 @@ export function createGame( { world, view, sound, say = () => {} } ) {
 
 		flowAt -= dt;
 		if ( cops.length && flowAt <= 0 ) { flowAt = 0.3; findWay(); }
-		const top = 25 + state.stars * 2.1;
+		const top = 27 + state.stars * 1.9;
 		let nearest = Infinity;
 		for ( const c of cops ) {
 
@@ -263,7 +240,7 @@ export function createGame( { world, view, sound, say = () => {} } ) {
 
 		// Caught: hardly moving with one beside you. Away: none near for a while.
 		const v = Math.hypot( you.vx, you.vy );
-		if ( nearest < 7.5 && v < 3.2 ) state.held += dt / 2.1; else state.held = Math.max( 0, state.held - dt * 0.9 );
+		if ( nearest < 7.5 && v < 3.2 ) state.held += dt / 1.7; else state.held = Math.max( 0, state.held - dt * 0.9 );
 		if ( state.held >= 1 ) finish( 'BUSTED' );
 		if ( state.stars && nearest > 80 ) { state.clear += dt; if ( state.clear > 9 ) { state.heat = 0; state.clear = 0; pay( 500 * state.stars, you.x, you.y, 'LOST THEM' ); say( 'YOU LOST THEM' ); state.stars = 0; cops = []; sound.till(); } } else state.clear = 0;
 		state.nearest = nearest;
@@ -370,7 +347,7 @@ export function createGame( { world, view, sound, say = () => {} } ) {
 
 		if ( ! bag || Math.hypot( bag.x - you.x, bag.y - you.y ) > 620 ) { const far = 140 + Math.min( 160, state.bags * 25 ), s = world.someStreet( you.x, you.y, far, far + 170, { tries: 40 } ); if ( s && ( ! flow || ! cops.length || wayKnown( s.x, s.y ) ) ) bag = { x: s.x, y: s.y, name: s.street.name }; return; }
 		if ( Math.hypot( bag.x - you.x, bag.y - you.y ) > 3.6 ) return;
-		state.bags ++; you.hp = Math.min( 100, you.hp + 30 );
+		state.bags ++; you.hp = Math.min( 100, you.hp + 20 );
 		pay( 1000 + 500 * state.bags, bag.x, bag.y, 'CASH' ); hotter( 5 ); sound.till(); crumbs( bag.x, bag.y, 18, [ 0.45, 0.8, 0.4 ], 9 ); bag = null;
 
 	}
@@ -399,7 +376,7 @@ export function createGame( { world, view, sound, say = () => {} } ) {
 			} else state.drift = Math.max( 0, state.drift - dt );
 
 			const w = walls( you );
-			if ( w?.hard > 5 ) { crumbs( w.x, w.y, Math.min( 14, w.hard ), [ 0.93, 0.85, 0.7 ] ); sound.bang( Math.min( 1.2, w.hard / 20 ) ); shake = Math.max( shake, w.hard / 24 ); if ( w.hard > 11 ) hurt( ( w.hard - 9 ) * 0.75 ); }
+			if ( w?.hard > 5 ) { crumbs( w.x, w.y, Math.min( 14, w.hard ), [ 0.93, 0.85, 0.7 ] ); sound.bang( Math.min( 1.2, w.hard / 20 ) ); shake = Math.max( shake, w.hard / 24 ); if ( w.hard > 11 ) hurt( ( w.hard - 9 ) * 0.8 ); }
 			for ( const list of [ cars, cops ] ) for ( const c of list ) {
 
 				const was = Math.hypot( c.vx, c.vy ), hit = bump( you, c );
@@ -411,7 +388,7 @@ export function createGame( { world, view, sound, say = () => {} } ) {
 				if ( c.dead ) continue;
 				const mine = v > was * 0.8;
 				c.hp -= hit.hard * ( c.cop ? 2.1 : 2.9 );
-				if ( c.cop ) hurt( clamp( hit.hard * ( mine ? 0.18 : 0.5 ), 0, 9 ) ); else { hurt( hit.hard * 0.12 ); if ( ! c.hit || c.parked ) pay( c.parked ? 150 : 200, hit.x, hit.y ); c.hit = true; c.lane = null; c.parked = false; hotter( 0.9 ); }
+				if ( c.cop ) hurt( clamp( hit.hard * ( mine ? 0.2 : 0.58 ), 0, 10 ) ); else { hurt( hit.hard * 0.14 ); if ( ! c.hit || c.parked ) pay( c.parked ? 150 : 200, hit.x, hit.y ); c.hit = true; c.lane = null; c.parked = false; hotter( 0.9 ); }
 				if ( c.hp <= 0 ) wreck( c, true );
 
 			}
@@ -490,8 +467,11 @@ export function createGame( { world, view, sound, say = () => {} } ) {
 
 	}
 
+	// Somebody saw you: the police are out from the start (main.js, a moment into a run).
+	function alarm() { if ( ! state.stars ) hotter( STARS[ 0 ] + 2 ); }
+
 	return {
-		reset, step, draw, cellIn, cellOut, finish,
+		alarm, reset, step, draw, cellIn, cellOut, finish,
 		night( d ) { dark = d; },
 		get you() { return you; }, get state() { return state; }, get floats() { return floats; }, get bag() { return bag; }, get shake() { return shake; }, get cops() { return cops; }, get cars() { return cars; }, get people() { return people; },
 	};

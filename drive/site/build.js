@@ -160,6 +160,9 @@ export function sitePages( { when = lastChanged, contact = contactDetails() } = 
 		// World Drive Build's own page (drive/build/index.html), and its equipment library and guides
 		// (build-pages.js), the pages of /build/ in search.
 		{ path: '/build/', date: when( [ 'drive/build/index.html' ] ) },
+		// The 2D heists, on pages of their own (drive/heist/).
+		{ path: '/heist/', date: when( [ 'drive/heist/index.html' ] ) },
+		{ path: '/heist/highway/', date: when( [ 'drive/heist/highway/index.html' ] ) },
 		...buildSearchEntries( when ),
 		...earthPages.map( page => ( { path: page.path, date: placesDate } ) ),
 		...topicPages.map( page => ( { path: page.path, date: when( SOURCES.topics ) } ) ),
