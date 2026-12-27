@@ -787,6 +787,9 @@ export const ICON_PLACES = [
 	// The North Shore's port: the sulphur terminal with a ship at its berth (scripts/blender/sulphur.py), and the shipyard's gantry (northshore.py).
 	{ id: 'vancouver-sulphur', lat: 49.3115, lon: - 123.1130, far: 1500, reach: 60, heading: 90, size: [ 480, 640 ], clear: [ [ - 445, - 160, - 335, 100 ], [ - 215, 95, - 95, 325 ], [ - 300, 90, - 262, 185 ] ], foot: [ - 300, 60 ], flat: [ - 196, 108, - 119, 292 ], evened: true, level: 3.6, works: [ [ - 215, 95, - 95, 325 ], [ - 300, 90, - 215, 300 ], [ - 432, - 155, - 335, 80 ] ], stand: [ - 215, 60, - 145, 230 ],
 		parts: [ [ 'port-bulker', - 416, 239, - 151, 0 ] ] },
+	// Its west half (scripts/blender/wharves.py): the great steep sheds, the blue shiploader and the travelling one, the grain tanks, the long blue warehouse.
+	{ id: 'vancouver-wharves', lat: 49.3130, lon: - 123.1238, far: 1800, reach: 90, heading: 118, size: [ 560, 330 ], clear: [ [ - 125, - 215, 240, 116 ], [ 285, - 95, 325, - 45 ] ], foot: [ 90, 60 ], works: [ [ - 125, - 190, 340, 130 ] ], stand: [ 60, - 30, 40, 130 ],
+		parts: [ [ 'port-bulker', - 97, 153.5, - 178, 0 ] ] },
 	// Second Narrows (scripts/blender/grain.py, narrows.py): the grain elevator and its berth, the road bridge, and the railway's with the span that lifts (rail-bridges.js has its rails).
 	{ id: 'vancouver-grain', lat: 49.291409, lon: - 123.030685, far: 1800, reach: 90, heading: 50.5, size: [ 520, 460 ], clear: [ [ - 270, - 5, 285, 112 ], [ - 270, - 200, - 20, - 70 ], [ - 70, - 95, - 20, 5 ] ], flat: [ - 262, 14, 268, 104 ], evened: true, level: 3, works: [ [ - 265, 0, 275, 110 ] ], stand: [ - 235, - 20, - 120, - 90 ],
 		parts: [ [ 'port-bulker', - 128.6, - 153, - 158.7, 0 ] ] },
