@@ -44,7 +44,8 @@ test( 'a tall flat hospital has a helipad, a low one none', () => {
 	// It goes on the roof that's really on top there, and nowhere where part of a taller block stands.
 	const over = roof => planServices( [ built( box( 0, 0, 70, 40 ), { class: 'hospital' }, 24 ) ], { streets: [ street ], zone, roof } )[ 0 ];
 	assert.equal( over( () => 40 ).pad.top, 40 );
-	assert.equal( over( x => x > 35 ? 40 : 24 ).pad, undefined );
+	const { pad } = over( () => 24 );
+	assert.equal( over( x => x > pad.x + 5 ? 40 : 24 ).pad, undefined );
 
 } );
 

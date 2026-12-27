@@ -221,8 +221,8 @@ export function layService( parts, one ) {
 		here.box( - 2.6, 2.6, 0, Math.min( 2.7, tall - 0.2 ), 0.02, 0.12, GLASS );
 		for ( const x of [ - 2.6, - 1.3, 0, 1.3, 2.6 ] ) here.box( x - 0.05, x + 0.05, 0, Math.min( 2.7, tall - 0.2 ), 0.1, 0.18, STEEL );
 		// Its name up on the wall, and the H.
-		const wide = Math.min( long * 0.7, 16 ), up = Math.min( high - 1.3, 16 );
-		if ( up > tall + 1.9 ) { here.box( - wide / 2 - 0.08, wide / 2 + 0.08, up - 0.83, up + 0.83, 0, 0.16, WHITE ); sign( 0, up, 0.175, wide, 1.5, named, '#ffffff', '#1f58a5' ); }
+		const size = high > 20 ? 1.8 : 1.5, wide = Math.min( long * 0.7, Math.max( 16, Math.min( 34, named.length * size * 0.55 ) ) ), up = Math.min( high - 1.3, 16 );
+		if ( up > tall + 1.9 ) { here.box( - wide / 2 - 0.08, wide / 2 + 0.08, up - size / 2 - 0.08, up + size / 2 + 0.08, 0, 0.16, WHITE ); sign( 0, up, 0.175, wide, size, named, '#ffffff', '#1f58a5' ); }
 		if ( room > 5 ) { const x = W / 2 + 2.4, d = Math.min( room - 1, 9 ), g = lie( d ); here.box( x - 0.09, x + 0.09, g - 0.4, g + 2.2, d - 0.09, d + 0.09, STEEL ); here.box( x - 0.75, x + 0.75, g + 2.2, g + 3.7, d - 0.07, d + 0.07, BLUE ); sign( x, g + 2.95, d + 0.082, 1.4, 1.4, 'H', '#1f58a5', '#ffffff', 0.164 ); }
 
 	}
