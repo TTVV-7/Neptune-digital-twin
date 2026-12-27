@@ -369,6 +369,8 @@ export function buildHarbour( extras, at, footprints, { skip = null, nearestRoad
 
 			const mid = ( c.v0 + c.v1 ) / 2, um = ( c.u0 + c.u1 ) / 2;
 			const spot = ( u, v ) => [ c.dir.x * u + c.across.x * v, c.dir.y * u + c.across.y * v ];
+			// (A dock with models of its own, icon-places.js's `works`, has its ship too.)
+			if ( skip?.( ...spot( um, mid ) ) ) continue;
 			for ( const side of [ 1, - 1 ] ) {
 
 				let edge = null;
