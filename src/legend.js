@@ -196,6 +196,7 @@ export function createLegend( { controls, driver, player, models, getSidebar, ge
 			beforeRow(),
 			...undergroundRows(),
 			...seeBelowRows(),
+			[ [ 'M' ], 'Measure' ],
 			[ [ 'O' ], 'Plan view (top down)' ],
 			...cubeRows(),
 			[ [ 'L' ], 'Library: place equipment' ],
@@ -216,6 +217,7 @@ export function createLegend( { controls, driver, player, models, getSidebar, ge
 			beforeRow(),
 			...undergroundRows(),
 			...seeBelowRows(),
+			[ [ 'M' ], 'Measure' ],
 			[ [ 'O' ], 'Plan view (top down)' ],
 			...cubeRows(),
 			[ [ 'L' ], 'Library: place equipment' ],
@@ -260,6 +262,7 @@ export function createLegend( { controls, driver, player, models, getSidebar, ge
 			...mouse ? [ [ [ '~Wheel' ], 'Zoom about the cursor' ] ] : [],
 			[ [ 'W', 'A', 'S', 'D' ], 'Pan · Shift for faster' ],
 			[ [ 'Q', '/', 'E' ], 'Zoom out · in' ],
+			[ [ 'M' ], 'Measure' ],
 			[ [ 'O' ], 'Back to the 3D view' ],
 			[ [ '1', '/', '2', '/', '3', '/', '4' ], 'Elevations · 6 bottom' ],
 			...seeBelowRows(),
@@ -416,7 +419,8 @@ export function createLegend( { controls, driver, player, models, getSidebar, ge
 			[ [ 'Ctrl', '+', 'Z' ], 'Undo that (Shift for redo)' ],
 		] : [];
 		return { title: `Selected: ${ entry.state.name ?? '' }`, rows: [
-			...tool === 'select' || tool === 'measure' ? [ [ [ 'J', '/', 'K' ], 'Move it · Push/Pull its faces (the tools on the left)' ] ] : [],
+			// Walking, K picks the next character (player.js); the pointer captured, the tools are away.
+			...( tool === 'select' || tool === 'measure' ) && ! controls.locked ? [ controls.mode === 'walk' && controls.enabled ? [ [ 'J' ], 'Move it (Push/Pull is on the left)' ] : [ [ 'J', '/', 'K' ], 'Move it · Push/Pull its faces (the tools on the left)' ] ] : [],
 			...moving ? moveRows : [],
 			...pushing ? pushRows : [],
 			...moving ? raiseRows : [ ...raiseRows.slice( 1 ) ],

@@ -57,8 +57,12 @@ Tags: **CAD**, **Shapr3D**, **MCP**, **Bug**. Reference model for checks: the C3
       anywhere inside it select it. (Circles and closed polylines too; a locked one only by its edges.)
 - [~] in PR #341 **Bug** Library search doesn't filter the Tools cards (about 27). Make it match them too.
       (By name or by what else a tool is called: src/tool-keywords.js.)
-- [ ] **Bug** The tool bar and J/K/M only work with the library open, but the Controls legend
+- [~] in PR #373 **Bug** The tool bar and J/K/M only work with the library open, but the Controls legend
       lists J/K when it's closed. Make the tools work with it closed, or the legend match.
+      (Both: the bar comes with the selection, M measures any time.)
+- [ ] **Bug** Plan view entered while walking: K still changes the walking character instead of
+      picking Push/Pull (`isWalking` in `src/main.js`, `src/player.js`). In plan view K should be
+      Push/Pull (split from the item above).
 - [ ] **Bug** Precise > Array's default spacing is 2 m whatever the item's size. Default to the
       item's size along the array direction plus a small gap.
 - [ ] **Bug** Map sites: items under Google tree canopy get hidden. A 1 m solid among trees shows
