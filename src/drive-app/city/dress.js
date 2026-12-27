@@ -34,6 +34,8 @@ import { buildWorks } from './works.js';
 import { buildWorship } from './worship.js';
 import { buildStands } from './stands.js';
 import { buildPlatforms } from './platforms.js';
+import { buildSheds } from './sheds.js';
+import { buildServices } from './services.js';
 import { buildPower } from './power.js';
 import { powerTest } from './power-plan.js';
 import { buildGrounds } from './grounds.js';
@@ -120,7 +122,7 @@ export async function plantSquare( square, { kinds, look, wild, trees = true, sh
 	const listed = work => smashWith( smash, work );
 	if ( ! await pause() ) return null;
 	// (Its sports pitches first: nothing else is put down on one.)
-	for ( const onYard of [ groundsTest( city.grounds ), groundsTest( city.stands ), groundsTest( city.inclines ), groundsTest( city.platforms ) ] ) if ( onYard ) { const others = work.skip; work.skip = ( e, n ) => onYard( e, n ) || !! others?.( e, n ); }
+	for ( const onYard of [ groundsTest( city.grounds ), groundsTest( city.stands ), groundsTest( city.inclines ), groundsTest( city.platforms ), groundsTest( city.sheds ), groundsTest( city.services ) ] ) if ( onYard ) { const others = work.skip; work.skip = ( e, n ) => onYard( e, n ) || !! others?.( e, n ); }
 	const onPower = powerTest( city.power );
 	if ( onPower ) { const others = work.skip; work.skip = ( e, n ) => onPower( e, n ) || !! others?.( e, n ); }
 	const sports = city.pitches ? step( 'sports', () => buildSports( city.pitches, at, { built: work.built, roadsNear: work.roadsNear, graded: true } ) ) : null;
@@ -208,6 +210,8 @@ export async function furnishSquare( square, planted, { models, crowd, look, sma
 		[ 'power', () => { if ( city.power ) put( 'power', buildPower( city.power, at ), shadows ); } ],
 		[ 'works', () => { if ( city.works ) put( 'works', buildWorks( city.works, at ), shadows ); } ],
 		[ 'grounds', () => { if ( city.grounds ) put( 'grounds', buildGrounds( city.grounds, at ), shadows ); } ],
+		[ 'services', () => { if ( city.services ) put( 'services', buildServices( city.services ), shadows ); } ],
+		[ 'sheds', () => { if ( city.sheds ) put( 'sheds', buildSheds( city.sheds ), shadows ); } ],
 		[ 'platforms', () => { if ( city.platforms ) put( 'platforms', buildPlatforms( city.platforms ), shadows ); } ],
 		[ 'stands', () => { if ( city.stands ) put( 'stands', buildStands( city.stands, at ), shadows ); } ],
 		[ 'worship', () => { if ( city.worship ) put( 'worship', buildWorship( city.worship, at ), shadows ); } ],
