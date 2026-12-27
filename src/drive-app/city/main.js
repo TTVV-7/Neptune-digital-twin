@@ -1420,6 +1420,7 @@ async function openCity( id, { hold = false } = {} ) {
 		// Famous buildings modelled since the city's file was made (icon-places.js), in place of its plain ones.
 		const icons = spec.place ? null : iconsIn( data );
 		if ( icons?.landmarks.length ) data.landmarks = [ ...data.landmarks ?? [], ...icons.landmarks ];
+		if ( icons?.landmarks.length && extras?.silos ) extras.silos = extras.silos.filter( ( [ x, y ] ) => ! icons.within( x / 10, y / 10 ) );
 		// (Its own ground level, under one that lies on it with a pool and a square: `evened`.)
 		for ( const icon of icons?.landmarks ?? [] ) if ( icon.evened && data.ground?.heights ) evenGround( { e: icon.at[ 0 ], n: icon.at[ 1 ], heading: icon.heading, flat: icon.evened, level: icon.level }, data.ground, i => data.ground.kinds?.[ i ] === 1, 0 );
 		if ( spec.quays && data.ground ) data.ground.quays = true;

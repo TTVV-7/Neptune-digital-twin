@@ -630,6 +630,10 @@ export const ICON_PLACES = [
 	{ id: 'lingyen-temple', lat: 49.132902, lon: - 123.090178, far: 1500, reach: 50, heading: 90, size: [ 90, 82 ], clear: [ - 38, - 34, 46, 49 ], flat: true, stand: [ - 70, 8, 0, 8 ], open: 14 },
 	{ id: 'thrangu-monastery', lat: 49.154152, lon: - 123.090702, far: 1500, reach: 34, heading: 90, size: [ 62, 30 ], clear: [ - 24, - 11, 35, 14 ], flat: true, stand: [ - 66, 2, 0, 2 ], open: 14 },
 	{ id: 'victoria-empress', lat: 48.4217, lon: - 123.3674, far: 2400, reach: 60, heading: 99, size: [ 104, 154 ], clear: [ - 50, - 91, 54, 64 ], stand: [ - 120, 6, - 30, 4 ], open: 16 },
+	// Fisherman's Wharf, Victoria (scripts/blender/fishwharf.py): the float homes along their three docks, and the food stands.
+	{ id: 'victoria-float-homes', lat: 48.4229375, lon: - 123.382329, afloat: true, floats: true, far: 1800, reach: 60, heading: 34, size: [ 144, 112 ], clear: [ - 70, - 75, 74, 55 ], stand: [ - 71.5, 31, 0, - 5 ], open: 4 },
+	// The Parliament Buildings, Victoria (scripts/blender/legislature.py): domes gone green over the harbour.
+	{ id: 'victoria-parliament', lat: 48.419598, lon: - 123.3702296, far: 3000, reach: 90, heading: 102.5, size: [ 154, 116 ], clear: [ - 77, - 26, 77, 90 ], stand: [ 0, - 75, 0, 0 ], open: 12 },
 	{ id: 'ubc-museum', lat: 49.2694, lon: - 123.2593, far: 1800, reach: 50, heading: 112, size: [ 100, 142 ], clear: [ - 64, - 84, 37, 61 ], also: [ [ - 90, 66, - 63, 90 ] ], bare: [ [ - 112, - 40, 37, 61 ], [ - 95, 58, - 58, 92 ] ], flat: [ [ - 64, - 84, 37, 61 ], [ - 92, 62, - 60, 92 ] ], stand: [ - 118, 30, - 40, 28 ], open: 14 },
 	// Fort Langley (scripts/blender/langley.py): the palisade and all the old fort's houses.
 	{ id: 'langley-fort', lat: 49.1678, lon: - 122.5718, far: 900, reach: 60, heading: 90, size: [ 190, 190 ], flat: [ - 111, - 92, 72, 92 ], clear: [ [ - 34.5, 48.7, - 24.5, 58.7 ], [ - 42.5, 55.5, - 32.5, 65.5 ], [ - 76, 68, - 66, 78 ], [ - 62.5, - 6, - 52.5, 4 ], [ - 60.5, - 14.7, - 50.5, - 4.7 ], [ - 64.3, 2, - 54.3, 12 ], [ - 77, 55, - 67, 65 ], [ - 107, 47, - 97, 57 ], [ - 60, 41.5, - 48, 53.5 ], [ 18, - 15.7, 30, - 3.7 ], [ - 36.5, - 22.7, - 24.5, - 10.7 ], [ 23.3, - 59.2, 35.3, - 47.2 ], [ 44.7, - 47.5, 56.7, - 35.5 ], [ 34.5, - 34.7, 46.5, - 22.7 ], [ 10.5, - 66.5, 22.5, - 54.5 ], [ 5.5, - 88, 17.5, - 76 ], [ 58, - 53.5, 70, - 41.5 ], [ - 19.5, 31, - 7.5, 43 ], [ - 1.5, 7.5, 10.5, 19.5 ] ], stand: [ 41, 4, - 40, 30 ], open: 14, summit: 0.47 },
@@ -787,9 +791,20 @@ export const ICON_PLACES = [
 	// The North Shore's port: the sulphur terminal with a ship at its berth (scripts/blender/sulphur.py), and the shipyard's gantry (northshore.py).
 	{ id: 'vancouver-sulphur', lat: 49.3115, lon: - 123.1130, far: 1500, reach: 60, heading: 90, size: [ 480, 640 ], clear: [ [ - 445, - 160, - 335, 100 ], [ - 215, 95, - 95, 325 ], [ - 300, 90, - 262, 185 ] ], foot: [ - 300, 60 ], flat: [ - 196, 108, - 119, 292 ], evened: true, level: 3.6, works: [ [ - 215, 95, - 95, 325 ], [ - 300, 90, - 215, 300 ], [ - 432, - 155, - 335, 80 ] ], stand: [ - 215, 60, - 145, 230 ],
 		parts: [ [ 'port-bulker', - 416, 239, - 151, 0 ] ] },
+	// Its west half (scripts/blender/wharves.py): the great steep sheds, the blue shiploader and the travelling one, the grain tanks, the long blue warehouse.
+	{ id: 'vancouver-wharves', lat: 49.3130, lon: - 123.1238, far: 1800, reach: 90, heading: 118, size: [ 560, 330 ], clear: [ [ - 125, - 215, 240, 116 ], [ 285, - 95, 325, - 45 ] ], foot: [ 90, 60 ], works: [ [ - 125, - 190, 340, 130 ] ], stand: [ 60, - 30, 40, 130 ],
+		parts: [ [ 'port-bulker', - 97, 153.5, - 178, 0 ] ] },
 	// Second Narrows (scripts/blender/grain.py, narrows.py): the grain elevator and its berth, the road bridge, and the railway's with the span that lifts (rail-bridges.js has its rails).
 	{ id: 'vancouver-grain', lat: 49.291409, lon: - 123.030685, far: 1800, reach: 90, heading: 50.5, size: [ 520, 460 ], clear: [ [ - 270, - 5, 285, 112 ], [ - 270, - 200, - 20, - 70 ], [ - 70, - 95, - 20, 5 ] ], flat: [ - 262, 14, 268, 104 ], evened: true, level: 3, works: [ [ - 265, 0, 275, 110 ] ], stand: [ - 235, - 20, - 120, - 90 ],
 		parts: [ [ 'port-bulker', - 128.6, - 153, - 158.7, 0 ] ] },
+	// The old sugar refinery on the south shore (scripts/blender/sugar.py): the brick works on the street, the silos, the raw sugar's shed.
+	{ id: 'vancouver-sugar', lat: 49.2844, lon: - 123.0813, far: 1500, reach: 90, heading: 90, size: [ 190, 380 ], clear: [ [ - 100, - 45, 90, 152 ], [ 0, - 145, 48, - 30 ], [ - 36, - 92, 6, - 34 ], [ 40, - 56, 88, 32 ] ], stand: [ - 118, 160, - 60, 90 ], open: 10 },
+	// The old shipyard at the foot of Lonsdale (scripts/blender/shipyards.py): its yellow crane, red-roofed shops and steel frame, the restaurant on the point; the white hotel behind.
+	{ id: 'lonsdale-shipyards', lat: 49.3100, lon: - 123.0785, far: 1100, reach: 90, heading: 123.2, size: [ 64, 130 ], clear: [ [ - 113, 10, - 94, 81 ], [ - 92, - 3, - 66, 48 ], [ - 92, 86, - 71, 128 ], [ - 43.5, 14, - 33, 56 ], [ - 64, 0, - 47, 52 ] ], foot: [ - 93, 60 ], open: 8 },
+	{ id: 'lonsdale-hotel', lat: 49.3100, lon: - 123.0785, far: 1100, reach: 90, heading: 123.2, size: [ 92, 42 ], clear: [ - 106, - 46, - 14, - 5 ], foot: [ - 60, - 8 ], open: 8 },
+	// Lower Lonsdale's old blocks up the hill (scripts/blender/lonsdaleold.py), each on its own corner: brick, stucco and clapboard of 1903 to 1912.
+	{ id: 'lonsdale-blocks', lat: 49.311745, lon: - 123.07881, far: 1000, reach: 90, heading: 123.2, size: [ 100, 100 ], clear: [ [ 12.5, 8, 42, 31.5 ], [ 19, - 3, 26, 1 ], [ 51, 7, 57, 13 ], [ 108, - 106, 112, - 100 ] ], foot: [ 0, 10 ], open: 8 },
+	{ id: 'lonsdale-corners', lat: 49.311745, lon: - 123.07881, far: 1000, reach: 90, heading: 123.2, size: [ 100, 100 ], clear: [ [ - 41, 0, - 25, 11 ], [ - 43, 114, - 37, 118 ], [ - 41, 40, - 21, 66 ] ], foot: [ 0, 10 ], open: 8 },
 	{ id: 'second-narrows-bridge', lat: 49.296964, lon: - 123.026324, afloat: true, floats: true, far: 2600, reach: 0, heading: 359.1, size: [ 1196, 28 ], clear: [ 0, 0, 0, 0 ], deck: [ 598, [ [ - 598, 48 ], [ - 420, 56.9 ], [ - 340, 60.6 ], [ - 300, 61.7 ], [ - 250, 62.4 ], [ - 215, 62.2 ], [ - 172, 61.1 ], [ - 120, 58.7 ], [ 598, 22.8 ] ], 15, 1 ], open: 12 },
 	{ id: 'second-narrows-rail', lat: 49.295754, lon: - 123.024463, afloat: true, floats: true, far: 2200, reach: 0, heading: 1.56, size: [ 664, 16 ], clear: [ 0, 0, 0, 0 ], open: 12 },
 	{ id: 'vancouver-shipyard', lat: 49.311501, lon: - 123.1130, far: 1500, reach: 9, heading: 90, size: [ 1400, 1000 ], clear: [ 600, - 470, 710, - 280 ] },
@@ -1816,12 +1831,13 @@ export function evenGround( icon, { heights, columns, rows, spacing, west, north
 export function iconsIn( city ) {
 
 	const [ lat0, lon0 ] = city.origin, [ w, h ] = city.size, cos = Math.cos( lat0 * Math.PI / 180 ), had = new Set( ( city.landmarks ?? [] ).map( l => l.id ) );
-	const landmarks = [], replaced = new Set();
+	const landmarks = [], replaced = new Set(), grounds = [];
 	for ( const icon of ICON_PLACES ) {
 
 		const e = ( icon.lon - lon0 ) * Math.PI / 180 * 6371008.8 * cos, n = ( icon.lat - lat0 ) * Math.PI / 180 * 6371008.8;
 		if ( had.has( icon.id ) || icon.kit || icon.placed || ! upNow( icon ) || Math.abs( e ) > w / 2 - icon.reach || Math.abs( n ) > h / 2 - icon.reach ) continue;
 		landmarks.push( { id: icon.id, ...( icon.as ? { as: icon.as } : {} ), code: true, at: [ + e.toFixed( 1 ), + n.toFixed( 1 ) ], heading: icon.heading, size: icon.size ?? [ icon.reach * 2, icon.reach * 2 ], summit: icon.summit, ...( icon.afloat ? { afloat: true } : {} ), ...( icon.deck ? { deck: true } : {} ), ...( icon.foot ? { foot: icon.foot } : {} ), ...( icon.yard ? { yard: icon.yard } : {} ), ...( icon.evened ? { evened: icon.flat, level: icon.level } : {} ), ...( icon.pits ? { pits: icon.pits } : {} ), ...( icon.bare ? { bare: icon.bare } : {} ), ...( icon.works ? { works: icon.works } : {} ), ...( icon.parts ? { parts: icon.parts } : {} ), view: viewOf( icon, e, n ) ?? undefined } );
+		grounds.push( [ icon, e, n ] );
 		city.buildings.forEach( ( [ ring ], index ) => {
 
 			const far = Math.max( 400, icon.reach + 100 );
@@ -1833,7 +1849,8 @@ export function iconsIn( city ) {
 
 	}
 
-	return { landmarks, replaced };
+	// (`within`: whether a spot is on one's own ground, for what a city has apart from its buildings: tanks and silos.)
+	return { landmarks, replaced, within: ( x, y ) => grounds.some( ( [ icon, e, n ] ) => partOf( icon, x - e, y - n ) ) };
 
 }
 
