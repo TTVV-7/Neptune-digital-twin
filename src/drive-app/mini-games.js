@@ -10,8 +10,7 @@ export const MINI_GAMES = [
 	{ id: 'mars-colony', name: 'Mars colony', unit: 'colony value', note: 'Who has built the biggest colony on Mars: what has gone into its buildings.' },
 	{ id: 'ball-streak', name: 'Ball wins', unit: 'wins in a row', most: 200, note: 'The most matches won in a row against the rival on Ceres.' },
 	{ id: 'ball-kick', name: 'Longest kick', unit: 'metres', most: 400, note: 'The longest kick of the giant ball on Ceres.' },
-	// (The biggest haul is 50,000 x 3.85 in the best boot, a quarter more for a car without a scratch; the
-	// rest is what's grabbed on the way. A robot with quick hands and everything bought gets 255,000 in 94 s.)
+	// (The biggest haul is 457,000, twice that far past the last job, x 3.85 in the best boot.)
 	{ id: 'highway-heist', name: 'Highway Heist', unit: 'in one getaway', money: true, most: 5000000, possible: s => s < 30 ? 0 : s * 50000, note: 'The biggest take from one getaway, from A to B with the haul still in the boot.' },
 	// (Each bag's worth 500 more than the last, ten times that in a long combo: it goes up with the square.)
 	{ id: 'hometown-heist', name: 'Hometown Heist', unit: 'in one run', money: true, most: 10000000, possible: s => 25000 + s * 1500 + s * s * 40, note: 'The most cash grabbed in one run before the police (or a wall) ended it.' },

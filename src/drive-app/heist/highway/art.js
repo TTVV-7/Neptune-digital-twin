@@ -60,6 +60,15 @@ export function drawMore( { g, at, put, redo, coach, box, disc, shape, INK, CREA
 	// The hijackers' car.
 	put( 'rival0', 2.7, 5, () => coach( '#3a2f58', { w: 2, l: 4.6, roof: '#2c2346', extra: ( w, l ) => { box( - 0.32, - l / 2 + 0.12, 0.64, l - 0.3, 0.05, '#c6f04a', 0 ); box( - w / 2 + 0.02, l / 2 - 0.4, w - 0.04, 0.26, 0.06, '#c6f04a', 0.08 ); } } ) );
 	at.rival1 = at.rival0;
+	// More police: a motorbike, an unmarked car that isn't fooling anybody, and one with somebody up through the roof.
+	const lit = ( n, y, s = 1 ) => { box( - 0.5 * s, y, 0.5 * s, 0.3, 0.06, n ? '#8f1d36' : '#ff6b6b', 0.07 ); box( 0, y, 0.5 * s, 0.3, 0.06, n ? '#7cc7ff' : '#1d3f9f', 0.07 ); };
+	for ( const n of [ 0, 1 ] ) {
+
+		put( `bike${ n }`, 1.7, 3, () => { box( - 0.13, - 1.2, 0.26, 2.4, 0.1, INK, 0 ); box( - 0.3, - 0.75, 0.6, 1.5, 0.22, '#f7f0e2' ); line( [ [ - 0.5, - 0.62 ], [ 0.5, - 0.62 ] ], 0.13 ); lit( n, 0.72, 0.75 ); for ( const s of [ - 1, 1 ] ) { line( [ [ s * 0.3, 0.1 ], [ s * 0.44, - 0.55 ] ], 0.24 ); line( [ [ s * 0.3, 0.1 ], [ s * 0.44, - 0.55 ] ], 0.13, '#2b3a8c' ); } box( - 0.4, - 0.12, 0.8, 0.5, 0.2, '#2b3a8c', 0.08 ); disc( 0, 0, 0.27, '#f7f0e2', 0.08 ); g.fillStyle = '#ffc629'; g.fillRect( - 0.05, - 0.24, 0.1, 0.48 ); }, 46 );
+		put( `sly${ n }`, 2.7, 5, () => coach( '#3b3650', { w: 2, l: 4.7, roof: '#2a2540', extra: ( w, l ) => { box( - 0.62, - l / 2 + 0.3, 0.5, 0.2, 0.05, n ? '#7cc7ff' : '#1d3f9f', 0.06 ); box( 0.12, - l / 2 + 0.3, 0.5, 0.2, 0.05, n ? '#8f1d36' : '#ff6b6b', 0.06 ); line( [ [ 0.5, 0.95 ], [ 0.75, 1.75 ] ], 0.06 ); } } ) );
+		put( `gun${ n }`, 2.7, 5, () => coach( '#2b3a8c', { w: 2.05, l: 4.7, roof: '#f7f0e2', extra: () => { lit( n, - 0.42, 1.35 ); disc( 0, 0.55, 0.5, INK, 0 ); box( - 0.36, 0.38, 0.72, 0.4, 0.2, '#57527a', 0.07 ); disc( 0, 0.52, 0.24, '#2b3a8c', 0.07 ); box( - 0.06, 0.38, 0.12, 0.2, 0.02, '#ffc629', 0 ); } } ) );
+
+	}
 	put( 'ring', 2.1, 2.1, () => { g.lineWidth = 0.13; g.strokeStyle = '#fff'; g.beginPath(); g.arc( 0, 0, 0.95, 0, 7 ); g.stroke(); }, 120 );
 
 	// The big ones: a cab, and what it pulls. All 2.6 m wide, 13 long.

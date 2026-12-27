@@ -70,8 +70,8 @@ async function open( path, { phone = false, wide = false, stored = {} } = {} ) {
 	return { page, context, errors, shot };
 
 }
-// A getaway with this much grabbed on the way, or one that went wrong.
-const getaway = ( page, cash, how = 'MADE IT' ) => page.evaluate( async ( [ cash, how ] ) => { const h = window.highway; h.byHand(); h.begin(); h.frame( 1 / 30 ); Object.assign( h.run.state, { cash, over: how, on: false, time: 71.4 } ); h.over(); }, [ cash, how ] ).then( () => page.waitForSelector( '#end:not([hidden])' ) );
+// A getaway with this much still in the boot, or one that went wrong.
+const getaway = ( page, cash, how = 'MADE IT' ) => page.evaluate( async ( [ cash, how ] ) => { const h = window.highway; h.byHand(); h.begin(); h.frame( 1 / 30 ); Object.assign( h.run.state, { loot: cash, full: Math.max( cash, h.run.state.full ), over: how, on: false, time: 71.4 } ); h.over(); }, [ cash, how ] ).then( () => page.waitForSelector( '#end:not([hidden])' ) );
 const NAMES = [ 'Getaway Gail', 'Two Lane Tony', 'ferrywoman', 'Slow Eddie', 'Nitro Nan', 'Bumper', 'Marta', 'K-9', 'Late Again', 'Oil Slick', 'Kerb Crawler', 'Sunday Driver', 'Aunt Vera', 'Lefty', 'Hugo', 'Mirrors', 'No Plates', 'Tailgate', 'Pit Stop', 'Zed', 'Clutch', 'Wren' ];
 
 describe( 'the heists\' all-time boards', { timeout: 6 * 60000 }, () => {
@@ -82,7 +82,7 @@ describe( 'the heists\' all-time boards', { timeout: 6 * 60000 }, () => {
 		const { page, context, errors, shot } = await open( '/heist/highway/index.html' );
 		await page.waitForFunction( () => window.highway );
 		assert.equal( visits, 0, 'nobody is checked for just playing' );
-		await getaway( page, 1230 );
+		await getaway( page, 4330 );
 		await page.waitForSelector( '#end-board form' );
 		await shot( 'highway-end-ask' );
 		await page.fill( '#end-board input', 'x' );
@@ -135,7 +135,7 @@ describe( 'the heists\' all-time boards', { timeout: 6 * 60000 }, () => {
 		down = false;
 		await getaway( page, 0, 'BUSTED' );
 		await page.waitForFunction( () => /#1 of 1 all time/.test( document.querySelector( '#end-board' ).textContent ) );
-		assert.ok( db.sql.prepare( 'SELECT score FROM loading_bests' ).get().score > 30000 );
+		assert.ok( db.sql.prepare( 'SELECT score FROM loading_bests' ).get().score >= 30000 );
 		assert.deepEqual( errors, [] );
 		await context.close();
 
@@ -150,7 +150,7 @@ describe( 'the heists\' all-time boards', { timeout: 6 * 60000 }, () => {
 			const { page, context, errors, shot } = await open( path, { phone: true, wide } ), tag = `${ path.includes( 'highway' ) ? 'highway' : 'hometown' }-phone${ wide ? '-wide' : '' }`;
 			await page.waitForFunction( () => window.highway || window.heist );
 			await shot( `${ tag }-title` );
-			if ( path.includes( 'highway' ) ) { await getaway( page, 1230 ); await page.waitForSelector( '#end-board form' ); await shot( `${ tag }-end` ); await page.click( '#top-end' ); } else await page.click( '#top' );
+			if ( path.includes( 'highway' ) ) { await getaway( page, 4330 ); await page.waitForSelector( '#end-board form' ); await shot( `${ tag }-end` ); await page.click( '#top-end' ); } else await page.click( '#top' );
 			await page.waitForSelector( '#board li' );
 			await shot( `${ tag }-board` );
 			const box = await page.locator( '#board' ).boundingBox(), { width, height } = page.viewportSize();

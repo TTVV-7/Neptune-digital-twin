@@ -13,20 +13,21 @@ export function drawSheet( more = null ) {
 	const g = canvas.getContext( '2d' );
 	g.lineJoin = g.lineCap = 'round';
 	const at = {};
-	let x = 4, y = 4, row = 0;
+	let x = 4, y = 4, row = 0, below = null;
 	// w, h: metres. draw( g ) works in metres round the thing's middle, y down (nose at -y).
 	const put = ( name, w, h, draw, px = PX ) => {
 
 		const pw = Math.ceil( w * px ), ph = Math.ceil( h * px );
-		if ( x + pw + 6 > SHEET ) { x = 4; y += row + 6; row = 0; }
-		row = Math.max( row, ph );
+		// (Under the last one, if it's short and this fits there; or next to it; or in a new row.)
+		const tuck = below && pw <= below.w && below.y + ph <= y + row, x1 = x, y1 = y;
+		if ( tuck ) { x = below.x; y = below.y; below.y += ph + 6; } else { if ( x + pw + 6 > SHEET ) { x = 4; y += row + 6; row = 0; } row = Math.max( row, ph ); below = { x, y: y + ph + 6, w: pw }; }
 		g.save();
 		g.beginPath(); g.rect( x, y, pw, ph ); g.clip();
 		g.translate( x + pw / 2, y + ph / 2 ); g.scale( px, px );
 		draw( g );
 		g.restore();
 		at[ name ] = { u0: x / SHEET, v0: 1 - ( y + ph ) / SHEET, u1: ( x + pw ) / SHEET, v1: 1 - y / SHEET, w, h, px };
-		x += pw + 6;
+		if ( tuck ) { x = x1; y = y1; } else x += pw + 6;
 
 	};
 	// One of them again, drawn over what it was (a car that's had something bolted on).
