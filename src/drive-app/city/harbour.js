@@ -109,7 +109,7 @@ function linkTexture() {
  * @param footprints build.js's
  * @param size the city's [ width, height ] (m)
  */
-export function buildHarbour( extras, at, footprints, { skip = null, nearestRoad = () => null, built = () => false, size = [ 8000, 8000 ] } = {} ) {
+export function buildHarbour( extras, at, footprints, { skip = null, nearestRoad = () => null, built = () => false, size = [ 8000, 8000 ], modelled = false } = {} ) {
 
 	const group = new Group();
 	group.name = 'harbour';
@@ -123,7 +123,7 @@ export function buildHarbour( extras, at, footprints, { skip = null, nearestRoad
 
 	// Where the piers are, in 30 m squares: their rings, and their lines' pieces with their widths.
 	const rings = ( extras?.piers ?? [] ).map( points ).filter( p => p.length >= 3 );
-	const floats = ( extras?.pier_lines ?? [] ).map( ( [ line, width ] ) => ( { p: points( line ), width } ) );
+	const floats = ( extras?.pier_lines ?? [] ).map( ( [ line, width, fishing ] ) => ( { p: points( line ), width, fishing } ) );
 	const grid = new Map();
 	const mark = ( x, y, item ) => {
 
@@ -282,7 +282,7 @@ export function buildHarbour( extras, at, footprints, { skip = null, nearestRoad
 	}
 
 	// --- boats and ships -----------------------------------------------------------------
-	const quays = ( extras?.cranes ?? [] ).map( ring => frame( points( ring ) ) ).filter( c => c && c.v1 - c.v0 < 42 && c.u1 - c.u0 > 60 );
+	const quays = ( modelled ? [] : extras?.cranes ?? [] ).map( ring => frame( points( ring ) ) ).filter( c => c && c.v1 - c.v0 < 42 && c.u1 - c.u0 > 60 );
 	let fleet = null, lines = null;
 	const afloat = big => {
 
@@ -293,6 +293,8 @@ export function buildHarbour( extras, at, footprints, { skip = null, nearestRoad
 		const posts = new Map( docks.posts.map( post => [ `${ Math.round( post[ 0 ] ) },${ Math.round( post[ 1 ] ) }`, post ] ) );
 		const postBy = ( x, y ) => { for ( const dx of [ 0, - 1, 1 ] ) for ( const dy of [ 0, - 1, 1 ] ) { const post = posts.get( `${ Math.round( x ) + dx },${ Math.round( y ) + dy }` ); if ( post ) return post; } return null; };
 
+		// (Three rounds down a boat's length: enough to tell whether two of them touch.)
+		const moored = [], hull = ( x, y, heading, long, beam ) => [ - 0.34, 0, 0.34 ].map( t => [ x + Math.sin( heading ) * long * t, y + Math.cos( heading ) * long * t, beam * 0.58 ] );
 		// The marinas: along each float, a berth every 4.6 m on both sides.
 		for ( const [ index, float ] of floats.entries() ) {
 
@@ -309,7 +311,7 @@ export function buildHarbour( extras, at, footprints, { skip = null, nearestRoad
 					const n = index * 311 + run * 7 + side;
 					if ( hash( n, 1 ) > 0.62 ) continue;
 					const roll = hash( n, 2 );
-					const kind = roll < 0.45 ? 'sailing' : roll < 0.7 ? 'pleasure' : roll < 0.86 ? 'runabout' : roll < 0.92 ? 'rib' : 'fishing';
+					const kind = float.fishing && roll > 0.12 ? 'fishing' : roll < 0.45 ? 'sailing' : roll < 0.7 ? 'pleasure' : roll < 0.86 ? 'runabout' : roll < 0.92 ? 'rib' : 'fishing';
 					const sizes = SIZES[ kind ], [ long, beam ] = sizes[ Math.floor( hash( n, 3 ) * sizes.length ) ];
 					const nx = uy * side, ny = - ux * side;
 					const out = float.width / 2 + 0.5 + long / 2;
@@ -320,6 +322,7 @@ export function buildHarbour( extras, at, footprints, { skip = null, nearestRoad
 					const paint = PAINTS[ kind ][ Math.floor( hash( n, 4 ) * PAINTS[ kind ].length ) ];
 					const boat = fleet.add( { kind, length: long, beam }, paint, x, y, Math.atan2( nx, ny ) + ( hash( n, 5 ) < 0.7 ? 0 : Math.PI ), { range: BOATS_TO } );
 					if ( ! boat ) continue;
+					moored.push( hull( x, y, Math.atan2( nx, ny ), long, beam ) );
 					// (docks.js's cleats and posts are half way between the berths.)
 					const by = ( along, off ) => { const t = Math.min( length - 0.3, Math.max( 0.3, d + along ) ); return [ a.x + ux * t + nx * off, a.y + uy * t + ny * off ]; };
 					const inner = float.width / 2 - 0.32;
@@ -333,12 +336,41 @@ export function buildHarbour( extras, at, footprints, { skip = null, nearestRoad
 
 		}
 
+		// And between two fingers too near each other for a boat to lie across: along the finger, one a side.
+		for ( const [ index, float ] of floats.entries() ) for ( let i = 0; i < float.p.length - 1 && float.width <= 4.5; i ++ ) {
+
+			const a = float.p[ i ], b = float.p[ i + 1 ], length = a.distanceTo( b );
+			if ( length < 7 || length > 26 ) continue;
+			const ux = ( b.x - a.x ) / length, uy = ( b.y - a.y ) / length;
+			for ( const side of [ - 1, 1 ] ) {
+
+				const n = index * 977 + i * 13 + side;
+				if ( hash( n, 6 ) > 0.72 ) continue;
+				const roll = hash( n, 7 ), kind = float.fishing && length > 14 ? 'fishing' : length < 10 ? 'runabout' : roll < 0.6 ? 'sailing' : 'pleasure';
+				const [ long, beam ] = SIZES[ kind ].filter( ( [ l ] ) => l < length + 0.5 ).pop() ?? SIZES.runabout[ 0 ];
+				const nx = uy * side, ny = - ux * side, out = float.width / 2 + 0.4 + beam / 2;
+				// (Against the end that's out in the water: the other has the walk it comes off.)
+				const seaward = onPier( a.x, a.y, 0.6, float ) ? 1 : - 1, d = length / 2 + seaward * Math.max( 0, ( length - long ) / 2 - 0.4 );
+				const x = a.x + ux * d + nx * out, y = a.y + uy * d + ny * out, heading = Math.atan2( ux, uy ) + ( hash( n, 8 ) < 0.5 ? 0 : Math.PI );
+				const own = hull( x, y, heading, long, beam );
+				if ( skip?.( x, y ) || ! own.every( ( [ e, m, r ] ) => wet( e, m ) && wet( e + nx * r, m + ny * r ) && ! onPier( e, m, r, float ) ) ) continue;
+				if ( moored.some( boat => boat.some( ( [ e, m, r ] ) => own.some( q => Math.hypot( q[ 0 ] - e, q[ 1 ] - m ) < q[ 2 ] + r ) ) ) ) continue;
+				if ( ! fleet.add( { kind, length: long, beam }, PAINTS[ kind ][ Math.floor( hash( n, 4 ) * PAINTS[ kind ].length ) ], x, y, heading, { range: BOATS_TO } ) ) continue;
+				moored.push( own );
+				count.boats ++;
+
+			}
+
+		}
+
 		// A container ship alongside each quay with ship-to-shore cranes: out from the rails to the
 		// first of the water, then half its beam more.
 		for ( const [ index, c ] of big ? quays.entries() : [] ) {
 
 			const mid = ( c.v0 + c.v1 ) / 2, um = ( c.u0 + c.u1 ) / 2;
 			const spot = ( u, v ) => [ c.dir.x * u + c.across.x * v, c.dir.y * u + c.across.y * v ];
+			// (A dock with models of its own, icon-places.js's `works`, has its ship too.)
+			if ( skip?.( ...spot( um, mid ) ) ) continue;
 			for ( const side of [ 1, - 1 ] ) {
 
 				let edge = null;

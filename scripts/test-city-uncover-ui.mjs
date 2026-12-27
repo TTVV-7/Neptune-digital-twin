@@ -1,7 +1,7 @@
 // npm run test:city-uncover-ui: Uncover the Earth in City Drive (src/drive-app/city/uncover.js), in a
 // real browser against World Drive's dev server, on a computer and a phone: a street driven is lit and
 // counted and still is after a reload, a jump and a plane light
-// what's under them, the switch takes the gold off, and the
+// what's under them, the menu's switch puts the gold on the road (off to start), and the
 // city from above opens over the drive, turns, and gives the drive back.
 //
 // The scene isn't drawn but where it says (a city takes a software renderer seconds a frame). Needs
@@ -207,12 +207,16 @@ for ( const name of [ 'computer', 'phone' ] ) test( `the city from above, on a $
 
 } );
 
-test( 'the switch takes the gold off the street, and stays off', async () => {
+test( 'the gold on the road starts off, and the switch turns it on and off', async () => {
 
+	const state = () => desk.evaluate( () => [ document.getElementById( 'gold-streets' ).checked, localStorage.getItem( 'world-drive.gold-road' ) ] );
+	assert.deepEqual( await state(), [ false, null ] );
 	await desk.evaluate( () => document.getElementById( 'gold-streets' ).click() );
-	assert.equal( await desk.evaluate( () => localStorage.getItem( 'world-drive.gold-streets' ) ), 'off' );
+	assert.deepEqual( await state(), [ true, 'on' ] );
+	// (The road's drawn with it: a shader that won't compile is caught at the end.)
+	await shot( desk, 'desk-gold-on' );
 	await desk.evaluate( () => document.getElementById( 'gold-streets' ).click() );
-	assert.equal( await desk.evaluate( () => localStorage.getItem( 'world-drive.gold-streets' ) ), 'on' );
+	assert.deepEqual( await state(), [ false, 'off' ] );
 
 } );
 

@@ -5,36 +5,41 @@
 const INK = '#241d3d', CREAM = '#fff0cc', GLASS = '#3a4a78', SHINE = '#8fd0dc';
 const SHEET = 2048, PX = 28;	// pixels a metre, for cars (small things get more)
 
-export function drawSheet() {
+// more( tools ): another game's own things, drawn after these on the same sheet (highway/art.js).
+export function drawSheet( more = null ) {
 
 	const canvas = document.createElement( 'canvas' );
 	canvas.width = canvas.height = SHEET;
 	const g = canvas.getContext( '2d' );
 	g.lineJoin = g.lineCap = 'round';
 	const at = {};
-	let x = 4, y = 4, row = 0;
+	let x = 4, y = 4, row = 0, below = null;
 	// w, h: metres. draw( g ) works in metres round the thing's middle, y down (nose at -y).
 	const put = ( name, w, h, draw, px = PX ) => {
 
 		const pw = Math.ceil( w * px ), ph = Math.ceil( h * px );
-		if ( x + pw + 6 > SHEET ) { x = 4; y += row + 6; row = 0; }
-		row = Math.max( row, ph );
+		// (Under the last one, if it's short and this fits there; or next to it; or in a new row.)
+		const tuck = below && pw <= below.w && below.y + ph <= y + row, x1 = x, y1 = y;
+		if ( tuck ) { x = below.x; y = below.y; below.y += ph + 6; } else { if ( x + pw + 6 > SHEET ) { x = 4; y += row + 6; row = 0; } row = Math.max( row, ph ); below = { x, y: y + ph + 6, w: pw }; }
 		g.save();
 		g.beginPath(); g.rect( x, y, pw, ph ); g.clip();
 		g.translate( x + pw / 2, y + ph / 2 ); g.scale( px, px );
 		draw( g );
 		g.restore();
-		at[ name ] = { u0: x / SHEET, v0: 1 - ( y + ph ) / SHEET, u1: ( x + pw ) / SHEET, v1: 1 - y / SHEET, w, h };
-		x += pw + 6;
+		at[ name ] = { u0: x / SHEET, v0: 1 - ( y + ph ) / SHEET, u1: ( x + pw ) / SHEET, v1: 1 - y / SHEET, w, h, px };
+		if ( tuck ) { x = x1; y = y1; } else x += pw + 6;
 
 	};
+	// One of them again, drawn over what it was (a car that's had something bolted on).
+	const redo = ( name, draw ) => { const s = at[ name ], px = s.px, x0 = s.u0 * SHEET, y0 = ( 1 - s.v1 ) * SHEET, pw = ( s.u1 - s.u0 ) * SHEET, ph = ( s.v1 - s.v0 ) * SHEET; g.save(); g.clearRect( x0, y0, pw, ph ); g.beginPath(); g.rect( x0, y0, pw, ph ); g.clip(); g.translate( x0 + pw / 2, y0 + ph / 2 ); g.scale( px, px ); draw( g ); g.restore(); };
 	const box = ( x0, y0, w, h, r, fill, line = 0.13 ) => { g.beginPath(); g.roundRect( x0, y0, w, h, r ); if ( fill ) { g.fillStyle = fill; g.fill(); } if ( line ) { g.lineWidth = line; g.strokeStyle = INK; g.stroke(); } };
 	const disc = ( cx, cy, r, fill, line = 0.1 ) => { g.beginPath(); g.arc( cx, cy, r, 0, 7 ); if ( fill ) { g.fillStyle = fill; g.fill(); } if ( line ) { g.lineWidth = line; g.strokeStyle = INK; g.stroke(); } };
 	const shape = ( pts, fill, line = 0.1 ) => { g.beginPath(); pts.forEach( ( p, i ) => g[ i ? 'lineTo' : 'moveTo' ]( ...p ) ); g.closePath(); g.fillStyle = fill; g.fill(); if ( line ) { g.lineWidth = line; g.strokeStyle = INK; g.stroke(); } };
 	const dark = ( hex, k = 0.78 ) => { const n = parseInt( hex.slice( 1 ), 16 ); return `rgb(${ [ n >> 16, n >> 8 & 255, n & 255 ].map( v => Math.round( v * k ) ).join() })`; };
 
 	// A car: body, glass, roof, lights, and whatever's on top.
-	const car = ( name, paint, { w = 1.95, l = 4.5, roof = paint, cab = [ - 0.55, 1.35 ], extra = () => {} } = {} ) => put( name, w + 0.7, l + 0.4, () => {
+	const car = ( name, paint, look = {} ) => put( name, ( look.w ?? 1.95 ) + 0.7, ( look.l ?? 4.5 ) + 0.4, () => coach( paint, look ) );
+	const coach = ( paint, { w = 1.95, l = 4.5, roof = paint, cab = [ - 0.55, 1.35 ], extra = () => {} } = {} ) => {
 
 		for ( const s of [ - 1, 1 ] ) for ( const wy of [ - l * 0.31, l * 0.3 ] ) box( s * w / 2 - 0.16, wy - 0.4, 0.32, 0.8, 0.1, INK, 0 );
 		box( - w / 2, - l / 2, w, l, [ 0.62, 0.62, 0.36, 0.36 ], paint );
@@ -47,7 +52,7 @@ export function drawSheet() {
 		extra( w, l );
 		for ( const s of [ - 1, 1 ] ) { box( s * ( w / 2 - 0.38 ) - 0.2, - l / 2 + 0.06, 0.4, 0.2, 0.08, '#ffe58a', 0.05 ); box( s * ( w / 2 - 0.36 ) - 0.2, l / 2 - 0.24, 0.4, 0.17, 0.06, '#ff4d4d', 0.05 ); }
 
-	} );
+	};
 
 	car( 'player', '#ff3b30', { w: 2.05, l: 4.6, extra: ( w, l ) => { for ( const o of [ - 0.26, 0.26 ] ) { g.fillStyle = CREAM; g.fillRect( o - 0.13, - l / 2 + 0.1, 0.26, 1.15 ); g.fillRect( o - 0.13, - 0.4, 0.26, 1.6 ); g.fillRect( o - 0.13, l / 2 - 0.55, 0.26, 0.3 ); } box( - w / 2 + 0.02, l / 2 - 0.42, w - 0.04, 0.3, 0.08, '#c4242c', 0.1 ); } } );
 	const cop = lit => () => { box( - 0.72, 0.1, 0.72, 0.42, 0.1, lit === 0 ? '#ff6b6b' : '#8f1d36', 0.09 ); box( 0, 0.1, 0.72, 0.42, 0.1, lit === 1 ? '#7cc7ff' : '#1d3f9f', 0.09 ); g.fillStyle = '#fff'; };
@@ -112,6 +117,8 @@ export function drawSheet() {
 	put( 'star', 2.4, 2.4, () => { const p = []; for ( let i = 0; i < 20; i ++ ) { const a = i / 20 * Math.PI * 2, r = i % 2 ? 0.55 : i % 4 ? 0.95 : 1.12; p.push( [ Math.cos( a ) * r, Math.sin( a ) * r ] ); } shape( p, '#ffe14d', 0.1 ); const q = p.map( ( [ a, b ] ) => [ a * 0.55, b * 0.55 ] ); shape( q, '#ff7a35', 0 ); }, 70 );
 	put( 'beam', 8, 14, () => { const f = g.createLinearGradient( 0, 7, 0, - 7 ); f.addColorStop( 0, 'rgba(255,240,190,.95)' ); f.addColorStop( 1, 'rgba(255,240,190,0)' ); g.fillStyle = f; for ( const s of [ - 0.7, 0.7 ] ) { g.beginPath(); g.moveTo( s - 0.2, 7 ); g.lineTo( s - 2.3, - 7 ); g.lineTo( s + 2.3, - 7 ); g.lineTo( s + 0.2, 7 ); g.fill(); } }, 16 );
 	put( 'glow', 6, 6, () => { const f = g.createRadialGradient( 0, 0, 0, 0, 0, 3 ); f.addColorStop( 0, 'rgba(255,255,255,1)' ); f.addColorStop( 0.5, 'rgba(255,255,255,.35)' ); f.addColorStop( 1, 'rgba(255,255,255,0)' ); g.fillStyle = f; g.fillRect( - 3, - 3, 6, 6 ); }, 24 );
-	return { canvas, at };
+	const kit = more?.( { g, at, put, redo, coach, box, disc, shape, car, dark, INK, CREAM, GLASS, SHINE } );
+	if ( y + row > SHEET ) throw new Error( `the sheet is full: ${ y + row }` );
+	return { canvas, at, kit };
 
 }

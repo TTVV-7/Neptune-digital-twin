@@ -568,7 +568,7 @@ export async function buildOutskirt( city, { look = null, pause = async () => {}
 
 export async function addLandmarks( city, colliders, at ) {
 
-	if ( city.landmarks?.length || city.bridges?.length || city.spans?.length || city.parkbridges?.length || city.viaducts || city.skyparks || city.fair || city.cableways ) colliders.add( buildLandmarks( city, await loadLandmarks( city ), { at } ) );
+	if ( city.landmarks?.length || city.docks?.length || city.bridges?.length || city.spans?.length || city.parkbridges?.length || city.viaducts || city.skyparks || city.fair || city.cableways || city.inclines ) colliders.add( buildLandmarks( city, await loadLandmarks( city ), { at } ) );
 
 }
 
@@ -2349,7 +2349,7 @@ function buildBuildings( city, colliders, at, exclude, { parkades = [], wet = nu
 		if ( exclude?.has( index ) ) continue;
 		const real = own && ! own.r;
 		let roof = roofOf;
-		const p = own?.t ? points( ring ) : inset( points( ring ), 0.02 + ( seed % 7 ) * 0.025 );
+		const p = own?.t || own?.c ? points( ring ) : inset( points( ring ), 0.02 + ( seed % 7 ) * 0.025 );
 		if ( p.length < 3 ) continue;
 		// The open map's rings all run clockwise. Turned round, so the walls' normals face the street: the sun's shadow
 		// is looked up a hand's width along them, and with them facing in every sunny wall was in its own shade.
@@ -2441,7 +2441,7 @@ function buildBuildings( city, colliders, at, exclude, { parkades = [], wet = nu
 		// (`roofY`: a flat roof's height, for rooftops.js to stand things on; `units`: what's already there; `low`: where a
 		// raised part begins; `finish`, `leans`: a real building's piece with no windows, or with walls that aren't upright;
 		// `laid`, `hedges`: what's before its built-out fronts (fronts.js), `pots`: the rows of chimney pots on their stacks, for rooftops.js; `style`, `storey`: its walls' style and its floors' height, for the shopfronts.)
-		footprints.push( { p, foot, style: name, storey, low: raised ? base : foot, finish: own?.m ?? 0, leans: !! own?.t, ccw, top, index, raised: !! raised, wet: onWater, parkade, house: house && ! onWater && ! onWorks && ! raised, area, front: plan ? { style: name, hue: tint.getHex(), trim: 0, ...split, door: plan.door, escape: plan.escape, entrance: plan.entrance } : null, lot, roofY: ! roof && ! house && ! parkade && ! carRoof && ! raised ? eave + 0.15 : null, carRoof, eave, units: [] } );
+		footprints.push( { p, foot, style: name, storey, low: raised ? base : foot, finish: own?.m ?? 0, sacred: !! ( own?.c || own?.k ), leans: !! own?.t, ccw, top, index, raised: !! raised, wet: onWater, parkade, house: house && ! onWater && ! onWorks && ! raised, area, front: plan ? { style: name, hue: tint.getHex(), trim: 0, ...split, door: plan.door, escape: plan.escape, entrance: plan.entrance } : null, lot, roofY: ! roof && ! house && ! parkade && ! carRoof && ! raised ? eave + 0.15 : null, carRoof, eave, units: [] } );
 		// A real building's piece whose walls lean, or that has no windows (a crown, a spire, a dome).
 		if ( own?.t || own?.m ) {
 
@@ -2466,14 +2466,17 @@ function buildBuildings( city, colliders, at, exclude, { parkades = [], wet = nu
 		// A bridge's tower or pier: big blocks of stone or plates of steel, and no windows.
 		if ( name === 'plain' ) {
 
+			const high = own?.c && box ? eave : top, wall = [ 0, seed % 997, own?.k ?? 8 ];
 			for ( let i = 0; i < p.length; i ++ ) {
 
 				const a = p[ i ], b = p[ ( i + 1 ) % p.length ], u = a.distanceTo( b ) / BAY;
-				if ( u > 0.01 ) walls.quad( [ - a.x, a.y ], [ - b.x, b.y ], base, top, null, null, [ [ 0, base / FLOOR ], [ u, base / FLOOR ], [ u, top / FLOOR ], [ 0, top / FLOOR ] ], [ 0, seed % 997, 8 ], tint );
+				if ( u > 0.01 ) walls.quad( [ - a.x, a.y ], [ - b.x, b.y ], base, high, null, null, [ [ 0, base / FLOOR ], [ u, base / FLOOR ], [ u, high / FLOOR ], [ 0, high / FLOOR ] ], wall, tint );
 
 			}
 
-			roofs.flatRoof( [ p.flatMap( v => [ v.x * 10, v.y * 10 ] ) ], top, roofTint.copy( tint ).multiplyScalar( 0.8 ), ROOFING.gravel );
+			// (A church's nave: a pitched roof over it, its ridge the way `c` says: worship-plan.js.)
+			if ( own?.c && box ) pitchedRoof( roofs, walls, box, roof[ 0 ], eave, roofHeight, roofTint.set( roof[ 2 ] ), wall, tint, FLOOR, 0, { turn: ! own.c.length || Math.abs( box.dir.x * own.c[ 0 ] + box.dir.y * own.c[ 1 ] ) > 0.7 ? 0 : 2, over: 0.3, home: false } );
+			else roofs.flatRoof( [ p.flatMap( v => [ v.x * 10, v.y * 10 ] ) ], top, roofTint.copy( tint ).multiplyScalar( 0.8 ), ROOFING.gravel );
 			continue;
 
 		}

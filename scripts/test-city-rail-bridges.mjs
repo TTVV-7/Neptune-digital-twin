@@ -54,6 +54,16 @@ test( 'the Hell Gate Bridge\'s tracks are as high as they are, falling away to e
 
 } );
 
+test( 'Second Narrows\' railway bridge has its rails where its model does, all along', () => {
+
+	const entry = KNOWN_RAILS.find( k => k.own === 'second-narrows-rail' ), lat0 = 49.292782, lon0 = - 123.024588, cos = Math.cos( lat0 * Math.PI / 180 );
+	const k = pinRails( entry, ( lat, lon ) => [ ( lon - lon0 ) * 111320 * cos, ( lat - lat0 ) * 111200 ] );
+	assert.ok( Math.abs( k.pin( 0, 0 ) - 17 ) < 0.05 && Math.abs( k.pin( 6, 220 ) - 17 ) < 0.05 && Math.abs( k.pin( 18, 661 ) - 12.9 ) < 0.05 );
+	for ( let y = 0, last = k.pin( 0, 0 ); y < 660; y += 10 ) { const h = k.pin( y * 18 / 661, y ); assert.ok( Math.abs( h - last ) < 0.4, `${ y } ${ h }` ); last = h; }
+	assert.equal( k.pin( 0, - 60 ), null );
+
+} );
+
 // Two tracks along y = 0, 9 m up, over a street at x = 0 and a river from x = 200 to 300.
 const at = e => ( e > 200 && e < 300 ? - 2 : 2 );
 const over = () => ( { halls: [], tracks: [ 0, 4 ].map( y => [ [ - 3000, y * 10, 5000, y * 10 ], 1, 0, [ 110, 110 ] ] ) } );

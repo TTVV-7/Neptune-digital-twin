@@ -16,6 +16,7 @@ import {
 } from 'three';
 import { itemConfig } from './library.js';
 import { setUpLibraryNav } from './library-nav.js';
+import { TOOL_KEYWORDS } from './tool-keywords.js';
 import { buildProcedural } from './procedural.js';
 import { enuToLocal, localToEnu } from './geo.js';
 import { parseTyped } from './lift.js';
@@ -25,6 +26,9 @@ import { setFromView } from './view-ray.js';
 import { ZONE_ID, defaultGrade, defaultSurface } from './flatten.js';
 import { availableSets, memberPlacement } from './sets.js';
 import { getKind } from './kinds.js';
+import { faceMap, faceShape, refaceEmbed } from './face-renumber.js';
+import { sideFaces } from './embed-face.js';
+import { EMBED } from './embed-design.js';
 import { createHandles, toScreen } from './handles.js';
 import { createToolbar } from './toolbar.js';
 import { createHistory } from './history.js';
@@ -36,6 +40,7 @@ import { resolveItem } from './layout.js';
 import { toast } from './placement.js';
 import { BUILD_APP } from './product.js';
 import { canRaise, createRaising } from './raise.js';
+import { IMAGE_KIND, heightOf } from './image-underlay-design.js';
 import { formatFigure, formatLength, isImperial, lengthKey } from './units.js';
 
 const ROTATE_STEP = 15;
@@ -259,6 +264,11 @@ export function createSidebar( { library, models, layout, scene, camera, canvas,
 	// Push/Pull pressed on something that isn't pushed itself (a drawn rectangle: solids.js makes it
 	// a solid to push up): fn( entry ) gives true when it took the press (setPushOutline).
 	let pushOutline = () => false;
+	// The closed outline a ray goes through the inside of (setInsidePick, markups.js): fn( ray ) gives
+	// { entry, point, area } or null. And the one the ground was last pressed in, for when that turns
+	// out to be a click (clickGround).
+	let insidePick = () => null;
+	let pressedInside = null;
 	const handles = createHandles( {
 		scene,
 		camera,
@@ -267,18 +277,21 @@ export function createSidebar( { library, models, layout, scene, camera, canvas,
 		onRaised: ( entry, before, after ) => raising.record( entry, before, after ),
 		onPress: target => {
 
-			// Of several, the locked ones stay where they are as the rest are turned (groupBase).
-			const members = target.group ? target.members.filter( e => ! e.locked ) : [ target ];
+			// Of several, the locked ones stay where they are as the rest are turned (groupBase). Of
+			// one, the rods set in its faces too: a point added or taken out moves them onto the
+			// face they were on (faceFollowers), in the same step.
+			const members = target.group ? target.members.filter( e => ! e.locked ) : [ target, ...setInFaces( target ) ];
 			if ( target.group ) target.base = groupBase( target );
 			handleStart = { target, members, before: members.map( stateOf ) };
 
 		},
-		onEnd: target => {
+		onEnd: ( target, points ) => {
 
 			if ( handleStart?.target !== target ) return;
 			const { members, before } = handleStart;
 			handleStart = null;
 			if ( target.group ) target.base = null;
+			if ( points ) faceFollowers( target, points );
 			recordTransform( target.group ? `turn ${ members.length } items` : `change ${ target.state.name }`, members, before );
 
 		},
@@ -306,14 +319,47 @@ export function createSidebar( { library, models, layout, scene, camera, canvas,
 	panel.onLock = ( entry, on ) => setLocked( [ entry ], on );
 	// The points table (an outline's points by the numbers) moves it and changes its points as a
 	// step to undo, as its handles do.
-	panel.onChangePlacement = ( entry, { east, north, params }, label ) => {
+	panel.onChangePlacement = ( entry, { east, north, params, change = null }, label ) => {
 
-		const before = [ stateOf( entry ) ];
+		const members = [ entry, ...setInFaces( entry ) ];
+		const before = members.map( stateOf );
+		const from = { east: entry.state.east, north: entry.state.north, heading: entry.state.heading, params: entry.params };
 		Object.assign( entry.state, { east, north } );
 		models.setParams( entry, params );
-		recordTransform( label, [ entry ], before );
+		if ( change ) faceFollowers( entry, { from, change } );
+		recordTransform( label, members, before );
 
 	};
+
+	// Rods (embeds) set in a side face of this pour or existing structure, by number.
+	function setInFaces( entry ) {
+
+		if ( ! entry?.id || ! faceShape( entry.kind, entry.params ) ) return [];
+		return models.entries.filter( e => e.kind === EMBED && ! e.placing && e.params?.on === entry.id && Number( e.params.face ) > 0 );
+
+	}
+
+	// A point added to its outline or taken out (handles.js, the points table): its faces' numbers
+	// move (face-renumber.js), so the rods set in them follow, onto the face (the half of a split
+	// one) their middle is on, at the same place on it.
+	function faceFollowers( entry, { from, change } ) {
+
+		const rods = setInFaces( entry );
+		const map = rods.length ? faceMap( entry.kind, from.params, change ) : null;
+		if ( ! map ) return;
+		const items = models.entries.filter( e => ! e.placing && e.params ).map( e => models.toConfig( e ) );
+		const now = models.toConfig( entry );
+		const kind = getKind( entry.kind );
+		const was = { ...now, east: from.east, north: from.north, heading: from.heading, params: kind?.save ? kind.save( from.params ) : { ...from.params } };
+		const [ oldFaces, newFaces ] = [ sideFaces( was, items ), sideFaces( now, items ) ];
+		for ( const rod of rods ) {
+
+			const next = refaceEmbed( rod.params, oldFaces, newFaces, map );
+			if ( next && ( next.face !== rod.params.face || next.along !== rod.params.along ) ) models.setParams( rod, { ...rod.params, ...next } );
+
+		}
+
+	}
 	const editBar = createEditBar( {
 		toggleBox: () => setBoxMode( ! boxMode ),
 		copy: () => copySelection(),
@@ -334,6 +380,8 @@ export function createSidebar( { library, models, layout, scene, camera, canvas,
 	const toolCards = document.createElement( 'div' );
 	toolCards.className = 'tools';
 	list.append( toolsHeading, toolCards );
+	const toolList = []; // [ { card, item } ], as the library's `cards`, for its search
+	let libraryNav = null;
 
 	// A tool card. spec:
 	//   name, hint (shown under the name), title (tooltip), icon (SVG markup, 64 x 64 viewBox)
@@ -366,6 +414,9 @@ export function createSidebar( { library, models, layout, scene, camera, canvas,
 		// A line tool (a trench) clicks its points as a row's line is clicked.
 		card.addEventListener( 'click', () => tool.mode === 'line' ? startLine( tool ) : startDrawing( tool ) );
 		toolCards.append( card );
+		toolList.push( { card, item: { name: spec.name, category: 'Tools', keywords: TOOL_KEYWORDS[ spec.name ] } } );
+		// Most tools are added once the library is up: one added while it's being searched is too.
+		libraryNav?.filter();
 		return tool;
 
 	}
@@ -538,7 +589,7 @@ export function createSidebar( { library, models, layout, scene, camera, canvas,
 
 	// Links to each section under the search, which with it filter the cards, and the handle that
 	// widens the sidebar (library-nav.js).
-	setUpLibraryNav( { root, list, search, cards, toolCards } );
+	libraryNav = setUpLibraryNav( { root, list, search, cards, tools: toolList, toolCards } );
 
 	const hint = document.getElementById( 'hint' );
 	const walkHint = hint.innerHTML;
@@ -1660,7 +1711,8 @@ export function createSidebar( { library, models, layout, scene, camera, canvas,
 		const slop = e?.pointerType === 'touch' ? TOUCH_SLOP : CLICK_SLOP;
 		if ( Math.hypot( end.x - start.x, end.y - start.y ) < slop ) {
 
-			if ( ! add ) select( null );
+			if ( ! add ) clickGround( e?.pointerType === 'touch' );
+			else if ( pressedInside ) toggleSelected( pressedInside );
 			return;
 
 		}
@@ -1933,7 +1985,13 @@ export function createSidebar( { library, models, layout, scene, camera, canvas,
 		}
 
 		finishDrag();
-		const hit = pick( e.clientX, e.clientY );
+		let hit = pick( e.clientX, e.clientY );
+		// Inside a drawn outline (a rectangle, say) with nothing on it there: a click selects it, but
+		// a drag is still the ground's (a pan, a box), unless it's selected already and the tool moves
+		// things: then it's dragged as by its edge.
+		const inside = insideUnder( hit );
+		pressedInside = inside?.entry ?? null;
+		if ( inside ) hit = selection.includes( inside.entry ) && ! [ 'select', 'push' ].includes( handles.tool ) && ! ( e.shiftKey || e.ctrlKey || e.metaKey || boxMode ) ? inside : null;
 		// Shift (or Ctrl/Cmd) and a click on something: added to what's selected, or taken out.
 		const adding = e.shiftKey || e.ctrlKey || e.metaKey;
 		if ( hit && adding ) {
@@ -2038,7 +2096,7 @@ export function createSidebar( { library, models, layout, scene, camera, canvas,
 
 		if ( open ) {
 
-			select( null );
+			clickGround( ! mouse );
 			suppressClick = true;
 
 		}
@@ -2921,6 +2979,36 @@ export function createSidebar( { library, models, layout, scene, camera, canvas,
 
 	}
 
+	// The drawn outline the last cast pointer ray (pick's) goes through the inside of, given what pick
+	// found there: whatever is on it goes first, but for a picture laid under it that's bigger.
+	function insideUnder( hit ) {
+
+		if ( hit && hit.entry.kind !== IMAGE_KIND ) return null;
+		const inside = insidePick( raycaster.ray );
+		if ( ! inside || ! hit ) return inside;
+		const { params, state } = hit.entry;
+		return inside.area < params.width * heightOf( params ) * state.scale ** 2 ? inside : null;
+
+	}
+
+	// A click on the ground: the outline it's inside of selected (made a solid, with Push/Pull, as a
+	// press on its edge does), or else nothing.
+	function clickGround( touch = false ) {
+
+		const entry = pressedInside;
+		pressedInside = null;
+		if ( ! entry || ! models.entries.includes( entry ) ) {
+
+			select( null );
+			return;
+
+		}
+
+		if ( entry !== selected || selection.length > 1 ) select( entry, touch );
+		if ( handles.tool === 'push' ) pushOutline( entry );
+
+	}
+
 	function castFromScreen( x, y, objects ) {
 
 		const rect = canvas.getBoundingClientRect();
@@ -3027,6 +3115,14 @@ export function createSidebar( { library, models, layout, scene, camera, canvas,
 			pushOutline = fn ?? ( () => false );
 
 		},
+		// What finds the drawn outline a click is inside of (markups.js): fn( ray ) -> { entry, point, area }.
+		setInsidePick: fn => {
+
+			insidePick = fn ?? ( () => null );
+
+		},
+		// A press on the ground that turned out to be a click (plan-view.js, where a drag pans).
+		clickGround: touch => clickGround( touch ),
 		// An item being dragged across the ground (the snap marker stays while it is).
 		get moving() {
 

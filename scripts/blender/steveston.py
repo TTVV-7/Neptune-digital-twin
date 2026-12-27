@@ -1,9 +1,7 @@
-"""Steveston's waterfront for City Drive: the Gulf of Georgia Cannery on its pilings, and the fishing fleet at Fisherman's Wharf.
+"""Steveston's waterfront for City Drive: the Gulf of Georgia Cannery on its pilings.
   python steveston.py OUT id...    ( one id a run; x east, z south; metres; icon-places.js with heading 90 )
 Shapes from the mapped outline and the floats (OpenStreetMap); photos looked at only."""
-import math
 import os
-import random
 import sys
 
 sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
@@ -93,83 +91,7 @@ def cannery():
     return k.node("steveston-cannery", 3.0, ground=False)
 
 
-def boat(k, p, roll, cx, cz, ux, uz, size):
-    """A west-coast fishboat lying along (ux, uz): hull, wheelhouse, mast and the two tall trolling poles or the seiner's boom."""
-    vx, vz = -uz, ux
-
-    def at(a, y, s):
-        return (cx + ux * a * size + vx * s * size, y * size, cz + uz * a * size + vz * s * size)
-    hull = p[roll.choice(["white", "white", "blue", "maroon", "green", "black", "grey"])]
-    deck = [(-7.0, -1.9), (-7.0, 1.9), (-2.0, 2.3), (3.5, 1.9), (7.4, 0.0), (3.5, -1.9), (-2.0, -2.3)]
-    low = [(a * 0.93, s * 0.72) for a, s in deck]
-    sheer = [1.25 if a < 0 else 1.25 + 0.14 * a for a, _ in deck]
-    for i in range(len(deck)):
-        j = (i + 1) % len(deck)
-        (a, s), (b, t), (la, ls), (lb, lt) = deck[i], deck[j], low[i], low[j]
-        k.poly(hull, at(la, -0.5, ls), at(lb, -0.5, lt), at(b, sheer[j], t), at(a, sheer[i], s))
-        k.pipe(p["white" if hull is not p["white"] else "red"], [at(a, sheer[i], s), at(b, sheer[j], t)], 0.09 * size, 4)
-    k.poly(p["deck"], *[at(a * 0.97, 1.05, s * 0.95) for a, s in deck])
-
-    def box(m, a0, a1, s0, y0, y1):
-        c = [at(a0, y0, -s0), at(a1, y0, -s0), at(a1, y0, s0), at(a0, y0, s0)]
-        t = [at(a0, y1, -s0), at(a1, y1, -s0), at(a1, y1, s0), at(a0, y1, s0)]
-        for i in range(4):
-            j = (i + 1) % 4
-            k.poly(m, c[i], c[j], t[j], t[i])
-        k.poly(m, *t)
-    front = roll.uniform(2.6, 4.2)
-    box(p["white"], front - 3.6, front, 1.45, 1.05, 3.1)
-    box(p["glass"], front - 2.6, front + 0.06, 1.48, 2.2, 2.75)
-    box(p["white"], front - 2.9, front - 0.6, 1.0, 3.1, 3.9)
-    mast = front - 3.0
-    top = roll.uniform(8.5, 11.5)
-    k.pipe(p["grey"], [at(mast, 3.0, 0), at(mast, top, 0)], 0.1 * size, 5)
-    k.pipe(p["grey"], [at(mast, top * 0.75, -1.2), at(mast, top * 0.75, 1.2)], 0.05 * size, 4)
-    k.pipe(p["iron"], [at(mast, top, 0), at(6.8, 1.9, 0)], 0.025 * size, 3)
-    if roll.random() < 0.55:                                                                   # trolling poles, stowed upright and leaning out
-        for side in (-1, 1):
-            k.pipe(p["white"], [at(mast + 0.3, 1.2, side * 1.6), at(mast - 0.6, top + 1.5, side * 2.6)], 0.08 * size, 4)
-            k.pipe(p["iron"], [at(mast, top, 0), at(mast - 0.6, top + 1.5, side * 2.6)], 0.02 * size, 3)
-    else:                                                                                      # a seiner: boom aft, net heaped, floats
-        k.pipe(p["grey"], [at(mast, 3.4, 0), at(-6.0, 6.0, 0)], 0.09 * size, 5)
-        k.ball(p["net"], 1.1 * size, at(-5.0, 1.5, 0), (1.3, 0.55, 1.2), 8, 5)
-        for i in range(5):
-            k.ball(p["orange"], 0.33 * size, at(-6.2 + i * 0.35, 2.0 + 0.1 * (i % 2), -0.9 + i * 0.45), (1, 1, 1), 6, 4)
-    for side in (-1, 1):
-        k.ball(p["orange"], 0.28 * size, at(-3.0, 0.55, side * 2.35), (1, 1.2, 1), 6, 4)
-
-
-def boats():
-    """Boats tied along both sides of the floats, and a pile at each float's end. Origin: 49.1234, -123.1855."""
-    k, p, roll = Kit(), paints(), random.Random(11)
-    floats = [((15.6, -21.1), (-87.9, -45.3)), ((27.4, 26.6), (-98.0, -2.9)), ((9.7, 66.6), (-87.1, 44.2))]
-    for (ax, az), (bx, bz) in floats:
-        dx, dz = bx - ax, bz - az
-        length = math.hypot(dx, dz)
-        ux, uz = dx / length, dz / length
-        wx, wz = -uz * 1.5, ux * 1.5                                                           # the float itself: planks a step over the water
-        a, b, c, d_ = (ax + wx, az + wz), (bx + wx, bz + wz), (bx - wx, bz - wz), (ax - wx, az - wz)
-        k.poly(p["deck"], *[(x, 0.55, z) for x, z in (d_, c, b, a)])
-        for m, n in ((a, b), (b, c), (c, d_), (d_, a)):
-            k.poly(p["timber"], (m[0], -0.3, m[1]), (n[0], -0.3, n[1]), (n[0], 0.55, n[1]), (m[0], 0.55, m[1]))
-        for side in (-1, 1):
-            d = 9.0
-            while d < length - 8:
-                size = roll.uniform(0.8, 1.08)
-                if roll.random() < 0.82:
-                    off = side * (2.0 + 2.3 * size + 0.4)
-                    boat(k, p, roll, ax + ux * d - uz * off, az + uz * d + ux * off, ux * side, uz * side, size)
-                d += roll.uniform(15.5, 18.0)
-        d = 0.0
-        while d <= length:
-            x, z = ax + ux * d - uz * 1.9, az + uz * d + ux * 1.9
-            k.pipe(p["timber"], [(x, -4.0, z), (x, 4.2, z)], 0.22, 6)
-            k.pipe(p["white"], [(x, 4.2, z), (x, 4.6, z)], 0.24, 6, 0.02)
-            d += 20.0
-    return k.node("steveston-boats", 3.0, ground=False)
-
-
-BUILD = {"steveston-cannery": cannery, "steveston-boats": boats}
+BUILD = {"steveston-cannery": cannery}
 
 
 if __name__ == "__main__":

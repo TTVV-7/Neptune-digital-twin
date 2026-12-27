@@ -79,7 +79,7 @@ import { ACHIEVEMENTS, ridesOf } from './achievement-rules.js';
 import { onFeatsChange } from './feats.js';
 import { setUpProfile } from './profile.js';
 import { cityCan, cityUrl, formatLatLon, LINK_PARAMS, linkedPlace, rememberPlace, SPOTS, storage, worldOf } from './places.js';
-import { playLink } from './play-links.js';
+import { GAMES, playLink } from './play-links.js';
 import { createLive, flagsOf, velocityOf, worldsOf } from './live.js';
 import { createStats } from './stats.js';
 import { LEFT_IDLE, LEFT_PROBLEM, METRICS, deviceOf, dropinBucket, leftDrove } from './stats-protocol.js';
@@ -111,7 +111,7 @@ import { createColonyView } from './colony-view.js';
 import { createColonyPanel, renderColonySummary, why as colonyWhy } from './colony-panel.js';
 import { claimGoal as claimColonyGoal, discover, scoutDeposit, exploreDistrict, supplySite, claimEvent, nowMs as colonyClock, colonyNow, haulNow, loadNow, onColonyChange, refreshColony, rockGone, smashed, terraNow, truckNow, unload as unloadColony } from './colony.js';
 import { costText, driveTo, goalNow, kindOf, levelOf, yieldOf, COLONY, COLONY_SPOT, QUARRY, QUARRY_SPOT, metresFromHQ, offsetOf as colonyOffset } from './colony-rules.js';
-import { renderFindsGame, renderGaragePanel } from './garage-panel.js';
+import { renderFindsGame, renderGaragePanel, renderPageGame } from './garage-panel.js';
 import { baseNow, claimGoal, collect as collectBase, onBaseChange, refreshBase, sell as sellBase } from './base.js';
 import { CRATERS, LOG, baseItem, logDone, logItem, nextBuild, rankOf } from './base-rules.js';
 import { coinWhy } from './coin-words.js';
@@ -1082,6 +1082,15 @@ export async function start( { key, left = null, visit: token = null, earthVisit
 		// (Its kind only, for the play stats: never what was typed.)
 		onSearch: kind => stats.add( 'search', kind ),
 		onQuick: kind => stats.add( 'quick', kind ),
+		// A mini game's picture under the quick row: to its own page, or its world, dropped in at its spot.
+		onPlay: game => {
+
+			if ( playPage( game ) ) return;
+			const place = worldSpot( game.spot );
+			stats.add( 'game_bubble', game.id );
+			flyToPlace( place ).then( () => state.mode === 'globe' && globe.pin?.id === place.id && dropIn( place ) );
+
+		},
 		onAchievements: () => openAchievements(),
 		// The Earth shut this whole visit. (Not once the real Earth's free try is had: City Drive is
 		// there on the Earth as often as you like, so the dice go on landing there.)
@@ -2782,6 +2791,7 @@ export async function start( { key, left = null, visit: token = null, earthVisit
 		// The Mini games: a card each (Tom, 2026-12-11: one game per world in time; for now the Moon
 		// base tycoon and the planets' Discoveries, the two that pay coins of their own).
 		games: [
+			...GAMES.filter( game => game.href ).map( game => ( { id: game.id, icon: game.icon, name: game.title, where: '2D', board: () => board.open( { kind: 'mini', mini: game.id } ), render: root => renderPageGame( root, { text: game.blurb, go: () => playPage( game ) } ) } ) ),
 			{
 				id: 'moon-base', icon: '🌕', name: 'Moon base tycoon', where: 'Moon',
 				board: () => board.open( { kind: 'mini', mini: 'moon-base' } ),
@@ -3497,6 +3507,7 @@ export async function start( { key, left = null, visit: token = null, earthVisit
 			// its spot and drop in there by itself (Mars Tycoon then opens the colony's overhead view).
 			onPlay: game => {
 
+				if ( playPage( game ) ) return;
 				const place = worldSpot( game.spot );
 				if ( ! place ) return;
 				orreryPicked = true;
@@ -4775,6 +4786,18 @@ export async function start( { key, left = null, visit: token = null, earthVisit
 
 		} else screens.toast( message, 7000 );
 		toGlobe( { fromHere: true } );
+
+	}
+
+	// A mini game with a page of its own (play-links.js's href, the 2D heists): off to it, counted, and
+	// this visit's token left for its page to count its runs with. Says whether it was one.
+	function playPage( game ) {
+
+		if ( ! game.href ) return false;
+		stats.add( 'game_bubble', game.id );
+		if ( visit ) writeStored( CITY_VISIT, visit, globalThis.sessionStorage );
+		location.assign( game.href );
+		return true;
 
 	}
 

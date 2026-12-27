@@ -1,3 +1,5 @@
+import { APP } from './in-app.js';
+
 // Talking to World Drive's Worker (worker/drive/): the settings, the visit that hands out the Maps
 // key after a Turnstile check, the place search, the leaderboard, and signing in for the Supporter
 // Pass.
@@ -17,7 +19,9 @@ export async function getConfig() {
 		globalThis.worldDriveConfig = null;
 		const res = await ( early ?? fetch( '/api/config', { headers: { Accept: 'application/json' } } ) );
 		if ( ! res.ok || ! /json/.test( res.headers.get( 'Content-Type' ) ?? '' ) ) return null;
-		return await res.json();
+		const config = await res.json();
+		// (No ads in the app: in-app.js.)
+		return APP && config ? { ...config, adsense: null } : config;
 
 	} catch {
 
@@ -34,7 +38,7 @@ export async function getConfig() {
 // fromGlobe: true asks for it from a page that has its visit already (the orrery's, the globe's, or
 // a link's to another world), so the Worker doesn't count it as a visit again. With another world's
 // id ('moon', 'mars', 'vesta', 'ceres': the page opened on a link there), or globe: true (the page's
-// own globe of the Earth, as it loads), no drive is spent and there's no key: { free: true, world,
+// own globe of the Earth, as it loads; with start 'city' or 'heist', City Drive's or a 2D heist's page), no drive is spent and there's no key: { free: true, world,
 // visit } (the Worker says moon: true, as it always has, for every free world, and globe: true for
 // the globe's). `start: 'orrery'` with a free world says this is a plain load opening on the orrery
 // (boot.js), not a link to that world: the Worker counts it as such for the admin page's stats, and
@@ -309,7 +313,7 @@ export function getLoadingBoard( game, id = null ) {
 
 // --- the mini games' all-time boards (worker/drive/mini-boards.js) ---
 
-// A Ceres ball best: { id, secret, visit, game, score }. body { game, best, rank, total, isNewBest }.
+// A Ceres ball best, or a heist's: { id, secret, visit, game, score, seconds (a heist's) }. body { game, best, rank, total, isNewBest }.
 export function postMiniBest( run ) {
 
 	return send( 'POST', '/api/mini-board', run );

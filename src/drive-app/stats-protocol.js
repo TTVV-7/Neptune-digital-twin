@@ -3,6 +3,7 @@ import { SPOTS } from './places.js';
 import { CITY_CARDS } from './city-cards.js';
 import { GAMES, playLink } from './play-links.js';
 import { OFF_EARTH, WORLD_IDS } from './worlds.js';
+import { APPS } from './in-app.js';
 
 // Play stats (docs/world-drive.md, "Play stats"): what the page counts (stats.js) and the Worker
 // adds up a day (worker/drive/stats.js) for the owner's admin page. Plain data and small functions,
@@ -46,6 +47,12 @@ export const FUNNEL = [ 'globe', 'pin', 'dropin', 'driving', ...names( DROVE ) ]
 // The funnel's steps City Drive has too, as counted for a visit that got to them in both (METRICS.city).
 export const CITY_BOTH = FUNNEL.slice( 2 ).map( step => `both_${ step }` );
 export const DEVICES = [ 'phone', 'tablet', 'computer' ];
+// City Drive's crashes: the system, and how long the page had been open (s, up to).
+export const SYSTEMS = [ 'iphone', 'ipad', 'android', 'other' ];
+export const LIVED = [ [ 'under 30 s', 30 ], [ '30-120 s', 120 ], [ '2-10 min', 600 ], [ 'over 10 min', Infinity ] ];
+export const livedBucket = seconds => LIVED.find( ( [ , most ] ) => seconds < most )[ 0 ];
+// (An iPad's Safari calls itself a Mac: its touch screen tells.)
+export const systemOf = ( { agent = '', touches = 0 } ) => /iPhone|iPod/.test( agent ) ? 'iphone' : /iPad/.test( agent ) || /Macintosh/.test( agent ) && touches > 1 ? 'ipad' : /Android/.test( agent ) ? 'android' : 'other';
 // The start test's halves (orrery-first.js's ARMS).
 export const START_ARMS = [ 'globe', 'galaxy' ];
 // A search's kind: of the map ('earth'), of another world's places (its id: 'moon', 'mars'),
@@ -110,6 +117,11 @@ export function seenBucket( last, today ) {
 // A touch screen whose shorter side is at least this (CSS px) is a tablet's (deviceOf).
 const TABLET = 600;
 
+// What's counted again for a visit in World Drive's own app (in-app.js), so the admin page can put the
+// app beside the website: the visit, that it's this phone's first, that it drove, how far (the funnel's
+// steps, once a visit), and that it crashed.
+export const APP_COUNTS = [ 'visit', 'new', 'driving', ...names( DROVE ), 'crash' ];
+
 // What may be counted, and for each: what its keys may be (a function giving the key cleaned, or
 // null), and the most one post may add to it (all its keys together), so a page can't add a day's
 // worth at once. Times are seconds, but load_ms (milliseconds).
@@ -124,11 +136,16 @@ export const METRICS = {
 	// has one, else the referring site ('direct' for none). So a tagged link opened in an app that sends
 	// no referrer (ChatGPT's, Instagram's) counts by its tag, not as direct, and nothing counts twice.
 	from: { key: key => METRICS.source.key( key ) ?? METRICS.load.key( key ), most: 1 },
+	// The app's own visits ('android driving': APP_COUNTS), and the seconds driven in it.
+	app: { key: oneOf( APPS.flatMap( app => APP_COUNTS.map( what => `${ app } ${ what }` ) ) ), most: 12 },
+	app_play: { key: oneOf( APPS ), most: 1200 },
 	// The page was opened on a mini game's link (once a visit: play-links.js), worlddrive.app/mars-tycoon
 	// or ?play=: which game, whatever tag the link carries besides.
 	game_link: { key: key => GAMES.some( game => game.id === key ) ? key : null, most: 1 },
-	// A mini game's picture bubble tapped on the galaxy start (orrery.js): which game.
+	// A mini game's picture tapped, on the globe's panel or the galaxy view (main.js's playGame): which game.
 	game_bubble: { key: key => GAMES.some( game => game.id === key ) ? key : null, most: 10 },
+	// The 2D heists' runs, from their own pages (heist/count.js): begun, and a highway's haul got home or not.
+	heist: { key: key => [ 'hometown_go', 'highway_go', 'highway_made', 'highway_lost' ].includes( key ) ? key : null, most: 40 },
 	// A rebuilt city's picture card tapped in the galaxy view (city-cards.js): which city.
 	city_card: { key: key => CITY_CARDS.some( card => card.id === key ) ? key : null, most: 10 },
 	// How long from opening the page to the globe showing: how many in each bucket, and the
@@ -199,6 +216,9 @@ export const METRICS = {
 	city_asked: { key: oneOf( DEVICES ), most: 10 },
 	city_failed_why: { key: oneOf( CITY_WHY ), most: 10 },
 	city_killed_while: { key: oneOf( [ 'opening', 'driving', 'again' ] ), most: 3 },
+	// What kind of phone or tablet the page was on when the browser closed it or took its 3D, and about how
+	// long it had been open: 'iphone closed 30-120 s'. (Nothing that says whose it is.)
+	city_crash_after: { key: oneOf( SYSTEMS.flatMap( system => [ 'closed', 'graphics' ].flatMap( what => LIVED.map( ( [ name ] ) => `${ system } ${ what } ${ name }` ) ) ) ), most: 2 },
 	// Whether the 3D was lost with the page out of sight (or just back), opening its place, or driving; and the
 	// part of the frame that failed in the script, by the name hold-up.js's guard has for it.
 	city_lost_while: { key: oneOf( [ 'away', 'opening', 'driving' ] ), most: 2 },

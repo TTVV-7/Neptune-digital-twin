@@ -1,6 +1,7 @@
 import './supporter.css';
 import { accountPlayer, endSession, getMe, send, startSession } from './api.js';
-import { DAY_PRICE, MONTHLY_PRICE, PRICE, setPrice } from './pass.js';
+import { APP } from './in-app.js';
+import { DAY_PRICE, MONTHLY_PRICE, NOT_SOLD_HERE, PRICE, setPrice } from './pass.js';
 import { isPro, setPro } from './pro.js';
 import { storage } from './places.js';
 import { PASS_HERE, passHere, writeStored } from './orrery-first.js';
@@ -435,7 +436,9 @@ function refresh() {
 
 function update( next ) {
 
-	me = next;
+	// Nothing's sold in the app (in-app.js): no prices, no Buy, and no way to a checkout;
+	// only where a running subscription is cancelled.
+	me = APP ? { ...next, purchase: { enabled: false, ...next.purchase?.manage ? { manage: next.purchase.manage } : {} } } : next;
 	// Signed in with the pass: kept, so a page here signed out later (and turned away from the Earth)
 	// asks them to sign in again rather than to buy it again. Signed in without it: forgotten.
 	if ( me.signedIn ) writeStored( PASS_HERE, me.supporter ? who() : null );
@@ -738,7 +741,8 @@ function renderBuy( root ) {
 
 	if ( ! purchase.enabled ) {
 
-		if ( ! me.supporter ) parts.push( Object.assign( button( 'Coming soon' ), { className: 'primary buy', disabled: true } ) );
+		if ( APP && ! me.supporter ) parts.push( line( NOT_SOLD_HERE ) );
+		else if ( ! me.supporter ) parts.push( Object.assign( button( 'Coming soon' ), { className: 'primary buy', disabled: true } ) );
 		if ( ! me.signedIn ) parts.push( line( 'Have the pass already? Sign in to use it here.' ), ...signInParts() );
 
 	} else if ( ! lifetime ) {
@@ -789,7 +793,7 @@ function renderBuy( root ) {
 	}
 
 	if ( status ) parts.push( statusLine() );
-	if ( ! lifetime ) parts.push( Object.assign( line( purchase.enabled ? ( purchase.monthly ? 'Monthly is a subscription: cancel any time. For good and 24 hours are paid once. ' : 'Pay once: for good, or 24 hours and it simply ends. ' ) + 'Paid securely with Stripe, in any country.' : 'Pay once, keep it for good. Buying opens soon.' ), { className: 'small' } ) );
+	if ( ! lifetime && ! APP ) parts.push( Object.assign( line( purchase.enabled ? ( purchase.monthly ? 'Monthly is a subscription: cancel any time. For good and 24 hours are paid once. ' : 'Pay once: for good, or 24 hours and it simply ends. ' ) + 'Paid securely with Stripe, in any country.' : 'Pay once, keep it for good. Buying opens soon.' ), { className: 'small' } ) );
 	// What buying agrees to, and how to get the money back, before anyone pays (drive/site/legal.js).
 	// The prices are the Payment Links' own, in Canadian dollars, and Stripe adds the sales tax or VAT
 	// where the buyer lives at checkout (it sells the pass as the merchant of record), so say so here

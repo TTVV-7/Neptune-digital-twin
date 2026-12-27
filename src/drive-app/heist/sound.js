@@ -73,6 +73,11 @@ export function createSound() {
 			tone( 90, 0, 0.18, 0.3 * hard, 'sine' );
 
 		},
+		shot() { if ( ctx ) { tone( 240, 0, 0.05, 0.16 ); tone( 95, 0, 0.09, 0.2, 'triangle' ); } },
+		rocket() { if ( ctx ) { [ 900, 620, 420, 260 ].forEach( ( f, i ) => tone( f, i * 0.05, 0.22, 0.12, 'sawtooth' ) ); this.bang( 0.5 ); } },
+		drip() { if ( ctx ) [ 300, 190 ].forEach( ( f, i ) => tone( f, i * 0.06, 0.12, 0.2, 'sine' ) ); },
+		boing() { if ( ctx ) [ 180, 260, 380, 540 ].forEach( ( f, i ) => tone( f, i * 0.045, 0.12, 0.16, 'triangle' ) ); },
+		whoomp() { if ( ctx ) { [ 150, 105, 70, 48 ].forEach( ( f, i ) => tone( f, i * 0.05, 0.3, 0.32, 'sine' ) ); this.bang( 0.9 ); } },
 		pop( n = 1 ) { if ( ctx ) tone( 420 + Math.min( n, 12 ) * 70, 0, 0.09, 0.09 ); },
 		till() { if ( ctx ) [ 660, 880, 1320 ].forEach( ( f, i ) => tone( f, i * 0.07, 0.22, 0.13 ) ); },
 		star() { if ( ctx ) [ 330, 330, 494 ].forEach( ( f, i ) => tone( f, i * 0.09, 0.14, 0.11, 'sawtooth' ) ); },

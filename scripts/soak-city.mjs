@@ -3,6 +3,7 @@
 //   node scripts/soak-city.mjs <spot,spot...> [seconds a spot]
 // Nothing is drawn (the pictures aren't what's looked at, and drawing in software is slow), so an hour
 // of driving is minutes here. The map's tiles are kept in CITY_TILE_CACHE as shots-city-looks.mjs's.
+// FROM=13000 with it: put down that many m along first (- for the other way).
 // ROAD=1: along a famous road (wonders.js: `drive`) from its start instead, as a driver would, and how that went.
 // PHONE=1 for a phone's page, PORT (default 5311), REPO=<folder> another checkout, SEED for the bot.
 import { spawn } from 'node:child_process';
@@ -30,6 +31,7 @@ const SPOTS = {
 	london: 'place=51.50074,-0.12462&name=London&go=1',
 	stelvio: 'place=46.533509,10.481822&name=Stelvio&go=1',
 	bigsur: 'place=36.369475,-121.90188&name=Big%20Sur&go=1',
+	amalfi: 'place=40.61394,14.55366&name=Furore&go=1',
 	nordschleife: 'place=50.339892,6.955393&name=Nordschleife&go=1',
 	spa: 'place=50.4436,5.96558&name=Spa&go=1',
 	venice: 'place=45.43710,12.33260&name=Venice&go=1',
@@ -114,7 +116,7 @@ function bot( { seconds, seed, travel } ) {
 }
 
 // A driver on a famous road: keeps to its line, and says how far it went, how far off it came, how it sat on it, and what stopped it.
-async function along( { seconds, seed: direction } ) {
+async function along( { seconds, from } ) {
 
 	const { layRoad, driveRoad } = await import( '/src/drive-app/city/drive-roads.js' ), { wonderOf } = await import( '/src/drive-app/city/wonders.js' );
 	const { cityDrive: c } = window, { driver, renderer } = c, { data } = c.city, wonder = wonderOf( data.wonder );
@@ -123,12 +125,38 @@ async function along( { seconds, seed: direction } ) {
 	renderer.render = () => { frames ++; };
 	if ( c.look ) c.look.render = renderer.render;
 	// (The whole of it, from above: is what's driven on where its surface is?)
-	const notes = {}, note = ( what, more ) => { ( notes[ what ] ??= { times: 0, first: more } ).times ++; }, began = performance.now();
+	const notes = {}, note = ( what, more ) => { ( notes[ what ] ??= { times: 0, first: more } ).times ++; };
+	let began = performance.now();
 	for ( let i = 0; i < n; i ++ ) { const y = c.groundAt( laid.x[ i ], laid.y[ i ], road.high[ i ] + 2.5 )?.y; if ( y === undefined || Math.abs( y - road.high[ i ] ) > 0.12 ) note( 'its surface is not where it should be', `${ road.along[ i ] } m along: ${ y } for ${ road.high[ i ] }` ); }
+	if ( from ) {
+
+		// (Put there from the first square, as one who has driven: the squares round it are the ones that load past its edge.)
+		const put = k => { const j = Math.min( n - 1, Math.max( 0, k + Math.sign( from ) ) ); Object.assign( driver, { east: laid.x[ k ], north: laid.y[ k ], y: road.high[ k ] + 0.3, speed: 0, vy: 0, heading: Math.atan2( laid.x[ j ] - laid.x[ k ], laid.y[ j ] - laid.y[ k ] ) * 180 / Math.PI } ); };
+		const to = Math.max( 0, road.along.findIndex( v => v >= Math.abs( from ) ) ), pause = ms => new Promise( next => setTimeout( next, ms ) );
+		for ( let k = laid.near( driver.east, driver.north, 400 ).i; k !== to; k += Math.sign( to - k ) ) { put( k ); await pause( 12 ); }
+		for ( let t = 0; t < 200; t ++ ) { put( to ); await pause( 100 ); }
+
+	}
+	const { Vector3 } = await import( '/@id/three' );
+	// What stands in front of it, by name (the scene's x is west, its z north).
+	const inFront = () => {
+
+		const a = driver.heading * Math.PI / 180, found = new Set();
+		for ( const up of [ 0.3, 0.8, 1.6 ] ) for ( const side of [ - 1, 0, 1 ] ) {
+
+			const hit = driver.cast( new Vector3( - driver.east - side * Math.cos( a ), driver.y + up, driver.north - side * Math.sin( a ) ), new Vector3( - Math.sin( a ), 0, Math.cos( a ) ), 9 ), names = [];
+			for ( let o = hit?.object; o && o !== c.scene; o = o.parent ) names.push( o.name || o.type );
+			if ( hit ) found.add( `${ names.join( ' < ' ) } ${ hit.distance.toFixed( 1 ) } m at ${ [ - hit.point.x, hit.point.z, hit.point.y ].map( v => v.toFixed( 1 ) ) }` );
+
+		}
+		return [ ...found ].join( '; ' );
+
+	};
 	const held = new Set(), key = ( code, down ) => { if ( down === held.has( code ) ) return; down ? held.add( code ) : held.delete( code ); window.dispatchEvent( new KeyboardEvent( down ? 'keydown' : 'keyup', { code, key: code, bubbles: true } ) ); };
+	began = performance.now();
 	return new Promise( done => {
 
-		let went = 0, last = null, off = 0, stuck = 0, fast = 0, way = 0, high = 0, low = 0, out = false, hits = 0, was = 0;
+		let went = 0, last = null, off = 0, stuck = 0, fast = 0, way = 0, high = 0, low = 0, out = false, hits = 0, was = 0, back = 0;
 		const beat = setInterval( () => {
 
 			if ( performance.now() - began > seconds * 1000 ) { clearInterval( beat ); for ( const code of [ ...held ] ) key( code, false ); return done( { frames, notes, went: Math.round( went ), furthestOff: + off.toFixed( 1 ), topSpeed: Math.round( fast * 3.6 ), above: + high.toFixed( 2 ), below: + low.toFixed( 2 ), at: Math.round( road.along[ last?.i ?? 0 ] ) } ); }
@@ -151,9 +179,12 @@ async function along( { seconds, seed: direction } ) {
 			for ( let steps = 0; gone < 25 + speed * speed / 6 && steps < 120; steps ++ ) { const j = ( k + way + n ) % n; if ( ! road.loop && ( k + way < 0 || k + way >= n ) ) break; gone += Math.hypot( laid.x[ j ] - laid.x[ k ], laid.y[ j ] - laid.y[ k ] ); k = j; if ( ! aim && gone > ahead ) aim = k; most = Math.min( most, Math.sqrt( Math.min( 3600, 6 / Math.max( 0.0015, Math.abs( road.turn[ k ] ) ) ) + 2 * 3 * gone ) ); }
 			if ( aim === null ) { note( 'came to its end', '' ); most = 0; aim = k; }
 			const to = Math.atan2( laid.x[ aim ] - driver.east, laid.y[ aim ] - driver.north ), turn = Math.atan2( Math.sin( to - heading ), Math.cos( to - heading ) );
-			key( 'KeyA', turn < - 0.035 ); key( 'KeyD', turn > 0.035 ); key( 'KeyW', speed < most ); key( 'KeyS', speed > most + 2 );
-			stuck = speed < 1 && most > 3 ? stuck + 1 : 0;
-			if ( stuck === 60 ) note( 'stopped by something', `${ road.along[ s.i ] } m along, ${ s.d.toFixed( 1 ) } m off its middle` );
+			key( 'KeyA', turn < - 0.035 ); key( 'KeyD', turn > 0.035 ); key( 'KeyW', ! back && speed < most ); key( 'KeyS', back > 0 || speed > most + 2 );
+			// (Backs off from what stopped it, as anyone would, and tries again.)
+			back = Math.max( 0, back - 1 );
+			stuck = ! back && speed < 1 && most > 3 ? stuck + 1 : 0;
+			if ( stuck === 60 ) back = 40;
+			if ( stuck === 60 ) note( 'stopped by something', `${ road.along[ s.i ] } m along, ${ s.d.toFixed( 1 ) } m off its middle, at ${ [ driver.east, driver.north, driver.y ].map( v => v.toFixed( 1 ) ) }, road ${ road.high[ s.i ] }; in front: ${ inFront() }` );
 
 		}, 50 );
 
@@ -211,7 +242,7 @@ for ( const name of names ) {
 				sizes.push( `${ Math.round( usedSize / 1048576 ) }+${ Math.round( backingStorageSize / 1048576 ) } MB, ${ geometries } shapes, ${ textures } pictures, ${ await page.evaluate( () => `${ window.cityDrive.outskirts?.ready.length ?? 0 } squares` ) }` );
 
 			};
-			const playing = page.evaluate( process.env.ROAD === '1' ? along : bot, { seconds, seed: Number( process.env.SEED ) || 7, travel: process.env.TRAVEL === '1' } );
+			const playing = page.evaluate( process.env.ROAD === '1' ? along : bot, { seconds, seed: Number( process.env.SEED ) || 7, travel: process.env.TRAVEL === '1', from: Number( process.env.FROM ) || 0 } );
 			let over = false;
 			playing.finally( () => { over = true; } ).catch( () => {} );
 			while ( ! over ) { await weigh().catch( () => {} ); for ( let i = 0; i < 20 && ! over; i ++ ) await new Promise( done => setTimeout( done, 1000 ) ); }

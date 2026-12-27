@@ -60,10 +60,11 @@ const inside = ( p, x, y ) => {
 };
 
 // A shape's frame along its longest side: its direction, the one across, and its extent in both.
-export function frame( p ) {
+export function frame( p, way = null ) {
 
-	let dir = null, longest = 0;
-	for ( let i = 0; i < p.length; i ++ ) {
+	// (`way`: the direction asked for, rad.)
+	let dir = way === null ? null : new Vector2( Math.cos( way ), Math.sin( way ) ), longest = 0;
+	if ( ! dir ) for ( let i = 0; i < p.length; i ++ ) {
 
 		const d = p[ ( i + 1 ) % p.length ].clone().sub( p[ i ] );
 		if ( d.length() > longest ) {
@@ -178,9 +179,11 @@ const shapeOf = ( name, make ) => { if ( ! shapes.has( name ) ) shapes.set( name
 
 export class Copies {
 
-	constructor( geometry, material, size = CELL ) {
+	// (`upright`: on a slope the thing follows the ground along its foot but stands straight, as a gravestone or a fence post does.)
+	constructor( geometry, material, size = CELL, upright = false ) {
 
 		this.size = size;
+		this.upright = upright;
 		this.geometry = geometry;
 		this.material = material;
 		this.lists = new Map();
@@ -211,8 +214,10 @@ export class Copies {
 			for ( let i = 0; i < list.length; i += 9 ) {
 
 				// (The scene's x is west: a heading from north, clockwise, turns the other way.)
-				q.setFromEuler( euler.set( - list[ i + 4 ], - list[ i + 3 ], 0 ) );
-				mesh.setMatrixAt( i / 9, m.compose( v.set( - list[ i ], list[ i + 1 ], list[ i + 2 ] ), q, s.set( list[ i + 5 ], list[ i + 6 ], list[ i + 7 ] ) ) );
+				q.setFromEuler( euler.set( this.upright ? 0 : - list[ i + 4 ], - list[ i + 3 ], 0 ) );
+				m.compose( v.set( - list[ i ], list[ i + 1 ], list[ i + 2 ] ), q, s.set( list[ i + 5 ], list[ i + 6 ], list[ i + 7 ] ) );
+				if ( this.upright ) m.elements[ 9 ] = Math.tan( list[ i + 4 ] ) * list[ i + 7 ];
+				mesh.setMatrixAt( i / 9, m );
 				mesh.setColorAt( i / 9, colour.setHex( list[ i + 8 ] ) );
 
 			}
@@ -329,7 +334,7 @@ function makeBuildingTest( footprints ) {
 export const buildDistrict = ( ...args ) => whole( districtParts( ...args ) );
 
 // The same, a part at a time (slices.js).
-export function* districtParts( extras, at, footprints, { crooked = null, skip = null, laid = skip, roadsNear = () => false, nearestRoad = () => null, nearestStreet = nearestRoad, shop = null, ground = null } = {} ) {
+export function* districtParts( extras, at, footprints, { crooked = null, skip = null, laid = skip, roadsNear = () => false, nearestRoad = () => null, nearestStreet = nearestRoad, shop = null, ground = null, modelled = false } = {} ) {
 
 	const colliders = new Group();
 	colliders.name = 'district';
@@ -370,11 +375,11 @@ export function* districtParts( extras, at, footprints, { crooked = null, skip =
 	// eight lengths; each stack one to four high (none here and there), the heights in drifts.
 	const LONG = 12.2, WIDE = 2.44, HIGH = 2.6;
 	let boxes = 0;
-	for ( const [ ring, kind ] of extras?.industrial ?? [] ) {
+	for ( const [ ring, kind, way ] of extras?.industrial ?? [] ) {
 
 		if ( kind !== 'containers' ) continue;
 		const p = points( ring );
-		const f = frame( p );
+		const f = frame( p, way );
 		if ( ! f ) continue;
 		const { dir, across } = f;
 		const pitchU = LONG + 0.5, pitchV = WIDE + 0.35, block = pitchV * 6 + 15, run = pitchU * 8 + 18;
@@ -439,7 +444,8 @@ export function* districtParts( extras, at, footprints, { crooked = null, skip =
 	if ( apron.size ) group.add( apron.mesh( new MeshLambertMaterial( { vertexColors: true } ), 'apron' ) );
 	// Cranes: a portal over the rails, a boom out over the ship, a machinery house behind.
 	let craneCount = 0;
-	for ( const [ index, c ] of cranes.entries() ) {
+	// (`modelled`: Blender's own cranes stand there instead, docks-plan.js's.)
+	for ( const [ index, c ] of modelled ? [] : cranes.entries() ) {
 
 		const length = c.u1 - c.u0, gauge = Math.min( 34, Math.max( 16, c.v1 - c.v0 ) );
 		const mid = ( c.v0 + c.v1 ) / 2;

@@ -285,7 +285,8 @@ describe( 'what search engines read', () => {
 		// (And World Drive Build's own page, /build/, its equipment library and its guides
 		// (build-pages.js, checked in full by test-build-seo.mjs): its editor, account and legal pages
 		// stay out of search.)
-		const expected = [ '/', '/build/', ...buildSeoPages().map( page => page.path ), '/drive/', '/space/', '/multiplayer/', ...TOPICS.map( topic => `/${ topic.slug }/` ), ...CITIES.length ? [ '/cities/', ...CITIES.map( city => `/cities/${ city.slug }/` ) ] : [], ...LANGUAGES.map( language => `/${ language.code }/` ), '/privacy/', '/terms/', '/refunds/', '/contact/', ...PLACES.map( place => `/drive/${ place.slug }/` ), ...OFF_EARTH.flatMap( id => [ `/${ id }/`, ...WORLD_SITES[ id ].pages.map( place => `/${ id }/${ place.slug }/` ) ] ) ].sort();
+		// (The 2D heists, pages of their own, are in it too.)
+		const expected = [ '/', '/build/', '/heist/', '/heist/highway/', ...buildSeoPages().map( page => page.path ), '/drive/', '/space/', '/multiplayer/', ...TOPICS.map( topic => `/${ topic.slug }/` ), ...CITIES.length ? [ '/cities/', ...CITIES.map( city => `/cities/${ city.slug }/` ) ] : [], ...LANGUAGES.map( language => `/${ language.code }/` ), '/privacy/', '/terms/', '/refunds/', '/contact/', ...PLACES.map( place => `/drive/${ place.slug }/` ), ...OFF_EARTH.flatMap( id => [ `/${ id }/`, ...WORLD_SITES[ id ].pages.map( place => `/${ id }/${ place.slug }/` ) ] ) ].sort();
 		assert.deepEqual( paths, expected );
 		assert.ok( paths.includes( '/mars/olympus-mons/' ) && paths.includes( '/moon/tycho/' ) && paths.includes( '/vesta/' ) && paths.includes( '/ceres/' ) );
 		for ( const place of [ ...PLACES, ...OFF_EARTH.flatMap( id => WORLD_SITES[ id ].pages ) ] ) assert.match( place.slug, /^[a-z0-9]+(-[a-z0-9]+)*$/, `${ place.slug } isn't a clean address` );
@@ -524,8 +525,8 @@ describe( 'what search engines read', () => {
 		const hub = pages.find( page => page.path === '/drive/' ).html;
 		for ( const id of OFF_EARTH ) assert.ok( linksOf( hub ).includes( `/${ id }/` ), `/drive/ doesn't link to ${ TheWorld( id ) }` );
 		assert.match( hub, /<h2>And the Moon, Mars, Vesta, Ceres, Mercury, Venus, Phobos, Pluto, Charon, Enceladus, Deimos and Bennu<\/h2>/ );
-		// And every page's footer links to each world's (but the game's own and Build's, which have their own).
-		for ( const { path, html } of pages.filter( page => page.path !== '/' && ! page.path.startsWith( '/build/' ) ) ) assert.match( html, /<footer>[\s\S]*<a href="\/moon\/">Drive on the Moon<\/a> · <a href="\/mars\/">Drive on Mars<\/a> · <a href="\/vesta\/">Drive on Vesta<\/a> · <a href="\/ceres\/">Drive on Ceres<\/a>/, path );
+		// And every page's footer links to each world's (but the game's own, the 2D heists' and Build's, which have their own).
+		for ( const { path, html } of pages.filter( page => page.path !== '/' && ! /^\/(build|heist)\//.test( page.path ) ) ) assert.match( html, /<footer>[\s\S]*<a href="\/moon\/">Drive on the Moon<\/a> · <a href="\/mars\/">Drive on Mars<\/a> · <a href="\/vesta\/">Drive on Vesta<\/a> · <a href="\/ceres\/">Drive on Ceres<\/a>/, path );
 
 	} );
 
@@ -661,7 +662,7 @@ describe( 'what search engines read', () => {
 
 	test( 'the legal pages: every page links to them, and the contact details come from the environment, never made up', () => {
 
-		for ( const { path, html } of pages.filter( page => page.path !== '/' && ! page.path.startsWith( '/build/' ) ) ) assert.match( html, /<footer>[\s\S]*<a href="\/privacy\/">Privacy<\/a> · <a href="\/terms\/">Terms<\/a> · <a href="\/refunds\/">Refunds<\/a> · <a href="\/contact\/">Contact<\/a>/, path );
+		for ( const { path, html } of pages.filter( page => page.path !== '/' && ! /^\/(build|heist)\//.test( page.path ) ) ) assert.match( html, /<footer>[\s\S]*<a href="\/privacy\/">Privacy<\/a> · <a href="\/terms\/">Terms<\/a> · <a href="\/refunds\/">Refunds<\/a> · <a href="\/contact\/">Contact<\/a>/, path );
 		// Build's page links to Build's own (drive/site/legal.js's buildLegalPages), and back to the game.
 		const build = linksOf( pages.find( page => page.path === '/build/' ).html );
 		for ( const path of [ '/build/terms/', '/build/privacy/', '/build/refunds/', '/build/acceptable-use/', '/build/credits/', '/' ] ) assert.ok( build.includes( path ), `/build/ doesn't link to ${ path }` );
@@ -669,6 +670,7 @@ describe( 'what search engines read', () => {
 		// And the game's page to Build, once, for whoever came to build rather than drive.
 		assert.ok( linksOf( home ).includes( '/build/' ), 'the game\'s page doesn\'t link to /build/' );
 		for ( const path of [ '/privacy/', '/terms/', '/refunds/', '/contact/' ] ) assert.ok( linksOf( home ).includes( path ), `the game's page doesn't link to ${ path }` );
+		for ( const path of [ '/heist/', '/heist/highway/' ] ) for ( const to of [ '/', '/privacy/', '/terms/' ] ) assert.ok( linksOf( pages.find( page => page.path === path ).html ).includes( to ), `${ path } doesn't link to ${ to }` );
 		// With nothing set, no contact details at all (and no "undefined"); with them set, each shown.
 		const bare = sitePages( { when: () => null, contact: { name: '', address: '', phone: '', email: '' } } ).pages;
 		const contactPage = contact => sitePages( { when: () => null, contact } ).pages.find( page => page.path === '/contact/' ).html;

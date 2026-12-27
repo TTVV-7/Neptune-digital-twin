@@ -10,7 +10,7 @@ import { isTyping } from '../../walk.js';
 // browser, wherever on Earth it is (uncover-rules.js says what counts). Three things show it:
 //
 // - the street itself, while you drive (lit-road.js's gold, from a picture of the streets round you
-//   drawn here), and the same streets on the small map, with how much of where you are is uncovered;
+//   drawn here) if the menu's switch for it is on (it starts off), and the same streets on the small map, with how much of where you are is uncovered;
 // - a word when a quarter, a half, three quarters or all of a neighbourhood's done;
 // - the city from above (U, or a tap on the percent): what you've driven in full colour, its streets
 //   gold, and everything else in the dark, with each neighbourhood's percent on it. The city's drawn as
@@ -21,7 +21,7 @@ import { isTyping } from '../../walk.js';
 // not only those built round you (areas.js). Till they're read, or with no connection, it's what's built
 // that's counted, by city. The streets driven, not only flown over, go up to the boards (driven.js).
 
-const KEPT = 'world-drive.lit.', DRIVEN = 'world-drive.driven.', GOLD_KEPT = 'world-drive.gold-streets';
+const KEPT = 'world-drive.lit.', DRIVEN = 'world-drive.driven.', GOLD_KEPT = 'world-drive.gold-road';
 // The picture round the car: its side (m), and in pixels; drawn afresh past this far from its middle.
 const PATCH = 720, MOVED = 130;
 // How far a street's edge is ramped in it, each way (m).
@@ -347,8 +347,9 @@ export function createUncover( { renderer, scene, camera, driver, hud, game, sma
 
 	const patch = { side: small ? 512 : 1024, at: null, late: 0, made: null, texture: null };
 	const goldSwitch = $( 'gold-streets' );
-	let gold = true;
-	try { gold = localStorage.getItem( GOLD_KEPT ) !== 'off'; } catch { /* private mode */ }
+	// (Off till it's asked for. Its own key: the 3D Earth's switch, `gold-streets`, starts on.)
+	let gold = false;
+	try { gold = localStorage.getItem( GOLD_KEPT ) === 'on'; } catch { /* private mode */ }
 	goldSwitch.checked = gold;
 	goldSwitch.addEventListener( 'change', () => {
 

@@ -46,7 +46,16 @@ import { landOf, startWildlife, wildCredits } from './wildlife.js';
 import { buildNet } from './roadnet.js';
 import { buildSignals, kerbside, loneSignals, signalSpots } from './signals.js';
 import { buildRooftops } from './rooftops.js';
+import { coldness, STEAM } from './steam.js';
 import { buildSports } from './sports.js';
+import { buildWorks } from './works.js';
+import { buildWorship } from './worship.js';
+import { buildStands } from './stands.js';
+import { buildPlatforms } from './platforms.js';
+import { buildPower } from './power.js';
+import { powerTest } from './power-plan.js';
+import { buildGrounds } from './grounds.js';
+import { groundsTest } from './grounds-plan.js';
 import { frontParts } from './street-fronts.js';
 import { buildStreetLife } from './streetlife.js';
 import { stairsUnder, stairWatch } from './stairs-plan.js';
@@ -114,7 +123,7 @@ import { buildStunts } from './stunts.js';
 import { setLaid } from './laid-streets.js';
 import { characterOf, loadCharacter } from './street-character.js';
 import { createStats } from '../stats.js';
-import { CITY_DROVE, LEFT_IDLE, deviceOf, dropinBucket, droveSteps, leftDrove, whyFailed } from '../stats-protocol.js';
+import { CITY_DROVE, LEFT_IDLE, deviceOf, dropinBucket, droveSteps, leftDrove, whyFailed, livedBucket, systemOf } from '../stats-protocol.js';
 import { DEFAULT_RIDE } from '../catalog.js';
 import { CITY_VISIT, readStored, startTabOf } from '../orrery-first.js';
 import { countedHere } from '../visit-counted.js';
@@ -133,6 +142,8 @@ import { bestStart, heightIn, opened, wonderOf } from './wonders.js';
 import { softShadows } from './soft-shadows.js';
 import { updateWind } from './wind.js';
 import { buildGrass } from './grass.js';
+import { lightBeams } from './beams.js';
+import { groundMirrored } from './ground-materials.js';
 import { AIR, cityLights, movingLights, nightLights, setNight } from './lighting.js';
 import { startDaytime } from './daytime.js';
 import { startReflections } from './reflections.js';
@@ -252,7 +263,9 @@ const camera = new PerspectiveCamera( 60, window.innerWidth / window.innerHeight
 // The finishing pass (look.js), on a computer, once it's loaded.
 let look = null;
 let lookOff = false, lookPlain = false;
-const looking = cityLook( renderer, scene, camera, { small: ! shadows, sun: facadeSun, dark: () => daytime.state.night, sunShare: () => daytime.state.sunlit * sky.dome.material.uniforms.sunShare.value } ).then( made => {
+// How wet the streets look (under a roof, dry).
+let wetSeen = 0;
+const looking = cityLook( renderer, scene, camera, { small: ! shadows, sun: facadeSun, dark: () => daytime.state.night, wet: () => wetSeen, sunShare: () => daytime.state.sunlit * sky.dome.material.uniforms.sunShare.value } ).then( made => {
 
 	if ( lookOff ) return void ( renderer.toneMapping = cityTone() );
 	look = made;
@@ -665,8 +678,11 @@ function animals( dt, here, tide ) {
 const daytime = startDaytime( { lights, sky, toward: facadeSun, base: weather.base, fog: fogBase.colour, air: AIR } );
 if ( Number.isFinite( parseFloat( params.get( 'time' ) ) ) ) daytime.hold( parseFloat( params.get( 'time' ) ) );
 const reflections = startReflections( sky.dome.material.uniforms );
+const steamSet = Number.isFinite( parseFloat( params.get( 'steam' ) ) ) ? parseFloat( params.get( 'steam' ) ) : null;
 const moving = movingLights();
-scene.add( moving.points );
+// And their beams in the rain (beams.js).
+const beams = lightBeams();
+scene.add( moving.points, beams.mesh );
 function showTime() {
 
 	$( 'time' ).replaceChildren( Object.assign( document.createElement( 'span' ), { textContent: 'Time' } ), daytime.name );
@@ -738,9 +754,17 @@ function light( dt ) {
 	// (Lamps come on under a black sky too: a storm's afternoon is half a dusk.)
 	// (And in a tunnel.)
 	const night = Math.max( daytime.state.night, weather.state.kind === 'storm' ? 0.35 * weather.state.shown : 0, 0.55 * below.state.dark );
-	setNight( { night, wet: weather.wet, renderer, reach: scene.fog.far, glowing: [ ...city?.lights?.glowing ?? [], moving.points ] } );
+	const roofed = weather.sheltered;
+	// (Steam off the roofs: by the season and the place, or under snow; ?steam=0 none, ?steam=1 whatever the month.)
+	STEAM.amount.value = steamSet ?? Math.max( coldness( city?.data?.origin?.[ 0 ] ?? 0 ), weather.state.kind === 'snow' ? weather.state.shown : 0 );
+	STEAM.night.value = night;
+	wetSeen = roofed ? Math.max( 0, wetSeen - dt * 1.5 ) : wetSeen < weather.wet ? Math.min( weather.wet, wetSeen + dt * 1.5 ) : weather.wet;
+	// (The finishing pass turns this on again, each frame it's run.)
+	groundMirrored.value = 0;
+	setNight( { night, wet: wetSeen, renderer, reach: scene.fog.far, glowing: [ ...city?.lights?.glowing ?? [], moving.points ] } );
 	for ( const material of city?.glowing ?? [] ) material.emissiveIntensity = night * 1.6;
 	moving.begin( camera );
+	const inAir = beams.begin( camera, roofed ? 0 : weather.thick, night, dt );
 	if ( night > 0.01 ) {
 
 		city?.lights?.update( camera, dt );
@@ -749,17 +773,21 @@ function light( dt ) {
 
 			moving.beams( driver, lit );
 			if ( ! float.on && ! driver.aircraft?.on ) moving.car( driver.east, driver.north, driver.y, driver.heading * Math.PI / 180, driver.front ?? 1.5, driver.rear ?? 1.5, driver.width ?? 1.6, driver.pedal < 0, ( driver.length ?? 4 ) < 3 ? 0.55 : 0.7, Math.min( 1, ( driver.height ?? 1.6 ) * 0.36 ) );
+			if ( inAir && ! float.on && ! driver.aircraft?.on ) beams.car( driver.east, driver.north, driver.y, driver.heading * Math.PI / 180, driver.pitch ?? 0, driver.front ?? 1.5, driver.width ?? 1.6, Math.min( 1, ( driver.height ?? 1.6 ) * 0.36 ), 1, true );
 
 		} else moving.beams( driver, 0 );
 		for ( const other of city?.traffic?.cars ?? [] ) {
 
 			if ( ! other.on || other.knocked || ! Number.isFinite( other.e + other.n + other.y + other.heading ) ) continue;
 			moving.car( other.e, other.n, other.y, other.heading, other.length / 2, other.length / 2, other.width ?? 1.9, other.brake ?? other.speed < 0.5, 1 );
+			if ( inAir ) beams.car( other.e, other.n, other.y, other.heading, other.pitch ?? 0, other.length / 2, other.width ?? 1.9 );
 
 		}
 
 	}
 
+	if ( inAir ) beams.lamps( city?.lights );
+	beams.end();
 	chase.light( moving, night );
 	moving.end();
 	below.light( { lights, scene, base: weather.base, night: daytime.state.night, glare: undergrounds().flatMap( u => u.under?.glare ?? [] ), ride: driver.active ? driver : null } );
@@ -1339,8 +1367,8 @@ async function openCity( id, { hold = false } = {} ) {
 		setLaid( characterOf( data ) );
 		const hero = await loadHero( data, shadows );
 		// Car parks, parkades and piers (OpenStreetMap's), where the city has them.
-		// (A place built on the spot has none of these yet: empty lists, so what reads them finds nothing.)
-		const extras = spec.place ? Object.fromEntries( [ 'lots', 'parkades', 'rooftops', 'piers', 'pier_lines', 'industrial', 'cranes', 'silos', 'rails', 'boxes', 'sites', 'helipads', 'airgates', 'pitches', 'gardens', 'playgrounds', 'entrances' ].map( key => [ key, key === 'rails' || key === 'entrances' ? data[ key ] ?? [] : [] ] ) ) : await asked.extras;
+		// (A place built on the spot has only some of these: empty lists for the rest, so what reads them finds nothing.)
+		const extras = spec.place ? Object.fromEntries( [ 'lots', 'parkades', 'rooftops', 'piers', 'pier_lines', 'industrial', 'cranes', 'silos', 'rails', 'boxes', 'sites', 'helipads', 'airgates', 'pitches', 'gardens', 'playgrounds', 'entrances' ].map( key => [ key, /^(rails|entrances|pier_lines|pitches|playgrounds|industrial|cranes)$/.test( key ) ? data[ key ] ?? [] : [] ] ) ) : await asked.extras;
 		// The houses made up along residential streets that OpenStreetMap has no buildings on
 		// (scripts/make-infill.py): more of the city's buildings, drawn as the mapped ones are.
 		for ( const record of await sides.infill ?? [] ) data.buildings.push( record );
@@ -1412,6 +1440,7 @@ async function openCity( id, { hold = false } = {} ) {
 		// Famous buildings modelled since the city's file was made (icon-places.js), in place of its plain ones.
 		const icons = spec.place ? null : iconsIn( data );
 		if ( icons?.landmarks.length ) data.landmarks = [ ...data.landmarks ?? [], ...icons.landmarks ];
+		if ( icons?.landmarks.length && extras?.silos ) extras.silos = extras.silos.filter( ( [ x, y ] ) => ! icons.within( x / 10, y / 10 ) );
 		// (Its own ground level, under one that lies on it with a pool and a square: `evened`.)
 		for ( const icon of icons?.landmarks ?? [] ) if ( icon.evened && data.ground?.heights ) evenGround( { e: icon.at[ 0 ], n: icon.at[ 1 ], heading: icon.heading, flat: icon.evened, level: icon.level }, data.ground, i => data.ground.kinds?.[ i ] === 1, 0 );
 		if ( spec.quays && data.ground ) data.ground.quays = true;
@@ -1439,7 +1468,7 @@ async function openCity( id, { hold = false } = {} ) {
 		const onStream = streamTest( streams );
 		// (Nor over a ramp down to a tunnel.)
 		const onCut = openingTest( built.under.openings );
-		const onField = airfieldTest( data.airport ), claimed = ( e, n ) => !! onField?.clear( e, n ) || onCut( e, n, 0.8 ) || !! built.sports?.on( e, n ) || onFeature( e, n ) || onStream( e, n );
+		const onField = airfieldTest( data.airport ), onPower = powerTest( data.power ), onYard = groundsTest( data.grounds ), onStand = groundsTest( data.stands ), onHillway = groundsTest( data.inclines ), onPlatform = groundsTest( data.platforms ), claimed = ( e, n ) => !! onField?.clear( e, n ) || !! onPower?.( e, n ) || !! onYard?.( e, n ) || !! onStand?.( e, n ) || !! onHillway?.( e, n ) || onPlatform?.( e, n ) || onCut( e, n, 0.8 ) || !! built.sports?.on( e, n ) || onFeature( e, n ) || onStream( e, n );
 		if ( hero ) built.colliders.add( hero.scene );
 		if ( hero ) weatherHero( hero.scene, built.heightAt );
 		// What's knocked flying when it's driven into, and scores (smash.js): the files below hand
@@ -1505,16 +1534,30 @@ async function openCity( id, { hold = false } = {} ) {
 			// The port's containers, cranes and silos, the railway, and the houses' front yards.
 			// (Tracks run on through works and ports, which are the last of the paved grounds.)
 			const onSquare = squareTest( data.hard ), offTracks = data.tracked ? squareTest( data.hard.slice( 0, - data.tracked ) ) : onSquare;
-			built.district = buildDistrict( extras, built.heightAt, built.footprints, { crooked: data.crooked, skip: ( e, n ) => !! skip?.( e, n ) || onSquare( e, n ), laid: ( e, n ) => !! laid?.( e, n ) || offTracks( e, n ), roadsNear, nearestRoad: roadIndex( data ), nearestStreet: roadIndex( { roads: data.roads.filter( road => road[ 1 ] > 5.5 ) } ), shop: built.shops?.before, ground: data.ground } );
+			built.district = buildDistrict( extras, built.heightAt, built.footprints, { crooked: data.crooked, skip: ( e, n ) => !! skip?.( e, n ) || onSquare( e, n ), laid: ( e, n ) => !! laid?.( e, n ) || offTracks( e, n ), roadsNear, nearestRoad: roadIndex( data ), nearestStreet: roadIndex( { roads: data.roads.filter( road => road[ 1 ] > 5.5 ) } ), shop: built.shops?.before, ground: data.ground, modelled: !! data.docks } );
 			built.colliders.add( built.district.colliders );
 			built.group.add( built.district.group );
 			await breathe();
 			// Boats, ships, the piers' handrails and the port's fences.
 			built.rooftops = buildRooftops( built.footprints );
-			built.sports = buildSports( extras.pitches, built.heightAt, { built: buildingTest( built.footprints ), roadsNear } );
+			built.sports = buildSports( extras.pitches, built.heightAt, { built: buildingTest( built.footprints ), roadsNear, graded: !! spec.place } );
 			built.group.add( built.sports.group );
+			// (Storage tanks, silos, water towers, masts, lighthouses: where the map has them.)
+			built.works = data.works ? buildWorks( data.works, built.heightAt ) : null;
+			if ( built.works ) built.group.add( built.works.group );
+			built.stands = data.stands ? buildStands( data.stands, built.heightAt ) : null;
+			if ( built.stands ) built.group.add( built.stands.group );
+			built.platforms = data.platforms ? buildPlatforms( data.platforms ) : null;
+			if ( built.platforms ) built.group.add( built.platforms.group );
+			built.worship = data.worship ? buildWorship( data.worship, built.heightAt ) : null;
+			if ( built.worship ) built.group.add( built.worship.group );
+			// (Wind turbines, pylons and their wires, solar farms.)
+			built.grounds = data.grounds ? buildGrounds( data.grounds, built.heightAt ) : null;
+			if ( built.grounds ) built.group.add( built.grounds.group );
+			built.power = data.power ? buildPower( data.power, built.heightAt ) : null;
+			if ( built.power ) built.group.add( built.power.group );
 			built.group.add( built.rooftops.group );
-			built.harbour = buildHarbour( extras, built.heightAt, built.footprints, { skip, nearestRoad: roadIndex( data ), built: buildingTest( built.footprints ), size: data.size } );
+			built.harbour = buildHarbour( extras, built.heightAt, built.footprints, { skip, nearestRoad: roadIndex( data ), built: buildingTest( built.footprints ), size: data.size, modelled: !! data.docks } );
 			built.group.add( built.harbour.group );
 			if ( data.ferries?.length ) try {
 
@@ -1589,7 +1632,7 @@ async function openCity( id, { hold = false } = {} ) {
 
 		}
 		// (Wet winters bring the snow lower on the rain coast.)
-		const asLand = { haze: AIR, snowLine: snowLineAt( spec.place?.lat ?? 0 ) - ( data.raised ?? 0 ) - ( lookOf( spec ).name === 'Rain coast' ? 300 : 0 ), look: lookOf( spec ),
+		const asLand = { haze: AIR, snowLine: snowLineAt( spec.place?.lat ?? 0, undefined, spec.place?.lon ) - ( data.raised ?? 0 ) - ( lookOf( spec ).name === 'Rain coast' ? 300 : 0 ), look: lookOf( spec ),
 			squares: () => outskirts && { side: outskirts.side, range: DRAW_RANGE, list: outskirts.shown } };
 		if ( ! land && spec.place && data.ground.moved && params.get( 'far' ) !== '0' ) wideLand = createWideLand( { data, scene, decode: elevationPicture, own: () => farLand, small: touch, space: params.get( 'land' ) !== '0', ...asLand } );
 		if ( ! land && spec.place && params.get( 'far' ) !== '0' ) placeFar( data, { decode: elevationPicture, space: params.get( 'land' ) !== '0', spacing: touch ? 300 : 200 } ).then( far => {
@@ -1614,10 +1657,11 @@ async function openCity( id, { hold = false } = {} ) {
 		// Cut into squares, so only what's in view and near is drawn.
 		await stage( 0.72, 'Planting the trees' );
 		openUp( built.group, built.under.openings );
-		built.tiles = tileCity( built.group, { skip: new Set( [ 'far', 'water' ] ), purse: arrivals.purse } );
+		built.tiles = tileCity( built.group, { skip: new Set( [ 'far', 'water', 'stand', 'platform' ] ), purse: arrivals.purse } );
 		useFastRaycast( built.colliders );
 		// (After the cut, or it'd be cut and shown: it's only there to run into.)
 		if ( built.fronts?.solid ) { built.colliders.add( built.fronts.solid ); useFastRaycast( built.fronts.solid ); }
+		for ( const { solid } of [ built.stands, built.platforms ].filter( Boolean ) ) if ( solid ) { built.colliders.add( solid ); useFastRaycast( solid ); }
 		if ( built.streetlife?.solid ) { built.colliders.add( built.streetlife.solid ); useFastRaycast( built.streetlife.solid ); }
 		built.group.add( flung );
 		scene.add( built.group );
@@ -1805,7 +1849,7 @@ async function openCity( id, { hold = false } = {} ) {
 
 		// What's been added since the first cut (squares' paving, car parks, bridges, wires) in squares too.
 		openUp( built.group, built.under.openings );
-		built.lateTiles = tileCity( built.group, { skip: new Set( [ 'far', 'water', 'grass' ] ), purse: arrivals.purse } );
+		built.lateTiles = tileCity( built.group, { skip: new Set( [ 'far', 'water', 'grass', 'stand', 'platform' ] ), purse: arrivals.purse } );
 		await stage( 0.92, 'Placing the landmarks' );
 		// The landmarks (Blender's models), solid like the buildings.
 		try {
@@ -2544,6 +2588,13 @@ quality.off = plainlyHigh;
 if ( touch && params.get( 'quality' ) === 'high' ) quality.set( 0 );
 else if ( touch && lastPage.killed ) quality.set( Math.max( 3, quality.level ) );
 
+// Which system, and how long the page had been open (stats-protocol.js's city_crash_after).
+function countCrash( what, seconds ) {
+
+	stats.once( 'city_crash_after', `${ systemOf( { agent: navigator.userAgent, touches: navigator.maxTouchPoints } ) } ${ what } ${ livedBucket( seconds ) }` );
+
+}
+
 // The 3D lost (graphics-lost.js): say so, and carry on from the same spot in a fresh page, a step or
 // two lighter.
 const spotNow = () => {
@@ -2559,6 +2610,7 @@ keepSpot( { storage: tabStore, where: spotNow } );
 if ( lastPage.killed ) {
 
 	wentWrong( 'page_killed', { once: true } );
+	if ( lastPage.lived !== null ) countCrash( 'closed', lastPage.lived );
 	stats.once( 'city_killed_while', lastPage.opening ? 'opening' : 'driving' );
 	// (Closed a second time in the one tab: the smaller square didn't fit either.)
 	if ( lastPage.kills > 1 ) stats.once( 'city_killed_while', 'again' );
@@ -2571,6 +2623,7 @@ watchGraphics( renderer.domElement, {
 	lost( away ) {
 
 		wentWrong( 'graphics_lost', { once: true } );
+		countCrash( 'graphics', performance.now() / 1000 );
 		stats.once( 'city_lost_while', away ? 'away' : view.opening || window.cityLoad?.active || ! city ? 'opening' : 'driving' );
 		if ( ! away ) floor?.lower();
 
@@ -2685,7 +2738,7 @@ function countDriving( dt ) {
 // The small things shown only near the camera (yards, parked cars, benches, roof fans...): tens of
 // thousands of little squares of them in a big city, so a part of them is looked through each frame,
 // in turn, and all of them at once when the camera's jumped (or something's been knocked about).
-const NEAR_THINGS = [ [ 'extras', 'district', 'models' ], [ 'streetlife', 'features', 'shops', 'kerb' ], [ 'gardens', 'rooftops', 'fronts' ], [ 'streams', 'elevated', 'overpasses' ] ];
+const NEAR_THINGS = [ [ 'extras', 'district', 'models' ], [ 'streetlife', 'features', 'shops', 'kerb' ], [ 'gardens', 'rooftops', 'fronts', 'works', 'power', 'worship', 'grounds', 'stands', 'platforms' ], [ 'streams', 'elevated', 'overpasses' ] ];
 const nearLast = { of: null, turn: 0, at: new Vector3(), knocked: 0 };
 function showNear() {
 

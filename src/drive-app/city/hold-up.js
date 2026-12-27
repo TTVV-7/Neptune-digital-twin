@@ -52,7 +52,9 @@ export function lastSpot( { storage, href, now = Date.now(), name = 'city' } ) {
 	} catch { /* private mode */ }
 
 	const same = !! kept && now - kept.at < FRESH && kept.href === href, waiting = kept?.here?.waiting;
-	return { here: same && Number.isFinite( kept.here?.lat ) ? kept.here : null, waiting: same && waiting || null, killed: !! kept && ! kept.hidden && now - kept.at < FRESH, kills, opening: !! waiting };
+	// (`lived`: about how long, in seconds, the page before had been open when it was last heard from.)
+	const lived = Number.isFinite( kept?.at - kept?.since ) ? Math.max( 0, ( kept.at - kept.since ) / 1000 ) : null;
+	return { here: same && Number.isFinite( kept.here?.lat ) ? kept.here : null, waiting: same && waiting || null, killed: !! kept && ! kept.hidden && now - kept.at < FRESH, kills, opening: !! waiting, lived };
 
 }
 
@@ -65,11 +67,11 @@ export function countKill( { storage, name = 'city' } ) {
 
 export function keepSpot( { storage, where, every = 4000, now = Date.now, page = window, doc = document, name = 'city' } ) {
 
-	const SPOT = spotKey( name );
+	const SPOT = spotKey( name ), since = now();
 	const keep = () => {
 
 		const here = where();
-		try { if ( here ) storage.setItem( SPOT, JSON.stringify( { at: now(), href: page.location.href, hidden: doc.hidden, here } ) ); } catch { /* full, or private mode */ }
+		try { if ( here ) storage.setItem( SPOT, JSON.stringify( { at: now(), since, href: page.location.href, hidden: doc.hidden, here } ) ); } catch { /* full, or private mode */ }
 
 	};
 	const timer = setInterval( () => { if ( ! doc.hidden ) keep(); }, every );

@@ -17,7 +17,23 @@
 // and picture for its short address's preview card (a picture from drive/public/og/), and its
 // short name and cover painting (drive/public/art/covers/) for its picture bubble on the galaxy start
 // (orrery.js, Tom 2026-12-18: "a mini game map on the side ... just the picture").
+// A game on a page of its own (the 2D heists, /heist/) has that page (href) in place of a spot: its short
+// address and its pictures go straight there, and ?play= isn't for it.
 export const GAMES = [
+	{
+		id: 'highway-heist', href: '/heist/highway/', also: [ 'highway', 'getaway' ],
+		title: 'Highway Heist', icon: '💰',
+		blurb: 'Drive the haul down the highway from A to B: dodge the traffic, lose the police, then spend the take on your car.',
+		card: 'highway-heist.png',
+		short: 'Highway Heist', cover: '/art/covers/highway-heist.webp', fresh: true,
+	},
+	{
+		id: 'hometown-heist', href: '/heist/', also: [ 'heist' ],
+		title: 'Hometown Heist', icon: '🚨',
+		blurb: 'Rob your own town, seen from above: its real streets, bags of cash, and every police car they have.',
+		card: 'hometown-heist.png',
+		short: 'Hometown Heist', cover: '/art/covers/hometown-heist.webp',
+	},
 	{
 		id: 'mars-tycoon', spot: 'mars-colony', also: [ 'mars-colony', 'colony', 'tycoon' ],
 		title: 'Mars Tycoon', icon: '🔴',
@@ -59,7 +75,8 @@ export function playLink( search = '' ) {
 
 	try {
 
-		return gameOf( new URLSearchParams( search ).get( PLAY_PARAM ) );
+		const game = gameOf( new URLSearchParams( search ).get( PLAY_PARAM ) );
+		return game?.spot ? game : null;
 
 	} catch {
 
@@ -75,7 +92,8 @@ export function playUrl( id, search = '' ) {
 
 	const params = new URLSearchParams( search );
 	params.delete( PLAY_PARAM );
-	const rest = params.toString();
+	const rest = params.toString(), page = gameOf( id )?.href;
+	if ( page ) return `${ page }${ rest ? `?${ rest }` : '' }`;
 	return `/?${ PLAY_PARAM }=${ encodeURIComponent( id ) }${ rest ? `&${ rest }` : '' }`;
 
 }

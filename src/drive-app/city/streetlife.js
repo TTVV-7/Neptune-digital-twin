@@ -114,13 +114,35 @@ function makeKit() {
 			...[ 0.3, 0.6, 0.9, 1.2 ].map( y => box( 0.5, 0.04, 0.04, POST, 0, y, - 1.85 ) ),
 			box( 0.9, 0.7, 0.04, 0x3d6fb0, 0, 1.58, - 1.78 ),
 		] ),
+		// A climbing tower: two decks on posts under little roofs, a bridge between, a slide down one side, a ladder and a net up the others.
+		playtower: mergeGeometries( [
+			...[ - 1.7, 1.7 ].flatMap( ( z, i ) => [
+				...[ [ - 0.7, - 0.7 ], [ 0.7, - 0.7 ], [ - 0.7, 0.7 ], [ 0.7, 0.7 ] ].map( ( [ x, dz ] ) => box( 0.1, 2.75, 0.1, 0x2f6f8f, x, 0, z + dz ) ),
+				box( 1.5, 0.1, 1.5, 0x9a7a52, 0, 1.3, z ),
+				part( new ConeGeometry( 1.28, 0.95, 4 ).rotateY( Math.PI / 4 ), i ? 0xd9483b : 0xf0b428, 0, 3.2, z ),
+				box( 0.05, 0.7, 1.3, i ? 0xf0b428 : 0x4f9a5a, i ? 0.7 : - 0.7, 1.4, z ),
+			] ),
+			box( 0.9, 0.08, 2, 0x9a7a52, 0, 1.3, 0 ), box( 0.05, 0.06, 2, 0xd9483b, - 0.45, 1.95, 0 ), box( 0.05, 0.06, 2, 0xd9483b, 0.45, 1.95, 0 ),
+			...[ - 0.6, - 0.2, 0.2, 0.6 ].flatMap( z => [ box( 0.03, 0.6, 0.03, POST, - 0.45, 1.36, z ), box( 0.03, 0.6, 0.03, POST, 0.45, 1.36, z ) ] ),
+			// (The slide, out to one side with its lip near the ground.)
+			part( new BoxGeometry( 2.7, 0.05, 0.6 ).rotateZ( - 0.5 ), 0xf0c020, 1.9, 0.78, - 1.7 ),
+			part( new BoxGeometry( 2.7, 0.24, 0.05 ).rotateZ( - 0.5 ), 0xd9483b, 1.9, 0.88, - 2 ), part( new BoxGeometry( 2.7, 0.24, 0.05 ).rotateZ( - 0.5 ), 0xd9483b, 1.9, 0.88, - 1.4 ),
+			box( 0.5, 0.05, 0.6, 0xf0c020, 3.3, 0.12, - 1.7 ),
+			...[ 0.3, 0.6, 0.9, 1.2 ].map( y => box( 0.5, 0.045, 0.045, POST, 0, y, - 2.5 ) ), box( 0.045, 1.9, 0.045, POST, - 0.26, 0, - 2.5 ), box( 0.045, 1.9, 0.045, POST, 0.26, 0, - 2.5 ),
+			// (The net, leaning up to the other deck.)
+			...[ - 0.55, - 0.18, 0.18, 0.55 ].map( x => part( new BoxGeometry( 0.035, 1.75, 0.035 ).rotateX( - 0.7 ), 0xd8d2c0, x, 0.67, 2.98 ) ),
+			...[ 0.25, 0.6, 0.95 ].map( y => box( 1.2, 0.035, 0.035, 0xd8d2c0, 0, y, 3.5 - y * 0.84 ) ),
+		] ),
+		softground: drum( 6.4, 0.05, 0xffffff, 0, 0, 0, 20 ),
+		roundabout: mergeGeometries( [ drum( 1.05, 0.12, 0xd9483b, 0, 0.16, 0, 14 ), drum( 0.08, 0.9, POST, 0, 0, 0, 8 ), ...[ 0, 1, 2, 3 ].flatMap( k => { const c = Math.cos( k * Math.PI / 2 ), s = Math.sin( k * Math.PI / 2 ); return [ box( 0.04, 0.72, 0.04, 0xf0c020, c * 0.9, 0.28, s * 0.9 ), box( Math.abs( c ) * 0.86 + 0.04, 0.04, Math.abs( s ) * 0.86 + 0.04, 0xf0c020, c * 0.45, 0.98, s * 0.45 ) ]; } ) ] ),
+		seesaw: mergeGeometries( [ part( new BoxGeometry( 0.2, 0.06, 3.2 ).rotateX( 0.2 ), 0x3d6fb0, 0, 0.62, 0 ), box( 0.24, 0.6, 0.24, DARK, 0, 0, 0 ), box( 0.4, 0.03, 0.03, POST, 0, 0.62, 1.25 ), box( 0.4, 0.03, 0.03, POST, 0, 1.1, - 1.25 ), box( 0.03, 0.4, 0.03, POST, 0, 0.7, - 1.25 ), box( 0.03, 0.2, 0.03, POST, 0, 0.42, 1.25 ) ] ),
 		sandbox: mergeGeometries( [ box( 3.2, 0.25, 3.2, WOOD, 0, 0, 0 ), box( 2.95, 0.03, 2.95, 0xd9c79a, 0, 0.23, 0 ), part( new ConeGeometry( 0.35, 0.3, 8 ), 0xcdb98a, 0.5, 0.4, - 0.4 ) ] ),
 	};
 
 }
 
 // How far round some of its things what comes after keeps off (m); 0.6 round the rest.
-const ROOMY = { bikehoops: 1.2, newsstand: 1.6, adcolumn: 1, phonebox: 0.9, recycle: 1.2, cabinet: 0.9, planterbox: 0.9, bench: 1.1, bikes: 1.2, terrace: 0.9, trattoria: 0.9, bistro: 0.9, cafe: 1.1, stall: 1.1 };
+const ROOMY = { playtower: 4, swing: 2, roundabout: 1.5, seesaw: 1.8, bikehoops: 1.2, newsstand: 1.6, adcolumn: 1, phonebox: 0.9, recycle: 1.2, cabinet: 0.9, planterbox: 0.9, bench: 1.1, bikes: 1.2, terrace: 0.9, trattoria: 0.9, bistro: 0.9, cafe: 1.1, stall: 1.1 };
 
 /**
  * @param city the city's file (its roads, its props' bus stops, lamps and signals, its ground)
@@ -334,6 +356,25 @@ export function buildStreetLife( city, models, at, { nearestStreet, nearestRoad,
 
 	}
 
+	// --- the playgrounds ---------------------------------------------------------------------
+	// (Where the map has them, on their soft ground: a climbing tower, and round it as much as there's room for.)
+	for ( const [ p, [ x10, y10, size ] ] of ( city.playgrounds ?? [] ).entries() ) {
+
+		const e = x10 / 10, n = y10 / 10, turn = hash( p, 61 ) * Math.PI * 2, sx = Math.sin( turn ), sy = Math.cos( turn );
+		if ( built( e, n ) || roadsNear( e, n, 1 ) ) continue;
+		const by = ( u, v ) => [ e + sx * u + sy * v, n + sy * u - sx * v ];
+		const pad = Math.min( 1.5, Math.max( 0.55, size / 16 ) );
+		put( 'softground', e, n, turn, [ 0xb5653f, 0x4f7f8f, 0x9a8a5c, 0x6f8f52 ][ Math.floor( hash( p, 62 ) * 4 ) ], pad );
+		if ( ! put( 'playtower', e, n, turn, 0xffffff, pad < 0.8 ? 0.8 : 1 ) ) continue;
+		count.playgrounds = ( count.playgrounds ?? 0 ) + 1;
+		if ( size > 11 ) put( 'swing', ...by( - 0.5, 5.4 * pad ), turn + Math.PI / 2 );
+		if ( size > 15 ) put( 'roundabout', ...by( - 4.6 * pad, - 3.8 * pad ), turn );
+		if ( size > 15 ) put( 'seesaw', ...by( 4.4 * pad, - 4.2 * pad ), turn + 0.5 );
+		if ( size > 20 ) put( 'sandbox', ...by( 5 * pad, 4.4 * pad ), turn );
+		for ( const v of [ - 7.4, 7.4 ] ) put( 'bench', ...by( 0, v * pad ), turn + ( v < 0 ? Math.PI / 2 : - Math.PI / 2 ) );
+
+	}
+
 	// --- the parks ---------------------------------------------------------------------------
 	const ground = city.ground;
 	if ( ground?.kinds ) {
@@ -365,7 +406,7 @@ export function buildStreetLife( city, models, at, { nearestStreet, nearestRoad,
 				person( e, n, turn, id );
 				person( e + Math.sin( turn ) * 1.1, n + Math.cos( turn ) * 1.1, turn + Math.PI, id + 1 );
 
-			} else if ( roll < 0.5 && isGreen( c + every, r ) && isGreen( c - every, r ) && isGreen( c, r + every ) && isGreen( c, r - every ) ) {
+			} else if ( roll < 0.5 && ! city.playgrounds && isGreen( c + every, r ) && isGreen( c - every, r ) && isGreen( c, r + every ) && isGreen( c, r - every ) ) {
 
 				const fx = Math.sin( turn ), fy = Math.cos( turn );
 				put( 'swing', e, n, turn );

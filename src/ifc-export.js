@@ -10,7 +10,10 @@
 // (REINFORCEMENT_UNIT). Anchor rods (embed-design.js, on a pour's top or in a side face,
 // embed-face.js) are IfcMechanicalFastener (ANCHORBOLT) with their plate (IfcPlate), the grout under
 // it and the bars beside each rod, as one IfcElementAssembly. Concrete strength and exposure, the
-// pour group, the stage, the phases, the checks, mass and volume go in property sets.
+// pour group, the stage, the phases, the checks, mass and volume go in property sets. Equipment
+// (what's placed from the library, your own models, tower cranes, rows) is an
+// IfcBuildingElementProxy each, its model's triangles (thinned, ifc-shapes.js) written once however
+// many of it are placed.
 //
 // Coordinates: metres, x east and y north of the site point, z its level plus the datum (an EL,
 // datum.js) where one is set, so levels read as the drawings give them. IfcSite carries the datum as
@@ -237,12 +240,14 @@ function pourFrame( item, bottom ) {
 // point's EL (or null); site: { lat, lon } where it's on the map; designs: the editor's own pour
 // designs by item (designOf, as takeoff takes them), else worked out here; author: a name for the
 // header; time: when (a Date); bodies: solids' meshes by item ({ mesh } as solids.js bodyOf makes
-// them, metres east, north and up), each written as a faceted B-rep.
-export function ifcOf( items, { name = 'World Drive Build project', datum = null, site = null, designs = null, bodies = null, author = '', time = new Date(), phases = [] } = {} ) {
+// them, metres east, north and up), each written as a faceted B-rep; shapes: equipment's by item
+// ({ shape: { sets, size }, frame, copies, category, objectType } from ifc-shapes.js), without which
+// it's left out (and counted as skipped).
+export function ifcOf( items, { name = 'World Drive Build project', datum = null, site = null, designs = null, bodies = null, shapes = null, author = '', time = new Date(), phases = [] } = {} ) {
 
 	const w = writer();
 	const el = Number.isFinite( datum ) ? datum : 0;
-	const counts = { elements: 0, solids: 0, bars: 0, rods: 0, plates: 0, grout: 0, assemblies: 0, rebarKg: 0, concreteM3: 0 };
+	const counts = { elements: 0, equipment: 0, solids: 0, bars: 0, rods: 0, plates: 0, grout: 0, assemblies: 0, rebarKg: 0, concreteM3: 0 };
 	const skipped = {};
 	const point3 = p => w.once( `IFCCARTESIANPOINT(${ list( p.map( real ) ) })` );
 	const point2 = p => w.once( `IFCCARTESIANPOINT(${ list( p.map( real ) ) })` );
@@ -292,10 +297,10 @@ export function ifcOf( items, { name = 'World Drive Build project', datum = null
 
 	// Styles, made once each.
 	const styleIds = {};
-	const styleOf = which => {
+	const styleOf = ( which, colours = STYLES[ which ] ) => {
 
 		if ( styleIds[ which ] ) return styleIds[ which ];
-		const [ r, g, b, t ] = STYLES[ which ];
+		const [ r, g, b, t ] = colours;
 		const colour = w.add( `IFCCOLOURRGB($,${ real( r ) },${ real( g ) },${ real( b ) })` );
 		const shading = w.add( `IFCSURFACESTYLESHADING(${ ref( colour ) },${ real( t ) })` );
 		styleIds[ which ] = w.add( `IFCSURFACESTYLE(${ str( which ) },.BOTH.,(${ ref( shading ) }))` );
@@ -366,7 +371,7 @@ export function ifcOf( items, { name = 'World Drive Build project', datum = null
 		for ( const [ prop, v ] of Object.entries( props ) ) {
 
 			if ( v === null || v === undefined || v === '' || ( typeof v === 'number' && ! Number.isFinite( v ) ) ) continue;
-			const value = typeof v === 'boolean' ? `IFCBOOLEAN(${ v ? '.T.' : '.F.' })` : typeof v === 'number' ? ( prop.endsWith( 'Volume' ) || prop === 'NetVolume' ? `IFCVOLUMEMEASURE(${ real( v ) })` : prop.endsWith( 'Mass' ) ? `IFCMASSMEASURE(${ real( v ) })` : prop.endsWith( 'Length' ) || prop === 'ConcreteCover' ? `IFCPOSITIVELENGTHMEASURE(${ real( v ) })` : prop === 'ReinforcementVolumeRatio' ? `IFCMASSDENSITYMEASURE(${ real( v ) })` : `IFCREAL(${ real( v ) })` ) : String( v ).length > 255 ? `IFCTEXT(${ str( v ) })` : `IFCLABEL(${ str( v ) })`;
+			const value = typeof v === 'boolean' ? `IFCBOOLEAN(${ v ? '.T.' : '.F.' })` : typeof v === 'number' ? ( prop.endsWith( 'Volume' ) || prop === 'NetVolume' ? `IFCVOLUMEMEASURE(${ real( v ) })` : prop.endsWith( 'Mass' ) ? `IFCMASSMEASURE(${ real( v ) })` : prop.endsWith( 'Length' ) || prop === 'ConcreteCover' || prop.startsWith( 'Overall' ) ? `IFCPOSITIVELENGTHMEASURE(${ real( v ) })` : prop === 'ReinforcementVolumeRatio' ? `IFCMASSDENSITYMEASURE(${ real( v ) })` : `IFCREAL(${ real( v ) })` ) : String( v ).length > 255 ? `IFCTEXT(${ str( v ) })` : `IFCLABEL(${ str( v ) })`;
 			values.push( w.add( `IFCPROPERTYSINGLEVALUE(${ str( prop ) },$,${ value },$)` ) );
 
 		}
@@ -491,7 +496,18 @@ export function ifcOf( items, { name = 'World Drive Build project', datum = null
 
 	}, 0 );
 
+	// Equipment's shapes written so far (shape -> its map), and how many of each key (equipmentElement).
+	const maps = new Map();
+	const placed = new Map();
+
 	items.forEach( ( item, k ) => {
+
+		if ( shapes?.has( item ) ) {
+
+			equipmentElement( item, shapes.get( item ), phaseWords( item ) );
+			return;
+
+		}
 
 		if ( ! item?.params ) {
 
@@ -718,6 +734,59 @@ export function ifcOf( items, { name = 'World Drive Build project', datum = null
 
 	}
 
+	// --- equipment: a model's triangles, once, wherever it stands ------------------------------------
+
+	// A shape's triangles as a map (IfcRepresentationMap) every placing of it is drawn from.
+	function mapOf( shape ) {
+
+		if ( maps.has( shape ) ) return maps.get( shape );
+		const sets = shape.sets.map( ( { colour, points, tris } ) => {
+
+			const at = w.add( `IFCCARTESIANPOINTLIST3D(${ list( points.map( p => list( p.map( v => real( Math.round( v * 1000 ) / 1000 ) ) ) ) ) })` );
+			const set = w.add( `IFCTRIANGULATEDFACESET(${ ref( at ) },$,.F.,${ list( tris.map( t => list( t.map( i => i + 1 ) ) ) ) },$)` );
+			w.add( `IFCSTYLEDITEM(${ ref( set ) },(${ ref( styleOf( `equipment ${ colour.map( real ).join( ' ' ) }`, colour ) ) }),$)` );
+			return set;
+
+		} );
+		const rep = w.add( `IFCSHAPEREPRESENTATION(${ ref( body ) },'Body','Tessellation',${ refs( sets ) })` );
+		maps.set( shape, w.add( `IFCREPRESENTATIONMAP(${ ref( world ) },${ ref( rep ) })` ) );
+		return maps.get( shape );
+
+	}
+
+	function equipmentElement( item, { shape, frame, copies = null, category = null, objectType = 'equipment' }, phase ) {
+
+		const map = mapOf( shape );
+		const label = item.params?.label || item.name || 'Equipment';
+		// As it stands: its heading, and tilted if it was left on a slope.
+		const at = w.add( `IFCAXIS2PLACEMENT3D(${ ref( point3( [ frame.o[ 0 ], frame.o[ 1 ], zOf( frame.o[ 2 ] ) ] ) ) },${ ref( dir( frame.z ) ) },${ ref( dir( frame.x ) ) })` );
+		const own = w.add( `IFCLOCALPLACEMENT(${ ref( storeyPlacement ) },${ ref( at ) })` );
+		const mapped = ( copies ?? [ { o: [ 0, 0, 0 ], x: [ 1, 0, 0 ], z: [ 0, 0, 1 ] } ] ).map( ( { o, x, z } ) => {
+
+			const y = [ z[ 1 ] * x[ 2 ] - z[ 2 ] * x[ 1 ], z[ 2 ] * x[ 0 ] - z[ 0 ] * x[ 2 ], z[ 0 ] * x[ 1 ] - z[ 1 ] * x[ 0 ] ];
+			const to = w.once( `IFCCARTESIANTRANSFORMATIONOPERATOR3D(${ ref( dir( x ) ) },${ ref( dir( y ) ) },${ ref( point3( o ) ) },1.,${ ref( dir( z ) ) })` );
+			return w.add( `IFCMAPPEDITEM(${ ref( map ) },${ ref( to ) })` );
+
+		} );
+		const rep = w.add( `IFCSHAPEREPRESENTATION(${ ref( body ) },'Body','MappedRepresentation',${ refs( mapped ) })` );
+		const drawn = w.add( `IFCPRODUCTDEFINITIONSHAPE($,$,(${ ref( rep ) }))` );
+		// Its own id, or what and where it is (library items rarely have one): not its place in the
+		// list, so taking one thing out doesn't give everything after it a new GlobalId.
+		let hostKey = item.id || `${ item.library || item.url || item.kind || '' }|${ label }|${ real( item.east ?? 0 ) }|${ real( item.north ?? 0 ) }`;
+		const same = placed.get( hostKey ) ?? 0;
+		placed.set( hostKey, same + 1 );
+		if ( same ) hostKey += `|${ same + 1 }`;
+		const id = w.add( `IFCBUILDINGELEMENTPROXY(${ str( guidOf( `${ key }|equipment|${ hostKey }` ) ) },$,${ str( label ) },${ str( category ) },${ str( objectType ) },${ ref( own ) },${ ref( drawn ) },${ str( item.id ?? null ) },.USERDEFINED.)` );
+		contained.push( id );
+		const object = { id, key: `equipment|${ hostKey }` };
+		const [ width, length, height ] = shape.size;
+		pset( object, 'Pset_BuildingElementProxyCommon', { Reference: label } );
+		pset( object, 'WorldDrive_Equipment', { Label: label, Category: category, LibraryItem: item.library ?? item.params?.item ?? null, Copies: copies?.length ?? null, OverallLength: length, OverallWidth: width, OverallHeight: height, Heading: Number( item.heading ) || 0, BaseEL: zOf( frame.o[ 2 ] ), PhaseFrom: phase.from, PhaseTo: phase.to, SourceId: item.id } );
+		counts.equipment += copies?.length ?? 1;
+		return object;
+
+	}
+
 	// --- relations -----------------------------------------------------------------------------------
 
 	for ( const { whole, parts, key: k } of aggregates ) w.add( `IFCRELAGGREGATES(${ str( guidOf( `${ key }|agg|${ k }` ) ) },$,$,$,${ ref( whole ) },${ refs( parts ) })` );
@@ -769,11 +838,14 @@ export function fileStem( name ) {
 // Words for what's in it: "5 pours, 312 bars (1,190 kg), 24 anchor rods...".
 export function ifcSummary( { counts, skipped } ) {
 
-	const parts = [ `${ counts.elements } concrete element${ counts.elements === 1 ? '' : 's' }` ];
+	const parts = [];
+	// (Nothing but equipment: no "0 concrete elements".)
+	if ( counts.elements || ! counts.equipment ) parts.push( `${ counts.elements } concrete element${ counts.elements === 1 ? '' : 's' }` );
 	if ( counts.bars ) parts.push( `${ counts.bars } bars (${ Math.round( counts.rebarKg ).toLocaleString( 'en' ) } kg)` );
 	if ( counts.rods ) parts.push( `${ counts.rods } anchor rods` );
 	if ( counts.solids ) parts.push( `${ counts.solids } solid${ counts.solids === 1 ? '' : 's' }` );
 	if ( counts.plates ) parts.push( `${ counts.plates } plate${ counts.plates === 1 ? '' : 's' }` );
+	if ( counts.equipment ) parts.push( `${ counts.equipment } equipment and other models` );
 	const left = Object.entries( skipped ).filter( ( [ kind ] ) => kind !== 'section' && kind !== 'markup' );
 	return `${ parts.join( ', ' ) }${ left.length ? `; not in IFC: ${ left.map( ( [ kind, n ] ) => `${ n } ${ kind }` ).join( ', ' ) }` : '' }`;
 

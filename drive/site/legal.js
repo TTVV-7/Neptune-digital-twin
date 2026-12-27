@@ -122,6 +122,7 @@ function privacy( contact ) {
 	<ul>
 		<li><b>In your browser.</b> Your progress, settings and nickname's key are kept in your browser's own storage on your device, not in cookies. Clearing the site's data removes them. One cookie remembers that this browser has had its free try of the real 3D Earth: it says only that, the same for everyone, and lasts up to 400 days. If you're signed in, your account keeps the same note.</li>
 		<li><b>On the leaderboard.</b> Once you pick a nickname: the nickname, your best scores (with where you set them and in what ride), your challenge times, your XP and level, the areas and start spots you've driven, and the tasks you've done and landmarks you've reached in City Drive.</li>
+		<li><b>In Highway Heist, signed in.</b> Your garage: the money, cars, upgrades and jobs done, so it's the same on all your devices. It goes when you delete your account.</li>
 		<li><b>Driving with others.</b> While <b>Show me to drivers nearby</b> is on (switch it off in the pause menu) or you're in a party, others driving there see your nickname or a guest name, your level and title, your ride and where your car is in the game. Never where you really are. There's no chat.</li>
 		<li><b>Friends.</b> Who you've asked to be friends, and who has said yes. While you're driving with others on, your friends also see that you're driving and where your car is in the game; for that, the last area of the game's map you drove in is kept, only the latest.</li>
 		<li><b>Play statistics.</b> Daily totals of how the game is played (how long people drive and where in the game, devices, load times, what went wrong, and how many players are new or coming back). For that last one your browser keeps the date you last played, on your device. Only totals are kept by us, nothing that tells one visitor from another.</li>
@@ -152,7 +153,7 @@ function privacy( contact ) {
 	<h2>How long</h2>
 	<p>Your account and leaderboard entries until you ask for them to be deleted. Payment records for as long as tax law asks (in Canada, six years). Play statistics are totals only and kept as such.</p>
 	<h2>Your rights</h2>
-	<p>You can ask to see what's kept about you, have it corrected, or have your account, nickname and scores deleted: ${ emailLink( contact ) } from the account's email, or tell us the username, and you'll have an answer within 30 days. If you're not happy with the answer you can complain to the <a href="https://www.priv.gc.ca/">Office of the Privacy Commissioner of Canada</a> or, in the EU or the UK, to your own data protection authority.</p>
+	<p>Signed in, you can download what's kept about you and <a href="/build/account/#delete">delete your account</a> yourself, with its nickname and scores, on the account page. Or ask us to show you what's kept, correct it, or delete your account, nickname and scores: ${ emailLink( contact ) } from the account's email, or tell us the username, and you'll have an answer within 30 days. If you're not happy with the answer you can complain to the <a href="https://www.priv.gc.ca/">Office of the Privacy Commissioner of Canada</a> or, in the EU or the UK, to your own data protection authority.</p>
 	<h2>Children</h2>
 	<p>World Drive is a game anyone can play without an account, but accounts and the leaderboard's nicknames are for people 13 and over. If you think a child under 13 has made an account, ${ emailLink( contact, 'tell us' ) } and it will be deleted.</p>
 	<h2>Changes</h2>
@@ -230,7 +231,7 @@ function contactPage( contact ) {
 		<li><b>The pass didn't unlock?</b> Sign in with the same account you bought it with, open the Supporter Pass and press <b>Restore purchases</b>.</li>
 		<li><b>Cancel the monthly pass:</b> the Supporter Pass in the game, then <b>Manage your subscription</b>. See <a href="/refunds/">refunds and cancelling</a>.</li>
 		<li><b>Forgot your password?</b> Email us from the email on your account and say your username: you'll get a link to set a new one. Linked Google? Sign in with Google instead.</li>
-		<li><b>Delete your account or see your data:</b> see the <a href="/privacy/">privacy policy</a>.</li>
+		<li><b>Delete your account or see your data:</b> sign in on the <a href="/build/account/#delete">account page</a>, or see the <a href="/privacy/">privacy policy</a>.</li>
 	</ul>
 	<p>Read the <a href="/terms/">terms of use</a>, the <a href="/privacy/">privacy policy</a> and <a href="/refunds/">refunds and cancelling</a>.</p>`;
 

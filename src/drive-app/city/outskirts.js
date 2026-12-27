@@ -36,7 +36,7 @@ const NEAR = 250;
 const FURNISH = { small: 200, large: 350 }, UNFURNISH = 250;
 
 // The near things looked through each frame, in turn.
-const NEAR_THINGS = [ [ 'yards', 'models' ], [ 'streetlife', 'shops', 'kerb' ], [ 'gardens', 'rooftops', 'fronts' ] ];
+const NEAR_THINGS = [ [ 'yards', 'models' ], [ 'streetlife', 'shops', 'kerb' ], [ 'gardens', 'rooftops', 'fronts', 'works', 'power', 'worship', 'grounds', 'stands', 'platforms' ] ];
 
 // The bytes a group's shapes hold, each array counted once.
 export function weightOf( group ) {
@@ -113,7 +113,7 @@ export function createOutskirts( { data, scene, look = null, shared = {}, shadow
 	while ( k > 1 && ( H / k ) % data.ground.spacing > 1e-6 ) k --;
 	const S = 2 * H / k;
 	const g = data.ground;
-	const shift = { columns: g.columns, rows: g.rows, spacing: g.spacing, half: H, values: g.moved };
+	const shift = { columns: g.columns, rows: g.rows, spacing: g.spacing, half: H, values: g.moved, wonder: data.wonder ?? null };
 	const tiles = new Map(); // 'i,j' -> { i, j, dx, dy, state: 'making' | 'ready' | 'failed', ... }
 	let hidden = false, ready = [], colliders = [], making = 0, dressing = false, gone = false, last = - Infinity, coming = null;
 	// What each square made so far came to (bytes), and what the first would be if it were one of them.
@@ -193,7 +193,7 @@ export function createOutskirts( { data, scene, look = null, shared = {}, shadow
 			scene.add( group );
 			group.updateMatrixWorld( true );
 			await pause();
-			tile.cull = tileCity( group, { skip: new Set( [ 'far', 'water' ] ), purse: arrivals?.purse } );
+			tile.cull = tileCity( group, { skip: new Set( [ 'far', 'water', 'stand', 'platform' ] ), purse: arrivals?.purse } );
 			useFastRaycast( built.colliders );
 			const roadsNear = roadGrid( { roads: city.roads } );
 			await pause();
@@ -266,7 +266,7 @@ export function createOutskirts( { data, scene, look = null, shared = {}, shadow
 			if ( ! made ) return;
 			tile.near = made;
 			// (What a car runs into, the steps up to the doors, and what it goes down: a street's stairs.)
-			for ( const solid of [ made.fronts?.solid, made.streetlife?.solid ] ) if ( solid ) { tile.colliders.add( solid ); solid.updateWorldMatrix( true, false ); useFastRaycast( solid ); }
+			for ( const solid of [ made.fronts?.solid, made.streetlife?.solid, made.stands?.solid, made.platforms?.solid ] ) if ( solid ) { tile.colliders.add( solid ); solid.updateWorldMatrix( true, false ); useFastRaycast( solid ); }
 			tile.shopLit = kit.lights?.join( { shops: made.shops?.lights ?? [], at: tile.heightAt, dx: tile.dx, dy: tile.dy } ) ?? null;
 			tile.dressed = { bytes: weightOf( made.group ) + ( made.lawn?.bytes ?? 0 ) + ( made.shops?.bytes ?? 0 ), took: made.took };
 			tile.bytes += tile.dressed.bytes;

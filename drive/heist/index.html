@@ -5,12 +5,31 @@
 		<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover, user-scalable=no" />
 		<title>Hometown Heist: rob your own town, from above – World Drive</title>
 		<meta name="description" content="A 2D getaway game on the real streets of any town on Earth. Type a town, grab the cash, lose the police. Free, in your browser." />
-		<!-- Out of search while it's a first version. -->
-		<meta name="robots" content="noindex, nofollow" />
+		<link rel="canonical" href="https://worlddrive.app/heist/" />
+		<meta property="og:site_name" content="World Drive" />
+		<meta property="og:type" content="website" />
+		<meta property="og:title" content="Hometown Heist: rob your own town, from above" />
+		<meta property="og:description" content="Rob your own town, seen from above: its real streets, bags of cash, and every police car they have." />
+		<meta property="og:url" content="https://worlddrive.app/heist/" />
+		<meta property="og:image" content="https://worlddrive.app/og/hometown-heist.png" />
+		<meta property="og:image:type" content="image/png" />
+		<meta property="og:image:width" content="1200" />
+		<meta property="og:image:height" content="630" />
+		<meta property="og:image:alt" content="Hometown Heist: a getaway car seen from above on New York's streets" />
+		<meta name="twitter:card" content="summary_large_image" />
+		<meta name="twitter:title" content="Hometown Heist: rob your own town, from above" />
+		<meta name="twitter:description" content="Rob your own town, seen from above: its real streets, bags of cash, and every police car they have." />
+		<meta name="twitter:image" content="https://worlddrive.app/og/hometown-heist.png" />
 		<meta name="theme-color" content="#241d3d" />
+		<script type="application/ld+json">{"@context": "https://schema.org", "@type": ["VideoGame", "WebApplication"], "name": "Hometown Heist", "url": "https://worlddrive.app/heist/", "description": "A 2D getaway game on the real streets of any town on Earth. Type a town, grab the cash, lose the police. Free, in your browser.", "image": "https://worlddrive.app/og/hometown-heist.png", "genre": ["Racing", "Action"], "gamePlatform": "Web browser", "applicationCategory": "GameApplication", "operatingSystem": "Any", "playMode": "SinglePlayer", "offers": {"@type": "Offer", "price": "0", "priceCurrency": "USD"}}</script>
+		<script type="application/ld+json">{"@context": "https://schema.org", "@type": "BreadcrumbList", "itemListElement": [{"@type": "ListItem", "position": 1, "name": "World Drive", "item": "https://worlddrive.app/"}, {"@type": "ListItem", "position": 2, "name": "Space games", "item": "https://worlddrive.app/games/"}, {"@type": "ListItem", "position": 3, "name": "Hometown Heist", "item": "https://worlddrive.app/heist/"}]}</script>
+		<link rel="icon" href="/favicon.ico?v=2" sizes="48x48" />
 		<link rel="icon" href="/favicon.svg?v=2" type="image/svg+xml" />
+		<link rel="icon" href="/icons/favicon-32.png?v=2" type="image/png" sizes="32x32" />
 		<link rel="apple-touch-icon" href="/apple-touch-icon.png?v=2" />
+		<link rel="manifest" href="/site.webmanifest" />
 		<link rel="stylesheet" href="/src/drive-app/heist/heist.css" />
+		<link rel="stylesheet" href="/src/drive-app/heist/board.css" />
 	</head>
 	<body>
 		<canvas id="town"></canvas>
@@ -35,9 +54,9 @@
 			</form>
 			<div id="found" aria-live="polite"></div>
 			<div id="places"></div>
-			<div class="row"><button id="play" type="button">PLAY</button><button id="hour" type="button">DAY</button><button id="mute" type="button">SOUND ON</button></div>
+			<div class="row"><button id="play" type="button">PLAY</button><button id="hour" type="button">DAY</button><button id="mute" type="button">SOUND ON</button><button id="top" type="button">BOARD</button></div>
 			<p class="how"><b class="keys">Arrows or WASD to drive, Space to drift.</b><b class="thumbs">Drag anywhere to steer. Hold DRIFT to slide.</b> Follow the yellow arrow to the cash.</p>
-			<p class="credit">Map © <a href="https://www.openstreetmap.org/copyright" target="_blank" rel="noopener">OpenStreetMap</a> contributors, Overture Maps, ESA WorldCover. <a href="/">World Drive</a></p>
+			<p class="credit">Map © <a href="https://www.openstreetmap.org/copyright" target="_blank" rel="noopener">OpenStreetMap</a> contributors, Overture Maps, ESA WorldCover. <a href="/heist/highway/">Highway Heist</a> · <a href="/">World Drive</a> · <a href="/privacy/">Privacy</a> · <a href="/terms/">Terms</a></p>
 		</main>
 		<section id="end" hidden>
 			<h2></h2>
@@ -45,7 +64,8 @@
 			<div id="end-cash"></div>
 			<p id="end-best"></p>
 			<ul id="end-list"></ul>
-			<div class="row"><button id="again" type="button">AGAIN</button><button id="elsewhere" type="button">NEW TOWN</button><button id="share" type="button">SHARE</button></div>
+			<div id="end-board"></div>
+			<div class="row"><button id="again" type="button">AGAIN</button><button id="elsewhere" type="button">NEW TOWN</button><button id="share" type="button">SHARE</button><button id="top-end" type="button">BOARD</button></div>
 		</section>
 		<script type="module" src="/src/drive-app/heist/main.js"></script>
 	</body>

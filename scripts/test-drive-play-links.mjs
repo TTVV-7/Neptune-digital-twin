@@ -18,10 +18,11 @@ import { FREE_OFF_EARTH } from '../src/drive-app/worlds.js';
 
 describe( 'the games and their names', () => {
 
-	test( 'Mars Tycoon, the Moon base and the Ceres ball, each with a spot on a free world', () => {
+	test( 'the two heists on pages of their own; Mars Tycoon, the Moon base and the Ceres ball, each with a spot on a free world', () => {
 
-		assert.deepEqual( GAMES.map( game => game.id ), [ 'mars-tycoon', 'moon-base', 'ceres-ball' ] );
-		for ( const game of GAMES ) {
+		assert.deepEqual( GAMES.map( game => game.id ), [ 'highway-heist', 'hometown-heist', 'mars-tycoon', 'moon-base', 'ceres-ball' ] );
+		assert.deepEqual( GAMES.filter( game => game.href ).map( game => [ game.href, game.spot ] ), [ [ '/heist/highway/', undefined ], [ '/heist/', undefined ] ] );
+		for ( const game of GAMES.filter( game => ! game.href ) ) {
 
 			const spot = worldSpot( game.spot );
 			assert.ok( spot, `${ game.id }'s spot ${ game.spot } is a start spot` );
@@ -59,6 +60,9 @@ describe( '?play= on the page', () => {
 		assert.equal( linkedPlace( '?play=moon-base&ref=reel-12' ).id, 'moon-base' );
 		assert.equal( linkedPlace( '?play=ceres-ball' ).id, 'ceres-occator' );
 		assert.equal( linkedPlace( '?play=nothing' ), null );
+		// (A game with a page of its own has no spot to drop in at.)
+		assert.equal( playLink( '?play=highway-heist' ), null );
+		assert.equal( linkedPlace( '?play=hometown-heist' ), null );
 		// (A ?spot= given too is the one taken.)
 		assert.equal( linkedPlace( '?spot=moon-tycho&play=mars-tycoon' ).id, 'moon-tycho' );
 		assert.ok( LINK_PARAMS.includes( 'play' ) );
@@ -93,18 +97,20 @@ describe( 'the short addresses', () => {
 		assert.equal( playUrl( 'mars-tycoon' ), '/?play=mars-tycoon' );
 		assert.equal( playUrl( 'mars-tycoon', '?ref=reel-12' ), '/?play=mars-tycoon&ref=reel-12' );
 		assert.equal( playUrl( 'moon-base', '?play=ceres-ball&utm_source=ig' ), '/?play=moon-base&utm_source=ig' );
+		assert.equal( playUrl( 'highway-heist' ), '/heist/highway/' );
+		assert.equal( playUrl( 'hometown-heist', '?ref=reel-12' ), '/heist/?ref=reel-12' );
 
 	} );
 
 	test( 'a page each, /<id> as <id>.html, with its own card, out of search', () => {
 
 		const pages = playPages();
-		assert.deepEqual( pages.map( page => [ page.path, page.file ] ), [ [ '/mars-tycoon', 'mars-tycoon.html' ], [ '/moon-base', 'moon-base.html' ], [ '/ceres-ball', 'ceres-ball.html' ] ] );
+		assert.deepEqual( pages.map( page => [ page.path, page.file ] ), [ [ '/highway-heist', 'highway-heist.html' ], [ '/hometown-heist', 'hometown-heist.html' ], [ '/mars-tycoon', 'mars-tycoon.html' ], [ '/moon-base', 'moon-base.html' ], [ '/ceres-ball', 'ceres-ball.html' ] ] );
 		for ( const page of pages ) {
 
 			assert.match( page.html, /<meta name="robots" content="noindex, nofollow" \/>/ );
 			assert.match( page.html, /<meta property="og:image" content="https:\/\/worlddrive\.app\/og\/[a-z-]+\.png" \/>/ );
-			assert.match( page.html, new RegExp( `href="/\\?play=${ page.path.slice( 1 ) }"` ) );
+			assert.match( page.html, new RegExp( `href="${ playUrl( page.path.slice( 1 ) ).replace( '?', '\\?' ) }"` ) );
 
 		}
 

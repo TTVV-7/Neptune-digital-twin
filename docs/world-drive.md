@@ -499,7 +499,11 @@ while a car's in the air off a jump, in City Drive, on the 3D Earth, on every ot
 ball arena, and on the others you see driving. White in a glow of the ride's boost colour (ice blue
 for the plain flame), about a second long, from the ramp's lip; only for more than 0.22 s in the air,
 so kerbs leave none, and not for a drift's little hop, flying or a plane. One mesh, its buffers
-written in place. Test: `npm run test:drive-air-trails`; pictures: `node scripts/shots-air-trails.mjs <folder>`.
+written in place. They start on the body's own back corners,
+looked up once on the model (`backCorners`: mirrors, a ram, fenders and a spoiler left out, each side its
+own), not on its box, and at bumper height (about 0.6 m) however tall it is. A ride that turns into a boat
+has them on the boat. Test: `npm run test:drive-air-trails`; pictures: `node scripts/shots-air-trails.mjs <folder>`, and
+every ride with its corners marked: `node scripts/shots-air-corners.mjs <folder>`.
 
 Each moment of boosting and driving has a burst of its own (`src/drive-bursts.js`). drive-fx.js only
 makes them for a Driver with the booster, drifts or stunts on, which only World Drive's has, so the
@@ -3337,9 +3341,9 @@ City Drive's jump ramps and police chases, on the real 3D Earth too, for everyon
 
 ## Gold streets on the 3D Earth
 
-City Drive's gold streets, on the real 3D Earth too, for everyone (src/drive-app/earth-gold.js, its rules in earth-gold-rules.js, part of `earth-tour.js`'s chunk): every street driven turns gold for good, and the chip at the top says how much of the neighbourhood that is.
+City Drive's gold for streets you've driven, on the real 3D Earth's roads, for everyone (src/drive-app/earth-gold.js, its rules in earth-gold-rules.js, part of `earth-tour.js`'s chunk): every street driven turns gold for good, and the chip at the top says how much of the neighbourhood that is.
 
-- **One memory with City Drive**: the same grid cells in the same localStorage (`world-drive.lit.`, `world-drive.driven.`) and the same switch (pause menu, `world-drive.gold-streets`), so a street driven in one is gold in both, and counts once on the streets' boards (`city/driven.js`).
+- **One memory with City Drive**: the same grid cells in the same localStorage (`world-drive.lit.`, `world-drive.driven.`) so a street driven in one is gold in the other (the Earth's own pause-menu switch, `world-drive.gold-streets`, starts on), and counts once on the streets' boards (`city/driven.js`).
 - The streets are OpenFreeMap's, the squares the traffic and goals already have (earth-roads.js). Not marked: anything jumped or flown over, a challenge's run, a rocket.
 - The gold is a strip of our own laid on the ground round the car, its heights looked up on Google's ground a few looks a frame. Nothing's traced from Google's tiles, and no map is drawn.
 - Areas' names and lengths are Overture's, read as City Drive reads them (`city/areas.js`). A quarter, a half, three quarters and all of an area say so and pay points. The tile readers were split out of the big `city/place.js` into `city/archive.js`, so this mode needn't fetch City Drive's builder.
@@ -7827,6 +7831,73 @@ here moves a building or changes a cost, a rule or a save.
 - **Phones**: a smaller land and shadow picture, plainer stones. In the cloud's software drawing a frame
   takes about 15 to 25% longer than before.
 
+## Highway Heist (since 2026-12-27)
+
+Tom asked for a game like one from childhood: seen from above, down a highway from A to B, dodging the
+cars, taking damage, then back to upgrade the car, and "put it on the main page". It's a page of its own,
+`/heist/highway/` (`drive/heist/highway/index.html`), next to Hometown Heist (`/heist/`), and shares its
+drawing (`heist/render.js`, `sprites.js`), sounds and car knocks (`bodies.js`). All its art is drawn in code.
+
+- `src/drive-app/heist/highway/jobs.js`: the forty getaways, five cars, six upgrades, the crew and the gadgets, prices, and the save
+  (`localStorage`). Plain numbers: this is the file for making it easier or harder.
+- **The jobs** (Tom, 2026-12-27: too easy, "add a lot more levels", "something you can kind of come back
+  to a lot"): `PLACES` is one line a job, and `jobFrom( place, n )` works out how hard it is from where it is in
+  the list (traffic, police, what a knock costs, hijackers, spikes from the helicopter after the 18th). After the fortieth
+  they never end: `jobAt( n )` makes up `w1`, `w2` and on, each a bit worse. A job is open once
+  you've got as far as the one before it (`reached`), so putting one in the middle of the list takes nothing from an old save.
+- **To come back for**: three medals a job (got there, tidy, quick: inside `par`), the last two paid once; and
+  today's job (`todaysJob`), the same road for a whole day, for double and more for each day in a row.
+  What medals and the day's extra pay isn't on the leaderboard (`take.run`).
+- **Hijackers** (`hijack` in `run.js`, purple with a green stripe) sit wide of the car and shoot at it.
+- `road.js` makes a highway from a job (made up, in the spirit of the real one, and much shorter);
+  `run.js` is one run: traffic, police, roadblocks, spikes, roadworks, ramps, oil, cash; `main.js` the page.
+- Every upgrade shows on the car, level by level: `dressed()` in `art.js` draws it (one place on the
+  sheet, drawn again by `view.redraw` when something's bought). A new upgrade wants its bit there.
+- The crew (Tom: "characters ... shoot out the sides as you got further up"): Dot on the left and Mack on
+  the right. They shoot from the day they're hired (`GUNS`), at the
+  police and hijackers on their own side, and at what's straight behind. (At first they only did from level 2, and Tom saw nobody shooting.) The police send more, sooner, after a car with guns in it.
+- The gadgets: springs (jump: X, J, a pad's B) and the shockwave (shove: C, K, a pad's X), each with a wait.
+  Tom likes that it's hard, so they're dear, and the last jobs are made for them: even with everything a
+  sharp robot should lose them more often than not (`test-highway.mjs` checks).
+- **Weapons** (Tom, 2026-12-27: the game from childhood is The Heist, 2008, and its sequel; "I think the weapons is
+  a good idea"; then, "the weapons don't really make any sense if they're all from behind"): rockets for what's in front,
+  side rams (`slam`) for whoever's alongside, mines and oil for whoever's on the bumper (`WEAPONS`, so many a job in `ARMS`).
+  One button (F, a pad's Y) picks whichever there's somebody for (`pickArm`), and does nothing when there's nobody; 1 to 4 pick for
+  yourself. The police send more after a car with them (`armed`). Not wanted: slow motion ("we still
+  want it to be difficult"), and planning the robbery, "for now".
+- **Money's picked up on the way, damage is only a health bar** (Tom, 2026-12-27: "it is kind of nice to have the pickups
+  along the way, and it's just a health bar"): bags on the road, near misses, jumps, the wrong side and police cars knocked
+  out all pay (`pay`, more in a run of them), and the haul pays on arrival, with a bit for a car in one piece. Wrecked or busted
+  keeps half of what was picked up. For a few hours before that you set off with all of it and lost it as the car got hurt
+  (Tom had asked for it, and didn't like it: "all negative"): don't bring that back. The crew still fall out at half and at
+  a quarter of the car (`FALLS`, the notches on its bar), and are back for the next job.
+- **The same knock takes the same off both cars** (Tom: "how easily my car is to destroy versus other people's"): `dent( hard )`
+  for yours and theirs, and an ordinary car can take about what the first one of yours can (`SOUND`). A ram bar tips it.
+- **The police keep up** (Tom: "a lot of times the police cars can't catch up"): they always have a bit more speed than you, two
+  in five wait up the road, some sit on your bumper and shunt (`tail`), and one left behind is put back just out of the picture. Cars you've passed
+  are taken off the road behind you, or they'd hold the police up.
+- **The shoulder's no lane** (Tom: "you can just hug the bike lane"; a car that sat on it all the way used to make it 46
+  times in 48): a rumble strip that shakes the car to bits (`RATTLE`, `road.rough`), and broken-down cars on it
+  (`job.stalls`). The barrier side is too narrow to sit in.
+- **The police** (`POLICE` in `jobs.js`, `special` in `run.js`; Tom: "different types ... don't necessarily follow
+  rules ... can also shoot at me"): besides the car that rams, speed traps on the shoulder, motorbikes and roof gunners that
+  shoot, unmarked cars that get in front and brake, and patrols the wrong way up the road. Each starts from its own job.
+- **The same garage on every device** (Tom, 2026-12-27: "I'm playing on my phone and then on the computer, and
+  it's not saving"): signed in, the save goes with the account (`carry.js`; `/api/heist-save`,
+  `worker/drive/heist-saves.js`, table `heist_saves`). `joinSaves` adds what's been done here since the two were last the same
+  to what the account has, so two careers that never met become one with everything from both. It's
+  sent a moment after each buy or run, and asked for as the page opens or is come back to. A new
+  field in the save wants a line in `readSave` and in `joinSaves`. Signed out, the garage's top line offers
+  signing in (`heist/account.js`, the game's own account panel). Test: `npm run test:heist-carry`.
+- `node scripts/highway-robot.mjs careers` plays whole careers with no picture, and
+  `node scripts/highway-robot.mjs vegas ordinary 20` one job over and over: run them after a change of
+  numbers. The first job should mostly be made in the first car, and forty-five runs get a robot to somewhere between the fifteenth job and the twentieth.
+- `npm run test:heist` tests both heists' rules. `scripts/shots-highway.mjs` takes pictures,
+  `scripts/art-heist.mjs` the covers and link cards.
+
+Both heists are in `GAMES` (`play-links.js`) with an `href` in place of a `spot`, so they're in the main
+page's **Mini games** row (`panel.js`), the galaxy view's pictures and Account & settings.
+
 ## Links to the mini games (since 2026-12-17)
 
 Short addresses that open a mini game straight away, for Reels, bios and posts (Tom, 2026-12-17:
@@ -7901,6 +7972,17 @@ The Stelvio Pass, the coast road at Big Sur, the Nordschleife and Spa are wonder
 - Place names only: no event names, logos or sponsors' boards.
 - **Drive them by robot**: `ROAD=1 node scripts/soak-city.mjs spa 60` (`stelvio`, `bigsur`, `nordschleife`;
   `PHONE=1` for a phone's page) says how far it got, and where it left the road or the surface was wrong.
+
+### The Amalfi Coast (since 2026-12-27)
+
+The cliff road from Positano to Amalfi (`amalfi-coast`, 14.5 km), asked for in a comment, is one of these drives, with:
+
+- **Rock tunnels** (`'bores'` in `scripts/wonders/drives.py`): the land is left standing over them, and `throughRock()` in
+  `drive-build.js` draws the rock, the way in and the lining.
+- **Stone** (`masonry`, `stone`, `arches` in `wonders.js`): low walls of stone, walls down to the slope, and `stoneBridge()`
+  for the bridge over the Furore fjord, whose inlet `fjord()` in `mend.py` cuts.
+- **`towns`**: squares opened in Positano and Amalfi keep their own ground, lamps and start; `near` is how close
+  to one of the road's own starts a drive has to be asked for to begin there.
 
 ## City Drive's airports (since 2026-12-24)
 
@@ -8096,9 +8178,9 @@ Supporter Pass (or a bonus drive earned or bought with coins, one a day).
   `city-police`). With no traffic the lights still change and people, trains and streetcars go by them;
   with no police their goals aren't asked for. Parked cars stay either way.
 - **Uncover the Earth** (since 2026-12-22, `src/drive-app/city/uncover.js`): every street driven,
-  jumped or flown over stays gold, on the road (`lit-road.js`: `STRENGTH` is how much, and the menu's "Gold on the streets you've
-  driven" takes it off), on the small map, and in the city from above (U, or a tap on the percent on the
-  small map), where all the rest is dark. Kept in the browser (`world-drive.lit.*`) by where on Earth the
+  jumped or flown over stays gold on the small map and in the city from above (U, or a tap on the percent on the
+  small map), where all the rest is dark. The road itself is plain unless the menu's "Gold on the road for streets
+  you've driven" is on (off to start, `world-drive.gold-road`; `lit-road.js`, `STRENGTH` is how much). Kept in the browser (`world-drive.lit.*`) by where on Earth the
   street is (`uncover-rules.js`), so it holds in any built square. The percent counts streets 6 m wide and
   up, not back lanes. A quarter, a half, three quarters and all of an area pay points, and when the last
   of one's streets is lit the city opens from above by itself: "Gastown finished!".
@@ -8638,14 +8720,24 @@ and your own.
 | Discoveries | how many are found | `players.tallies` |
 | Ball wins | matches won in a row on Ceres | posted by the page (`mini-scores.js`) |
 | Longest kick | metres, on Ceres | posted by the page |
+| Highway Heist | dollars from one getaway that got there | posted by the page (`heist/board.js`) |
+| Hometown Heist | dollars grabbed in one run, however it ended | posted by the page |
 
-The last two start empty: matches and kicks from before weren't sent. They're kept in
+The posted ones start empty: matches, kicks and heists from before weren't sent. They're kept in
 `loading_bests` (no migration), and a post needs a visit's token, is bound to one player, and can't
-pass what's possible (400 m; a win for each three minutes of the visit). A believable forged score
-is still possible, as the game runs in the browser. Hometown Heist (`/heist/`) has no board.
+pass what's possible (400 m; a win for each three minutes of the visit; for the heists, `possible( seconds )`
+in `mini-games.js`: change it, and `most`, if a new car or upgrade pays more). A believable forged score
+is still possible, as the game runs in the browser.
 
 `mini-games.js` is the list, `worker/drive/mini-boards.js` the Worker (`/api/mini-board`; a board's
 order is cached 2 minutes). Test: `npm run test:mini-boards`.
+
+The heists (since 2026-12-27) show theirs in the games too: `src/drive-app/heist/board.js`, a **Board**
+button in the garage and on the end panel, and a line there with your place, or asking for a name.
+Same nickname and account as the rest. A heist opened straight has no visit, so it gets one of its own
+(a robot check, counted as `visit_kind` `heist`) only once there's a score to put up; until then the
+best run waits in the browser (`world-drive.heist-bests`). Test: `npm run test:heist-board` (with
+`SHOTS=<dir>` for pictures, and Hometown Heist's own run, whose map comes from the net).
 
 ## The loading screen
 
@@ -8744,7 +8836,8 @@ share), a day, as `metric:key`:
 | `country` | Cloudflare's two-letter country code (`request.cf.country`; `XX` unknown, `T1` Tor) | Visits by the country they came from, counted with `visit` (since 2026-12-06; the admin page's Countries card names them). Only a tally a day, never the address, so still no cookie or consent banner |
 | `load` | the referring site's host name, or `direct` | Where people come from (once a visit) |
 | `source` | the link's `?ref=` (else `?utm_source=`) tag, lower case, up to 32 letters, digits, `.`, `-` or `_` | Which tagged link people opened (once a visit), such as `worlddrive.app/?ref=instagram`: counted even when the app it's opened in sends no referring site |
-| `game_link` | `mars-tycoon`, `moon-base`, `ceres-ball` | The page was opened on a mini game's link (once a visit: [Links to the mini games](#links-to-the-mini-games-since-2026-12-17)), whatever `?ref=` it had too |
+| `heist` | `hometown_go`, `highway_go`, `highway_made`, `highway_lost` | A run in a 2D heist by somebody who came from the main page (`heist/count.js`): begun, and a highway's haul got home or not |
+| `game_link` | `highway-heist`, `hometown-heist`, `mars-tycoon`, `moon-base`, `ceres-ball` | The page was opened on a mini game's link (once a visit: [Links to the mini games](#links-to-the-mini-games-since-2026-12-17)), whatever `?ref=` it had too |
 | `city_card` | `new-york`, `vancouver` | A rebuilt city's picture card tapped in the galaxy view ([Rebuilt cities](#rebuilt-cities-in-the-galaxy-view-since-2026-12-22)), since 2026-12-22 |
 | `load_time`, `load_ms` | a bucket (under 2 s to over 20 s); `total` | From asking for the page to the globe showing, and the milliseconds together for the mean |
 | `city` | `open`, `driving`, `play`, `drove_1m`, `drove_10m`, `drove_30m`, `offer`, `offer_open`, `goal`, `board`, `you`, `globe`, `uncover`, `sights`, `sight_go`, `sight`, `workshop`, `fitting`, `ramp`, `drove_30s`, `drove_3m`, `first_hit`, `through`, `loan`, `again`, `both_...` | City Drive opened from the pin card and driven, each once a visit, and seconds driven (`play`), since 2026-12-21. Since 2026-12-23 once a visit means over every place it drives at (each a page: `src/drive-app/visit-counted.js`), `again` is driving begun at each place after the first, and `both_dropin`, `both_driving`, `both_drove_1m`, `both_drove_10m` and `both_drove_30m` are the visits that got to that step of the `funnel` in the game too. Goals done (`goal`), and its leaderboard, account sheet and way back to the globe opened, and the city looked at from above (`uncover`), the sights opened (`sights`), one set off for or jumped to (`sight_go`) and one reached for the first time (`sight`), since 2026-12-22. The Workshop opened (`workshop`), and a fitting or a ramp built there, since 2026-12-22. Its first minutes, each once a visit: 30 seconds and 3 minutes driven, the first thing hit (`first_hit`), a building driven through (`through`), and the ram lent (`loan`). `offer`: City Drive offered where the real 3D Earth had no ground (main.js's `noGround`), `offer_open` taken. Its start of driving also sends the drop-in's cell to [where people drop in](#where-people-drop-in) |
@@ -8753,6 +8846,7 @@ share), a day, as `metric:key`:
 | `city_problem` | `place_failed`, `ride_failed`, `graphics_lost`, `page_killed`, `script_failed`, `load_stuck` | City Drive: the place not opening, the ride not loading, the browser taking the 3D graphics away, the browser closing the page (a phone out of memory; heard of as it opens again), a part of the frame failing in the script, and 40 seconds with nothing heard while opening |
 | `city_problem_on`, `city_problem_in`, `city_in` | `phone page_killed`; `page_killed vancouver`; `vancouver` | The same problems by device, and by the part of the world (`regionAt` in `src/drive-app/city/regions.js`: a rebuilt city, or a region of many countries; never nearer, and never with the device), and how many places were opened in each part, to go by (since 2026-12-23) |
 | `city_failed_why`, `city_killed_while` | `offline`, `slow`, `connection`, `server`, `memory`, `stopped`, `page`; `opening`, `driving`, `again` | Why a place didn't open (after two goes), and whether a page the browser closed was still opening its place (since 2026-12-23); `again` as well when it was the second time in that tab (since 2026-12-25) |
+| `city_crash_after` | such as `iphone closed 30-120 s` | City Drive: the system (`iphone`, `ipad`, `android`, `other`) of a page the browser closed or took the 3D from (`closed`, `graphics`), and about how long it had been open (`under 30 s`, `30-120 s`, `2-10 min`, `over 10 min`) (since 2026-12-27) |
 | `city_asked` | `phone`, `tablet`, `computer` | Places City Drive set off to open, by device, opened or not: what a device's `page_killed` is out of (since 2026-12-24) |
 | `city_lost_while`, `city_failed_part` | `away`, `opening`, `driving`; `traffic` | Whether the 3D graphics were lost with the page out of sight (or just back in it), opening its place, or driving; and which part of the frame failed in the script, by its name in `main.js` (since 2026-12-24) |
 | `city_left` | `loading`, `menu`, `driving`, `walking`, `idle`, `back` | What City Drive was doing as its page went out of sight, as `left` is for the game |

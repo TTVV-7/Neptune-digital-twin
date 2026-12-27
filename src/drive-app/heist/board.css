@@ -1,0 +1,25 @@
+/* The all-time board of either heist (board.js): the top 20, and the end panel's line. */
+#board { width: min( 460px, calc( 100vw - 28px ) ); max-height: calc( 100dvh - 24px ); padding: 20px 22px 0; overflow: auto; background: var( --paper ); color: var( --ink ); border: 4px solid var( --ink ); box-shadow: 9px 9px 0 var( --ink ); overscroll-behavior: contain; }
+#board::backdrop { background: rgb( 36 29 61 / 0.55 ); }
+#board h2 { margin: 0; font: 400 34px / 1 Bungee, Impact, sans-serif; color: var( --red ); }
+#board .note { margin: 6px 0 12px; }
+#board ol { margin: 0; padding: 0; list-style: none; }
+#board li { display: grid; grid-template-columns: 38px minmax( 0, 1fr ) auto; gap: 8px; align-items: baseline; padding: 6px 8px 5px; border-bottom: 2px solid rgb( 36 29 61 / 0.15 ); }
+#board li span, #board li i { font: 400 15px / 1.3 Bungee, Impact, sans-serif; } #board li i { color: #2f7d44; }
+#board li b { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; font-size: 16px; } #board li b.gold { color: #8a5a00; }
+#board li.me { background: var( --ink ); color: var( --paper ); } #board li.me i { color: #8ade8f; } #board li.me b.gold { color: var( --sun ); }
+#board .mine { margin: 12px 0; }
+#board .row { position: sticky; bottom: 0; padding: 8px 0 18px; background: var( --paper ); }
+#board .close { flex: 1; }
+form.name { margin: 0 0 14px; }
+form.name p { margin: 0 0 6px; } form.name .say { margin: 6px 0 0; font-size: 14px; } form.name .say:empty { display: none; }
+form.name div { display: flex; gap: 10px; }
+form.name input { flex: 1; min-width: 0; font-size: 16px; padding: 8px 10px; background: #fff; border: 3px solid var( --ink ); border-radius: 0; appearance: none; }
+form.name button { background: var( --sun ); white-space: nowrap; }
+#end-board > p { margin: 0 0 14px; font: 400 17px / 1.25 Bungee, Impact, sans-serif; }
+#robot { position: fixed; left: 50%; bottom: max( 16px, env( safe-area-inset-bottom ) ); z-index: 60; translate: -50% 0; }
+@media ( max-height: 560px ) { #board { padding: 12px 18px 0; } #board h2 { font-size: 26px; } #board .row { padding-bottom: 12px; } form.name { margin-bottom: 9px; } #end-board > p { margin-bottom: 9px; font-size: 15px; } }
+/* (One more button in each row: they share what room there is, wherever the row breaks.) */
+#top-end, #share, #end #retry, #elsewhere { flex: 1 0 auto; }
+@media ( max-width: 460px ) { #top { flex: 1 0 auto; } }
+@media ( max-height: 560px ) { .row { gap: 9px; } #title .row button, #end .row button { padding: 9px 11px 7px; font-size: 15px; } #title #play, #end #again { font-size: 19px; } }

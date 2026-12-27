@@ -1,7 +1,7 @@
 // Pictures of the light trails in a jump in City Drive (src/drive-air-trails.js):
 //   node scripts/shots-air-trails.mjs <out folder> [day,night,...]
 // The car's thrown off the ground at speed down a street (or off the nearest stunt ramp: RAMP=1) and
-// the game stepped by hand, a picture every few steps. PHONE=1 for a phone; RIDE=<id>; FLIP=1 to spin; SIDE=1 seen from beside it.
+// the game stepped by hand, a picture every few steps. PHONE=1 for a phone; RIDE=<id>; FLIP=1 to spin; SIDE=1 seen from beside it, NEAR=1 close to its tail, WATER=1 as a boat. SHOTS=6.
 import { spawn } from 'node:child_process';
 import { createHash } from 'node:crypto';
 import { existsSync, mkdirSync, readFileSync, writeFileSync } from 'node:fs';
@@ -46,9 +46,16 @@ for ( const time of times.split( ',' ) ) {
 		await route.fulfill( { status, headers: { ...headers, 'access-control-allow-origin': '*', 'access-control-expose-headers': '*' }, body: readFileSync( file ) } );
 
 	} );
+	// (RIDE: any ride, locked or not, on this copy.)
+	if ( process.env.RIDE ) await page.route( u => u.pathname === '/src/drive-app/city/main.js', async route => {
+
+		const res = await route.fetch();
+		await route.fulfill( { response: res, body: ( await res.text() ).replaceAll( '! rideLocked( v )', 'true' ) } );
+
+	} );
 	await page.goto( `http://localhost:${ PORT }/city/?${ process.env.QUERY ?? 'city=vancouver' }&warmup=0&quality=high&outskirts=0&half=${ process.env.HALF ?? 480 }&time=${ time === 'night' ? 22.5 : 14.9 }`, { timeout: 120000 } );
 	await page.waitForFunction( () => window.cityDrive?.city && ! document.getElementById( 'go' ).disabled, null, { timeout: 600000 } );
-	await page.evaluate( async ( { ride, ramp, start } ) => {
+	await page.evaluate( async ( { ride, ramp, start, water } ) => {
 
 		const d = window.cityDrive;
 		const index = d.city.data.starts.findIndex( s => s.name.includes( start ) );
@@ -61,26 +68,45 @@ for ( const time of times.split( ',' ) ) {
 		driver.update = () => {};
 		window.step = seconds => { for ( let t = 0; t < seconds - 1e-9; t += 1 / 60 ) update( 1 / 60 ); };
 		window.step( 0.5 );
+		if ( water ) {
+
+			// (Well out on the water, and long enough there to have turned into the boat.)
+			const { kinds, columns, rows, spacing, west, north } = d.city.data.ground;
+			const sea = ( c, r ) => kinds[ r * columns + c ] === 1;
+			let best = null;
+			for ( let r = 20; r < rows - 20; r += 5 ) for ( let c = 20; c < columns - 20; c += 5 ) {
+
+				const open = [ [ 0, 0 ], [ 15, 0 ], [ - 15, 0 ], [ 0, 15 ], [ 0, - 15 ], [ 0, 8 ], [ 8, 0 ], [ - 8, 0 ], [ 0, - 8 ] ].every( ( [ x, y ] ) => sea( c + x, r + y ) );
+				const at = { east: west + c * spacing, north: north - r * spacing }, far = Math.hypot( at.east, at.north );
+				if ( open && ( ! best || far < best.far ) ) best = { ...at, far };
+
+			}
+
+			Object.assign( driver, { east: best.east, north: best.north, y: 0, speed: 0, lastBase: null, cameraCut: true } );
+			const until = performance.now() + 60000;
+			while ( performance.now() < until && driver.entry.pivot.children[ 0 ].visible ) { window.step( 0.1 ); await new Promise( requestAnimationFrame ); }
+
+		}
 		const spot = ramp && d.city.stunts?.spots?.[ 0 ];
 		if ( spot ) Object.assign( driver, { east: spot.e - Math.sin( spot.heading ) * 14, north: spot.n - Math.cos( spot.heading ) * 14, y: spot.y, heading: spot.heading * 180 / Math.PI, course: spot.heading * 180 / Math.PI, view: spot.heading * 180 / Math.PI, lastBase: null, cameraCut: true } );
 		driver.speed = 26;
 		window.step( spot ? 0.05 : 0.3 );
 		if ( ! spot ) { driver.keys.add( 'Space' ); driver.hop(); driver.keys.delete( 'Space' ); driver.vy = 9; }
 
-	}, { ride: process.env.RIDE, ramp: process.env.RAMP === '1', start: process.env.START ?? 'Gastown' } );
-	for ( let i = 0; i < 6; i ++ ) {
+	}, { ride: process.env.RIDE, ramp: process.env.RAMP === '1', start: process.env.START ?? 'Gastown', water: process.env.WATER === '1' } );
+	for ( let i = 0; i < ( Number( process.env.SHOTS ) || 6 ); i ++ ) {
 
-		const state = await page.evaluate( async ( { flip, side } ) => {
+		const state = await page.evaluate( async ( { flip, side, near } ) => {
 
 			const { driver, scene, renderer } = window.cityDrive;
 			if ( flip ) driver.press( 'KeyD' );
 			window.step( 0.25 );
-			if ( side ) {
+			if ( side || near ) {
 
 				const { camera } = window.cityDrive, r = driver.heading * Math.PI / 180;
 				const at = ( ahead, right, up ) => [ - ( driver.east + Math.sin( r ) * ahead + Math.cos( r ) * right ), driver.y + up, driver.north + Math.cos( r ) * ahead - Math.sin( r ) * right ];
-				camera.position.set( ...at( 3, 7, 1.6 ) );
-				camera.lookAt( ...at( - 6, 0, 0.2 ) );
+				camera.position.set( ...near ? at( - 6, 2.6, 2.6 ) : at( 3, 7, 1.6 ) );
+				camera.lookAt( ...near ? at( - 2, 0.2, 0.6 ) : at( - 6, 0, 0.2 ) );
 				camera.updateMatrixWorld();
 
 			}
@@ -89,7 +115,7 @@ for ( const time of times.split( ',' ) ) {
 			const mesh = scene.getObjectByName( 'air-trails' );
 			return { air: + driver.airTime.toFixed( 2 ), grounded: driver.grounded, kmh: Math.round( driver.speed * 3.6 ), shown: mesh?.visible, drawn: mesh?.geometry.drawRange.count };
 
-		}, { flip: process.env.FLIP === '1', side: process.env.SIDE === '1' } );
+		}, { flip: process.env.FLIP === '1', side: process.env.SIDE === '1', near: process.env.NEAR === '1' } );
 		console.log( time, i, JSON.stringify( state ) );
 		await page.screenshot( { path: join( out, `${ time }${ PHONE ? '-phone' : '' }${ process.env.TAG ?? '' }-${ i }.png` ), timeout: 120000 } );
 

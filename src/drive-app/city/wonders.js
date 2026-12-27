@@ -26,8 +26,12 @@
 //   falls       (in <id>.json, from scripts/wonders/mend.py) its waterfalls: each the line of its lip ([ m east, m north ], the drop on its left), how thick the water is (0 to 1),
 //               how far out it lands (m), how much mist, and its top and foot (m over the level) where the land's own aren't right
 //   drive       a famous road runs through it, drawn whole (drive-build.js): `pass`, `coast` or `race`
+//   slopes      how steeply the land's banked down from that road, and cut up over it (m to the metre; 1.05 and 1.25)
+//   masonry     that road's bridges are of stone, on round arches; stone: the shade of it (times the walls' own)
 //   sea         its land goes down under the sea, rather than ending at it
 //   starts      or at the nearest of these within 1.2 km: [ latitude, longitude, heading ]
+//   near        or within this (m)
+//   towns       squares of the map this near these keep their sidewalks, their lamps and the map's own kinds of ground: [ latitude, longitude, m ]
 export const WONDERS = [
 	{
 		id: 'grand-canyon', name: 'Grand Canyon', at: [ 36.0850, - 112.1250 ], level: 690, reach: 12000, calm: true,
@@ -125,6 +129,23 @@ export const WONDERS = [
 		starts: [ [ 36.369475, - 121.90188, - 4 ], [ 36.37444, - 121.90487, 17 ], [ 36.331797, - 121.890859, 38 ], [ 36.415215, - 121.914365, 1 ] ],
 	},
 	{
+		id: 'amalfi-coast', name: 'Amalfi Coast', at: [ 40.6215, 14.5430 ], level: 0, reach: 7000, near: 400, towns: [ [ 40.6290, 14.4850, 1000 ], [ 40.6345, 14.6030, 1000 ] ], calm: true, own: true, low: 16, brush: 0.8, crowns: 0.6, drive: 'pass', sea: true, water: [ 0x052a4a, 0x1f7f9c, 0x8f8b6c ],
+		// (Its banks and its cuts stand steep; its bridges are stone arches; the stone's own shade.)
+		slopes: [ 1.5, 2.2 ], masonry: true, stone: [ 1.5, 1.45, 1.35 ],
+		kinds: { land: 'scrub', green: 'scrub', crop: 'meadow', snow: 'scrub' },
+		trees: {
+			name: 'Amalfi Coast', street: [ [ 'pine', 0.4 ], [ 'cypress', 0.3 ], [ 'olive', 0.3 ] ], park: [ [ 'olive', 0.4 ], [ 'pine', 0.3 ], [ 'cypress', 0.3 ] ], forest: [ [ 'pine', 0.5 ], [ 'oak', 0.4 ], [ 'cypress', 0.1 ] ],
+			bush: 'sage', each: { park: 420, forest: 130, shrub: 60 }, forests: [], gap: 0.2, bare: 0.3, small: 0.8, under: 0.3, cliffs: 0.8, stone: 0xa39c8c,
+			wild: { bare: { tree: 0, shrub: 220, rock: 700 }, rock: { shrub: 300, rock: 400 }, scrub: { tree: 420, mix: [ [ 'olive', 0.35 ], [ 'oak', 0.3 ], [ 'pine', 0.25 ], [ 'cypress', 0.1 ] ], shrub: 26, grass: 160, rock: 1400 }, meadow: { tree: 400, mix: [ [ 'olive', 1 ] ], shrub: 300, grass: 60 } },
+			ground: { yard: 0x7f8250, green: 0x6f7a45, forest: 0x4b5834, scrub: 0x70753f, bare: 0xa39a86, rock: 0xa09a8c, dry: 0.4 },
+		},
+		arches: { 11: { wide: 24.4 } },
+		bridges: { 11: 'Fiordo di Furore' },
+		views: [ [ 940, - 1000, 965, - 780, 24 ] ],
+		// (The fjord at Furore; the cliffs east of Positano; Praiano; coming down to Amalfi.)
+		starts: [ [ 40.61394, 14.55366, 80 ], [ 40.62535, 14.49952, 300 ], [ 40.61491, 14.52252, 244 ], [ 40.62740, 14.59042, 60 ] ],
+	},
+	{
 		id: 'nordschleife', name: 'Nordschleife', at: [ 50.3560, 6.9650 ], level: 280, reach: 5600, calm: true, own: true, low: 16, brush: 0.05, crowns: 0.25, drive: 'race',
 		woods: { shape: 'round', many: 60000, tall: [ 13, 24 ], wide: 6.5, reach: 6500, below: 480, colour: 0x3a5528 },
 		trees: {
@@ -157,6 +178,9 @@ export function wonderAt( lat, lon, by = 1 ) {
 	return null;
 
 }
+
+/** Is a square with its middle at ( lat, lon ) one of a wonder's towns? */
+export const inTown = ( wonder, lat, lon ) => !! wonder?.towns?.some( ( [ la, lo, reach ] ) => Math.hypot( ( lon - lo ) * Math.cos( lat * RAD ), lat - la ) * RAD * R < reach );
 
 export const wonderOf = id => WONDERS.find( wonder => wonder.id === id ) ?? null;
 
@@ -259,7 +283,7 @@ export function cutLedges( wonder, heights, { columns, rows, spacing, east, nort
  */
 export function wonderStart( wonder, { lat, lon, cos }, { columns, rows, spacing, half, heights }, roads ) {
 
-	const m = RAD * R, own = ( wonder.starts ?? [] ).map( ( [ la, lo, heading ] ) => ( { at: [ ( lo - lon ) * m * cos, ( la - lat ) * m ], heading } ) ).map( s => ( { ...s, d: Math.hypot( ...s.at ) } ) ).filter( s => s.d < 1200 && Math.max( ...s.at.map( Math.abs ) ) < half - 60 ).sort( ( a, b ) => a.d - b.d )[ 0 ];
+	const m = RAD * R, own = ( wonder.starts ?? [] ).map( ( [ la, lo, heading ] ) => ( { at: [ ( lo - lon ) * m * cos, ( la - lat ) * m ], heading } ) ).map( s => ( { ...s, d: Math.hypot( ...s.at ) } ) ).filter( s => s.d < ( wonder.near ?? 1200 ) && Math.max( ...s.at.map( Math.abs ) ) < half - 60 ).sort( ( a, b ) => a.d - b.d )[ 0 ];
 	if ( own ) return { d: - 1, at: own.at.map( v => + v.toFixed( 1 ) ), heading: own.heading };
 	if ( ! wonder.rim ) return null;
 	const high = ( e, n ) => heights[ Math.min( rows - 1, Math.max( 0, Math.round( ( half - n ) / spacing ) ) ) * columns + Math.min( columns - 1, Math.max( 0, Math.round( ( e + half ) / spacing ) ) ) ];
@@ -294,7 +318,7 @@ export function bestStart( [ lat, lon ] ) {
 
 	const wonder = wonderAt( lat, lon ), m = RAD * R, off = ( [ la, lo ] ) => Math.hypot( ( lo - lon ) * m * Math.cos( lat * RAD ), ( la - lat ) * m );
 	const best = [ ...wonder?.starts ?? [] ].sort( ( a, b ) => off( a ) - off( b ) )[ 0 ];
-	return best && off( best ) < 1500 ? best.slice( 0, 2 ) : null;
+	return best && off( best ) < ( wonder.near ?? 1500 ) ? best.slice( 0, 2 ) : null;
 
 }
 

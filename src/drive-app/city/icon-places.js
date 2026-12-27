@@ -25,9 +25,13 @@ import { NORTHERN_PLACES } from './icon-places-north.js';
 // sink: the same, for ground to let down: a shore road under a cliff that the height map has smeared out over it.
 // asl: true: those heights are over the sea, not over the water there (for a town with none: rothenburg-rathaus).
 // grit: [ [ x0, z0, x1, z1 ], ... ], gravel or dust there, whatever park the map has: a palace garden's walks, a bare hilltop (its lawns stay).
+// fleet: the floats within so many metres have a fishing fleet along them. marina: true: it stands on the water, and the marina's floats round it are the map's own.
+// ramps: { own: [ [ x0, z0, x1, z1 ], ... ], wide, lines: [ [ x, z, high, x, z, high, ... ], ... ] }: a ferry terminal's roads up in the air run along those lines, so
+// high over the water and so wide (m); the footways within its `own` boxes are the model's. off: [ [ x, z ], ... ], where a street on the ground, under them, that ends there is left out; dug: true, the lanes under the deck, mapped as tunnels, are too. piers: true, a road the map has as a pier, not a bridge, is up in the air too. split: [x, z], where such a road leaves the ground. gone: as `off`, for a bridge that's the model's.
 // way: the footpath over such a bridge is a road this wide (m), since you'd want to drive it.
 // boards: the footways the map has as bridges within this many metres are boardwalks on the forest floor, not decks up in the air (those it gives a layer of their own are up there).
 // yard: the box (as `clear` is; or a list of them), or how far round it, of paved ground that's its own: no lawn, trees or street things there.
+// parts: [ [ another's model, x, z, turned from its heading by (degrees), its height over the sea (one afloat: 0; on the ground there, if not said) ], ... ]: what stands round it, a dock's cranes and ships.
 // placed: only in a place built on demand, not a listed city (which draws it itself).
 // works: boxes (as `clear` is) of a port's or a works' own ground: paved, with no trees, street things, parked cars, containers or moored
 // boats, but with the railway's tracks as the map has them; `reach` says how far they go, for a place whose edge runs through it.
@@ -36,6 +40,7 @@ import { NORTHERN_PLACES } from './icon-places-north.js';
 // bare: a box of ground (or a list of them) left as it is, but with no trees, street things or shopfronts on it: under a model whose mapped outline isn't its own,
 // or that's the front of a mapped building.
 // pits: boxes [ x0, z0, x1, z1, how deep (m) ] of ground let open for what its model has below the street.
+// wharf: boxes (as `clear` is) of a port's quay that the open map has as a pier over the water: solid ground to its edge, as high as its `flat`. Its `works`' buildings of no known use are sheds.
 // isle: { ring: [ x, z ... ], high, hills: [ [ x, z, how far round, how much higher (m) ] ] }: ground of its own standing `high` m out of the water,
 // for an island the open map has only as a pier (isleHeight below; scripts/blender/ has the same sum).
 // ride: [ kind, seed, x, z, size ] of a fairground ride (fair.js) turning in the middle of it (or at x, z of its own; size 1: the fair's own).
@@ -251,6 +256,21 @@ export const ICON_PLACES = [
 	{ id: 'woodwards-w43', lat: 49.282938, lon: - 123.108039, reach: 38, heading: 16.3, size: [ 34, 52 ], clear: [ - 6, - 11, 3, 1 ], foot: [ 16, - 10 ] },
 	{ id: 'shangri-la', lat: 49.285697, lon: - 123.123729, reach: 40, heading: 44.3, size: [ 38, 50 ], clear: [ - 17, - 19, 12, 17 ], foot: [ 21, - 6 ] },
 	{ id: 'macmillan-bloedel', lat: 49.286022, lon: - 123.122095, reach: 55, heading: 44.4, size: [ 74, 66 ], clear: [ - 38, - 3, 14, 18 ], foot: [ - 14, - 30 ] },
+	{ id: 'park-place', lat: 49.284996, lon: - 123.119123, reach: 48, heading: 44.8, size: [ 46, 76 ], clear: [ - 18, - 32, 16, 24 ], foot: [ - 23, - 10 ], bare: [ - 23, - 40, 23, 35 ] },
+	{ id: 'td-tower', lat: 49.282678, lon: - 123.119178, reach: 38, heading: 44.5, size: [ 50, 48 ], clear: [ - 23, - 14, 17, 14 ], foot: [ 5, - 24 ], bare: [ - 25, - 24, 25, 25 ] },
+	{ id: 'mnp-tower', lat: 49.287622, lon: - 123.117646, reach: 38, heading: 23.7, size: [ 44, 38 ], clear: [ - 14, - 8, 14, 16 ], foot: [ - 3, - 15 ], bare: [ - 18, - 15, 24, 20 ] },
+	{ id: 'shaw-tower', lat: 49.288443, lon: - 123.11798, reach: 58, heading: 44.5, size: [ 66, 92 ], clear: [ - 24, - 24, 26, 34 ], foot: [ - 12, - 28 ], bare: [ - 34, - 28, 32, 46 ] },
+	{ id: 'guinness-tower', lat: 49.287764, lon: - 123.118269, reach: 34, heading: 23.7, size: [ 30, 46 ], clear: [ - 12, - 19, 12, 19 ], foot: [ 0, - 24 ], bare: [ - 15, - 23, 15, 23 ] },
+	{ id: 'hastings-1177', lat: 49.288756, lon: - 123.12164, reach: 48, heading: 23.7, size: [ 32, 84 ], clear: [ - 13, - 18, 13, 39 ], foot: [ 0, - 22 ], bare: [ - 16, - 20, 16, 42 ] },
+	{ id: 'canaccord-place', lat: 49.283603, lon: - 123.117044, reach: 32, heading: 44.5, size: [ 40, 38 ], clear: [ - 12, - 10, 12, 14 ], foot: [ 0, 0 ] },
+	{ id: 'fortisbc-centre', lat: 49.286251, lon: - 123.123262, reach: 68, heading: 44.5, size: [ 44, 128 ], clear: [ - 20, - 60, 18, 29 ], foot: [ - 17, 28 ], bare: [ - 21, - 63, 19, 30 ] },
+	{ id: 'scotia-tower', lat: 49.281821, lon: - 123.117797, reach: 34, heading: 44.5, size: [ 45, 45 ], clear: [ - 12, - 12, 12, 12 ], foot: [ 0, 0 ] },
+	{ id: 'oceanic-plaza', lat: 49.287422, lon: - 123.119041, reach: 32, heading: 23.7, size: [ 38, 41 ], clear: [ - 16, - 17, 16, 17 ], foot: [ 0, - 22 ], bare: [ - 19, - 20, 19, 20 ] },
+	{ id: 'georgia-885', lat: 49.28405, lon: - 123.11915, reach: 64, heading: 44.5, size: [ 112, 40 ], clear: [ - 54, - 16, 60, 20 ], foot: [ - 58, 3 ], bare: [ - 56, - 18, 56, 22 ] },
+	{ id: 'pacific-rim', lat: 49.28817, lon: - 123.11685, reach: 72, heading: 23.7, size: [ 52, 96 ], clear: [ - 26, - 28, 26, 60 ], foot: [ - 34, 30 ], bare: [ - 25, - 28, 26, 69 ] },
+	{ id: 'vancouver-club', lat: 49.286995, lon: - 123.115731, reach: 34, heading: 44.5, size: [ 56, 30 ], clear: [ - 22, - 9, 27, 13 ], foot: [ - 30, 2 ], bare: [ - 27, - 10, 28, 14 ] },
+	{ id: 'bentall-one', lat: 49.286601, lon: - 123.118533, reach: 30, heading: 44.5, size: [ 40, 40 ], clear: [ - 17, - 17, 17, 17 ], foot: [ 24, 0 ], bare: [ - 20, - 20, 20, 20 ] },
+	{ id: 'auberge-vancouver', lat: 49.28657, lon: - 123.11526, reach: 46, heading: 44.5, size: [ 58, 30 ], clear: [ - 14, - 10, 40, 16 ], foot: [ 10, - 18 ], bare: [ - 16, - 12, 42, 18 ] },
 	{ id: 'polygon-gallery', lat: 49.310343, lon: - 123.080803, reach: 24, heading: 124.3, size: [ 40, 38 ], clear: [ - 19, - 15, 22.5, 24 ], foot: [ 0, 26 ] },
 	{ id: 'lonsdale-quay-market', lat: 49.310195, lon: - 123.081945, reach: 78, heading: 33.6, size: [ 126, 56 ], clear: [ - 45, - 46, 80, 16 ], foot: [ 20, 17 ], flat: [ [ 60, 20, 90, 45 ], [ - 48, - 36, 80, 20 ] ], evened: true },
 	{ id: 'art-gallery', lat: 49.28295, lon: - 123.12047, reach: 45, heading: 44.8, size: [ 98, 64 ], clear: [ [ - 70, - 28, - 28, 0 ], [ - 30, - 28, 24, 37 ] ], yard: [ [ - 72, - 4, - 8, 42 ], [ 16, - 28, 66, 40 ] ] },
@@ -610,8 +630,13 @@ export const ICON_PLACES = [
 	{ id: 'lingyen-temple', lat: 49.132902, lon: - 123.090178, far: 1500, reach: 50, heading: 90, size: [ 90, 82 ], clear: [ - 38, - 34, 46, 49 ], flat: true, stand: [ - 70, 8, 0, 8 ], open: 14 },
 	{ id: 'thrangu-monastery', lat: 49.154152, lon: - 123.090702, far: 1500, reach: 34, heading: 90, size: [ 62, 30 ], clear: [ - 24, - 11, 35, 14 ], flat: true, stand: [ - 66, 2, 0, 2 ], open: 14 },
 	{ id: 'victoria-empress', lat: 48.4217, lon: - 123.3674, far: 2400, reach: 60, heading: 99, size: [ 104, 154 ], clear: [ - 50, - 91, 54, 64 ], stand: [ - 120, 6, - 30, 4 ], open: 16 },
+	// Fisherman's Wharf, Victoria (scripts/blender/fishwharf.py): the float homes along their three docks, and the food stands.
+	{ id: 'victoria-float-homes', lat: 48.4229375, lon: - 123.382329, afloat: true, floats: true, far: 1800, reach: 60, heading: 34, size: [ 144, 112 ], clear: [ - 70, - 75, 74, 55 ], stand: [ - 71.5, 31, 0, - 5 ], open: 4 },
+	// The Parliament Buildings, Victoria (scripts/blender/legislature.py): domes gone green over the harbour.
+	{ id: 'victoria-parliament', lat: 48.419598, lon: - 123.3702296, far: 3000, reach: 90, heading: 102.5, size: [ 154, 116 ], clear: [ - 77, - 26, 77, 90 ], stand: [ 0, - 75, 0, 0 ], open: 12 },
 	{ id: 'ubc-museum', lat: 49.2694, lon: - 123.2593, far: 1800, reach: 50, heading: 112, size: [ 100, 142 ], clear: [ - 64, - 84, 37, 61 ], also: [ [ - 90, 66, - 63, 90 ] ], bare: [ [ - 112, - 40, 37, 61 ], [ - 95, 58, - 58, 92 ] ], flat: [ [ - 64, - 84, 37, 61 ], [ - 92, 62, - 60, 92 ] ], stand: [ - 118, 30, - 40, 28 ], open: 14 },
-	{ id: 'langley-fort', lat: 49.1678, lon: - 122.5718, far: 900, reach: 60, heading: 90, size: [ 170, 170 ], flat: true, clear: [ 0, 0, 0.1, 0.1 ], stand: [ 70, 45, 5, 5 ], open: 14 },
+	// Fort Langley (scripts/blender/langley.py): the palisade and all the old fort's houses.
+	{ id: 'langley-fort', lat: 49.1678, lon: - 122.5718, far: 900, reach: 60, heading: 90, size: [ 190, 190 ], flat: [ - 111, - 92, 72, 92 ], clear: [ [ - 34.5, 48.7, - 24.5, 58.7 ], [ - 42.5, 55.5, - 32.5, 65.5 ], [ - 76, 68, - 66, 78 ], [ - 62.5, - 6, - 52.5, 4 ], [ - 60.5, - 14.7, - 50.5, - 4.7 ], [ - 64.3, 2, - 54.3, 12 ], [ - 77, 55, - 67, 65 ], [ - 107, 47, - 97, 57 ], [ - 60, 41.5, - 48, 53.5 ], [ 18, - 15.7, 30, - 3.7 ], [ - 36.5, - 22.7, - 24.5, - 10.7 ], [ 23.3, - 59.2, 35.3, - 47.2 ], [ 44.7, - 47.5, 56.7, - 35.5 ], [ 34.5, - 34.7, 46.5, - 22.7 ], [ 10.5, - 66.5, 22.5, - 54.5 ], [ 5.5, - 88, 17.5, - 76 ], [ 58, - 53.5, 70, - 41.5 ], [ - 19.5, 31, - 7.5, 43 ], [ - 1.5, 7.5, 10.5, 19.5 ] ], stand: [ 41, 4, - 40, 30 ], open: 14, summit: 0.47 },
 	{ id: 'quebec-chateau', lat: 46.81195, lon: - 71.2053, far: 3000, reach: 60, heading: 90, size: [ 148, 132 ], summit: true, clear: [ - 88, - 53, 62, 82 ], stand: [ - 140, 40, - 30, 5 ], open: 16 },
 	{ id: 'banff-springs', lat: 51.1645, lon: - 115.562, far: 3200, reach: 60, heading: 90, size: [ 218, 260 ], clear: [ - 75, - 76, 150, 190 ], stand: [ 190, - 20, 70, 100 ], open: 16 },
 	{ id: 'nanaimo-bastion', lat: 49.167068, lon: - 123.935645, far: 800, reach: 9, heading: 90, size: [ 12, 12 ], clear: [ - 6, - 6, 6, 6 ], bare: [ - 14, - 14, 14, 14 ], summit: true, stand: [ 24, 24, 0, 0 ] },
@@ -671,7 +696,7 @@ export const ICON_PLACES = [
 	{ id: 'angkor-wat', lat: 13.412452, lon: 103.86694, far: 2400, reach: 40, heading: 90, size: [ 1400, 820 ], clear: [ [ - 135, - 100, 100, 100 ], [ - 240, - 30, - 135, 30 ], [ - 600, - 130, - 530, 130 ], [ - 30, - 430, 30, - 390 ], [ - 30, 390, 30, 430 ], [ 460, - 40, 520, 40 ] ], bare: [ [ - 910, - 65, - 122, 65 ], [ - 122, - 135, 130, 135 ] ], flat: [ [ - 135, - 100, 100, 100, - 1 ], [ - 620, - 20, - 135, 20 ], [ - 290, - 62, - 180, 62 ], [ - 575, - 130, - 545, 130 ], [ - 565, - 412, - 556, 412 ], [ 474, - 412, 482, 412 ], [ - 560, - 408, 480, - 400 ], [ - 560, 400, 480, 408 ] ], stand: [ - 230, 3, - 4, 0 ], open: 14 },
 	{ id: 'chichen-itza', lat: 20.683, lon: - 88.5686, far: 1800, reach: 40, heading: 90, size: [ 600, 800 ], clear: [ [ - 41, - 37, 34, 40 ], [ 125, - 45, 182, 12 ], [ 45, - 54, 285, 134 ], [ - 207, - 265, - 96, - 88 ], [ - 192, - 221, - 112, - 128 ], [ - 268, 367, - 176, 468 ], [ - 249, 158, - 211, 196 ], [ - 100, - 178, - 60, - 122 ], [ - 83, - 124, - 68, - 108 ], [ 18, - 124, 42, - 98 ], [ - 318, 494, - 244, 568 ], [ - 164, - 250, - 100, - 226 ], [ - 202, - 104, - 160, - 79 ], [ 132, - 115, 180, - 53 ], [ 128, - 50, 190, 20 ] ], bare: [ [ - 50, - 50, 50, 50 ], [ 110, - 62, 260, 140 ], [ - 215, - 270, - 90, - 75 ], [ - 285, 360, - 175, 480 ] ], flat: [ [ - 45, - 45, 45, 45 ], [ 45, - 54, 285, 134 ], [ - 207, - 265, - 96, - 88 ], [ - 268, 367, - 176, 468 ], [ - 255, 155, - 208, 200 ], [ - 100, - 178, - 60, - 108 ], [ 15, - 126, 45, - 95 ], [ - 318, 494, - 244, 568 ] ], stand: [ - 10, - 130, - 4, 0 ], open: 14 },
 	{ id: 'eye-of-the-wind', lat: 49.387497, lon: - 123.074036, far: 7000, reach: 12, heading: 90, size: [ 80, 80 ], clear: [ - 7, - 7, 7, 7 ], stand: [ 90, 90, 0, 0 ], open: 8 },
-	{ id: 'coal-floatplanes', lat: 49.2899, lon: - 123.118, afloat: true, floats: true, far: 2000, reach: 1, heading: 90, size: [ 200, 130 ], clear: [ 0, 0, 0.1, 0.1 ], stand: [ 60, 30, 40, - 100 ], open: 4 },
+	{ id: 'coal-floatplanes', lat: 49.29085, lon: - 123.11735, afloat: true, floats: true, far: 2000, reach: 1, heading: 9.8, size: [ 200, 180 ], clear: [ - 62, - 62, - 38, - 46 ], stand: [ - 131, 36, - 7, - 6 ], open: 4 },
 	{ id: 'coal-fuel', lat: 49.289901, lon: - 123.118, afloat: true, floats: true, far: 1500, reach: 1, heading: 90, size: [ 60, 40 ], clear: [ 0, 0, 0.1, 0.1 ], stand: [ 30, - 520, - 20, - 520 ], open: 4 },
 	{ id: 'canada-place-ship', lat: 49.289701, lon: - 123.110275, afloat: true, floats: true, far: 3000, reach: 1, heading: 62, size: [ 260, 40 ], clear: [ 0, 0, 0.1, 0.1 ], stand: [ 190, - 200, 0, 0 ], open: 4 },
 	// The Cinque Terre (models: scripts/blender/europe_liguria.py): Manarola on its rock seen across the harbour, Vernazza on its headland, its church by the water.
@@ -732,21 +757,82 @@ export const ICON_PLACES = [
 	{ id: 'surrey-hall', lat: 49.19124, lon: - 122.849282, flat: [ - 60, - 32, 60, 32 ], reach: 66, heading: 90, size: [ 120, 62 ], clear: [ - 50, - 26, 56, 32 ], yard: [ [ - 38, 4, 62, 50 ], [ 18, 50, 62, 104 ] ] },
 	// (All of Central City: the tower, its hall and offices, and the galleria, each a mapped building of its own; the mall round them stays the map's.)
 	{ id: 'surrey-tower', lat: 49.187827, lon: - 122.849676, flat: [ - 40, - 50, 40, 60 ], reach: 130, far: 500, heading: 90, size: [ 170, 250 ], clear: [ [ - 34, - 16, - 18, 0 ], [ 10, - 32, 68, 50 ], [ 36, 98, 66, 132 ], [ - 6, - 8, 9, 6 ] ] },
-	// Roberts Bank (scripts/blender/deltaport.py): Deltaport's container yard and cranes, the coal yard beside it, and the ships in.
-	{ id: 'deltaport-cranes', lat: 49.0215, lon: - 123.1590, reach: 60, far: 2500, heading: 90, size: [ 1900, 2000 ], clear: [ 0, 0, 0, 0 ], works: [ [ - 920, - 290, 250, 860 ], [ 100, - 190, 440, 420 ], [ 350, - 300, 620, 20 ], [ 600, - 340, 780, - 200 ], [ 200, - 470, 420, - 250 ] ], flat: [ - 900, - 300, 780, 860 ], level: 4, stand: [ 170, 80, 560, - 40 ] },
-	{ id: 'deltaport-stacks', lat: 49.021501, lon: - 123.1590, reach: 9, far: 2500, heading: 90, size: [ 1400, 1100 ], clear: [ 0, 0, 0, 0 ], flat: [ - 900, - 300, 780, 860 ], level: 4 },
-	{ id: 'deltaport-coal', lat: 49.021502, lon: - 123.1590, reach: 9, far: 2500, heading: 90, size: [ 900, 700 ], clear: [ 0, 0, 0, 0 ], flat: [ - 900, - 300, 780, 860 ], level: 4 },
-	{ id: 'deltaport-ships', lat: 49.021503, lon: - 123.1590, afloat: 0, reach: 9, far: 2500, heading: 90, size: [ 2000, 2200 ], clear: [ 0, 0, 0, 0 ] },
+	// The container docks (scripts/blender/portstacks.py, portkit.py): their stacks, cranes and ships stand where Canada's lidar found them. Each lies along its own quay.
+	{ id: 'vanterm', lat: 49.288, lon: - 123.0715, far: 1400, reach: 60, heading: 107.8, size: [ 700, 420 ], clear: [ 0, 0, 0, 0 ], foot: [ - 120, 85 ], works: [ [ - 500, - 45, 150, 90 ], [ - 402, 90, 120, 152 ], [ - 345, 150, 20, 235 ], [ - 330, 235, - 130, 302 ] ], stand: [ - 60, 78, - 230, - 20 ],
+		parts: [ [ 'port-crane', - 273, - 24, - 90 ], [ 'port-crane', - 230, - 24, - 90 ], [ 'port-crane', - 145, - 24, - 90 ], [ 'port-crane-up', - 472, - 24, - 90 ], [ 'port-crane-up', - 442, - 24, - 90 ], [ 'port-crane-up', 93, - 24, - 90 ], [ 'port-ship-pale', - 222, - 58, 0, 0 ], [ 'port-yard-crane', - 363, 36, 0 ], [ 'port-yard-crane', - 363, 69, 0 ], [ 'port-yard-crane', - 352, 69, 0 ], [ 'port-yard-crane', - 349, 100, 0 ], [ 'port-yard-crane', - 334, 100, 0 ], [ 'port-yard-crane', - 317, 100, 0 ], [ 'port-yard-crane', - 349, 131, 0 ], [ 'port-yard-crane', - 335, 169, 0 ], [ 'port-yard-crane', - 320, 169, 0 ], [ 'port-yard-crane', - 326, 202, 0 ], [ 'port-yard-crane', - 274, 234, 0 ], [ 'port-yard-crane', - 113, 37, 0 ], [ 'port-yard-crane', - 40, 37, 0 ], [ 'port-yard-crane', - 8, 68, 0 ], [ 'port-yard-crane', - 33, 131, 0 ], [ 'port-yard-crane', - 161, 169, 0 ], [ 'port-yard-crane', - 18, 169, 0 ], [ 'port-yard-crane', - 34, 202, 0 ], [ 'port-yard-crane', 33, 170, 0 ] ] },
+	{ id: 'centerm', lat: 49.2885, lon: - 123.0935, far: 1400, reach: 60, heading: 113, size: [ 940, 480 ], clear: [ 0, 0, 0, 0 ], foot: [ - 30, 90 ], works: [ [ - 500, 0, 235, 238 ], [ 235, - 80, 400, 200 ] ], stand: [ 20, 84, - 150, 20 ],
+		parts: [ [ 'port-crane', - 183, 23, - 90 ], [ 'port-crane', - 78, 23, - 90 ], [ 'port-crane-up', - 398, 23, - 90 ], [ 'port-crane-up', - 365, 23, - 90 ], [ 'port-crane-up', - 331, 23, - 90 ], [ 'port-crane-up', 86, 23, - 90 ], [ 'port-crane-up', 113, 23, - 90 ], [ 'port-ship-black', - 87, - 15, 0, 0 ], [ 'port-yard-crane', - 437, 68, 0 ], [ 'port-yard-crane', - 7, 68, 0 ], [ 'port-yard-crane', 165, 68, 0 ], [ 'port-yard-crane', - 430, 105, 0 ], [ 'port-yard-crane', 112, 105, 0 ], [ 'port-yard-crane', - 395, 145, 0 ], [ 'port-yard-crane', - 375, 145, 0 ], [ 'port-yard-crane', - 172, 145, 0 ], [ 'port-yard-crane', - 390, 180, 0 ], [ 'port-yard-crane', - 242, 180, 0 ], [ 'port-yard-crane', 177, 180, 0 ], [ 'port-yard-crane', 216, 180, 0 ], [ 'port-yard-crane', - 365, 215, 0 ], [ 'port-yard-crane', - 17, 215, 0 ], [ 'port-yard-crane', - 1, 215, 0 ], [ 'port-yard-crane', - 46, 245, 0 ], [ 'port-yard-crane', 202, 107, 90 ], [ 'port-yard-crane', - 420, 142, 90 ] ] },
+	{ id: 'deltaport', lat: 49.0215, lon: - 123.1590, reach: 60, far: 2500, heading: 121.6, size: [ 1300, 1100 ], clear: [ 0, 0, 0, 0 ], works: [ [ - 620, - 80, - 125, 300 ], [ 40, - 480, 590, 335 ], [ 495, - 760, 590, - 480 ], [ - 600, 335, 480, 780 ] ], flat: [ [ - 620, - 100, 577, 335 ], [ 40, - 480, 577, - 100 ], [ 460, - 762, 577, - 480 ] ], level: 4.2, wharf: [ [ 470, - 764, 578, 335 ] ], stand: [ 505, - 50, 570, - 260 ],
+		parts: [ [ 'port-yard-crane', - 387, 213, 0 ], [ 'port-yard-crane', - 272, 213, 0 ], [ 'port-yard-crane', - 488, 246, 0 ], [ 'port-yard-crane', - 313, 246, 0 ], [ 'port-yard-crane', - 252, 246, 0 ], [ 'port-yard-crane', - 355, 278, 0 ] ] },
+	{ id: 'deltaport-east', lat: 49.021501, lon: - 123.1590, reach: 9, far: 2500, heading: 121.6, size: [ 1300, 1500 ], clear: [ 0, 0, 0, 0 ], flat: [ 480, - 60, 560, 20 ], level: 4.2,
+		parts: [ [ 'port-crane-white', 556, - 740, 0 ], [ 'port-crane-white', 556, - 664, 0 ], [ 'port-crane-white', 556, - 576, 0 ], [ 'port-crane-white', 556, - 528, 0 ], [ 'port-crane-white-up', 556, - 305, 0 ], [ 'port-crane-white', 556, - 208, 0 ], [ 'port-crane-white-up', 556, 18, 0 ], [ 'port-crane-white', 556, 102, 0 ], [ 'port-crane-white', 556, 195, 0 ], [ 'port-crane-white-up', 556, - 702, 0 ], [ 'port-ship-black', 598, - 580, - 90, 0 ], [ 'port-ship-pale', 597, - 203, - 90, 0 ], [ 'port-ship-black', 598, 142, - 90, 0 ], [ 'port-yard-crane', 50, - 420, 0 ], [ 'port-yard-crane', 115, - 420, 0 ], [ 'port-yard-crane', 180, - 453, 0 ], [ 'port-yard-crane', 298, - 453, 0 ], [ 'port-yard-crane', 346, - 453, 0 ], [ 'port-yard-crane', 398, - 453, 0 ], [ 'port-yard-crane', 345, - 420, 0 ], [ 'port-yard-crane', 288, - 387, 0 ], [ 'port-yard-crane', 485, - 353, 0 ], [ 'port-yard-crane', 52, - 320, 0 ], [ 'port-yard-crane', 57, - 288, 0 ], [ 'port-yard-crane', 72, - 288, 0 ], [ 'port-yard-crane', 130, - 16, 0 ], [ 'port-yard-crane', 347, - 16, 0 ], [ 'port-yard-crane', 347, 17, 0 ], [ 'port-yard-crane', 143, 48, 0 ], [ 'port-yard-crane', 465, 50, 0 ], [ 'port-yard-crane', 61, 82, 0 ], [ 'port-yard-crane', 56, 115, 0 ], [ 'port-yard-crane', 152, 148, 0 ], [ 'port-yard-crane', 310, 181, 0 ], [ 'port-yard-crane', 56, 215, 0 ] ] },
+	// Roberts Bank's coal (scripts/blender/coalport.py): the yard with its heaps and machines; the surge tower, the jetty and both berths, with a ship at each.
+	{ id: 'deltaport-bulk', lat: 49.012627, lon: - 123.16056, afloat: true, floats: true, reach: 9, far: 2500, heading: 121.6, size: [ 900, 1100 ], clear: [ 0, 0, 0, 0 ],
+		parts: [ [ 'port-collier', 178, - 352, 90, 0 ], [ 'port-collier-red', - 217, 442, - 13.1, 0 ] ] },
+	{ id: 'fraser', lat: 49.182, lon: - 122.915, far: 1100, reach: 60, heading: 24.5, size: [ 1000, 500 ], clear: [ 0, 0, 0, 0 ], works: [ [ 300, 90, 770, 370 ], [ 430, - 135, 980, 0 ], [ 540, 0, 760, 90 ] ], flat: [ [ 300, 90, 770, 360 ], [ 440, - 125, 970, 90 ] ], level: 4.2, stand: [ 500, - 45, 590, - 130 ],
+		parts: [ [ 'port-crane', 638, - 114, - 90 ], [ 'port-crane', 548, - 114, - 90 ], [ 'port-crane-up', 488, - 114, - 90 ], [ 'port-crane-up', 944, - 114, - 90 ], [ 'port-ship-pale', 612, - 147, 0, 0 ] ] },
+	{ id: 'deltaport-coal', lat: 49.017216, lon: - 123.163818, reach: 60, far: 2500, heading: 121.6, size: [ 1060, 480 ], clear: [ - 236, 194, - 179, 228 ], works: [ [ - 600, - 240, 545, 275 ] ], flat: [ - 560, - 245, 535, 245 ], level: 4, stand: [ - 60, - 215, - 20, - 60 ] },
 	// Tsawwassen (scripts/blender/bcferries.py): the big car ferries at their berths, and the queue waiting in the lanes.
-	{ id: 'tsawwassen-ferries', lat: 49.0068, lon: - 123.1315, afloat: 0, far: 1500, reach: 9, heading: 90, size: [ 500, 300 ], clear: [ 0, 0, 0, 0 ] },
-	{ id: 'tsawwassen-queue', lat: 49.006801, lon: - 123.1315, reach: 9, heading: 90, size: [ 700, 700 ], clear: [ 0, 0, 0, 0 ], flat: [ - 20, - 480, 360, 0 ] },
+	// Tsawwassen (scripts/blender/tsawwassen.py, bcships.py): the terminal's walkways, halls, fenders and breakwater, and the big car ferries at their berths, where the lidar found them.
+	{ id: 'tsawwassen-berths', lat: 49.0068, lon: - 123.1315, afloat: true, floats: true, far: 900, reach: 240, heading: 90, size: [ 600, 420 ], clear: [ - 130, - 60, 110, 110 ], works: [ [ - 130, - 110, 210, 110 ] ], grit: [ [ - 90, 60, 45, 255 ] ], flat: [ - 130, - 120, 215, 75 ], level: 5.2, lift: [ [ - 60, - 84, 5, 9, 4.6 ], [ - 52, - 91, 4, 9, 3.4 ], [ - 43, - 99, 3, 9, 1 ] ], stand: [ 60, - 70, - 60, 40 ],
+		ramps: { own: [ [ - 200, - 95, 118, 260 ], [ 118, 20, 220, 210 ] ], off: [ [ 33, 31 ], [ - 125, - 15 ], [ - 67, 32 ], [ - 13, 82 ] ], wide: 8, lines: [ [ - 59, - 85, 10.1, - 74, - 69, 11.7, - 45, - 41, 12.5, - 21, - 19, 13.2, 34, 32, 13.1, 40, 37, 12.9 ], [ - 74, - 69, 11.7, - 98, - 45, 12.2, - 120, - 21, 10.3, - 125, - 15, 10 ], [ - 21, - 19, 13.2, - 38, - 1, 13.2, - 56, 18, 11.8, - 67, 32, 11.5 ], [ 34, 32, 13.1, 22, 45, 13.4, 16, 52, 13.2, 5, 64, 11.4, - 13, 82, 9 ], [ 40, 37, 12.9, 60, 32, 11.6, 97, 31, 8.4 ], [ 43, 10, 6, 26, - 6, 8.6, 3, - 28, 11.8, - 5, - 31, 12, - 21, - 19, 13.2 ], [ 5, - 38, 5.6, 0, - 30, 5.6, 39, 12, 5.6 ] ] } },
+	{ id: 'ferry-spirit', lat: 49.0062964, lon: - 123.1340609, afloat: true, floats: true, far: 1500, reach: 1, heading: 42.3, size: [ 168, 34 ], clear: [ 0, 0, 0, 0 ], open: 4 },
+	{ id: 'ferry-queen', lat: 49.0060985, lon: - 123.1329242, afloat: true, floats: true, far: 1500, reach: 1, heading: 34.8, size: [ 142, 26 ], clear: [ 0, 0, 0, 0 ], open: 4 },
+	{ id: 'ferry-coastal', lat: 49.005532, lon: - 123.1324038, afloat: true, floats: true, far: 1500, reach: 1, heading: 37.4, size: [ 162, 30 ], clear: [ 0, 0, 0, 0 ], open: 4 },
+	{ id: 'ferry-salish', lat: 49.005784, lon: - 123.128953, afloat: true, floats: true, far: 900, reach: 1, heading: 0, size: [ 108, 26 ], clear: [ 0, 0, 0, 0 ], open: 4 },
+	{ id: 'tsawwassen-queue', lat: 49.006801, lon: - 123.1315, reach: 9, heading: 90, size: [ 700, 700 ], clear: [ 0, 0, 0, 0 ], flat: [ - 20, - 480, 360, - 115 ], level: 5.2 },
+	// Prince Rupert (scripts/blender/rupert.py, portkit.py): the ferry's ramp, its gallery and dolphins; the container dock along its quay, cranes where the open map has them.
+	{ id: 'rupert-berth', lat: 54.297806, lon: - 130.354085, afloat: true, floats: true, far: 1200, reach: 90, heading: 336, size: [ 460, 140 ], clear: [ 0, 0, 0, 0 ], stand: [ - 150, 75, - 60, 5 ],
+		parts: [ [ 'ferry-northern', 81.2, 0, 0, 0 ] ],
+		ramps: { split: [ - 183, 36.4 ], own: [ [ - 184.5, - 14, 6, 38 ], [ - 40, - 6, 146, 26 ], [ - 290, - 43, - 222, - 33 ] ], piers: true, gone: [ [ 140.6, 21 ] ], wide: 9, lines: [ [ - 183, 36.4, 8.2, - 94.2, 5.1, 7.6, - 33.5, 1.5, 6.4, 0, 0, 4.6 ], [ - 288, - 39.5, 6.6, - 273, - 37, 6.2, - 224, - 35, 5.8 ] ] } },
+	{ id: 'rupert-hall', lat: 54.295953, lon: - 130.351699, far: 900, reach: 24, heading: 108.3, size: [ 34, 22 ], clear: [ - 16, - 9.5, 16, 9.5 ], flat: [ - 17, - 10, 18, 13 ], stand: [ - 8, 44, 0, 0 ] },
+	{ id: 'rupert-dock', lat: 54.286505, lon: - 130.36075, far: 2200, reach: 60, heading: 4.5, size: [ 820, 260 ], clear: [ 0, 0, 0, 0 ], works: [ [ - 402, 0, 398, 262 ] ], flat: [ - 400, 1, 397, 205 ], level: 8, foot: [ 0, 60 ], stand: [ 60, 52, - 60, 0 ],
+		parts: [ [ 'port-crane-blue', 341, 17, - 90 ], [ 'port-crane-blue', 211, 17, - 90 ], [ 'port-crane-blue', 164, 17, - 90 ], [ 'port-crane-blue', - 17, 17, - 90 ], [ 'port-crane-blue', - 78, 17, - 90 ], [ 'port-crane-blue', - 140, 17, - 90 ], [ 'port-crane-blue', - 194, 17, - 90 ], [ 'port-crane-blue', - 247, 17, - 90 ], [ 'port-ship-blue', - 120, - 21, 0, 0 ], [ 'port-ship-pale', 250, - 21, 0, 0 ] ] },
+	// St John's, Newfoundland (scripts/blender/jellybean.py): the painted wooden rows on Gower, Victoria, Bond and Prescott Streets, each house on its own plot.
+	{ id: 'st-johns-rows', lat: 47.56669, lon: - 52.70715, summit: true, far: 900, reach: 90, heading: 40.5, size: [ 200, 170 ], clear: [ - 92, - 18, 57, - 6 ], also: [ [ 7, 9, 54, 21 ], [ 86, 8, 101, 22 ], [ 0, - 66, 16, - 20 ], [ - 33, - 65, - 12, - 24 ], [ 8, 15, 30, 88 ], [ 15, - 73, 79, - 58 ], [ 44, - 48, 58, - 19 ], [ 42, 24, 57, 48 ], [ 72, 8, 83, 58 ] ], yard: [ [ - 90, - 9, 100, - 4 ], [ 8, 4, 100, 12 ], [ - 16, - 68, - 6, - 9 ], [ 2, - 66, 9, - 16 ], [ 5, 10, 14, 88 ] ], bare: [ [ - 95, - 12, 110, 13 ], [ - 20, - 80, 14, 95 ], [ 10, - 84, 85, - 60 ], [ 54, - 50, 80, 60 ] ], stand: [ - 48, 0, 0, 0 ] },
+	// Bergen's Bryggen (scripts/blender/bryggen.py): the wharf's seventeen painted gables, the wooden lanes and warehouses behind, the hotel's brick gables.
+	{ id: 'bryggen', lat: 60.3975, lon: 5.3238, foot: [ 0, - 48 ], far: 1500, reach: 90, heading: 315, size: [ 180, 130 ], clear: [ - 63, - 57, 92, 35 ], also: [ [ - 63, 30, 30, 62 ] ], flat: [ - 62, - 60, 90, 7 ], yard: [ - 110, - 93, 140, - 56 ], bare: [ - 66, - 60, 94, 36 ], stand: [ 5, - 72, - 5, - 30 ] },
+	// The Battery: its little houses up the rock at the harbour's mouth, sheds on stages at its edge.
+	{ id: 'st-johns-battery', lat: 47.5681, lon: - 52.6890, summit: true, foot: [ 60, 30 ], far: 1500, reach: 60, heading: 0, size: [ 260, 330 ], clear: [ - 75, - 135, 145, 140 ], bare: [ - 90, - 140, 150, 145 ], stand: [ 60, - 128, 20, 0 ] },
+	// Cabot Tower on Signal Hill, over the harbour's mouth (scripts/blender/cabot.py).
+	{ id: 'cabot-tower', lat: 47.570114, lon: - 52.682053, summit: true, far: 1800, reach: 14, heading: 12.7, size: [ 28, 28 ], clear: [ - 9, - 7, 7, 8 ], flat: [ - 9, - 7, 7, 8 ], bare: [ - 16, - 14, 16, 18 ], stand: [ 36, 22, 0, 0 ], open: 30 },
+	// St John's courthouse on its steep hill, and two supply ships at the harbour's quays (scripts/blender/courthouse.py, supplyship.py).
+	{ id: 'st-johns-courthouse', lat: 47.5646156, lon: - 52.7072337, foot: [ 15, 0 ], far: 1500, reach: 24, heading: 121.6, size: [ 34, 34 ], clear: [ - 17, - 16, 15, 15 ], bare: [ - 18, - 17, 34, 17 ], stand: [ 52, 10, 0, 0 ], open: 40 },
+	{ id: 'supply-ship', lat: 47.567764, lon: - 52.701243, afloat: true, floats: true, far: 1500, reach: 1, heading: 40.5, size: [ 80, 20 ], clear: [ 0, 0, 0.1, 0.1 ], yard: [ - 90, - 84, 92, - 9 ], stand: [ 0, - 60, 0, 0 ], open: 4 },
+	{ id: 'supply-ship-2', as: 'supply-ship', lat: 47.5686495, lon: - 52.6999232, afloat: true, floats: true, far: 1500, reach: 1, heading: 53.4, size: [ 80, 20 ], clear: [ 0, 0, 0.1, 0.1 ], yard: [ - 62, - 90, 58, - 9 ], stand: [ 0, - 60, 0, 0 ], open: 4 },
+	// Valparaiso's old clock building, the thin end of the bank streets' wedge (scripts/blender/turri.py).
+	{ id: 'valparaiso-clock', lat: - 33.040594, lon: - 71.626329, foot: [ 9, 0 ], far: 2200, reach: 50, heading: 129.3, size: [ 60, 30 ], clear: [ - 48, - 3, - 1, 13 ], flat: [ - 52, - 6, 6, 17 ], bare: [ - 52, - 5, 7, 16 ], stand: [ 60, 6, 0, 0 ], open: 50 },
+	// Halifax's Town Clock under Citadel Hill, facing down Carmichael Street to the harbour (scripts/blender/townclock.py).
+	{ id: 'halifax-town-clock', lat: 44.647456, lon: - 63.577621, foot: [ 7, 0 ], far: 1500, reach: 12, heading: 68.6, size: [ 14, 16 ], clear: [ - 6, - 8, 6, 8 ], bare: [ - 9, - 12, 34, 12 ], stand: [ 60, 8, 0, 0 ], open: 40 },
+	// St Paul's church on the Grand Parade (scripts/blender/stpauls.py).
+	{ id: 'halifax-st-pauls', lat: 44.6474524, lon: - 63.5745864, foot: [ 19, 0 ], far: 1500, reach: 24, heading: 341, size: [ 46, 34 ], clear: [ - 26, - 16, 18, 16 ], bare: [ - 28, - 17, 34, 17 ], stand: [ 52, 6, 0, 0 ], open: 40 },
 	// West Vancouver (scripts/blender/westvan.py): Point Atkinson's lighthouse, and Horseshoe Bay's ferries and marina.
 	{ id: 'point-atkinson', lat: 49.330385, lon: - 123.264589, summit: true, far: 900, reach: 24, heading: 90, size: [ 124, 180 ], clear: [ - 8, - 8, 24, 8 ], bare: [ - 58, - 12, 40, 92 ], flat: [ - 6, - 7, 7, 5 ] },
-	{ id: 'horseshoe-bay', lat: 49.3760, lon: - 123.2730, afloat: 0, far: 900, reach: 9, heading: 90, size: [ 420, 340 ], clear: [ 0, 0, 0, 0 ] },
-	// The North Shore's port (scripts/blender/northshore.py): the sulphur pile, a ship loading beside it, and the shipyard's gantry.
-	{ id: 'vancouver-sulphur', lat: 49.3115, lon: - 123.1130, far: 1500, reach: 9, heading: 90, size: [ 420, 660 ], clear: [ - 215, 95, - 95, 325 ], works: [ [ - 215, 95, - 95, 325 ] ] },
+	// Horseshoe Bay (scripts/blender/horseshoe.py, bcships.py): the terminal's deck, halls, ramps' frames and fenders, and the two ferries the lidar found in.
+	{ id: 'horseshoe-berths', lat: 49.3760, lon: - 123.2730, afloat: true, floats: true, marina: true, far: 900, reach: 200, heading: 90, size: [ 440, 520 ], clear: [ [ 68, - 6, 130, 64 ], [ 143, 0, 160, 42 ], [ 24, 196, 68, 246 ], [ 108, 156, 121, 170 ] ], stand: [ 20, 140, 60, 60 ],
+		ramps: { own: [ [ 40, - 60, 165, 172 ], [ 40, 56, 82, 205 ] ], dug: true, wide: 5, lines: [ [ 67, 29, 10.8, 66, 52, 12.4, 66, 63, 12.7, 67, 81, 12.6, 76, 92, 12.7, 81, 102, 12.7, 84, 122, 12.3, 87, 143, 10.5, 90, 163, 9.3 ], [ 101, 4, 10.6, 100, 23, 11.3, 98, 42, 12.3, 97, 52, 12.8, 90, 70, 12.7, 83, 89, 12.6, 81, 102, 12.7 ], [ 143, - 30, 9.6, 135, 2, 11.4, 130, 32, 12.6, 122, 48, 12.6, 126, 76, 13, 131, 105, 13.4, 129, 132, 14.2, 121, 164, 15.7 ], [ 98, 69, 12.9, 102, 105, 13.4, 108, 132, 14.2, 121, 164, 15.7 ], [ 98, 69, 12.9, 109, 60, 12.8, 118, 51, 12.65 ], [ 107, 61, 12.8, 97, 52, 12.8 ] ] } },
+	{ id: 'ferry-coastal-2', as: 'ferry-coastal', lat: 49.376431, lon: - 123.272145, afloat: true, floats: true, far: 900, reach: 1, heading: 0, size: [ 160, 30 ], clear: [ 0, 0, 0, 0 ], open: 4 },
+	{ id: 'ferry-cowichan', lat: 49.376629, lon: - 123.271544, afloat: true, floats: true, far: 900, reach: 1, heading: 3.4, size: [ 140, 28 ], clear: [ 0, 0, 0, 0 ], open: 4 },
+	// The North Shore's port: the sulphur terminal with a ship at its berth (scripts/blender/sulphur.py), and the shipyard's gantry (northshore.py).
+	{ id: 'vancouver-sulphur', lat: 49.3115, lon: - 123.1130, far: 1500, reach: 60, heading: 90, size: [ 480, 640 ], clear: [ [ - 445, - 160, - 335, 100 ], [ - 215, 95, - 95, 325 ], [ - 300, 90, - 262, 185 ] ], foot: [ - 300, 60 ], flat: [ - 196, 108, - 119, 292 ], evened: true, level: 3.6, works: [ [ - 215, 95, - 95, 325 ], [ - 300, 90, - 215, 300 ], [ - 432, - 155, - 335, 80 ] ], stand: [ - 215, 60, - 145, 230 ],
+		parts: [ [ 'port-bulker', - 416, 239, - 151, 0 ] ] },
+	// Its west half (scripts/blender/wharves.py): the great steep sheds, the blue shiploader and the travelling one, the grain tanks, the long blue warehouse.
+	{ id: 'vancouver-wharves', lat: 49.3130, lon: - 123.1238, far: 1800, reach: 90, heading: 118, size: [ 560, 330 ], clear: [ [ - 125, - 215, 240, 116 ], [ 285, - 95, 325, - 45 ] ], foot: [ 90, 60 ], works: [ [ - 125, - 190, 340, 130 ] ], stand: [ 60, - 30, 40, 130 ],
+		parts: [ [ 'port-bulker', - 97, 153.5, - 178, 0 ] ] },
+	// Second Narrows (scripts/blender/grain.py, narrows.py): the grain elevator and its berth, the road bridge, and the railway's with the span that lifts (rail-bridges.js has its rails).
+	{ id: 'vancouver-grain', lat: 49.291409, lon: - 123.030685, far: 1800, reach: 90, heading: 50.5, size: [ 520, 460 ], clear: [ [ - 270, - 5, 285, 112 ], [ - 270, - 200, - 20, - 70 ], [ - 70, - 95, - 20, 5 ] ], flat: [ - 262, 14, 268, 104 ], evened: true, level: 3, works: [ [ - 265, 0, 275, 110 ] ], stand: [ - 235, - 20, - 120, - 90 ],
+		parts: [ [ 'port-bulker', - 128.6, - 153, - 158.7, 0 ] ] },
+	// The old sugar refinery on the south shore (scripts/blender/sugar.py): the brick works on the street, the silos, the raw sugar's shed.
+	{ id: 'vancouver-sugar', lat: 49.2844, lon: - 123.0813, far: 1500, reach: 90, heading: 90, size: [ 190, 380 ], clear: [ [ - 100, - 45, 90, 152 ], [ 0, - 145, 48, - 30 ], [ - 36, - 92, 6, - 34 ], [ 40, - 56, 88, 32 ] ], stand: [ - 118, 160, - 60, 90 ], open: 10 },
+	// The old shipyard at the foot of Lonsdale (scripts/blender/shipyards.py): its yellow crane, red-roofed shops and steel frame, the restaurant on the point; the white hotel behind.
+	{ id: 'lonsdale-shipyards', lat: 49.3100, lon: - 123.0785, far: 1100, reach: 90, heading: 123.2, size: [ 64, 130 ], clear: [ [ - 113, 10, - 94, 81 ], [ - 92, - 3, - 66, 48 ], [ - 92, 86, - 71, 128 ], [ - 43.5, 14, - 33, 56 ], [ - 64, 0, - 47, 52 ] ], foot: [ - 93, 60 ], open: 8 },
+	{ id: 'lonsdale-hotel', lat: 49.3100, lon: - 123.0785, far: 1100, reach: 90, heading: 123.2, size: [ 92, 42 ], clear: [ - 106, - 46, - 14, - 5 ], foot: [ - 60, - 8 ], open: 8 },
+	// Lower Lonsdale's old blocks up the hill (scripts/blender/lonsdaleold.py), each on its own corner: brick, stucco and clapboard of 1903 to 1912.
+	{ id: 'lonsdale-blocks', lat: 49.311745, lon: - 123.07881, far: 1000, reach: 90, heading: 123.2, size: [ 100, 100 ], clear: [ [ 12.5, 8, 42, 31.5 ], [ 19, - 3, 26, 1 ], [ 51, 7, 57, 13 ], [ 108, - 106, 112, - 100 ] ], foot: [ 0, 10 ], open: 8 },
+	{ id: 'lonsdale-corners', lat: 49.311745, lon: - 123.07881, far: 1000, reach: 90, heading: 123.2, size: [ 100, 100 ], clear: [ [ - 41, 0, - 25, 11 ], [ - 43, 114, - 37, 118 ], [ - 41, 40, - 21, 66 ] ], foot: [ 0, 10 ], open: 8 },
+	{ id: 'second-narrows-bridge', lat: 49.296964, lon: - 123.026324, afloat: true, floats: true, far: 2600, reach: 0, heading: 359.1, size: [ 1196, 28 ], clear: [ 0, 0, 0, 0 ], deck: [ 598, [ [ - 598, 48 ], [ - 420, 56.9 ], [ - 340, 60.6 ], [ - 300, 61.7 ], [ - 250, 62.4 ], [ - 215, 62.2 ], [ - 172, 61.1 ], [ - 120, 58.7 ], [ 598, 22.8 ] ], 15, 1 ], open: 12 },
+	{ id: 'second-narrows-rail', lat: 49.295754, lon: - 123.024463, afloat: true, floats: true, far: 2200, reach: 0, heading: 1.56, size: [ 664, 16 ], clear: [ 0, 0, 0, 0 ], open: 12 },
 	{ id: 'vancouver-shipyard', lat: 49.311501, lon: - 123.1130, far: 1500, reach: 9, heading: 90, size: [ 1400, 1000 ], clear: [ 600, - 470, 710, - 280 ] },
-	{ id: 'vancouver-sulphur-ship', lat: 49.311502, lon: - 123.1130, afloat: 0, far: 900, reach: 9, heading: 90, size: [ 700, 700 ], clear: [ 0, 0, 0, 0 ] },
 	// Stanley Park's shore (scripts/blender/stanley.py).
 	{ id: 'brockton-lighthouse', lat: 49.300894, lon: - 123.116995, afloat: 0, far: 500, reach: 4, heading: 160, size: [ 6, 6 ], clear: [ - 3, - 3, 3, 3 ] },
 	{ id: 'prospect-lighthouse', lat: 49.314003, lon: - 123.141448, afloat: 0, far: 500, reach: 4, heading: 0, size: [ 7, 7 ], clear: [ - 3, - 3, 3, 3 ] },
@@ -757,22 +843,11 @@ export const ICON_PLACES = [
 	{ id: 'moody-tanker', lat: 49.289353, lon: - 122.866967, afloat: 0, far: 1100, reach: 40, heading: 90, size: [ 140, 150 ], clear: [ 0, 0, 0, 0 ] },
 	{ id: 'westridge-tankers', lat: 49.2905, lon: - 122.955, afloat: 0, far: 1400, reach: 60, heading: 90, size: [ 280, 220 ], clear: [ 0, 0, 0, 0 ], works: [ [ - 210, - 230, 170, - 40 ] ] },
 	{ id: 'maritime-museum', lat: 49.277491, lon: - 123.147194, far: 800, reach: 10, heading: 90, size: [ 75, 42 ], clear: [ - 66, - 22, 11, 22 ], stand: [ 10, 45 ] },
-	// The Fraser's docks and Deep Cove (scripts/blender/fraser.py).
-	{ id: 'fraser-stacks', lat: 49.182, lon: - 122.915, far: 1100, reach: 20, heading: 90, size: [ 420, 440 ], clear: [ 0, 0, 0, 0 ], works: [ [ 130, - 660, 560, - 220 ] ] },
-	{ id: 'fraser-cranes', lat: 49.182001, lon: - 122.915, far: 1100, reach: 20, heading: 90, size: [ 320, 650 ], clear: [ 0, 0, 0, 0 ], works: [ [ - 20, - 920, 310, - 280 ] ], stand: [ 120, - 200 ] },
-	{ id: 'fraser-ship', lat: 49.182002, lon: - 122.915, afloat: 0, far: 1100, reach: 40, heading: 90, size: [ 120, 240 ], clear: [ 0, 0, 0, 0 ] },
-	{ id: 'cove-boats', lat: 49.3277, lon: - 122.9468, afloat: 0, far: 600, reach: 8, heading: 90, size: [ 200, 130 ], clear: [ 0, 0, 0, 0 ] },
 	// Buildings like nowhere else (scripts/blender/unique.py).
 	{ id: 'chinatown-gate', lat: 49.280675, lon: - 123.10531, far: 500, reach: 3, heading: 195.6, size: [ 23, 7 ], clear: [ 0, 0, 0, 0 ], stand: [ 0, 44 ] },
 	{ id: 'richmond-oval', lat: 49.174859, lon: - 123.151722, far: 1200, reach: 20, heading: 90, size: [ 230, 150 ], clear: [ - 108, - 55, 116, 92 ], stand: [ 0, 120 ] },
-	// Downtown's two container terminals (scripts/blender/terminals.py). `placed`: only in a place built on demand, as the listed city draws its own.
-	{ id: 'centerm-yard', placed: true, lat: 49.2885, lon: - 123.0935, far: 1200, reach: 20, heading: 90, size: [ 1000, 500 ], clear: [ 0, 0, 0, 0 ] },
-	{ id: 'centerm-quay', placed: true, lat: 49.288501, lon: - 123.0935, far: 1400, reach: 20, heading: 90, size: [ 900, 450 ], clear: [ 0, 0, 0, 0 ], stand: [ 0, 250 ] },
-	{ id: 'vanterm-yard', placed: true, lat: 49.288, lon: - 123.0715, far: 1200, reach: 20, heading: 90, size: [ 500, 300 ], clear: [ 0, 0, 0, 0 ] },
-	{ id: 'vanterm-quay', placed: true, lat: 49.288001, lon: - 123.0715, far: 1400, reach: 20, heading: 90, size: [ 700, 250 ], clear: [ 0, 0, 0, 0 ], stand: [ -150, 200 ] },
 	// Steveston (scripts/blender/steveston.py): the Gulf of Georgia Cannery on its wharf, and the fishing fleet tied along the floats.
-	{ id: 'steveston-cannery', lat: 49.124617, lon: - 123.186789, reach: 40, far: 400, heading: 90, size: [ 75, 100 ], clear: [ - 40, - 68, 39, 33 ], flat: [ - 41, - 69, 42, 32 ] },
-	{ id: 'steveston-boats', lat: 49.1234, lon: - 123.1855, afloat: 0, far: 600, reach: 9, heading: 90, size: [ 220, 160 ], clear: [ 0, 0, 0, 0 ] },
+	{ id: 'steveston-cannery', fleet: 260, lat: 49.124617, lon: - 123.186789, reach: 40, far: 400, heading: 90, size: [ 75, 100 ], clear: [ - 40, - 68, 39, 33 ], flat: [ - 41, - 69, 42, 32 ] },
 	// Kingman, on Route 66: the locomotive in its park, the old powerhouse, and the shield a car drives through.
 	{ id: 'kingman-steam', lat: 35.189645, lon: - 114.05798, flat: true, reach: 24, heading: 15, size: [ 46, 8 ], clear: [ - 26, - 6, 24, 6 ], stand: [ - 41, - 26, 0, 0 ], open: 12 },
 	{ id: 'kingman-powerhouse', lat: 35.189103, lon: - 114.05893, reach: 30, heading: 102, size: [ 52, 36 ], clear: [ - 28, - 20, 30, 20 ] },
@@ -1542,6 +1617,30 @@ export function ownAxes( icon, dx, dy ) {
 
 }
 
+// Whether a spot on a landmark's own axes is among the roads and walks that are its `ramps`.
+export const onOwn = ( ramps, [ x, z ] ) => ramps.own.some( ( [ x0, z0, x1, z1 ] ) => x > x0 && x < x1 && z > z0 && z < z1 );
+
+// How high (m over the water) its `ramps` are at a spot ( m east and north, as the landmark's own e and n are ): as the nearest of their lines is.
+export function rampAt( icon ) {
+
+	return ( e, n ) => {
+
+		const [ x, z ] = ownAxes( icon, e - icon.e, n - icon.n );
+		let least = Infinity, high = 0;
+		for ( const line of icon.ramps.lines ) for ( let i = 3; i < line.length; i += 3 ) {
+
+			const [ x0, z0, h0, x1, z1, h1 ] = line.slice( i - 3, i + 3 ), long = ( x1 - x0 ) ** 2 + ( z1 - z0 ) ** 2;
+			const t = Math.max( 0, Math.min( 1, ( ( x - x0 ) * ( x1 - x0 ) + ( z - z0 ) * ( z1 - z0 ) ) / long ) ), d = Math.hypot( x - x0 - t * ( x1 - x0 ), z - z0 - t * ( z1 - z0 ) );
+			if ( d < least ) { least = d; high = h0 + ( h1 - h0 ) * t; }
+
+		}
+
+		return high;
+
+	};
+
+}
+
 // Whether a building whose middle is ( dx, dy ) m east and north of a landmark, of so much ground (m2), is part of it.
 export function partOf( icon, dx, dy, area = 0 ) {
 
@@ -1757,12 +1856,13 @@ export function evenGround( icon, { heights, columns, rows, spacing, west, north
 export function iconsIn( city ) {
 
 	const [ lat0, lon0 ] = city.origin, [ w, h ] = city.size, cos = Math.cos( lat0 * Math.PI / 180 ), had = new Set( ( city.landmarks ?? [] ).map( l => l.id ) );
-	const landmarks = [], replaced = new Set();
+	const landmarks = [], replaced = new Set(), grounds = [];
 	for ( const icon of ICON_PLACES ) {
 
 		const e = ( icon.lon - lon0 ) * Math.PI / 180 * 6371008.8 * cos, n = ( icon.lat - lat0 ) * Math.PI / 180 * 6371008.8;
 		if ( had.has( icon.id ) || icon.kit || icon.placed || ! upNow( icon ) || Math.abs( e ) > w / 2 - icon.reach || Math.abs( n ) > h / 2 - icon.reach ) continue;
-		landmarks.push( { id: icon.id, ...( icon.as ? { as: icon.as } : {} ), code: true, at: [ + e.toFixed( 1 ), + n.toFixed( 1 ) ], heading: icon.heading, size: icon.size ?? [ icon.reach * 2, icon.reach * 2 ], summit: icon.summit, ...( icon.afloat ? { afloat: true } : {} ), ...( icon.deck ? { deck: true } : {} ), ...( icon.foot ? { foot: icon.foot } : {} ), ...( icon.yard ? { yard: icon.yard } : {} ), ...( icon.evened ? { evened: icon.flat, level: icon.level } : {} ), ...( icon.pits ? { pits: icon.pits } : {} ), ...( icon.bare ? { bare: icon.bare } : {} ), ...( icon.works ? { works: icon.works } : {} ), view: viewOf( icon, e, n ) ?? undefined } );
+		landmarks.push( { id: icon.id, ...( icon.as ? { as: icon.as } : {} ), code: true, at: [ + e.toFixed( 1 ), + n.toFixed( 1 ) ], heading: icon.heading, size: icon.size ?? [ icon.reach * 2, icon.reach * 2 ], summit: icon.summit, ...( icon.afloat ? { afloat: true } : {} ), ...( icon.deck ? { deck: true } : {} ), ...( icon.foot ? { foot: icon.foot } : {} ), ...( icon.yard ? { yard: icon.yard } : {} ), ...( icon.evened ? { evened: icon.flat, level: icon.level } : {} ), ...( icon.pits ? { pits: icon.pits } : {} ), ...( icon.bare ? { bare: icon.bare } : {} ), ...( icon.works ? { works: icon.works } : {} ), ...( icon.parts ? { parts: icon.parts } : {} ), view: viewOf( icon, e, n ) ?? undefined } );
+		grounds.push( [ icon, e, n ] );
 		city.buildings.forEach( ( [ ring ], index ) => {
 
 			const far = Math.max( 400, icon.reach + 100 );
@@ -1774,7 +1874,8 @@ export function iconsIn( city ) {
 
 	}
 
-	return { landmarks, replaced };
+	// (`within`: whether a spot is on one's own ground, for what a city has apart from its buildings: tanks and silos.)
+	return { landmarks, replaced, within: ( x, y ) => grounds.some( ( [ icon, e, n ] ) => partOf( icon, x - e, y - n ) ) };
 
 }
 

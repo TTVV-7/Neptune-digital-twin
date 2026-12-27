@@ -2923,7 +2923,18 @@ export class Driver {
 		const travel = wall ? wall.travel : v * dt;
 		this.east += ve / v * travel;
 		this.north += vn / v * travel;
-		if ( wall ) this.crash( ownE, ownN, wall );
+		if ( ! wall || ! this.crash( ownE, ownN, wall ) ) return;
+		// Sliding, it goes what's left of the step along the wall (as far as that's clear). Left out, a
+		// ride steered into the wall met it again each step before it had moved, and hung there at speed.
+		const into = ownE * wall.east + ownN * wall.north;
+		const te = ownE - wall.east * into;
+		const tn = ownN - wall.north * into;
+		const along = Math.hypot( te, tn );
+		const left = ( v * dt - travel ) * along / Math.hypot( ownE, ownN );
+		if ( ! ( left > 1e-6 ) ) return;
+		const next = this.wallAhead( te / along, tn / along, left );
+		this.east += te / along * ( next ? next.travel : left );
+		this.north += tn / along * ( next ? next.travel : left );
 
 	}
 
@@ -2998,7 +3009,7 @@ export class Driver {
 
 	// Hit a wall at ( ve, vn ) m/s east and north: the vehicle stops against it, where it is,
 	// facing as it was. Backing away (or steering along it) drives off again. A drift or a drift
-	// boost ends there too.
+	// boost ends there too. (True if it slid along it instead.)
 	crash( ve, vn, wall ) {
 
 		const into = - ( ve * wall.east + vn * wall.north );
@@ -3022,7 +3033,7 @@ export class Driver {
 
 		}
 
-		if ( this.launch && this.slide( ve, vn, wall, into ) ) return;
+		if ( this.launch && this.slide( ve, vn, wall, into ) ) return true;
 
 		this.speed = 0;
 		this.course = this.heading;
