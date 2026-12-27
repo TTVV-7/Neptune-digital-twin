@@ -154,6 +154,8 @@ export function linesOf( section, between = 'yellow' ) {
  */
 export function surfaceOf( { road_surface: said, class: kind } ) {
 
+	// (A track the map says nothing of is a dirt one.)
+	if ( ! said && kind === 'track' ) return 3;
 	if ( ! said || kind === 'motorway' || kind === 'trunk' ) return 0;
 	try {
 
@@ -162,7 +164,7 @@ export function surfaceOf( { road_surface: said, class: kind } ) {
 
 			const part = between ? between[ 1 ] - between[ 0 ] : 1;
 			if ( value === 'paving_stones' ) stone += part;
-			else if ( value === 'gravel' || value === 'dirt' || value === 'unpaved' ) loose += part;
+			else if ( value === 'gravel' || value === 'dirt' || value === 'unpaved' || value === 'fine_gravel' || value === 'compacted' ) loose += part;
 
 		}
 

@@ -8,7 +8,7 @@ const SNOW = { soft: true, dust: 0xe8eef3 };
 // The city's kinds of ground (place.js's KINDS) that take a track, by the colour of what flies off them.
 const KINDS = {
 	green: PRESSED, meadow: PRESSED, forest: PRESSED, marsh: PRESSED, tundra: PRESSED,
-	sand: { soft: true, dust: 0xd8c49a }, bare: { soft: true, dust: 0xb39c7c }, scrub: { soft: true, dust: 0xb5a283 }, crop: { soft: true, dust: 0x9c8262 },
+	sand: { soft: true, dust: 0xd8c49a }, gravel: { soft: true, dust: 0xb5a58a }, bare: { soft: true, dust: 0xb39c7c }, scrub: { soft: true, dust: 0xb5a283 }, crop: { soft: true, dust: 0x9c8262 },
 	snow: SNOW, frost: SNOW,
 };
 // Snow lies on the street itself once it's this white (weather.js, 0 to 1).

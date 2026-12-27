@@ -139,6 +139,7 @@
     "test:sides-ui": "node --test scripts/test-sides-ui.mjs",
     "test:earthworks-slope-ui": "node --test scripts/test-earthworks-slope-ui.mjs",
     "test:city-day": "node --test scripts/test-city-day.mjs",
+    "test:city-gravel": "node --test scripts/test-city-gravel.mjs",
     "test:city-rain-night": "node --test scripts/test-city-rain-night.mjs",
     "test:city-works": "node --test scripts/test-city-works.mjs",
     "test:city-steam": "node --test scripts/test-city-steam.mjs",

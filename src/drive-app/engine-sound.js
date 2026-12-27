@@ -190,6 +190,24 @@ function noiseBuffer( context ) {
 }
 
 // The sounds. `enabled` false (a test) makes none.
+// Stones: sharp little knocks at random over a soft bed, two seconds of them.
+function stonesBuffer( c ) {
+
+	const rate = c.sampleRate, buffer = c.createBuffer( 1, rate * 2, rate ), data = buffer.getChannelData( 0 );
+	let knock = 0, smooth = 0;
+	for ( let i = 0; i < data.length; i ++ ) {
+
+		if ( Math.random() < 90 / rate ) knock = 0.35 + Math.random() * 0.65;
+		knock *= Math.exp( - 420 / rate );
+		smooth += ( Math.random() * 2 - 1 - smooth ) * 0.3;
+		data[ i ] = ( Math.random() * 2 - 1 ) * knock + smooth * 0.12;
+
+	}
+
+	return buffer;
+
+}
+
 // A tunnel's echo: noise dying away over a second and a half, its highs first.
 function echoBuffer( c ) {
 
@@ -286,8 +304,21 @@ export function createEngineSound( { enabled = true } = {} ) {
 		noise.connect( squealHigh ).connect( squeal.gain );
 
 		const t = c.currentTime;
-		for ( const o of [ main, sub, high, noise ] ) o.start( t );
-		nodes = { master, hall: null, wet: null, engine, filter, main, sub, high, mainGain, subGain, highGain, squeal, squealHigh, road, wind, roar, clatter, rumble, gale, noise };
+		// Stones under the tyres on gravel: its own loop of clicks and crackles.
+		const stones = c.createBufferSource();
+		stones.buffer = stonesBuffer( c );
+		stones.loop = true;
+		const crunchFilter = c.createBiquadFilter();
+		crunchFilter.type = 'bandpass';
+		crunchFilter.frequency.value = 1500;
+		crunchFilter.Q.value = 0.6;
+		const crunchGain = c.createGain();
+		crunchGain.gain.value = 0;
+		stones.connect( crunchFilter ).connect( crunchGain ).connect( master );
+		const crunch = { filter: crunchFilter, gain: crunchGain };
+
+		for ( const o of [ main, sub, high, noise, stones ] ) o.start( t );
+		nodes = { stones, crunch, master, hall: null, wet: null, engine, filter, main, sub, high, mainGain, subGain, highGain, squeal, squealHigh, road, wind, roar, clatter, rumble, gale, noise };
 		setProfile( profile );
 		return true;
 
@@ -315,7 +346,7 @@ export function createEngineSound( { enabled = true } = {} ) {
 
 		if ( ! nodes ) return;
 		const { master, hall, wet, main, sub, high, noise } = nodes;
-		for ( const o of [ main, sub, high, noise ] ) {
+		for ( const o of [ main, sub, high, noise, nodes.stones ] ) {
 
 			try {
 
@@ -465,6 +496,10 @@ export function createEngineSound( { enabled = true } = {} ) {
 			const road = wheelsDown && ! d.floats ? Math.min( 1, share ) : 0;
 			ease( n.road.gain.gain, road * 0.32 * muffle );
 			ease( n.road.filter.frequency, 140 + 260 * Math.min( 1, share ) );
+			// Gravel crunching (`rocky`, 0..1: City Drive), quicker and brighter the faster it rolls.
+			const rocky = wheelsDown ? Math.min( 1, d.rocky ?? 0 ) : 0;
+			ease( n.crunch.gain.gain, rocky * 0.5 * muffle, 0.06 );
+			if ( n.stones.playbackRate ) ease( n.stones.playbackRate, 0.6 + 0.8 * Math.min( 1, speed / 25 ), 0.1 );
 			// At full boost the wind swells and opens up (the rush, screen-fx.js), as it does past an
 			// open window: louder and brighter, without a hiss.
 			const rush = air * Math.min( 1, d.effects?.rush ?? 0 );

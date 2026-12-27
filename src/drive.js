@@ -84,6 +84,8 @@ const CAMERA_CLEARANCE = 0.4;
 // The road's buzz through the chase view at the ride's top speed (m the look point moves, 8 m out:
 // about a fifth of a degree), less below it (by the square of the share), none off the ground.
 const ROAD_BUZZ = 0.035;
+// How far (m) a gravel road rattles the view.
+const GRAVEL_SHAKE = 0.035;
 // At full boost, the air buffeting the view this much (m at the point it looks at, see placeCamera).
 const BUFFET = 0.03;
 // ...and the chase camera this far outside the vehicle's own box, boom and all. With less room
@@ -1756,7 +1758,8 @@ export class Driver {
 		const pitch = this.body ? this.body.pitch.value : 0;
 		const roll = this.body ? this.body.roll.value : 0;
 		const lift = this.body ? this.wheelbase / 2 * Math.abs( Math.sin( pitch ) ) + this.width * 0.4 * Math.abs( Math.sin( roll ) ) : 0;
-		enuToLocal( this.east, this.north, this.y + lift, pivot.position );
+		// (waveTilt.lift: hopping over stones, City Drive's gravel.)
+		enuToLocal( this.east, this.north, this.y + lift + ( this.waveTilt?.lift ?? 0 ), pivot.position );
 		pivot.rotation.set( this.pitch + pitch + ( this.waveTilt?.pitch ?? 0 ), headingToYaw( this.heading ), this.roll + roll + ( this.waveTilt?.roll ?? 0 ), 'YXZ' );
 		if ( ! this.air ) return;
 		_c.copy( this.centre ).applyQuaternion( pivot.quaternion ).add( pivot.position );
@@ -2806,7 +2809,8 @@ export class Driver {
 		const skids = !! this.tracksSurface?.skid;
 		const under = skids ? this.tyreGround?.() ?? null : null;
 		const soft = !! under?.soft;
-		const dusty = this.tracks && ! skids || under?.dust ? Math.max( this.sliding, this.drifting ? 1 : 0 ) : null;
+		// (Gravel throws it up however straight it's driven.)
+		const dusty = this.tracks && ! skids || under?.dust ? Math.max( this.sliding, this.drifting ? 1 : 0, this.rocky ?? 0 ) : null;
 		// On the Earth's roads, how hard its tyres are scrubbing (0..1): a drift, a hit's spin, wheelspin.
 		const scrub = skids ? Math.max( this.drifting ? 1 : 0, Math.min( 1, Math.abs( this.spin ) / 2 ), this.wheelspin ?? 0, this.realistic ? this.overGrip ?? 0 : 0, this.cityScrub(), this.arenaScrub ) : 0;
 		// (Heard too: the tyres' squeal, World Drive's engine-sound.js.)
@@ -2862,6 +2866,7 @@ export class Driver {
 			burnout: this.floats ? 0 : this.wheelspin,
 			dusty,
 			dustColour: under?.dust ?? null,
+			loose: this.rocky ?? 0,
 			dt,
 		} );
 
@@ -4059,6 +4064,15 @@ export class Driver {
 			const share = Math.min( 1.3, Math.abs( this.speed ) / ( this.spec.topSpeed / KMH ) );
 			const buzz = ROAD_BUZZ * share * share;
 			if ( buzz > 1e-4 ) _look.y += ( Math.sin( this.clock * 31 ) + 0.6 * Math.sin( this.clock * 19 + 2 ) ) * buzz;
+
+		}
+
+		// Over gravel (`rocky`, 0 to 1: City Drive), the view rattles with it.
+		if ( this.motion && this.rocky > 0.01 && this.grounded && ! this.flying && ! this.air ) {
+
+			const r = GRAVEL_SHAKE * this.rocky;
+			_look.x += ( Math.sin( this.clock * 37 ) + 0.6 * Math.sin( this.clock * 23 + 1 ) ) * r * 0.5;
+			_look.y += ( Math.sin( this.clock * 43 + 2 ) + 0.6 * Math.sin( this.clock * 29 ) ) * r;
 
 		}
 
