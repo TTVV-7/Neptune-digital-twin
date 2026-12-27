@@ -39,7 +39,7 @@ export function drive( run, { wait = 0.28, blur = 0.5, luck = Math.random } = {}
 			brake = best > 45; nitro = best < 3 && run.state.nitro > 0.8 && luck() < 0.5 || nitro && best < 8;
 
 		}
-		return { steer: steerTo( run, to ), gas: brake ? - 1 : 1, nitro: nitro && ! brake, jump, blast };
+		return { steer: steerTo( run, to ), gas: brake ? - 1 : 1, nitro: nitro && ! brake, jump, blast, fire: true };
 
 	};
 
