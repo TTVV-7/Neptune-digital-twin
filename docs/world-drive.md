@@ -494,6 +494,16 @@ plane (Q) while the other sees it turn, the roll scoring once level and kept aft
 
 ### How boosting and driving look
 
+**Light trails in a jump** (`src/drive-air-trails.js`): two thin streams of light off the back corners
+while a car's in the air off a jump, in City Drive, on the 3D Earth, on every other world and in the
+ball arena, and on the others you see driving. White in a glow of the ride's boost colour (ice blue
+for the plain flame), about a second long, from the ramp's lip; only for more than 0.22 s in the air,
+so kerbs leave none, and not for a drift's little hop, flying or a plane. One mesh, its buffers
+written in place. They start on the body's own back corners, looked up on the model at a jump's first
+light (`backCorners`: mirrors, a ram, fenders and a spoiler left out, each side its own), not on its
+box. Test: `npm run test:drive-air-trails`; pictures: `node scripts/shots-air-trails.mjs <folder>`, and
+every ride with its corners marked: `node scripts/shots-air-corners.mjs <folder>`.
+
 Each moment of boosting and driving has a burst of its own (`src/drive-bursts.js`). drive-fx.js only
 makes them for a Driver with the booster, drifts or stunts on, which only World Drive's has, so the
 construction app's driving looks and behaves as it always has.

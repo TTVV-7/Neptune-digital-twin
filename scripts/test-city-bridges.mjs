@@ -104,10 +104,10 @@ test( 'Vancouver\'s landmarks stand in the listed city, each with its model', ()
 	const root = new URL( '../', import.meta.url ), city = JSON.parse( readFileSync( new URL( 'drive/public/cities/vancouver.json', root ) ) );
 	const { landmarks, replaced } = iconsIn( city );
 	const ids = landmarks.map( l => l.id );
-	for ( const id of [ 'public-library', 'sun-tower', 'marine-building', 'rogers-arena', 'vancouver-house', 'burrard-bridge', 'hotel-vancouver', 'art-gallery', 'cathedral-place', 'waterfront-station', 'hotel-georgia', 'vancouver-christ-church', 'vancouver-block', 'holy-rosary', 'law-courts', 'paradox', 'wall-centre', 'electra', 'telus-garden', 'parq', 'polygon-gallery', 'lonsdale-quay-market', 'robson-square', 'neptune-berths', 'neptune-coal', 'neptune-potash', 'cement-silos' ] ) assert.ok( ids.includes( id ), id );
+	for ( const id of [ 'public-library', 'sun-tower', 'marine-building', 'rogers-arena', 'vancouver-house', 'burrard-bridge', 'hotel-vancouver', 'art-gallery', 'cathedral-place', 'waterfront-station', 'hotel-georgia', 'vancouver-christ-church', 'vancouver-block', 'holy-rosary', 'law-courts', 'paradox', 'wall-centre', 'electra', 'telus-garden', 'parq', 'the-butterfly', 'first-baptist', 'st-andrews-wesley', 'woodwards-w43', 'shangri-la', 'macmillan-bloedel', 'polygon-gallery', 'lonsdale-quay-market', 'robson-square', 'neptune-berths', 'neptune-coal', 'neptune-potash', 'cement-silos' ] ) assert.ok( ids.includes( id ), id );
 	assert.ok( ! ids.includes( 'bc-place' ), 'not twice' );
 	assert.deepEqual( landmarks.find( l => l.id === 'waterfront-station' ).foot, ICON_PLACES.find( i => i.id === 'waterfront-station' ).foot, 'on its street, not down by the tracks' );
-	assert.ok( replaced.size > 5 && replaced.size < 360, `${ replaced.size } buildings` );
+	assert.ok( replaced.size > 5 && replaced.size < 400, `${ replaced.size } buildings` );
 	const list = readFileSync( new URL( 'src/drive-app/city/landmarks.js', root ), 'utf8' );
 	for ( const icon of ICON_PLACES ) if ( Math.abs( icon.lat - 49.28 ) < 0.1 && ! icon.kit ) {
 

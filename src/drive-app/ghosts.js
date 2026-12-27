@@ -486,6 +486,7 @@ export function createGhosts( {
 			level: ( flags & FLAGS.levelMask ) >> FLAGS.levelShift,
 			grounded: !! ( flags & FLAGS.grounded ),
 			supersonic: !! ( flags & FLAGS.supersonic ),
+			jumping: !! ( flags & FLAGS.air ) && ! ( flags & FLAGS.splash ),
 			water: flags & FLAGS.splash ? { level: ghost.splashLevel, sinking: true } : flags & FLAGS.spray ? { level: pivot.position.y, spray: MathUtils.clamp( speed / 25, 0, 1 ) } : null,
 			dt,
 		} );
