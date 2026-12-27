@@ -46,6 +46,7 @@ import { buildNet } from './roadnet.js';
 import { buildSignals, kerbside, loneSignals, signalSpots } from './signals.js';
 import { buildRooftops } from './rooftops.js';
 import { buildSports } from './sports.js';
+import { buildWorks } from './works.js';
 import { frontParts } from './street-fronts.js';
 import { buildStreetLife } from './streetlife.js';
 import { stairsUnder, stairWatch } from './stairs-plan.js';
@@ -1347,8 +1348,8 @@ async function openCity( id, { hold = false } = {} ) {
 		setLaid( characterOf( data ) );
 		const hero = await loadHero( data, shadows );
 		// Car parks, parkades and piers (OpenStreetMap's), where the city has them.
-		// (A place built on the spot has few of these yet: empty lists, so what reads them finds nothing.)
-		const extras = spec.place ? Object.fromEntries( [ 'lots', 'parkades', 'rooftops', 'piers', 'pier_lines', 'industrial', 'cranes', 'silos', 'rails', 'boxes', 'sites', 'helipads', 'airgates', 'pitches', 'gardens', 'playgrounds', 'entrances' ].map( key => [ key, key === 'rails' || key === 'entrances' || key === 'pier_lines' ? data[ key ] ?? [] : [] ] ) ) : await asked.extras;
+		// (A place built on the spot has only some of these: empty lists for the rest, so what reads them finds nothing.)
+		const extras = spec.place ? Object.fromEntries( [ 'lots', 'parkades', 'rooftops', 'piers', 'pier_lines', 'industrial', 'cranes', 'silos', 'rails', 'boxes', 'sites', 'helipads', 'airgates', 'pitches', 'gardens', 'playgrounds', 'entrances' ].map( key => [ key, /^(rails|entrances|pier_lines|pitches|playgrounds|industrial|cranes)$/.test( key ) ? data[ key ] ?? [] : [] ] ) ) : await asked.extras;
 		// The houses made up along residential streets that OpenStreetMap has no buildings on
 		// (scripts/make-infill.py): more of the city's buildings, drawn as the mapped ones are.
 		for ( const record of await sides.infill ?? [] ) data.buildings.push( record );
@@ -1514,16 +1515,19 @@ async function openCity( id, { hold = false } = {} ) {
 			// The port's containers, cranes and silos, the railway, and the houses' front yards.
 			// (Tracks run on through works and ports, which are the last of the paved grounds.)
 			const onSquare = squareTest( data.hard ), offTracks = data.tracked ? squareTest( data.hard.slice( 0, - data.tracked ) ) : onSquare;
-			built.district = buildDistrict( extras, built.heightAt, built.footprints, { crooked: data.crooked, skip: ( e, n ) => !! skip?.( e, n ) || onSquare( e, n ), laid: ( e, n ) => !! laid?.( e, n ) || offTracks( e, n ), roadsNear, nearestRoad: roadIndex( data ), nearestStreet: roadIndex( { roads: data.roads.filter( road => road[ 1 ] > 5.5 ) } ), shop: built.shops?.before, ground: data.ground } );
+			built.district = buildDistrict( extras, built.heightAt, built.footprints, { crooked: data.crooked, skip: ( e, n ) => !! skip?.( e, n ) || onSquare( e, n ), laid: ( e, n ) => !! laid?.( e, n ) || offTracks( e, n ), roadsNear, nearestRoad: roadIndex( data ), nearestStreet: roadIndex( { roads: data.roads.filter( road => road[ 1 ] > 5.5 ) } ), shop: built.shops?.before, ground: data.ground, modelled: !! data.docks } );
 			built.colliders.add( built.district.colliders );
 			built.group.add( built.district.group );
 			await breathe();
 			// Boats, ships, the piers' handrails and the port's fences.
 			built.rooftops = buildRooftops( built.footprints );
-			built.sports = buildSports( extras.pitches, built.heightAt, { built: buildingTest( built.footprints ), roadsNear } );
+			built.sports = buildSports( extras.pitches, built.heightAt, { built: buildingTest( built.footprints ), roadsNear, graded: !! spec.place } );
 			built.group.add( built.sports.group );
+			// (Storage tanks, silos, water towers, masts, lighthouses: where the map has them.)
+			built.works = data.works ? buildWorks( data.works, built.heightAt ) : null;
+			if ( built.works ) built.group.add( built.works.group );
 			built.group.add( built.rooftops.group );
-			built.harbour = buildHarbour( extras, built.heightAt, built.footprints, { skip, nearestRoad: roadIndex( data ), built: buildingTest( built.footprints ), size: data.size } );
+			built.harbour = buildHarbour( extras, built.heightAt, built.footprints, { skip, nearestRoad: roadIndex( data ), built: buildingTest( built.footprints ), size: data.size, modelled: !! data.docks } );
 			built.group.add( built.harbour.group );
 			if ( data.ferries?.length ) try {
 
@@ -2703,7 +2707,7 @@ function countDriving( dt ) {
 // The small things shown only near the camera (yards, parked cars, benches, roof fans...): tens of
 // thousands of little squares of them in a big city, so a part of them is looked through each frame,
 // in turn, and all of them at once when the camera's jumped (or something's been knocked about).
-const NEAR_THINGS = [ [ 'extras', 'district', 'models' ], [ 'streetlife', 'features', 'shops', 'kerb' ], [ 'gardens', 'rooftops', 'fronts' ], [ 'streams', 'elevated', 'overpasses' ] ];
+const NEAR_THINGS = [ [ 'extras', 'district', 'models' ], [ 'streetlife', 'features', 'shops', 'kerb' ], [ 'gardens', 'rooftops', 'fronts', 'works' ], [ 'streams', 'elevated', 'overpasses' ] ];
 const nearLast = { of: null, turn: 0, at: new Vector3(), knocked: 0 };
 function showNear() {
 

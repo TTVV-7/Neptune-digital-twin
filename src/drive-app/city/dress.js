@@ -17,6 +17,7 @@ import { buildingTest, districtParts, squareTest } from './district.js';
 import { elevatedParts, planElevated } from './elevated.js';
 import { overParts, planOver, trackTest } from './rail-bridge-parts.js';
 import { buildGardens } from './gardens.js';
+import { buildSports } from './sports.js';
 import { parkLamps, skyFolk, skyPlants } from './sky-parks.js';
 import { buildModels } from './models.js';
 import { KERBS, hasThings } from './new-york-plan.js';
@@ -29,6 +30,7 @@ import { propsParts } from './props.js';
 import { indian } from './regions.js';
 import { buildNet } from './roadnet.js';
 import { buildRooftops } from './rooftops.js';
+import { buildWorks } from './works.js';
 import { shopParts } from './shops.js';
 import { buildSignals, kerbside, loneSignals, signalSpots } from './signals.js';
 import { slowly } from './slices.js';
@@ -42,6 +44,8 @@ import { buildWalkers } from './walkers.js';
 import { buildCyclists } from './cyclists.js';
 import { lotTest } from './car-parks.js';
 
+// (A pitch as grass.js has what's paved: its middle, its turn, how wide and long.)
+const pitchSpot = ( [ e, n, long, wide, turn ] ) => [ e / 10, n / 10, turn / 100, wide * 2, long * 2 ];
 // The lists make-extras.py makes for a listed city, which a built place hasn't got.
 const NONE = Object.fromEntries( [ 'lots', 'parkades', 'rooftops', 'piers', 'pier_lines', 'industrial', 'cranes', 'silos', 'rails', 'boxes', 'sites', 'helipads', 'airgates', 'pitches', 'gardens', 'playgrounds', 'entrances' ].map( key => [ key, [] ] ) );
 
@@ -108,8 +112,19 @@ export async function plantSquare( square, { kinds, look, wild, trees = true, sh
 	smashWith( null, () => { smash = startSmash( flung, at, onHit ); } );
 	const listed = work => smashWith( smash, work );
 	if ( ! await pause() ) return null;
+	// (Its sports pitches first: nothing else is put down on one.)
+	const sports = city.pitches ? step( 'sports', () => buildSports( city.pitches, at, { built: work.built, roadsNear: work.roadsNear, graded: true } ) ) : null;
+	if ( sports ) {
+
+		const others = work.skip;
+		work.skip = ( e, n ) => sports.on( e, n ) || !! others?.( e, n );
+		settle( sports.group, parent, false );
+		if ( ! await pause() ) return null;
+
+	}
+
 	const onSquare = squareTest( city.hard );
-	const yards = await slow( 'yards', districtParts( NONE, at, footprints, { crooked: city.crooked, skip: ( e, n ) => !! work.skip?.( e, n ) || onSquare( e, n ), roadsNear: work.roadsNear, nearestRoad: work.nearestRoad, nearestStreet: work.nearestStreet } ), listed );
+	const yards = await slow( 'yards', districtParts( city.docks || city.industrial ? { ...NONE, industrial: city.industrial, cranes: city.cranes ?? [] } : NONE, at, footprints, { crooked: city.crooked, skip: ( e, n ) => !! work.skip?.( e, n ) || onSquare( e, n ), roadsNear: work.roadsNear, nearestRoad: work.nearestRoad, nearestStreet: work.nearestStreet, ground: city.industrial ? city.ground : undefined, modelled: true } ), listed );
 	if ( ! yards ) return null;
 	settle( yards.group, parent, false );
 	if ( ! await pause() ) return null;
@@ -117,7 +132,7 @@ export async function plantSquare( square, { kinds, look, wild, trees = true, sh
 	const aloft = city.el ? planElevated( city.el, at, streetGrid( city ) ) : null, overhead = city.over ? planOver( city.over, at ) : null;
 	const props = await slow( 'props', propsParts( city, kinds, {
 		at, roadsNear: work.roadsNear, nearestRoad: work.nearestRoad, nearestStreet: work.nearestStreet, onWalk: work.onWalk, trees, cut: ( e, n ) => work.cut( e, n, 0.6 ) || !! aloft?.over( e, n ) || !! overhead?.over( e, n ),
-		spots: signalSpots( work.net, { roadsNear: work.roadsNear, built: work.built, low: kerbside( city ), twin: KERBS[ city.region ]?.twin } ), lone: loneSignals( work.net ), look, wild, yards: yards.yardTrees,
+		spots: signalSpots( work.net, { roadsNear: work.roadsNear, built: work.built, low: kerbside( city ), twin: KERBS[ city.region ]?.twin } ), lone: loneSignals( work.net ), look, wild, yards: yards.yardTrees, clear: sports?.on,
 	} ), listed );
 	if ( ! props ) return null;
 	const signals = buildSignals( props.signals );
@@ -180,6 +195,7 @@ export async function furnishSquare( square, planted, { models, crowd, look, sma
 
 		} ] ] : [],
 		[ 'rooftops', () => put( 'rooftops', buildRooftops( footprints ) ) ],
+		[ 'works', () => { if ( city.works ) put( 'works', buildWorks( city.works, at ), shadows ); } ],
 		[ 'gardens', () => {
 
 			const { columns, rows, spacing, west, north, kinds, kinds_names: names } = city.ground;
@@ -189,7 +205,7 @@ export async function furnishSquare( square, planted, { models, crowd, look, sma
 		} ],
 		[ 'walkers', () => { if ( crowd ) put( 'walkers', buildWalkers( crowd, net, at, { region: city.region, past: made.kerb?.past, stands: [ ...planPlazas( city, { built, roadsNear } ).stands, ...skyFolk( city.skyparks, city.size[ 0 ] / 2 ) ], onWalk: raised ?? undefined, built, roadsNear: roadGrid( { roads: city.roads.filter( road => road[ 2 ] !== 'path' ) } ) } ) ); } ],
 		[ 'cyclists', () => { if ( crowd ) put( 'cyclists', buildCyclists( city, net, at, { built, onWalk: raised } ) ); } ],
-		[ 'grass', () => { made.lawn = grass?.plot( city, { look, town, paving: [ ...yards.paving ?? [], ...made.fronts?.paving ?? [] ], dx, dy } ) ?? null; } ],
+		[ 'grass', () => { made.lawn = grass?.plot( city, { look, town, paving: [ ...yards.paving ?? [], ...made.fronts?.paving ?? [], ...( city.pitches ?? [] ).map( pitchSpot ) ], dx, dy } ) ?? null; } ],
 	];
 	made.dispose = () => {
 
