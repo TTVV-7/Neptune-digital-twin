@@ -12,7 +12,7 @@ export const MINI_GAMES = [
 	{ id: 'ball-kick', name: 'Longest kick', unit: 'metres', most: 400, note: 'The longest kick of the giant ball on Ceres.' },
 	// (The biggest haul is 50,000 x 3.85 in the best boot, a quarter more for a car without a scratch; the
 	// rest is what's grabbed on the way. A robot with quick hands and everything bought gets 255,000 in 94 s.)
-	{ id: 'highway-heist', name: 'Highway Heist', unit: 'in one getaway', money: true, most: 450000, possible: s => s < 30 ? 0 : s * 5000, note: 'The biggest take from one getaway, from A to B with the haul still in the boot.' },
+	{ id: 'highway-heist', name: 'Highway Heist', unit: 'in one getaway', money: true, most: 800000, possible: s => s < 30 ? 0 : s * 8000, note: 'The biggest take from one getaway, from A to B with the haul still in the boot.' },
 	// (Each bag's worth 500 more than the last, ten times that in a long combo: it goes up with the square.)
 	{ id: 'hometown-heist', name: 'Hometown Heist', unit: 'in one run', money: true, most: 10000000, possible: s => 25000 + s * 1500 + s * s * 40, note: 'The most cash grabbed in one run before the police (or a wall) ended it.' },
 	{ id: 'finds', name: 'Discoveries', unit: 'found', note: 'Who has found the most Discoveries across all the worlds.' },
