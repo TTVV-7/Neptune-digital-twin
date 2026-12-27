@@ -156,7 +156,7 @@ async function along( { seconds, from } ) {
 	began = performance.now();
 	return new Promise( done => {
 
-		let went = 0, last = null, off = 0, stuck = 0, fast = 0, way = 0, high = 0, low = 0, out = false, hits = 0, was = 0;
+		let went = 0, last = null, off = 0, stuck = 0, fast = 0, way = 0, high = 0, low = 0, out = false, hits = 0, was = 0, back = 0;
 		const beat = setInterval( () => {
 
 			if ( performance.now() - began > seconds * 1000 ) { clearInterval( beat ); for ( const code of [ ...held ] ) key( code, false ); return done( { frames, notes, went: Math.round( went ), furthestOff: + off.toFixed( 1 ), topSpeed: Math.round( fast * 3.6 ), above: + high.toFixed( 2 ), below: + low.toFixed( 2 ), at: Math.round( road.along[ last?.i ?? 0 ] ) } ); }
@@ -179,8 +179,11 @@ async function along( { seconds, from } ) {
 			for ( let steps = 0; gone < 25 + speed * speed / 6 && steps < 120; steps ++ ) { const j = ( k + way + n ) % n; if ( ! road.loop && ( k + way < 0 || k + way >= n ) ) break; gone += Math.hypot( laid.x[ j ] - laid.x[ k ], laid.y[ j ] - laid.y[ k ] ); k = j; if ( ! aim && gone > ahead ) aim = k; most = Math.min( most, Math.sqrt( Math.min( 3600, 6 / Math.max( 0.0015, Math.abs( road.turn[ k ] ) ) ) + 2 * 3 * gone ) ); }
 			if ( aim === null ) { note( 'came to its end', '' ); most = 0; aim = k; }
 			const to = Math.atan2( laid.x[ aim ] - driver.east, laid.y[ aim ] - driver.north ), turn = Math.atan2( Math.sin( to - heading ), Math.cos( to - heading ) );
-			key( 'KeyA', turn < - 0.035 ); key( 'KeyD', turn > 0.035 ); key( 'KeyW', speed < most ); key( 'KeyS', speed > most + 2 );
-			stuck = speed < 1 && most > 3 ? stuck + 1 : 0;
+			key( 'KeyA', turn < - 0.035 ); key( 'KeyD', turn > 0.035 ); key( 'KeyW', ! back && speed < most ); key( 'KeyS', back > 0 || speed > most + 2 );
+			// (Backs off from what stopped it, as anyone would, and tries again.)
+			back = Math.max( 0, back - 1 );
+			stuck = ! back && speed < 1 && most > 3 ? stuck + 1 : 0;
+			if ( stuck === 60 ) back = 40;
 			if ( stuck === 60 ) note( 'stopped by something', `${ road.along[ s.i ] } m along, ${ s.d.toFixed( 1 ) } m off its middle, at ${ [ driver.east, driver.north, driver.y ].map( v => v.toFixed( 1 ) ) }, road ${ road.high[ s.i ] }; in front: ${ inFront() }` );
 
 		}, 50 );
