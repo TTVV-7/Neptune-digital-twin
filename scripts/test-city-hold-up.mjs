@@ -6,6 +6,7 @@ import { readFileSync } from 'node:fs';
 import { test } from 'node:test';
 import { BufferAttribute } from 'three';
 import { carryOn } from '../src/drive-app/city/graphics-lost.js';
+import { livedBucket, systemOf } from '../src/drive-app/stats-protocol.js';
 import { createGuard, keepSpot, lastSpot, watchWait } from '../src/drive-app/city/hold-up.js';
 import { fetchAgain } from '../src/drive-app/fetch-again.js';
 import { farAs, hasRoom, letGo } from '../src/drive-app/city/outskirts.js';
@@ -46,19 +47,19 @@ function tab( { hidden = false, here = HERE } = {} ) {
 test( 'a page killed mid-drive comes back to its spot, and is counted; one left the usual way isn\'t', () => {
 
 	const { storage } = tab();
-	assert.deepEqual( lastSpot( { storage, href: HREF, now: 5000 } ), { here: HERE, waiting: null, killed: true, kills: 1, opening: false } );
-	assert.deepEqual( lastSpot( { storage, href: HREF, now: 6000 } ), { here: null, waiting: null, killed: false, kills: 1, opening: false } );
+	assert.deepEqual( lastSpot( { storage, href: HREF, now: 5000 } ), { here: HERE, waiting: null, killed: true, kills: 1, opening: false, lived: 0 } );
+	assert.deepEqual( lastSpot( { storage, href: HREF, now: 6000 } ), { here: null, waiting: null, killed: false, kills: 1, opening: false, lived: null } );
 	const left = tab();
 	left.page.dispatchEvent( new Event( 'pagehide' ) );
-	assert.deepEqual( lastSpot( { storage: left.storage, href: HREF, now: 5000 } ), { here: null, waiting: null, killed: false, kills: 0, opening: false } );
+	assert.deepEqual( lastSpot( { storage: left.storage, href: HREF, now: 5000 } ), { here: null, waiting: null, killed: false, kills: 0, opening: false, lived: null } );
 	// Let go of while another app was open: back to the spot, but no crash. Another place asked for: that one.
-	assert.deepEqual( lastSpot( { storage: tab( { hidden: true } ).storage, href: HREF, now: 5000 } ), { here: HERE, waiting: null, killed: false, kills: 0, opening: false } );
+	assert.deepEqual( lastSpot( { storage: tab( { hidden: true } ).storage, href: HREF, now: 5000 } ), { here: HERE, waiting: null, killed: false, kills: 0, opening: false, lived: 0 } );
 	assert.equal( lastSpot( { storage: tab().storage, href: 'https://worlddrive.app/city/', now: 5000 } ).here, null );
 	assert.equal( lastSpot( { storage: tab().storage, href: HREF, now: 1e9 } ).here, null );
 	// Closed while it was still opening: which city it was, and no spot to go back to.
-	assert.deepEqual( lastSpot( { storage: tab( { here: { waiting: 'vancouver' } } ).storage, href: HREF, now: 5000 } ), { here: null, waiting: 'vancouver', killed: true, kills: 1, opening: true } );
+	assert.deepEqual( lastSpot( { storage: tab( { here: { waiting: 'vancouver' } } ).storage, href: HREF, now: 5000 } ), { here: null, waiting: 'vancouver', killed: true, kills: 1, opening: true, lived: 0 } );
 	// No storage at all (private mode).
-	assert.deepEqual( lastSpot( { storage: null, href: HREF } ), { here: null, waiting: null, killed: false, kills: 0, opening: false } );
+	assert.deepEqual( lastSpot( { storage: null, href: HREF } ), { here: null, waiting: null, killed: false, kills: 0, opening: false, lived: null } );
 	for ( const key of [ 'page_killed', 'script_failed', 'load_stuck' ] ) assert.ok( CITY_PROBLEMS.includes( key ), key );
 
 } );
@@ -214,5 +215,17 @@ test( 'why a place didn\'t open, and where in the world something went wrong, ar
 	for ( const region of Object.keys( REGIONS ) ) { assert.equal( part.key( region ), region ); assert.equal( within.key( `page_killed ${ region }` ), `page_killed ${ region }` ); }
 	for ( const bad of [ 'page_killed', 'page_killed 49.28,-123.12', 'other vancouver', 'page_killed vancouver 5', null ] ) assert.equal( within.key( bad ), null, String( bad ) );
 	assert.equal( part.key( '49.28' ), null );
+
+} );
+
+test( 'a crash is counted by the kind of phone and how long the page had been open', () => {
+
+	assert.equal( systemOf( { agent: 'Mozilla/5.0 (iPhone; CPU iPhone OS 18_0 like Mac OS X)', touches: 5 } ), 'iphone' );
+	assert.equal( systemOf( { agent: 'Mozilla/5.0 (Macintosh; Intel Mac OS X 10_15_7)', touches: 5 } ), 'ipad' );
+	assert.equal( systemOf( { agent: 'Mozilla/5.0 (Macintosh; Intel Mac OS X 10_15_7)' } ), 'other' );
+	assert.equal( systemOf( { agent: 'Mozilla/5.0 (Linux; Android 14)' } ), 'android' );
+	assert.deepEqual( [ 4, 30, 119, 600 ].map( livedBucket ), [ 'under 30 s', '30-120 s', '30-120 s', 'over 10 min' ] );
+	assert.equal( METRICS.city_crash_after.key( 'iphone closed 30-120 s' ), 'iphone closed 30-120 s' );
+	assert.equal( METRICS.city_crash_after.key( 'iphone closed 3 s' ), null );
 
 } );

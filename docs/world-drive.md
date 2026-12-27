@@ -499,7 +499,10 @@ while a car's in the air off a jump, in City Drive, on the 3D Earth, on every ot
 ball arena, and on the others you see driving. White in a glow of the ride's boost colour (ice blue
 for the plain flame), about a second long, from the ramp's lip; only for more than 0.22 s in the air,
 so kerbs leave none, and not for a drift's little hop, flying or a plane. One mesh, its buffers
-written in place. Test: `npm run test:drive-air-trails`; pictures: `node scripts/shots-air-trails.mjs <folder>`.
+written in place. They start on the body's own back corners, looked up on the model at a jump's first
+light (`backCorners`: mirrors, a ram, fenders and a spoiler left out, each side its own), not on its
+box. Test: `npm run test:drive-air-trails`; pictures: `node scripts/shots-air-trails.mjs <folder>`, and
+every ride with its corners marked: `node scripts/shots-air-corners.mjs <folder>`.
 
 Each moment of boosting and driving has a burst of its own (`src/drive-bursts.js`). drive-fx.js only
 makes them for a Driver with the booster, drifts or stunts on, which only World Drive's has, so the
@@ -7902,6 +7905,17 @@ The Stelvio Pass, the coast road at Big Sur, the Nordschleife and Spa are wonder
 - **Drive them by robot**: `ROAD=1 node scripts/soak-city.mjs spa 60` (`stelvio`, `bigsur`, `nordschleife`;
   `PHONE=1` for a phone's page) says how far it got, and where it left the road or the surface was wrong.
 
+### The Amalfi Coast (since 2026-12-27)
+
+The cliff road from Positano to Amalfi (`amalfi-coast`, 14.5 km), asked for in a comment, is one of these drives, with:
+
+- **Rock tunnels** (`'bores'` in `scripts/wonders/drives.py`): the land is left standing over them, and `throughRock()` in
+  `drive-build.js` draws the rock, the way in and the lining.
+- **Stone** (`masonry`, `stone`, `arches` in `wonders.js`): low walls of stone, walls down to the slope, and `stoneBridge()`
+  for the bridge over the Furore fjord, whose inlet `fjord()` in `mend.py` cuts.
+- **`towns`**: squares opened in Positano and Amalfi keep their own ground, lamps and start; `near` is how close
+  to one of the road's own starts a drive has to be asked for to begin there.
+
 ## City Drive's airports (since 2026-12-24)
 
 Any airport the open map knows is a real one in City Drive: runways, taxiways, aprons and gates where they
@@ -8753,6 +8767,7 @@ share), a day, as `metric:key`:
 | `city_problem` | `place_failed`, `ride_failed`, `graphics_lost`, `page_killed`, `script_failed`, `load_stuck` | City Drive: the place not opening, the ride not loading, the browser taking the 3D graphics away, the browser closing the page (a phone out of memory; heard of as it opens again), a part of the frame failing in the script, and 40 seconds with nothing heard while opening |
 | `city_problem_on`, `city_problem_in`, `city_in` | `phone page_killed`; `page_killed vancouver`; `vancouver` | The same problems by device, and by the part of the world (`regionAt` in `src/drive-app/city/regions.js`: a rebuilt city, or a region of many countries; never nearer, and never with the device), and how many places were opened in each part, to go by (since 2026-12-23) |
 | `city_failed_why`, `city_killed_while` | `offline`, `slow`, `connection`, `server`, `memory`, `stopped`, `page`; `opening`, `driving`, `again` | Why a place didn't open (after two goes), and whether a page the browser closed was still opening its place (since 2026-12-23); `again` as well when it was the second time in that tab (since 2026-12-25) |
+| `city_crash_after` | such as `iphone closed 30-120 s` | City Drive: the system (`iphone`, `ipad`, `android`, `other`) of a page the browser closed or took the 3D from (`closed`, `graphics`), and about how long it had been open (`under 30 s`, `30-120 s`, `2-10 min`, `over 10 min`) (since 2026-12-27) |
 | `city_asked` | `phone`, `tablet`, `computer` | Places City Drive set off to open, by device, opened or not: what a device's `page_killed` is out of (since 2026-12-24) |
 | `city_lost_while`, `city_failed_part` | `away`, `opening`, `driving`; `traffic` | Whether the 3D graphics were lost with the page out of sight (or just back in it), opening its place, or driving; and which part of the frame failed in the script, by its name in `main.js` (since 2026-12-24) |
 | `city_left` | `loading`, `menu`, `driving`, `walking`, `idle`, `back` | What City Drive was doing as its page went out of sight, as `left` is for the game |

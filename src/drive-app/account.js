@@ -351,6 +351,9 @@ function signedIn( me ) {
 	parts.push( googlePart( me ) );
 	if ( me.username && me.google ) parts.push( removeForm( me ) );
 	parts.push( requestForm() );
+	// (Google Play asks that an app with accounts has a way to delete one in it. The page is World Drive
+	// Build's too: one account, both.)
+	parts.push( linksLine( '', [ '/build/account/#data', 'Download my data' ], ' · ', [ '/build/account/#delete', 'Delete my account' ] ) );
 	return parts;
 
 }

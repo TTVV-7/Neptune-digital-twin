@@ -244,7 +244,8 @@ describe( 'World Drive Build\'s legal pages', () => {
 		for ( const path of [ '/privacy/', '/terms/', '/refunds/' ] ) {
 
 			const links = linksOf( built( path ) );
-			assert.ok( ! links.some( link => link.startsWith( '/build/' ) ), `${ path } links to Build, which is kept apart from the game` );
+			// (But for the account page, the same account for both: it's where a player deletes theirs, which Google Play asks the game's app to link to.)
+			assert.ok( ! links.some( link => link.startsWith( '/build/' ) && ! link.startsWith( '/build/account/' ) ), `${ path } links to Build, which is kept apart from the game` );
 
 		}
 

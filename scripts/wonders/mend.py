@@ -205,7 +205,7 @@ def yosemite_extras(at, heights_at):
 # The land set to a famous road (drives.py): just under it as far as its verges, cut into the slope over it and banked up
 # from the slope below, each spot by the stretch nearest it; and under any other stretch that comes near. drives.js's
 # setLand does the same, finer, to the squares built near the car.
-def carve(name, h, half, step, level, under=.35):
+def carve(name, h, half, step, level, under=.35, bank=1.05, cut=1.25):
     from scipy.spatial import cKDTree
     z = np.load(f'{CACHE}/{name}-line.npz'); X, Y, H, W, B, S = z['X'][::2], z['Y'][::2], z['H'][::2] + level, z['wide'][::2] / 2, np.abs(z['bank'][::2]), z['span'][::2]
     n = len(h); x = np.arange(n) * step - half; y = half - np.arange(n) * step; gx, gy = np.meshgrid(x, y); FAR = 45 + step
@@ -213,7 +213,7 @@ def carve(name, h, half, step, level, under=.35):
     tree = cKDTree(np.c_[X, Y]); d, k = tree.query(P, distance_upper_bound=FAR); ok = d < FAR; P, d, k = P[ok], d[ok], k[ok]; at = (i0[0][ok], i0[1][ok]); own = h[at].astype('f8')
     ex, ey = np.gradient(X)[k], np.gradient(Y)[k]; side = np.where(ex * (P[:, 1] - Y[k]) - ey * (P[:, 0] - X[k]) > 0, z['left'][::2][k], z['right'][::2][k])
     flat = W[k] + side + step * .72; bed = H[k] - under - B[k] * W[k]; off = np.maximum(d - flat, 0)
-    new = np.where(S[k], np.minimum(own, H[k] - 3), np.clip(own, bed - off * 1.05, bed + off * 1.25))
+    new = np.where(S[k], np.minimum(own, H[k] - 3), np.clip(own, bed - off * bank, bed + off * (np.where(z['bore'][::2][k], 6, cut) if 'bore' in z else cut)))
     # (Whatever else of the road comes within a spot's reach isn't buried by it.)
     near = tree.query_ball_point(P, W.max() + 1.2 + step * .9); new = np.array([min(v, min((H[j] - under - B[j] * W[j] for j in js), default=v)) for v, js in zip(new, near)])
     out = h.copy(); out[at] = new; return out
@@ -231,6 +231,32 @@ def big_sur(h, half, step, at, level):
     # (The sea's floor, well under its waves; the tiles have the surf anywhere from 3 m down to 2 m up.)
     sea = ndi.binary_opening(h < .6, iterations=2); parts, count = ndi.label(sea); big = np.bincount(parts.ravel()) * step * step > 3e5; big[0] = False; sea = big[parts]
     out = np.where(sea, np.minimum(h, -8), np.maximum(h, 1.2)); return out if step > 60 else carve('big-sur', out, half, step, level)
+# The fjord at Furore: where its water and its gorge run (m east and north of the middle of the bridge over it), how high their floor is, and half how wide.
+FURORE = {'at': (40.61396, 14.55425), 'line': [(2, -120, -12, 30), (2, -45, -8, 22), (3, -10, -5, 13), (5, 14, -4, 12), (20, 34, -2, 13), (40, 58, 1.2, 15), (68, 86, 2.6, 13), (105, 100, 6, 9), (150, 130, 17, 7), (190, 175, 34, 6), (215, 260, 70, 6), (225, 360, 125, 6)]}
+def fjord(h, half, step, at):
+    n = len(h); m = 6371008.8 * np.pi / 180; e0, n0 = (FURORE['at'][1] - at[1]) * m * np.cos(np.radians(at[0])), (FURORE['at'][0] - at[0]) * m
+    gx, gy = np.meshgrid(np.arange(n) * step - half, half - np.arange(n) * step); out = h.copy(); at_ = (np.abs(gx - e0 - 100) < 330) & (np.abs(gy - n0 - 100) < 330); x, y = gx[at_] - e0, gy[at_] - n0
+    best, floor, wide = np.full(len(x), 1e9), np.zeros(len(x)), np.zeros(len(x))
+    for (x0, y0, f0, w0), (x1, y1, f1, w1) in zip(FURORE['line'], FURORE['line'][1:]):
+        ex, ey = x1 - x0, y1 - y0; t = np.clip(((x - x0) * ex + (y - y0) * ey) / (ex * ex + ey * ey), 0, 1); d = np.hypot(x - x0 - ex * t, y - y0 - ey * t); k = d < best
+        best[k], floor[k], wide[k] = d[k], (f0 + (f1 - f0) * t)[k], (w0 + (w1 - w0) * t)[k]
+    cap = floor + np.maximum(best - wide, 0) * 2.6; out[at_] = np.minimum(out[at_], cap); return out
+# The rock a road's tunnels go through, where the elevation has it worn down: a spur over each, falling away gently inland and steeply to the sea.
+def spurs(name, h, half, step, level):
+    z = np.load(f'{CACHE}/{name}-line.npz'); n = len(h); gx, gy = np.meshgrid(np.arange(n) * step - half, half - np.arange(n) * step); out = h.copy(); edge = np.where(np.diff(np.r_[0, z['bore'].astype(int), 0]))[0]
+    tx, ty = np.gradient(z['X']), np.gradient(z['Y'])
+    for a, b in zip(edge[::2], edge[1::2]):
+        X, Y, H = z['X'][a:b], z['Y'][a:b], z['H'][a:b] + level; near = (gx > X.min() - 90) & (gx < X.max() + 90) & (gy > Y.min() - 90) & (gy < Y.max() + 90); x, y = gx[near], gy[near]
+        d = np.hypot(x[:, None] - X, y[:, None] - Y); k = d.argmin(1); d = d.min(1); m = (a + b) // 2
+        # (Uphill's whichever side of it stands higher, over the whole of it.)
+        def side(s): i = [np.clip(int(round(v / step)), 0, n - 1) for v in (half - Y[len(Y) // 2] - s * tx[m] * 28, X[len(X) // 2] - s * ty[m] * 28 + half)]; return h[i[0], i[1]]
+        up = 1 if side(1) > side(-1) else -1; off = up * (tx[m] * (y - Y[k]) - ty[m] * (x - X[k])) / np.hypot(tx[m], ty[m])
+        out[near] = np.maximum(out[near], H[k] + 12 - np.maximum(d - 12, 0) * np.where(off > 0, .5, 1.2))
+    return out
+def amalfi_coast(h, half, step, at, level):
+    sea = ndi.binary_opening(h < .6, iterations=2); parts, count = ndi.label(sea); big = np.bincount(parts.ravel()) * step * step > 3e5; big[0] = False; sea = big[parts]
+    out = np.where(sea, np.minimum(h, -8), np.maximum(h, 1.2)); return out if step > 60 else fjord(carve('amalfi-coast', spurs('amalfi-coast', out, half, step, level), half, step, level, bank=1.5, cut=2.2), half, step, at)
+def amalfi_coast_tint(c, half, step): return c if half > 9000 else road_tint('amalfi-coast', c, half, step, (.17, .17, .165))
 def stelvio_tint(c, half, step): return c if half > 9000 else road_tint('stelvio', c, half, step, (.16, .16, .16))
 def nordschleife_tint(c, half, step): return c if half > 9000 else road_tint('nordschleife', paved('nordschleife', c, half, step, 60), half, step, (.12, .12, .125))
 def paved(name, c, half, step, reach):

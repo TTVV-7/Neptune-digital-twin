@@ -1,0 +1,33 @@
+// World Drive's Android app (docs/android-app.md): worlddrive.app in a full-screen Chrome (a Trusted
+// Web Activity). There's no game code in it, so the game's updates need no new version of the app.
+plugins { id "com.android.application" version "8.13.0" }
+
+android {
+    // The app's id on Google Play. It can never change once the app's been uploaded.
+    namespace "app.worlddrive"
+    compileSdk 36
+
+    defaultConfig {
+        applicationId "app.worlddrive"
+        minSdk 24
+        // What Google Play asks of new apps since August 31, 2026.
+        targetSdk 36
+        // One more for each version uploaded to Google Play.
+        versionCode 1
+        versionName "1.0"
+    }
+
+    buildTypes {
+        // Not signed here: the key is the owner's and never in this public repository.
+        release { minifyEnabled true; shrinkResources true; proguardFiles getDefaultProguardFile("proguard-android-optimize.txt") }
+    }
+
+    compileOptions {
+        sourceCompatibility JavaVersion.VERSION_17
+        targetCompatibility JavaVersion.VERSION_17
+    }
+}
+
+dependencies {
+    implementation "com.google.androidbrowserhelper:androidbrowserhelper:2.8.0"
+}

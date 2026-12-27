@@ -17,13 +17,16 @@ R = 6371008.8; RAD = math.pi / 180
 
 # box: what to ask OpenStreetMap for ([ south, west, north, east ], in so many tiles); pick: which of its ways;
 # rel: or the relation they're listed in; first: where it starts; clockwise: a circuit's way round; wide: where the
-# map doesn't say; soft: how far (m) its heights are evened out; steep: the most it climbs; bank: the most it leans in a bend.
+# map doesn't say; east: the part of it between these longitudes, driven eastward; bores: its tunnels are kept, each with the land's height over it; soft: how far (m) its heights are evened out; steep: the most it climbs; bank: the most it leans in a bend.
 DRIVES = {
     'stelvio': {'box': [46.51, 10.40, 46.575, 10.535, 3, 3], 'pick': lambda t: 'Statale 38' in t.get('name', ''), 'wide': 6.4, 'soft': 150, 'steep': .125, 'bank': .035, 'round': 3.4, 'bend': 1.6},
     'big-sur': {'box': [36.25, -121.92, 36.436, -121.80, 4, 2], 'pick': lambda t: t.get('ref') == 'CA 1', 'cut': [36.306, 36.424], 'north': True, 'wide': 8.2, 'soft': 90, 'steep': .08, 'bank': .05, 'round': 5},
+    'amalfi-coast': {'box': [40.606, 14.470, 40.640, 14.625, 2, 5], 'pick': lambda t: t.get('ref') == 'SS163' and t.get('highway') == 'primary', 'east': [14.4905, 14.5958], 'wide': 6.6, 'soft': 240, 'steep': .07, 'bank': .035, 'round': 3.4, 'bores': True},
     'nordschleife': {'box': [50.32, 6.92, 50.385, 7.02, 4, 4], 'rel': '38566', 'first': [50.34640, 6.96640], 'clockwise': True, 'wide': 8.6, 'soft': 32, 'steep': .175, 'bank': .055, 'round': 4},
     'spa': {'box': [50.42, 5.95, 50.452, 5.985, 2, 2], 'rel': '284560', 'first': [50.44400, 5.96560], 'clockwise': True, 'wide': 12.5, 'soft': 32, 'steep': .175, 'bank': .05, 'round': 4},
 }
+
+ROOF = [30, 22, 15, 9, 4.5, 0, -4.5, -9, -15, -22, -30]
 
 def osm(name):
     f = f'{CACHE}/{name}-osm.json'
@@ -89,6 +92,7 @@ def route(name):
     back = False
     if loop: back = (np.sum(x[:-1] * y[1:] - x[1:] * y[:-1]) < 0) != q.get('clockwise', True)
     elif q.get('north'): back = y[-1] < y[0]
+    elif 'east' in q: back = x[-1] < x[0]
     if back: x, y, of = x[::-1], y[::-1], of[::-1]
     s = np.r_[0, np.cumsum(np.hypot(np.diff(x), np.diff(y)))]; total = int(s[-1]); one = np.arange(total) * (s[-1] / total)
     X, Y = np.interp(one, s, x), np.interp(one, s, y); way = np.searchsorted(s, one, side='right') - 1; tags = [d['ways'][i][1] for i in of]
@@ -96,6 +100,8 @@ def route(name):
         fx, fy = (q['first'][1] - at[1]) * m * cos, (q['first'][0] - at[0]) * m; k = int(np.argmin(np.hypot(X - fx, Y - fy))); X, Y, way = np.roll(X, -k), np.roll(Y, -k), np.roll(way, -k)
     if 'cut' in q:
         lat = Y / m + at[0]; keep = (lat > q['cut'][0]) & (lat < q['cut'][1]); a, b = np.where(keep)[0][[0, -1]]; X, Y, way = X[a:b + 1], Y[a:b + 1], way[a:b + 1]
+    if 'east' in q:
+        lon = X / (m * cos) + at[1]; a = int(np.argmax(lon > q['east'][0])); b = len(lon) - 1 - int(np.argmax(lon[::-1] < q['east'][1])); X, Y, way = X[a:b + 1], Y[a:b + 1], way[a:b + 1]
     # Rounded: the map's corners as a driver takes them.
     mode = 'wrap' if loop else 'nearest'
     X0, Y0 = X, Y
@@ -119,10 +125,12 @@ def route(name):
     dx, dy = g(X), g(Y); turn = (dx * g(dy) - dy * g(dx)) / np.maximum((dx ** 2 + dy ** 2) ** 1.5, 1e-6)   # (+: to the left)
     turn = ndi.gaussian_filter1d(turn, 5, mode=mode)
     span = np.array(['bridge' in tags[i] and tags[i]['bridge'] != 'no' for i in way])
+    bore = np.array([q.get('bores', False) and tags[i].get('tunnel') == 'yes' for i in way])
     h = heights_along(Y / m + at[0], X / (m * cos) + at[1])
     # (Under a bridge the tiles have the valley, and so they do a little to each side of it.)
     w = np.where(ndi.binary_dilation(span, iterations=22 if name == 'big-sur' else 10), 1e-5, 1.)
-    if name in ('big-sur', 'stelvio'):
+    w = np.where(ndi.binary_dilation(bore, iterations=8), 1e-5, w)
+    if name in ('big-sur', 'stelvio', 'amalfi-coast'):
         # (On a shelf on a mountainside: a spot read a little off its line is metres low or high, so what's odd counts for less.)
         for _ in range(3): f = fitted(h, w, 200, q['steep'], loop); w = np.where(w < .01, w, 1 / (1 + ((h - f) / 4) ** 2))
     H = fitted(h, w, q['soft'], q['steep'], loop)
@@ -133,7 +141,7 @@ def route(name):
     bank = np.clip(turn * (14 if name in ('nordschleife', 'spa') else 1.2), -1, 1) * q['bank']; bank = ndi.gaussian_filter1d(bank, 10, mode=mode)
     # What's level beside it (m past its edge, to the left and to the right): run-off outside a track's bends, a lay-by here and there on the coast.
     k = ndi.gaussian_filter1d(ndi.maximum_filter1d(np.abs(turn), 25, mode=mode), 12, mode=mode); inner = np.sign(ndi.gaussian_filter1d(turn, 12, mode=mode)); t = np.clip((k - 1 / 260) / (1 / 70), 0, 1); t = t * t * (3 - 2 * t)
-    base, more = {'spa': (3.2, 10), 'nordschleife': (1.6, 2.6), 'stelvio': (.9, .9), 'big-sur': (1.3, 0)}[name]
+    base, more = {'spa': (3.2, 10), 'nordschleife': (1.6, 2.6), 'stelvio': (.9, .9), 'big-sur': (1.3, 0), 'amalfi-coast': (.9, .6)}[name]
     left, right = base + more * t * np.where(inner < 0, 1, .2), base + more * t * np.where(inner > 0, 1, .2)
     if name == 'big-sur':
         nx, ny = -g(Y), g(X); sea = heights_along((Y + ny * 9) / m + at[0], (X + nx * 9) / (m * cos) + at[1]) - H   # (Northbound, the sea's to the left.)
@@ -159,10 +167,15 @@ def route(name):
     print(name, 'left out', missed, 'loop', loop, n, 'm,', len(k), 'points, heights', H.min().round(), H.max().round(), 'grade 50/95/max', np.percentile(grade, [50, 95, 100]).round(3), 'off the tiles', np.sqrt(np.mean((H - h)[w > .5] ** 2)).round(2), np.abs((H - h)[w > .5]).max().round(1), 'tightest', (1 / np.abs(turn).max()).round(1), 'm; spans', int(span.sum()))
     out = {'loop': bool(loop), 'long': n, 'names': names, 'spans': [], 'points': {}}
     edge = np.where(np.diff(np.r_[0, span[k].astype(int), 0]))[0]; out['spans'] = [[int(a), int(b)] for a, b in zip(edge[::2], edge[1::2])]
+    # (A tunnel: which points, and how high the hill stands over it, at so far to the left of its middle, less where the road is.)
+    if bore.any():
+        edge = np.where(np.diff(np.r_[0, bore[k].astype(int), 0]))[0]; nx, ny = -g(Y), g(X); l = np.hypot(nx, ny); nx, ny = nx / l, ny / l
+        out['bores'] = [{'from': int(a), 'to': int(b - 1), 'roof': [[round(float(v), 1) for v in heights_along((Y[k[a:b]] + ny[k[a:b]] * o) / m + at[0], (X[k[a:b]] + nx[k[a:b]] * o) / (m * cos) + at[1]) - H[k[a:b]]] for o in ROOF]} for a, b in zip(edge[::2], edge[1::2])]
+        print('   tunnels', [(b['from'], b['to'], int(k[b['to']] - k[b['from']]), max(b['roof'][len(ROOF) // 2])) for b in out['bores']])
     step_of = lambda v: np.diff(np.round(v).astype(int), prepend=0).tolist()
     out['points'] = {'along': step_of(k), 'east': step_of(X[k] * 100), 'north': step_of(Y[k] * 100), 'high': step_of((H[k] - level) * 100), 'wide': step_of(wide[k] * 100), 'bank': step_of(bank[k] * 1000), 'turn': step_of(turn[k] * 1e4), 'left': step_of(left[k] * 10), 'right': step_of(right[k] * 10)}
     f = f'{OUT}/{name}-road.json'; json.dump(out, open(f, 'w'), separators=(',', ':'), ensure_ascii=False); print('  ', os.path.getsize(f) // 1024, 'KB', names[:4], out['spans'])
-    np.savez(f'{CACHE}/{name}-line.npz', X=X, Y=Y, H=H - level, wide=wide, bank=bank, span=span, left=left, right=right, h=h - level)
+    np.savez(f'{CACHE}/{name}-line.npz', X=X, Y=Y, H=H - level, wide=wide, bank=bank, span=span, left=left, right=right, h=h - level, bore=bore)
 
 if __name__ == '__main__':
     for one in sys.argv[1:]: route(one)
