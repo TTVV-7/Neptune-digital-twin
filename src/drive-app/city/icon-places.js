@@ -790,6 +790,8 @@ export const ICON_PLACES = [
 	// Second Narrows (scripts/blender/grain.py, narrows.py): the grain elevator and its berth, the road bridge, and the railway's with the span that lifts (rail-bridges.js has its rails).
 	{ id: 'vancouver-grain', lat: 49.291409, lon: - 123.030685, far: 1800, reach: 90, heading: 50.5, size: [ 520, 460 ], clear: [ [ - 270, - 5, 285, 112 ], [ - 270, - 200, - 20, - 70 ], [ - 70, - 95, - 20, 5 ] ], flat: [ - 262, 14, 268, 104 ], evened: true, level: 3, works: [ [ - 265, 0, 275, 110 ] ], stand: [ - 235, - 20, - 120, - 90 ],
 		parts: [ [ 'port-bulker', - 128.6, - 153, - 158.7, 0 ] ] },
+	// The old sugar refinery on the south shore (scripts/blender/sugar.py): the brick works on the street, the silos, the raw sugar's shed.
+	{ id: 'vancouver-sugar', lat: 49.2844, lon: - 123.0813, far: 1500, reach: 90, heading: 90, size: [ 190, 380 ], clear: [ [ - 100, - 45, 90, 152 ], [ 0, - 145, 48, - 30 ], [ - 36, - 92, 6, - 34 ], [ 40, - 56, 88, 32 ] ], stand: [ - 118, 160, - 60, 90 ], open: 10 },
 	{ id: 'second-narrows-bridge', lat: 49.296964, lon: - 123.026324, afloat: true, floats: true, far: 2600, reach: 0, heading: 359.1, size: [ 1196, 28 ], clear: [ 0, 0, 0, 0 ], deck: [ 598, [ [ - 598, 48 ], [ - 420, 56.9 ], [ - 340, 60.6 ], [ - 300, 61.7 ], [ - 250, 62.4 ], [ - 215, 62.2 ], [ - 172, 61.1 ], [ - 120, 58.7 ], [ 598, 22.8 ] ], 15, 1 ], open: 12 },
 	{ id: 'second-narrows-rail', lat: 49.295754, lon: - 123.024463, afloat: true, floats: true, far: 2200, reach: 0, heading: 1.56, size: [ 664, 16 ], clear: [ 0, 0, 0, 0 ], open: 12 },
 	{ id: 'vancouver-shipyard', lat: 49.311501, lon: - 123.1130, far: 1500, reach: 9, heading: 90, size: [ 1400, 1000 ], clear: [ 600, - 470, 710, - 280 ] },
@@ -1816,12 +1818,13 @@ export function evenGround( icon, { heights, columns, rows, spacing, west, north
 export function iconsIn( city ) {
 
 	const [ lat0, lon0 ] = city.origin, [ w, h ] = city.size, cos = Math.cos( lat0 * Math.PI / 180 ), had = new Set( ( city.landmarks ?? [] ).map( l => l.id ) );
-	const landmarks = [], replaced = new Set();
+	const landmarks = [], replaced = new Set(), grounds = [];
 	for ( const icon of ICON_PLACES ) {
 
 		const e = ( icon.lon - lon0 ) * Math.PI / 180 * 6371008.8 * cos, n = ( icon.lat - lat0 ) * Math.PI / 180 * 6371008.8;
 		if ( had.has( icon.id ) || icon.kit || icon.placed || ! upNow( icon ) || Math.abs( e ) > w / 2 - icon.reach || Math.abs( n ) > h / 2 - icon.reach ) continue;
 		landmarks.push( { id: icon.id, ...( icon.as ? { as: icon.as } : {} ), code: true, at: [ + e.toFixed( 1 ), + n.toFixed( 1 ) ], heading: icon.heading, size: icon.size ?? [ icon.reach * 2, icon.reach * 2 ], summit: icon.summit, ...( icon.afloat ? { afloat: true } : {} ), ...( icon.deck ? { deck: true } : {} ), ...( icon.foot ? { foot: icon.foot } : {} ), ...( icon.yard ? { yard: icon.yard } : {} ), ...( icon.evened ? { evened: icon.flat, level: icon.level } : {} ), ...( icon.pits ? { pits: icon.pits } : {} ), ...( icon.bare ? { bare: icon.bare } : {} ), ...( icon.works ? { works: icon.works } : {} ), ...( icon.parts ? { parts: icon.parts } : {} ), view: viewOf( icon, e, n ) ?? undefined } );
+		grounds.push( [ icon, e, n ] );
 		city.buildings.forEach( ( [ ring ], index ) => {
 
 			const far = Math.max( 400, icon.reach + 100 );
@@ -1833,7 +1836,8 @@ export function iconsIn( city ) {
 
 	}
 
-	return { landmarks, replaced };
+	// (`within`: whether a spot is on one's own ground, for what a city has apart from its buildings: tanks and silos.)
+	return { landmarks, replaced, within: ( x, y ) => grounds.some( ( [ icon, e, n ] ) => partOf( icon, x - e, y - n ) ) };
 
 }
 
