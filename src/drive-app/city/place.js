@@ -32,7 +32,7 @@ import { STREETS_CREDIT, THINGS, TREES, cityStreets } from './street-records.js'
 import { sectionFor, surfaceOf, widthFor } from './street-section.js';
 import { streetLanes } from './lane-records.js';
 import { besides, driveRoad, layRoad, piecesOf, setLand } from './drive-roads.js';
-import { cutLedges, offsetOf, viewsOf, wonderAt, wonderHeights, wonderStart } from './wonders.js';
+import { cutLedges, inTown, offsetOf, viewsOf, wonderAt, wonderOf, wonderHeights, wonderStart } from './wonders.js';
 import { eastern, european, indian, japanese, lookOf, ownCity, pullIn, REGIONS, regionAt, setbacks, elevatedAt } from './regions.js';
 import { KNOWN_RAILS, pinRails, railHeights } from './rail-bridges.js';
 import { STAYED, fade, laySpan, onSpan, pinSpan } from './stayed-spans.js';
@@ -418,7 +418,7 @@ export async function buildPlace( { lat, lon, half: asked, most = Infinity, name
 	const began = Date.now();
 	const cos0 = cos ?? Math.cos( lat * Math.PI / 180 );
 	// (A famous natural place's own country round it: wonders.js.)
-	const wonder = wonderAt( lat, lon, shift ? 3 : 1 );
+	const wonder = shift && shift.wonder !== undefined ? wonderOf( shift.wonder ) : wonderAt( lat, lon, shift ? 3 : 1 ), town = inTown( wonder, lat, lon );
 	const project = ( la, lo ) => [ ( lo - lon ) * Math.PI / 180 * R * cos0, ( la - lat ) * Math.PI / 180 * R ];
 	const unproject = ( x, y ) => [ lat + y / R * 180 / Math.PI, lon + x / ( R * cos0 ) * 180 / Math.PI ];
 	const parks = SKY_PARKS.filter( ( { from } ) => { const [ x, y ] = project( ...from ); return Math.hypot( x, y ) < ( asked ?? 1100 ) * 1.42 + 2600; } ).map( entry => layPark( entry, project ) );
@@ -3183,7 +3183,7 @@ export async function buildPlace( { lat, lon, half: asked, most = Infinity, name
 
 		}
 		// (What a wonder has in their place.)
-		if ( wonder?.kinds ) {
+		if ( wonder?.kinds && ! town ) {
 
 			const instead = KINDS.map( ( kind, k ) => wonder.kinds[ kind ] ? KINDS.indexOf( wonder.kinds[ kind ] ) : k );
 			for ( let i = 0; i < kinds.length; i ++ ) kinds[ i ] = instead[ kinds[ i ] ];
@@ -3315,8 +3315,8 @@ export async function buildPlace( { lat, lon, half: asked, most = Infinity, name
 		for ( let i = buildings.length - 1; i >= 0; i -- ) { const [ x, y ] = buildings[ i ][ 0 ], e = ( x / 10 + from.east ) / from.wide, n = y / 10 + from.north; if ( wonder.clears.some( b => e > b[ 0 ] && n > b[ 1 ] && e < b[ 2 ] && n < b[ 3 ] ) ) buildings.splice( i, 1 ); }
 
 	}
-	if ( wonder?.low ) for ( const b of buildings ) if ( b[ 2 ] - b[ 1 ] > wonder.low * 10 ) b[ 2 ] = b[ 1 ] + wonder.low * 10;
-	const stand = wonder && ! shift ? wonderStart( wonder, { lat, lon, cos: cos0 }, { columns, rows, spacing, half, heights }, startSpots.map( s => s.at ) ) : facing !== null && ! shift ? { d: - 1, at: [ Math.cos( facing * Math.PI / 180 ), - Math.sin( facing * Math.PI / 180 ) ].map( v => + ( v * 2 * drivesOn( [ lat, lon ] ) ).toFixed( 1 ) ), heading: facing } : sight && standOf( sight, sight.e, sight.n );
+	if ( wonder?.low && ! town ) for ( const b of buildings ) if ( b[ 2 ] - b[ 1 ] > wonder.low * 10 ) b[ 2 ] = b[ 1 ] + wonder.low * 10;
+	const stand = wonder && ! town && ! shift ? wonderStart( wonder, { lat, lon, cos: cos0 }, { columns, rows, spacing, half, heights }, startSpots.map( s => s.at ) ) : facing !== null && ! shift ? { d: - 1, at: [ Math.cos( facing * Math.PI / 180 ), - Math.sin( facing * Math.PI / 180 ) ].map( v => + ( v * 2 * drivesOn( [ lat, lon ] ) ).toFixed( 1 ) ), heading: facing } : sight && standOf( sight, sight.e, sight.n );
 	// (An airport's own grass is clear of all of it.)
 	if ( airfield ) for ( const kind in props ) { const from = props[ kind ], left = []; for ( let i = 0; i < from.length; i += 2 ) if ( ! airfield.test[ kind === 'tree' ? 'clear' : 'on' ]( from[ i ] / 10, from[ i + 1 ] / 10, 4 ) ) left.push( from[ i ], from[ i + 1 ] ); props[ kind ] = left; }
 	// Asked for an airport: out on the runway, lined up to go.
@@ -3341,7 +3341,8 @@ export async function buildPlace( { lat, lon, half: asked, most = Infinity, name
 		standing = standing.concat( pieces );
 		if ( names ) names.of.push( ...pieces.map( () => 0 ) );
 		for ( const [ line ] of pieces ) lanes[ line.slice( 0, 4 ).join() ] = [ 0, 0, 0, wonder.drive === 'race' ? 16 : 0 ];
-		for ( let i = buildings.length - 1; i >= 0; i -- ) { const [ ring ] = buildings[ i ]; for ( let k = 0; k < ring.length; k += 2 ) { const s = drive.near( ring[ k ] / 10, ring[ k + 1 ] / 10, 30 ); if ( s && s.d < drive.road.half[ s.i ] + ( s.left ? drive.road.left : drive.road.right )[ s.i ] + 1.5 ) { buildings.splice( i, 1 ); break; } } }
+		const { lie } = groundOf(), fall = ring => { let low = Infinity, top = - Infinity; for ( let k = 0; k < ring.length; k += 2 ) { const y = lie( ring[ k ] / 10, ring[ k + 1 ] / 10 ); low = Math.min( low, y ); top = Math.max( top, y ); } return top - low; };
+		for ( let i = buildings.length - 1; i >= 0; i -- ) { const [ ring ] = buildings[ i ]; if ( wonder.masonry && ! town && fall( ring ) > 15 ) { buildings.splice( i, 1 ); continue; } for ( let k = 0; k < ring.length; k += 2 ) { const s = drive.near( ring[ k ] / 10, ring[ k + 1 ] / 10, 30 ); if ( s && s.d < drive.road.half[ s.i ] + ( s.left ? drive.road.left : drive.road.right )[ s.i ] + ( drive.road.bore[ s.i ] ? 14 : 1.5 ) ) { buildings.splice( i, 1 ); break; } } }
 
 	}
 
@@ -3354,17 +3355,26 @@ export async function buildPlace( { lat, lon, half: asked, most = Infinity, name
 	}
 
 	// (Not a landmark's own: its model has them.)
-	const stairs = stairsOf( climbs.filter( ( { line } ) => { const [ x, y ] = line[ line.length >> 1 ]; return ! icons.some( icon => partOf( icon, x - icon.e, y - icon.n ) || inYard( [ { ...icon, at: [ icon.e, icon.n ] } ], x, y ) ); } ), groundOf().lie, climbs.length ? streetUnder( roads.filter( ( [ , , kind ] ) => kind !== 'path' ) ) : undefined );
+	const stairs = stairsOf( climbs.filter( ( { line } ) => { const [ x, y ] = line[ line.length >> 1 ]; return ! ( drive && ! town && upCliff( line ) ) && ! icons.some( icon => partOf( icon, x - icon.e, y - icon.n ) || inYard( [ { ...icon, at: [ icon.e, icon.n ] } ], x, y ) ); } ), groundOf().lie, climbs.length ? streetUnder( roads.filter( ( [ , , kind ] ) => kind !== 'path' ) ) : undefined );
 	// (Old walls: city-walls.js.)
 	const ramparts = wonder ? [] : cityWalls( base.layers.infrastructure ?? [], { inFrame, icons: landmarks, roads: standing, buildings: notHere.size ? buildings.filter( b => ! notHere.has( b ) ) : buildings, high: part_?.ramparts?.high, facts: records, roofed: !! part_?.ramparts?.roof, town: !! part_?.ramparts, gone: notHere } );
 	const city = {
 		id: 'place', name, credit: PLACE_CREDIT + ( recorded?.length ? RECORDS_CREDIT[ region ] ?? '' : '' ) + ( photographed?.facts?.length ? LOOKS_CREDIT[ region ] ?? '' : '' ) + ( kept ? STREETS_CREDIT[ region ] ?? '' : trees ? listed.credit : '' ) + ( woods ? TREES_CREDIT[ region ] ?? '' : '' ) + ( land ? SPACE.LAND_CREDIT : '' ) + ( crops && counts.farms ? crops.credit : '' ) + groundCredit( region, lat, lon ), origin: [ lat, lon ], size: [ 2 * half, 2 * half ], raised: Math.round( raised ), dry: counts.dry ?? 0, cos: cos0,
 		starts: [ { name, at: start.at, heading: start.heading } ],
 		ground: { columns, rows, spacing, west: - half, north: half, kinds_names: KINDS, heights, kinds, moved, ...( basins.length ? { basins: basins.map( b => [ ...b ] ) } : {} ), ...( land?.canopy ? { canopy: land.canopy } : {} ), ...( counts.farms ? { farm, farmTurn } : {} ), shores: narrows ? withNarrows( shoreFromRings( outlines, { columns, rows, spacing, half } ), narrows, i => kinds[ i ] === SEA || kinds[ i ] === LAKE, dug ) : shoreFromRings( outlines, { columns, rows, spacing, half } ), ...part_?.bank ? { walled: true } : {} },
-		graded: true, ...( ramparts.length ? { ramparts } : {} ), ...( airfield ? { airport: airfield.record } : {} ), ...parks_, ...wonder && { wonder: wonder.id, ...wonder.water && { water: wonder.water }, ...wonder.drive && { drive: wonder.drive }, calm: !! wonder.calm, views: viewsOf( wonder, [ lat, lon ], cos0 ) }, region, styles, buildings: notHere.size ? buildings.filter( b => ! notHere.has( b ) ) : buildings, roads: standing, lanes, crosswalks, ...( names ? { names } : {} ), ...( el ? { el } : {} ), ...( over ? { over } : {} ), ...( lifted.length ? { viaducts: lifted } : {} ), ...( skyparks ? { skyparks } : {} ), ...( cableways ? { cableways } : {} ), ...( piered.size ? { piers: standing.flatMap( ( road, i ) => piered.has( road ) ? [ i ] : [] ) } : {} ), ...( ferries.length ? { ferries } : {} ), rails: rails.filter( ( _, i ) => ! paved[ i ] ), trams, ...crooked.length && { crooked: { lines: crooked, width: part_.crooked.width, deep: part_.crooked.deep } }, landmarks: icons.map( icon => ( { id: icon.id, ...( icon.as ? { as: icon.as } : {} ), ...( icon.kit ? {} : { code: true } ), at: [ + icon.e.toFixed( 1 ), + icon.n.toFixed( 1 ) ], heading: icon.heading, summit: icon.summit, ...icon.foot && { foot: icon.foot }, ...icon.yard && { yard: icon.yard }, ...icon.bare && { bare: icon.bare }, ...icon.works && { works: icon.works }, ...icon.pits && { pits: icon.pits }, ...icon.deck && { deck: true }, ...icon.floats && { afloat: true }, ...icon.ride && { ride: icon.ride }, ...icon.skaters && { skaters: icon.skaters }, ...icon.ball && { ball: true }, size: icon.size ?? [ icon.reach * 2, icon.reach * 2 ], view: viewOf( icon, icon.e, icon.n ) ?? undefined } ) ).concat( ports.filter( icon => ! icons.includes( icon ) ).map( icon => ( { id: icon.id, off: true, at: [ + icon.e.toFixed( 1 ), + icon.n.toFixed( 1 ) ], heading: icon.heading, works: icon.works, size: icon.size } ) ) ), props, named_roads: {}, bridges: suspended, ...crossings.length && { spans: crossings }, ...parkbridges.length && { parkbridges }, under, passages, entrances, ...trees && { trees, ...! kept && { listed: true } }, ...street && { street }, ...woods && { woods }, ...fair && { fair }, ...hard.length && { hard }, ...tracked && { tracked }, ...pools.length && { pools }, ...stairs.length && { stairs },
+		graded: true, ...( ramparts.length ? { ramparts } : {} ), ...( airfield ? { airport: airfield.record } : {} ), ...parks_, ...wonder && { wonder: wonder.id, ...wonder.water && { water: wonder.water }, ...wonder.drive && { drive: wonder.drive }, calm: !! wonder.calm && ! town, views: viewsOf( wonder, [ lat, lon ], cos0 ) }, region, styles, buildings: notHere.size ? buildings.filter( b => ! notHere.has( b ) ) : buildings, roads: standing, lanes, crosswalks, ...( names ? { names } : {} ), ...( el ? { el } : {} ), ...( over ? { over } : {} ), ...( lifted.length ? { viaducts: lifted } : {} ), ...( skyparks ? { skyparks } : {} ), ...( cableways ? { cableways } : {} ), ...( piered.size ? { piers: standing.flatMap( ( road, i ) => piered.has( road ) ? [ i ] : [] ) } : {} ), ...( ferries.length ? { ferries } : {} ), rails: rails.filter( ( _, i ) => ! paved[ i ] ), trams, ...crooked.length && { crooked: { lines: crooked, width: part_.crooked.width, deep: part_.crooked.deep } }, landmarks: icons.map( icon => ( { id: icon.id, ...( icon.as ? { as: icon.as } : {} ), ...( icon.kit ? {} : { code: true } ), at: [ + icon.e.toFixed( 1 ), + icon.n.toFixed( 1 ) ], heading: icon.heading, summit: icon.summit, ...icon.foot && { foot: icon.foot }, ...icon.yard && { yard: icon.yard }, ...icon.bare && { bare: icon.bare }, ...icon.works && { works: icon.works }, ...icon.pits && { pits: icon.pits }, ...icon.deck && { deck: true }, ...icon.floats && { afloat: true }, ...icon.ride && { ride: icon.ride }, ...icon.skaters && { skaters: icon.skaters }, ...icon.ball && { ball: true }, size: icon.size ?? [ icon.reach * 2, icon.reach * 2 ], view: viewOf( icon, icon.e, icon.n ) ?? undefined } ) ).concat( ports.filter( icon => ! icons.includes( icon ) ).map( icon => ( { id: icon.id, off: true, at: [ + icon.e.toFixed( 1 ), + icon.n.toFixed( 1 ) ], heading: icon.heading, works: icon.works, size: icon.size } ) ) ), props, named_roads: {}, bridges: suspended, ...crossings.length && { spans: crossings }, ...parkbridges.length && { parkbridges }, under, passages, entrances, ...trees && { trees, ...! kept && { listed: true } }, ...street && { street }, ...woods && { woods }, ...fair && { fair }, ...hard.length && { hard }, ...tracked && { tracked }, ...pools.length && { pools }, ...stairs.length && { stairs },
 	};
 	progress( 0.9, 'Nearly there' );
 	return { city, took: { all: Date.now() - began, fetched }, counts: { ...counts, buildings: buildings.length, roads: roads.length, trees: props.tree.length / 2, bytes: built.bytes + ways.bytes + base.bytes + elevation.bytes + ( land?.bytes ?? 0 ) + ( crops?.bytes ?? 0 ), land: land?.bytes ?? 0, release: version } };
+
+	// (Steps up the cliffs by a famous road, steeper than the land's own shape has them: they'd stand on walls as high as the cliff.)
+	function upCliff( line ) {
+
+		const { lie } = groundOf();
+		for ( let i = 1; i < line.length; i ++ ) { const run = Math.hypot( line[ i ][ 0 ] - line[ i - 1 ][ 0 ], line[ i ][ 1 ] - line[ i - 1 ][ 1 ] ), side = [ - ( line[ i ][ 1 ] - line[ i - 1 ][ 1 ] ) / ( run || 1 ) * 3, ( line[ i ][ 0 ] - line[ i - 1 ][ 0 ] ) / ( run || 1 ) * 3 ], [ x, y ] = line[ i ]; if ( run > 1 && ( Math.abs( lie( ...line[ i ] ) - lie( ...line[ i - 1 ] ) ) > run * 0.8 || Math.abs( lie( x + side[ 0 ], y + side[ 1 ] ) - lie( x - side[ 0 ], y - side[ 1 ] ) ) > 6 ) ) return true; }
+		return false;
+
+	}
 
 	// What the map has along a famous road gives way to it: its own ways there, and where others would cross its surface.
 	function giveWay() {
