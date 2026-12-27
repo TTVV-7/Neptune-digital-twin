@@ -132,6 +132,8 @@ import { bestStart, heightIn, opened, wonderOf } from './wonders.js';
 import { softShadows } from './soft-shadows.js';
 import { updateWind } from './wind.js';
 import { buildGrass } from './grass.js';
+import { lightBeams } from './beams.js';
+import { groundMirrored } from './ground-materials.js';
 import { AIR, cityLights, movingLights, nightLights, setNight } from './lighting.js';
 import { startDaytime } from './daytime.js';
 import { startReflections } from './reflections.js';
@@ -251,7 +253,9 @@ const camera = new PerspectiveCamera( 60, window.innerWidth / window.innerHeight
 // The finishing pass (look.js), on a computer, once it's loaded.
 let look = null;
 let lookOff = false, lookPlain = false;
-const looking = cityLook( renderer, scene, camera, { small: ! shadows, sun: facadeSun, dark: () => daytime.state.night, sunShare: () => daytime.state.sunlit * sky.dome.material.uniforms.sunShare.value } ).then( made => {
+// How wet the streets look (under a roof, dry).
+let wetSeen = 0;
+const looking = cityLook( renderer, scene, camera, { small: ! shadows, sun: facadeSun, dark: () => daytime.state.night, wet: () => wetSeen, sunShare: () => daytime.state.sunlit * sky.dome.material.uniforms.sunShare.value } ).then( made => {
 
 	if ( lookOff ) return void ( renderer.toneMapping = cityTone() );
 	look = made;
@@ -665,7 +669,9 @@ const daytime = startDaytime( { lights, sky, toward: facadeSun, base: weather.ba
 if ( Number.isFinite( parseFloat( params.get( 'time' ) ) ) ) daytime.hold( parseFloat( params.get( 'time' ) ) );
 const reflections = startReflections( sky.dome.material.uniforms );
 const moving = movingLights();
-scene.add( moving.points );
+// And their beams in the rain (beams.js).
+const beams = lightBeams();
+scene.add( moving.points, beams.mesh );
 function showTime() {
 
 	$( 'time' ).replaceChildren( Object.assign( document.createElement( 'span' ), { textContent: 'Time' } ), daytime.name );
@@ -737,9 +743,14 @@ function light( dt ) {
 	// (Lamps come on under a black sky too: a storm's afternoon is half a dusk.)
 	// (And in a tunnel.)
 	const night = Math.max( daytime.state.night, weather.state.kind === 'storm' ? 0.35 * weather.state.shown : 0, 0.55 * below.state.dark );
-	setNight( { night, wet: weather.wet, renderer, reach: scene.fog.far, glowing: [ ...city?.lights?.glowing ?? [], moving.points ] } );
+	const roofed = weather.sheltered;
+	wetSeen = roofed ? Math.max( 0, wetSeen - dt * 1.5 ) : wetSeen < weather.wet ? Math.min( weather.wet, wetSeen + dt * 1.5 ) : weather.wet;
+	// (The finishing pass turns this on again, each frame it's run.)
+	groundMirrored.value = 0;
+	setNight( { night, wet: wetSeen, renderer, reach: scene.fog.far, glowing: [ ...city?.lights?.glowing ?? [], moving.points ] } );
 	for ( const material of city?.glowing ?? [] ) material.emissiveIntensity = night * 1.6;
 	moving.begin( camera );
+	const inAir = beams.begin( camera, roofed ? 0 : weather.thick, night, dt );
 	if ( night > 0.01 ) {
 
 		city?.lights?.update( camera, dt );
@@ -748,17 +759,21 @@ function light( dt ) {
 
 			moving.beams( driver, lit );
 			if ( ! float.on && ! driver.aircraft?.on ) moving.car( driver.east, driver.north, driver.y, driver.heading * Math.PI / 180, driver.front ?? 1.5, driver.rear ?? 1.5, driver.width ?? 1.6, driver.pedal < 0, ( driver.length ?? 4 ) < 3 ? 0.55 : 0.7, Math.min( 1, ( driver.height ?? 1.6 ) * 0.36 ) );
+			if ( inAir && ! float.on && ! driver.aircraft?.on ) beams.car( driver.east, driver.north, driver.y, driver.heading * Math.PI / 180, driver.pitch ?? 0, driver.front ?? 1.5, driver.width ?? 1.6, Math.min( 1, ( driver.height ?? 1.6 ) * 0.36 ), 1, true );
 
 		} else moving.beams( driver, 0 );
 		for ( const other of city?.traffic?.cars ?? [] ) {
 
 			if ( ! other.on || other.knocked || ! Number.isFinite( other.e + other.n + other.y + other.heading ) ) continue;
 			moving.car( other.e, other.n, other.y, other.heading, other.length / 2, other.length / 2, other.width ?? 1.9, other.brake ?? other.speed < 0.5, 1 );
+			if ( inAir ) beams.car( other.e, other.n, other.y, other.heading, other.pitch ?? 0, other.length / 2, other.width ?? 1.9 );
 
 		}
 
 	}
 
+	if ( inAir ) beams.lamps( city?.lights );
+	beams.end();
 	chase.light( moving, night );
 	moving.end();
 	below.light( { lights, scene, base: weather.base, night: daytime.state.night, glare: undergrounds().flatMap( u => u.under?.glare ?? [] ), ride: driver.active ? driver : null } );
