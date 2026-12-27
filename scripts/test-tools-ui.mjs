@@ -3,7 +3,9 @@
 // dragging it moves nothing. Move (J) shows the east, north and up arrows and the turning ring, and
 // a drag on the pour slides it. Push/Pull (K) shows no move arrows: a click on the pour's east side
 // picks it, and then its arrow is all that shows (its top's push/pull arrow before that). Measure (M) starts the Measure
-// tool, and Esc ends it, back on Push/Pull. The edit bar keeps clear of Below ground.
+// tool, and Esc ends it, back on Push/Pull. The edit bar keeps clear of Below ground. With the
+// library closed the bar and its keys work on what's selected, M measures, and the Controls panel
+// lists only keys that work.
 //
 // Needs Playwright with Chromium. TEST_VITE_PORT picks the port (default 5213), or TEST_BASE=<url>
 // uses a dev server that's already running; TEST_SCREENSHOTS=<folder> saves pictures.
@@ -320,6 +322,106 @@ test( 'the edit bar keeps clear of Below ground', async () => {
 	const overlap = bar.left < below.right && below.left < bar.right && bar.top < below.bottom && below.top < bar.bottom;
 	assert.ok( ! overlap, `apart: ${ JSON.stringify( { bar, below } ) }` );
 	await shot( 'tools-edit-bar' );
+
+} );
+
+// The Controls panel's keys now, once it has caught up: [ keys, text ] a row.
+async function legendNow() {
+
+	await page.waitForTimeout( 500 );
+	return page.evaluate( () => [ ...document.querySelectorAll( '#legend .rows dt' ) ].map( dt => [ dt.textContent.trim(), dt.nextElementSibling.textContent ] ) );
+
+}
+
+test( 'library closed: the bar comes and goes with the selection, by the left edge, and J and K work', async () => {
+
+	await page.evaluate( () => window.twin.sidebar.select( null ) );
+	await page.keyboard.press( 'KeyL' );
+	await frames( 3 );
+	assert.equal( await page.evaluate( () => window.twin.sidebar.isOpen() ), false, 'closed' );
+	assert.equal( await page.isVisible( '.tool-bar' ), false, 'nothing selected: no bar' );
+	await page.keyboard.press( 'KeyJ' );
+	await frames( 2 );
+	assert.equal( ( await toolNow() ).tool, 'select', 'and J does nothing' );
+
+	const was = await block();
+	const middle = await screenOf( was.east, was.north, was.levels.top );
+	await page.mouse.click( middle.x, middle.y );
+	await frames( 3 );
+	assert.equal( await page.evaluate( () => window.twin.sidebar.getSelected() === window.block ), true, 'a click selects it' );
+	assert.ok( await page.isVisible( '.tool-bar' ), 'the bar shows' );
+	const left = await page.evaluate( () => document.querySelector( '.tool-bar' ).getBoundingClientRect().left );
+	assert.ok( left >= 0 && left < 40, `by the left edge, not where the library was: ${ left }` );
+	assert.ok( ( await legendNow() ).some( ( [ keys ] ) => keys === 'J/K' ), 'the Controls panel lists J / K' );
+
+	await page.keyboard.press( 'KeyJ' );
+	await frames( 3 );
+	assert.deepEqual( await toolNow(), { tool: 'move', handles: 'move', pressed: [ 'move' ] } );
+	assert.deepEqual( types( await handlesNow() ), [ 'axis', 'turn' ] );
+	await shot( 'tools-library-closed' );
+	await page.keyboard.press( 'KeyK' );
+	await frames( 3 );
+	assert.deepEqual( await toolNow(), { tool: 'push', handles: 'push', pressed: [ 'push' ] } );
+	await page.click( '.tool-bar button[data-tool="move"]' );
+	await frames( 3 );
+	assert.equal( ( await toolNow() ).tool, 'move', 'its buttons too' );
+
+	// Esc lets go of it and goes back to Select, so the next click on something can't slide it.
+	await page.keyboard.press( 'Escape' );
+	await frames( 3 );
+	assert.equal( await page.evaluate( () => window.twin.sidebar.getSelected() ?? null ), null, 'let go' );
+	assert.equal( ( await toolNow() ).tool, 'select' );
+	assert.equal( await page.isVisible( '.tool-bar' ), false, 'the bar is gone' );
+
+} );
+
+test( 'library closed: M measures, listed in the Controls panel, and Esc ends it', async () => {
+
+	assert.ok( ( await legendNow() ).some( ( [ keys, text ] ) => keys === 'M' && /measure/i.test( text ) ), 'listed while flying' );
+	await page.keyboard.press( 'KeyM' );
+	await frames( 3 );
+	assert.equal( ( await toolNow() ).tool, 'measure' );
+	assert.equal( await page.evaluate( () => window.twin.sidebar.getTool() === window.twin.measure.tool ), true, 'measuring' );
+	assert.ok( await page.isVisible( '.tool-bar' ), 'the bar shows while measuring' );
+	assert.equal( await page.evaluate( () => window.twin.sidebar.isOpen() ), false, 'the library stays closed' );
+	const was = await block();
+	for ( const [ east, north ] of [ [ - 1, - 1 ], [ 1, - 1 ] ] ) {
+
+		const at = await screenOf( was.east + east, was.north + north, was.levels.top );
+		await page.mouse.move( at.x, at.y );
+		await page.mouse.click( at.x, at.y );
+		await frames( 3 );
+
+	}
+
+	assert.equal( await page.evaluate( () => window.twin.measure.done ), true, 'two clicks measure' );
+	assert.equal( await page.evaluate( () => window.twin.sidebar.isOpen() ), false, 'still closed' );
+	await shot( 'tools-measure-closed' );
+	await page.keyboard.press( 'Escape' );
+	await frames( 3 );
+	assert.equal( await page.evaluate( () => window.twin.sidebar.getTool() ), null, 'ended' );
+	assert.equal( ( await toolNow() ).tool, 'select' );
+	assert.equal( await page.isVisible( '.tool-bar' ), false );
+
+} );
+
+test( 'walking, K is the next character: the Controls panel lists J alone for what\'s selected', async () => {
+
+	await page.evaluate( () => {
+
+		window.twin.controls.setMode( 'walk' );
+		window.twin.sidebar.select( window.block );
+
+	} );
+	await frames( 3 );
+	const keys = ( await legendNow() ).map( ( [ keys ] ) => keys );
+	assert.ok( keys.includes( 'J' ) && ! keys.includes( 'J/K' ), JSON.stringify( keys ) );
+	await page.keyboard.press( 'KeyJ' );
+	await frames( 2 );
+	assert.equal( ( await toolNow() ).tool, 'move' );
+	await page.keyboard.press( 'Escape' );
+	await page.evaluate( () => window.twin.controls.setMode( 'fly' ) );
+	await frames( 2 );
 	assert.deepEqual( errors, [] );
 
 } );

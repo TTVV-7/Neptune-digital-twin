@@ -9,6 +9,7 @@ import { countDaily } from './stats.js';
 import { METRICS } from '../../src/drive-app/stats-protocol.js';
 import { blankOf } from '../../src/blank-site.js';
 import { dwgToDxf } from './dwg.js';
+import { getExport } from './build-exports.js';
 
 // World Drive Build (worlddrive.app/build/, docs/build.md): the construction mock-up app (the
 // Neptune digital twin's app, built for World Drive by vite.drive.config.js's buildApp) on World
@@ -112,10 +113,12 @@ export function isBuildApi( url ) {
 export async function buildApi( context ) {
 
 	const { request, url } = context;
-	const site = request.headers.get( 'Sec-Fetch-Site' );
-	if ( site && site !== 'same-origin' && site !== 'none' ) throw new HttpError( 403, 'Forbidden' );
 	const prefix = PREFIXES.find( p => url.pathname.startsWith( p ) );
 	const parts = url.pathname.slice( prefix.length ).split( '/' );
+	// The MCP server's download links (build-exports.js), opened from a chat: from another site.
+	if ( parts.length === 2 && parts[ 0 ] === 'exports' ) return await getExport( context, parts[ 1 ] );
+	const site = request.headers.get( 'Sec-Fetch-Site' );
+	if ( site && site !== 'same-origin' && site !== 'none' ) throw new HttpError( 403, 'Forbidden' );
 	// A DWG to convert to DXF (dwg.js): its bytes, not JSON, so it makes its own same-origin checks.
 	if ( parts.join( '/' ) === 'dwg-to-dxf' ) {
 

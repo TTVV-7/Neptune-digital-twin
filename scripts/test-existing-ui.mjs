@@ -340,6 +340,40 @@ test( 'the datum, typed in the Show panel: levels as EL in the P panel, and take
 
 } );
 
+test( 'the map\'s estimate of the datum: shown in the empty box, taken by Enter or "map", never over a datum that\'s set', async () => {
+
+	const input = page.locator( '#layers .drawing-settings .datum' );
+	await page.evaluate( () => window.twin.datum.set( null ) );
+	// As main.js gives it on a map site (the measured ground less the geoid).
+	await page.evaluate( () => window.twin.datum.setEstimate( 4.63 ) );
+	assert.equal( await input.getAttribute( 'placeholder' ), '≈ EL 4.6' );
+	assert.match( await input.getAttribute( 'title' ), /From the map, the site point is about EL 4\.6 \(Google's ground over the EGM96 geoid: within 2 m or so\)/ );
+	// Enter on the empty box takes it.
+	await input.fill( '' );
+	await input.press( 'Enter' );
+	assert.equal( await page.evaluate( () => window.twin.datum.el ), 4.6 );
+	assert.match( await page.locator( '.toast' ).last().textContent(), /Datum from the map: the site point is about EL 4\.6/ );
+	// A surveyed EL typed over it; then "map" brings the estimate back.
+	await input.fill( String( DATUM ) );
+	await input.press( 'Enter' );
+	assert.equal( await page.evaluate( () => window.twin.datum.el ), DATUM );
+	await input.fill( 'map' );
+	await input.press( 'Enter' );
+	assert.equal( await page.evaluate( () => window.twin.datum.el ), 4.6 );
+	// With a datum set, emptying the box still clears it (not the estimate).
+	await input.fill( '' );
+	await input.press( 'Enter' );
+	assert.equal( await page.evaluate( () => window.twin.datum.el ), null );
+	// No estimate (a blank site): the box as it was, and "map" refused.
+	await page.evaluate( () => window.twin.datum.setEstimate( null ) );
+	assert.equal( await input.getAttribute( 'placeholder' ), 'EL' );
+	await input.fill( 'map' );
+	await input.press( 'Enter' );
+	assert.equal( await page.evaluate( () => window.twin.datum.el ), null );
+	assert.match( await page.locator( '.toast' ).last().textContent(), /No map estimate here/ );
+
+} );
+
 test( 'a block in the notch of an existing L: cast against it on two faces, dowelled in, formed on the others; a demo pedestal', async () => {
 
 	await fresh();
