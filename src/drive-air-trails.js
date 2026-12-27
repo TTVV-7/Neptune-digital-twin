@@ -27,67 +27,99 @@ const NEAR = [ 1.2, 5 ];
 // And from this near (m) they get no wider in the picture, so they stay thin streams.
 const THIN = 9;
 
-// How high up it (shares of its height) its back corners are looked for, in turn: about where tail lights are.
-const LEVELS = [ 0.48, 0.4, 0.55, 0.32, 0.24, 0.65 ];
-// Lower still, only for what has nothing back there higher up: a scooter's back wheel, under who's standing on it.
-const LOW = [ 0.16, 0.1 ];
+// How high off the ground (m) its back corners are looked for, in turn: about where a bumper is. Not a share of
+// its height: an ice cream van's is mostly the cone on its roof. No more than LOWER of its height, though.
+const LEVELS = [ 0.6, 0.5, 0.72, 0.4, 0.9, 1.2, 1.6 ];
+const LOWER = 0.48;
+// Lower still (shares of its height), only for what has nothing back there higher up: a scooter's back wheel.
+const LOW = [ 0.24, 0.16, 0.1 ];
 
 const _dir = new Vector3();
 const _into = new Matrix4();
 const _matrix = new Matrix4();
 const _p = new Vector3();
 
-// Where a ride's back corners really are, in its pivot's frame: [ left, right ], each { x, y, z }. Its box won't
-// do: it's as wide as its mirrors, a blade or its fenders, and as long as a spoiler, and a rounded
-// tail's corners are well inside it. The body's cut across at one height after another, and a corner is
-// the point furthest out and back at once, each side's its own (a ladder or a hose is on one). The box's own
-// if there's nothing to cut there.
-export function backCorners( pivot, size ) {
+// Where a ride's back corners really are, in its pivot's frame: [ left, right ], each { x, y, z }, or null with
+// nothing to see there. Its box won't do: it's as wide as its mirrors, a blade or its fenders, and as long as a
+// spoiler, and a rounded tail's corners are well inside it. The body's cut across at one height after another, and
+// a corner is the point furthest out and back at once, each side's its own (a ladder or a hose is on one). `scale`:
+// the pivot's own; `body`: what's in it to look at (its boat, say, not the car hidden while it's one).
+export function backCorners( pivot, scale = 1, body = pivot ) {
 
-	const s = size.scale;
-	// (Only its back quarter: not what's wide further forward.)
-	const from = ( size.rear - ( size.length ?? size.rear * 2 ) * 0.28 ) / s;
-	const cuts = [ ...LEVELS, ...LOW ].map( level => ( { y: level * size.height / s, sides: [ 0, 1 ].map( () => ( { best: - Infinity, x: 0, z: 0 } ) ) } ) );
-	pivot.updateWorldMatrix( true, true );
+	const shapes = [];
+	const box = { wide: 0, front: Infinity, back: - Infinity, top: - Infinity };
+	pivot.updateWorldMatrix( true, false );
+	pivot.updateMatrixWorld( true );
 	_into.copy( pivot.matrixWorld ).invert();
-	pivot.traverseVisible( mesh => {
+	body.traverseVisible( mesh => {
 
 		const at = mesh.geometry?.attributes?.position;
 		// (Glows and glass sheets round it aren't its body, nor what's not in triangles.)
 		if ( ! mesh.isMesh || mesh.isInstancedMesh || ! at || [ mesh.material ].flat().every( m => m.transparent || m.visible === false ) ) return;
 		_matrix.multiplyMatrices( _into, mesh.matrixWorld );
 		const points = new Float32Array( at.count * 3 );
-		for ( let i = 0; i < at.count; i ++ ) _p.fromBufferAttribute( at, i ).applyMatrix4( _matrix ).toArray( points, i * 3 );
-		const index = mesh.geometry.index;
-		const count = index ? index.count : at.count;
-		for ( let i = 0; i + 2 < count; i += 3 ) for ( let k = 0; k < 3; k ++ ) {
+		for ( let i = 0; i < at.count; i ++ ) {
 
-			const a = ( index ? index.getX( i + k ) : i + k ) * 3;
-			const b = ( index ? index.getX( i + ( k + 1 ) % 3 ) : i + ( k + 1 ) % 3 ) * 3;
-			if ( points[ a + 2 ] < from && points[ b + 2 ] < from ) continue;
-			const ya = points[ a + 1 ], yb = points[ b + 1 ];
-			for ( const cut of cuts ) {
-
-				if ( ( ya < cut.y ) === ( yb < cut.y ) ) continue;
-				const t = ( cut.y - ya ) / ( yb - ya );
-				const z = points[ a + 2 ] + ( points[ b + 2 ] - points[ a + 2 ] ) * t;
-				if ( z < from ) continue;
-				const x = points[ a ] + ( points[ b ] - points[ a ] ) * t;
-				const side = cut.sides[ x < 0 ? 0 : 1 ];
-				if ( Math.abs( x ) + z > side.best ) Object.assign( side, { best: Math.abs( x ) + z, x, z } );
-
-			}
+			// (As drawn: the pickup's is a model with bones, far from where its points alone would be.)
+			mesh.getVertexPosition( i, _p ).applyMatrix4( _matrix ).toArray( points, i * 3 );
+			box.wide = Math.max( box.wide, Math.abs( _p.x ) * 2 );
+			box.front = Math.min( box.front, _p.z );
+			box.back = Math.max( box.back, _p.z );
+			box.top = Math.max( box.top, _p.y );
 
 		}
 
+		shapes.push( { points, index: mesh.geometry.index, count: mesh.geometry.index?.count ?? at.count } );
+
 	} );
+	if ( ! shapes.length ) return null;
+	// (Only its back quarter: not what's wide further forward.)
+	const from = box.back - ( box.back - box.front ) * 0.28;
+	const cuts = [ ...LEVELS.map( up => Math.min( up / scale, box.top * LOWER ) ), ...LOW.map( share => share * box.top ) ]
+		.map( y => ( { y, sides: [ 0, 1 ].map( () => ( { best: - Infinity, x: 0, z: 0 } ) ) } ) );
+	for ( const { points, index, count } of shapes ) for ( let i = 0; i + 2 < count; i += 3 ) for ( let k = 0; k < 3; k ++ ) {
+
+		const a = ( index ? index.getX( i + k ) : i + k ) * 3;
+		const b = ( index ? index.getX( i + ( k + 1 ) % 3 ) : i + ( k + 1 ) % 3 ) * 3;
+		if ( points[ a + 2 ] < from && points[ b + 2 ] < from ) continue;
+		const ya = points[ a + 1 ], yb = points[ b + 1 ];
+		for ( const cut of cuts ) {
+
+			if ( ( ya < cut.y ) === ( yb < cut.y ) ) continue;
+			const t = ( cut.y - ya ) / ( yb - ya );
+			const z = points[ a + 2 ] + ( points[ b + 2 ] - points[ a + 2 ] ) * t;
+			if ( z < from ) continue;
+			const x = points[ a ] + ( points[ b ] - points[ a ] ) * t;
+			const side = cut.sides[ x < 0 ? 0 : 1 ];
+			if ( Math.abs( x ) + z > side.best ) Object.assign( side, { best: Math.abs( x ) + z, x, z } );
+
+		}
+
+	}
+
 	// The first height whose corner is about as far out as any's (a flatbed's is its low deck's).
 	const reach = cut => Math.min( cut.sides[ 0 ].best, cut.sides[ 1 ].best );
-	const body = cuts.slice( 0, LEVELS.length );
-	const most = Math.max( ...body.map( reach ) );
-	const cut = ( most > - Infinity ? body : cuts ).find( cut => reach( cut ) > - Infinity && reach( cut ) > most - size.width * 0.12 / s );
-	if ( ! cut ) return [ - 1, 1 ].map( side => ( { x: side * size.width * 0.43 / s, y: size.height * 0.4 / s, z: size.rear / s } ) );
+	const high = cuts.slice( 0, LEVELS.length );
+	const most = Math.max( ...high.map( reach ) );
+	const cut = ( most > - Infinity ? high : cuts ).find( cut => reach( cut ) > - Infinity && reach( cut ) > most - box.wide * 0.12 );
+	if ( ! cut ) return [ - 1, 1 ].map( side => ( { x: side * box.wide * 0.43, y: Math.min( LEVELS[ 0 ] / scale, box.top * LOWER ), z: box.back } ) );
 	return cut.sides.map( ( { x, z } ) => ( { x, y: cut.y, z } ) );
+
+}
+
+// The same in the body's own frame, so they go with it as it bobs. A model's looked over once, for every one of
+// it about (other players' too): by its first shape, and how big it's drawn.
+const seen = new WeakMap();
+function cornersOf( pivot, scale, body ) {
+
+	let shape = null;
+	body.traverse( object => { if ( object.isMesh ) shape ??= object.geometry; } );
+	if ( ! shape ) return null;
+	const size = scale * body.scale.x, was = seen.get( shape );
+	if ( was && Math.abs( was.size / size - 1 ) < 0.01 ) return was.corners;
+	const corners = backCorners( pivot, scale, body )?.map( ( { x, y, z } ) => body.worldToLocal( pivot.localToWorld( new Vector3( x, y, z ) ) ) ) ?? null;
+	seen.set( shape, { size, corners } );
+	return corners;
 
 }
 
@@ -153,8 +185,23 @@ export function createAirTrails( root, tint ) {
 	let due = 0;
 	// The jump it's in: { time: s so far, shown: 0 to 1 }.
 	let jump = null;
-	// The ride's own back corners, found once.
-	let corners = null;
+	// The back corners of each body the pivot's had to show (the ride's own, and the boat it turns into on
+	// water), found once each.
+	const known = new WeakMap();
+	function bodyOf( pivot, size ) {
+
+		for ( const body of pivot.children ) {
+
+			if ( ! body.visible ) continue;
+			if ( ! known.has( body ) ) known.set( body, cornersOf( pivot, size.scale, body ) );
+			if ( known.get( body ) ) return body;
+
+		}
+
+		return null;
+
+	}
+
 
 	function write( row, line, at, half, alpha ) {
 
@@ -183,8 +230,8 @@ export function createAirTrails( root, tint ) {
 		update( pivot, size, speed, jumping, dt ) {
 
 			clock += dt;
-			corners ??= backCorners( pivot, size );
-			if ( jumping ) {
+			const body = bodyOf( pivot, size );
+			if ( jumping && body ) {
 
 				if ( ! jump ) {
 
@@ -208,14 +255,14 @@ export function createAirTrails( root, tint ) {
 				// The newest stays on the car till the next is laid, so the lines are joined to it.
 				const point = points[ head ];
 				point.strength = Math.min( 1, speed / SLOW );
+				const [ left, right ] = point.at;
+				known.get( body ).forEach( ( corner, line ) => body.localToWorld( point.at[ line ].copy( corner ) ) );
 				// (Its white core's edge on the car's own, not its middle: the glow alone is outside.)
-				const inset = Math.min( 0.5 * Math.abs( corners[ 1 ].x - corners[ 0 ].x ), HALF * 0.35 / size.scale );
-				for ( let line = 0; line < 2; line ++ ) {
-
-					const { x, y, z } = corners[ line ];
-					pivot.localToWorld( point.at[ line ].set( x + ( line ? - inset : inset ), y, z ) );
-
-				}
+				_dir.subVectors( right, left );
+				const apart = _dir.length();
+				_dir.multiplyScalar( Math.min( 0.5, HALF * 0.35 / Math.max( apart, 1e-6 ) ) );
+				left.add( _dir );
+				right.sub( _dir );
 
 			} else jump = null;
 
