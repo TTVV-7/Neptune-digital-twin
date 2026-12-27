@@ -25,6 +25,9 @@ import { setFromView } from './view-ray.js';
 import { ZONE_ID, defaultGrade, defaultSurface } from './flatten.js';
 import { availableSets, memberPlacement } from './sets.js';
 import { getKind } from './kinds.js';
+import { faceMap, faceShape, refaceEmbed } from './face-renumber.js';
+import { sideFaces } from './embed-face.js';
+import { EMBED } from './embed-design.js';
 import { createHandles, toScreen } from './handles.js';
 import { createToolbar } from './toolbar.js';
 import { createHistory } from './history.js';
@@ -267,18 +270,21 @@ export function createSidebar( { library, models, layout, scene, camera, canvas,
 		onRaised: ( entry, before, after ) => raising.record( entry, before, after ),
 		onPress: target => {
 
-			// Of several, the locked ones stay where they are as the rest are turned (groupBase).
-			const members = target.group ? target.members.filter( e => ! e.locked ) : [ target ];
+			// Of several, the locked ones stay where they are as the rest are turned (groupBase). Of
+			// one, the rods set in its faces too: a point added or taken out moves them onto the
+			// face they were on (faceFollowers), in the same step.
+			const members = target.group ? target.members.filter( e => ! e.locked ) : [ target, ...setInFaces( target ) ];
 			if ( target.group ) target.base = groupBase( target );
 			handleStart = { target, members, before: members.map( stateOf ) };
 
 		},
-		onEnd: target => {
+		onEnd: ( target, points ) => {
 
 			if ( handleStart?.target !== target ) return;
 			const { members, before } = handleStart;
 			handleStart = null;
 			if ( target.group ) target.base = null;
+			if ( points ) faceFollowers( target, points );
 			recordTransform( target.group ? `turn ${ members.length } items` : `change ${ target.state.name }`, members, before );
 
 		},
@@ -306,14 +312,47 @@ export function createSidebar( { library, models, layout, scene, camera, canvas,
 	panel.onLock = ( entry, on ) => setLocked( [ entry ], on );
 	// The points table (an outline's points by the numbers) moves it and changes its points as a
 	// step to undo, as its handles do.
-	panel.onChangePlacement = ( entry, { east, north, params }, label ) => {
+	panel.onChangePlacement = ( entry, { east, north, params, change = null }, label ) => {
 
-		const before = [ stateOf( entry ) ];
+		const members = [ entry, ...setInFaces( entry ) ];
+		const before = members.map( stateOf );
+		const from = { east: entry.state.east, north: entry.state.north, heading: entry.state.heading, params: entry.params };
 		Object.assign( entry.state, { east, north } );
 		models.setParams( entry, params );
-		recordTransform( label, [ entry ], before );
+		if ( change ) faceFollowers( entry, { from, change } );
+		recordTransform( label, members, before );
 
 	};
+
+	// Rods (embeds) set in a side face of this pour or existing structure, by number.
+	function setInFaces( entry ) {
+
+		if ( ! entry?.id || ! faceShape( entry.kind, entry.params ) ) return [];
+		return models.entries.filter( e => e.kind === EMBED && ! e.placing && e.params?.on === entry.id && Number( e.params.face ) > 0 );
+
+	}
+
+	// A point added to its outline or taken out (handles.js, the points table): its faces' numbers
+	// move (face-renumber.js), so the rods set in them follow, onto the face (the half of a split
+	// one) their middle is on, at the same place on it.
+	function faceFollowers( entry, { from, change } ) {
+
+		const rods = setInFaces( entry );
+		const map = rods.length ? faceMap( entry.kind, from.params, change ) : null;
+		if ( ! map ) return;
+		const items = models.entries.filter( e => ! e.placing && e.params ).map( e => models.toConfig( e ) );
+		const now = models.toConfig( entry );
+		const kind = getKind( entry.kind );
+		const was = { ...now, east: from.east, north: from.north, heading: from.heading, params: kind?.save ? kind.save( from.params ) : { ...from.params } };
+		const [ oldFaces, newFaces ] = [ sideFaces( was, items ), sideFaces( now, items ) ];
+		for ( const rod of rods ) {
+
+			const next = refaceEmbed( rod.params, oldFaces, newFaces, map );
+			if ( next && ( next.face !== rod.params.face || next.along !== rod.params.along ) ) models.setParams( rod, { ...rod.params, ...next } );
+
+		}
+
+	}
 	const editBar = createEditBar( {
 		toggleBox: () => setBoxMode( ! boxMode ),
 		copy: () => copySelection(),
