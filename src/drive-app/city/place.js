@@ -2,6 +2,8 @@ import { CLEAR, deckHeights, dense } from './decks.js';
 import { gradePitches, pitchTest, planSports } from './sports-plan.js';
 import { levelDocks, planDocks } from './docks-plan.js';
 import { planPower } from './power-plan.js';
+import { planGraves, planSubstations } from './grounds-plan.js';
+import { faithOf, planPart, planWorship, wallOf, zoneOf } from './worship-plan.js';
 import { isLighthouse, paintOf, planWorks } from './works-plan.js';
 import { OWN_BRIDGES, layBridge, layWay, sectionOn, walksOn } from './own-bridges.js';
 import { infill, keepsOff } from './city-infill.js';
@@ -104,13 +106,15 @@ const colourOf = name => PAINT.find( ( [ test ] ) => test.test( name ) )?.[ 1 ] 
 // How high the snow starts (m above the sea) at a latitude, today: the year-round snow line (about
 // 5,000 m in the tropics, 2,900 m at the Alps' 46°, 500 m at 70°), and in that hemisphere's winter
 // up to 1,300 m lower outside the tropics, half that in the months either side. A rule of thumb.
-export function snowLineAt( lat, date = new Date() ) {
+// (`lon`: from Iceland to Norway's coast the sea keeps winter off the shore, 300 m up: Bergen's quay is wet, not white.)
+export function snowLineAt( lat, date = new Date(), lon = undefined ) {
 
 	const far = Math.abs( lat );
 	const always = far <= 25 ? 5000 : far <= 70 ? 5000 - ( far - 25 ) * 100 : Math.max( 0, 500 - ( far - 70 ) * 50 );
 	const month = ( date.getMonth() + ( lat < 0 ? 6 : 0 ) ) % 12;
 	const season = month === 11 || month <= 1 ? 1 : month === 10 || month === 2 ? 0.75 : month === 9 || month === 3 ? 0.35 : 0;
-	return always - 1300 * season * Math.max( 0, Math.min( 1, ( far - 15 ) / 25 ) );
+	const mild = lat > 55 && lat < 68 && lon > - 25 && lon < 9 ? 300 * season : 0;
+	return always + mild - 1300 * season * Math.max( 0, Math.min( 1, ( far - 15 ) / 25 ) );
 
 }
 
@@ -716,7 +720,55 @@ export async function buildPlace( { lat, lon, half: asked, most = Infinity, name
 
 	// The storage tanks, silos, water towers, masts and lighthouses (works-plan.js), which works.js draws; what's thick enough to drive into
 	// is a plain round building inside the model besides.
-	const standalone = region ? upright() : [], power = region ? electric() : null;
+	const zone = zoneOf( lat, lon ), hallowed = region ? sacred() : [], worship = { shapes: [], list: [] };
+	// (Those it has in parts: which building, and whose faith.)
+	const holy = new Map();
+	if ( region ) for ( const [ , , p ] of built.layers.building ?? [] ) if ( p.has_parts || partsOf.has( p.id ) ) { const faith = faithOf( p, zone ); if ( ( faith === 'church' || faith === 'mosque' ) && zone[ faith ] ) holy.set( p.id, [ faith, p ] ); }
+	const standalone = region ? upright() : [], power = region ? electric() : null, station = region ? switchyards() : null;
+	// Whether a spot's open ground: no landmark, runway or building there, or within `by` metres of it.
+	function openGround() {
+
+		const C = 40, cells = new Map(), key = ( x, y ) => Math.floor( x / C ) * 65536 + Math.floor( y / C );
+		for ( const { ring } of found ) {
+
+			let x0 = Infinity, x1 = - Infinity, y0 = Infinity, y1 = - Infinity;
+			for ( const [ x, y ] of ring ) { x0 = Math.min( x0, x ); x1 = Math.max( x1, x ); y0 = Math.min( y0, y ); y1 = Math.max( y1, y ); }
+			for ( let x = Math.floor( ( x0 - 2 ) / C ); x <= Math.floor( ( x1 + 2 ) / C ); x ++ ) for ( let y = Math.floor( ( y0 - 2 ) / C ); y <= Math.floor( ( y1 + 2 ) / C ); y ++ ) { const k = x * 65536 + y, list = cells.get( k ); if ( list ) list.push( ring ); else cells.set( k, [ ring ] ); }
+
+		}
+
+		const built = ( x, y ) => cells.get( key( x, y ) )?.some( ring => inside( ring, x, y ) );
+		return ( x, y, by = 1 ) => ! built( x, y ) && ! built( x - by, y ) && ! built( x + by, y ) && ! built( x, y - by ) && ! built( x, y + by )
+			&& ! landmarks.some( icon => partOf( icon, x - icon.e, y - icon.n ) || inYard( [ { ...icon, at: [ icon.e, icon.n ] } ], x, y ) ) && ! airfield?.test.on( x, y, 9 );
+
+	}
+
+	// (Electricity substations: grounds-plan.js. Their transformers are solid.)
+	function switchyards() {
+
+		if ( ! base.layers.infrastructure?.some( ( [ , , p ] ) => p.subtype === 'power' && p.class === 'substation' ) ) return null;
+		const plan = planSubstations( base.layers.infrastructure, { half, free: openGround() } );
+		for ( const [ ring, high ] of plan?.solids ?? [] ) push( ring, { id: `transformer:${ Math.round( ring[ 0 ][ 0 ] ) },${ Math.round( ring[ 0 ][ 1 ] ) }`, class: 'tank', height: high, paint: 0x8b9692 }, false );
+		return plan;
+
+	}
+
+	// (Gravestones, off the paths and out of the ponds.)
+	function bury( roads ) {
+
+		if ( ! base.layers.land_use?.some( ( [ , , p ] ) => p.subtype === 'cemetery' || p.class === 'cemetery' || p.class === 'grave_yard' ) ) return [];
+		const C = 12, cells = new Map(), clear = openGround(), { wet } = groundOf();
+		for ( const [ line, width ] of roads ) for ( let i = 0; i + 3 < line.length; i += 2 ) {
+
+			const ax = line[ i ] / 10, ay = line[ i + 1 ] / 10, bx = line[ i + 2 ] / 10, by = line[ i + 3 ] / 10, n = Math.max( 1, Math.ceil( Math.hypot( bx - ax, by - ay ) / 1.5 ) );
+			for ( let k = 0; k <= n; k ++ ) { const x = ax + ( bx - ax ) * k / n, y = ay + ( by - ay ) * k / n, key = Math.floor( x / C ) * 65536 + Math.floor( y / C ), list = cells.get( key ); if ( list ) list.push( x, y, width / 2 ); else cells.set( key, [ x, y, width / 2 ] ); }
+
+		}
+		const paved = ( x, y, by ) => { const cx = Math.floor( x / C ), cy = Math.floor( y / C ); for ( let a = - 1; a <= 1; a ++ ) for ( let b = - 1; b <= 1; b ++ ) { const list = cells.get( ( cx + a ) * 65536 + cy + b ); if ( list ) for ( let i = 0; i < list.length; i += 3 ) if ( Math.hypot( list[ i ] - x, list[ i + 1 ] - y ) < list[ i + 2 ] + by ) return true; } return false; };
+		return planGraves( base.layers.land_use, { half, lat, lon, free: ( x, y, by ) => ! paved( x, y, by ) && ! wet( x, y ) && clear( x, y, by ) } );
+
+	}
+
 	// (Wind turbines, pylons and solar farms: power-plan.js.)
 	function electric() {
 
@@ -726,6 +778,86 @@ export async function buildPlace( { lat, lon, half: asked, most = Infinity, name
 		for ( const [ x, y, hub, rotor ] of plan.turbines ) push( Array.from( { length: 8 }, ( _, i ) => [ x + Math.cos( i / 4 * Math.PI ) * rotor / 82 * 1.1, y - Math.sin( i / 4 * Math.PI ) * rotor / 82 * 1.1 ] ), { id: `turbine:${ Math.round( x ) },${ Math.round( y ) }`, class: 'tank', height: Math.round( hub * 0.8 ), paint: 0xf1f3f3 }, false );
 		const dm = v => Math.round( v * 10 ), rad = v => Math.round( v * 100 ), pylon = ( [ x, y, high, turn ] ) => [ dm( x ), dm( y ), Math.round( high * 10 ) / 10, rad( turn ) ];
 		return { turbines: plan.turbines.map( ( [ x, y, hub, rotor, pick ] ) => [ dm( x ), dm( y ), Math.round( hub ), Math.round( rotor ), pick % 997 ] ), pylons: plan.pylons.map( pylon ), spans: plan.spans.map( ( [ a, b ] ) => [ ...pylon( a ), ...pylon( b ) ] ), panels: plan.panels.flatMap( ( [ x, y ] ) => [ dm( x ), dm( y ) ] ), facing: rad( plan.panels[ 0 ]?.[ 2 ] ?? 0 ) };
+
+	}
+
+	// Churches, mosques and temples (worship-plan.js), each built its region's own way: taken out of the ordinary buildings here, and put
+	// up once the streets are known (consecrate), so their fronts are on them. (One the map has in parts is as it's mapped.)
+	function sacred() {
+
+		const list = [];
+		for ( let i = found.length - 1; i >= 0; i -- ) {
+
+			const f = found[ i ];
+			if ( f.part || f.floor > 0 || f.p.has_parts || partsOf.has( f.p.id ) || known?.replaced( f.p.id ) || ! ( f.p.subtype === 'religious' || /^(church|chapel|cathedral|mosque|temple|shrine|pagoda)$/.test( f.kind ) ) ) continue;
+			if ( ! planWorship( f.ring, f.p, zone, { high: heightOf( f.p ) } ) ) continue;
+			list.push( f ); found.splice( i, 1 );
+
+		}
+		return list;
+
+	}
+
+	// A part of a cathedral: its own stone, its windows, its bells, a dome where it has one.
+	function blessed( { ring, top, floor, p }, [ faith, whole ], hex, roofHex ) {
+
+		const r = Math.round, shape = ROOF_SHAPES[ p.roof_shape ] ?? null, [ , short ] = bounds( ring ), cap = p.roof_shape === 'onion' ? 'onion' : shape;
+		const rise = ! shape ? 0 : Math.min( Number.isFinite( p.roof_height ) ? p.roof_height : shape === 'dome' ? short * 0.5 : short * 0.45, ( top - floor ) * ( Number.isFinite( p.roof_height ) ? 1 : 0.6 ) );
+		const plan = planPart( ring, faith, zone, { id: hash( String( whole.id ) ), floor, top, rise, cap } );
+		if ( ! plan ) return false;
+		const text = c => `#${ c.toString( 16 ).padStart( 6, '0' ) }`, fill = hex( p.facade_color ) ?? hex( whole.facade_color ) ?? text( plan.wall ), own = roofHex( p.roof_color ) ?? roofHex( whole.roof_color ), eave = plan.bare ? Math.max( floor + 0.6, top - rise ) : top;
+		buildings.push( [ dm( ring ), r( floor * 10 ), r( eave * 10 ), fill, styleIndex( 'plain' ), shape && ! plan.bare ? [ shape, r( rise * 10 ), own?.[ 0 ] === '#' ? own : text( plan.roof ), 0 ] : 0, - 1, { c: 1, k: wallOf( parseInt( fill.slice( 1 ), 16 ), faith, zone[ faith ] ) } ] );
+		records.set( buildings[ buildings.length - 1 ], { ring, area: Math.abs( area2( ring ) ), top: eave, p } );
+		if ( plan.bare && own?.[ 0 ] === '#' ) plan.things[ 0 ][ 8 ] = parseInt( own.slice( 1 ), 16 );
+		if ( plan.things.length ) furnish( ring, plan.things );
+		return true;
+
+	}
+
+	function furnish( ring, things ) {
+
+		const r = Math.round;
+		worship.list.push( [ dm( ring ), things.flatMap( ( [ shape, x, y, up, turn, sx, sy, sz, paint ] ) => {
+
+			let k = worship.shapes.indexOf( shape );
+			if ( k < 0 ) k = worship.shapes.push( shape ) - 1;
+			return [ k, r( x * 10 ), r( y * 10 ), r( up * 100 ), r( turn * 1000 ), r( sx * 100 ), r( sy * 100 ), r( sz * 100 ), paint ];
+
+		} ) ] );
+
+	}
+
+	function groundsRecord() {
+
+		const d = v => Math.round( v * 10 ), h = v => Math.round( v * 100 );
+		return { ...graves.length && { graves: graves.map( ( { style, list } ) => ( { style, list: list.map( ( v, i ) => i % 4 < 2 ? d( v ) : i % 4 === 2 ? h( v ) : v ) } ) ) }, ...station && { parts: station.parts.map( ( [ kind, x, y, turn, size ] ) => [ kind, d( x ), d( y ), h( turn ), h( size ) ] ), fences: station.fences.flatMap( ( [ x, y, turn, long ] ) => [ d( x ), d( y ), h( turn ), d( long ) ] ), rings: station.rings.map( dm ) } };
+
+	}
+
+	function consecrate( roads ) {
+
+		const C = 50, cells = new Map();
+		for ( const [ line, , cls ] of roads ) if ( cls !== 'path' ) for ( let i = 0; i + 3 < line.length; i += 2 ) {
+
+			const [ ax, ay, bx, by ] = [ line[ i ] / 10, line[ i + 1 ] / 10, line[ i + 2 ] / 10, line[ i + 3 ] / 10 ], n = Math.max( 1, Math.ceil( Math.hypot( bx - ax, by - ay ) / 12 ) );
+			for ( let k = 0; k <= n; k ++ ) { const x = ax + ( bx - ax ) * k / n, y = ay + ( by - ay ) * k / n, key = Math.floor( x / C ) * 65536 + Math.floor( y / C ), list = cells.get( key ); if ( list ) list.push( [ x, y ] ); else cells.set( key, [ [ x, y ] ] ); }
+
+		}
+		const street = ( x, y ) => { let best = 999; const cx = Math.floor( x / C ), cy = Math.floor( y / C ); for ( let a = - 1; a <= 1; a ++ ) for ( let b = - 1; b <= 1; b ++ ) for ( const q of cells.get( ( cx + a ) * 65536 + cy + b ) ?? [] ) best = Math.min( best, Math.hypot( q[ 0 ] - x, q[ 1 ] - y ) ); return best; };
+		const hex = c => `#${ c.toString( 16 ).padStart( 6, '0' ) }`, r = Math.round;
+		for ( const { ring, area, top, p } of hallowed ) {
+
+			const plan = planWorship( ring, p, zone, { high: heightOf( p ), street } );
+			if ( ! plan ) continue;
+			plan.masses.forEach( ( [ ring_, floor, high, paint, roof ], i ) => {
+
+				buildings.push( [ dm( ring_ ), i ? Math.max( 1, r( floor * 10 ) ) : 0, r( high * 10 ), hex( paint ), styleIndex( 'plain' ), roof ? [ roof[ 0 ], r( roof[ 1 ] * 10 ), hex( roof[ 2 ] ), 0 ] : 0, - 1, { c: roof?.[ 3 ] ? roof[ 3 ].map( v => r( v * 1000 ) / 1000 ) : 1, k: wallOf( paint, plan.kind, plan.style ) } ] );
+				if ( ! i ) records.set( buildings[ buildings.length - 1 ], { ring, area, top, p } );
+
+			} );
+			furnish( ring, plan.things );
+
+		}
 
 	}
 
@@ -854,6 +986,7 @@ export async function buildPlace( { lat, lon, half: asked, most = Infinity, name
 			// (A grain elevator's silos and its headhouse: bare concrete, however high.)
 			if ( kind === 'tank' ) Object.assign( look, { style: 'plain', house: false, pitched: null, sheen: null, colour: `#${ ( p.paint ?? 0xe4e5e1 ).toString( 16 ).padStart( 6, '0' ) }` } );
 			if ( kind === 'silo' && ! record && ! mine ) Object.assign( look, { style: 'plain', house: false, pitched: null, sheen: null, colour: SILOS[ hash( String( Math.round( ring[ 0 ][ 0 ] / 200 ) ) ) % SILOS.length ] } );
+			if ( holy.has( whose ) && blessed( { ring, top, floor, p }, holy.get( whose ), hex, roofHex ) ) return;
 			const tints = TINTS[ look.style ];
 			const fill = look.colour ?? hex( p.facade_color ) ?? ( tints ? tints[ h % tints.length ] : ( top > 40 ? TALL : LOW )[ h % ( top > 40 ? TALL : LOW ).length ] );
 			// (Its glass, and its floors as many as it has.)
@@ -1716,6 +1849,7 @@ export async function buildPlace( { lat, lon, half: asked, most = Infinity, name
 	for ( const [ , ring ] of polygons( 'land_use', p => TENDED.has( p.subtype ) && p.class !== 'beach_resort' || p.class === 'garden' ) ) if ( Math.abs( area2( ring ) ) < WILD_PARK ) paint( ring, 1, tended );
 	for ( const [ , ring ] of polygons( 'land', p => p.subtype === 'sand' ) ) paint( ring, SAND );
 	for ( const [ , ring ] of polygons( 'land_use', p => p.class === 'beach' || p.class === 'beach_resort' ) ) paint( ring, SAND );
+	for ( const ring of station?.rings ?? [] ) paint( ring, LAND );
 	// (A landmark's own paved ground, whatever park it's in.)
 	const yards = icons.filter( icon => icon.yard ).flatMap( icon => ( Array.isArray( icon.yard[ 0 ] ) ? icon.yard : [ icon.yard ] ).map( yard => ( { ...icon, yard, bare: undefined, at: [ icon.e, icon.n ] } ) ) );
 	for ( const icon of yards ) paint( yardOf( icon, icon.e, icon.n ), LAND );
@@ -3214,7 +3348,7 @@ export async function buildPlace( { lat, lon, half: asked, most = Infinity, name
 		// (A rebuilt city's streets are swept: no odd white patch on a square in Stockholm or St Petersburg for being so far north in December. The hills round it keep their snow.)
 		const swept = part_?.even && european( region );
 		// (`snow` in regions.js: a high, dry country's winter brings it no snow: Lhasa.)
-		const snowLine = part_?.snow ?? Math.max( part_?.even ? 500 : - Infinity, snowLineAt( lat ) );
+		const snowLine = part_?.snow ?? Math.max( part_?.even ? 500 : - Infinity, snowLineAt( lat, undefined, lon ) );
 		counts.snowLine = Math.round( snowLine );
 		for ( let r = 0; r < rows; r ++ ) for ( let c = 0; c < columns; c ++ ) {
 
@@ -3338,6 +3472,10 @@ export async function buildPlace( { lat, lon, half: asked, most = Infinity, name
 	}
 
 	if ( airfield ) mowAirfield();
+	if ( hallowed.length ) consecrate( roads );
+	const graves = region ? bury( roads ) : [];
+	counts.graves = graves.reduce( ( sum, g ) => sum + g.list.length / 4 * 3, 0 );
+	counts.worship = worship.list.length;
 	if ( region ) faceStreet();
 	if ( part_?.fronts ) findFronts();
 	progress( 0.82, 'Planting the trees' );
@@ -3502,7 +3640,7 @@ export async function buildPlace( { lat, lon, half: asked, most = Infinity, name
 		id: 'place', name, credit: PLACE_CREDIT + ( recorded?.length ? RECORDS_CREDIT[ region ] ?? '' : '' ) + ( photographed?.facts?.length ? LOOKS_CREDIT[ region ] ?? '' : '' ) + ( kept ? STREETS_CREDIT[ region ] ?? '' : trees ? listed.credit : '' ) + ( woods ? TREES_CREDIT[ region ] ?? '' : '' ) + ( land ? SPACE.LAND_CREDIT : '' ) + ( crops && counts.farms ? crops.credit : '' ) + groundCredit( region, lat, lon ), origin: [ lat, lon ], size: [ 2 * half, 2 * half ], raised: Math.round( raised ), dry: counts.dry ?? 0, cos: cos0,
 		starts: [ { name, at: start.at, heading: start.heading } ],
 		ground: { columns, rows, spacing, west: - half, north: half, kinds_names: KINDS, heights, kinds, moved, ...( basins.length ? { basins: basins.map( b => [ ...b ] ) } : {} ), ...( land?.canopy ? { canopy: land.canopy } : {} ), ...( counts.farms ? { farm, farmTurn } : {} ), shores: narrows ? withNarrows( shoreFromRings( outlines, { columns, rows, spacing, half } ), narrows, i => kinds[ i ] === SEA || kinds[ i ] === LAKE, dug ) : shoreFromRings( outlines, { columns, rows, spacing, half } ), ...part_?.bank ? { walled: true } : {} },
-		graded: true, ...( ramparts.length ? { ramparts } : {} ), ...( airfield ? { airport: airfield.record } : {} ), ...parks_, ...sports, ...power && { power }, ...harbours.industrial.length ? { industrial: harbours.industrial, cranes: harbours.cranes, docks: harbours.docks } : {}, ...standalone.length && { works: standalone.map( ( [ kind, x, y, r, h, pick ] ) => [ kind, Math.round( x * 10 ), Math.round( y * 10 ), Math.round( r * 10 ) / 10, Math.round( h * 10 ) / 10, pick ] ) }, ...wonder && { wonder: wonder.id, ...wonder.water && { water: wonder.water }, ...wonder.drive && { drive: wonder.drive }, calm: !! wonder.calm && ! town, views: viewsOf( wonder, [ lat, lon ], cos0 ) }, region, styles, buildings: notHere.size ? buildings.filter( b => ! notHere.has( b ) ) : buildings, roads: standing, lanes, crosswalks, ...( names ? { names } : {} ), ...( el ? { el } : {} ), ...( over ? { over } : {} ), ...( lifted.length ? { viaducts: lifted } : {} ), ...( skyparks ? { skyparks } : {} ), ...( cableways ? { cableways } : {} ), ...( piered.size ? { piers: standing.flatMap( ( road, i ) => piered.has( road ) ? [ i ] : [] ) } : {} ), ...( jetties.length ? { pier_lines: jetties } : {} ), ...( ferries.length ? { ferries } : {} ), rails: rails.filter( ( _, i ) => ! paved[ i ] ), trams, ...crooked.length && { crooked: { lines: crooked, width: part_.crooked.width, deep: part_.crooked.deep } }, landmarks: icons.map( icon => ( { id: icon.id, ...( icon.as ? { as: icon.as } : {} ), ...( icon.kit ? {} : { code: true } ), at: [ + icon.e.toFixed( 1 ), + icon.n.toFixed( 1 ) ], heading: icon.heading, summit: icon.summit, ...icon.foot && { foot: icon.foot }, ...icon.yard && { yard: icon.yard }, ...icon.bare && { bare: icon.bare }, ...icon.works && { works: icon.works }, ...icon.parts && { parts: icon.parts }, ...icon.pits && { pits: icon.pits }, ...icon.deck && { deck: true }, ...icon.floats && { afloat: true }, ...icon.ride && { ride: icon.ride }, ...icon.skaters && { skaters: icon.skaters }, ...icon.ball && { ball: true }, size: icon.size ?? [ icon.reach * 2, icon.reach * 2 ], view: viewOf( icon, icon.e, icon.n ) ?? undefined } ) ).concat( ports.filter( icon => ! icons.includes( icon ) ).map( icon => ( { id: icon.id, off: true, at: [ + icon.e.toFixed( 1 ), + icon.n.toFixed( 1 ) ], heading: icon.heading, works: icon.works, size: icon.size } ) ) ), props, named_roads: {}, bridges: suspended, ...crossings.length && { spans: crossings }, ...parkbridges.length && { parkbridges }, under, passages, entrances, ...trees && { trees, ...! kept && { listed: true } }, ...street && { street }, ...woods && { woods }, ...fair && { fair }, ...hard.length && { hard }, ...tracked && { tracked }, ...pools.length && { pools }, ...stairs.length && { stairs },
+		graded: true, ...( ramparts.length ? { ramparts } : {} ), ...( airfield ? { airport: airfield.record } : {} ), ...parks_, ...sports, ...power && { power }, ...( graves.length || station ) && { grounds: groundsRecord() }, ...worship.list.length && { worship }, ...harbours.industrial.length ? { industrial: harbours.industrial, cranes: harbours.cranes, docks: harbours.docks } : {}, ...standalone.length && { works: standalone.map( ( [ kind, x, y, r, h, pick ] ) => [ kind, Math.round( x * 10 ), Math.round( y * 10 ), Math.round( r * 10 ) / 10, Math.round( h * 10 ) / 10, pick ] ) }, ...wonder && { wonder: wonder.id, ...wonder.water && { water: wonder.water }, ...wonder.drive && { drive: wonder.drive }, calm: !! wonder.calm && ! town, views: viewsOf( wonder, [ lat, lon ], cos0 ) }, region, styles, buildings: notHere.size ? buildings.filter( b => ! notHere.has( b ) ) : buildings, roads: standing, lanes, crosswalks, ...( names ? { names } : {} ), ...( el ? { el } : {} ), ...( over ? { over } : {} ), ...( lifted.length ? { viaducts: lifted } : {} ), ...( skyparks ? { skyparks } : {} ), ...( cableways ? { cableways } : {} ), ...( piered.size ? { piers: standing.flatMap( ( road, i ) => piered.has( road ) ? [ i ] : [] ) } : {} ), ...( jetties.length ? { pier_lines: jetties } : {} ), ...( ferries.length ? { ferries } : {} ), rails: rails.filter( ( _, i ) => ! paved[ i ] ), trams, ...crooked.length && { crooked: { lines: crooked, width: part_.crooked.width, deep: part_.crooked.deep } }, landmarks: icons.map( icon => ( { id: icon.id, ...( icon.as ? { as: icon.as } : {} ), ...( icon.kit ? {} : { code: true } ), at: [ + icon.e.toFixed( 1 ), + icon.n.toFixed( 1 ) ], heading: icon.heading, summit: icon.summit, ...icon.foot && { foot: icon.foot }, ...icon.yard && { yard: icon.yard }, ...icon.bare && { bare: icon.bare }, ...icon.works && { works: icon.works }, ...icon.parts && { parts: icon.parts }, ...icon.pits && { pits: icon.pits }, ...icon.deck && { deck: true }, ...icon.floats && { afloat: true }, ...icon.ride && { ride: icon.ride }, ...icon.skaters && { skaters: icon.skaters }, ...icon.ball && { ball: true }, size: icon.size ?? [ icon.reach * 2, icon.reach * 2 ], view: viewOf( icon, icon.e, icon.n ) ?? undefined } ) ).concat( ports.filter( icon => ! icons.includes( icon ) ).map( icon => ( { id: icon.id, off: true, at: [ + icon.e.toFixed( 1 ), + icon.n.toFixed( 1 ) ], heading: icon.heading, works: icon.works, size: icon.size } ) ) ), props, named_roads: {}, bridges: suspended, ...crossings.length && { spans: crossings }, ...parkbridges.length && { parkbridges }, under, passages, entrances, ...trees && { trees, ...! kept && { listed: true } }, ...street && { street }, ...woods && { woods }, ...fair && { fair }, ...hard.length && { hard }, ...tracked && { tracked }, ...pools.length && { pools }, ...stairs.length && { stairs },
 	};
 	progress( 0.9, 'Nearly there' );
 	return { city, took: { all: Date.now() - began, fetched }, counts: { ...counts, buildings: buildings.length, roads: roads.length, trees: props.tree.length / 2, bytes: built.bytes + ways.bytes + base.bytes + elevation.bytes + ( land?.bytes ?? 0 ) + ( crops?.bytes ?? 0 ), land: land?.bytes ?? 0, release: version } };

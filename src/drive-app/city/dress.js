@@ -31,8 +31,11 @@ import { indian } from './regions.js';
 import { buildNet } from './roadnet.js';
 import { buildRooftops } from './rooftops.js';
 import { buildWorks } from './works.js';
+import { buildWorship } from './worship.js';
 import { buildPower } from './power.js';
 import { powerTest } from './power-plan.js';
+import { buildGrounds } from './grounds.js';
+import { groundsTest } from './grounds-plan.js';
 import { shopParts } from './shops.js';
 import { buildSignals, kerbside, loneSignals, signalSpots } from './signals.js';
 import { slowly } from './slices.js';
@@ -115,6 +118,8 @@ export async function plantSquare( square, { kinds, look, wild, trees = true, sh
 	const listed = work => smashWith( smash, work );
 	if ( ! await pause() ) return null;
 	// (Its sports pitches first: nothing else is put down on one.)
+	const onYard = groundsTest( city.grounds );
+	if ( onYard ) { const others = work.skip; work.skip = ( e, n ) => onYard( e, n ) || !! others?.( e, n ); }
 	const onPower = powerTest( city.power );
 	if ( onPower ) { const others = work.skip; work.skip = ( e, n ) => onPower( e, n ) || !! others?.( e, n ); }
 	const sports = city.pitches ? step( 'sports', () => buildSports( city.pitches, at, { built: work.built, roadsNear: work.roadsNear, graded: true } ) ) : null;
@@ -201,6 +206,8 @@ export async function furnishSquare( square, planted, { models, crowd, look, sma
 		[ 'rooftops', () => put( 'rooftops', buildRooftops( footprints ) ) ],
 		[ 'power', () => { if ( city.power ) put( 'power', buildPower( city.power, at ), shadows ); } ],
 		[ 'works', () => { if ( city.works ) put( 'works', buildWorks( city.works, at ), shadows ); } ],
+		[ 'grounds', () => { if ( city.grounds ) put( 'grounds', buildGrounds( city.grounds, at ), shadows ); } ],
+		[ 'worship', () => { if ( city.worship ) put( 'worship', buildWorship( city.worship, at ), shadows ); } ],
 		[ 'gardens', () => {
 
 			const { columns, rows, spacing, west, north, kinds, kinds_names: names } = city.ground;

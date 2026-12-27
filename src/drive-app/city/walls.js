@@ -446,6 +446,25 @@ if ( tiled ) {
 	vec2 e = min( fract( q ), 1.0 - fract( q ) ) * vec2( 2.25, 1.07 );
 	float close = 1.0 - smoothstep( 0.1, 0.4, max( abs( kitDx.y ), abs( kitDy.y ) ) + max( abs( kitDx.x ), abs( kitDy.x ) ) );
 	kit.rgb = vec3( 0.93 ) * mix( 1.0, ( 0.92 + 0.16 * kitHash( floor( q ) ) ) * ( 1.0 - 0.3 * step( min( e.x, e.y ), 0.025 ) ), close );
+} else if ( layout_ > 12.5 ) {
+	// A place of worship's walls (worship-plan.js): cut stone (13), brick (14), painted boards (15), limewash (16); each its own size, till it's too small to see.
+	vec2 m = vec2( vCell.x * ${ BAY.toFixed( 2 ) }, vCell.y * ${ FLOOR.toFixed( 2 ) } );
+	float per = max( length( kitDx.y ), length( kitDy.y ) ) * ${ FLOOR.toFixed( 2 ) } + max( abs( kitDx.x ), abs( kitDy.x ) ) * ${ BAY.toFixed( 2 ) };
+	// (Damp up from the ground, and years of rain down it.)
+	float worn = 0.93 + 0.07 * smoothstep( 0.0, 1.4, m.y ) + 0.035 * sin( m.x * 0.9 + building ) * sin( m.x * 0.37 + m.y * 0.23 );
+	kit.rgb = vec3( 0.95 * worn );
+	if ( layout_ < 14.5 ) {
+		vec2 size = layout_ < 13.5 ? vec2( 0.72, 0.34 ) : vec2( 0.24, 0.085 );
+		float row = floor( m.y / size.y );
+		vec2 q = vec2( m.x / size.x + 0.5 * mod( row, 2.0 ) + ( layout_ < 13.5 ? 0.35 * kitHash( vec2( row, 3.7 ) ) : 0.0 ), m.y / size.y );
+		vec2 e = min( fract( q ), 1.0 - fract( q ) ) * size;
+		float close = 1.0 - smoothstep( size.y * 0.15, size.y * 0.6, per );
+		float joint = step( min( e.x, e.y ), layout_ < 13.5 ? 0.012 : 0.007 );
+		kit.rgb *= mix( 1.0, ( 0.87 + 0.24 * kitHash( floor( q ) + building ) ) * ( 1.0 - ( layout_ < 13.5 ? 0.24 : - 0.22 ) * joint ), close );
+	} else if ( layout_ < 15.5 ) {
+		float lap = fract( m.y / 0.19 );
+		kit.rgb *= mix( 0.97, 1.0 - 0.34 * smoothstep( 0.86, 0.97, lap ), 1.0 - smoothstep( 0.03, 0.11, per ) );
+	}
 } else if ( layout_ > 9.5 ) {
 	// A real building's crown, spire or dome: sheet metal in seams (12), plain polished (10), or lit up at night (11).
 	kit.rgb = vec3( 0.92 );
