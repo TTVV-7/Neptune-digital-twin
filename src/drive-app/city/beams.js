@@ -1,4 +1,4 @@
-import { CustomBlending, CylinderGeometry, DoubleSide, InstancedBufferAttribute, InstancedBufferGeometry, Mesh, OneFactor, ShaderMaterial, ZeroFactor } from 'three';
+import { CustomBlending, CylinderGeometry, DoubleSide, InstancedBufferAttribute, InstancedBufferGeometry, MathUtils, Mesh, OneFactor, ShaderMaterial, ZeroFactor } from 'three';
 
 // The light seen in the air itself, when rain, snow or fog fills it after dark: a cone under each street
 // lamp near the camera and one ahead of each car's headlights, all in one draw. Each cone's worked out
@@ -173,8 +173,10 @@ export function lightBeams() {
 			if ( wait <= 0 || lights !== from ) { wait = 0.3; lights = from; from.closest( eye.x, eye.z, MOST - CARS, REACH, lamps ); }
 			for ( const lamp of lamps ) {
 
-				const share = 1 - Math.hypot( lamp.x - eye.x, lamp.z - eye.z ) / lamps.reach, tall = lamp.top - lamp.foot;
-				if ( share > 0 ) add( lamp.x, lamp.top, lamp.z, 0.16, lamp.x, lamp.foot, lamp.z, tall * 0.52, lamp.tint, 0.34 * lamp.strength * Math.min( 1, share * 2.5 ), lamp.foot + 0.03 );
+				const away = Math.hypot( lamp.x - eye.x, lamp.z - eye.z ), share = 1 - away / lamps.reach, tall = lamp.top - lamp.foot;
+				// (Right under one, only a little of it: it's over the whole picture, and greyed what's behind.)
+				const clear = 0.15 + 0.85 * MathUtils.smoothstep( away, tall * 0.4, tall * 1.7 );
+				if ( share > 0 ) add( lamp.x, lamp.top, lamp.z, 0.16, lamp.x, lamp.foot, lamp.z, tall * 0.52, lamp.tint, 0.34 * clear * lamp.strength * Math.min( 1, share * 2.5 ), lamp.foot + 0.03 );
 
 			}
 
