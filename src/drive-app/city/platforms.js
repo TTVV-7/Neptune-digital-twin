@@ -77,7 +77,7 @@ export function layPlatform( parts, one ) {
 
 		const here = local( i, off );
 		count.benches ++;
-		for ( const side of two ? [ 1, - 1 ] : [ 1 ] ) {
+		for ( const side of two ? [ 1, - 1 ] : [ spots[ i ][ 5 ] ? 1 : - 1 ] ) {
 
 			here.box( - 1.1, 1.1, 0.42, 0.47, side * 0.08, side * 0.52, look.bench );
 			here.box( - 1.1, 1.1, 0.52, 0.86, side * 0.03, side * 0.08, look.bench );
@@ -124,9 +124,11 @@ export function layPlatform( parts, one ) {
 
 			const here = local( i, back( i ) );
 			count.posts ++;
-			here.box( - 0.11, 0.11, 0, ridge, - 0.11, 0.11, look.steel );
-			here.box( - 0.2, 0.2, 0, 0.35, - 0.2, 0.2, look.steel );
-			for ( const sign of [ 1, - 1 ] ) { const reach = Math.abs( edge( i, sign ) - back( i ) ) * 0.72; if ( reach > 0.8 ) here.beam( [ 0, eave - 0.9, 0 ], [ 0, ridge + ( rim - ridge ) * 0.72 - 0.08, sign * reach ], 0.1, 0.14, look.steel ); }
+			// (A wide roof's stand in pairs.)
+			const broad = edge( i, 1 ) - edge( i, - 1 ) > 9;
+			for ( const z of broad ? [ - 2.6, 2.6 ] : [ 0 ] ) { const top = ridge + ( rim - ridge ) * Math.abs( z ) / Math.max( 1, Math.abs( edge( i, Math.sign( z ) || 1 ) - back( i ) ) ); here.box( - 0.11, 0.11, 0, top, z - 0.11, z + 0.11, look.steel ); here.box( - 0.2, 0.2, 0, 0.35, z - 0.2, z + 0.2, look.steel ); }
+			if ( broad ) { here.box( - 0.08, 0.08, eave - 0.45, eave - 0.2, - 2.6, 2.6, look.steel ); }
+			for ( const sign of [ 1, - 1 ] ) { const reach = Math.abs( edge( i, sign ) - back( i ) ) * 0.72; if ( reach > 0.8 && ! broad ) here.beam( [ 0, eave - 0.9, 0 ], [ 0, ridge + ( rim - ridge ) * 0.72 - 0.08, sign * reach ], 0.1, 0.14, look.steel ); }
 			if ( i + 1 <= to && k % 2 === 0 ) bench( i + 1, back( i + 1 ), spots[ i ][ 5 ] && spots[ i ][ 6 ] );
 			else if ( i + 1 <= to ) { local( i + 1, back( i + 1 ) ).box( - 1.35, 1.35, 2.35, 2.92, - 0.05, 0.05, DARK ); face( i + 1, back( i + 1 ), 2.635 ); for ( const x of [ - 1.1, 1.1 ] ) local( i + 1, back( i + 1 ) ).box( x - 0.025, x + 0.025, 2.92, ridge, - 0.025, 0.025, DARK ); }
 

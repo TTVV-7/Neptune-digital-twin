@@ -136,9 +136,10 @@ export function planPlatforms( shapes, { tracks, stations = [], lie, half, zone,
 			const beside = spots.filter( s => s[ 5 ] || s[ 6 ] ).length;
 			if ( spots.length < ( runs.length > 1 ? 5 : 3 ) || beside < spots.length * 0.4 ) continue;
 			const kind = told ?? 'rail', long = ( spots.length - 1 ) * all / n, rise = riseOf( tags, kind, zone );
-			// (One slab, as level as the track: the ground's own, evened out along it.)
-			const ground = spots.map( s => Math.max( lie( s[ 0 ], s[ 1 ] ), lie( s[ 0 ] - s[ 8 ] * s[ 2 ], s[ 1 ] + s[ 7 ] * s[ 2 ] ), lie( s[ 0 ] + s[ 8 ] * s[ 3 ], s[ 1 ] - s[ 7 ] * s[ 3 ] ) ) );
-			spots.forEach( ( s, i ) => { const some = ground.slice( Math.max( 0, i - 4 ), i + 5 ); s[ 4 ] = some.reduce( ( sum, v ) => sum + v, 0 ) / some.length + rise; } );
+			// (One slab, as level as the track: the ground's own by its rails, evened out along it, and no lower than the ground behind.)
+			const beyond = ( s, sign, more ) => { const d = sign * ( ( sign > 0 ? s[ 2 ] : s[ 3 ] ) + more ); return lie( s[ 0 ] - s[ 8 ] * d, s[ 1 ] + s[ 7 ] * d ); }, even = list => list.map( ( _, i ) => { const some = list.slice( Math.max( 0, i - 4 ), i + 5 ); return some.reduce( ( sum, v ) => sum + v, 0 ) / some.length; } );
+			const byTrack = even( spots.map( s => Math.max( s[ 5 ] || ! s[ 6 ] ? beyond( s, 1, 1 ) : - Infinity, s[ 6 ] || ! s[ 5 ] ? beyond( s, - 1, 1 ) : - Infinity ) ) ), behind = even( spots.map( s => Math.max( lie( s[ 0 ], s[ 1 ] ), beyond( s, 1, 0 ), beyond( s, - 1, 0 ) ) ) );
+			spots.forEach( ( s, i ) => { s[ 4 ] = Math.max( byTrack[ i ] + rise, behind[ i ] + 0.12 ); } );
 			// Its roof: over the middle of a long one; a shelter on a short one, or on one the map says has only that.
 			const wide = spots.reduce( ( sum, s ) => sum + s[ 2 ] + s[ 3 ], 0 ) / spots.length, bare = tags.shelter === 'no' && tags.covered !== 'yes';
 			const roofed = kind === 'rail' && ! bare && wide > 3 && ( tags.covered === 'yes' && long > 24 || long > 110 ), part = tags.covered === 'yes' ? 0.86 : clamp( 90 / long, 0.4, 0.62 ), from = Math.round( ( spots.length - 1 ) * ( 1 - part ) / 2 );
