@@ -109,7 +109,7 @@ function linkTexture() {
  * @param footprints build.js's
  * @param size the city's [ width, height ] (m)
  */
-export function buildHarbour( extras, at, footprints, { skip = null, nearestRoad = () => null, built = () => false, size = [ 8000, 8000 ] } = {} ) {
+export function buildHarbour( extras, at, footprints, { skip = null, nearestRoad = () => null, built = () => false, size = [ 8000, 8000 ], modelled = false } = {} ) {
 
 	const group = new Group();
 	group.name = 'harbour';
@@ -282,7 +282,7 @@ export function buildHarbour( extras, at, footprints, { skip = null, nearestRoad
 	}
 
 	// --- boats and ships -----------------------------------------------------------------
-	const quays = ( extras?.cranes ?? [] ).map( ring => frame( points( ring ) ) ).filter( c => c && c.v1 - c.v0 < 42 && c.u1 - c.u0 > 60 );
+	const quays = ( modelled ? [] : extras?.cranes ?? [] ).map( ring => frame( points( ring ) ) ).filter( c => c && c.v1 - c.v0 < 42 && c.u1 - c.u0 > 60 );
 	let fleet = null, lines = null;
 	const afloat = big => {
 

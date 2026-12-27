@@ -129,7 +129,7 @@ const loading = {};
 export async function loadLandmarks( city ) {
 
 	// (No city yet: Vancouver's own, asked for while its map is still on the way.)
-	const landmarks = city?.landmarks ?? [];
+	const landmarks = [ ...city?.landmarks ?? [], ...city?.docks ?? [] ];
 	const urls = ! city || landmarks.some( l => ! l.code ) || city.bridges?.some( b => ! b.code ) ? [ ...URLS ] : [];
 	for ( const id of new Set( landmarks.filter( l => l.code && ! l.off ).flatMap( l => [ l.as ?? l.id, ...( l.parts ?? [] ).map( part => part[ 0 ] ) ] ) ) ) if ( ICONS.includes( id ) ) urls.push( `/cities/kit/icons/${ id }.glb` );
 	if ( city?.bridges?.some( b => b.own === 'brooklyn' && b.towers.some( t => t >= b.part[ 0 ] && t < b.part[ 1 ] ) ) ) urls.push( '/cities/kit/icons/brooklyn-tower.glb' );
@@ -152,11 +152,11 @@ export function buildLandmarks( city, models, { at } ) {
 
 	const group = new Group();
 	group.name = 'landmarks';
-	for ( const landmark of city.landmarks ?? [] ) if ( ! landmark.off ) {
+	for ( const landmark of [ ...city.landmarks ?? [], ...city.docks ?? [] ] ) if ( ! landmark.off ) {
 
 		// (A famous one in a place built from the open map: its own file, or drawn in code, icons.js.)
 		const model = models[ landmark.code ? landmark.as ?? landmark.id : landmark.id.replace( /-/g, '_' ) ];
-		const copy = model?.clone() ?? ( landmark.ball ? new Group() : landmark.code ? buildIcon( landmark.as ?? landmark.id ) : null );
+		const copy = model?.clone() ?? ( landmark.ball || landmark.id === 'dock' ? new Group() : landmark.code ? buildIcon( landmark.as ?? landmark.id ) : null );
 		if ( ! copy ) continue;
 		const [ east, north ] = landmark.at;
 		const heading = landmark.heading * Math.PI / 180;

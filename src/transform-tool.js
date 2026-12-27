@@ -5,8 +5,8 @@ import { clipboardOf, pastedConfigs } from './clipboard.js';
 import { withFollowers } from './follow.js';
 import { parseTyped } from './lift.js';
 import { isTyping } from './walk.js';
-import { linearArray, mirrorEdges, mirrorOwnPoints, mirrorPlacement, offsetOutline, polarTurns, rotatePlacement, turnBetween, typedHeading, typedMove } from './precision.js';
-import { lengthKey } from './units.js';
+import { arrayPitch, linearArray, mirrorEdges, mirrorOwnPoints, mirrorPlacement, offsetOutline, polarTurns, rotatePlacement, turnBetween, typedHeading, typedMove } from './precision.js';
+import { feetInches, getUnits, isImperial, lengthKey, lengthUnit, onUnits, parseLength } from './units.js';
 
 // The edit tools, as CAD has them (the Precise button on the selection toolbar): for what's
 // selected,
@@ -18,7 +18,8 @@ import { lengthKey } from './units.js';
 // - Mirror: pick two points of the line to mirror it in. Kept, the original stays (a mirrored copy).
 //   An outline (a pour, a pit, an area) is mirrored point by point; a library model is turned to
 //   match, its own left and right not swapped.
-// - Array: copies in a row (how many, how far apart, which way) or round a point (how many, over
+// - Array: copies in a row (how many, how far apart, which way; apart starts at the selection's own
+//   size that way and a small gap, until it's typed) or round a point (how many, over
 //   what angle, about a point picked).
 // - Offset: an outline moved out (or in) by a distance all round, in place or as a copy.
 // Each is one step to undo. Esc stops, putting back anything moved for the preview.
@@ -134,7 +135,7 @@ export function setUpTransformTool( { camera, canvas, models, sidebar, snaps, to
 				<label><input type="radio" name="way" value="round"> Round a point</label>
 			</div>
 			<label>Copies <input name="count" inputmode="numeric" value="3"></label>
-			<label class="row">Apart <input name="spacing" inputmode="decimal" value="2"> m</label>
+			<label class="row">Apart <input name="spacing" inputmode="decimal" value="2"> <span class="unit">m</span></label>
 			<label class="row">Which way <select name="dir">
 				<option value="east">East</option><option value="north">North</option>
 				<option value="front">Its front</option><option value="right">Its right</option>
@@ -165,6 +166,13 @@ export function setUpTransformTool( { camera, canvas, models, sidebar, snaps, to
 
 	} );
 	arrayForm.addEventListener( 'change', () => showArrayFields() );
+	arrayForm.addEventListener( 'input', e => {
+
+		// A typed spacing stays; emptied, it's worked out again (once out of the box).
+		if ( e.target.name === 'spacing' ) spacingTyped = e.target.value.trim() !== '';
+		else if ( e.target.name === 'bearing' ) fillSpacing();
+
+	} );
 	arrayForm.addEventListener( 'submit', e => {
 
 		e.preventDefault();
@@ -220,7 +228,13 @@ export function setUpTransformTool( { camera, canvas, models, sidebar, snaps, to
 		keepInput.checked = false;
 		arrayForm.hidden = op !== 'array';
 		offsetForm.hidden = op !== 'offset';
-		if ( op === 'array' ) showArrayFields();
+		if ( op === 'array' ) {
+
+			spacingTyped = false;
+			showArrayFields();
+
+		}
+
 		card.hidden = false;
 		document.body.classList.add( 'transforming' );
 		say();
@@ -599,6 +613,58 @@ export function setUpTransformTool( { camera, canvas, models, sidebar, snaps, to
 
 	// --- arrays ----------------------------------------------------------------------------------
 
+	// Whether the spacing in the box is the person's own (kept whichever way the row goes).
+	let spacingTyped = false;
+	let spacingUnits = getUnits();
+
+	const shownLength = metres => isImperial() ? feetInches( metres ) : String( mm( metres ) );
+
+	// The spacing box: the selection's own size the way the row goes and a small gap, in whole inches
+	// in feet and inches (2 m for what has no size that way).
+	function fillSpacing() {
+
+		if ( spacingTyped || ! active ) return;
+		const bearing = arrayBearing();
+		if ( ! Number.isFinite( bearing ) ) return;
+		const input = arrayForm.elements.spacing;
+		input.value = shownLength( arrayPitch( planPoints( active.entries ), bearing, isImperial() ? 0.0254 : 0.05 ) ?? 2 );
+		input.classList.remove( 'refused' );
+
+	}
+
+	// The points round what's selected, on plan ([ [ e, n ] ]): the shapes the snaps go by.
+	function planPoints( entries ) {
+
+		const own = new Set( entries );
+		const { footprints, polylines, circles, spots } = snaps.shapes();
+		const out = [];
+		for ( const f of footprints ) if ( own.has( f.ref ) ) out.push( ...f.corners );
+		for ( const line of polylines ) if ( own.has( line.ref ) ) for ( const p of line.points ) out.push( p );
+		for ( const spot of spots ) if ( own.has( spot.ref ) ) out.push( spot.at );
+		for ( const { ref, centre, radius } of circles ) {
+
+			if ( ! own.has( ref ) ) continue;
+			for ( let i = 0; i < 72; i ++ ) out.push( [ centre[ 0 ] + ( radius ?? 0 ) * Math.sin( i * Math.PI / 36 ), centre[ 1 ] + ( radius ?? 0 ) * Math.cos( i * Math.PI / 36 ) ] );
+
+		}
+
+		return out;
+
+	}
+
+	// The units changed: a typed spacing is the same length in the new ones.
+	onUnits( () => {
+
+		const input = arrayForm.elements.spacing;
+		const typed = parseLength( input.value, spacingUnits );
+		spacingUnits = getUnits();
+		arrayForm.querySelector( '.unit' ).textContent = lengthUnit();
+		if ( spacingTyped && Number.isFinite( typed ) ) input.value = shownLength( typed );
+		else fillSpacing();
+
+	} );
+	arrayForm.querySelector( '.unit' ).textContent = lengthUnit();
+
 	const arrayWay = () => arrayForm.elements.way.value;
 
 	function showArrayFields() {
@@ -607,6 +673,7 @@ export function setUpTransformTool( { camera, canvas, models, sidebar, snaps, to
 		for ( const el of arrayForm.querySelectorAll( '.row' ) ) el.hidden = round;
 		arrayForm.querySelector( '.round' ).hidden = ! round;
 		arrayForm.querySelector( '.bearing' ).hidden = round || arrayForm.elements.dir.value !== 'angle';
+		fillSpacing();
 		say();
 
 	}

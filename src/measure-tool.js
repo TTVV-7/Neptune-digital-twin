@@ -47,7 +47,7 @@ const _v = new Vector3();
 
 // camera, canvas, scene, sidebar, snaps (snap-view.js), markups (markups.js, for Keep), onUpdate,
 // toast: the editor's; layers (layers.js): the precision lengths are written to.
-export function setUpMeasureTool( { camera, canvas, scene, sidebar, snaps, markups, onUpdate, toast, layers = null, getPlanView = () => null, getDatum = () => null } ) {
+export function setUpMeasureTool( { camera, canvas, scene, sidebar, snaps, markups, onUpdate, toast, layers = null, getPlanView = () => null, getDatum = () => null, isDriving = () => false } ) {
 
 	// Lengths to the drawing settings' precision (the Show panel's Dimensions to, layers.js).
 	const precision = () => layers?.precision ?? undefined;
@@ -528,13 +528,13 @@ export function setUpMeasureTool( { camera, canvas, scene, sidebar, snaps, marku
 
 	}
 
-	// M opens it (or ends it); Enter and Backspace while it's on.
+	// M opens it (or ends it), with the library open or closed; Enter and Backspace while it's on.
 	window.addEventListener( 'keydown', e => {
 
 		if ( isTyping( e ) || e.ctrlKey || e.metaKey || e.altKey ) return;
 		if ( e.code === 'KeyM' && ! e.repeat ) {
 
-			if ( ! sidebar.isOpen() ) return;
+			if ( isDriving() ) return;
 			if ( sidebar.getTool() === tool ) sidebar.cancelDrawing();
 			else tool.card.click();
 			return;

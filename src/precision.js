@@ -458,6 +458,29 @@ export function linearArray( count, step ) {
 
 }
 
+// How far apart to put copies in a row along `bearing` (degrees from north, clockwise) so they clear
+// each other: what `points` ([ [ e, n ] ]) cover that way plus a tenth of it (0.1 to 0.5 m), up to
+// the next whole `step` (m). Null when they cover nothing that way (a single point, a line across).
+export function arrayPitch( points, bearing, step = 0.05 ) {
+
+	const r = bearing * Math.PI / 180;
+	const [ e, n ] = [ Math.sin( r ), Math.cos( r ) ];
+	let least = Infinity, most = - Infinity;
+	for ( const p of points ) {
+
+		const along = p[ 0 ] * e + p[ 1 ] * n;
+		least = Math.min( least, along );
+		most = Math.max( most, along );
+
+	}
+
+	const size = most - least;
+	if ( ! ( size > 1e-3 ) ) return null;
+	const pitch = size + Math.min( 0.5, Math.max( 0.1, size / 10 ) );
+	return Math.round( Math.ceil( pitch / step - 1e-6 ) * step * 1e6 ) / 1e6;
+
+}
+
 // Copies round a centre: `count` in all (the original among them) spread over `angle` degrees
 // (360: evenly round, the last not on the first; less: the first and last at its ends). The turns
 // (degrees, clockwise) of the copies, the original's (0) left out.

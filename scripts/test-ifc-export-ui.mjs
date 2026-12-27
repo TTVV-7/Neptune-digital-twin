@@ -4,13 +4,14 @@
 // library footer's Export IFC clicked: an .ifc file downloads, IFC4, with the pedestals, the block,
 // the extension and the existing work at their ELs, the same bars and anchor rods as the export from
 // saved items (scripts/test-ifc-export.mjs), and a toast saying what's in it. A hidden item is left
-// out.
+// out. Equipment beside it (an excavator, two pickups, a row of barriers, a tower crane) goes in as
+// it stands: thinned, each model once, its size the model's.
 //
 // Needs Playwright with Chromium. TEST_VITE_PORT picks the port (default 5217), or TEST_BASE=<url>
 // uses a dev server that's already running; TEST_SCREENSHOTS=<folder> saves pictures.
 
 import assert from 'node:assert/strict';
-import { mkdirSync, readFileSync } from 'node:fs';
+import { mkdirSync, readFileSync, writeFileSync } from 'node:fs';
 import { createRequire } from 'node:module';
 import { join } from 'node:path';
 import { after, before, test } from 'node:test';
@@ -125,17 +126,65 @@ test( 'the C32 model imported, Export IFC clicked: an IFC4 file of its pours, ba
 
 test( 'a hidden item isn\'t exported', async () => {
 
-	const counts = await page.evaluate( () => {
+	const counts = await page.evaluate( async () => {
 
 		const { models, ifcExport } = window.twin;
 		const p1 = models.entries.find( e => e.params?.label === 'P1-W' );
 		models.setHidden( p1, true );
-		const out = ifcExport.exportNow().counts;
+		const out = ( await ifcExport.exportNow() ).counts;
 		models.setHidden( p1, false );
 		return out;
 
 	} );
 	assert.equal( counts.elements, 11 );
+	assert.deepEqual( errors, [] );
+
+} );
+
+test( 'equipment beside it: exported as it stands, each model once, at its size', async () => {
+
+	const at = [ O[ 0 ] + 25, O[ 1 ] ];
+	const placed = await page.evaluate( async at => {
+
+		const { models, sidebar, library } = window.twin;
+		const place = ( item, east, north, heading, more = {} ) => models.load( { ...item, east: at[ 0 ] + east, north: at[ 1 ] + north, heading, up: 0, ...more } );
+		const digger = await place( { name: 'Excavator', library: 'excavator-20t-detailed', url: 'library/excavator-20t-detailed.glb', scale: 73.6, front: '+z' }, 0, 0, 40 );
+		await place( { name: 'Light tower', procedural: 'light-tower', library: 'light-tower' }, 12, 0, 0 );
+		await place( { name: 'Light tower', procedural: 'light-tower', library: 'light-tower' }, 12, 8, 90 );
+		await place( { kind: 'row', params: { item: 'jersey-barrier', points: [ [ 0, - 8 ], [ 0, 8 ] ] } }, - 8, 0, 0 );
+		await place( { kind: 'tower-crane', params: {} }, 60, 0, 0 );
+		sidebar.select?.( null );
+		let triangles = 0;
+		digger.pivot.traverse( o => {
+
+			if ( o.isMesh ) triangles += ( o.geometry.index ?? o.geometry.attributes.position ).count / 3;
+
+		} );
+		return { triangles, size: digger.footprint.getSize( digger.pivot.position.clone() ).multiplyScalar( digger.state.scale ).toArray() };
+
+	}, at );
+	await frames( 6 );
+	const button = page.locator( '#library .export-ifc' );
+	const started = Date.now();
+	const [ download ] = await Promise.all( [ page.waitForEvent( 'download' ), button.click() ] );
+	const text = readFileSync( await download.path(), 'utf8' );
+	if ( SHOTS ) writeFileSync( join( SHOTS, 'equipment.ifc' ), text );
+	console.log( `# ${ ( text.length / 1e6 ).toFixed( 1 ) } MB in ${ Date.now() - started } ms; the excavator ${ Math.round( placed.triangles ) } triangles` );
+	const counted = type => ( text.match( new RegExp( `^#\\d+=${ type }\\(`, 'gm' ) ) ?? [] ).length;
+	assert.equal( counted( 'IFCREPRESENTATIONMAP' ), 4, 'the two light towers one shape' );
+	const copies = Number( /'Copies',\$,IFCREAL\((\d+)\.\)/.exec( text )[ 1 ] );
+	assert.ok( copies >= 4, `${ copies } barriers` );
+	assert.equal( counted( 'IFCMAPPEDITEM' ), 4 + copies );
+	assert.match( text, /IFCBUILDINGELEMENTPROXY\('[^']+',\$,'Excavator','Heavy equipment','equipment'/ );
+	assert.ok( text.includes( `IFCCARTESIANPOINT((${ at[ 0 ] }.,${ at[ 1 ] }.,${ C32.datum }))` ), 'where it stands, at its EL' );
+	// Its size as the editor has it (right, ahead and up; to 1 %), its triangles far fewer.
+	const digger = text.slice( text.indexOf( '\'Excavator\'' ) );
+	const size = [ 'Width', 'Height', 'Length' ].map( side => Number( new RegExp( `'Overall${ side }',\\$,IFCPOSITIVELENGTHMEASURE\\(([\\d.]+)\\)` ).exec( digger )[ 1 ] ) );
+	size.forEach( ( v, k ) => assert.ok( Math.abs( v - placed.size[ k ] ) < 0.01 * Math.max( ...placed.size ), `${ size } against ${ placed.size }` ) );
+	const largest = Math.max( ...[ ...text.matchAll( /=IFCTRIANGULATEDFACESET\(#\d+,\$,\.F\.,\((.*)\),\$\);/g ) ].map( m => m[ 1 ].split( '),(' ).length ) );
+	assert.ok( largest < 12000, `${ largest } triangles in the largest face set` );
+	const toast = await page.waitForFunction( () => [ ...document.querySelectorAll( '.toast' ) ].map( t => t.textContent ).find( t => t.includes( 'equipment' ) ) );
+	assert.match( await toast.jsonValue(), new RegExp( `, ${ 4 + copies } equipment and other models` ) );
 	assert.deepEqual( errors, [] );
 
 } );

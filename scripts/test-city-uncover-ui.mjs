@@ -1,7 +1,7 @@
 // npm run test:city-uncover-ui: Uncover the Earth in City Drive (src/drive-app/city/uncover.js), in a
 // real browser against World Drive's dev server, on a computer and a phone: a street driven is lit and
 // counted and still is after a reload, a jump and a plane light
-// what's under them, the switch takes the gold off, and the
+// what's under them, the road itself is left as it is, and the
 // city from above opens over the drive, turns, and gives the drive back.
 //
 // The scene isn't drawn but where it says (a city takes a software renderer seconds a frame). Needs
@@ -204,15 +204,6 @@ for ( const name of [ 'computer', 'phone' ] ) test( `the city from above, on a $
 	await page.waitForFunction( () => window.cityDrive.driver.active, null, { timeout: 20000 } );
 	assert.deepEqual( await page.evaluate( () => [ document.getElementById( 'uncover' ).hidden, document.getElementById( 'menu' ).hidden, window.cityDrive.camera.near < 2 ] ), [ true, true, true ] );
 	await shot( page, `${ name }-back` );
-
-} );
-
-test( 'the switch takes the gold off the street, and stays off', async () => {
-
-	await desk.evaluate( () => document.getElementById( 'gold-streets' ).click() );
-	assert.equal( await desk.evaluate( () => localStorage.getItem( 'world-drive.gold-streets' ) ), 'off' );
-	await desk.evaluate( () => document.getElementById( 'gold-streets' ).click() );
-	assert.equal( await desk.evaluate( () => localStorage.getItem( 'world-drive.gold-streets' ) ), 'on' );
 
 } );
 

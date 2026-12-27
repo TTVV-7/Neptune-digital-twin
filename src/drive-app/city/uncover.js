@@ -1,16 +1,15 @@
 import { CanvasTexture, DepthTexture, HalfFloatType, LinearFilter, MathUtils, Matrix4, Mesh, NoToneMapping, OrthographicCamera, PlaneGeometry, Scene, ShaderMaterial, UnsignedIntType, Vector3, Vector4, WebGLRenderTarget } from 'three';
 import './uncover.css';
 import { GRADE } from './grade.js';
-import { STRENGTH, litUniforms } from './lit-road.js';
 import { createAreas } from './areas.js';
 import { areasOf, createLit, createStreets, gridOf, kmText, passed, percent, shareOf } from './uncover-rules.js';
 import { isTyping } from '../../walk.js';
 
-// Uncover the Earth, in City Drive: every street you drive, jump or fly over turns gold and stays that way, in this
+// Uncover the Earth, in City Drive: every street you drive, jump or fly over turns gold on the maps and stays that way, in this
 // browser, wherever on Earth it is (uncover-rules.js says what counts). Three things show it:
 //
-// - the street itself, while you drive (lit-road.js's gold, from a picture of the streets round you
-//   drawn here), and the same streets on the small map, with how much of where you are is uncovered;
+// - the small map, with those streets gold and how much of where you are is uncovered (the road itself
+//   is left as it is);
 // - a word when a quarter, a half, three quarters or all of a neighbourhood's done;
 // - the city from above (U, or a tap on the percent): what you've driven in full colour, its streets
 //   gold, and everything else in the dark, with each neighbourhood's percent on it. The city's drawn as
@@ -21,9 +20,7 @@ import { isTyping } from '../../walk.js';
 // not only those built round you (areas.js). Till they're read, or with no connection, it's what's built
 // that's counted, by city. The streets driven, not only flown over, go up to the boards (driven.js).
 
-const KEPT = 'world-drive.lit.', DRIVEN = 'world-drive.driven.', GOLD_KEPT = 'world-drive.gold-streets';
-// The picture round the car: its side (m), and in pixels; drawn afresh past this far from its middle.
-const PATCH = 720, MOVED = 130;
+const KEPT = 'world-drive.lit.', DRIVEN = 'world-drive.driven.';
 // How far a street's edge is ramped in it, each way (m).
 const RAMP = 2.5;
 // Looked for under the car every so often (m); a longer jump than that is the map's doing.
@@ -94,7 +91,6 @@ export function createUncover( { renderer, scene, camera, driver, hud, game, sma
 		// (Where you are is looked up again before it's said.)
 		placed = 0;
 		naming.at = null;
-		patch.at = null;
 		whole.of = null;
 
 	}
@@ -224,7 +220,6 @@ export function createUncover( { renderer, scene, camera, driver, hud, game, sma
 				const lighted = one.streets.again();
 				if ( ! lighted.length ) continue;
 				lit.count( lighted.reduce( ( sum, piece ) => sum + piece.length, 0 ) );
-				patch.late ||= 0.4;
 				if ( one === own ) paint?.( lighted );
 				else one.fresh = true;
 
@@ -256,7 +251,7 @@ export function createUncover( { renderer, scene, camera, driver, hud, game, sma
 			const before = here === own && ! own.named ? new Map( [ ...own.streets.areas.values() ].map( a => [ a.name, shareOf( a ) ] ) ) : null;
 			const floor = flying || jumping ? outskirts()?.heightAt( e, n ) ?? of.heightAt( e, n ) : null;
 			const lighted = flying ? here.streets.fly( e - here.dx, n - here.dy, WING, y, floor ) : here.streets.drive( e - here.dx, n - here.dy, way, y, floor );
-			if ( lighted.length ) light( here, lighted, before, flying ? 0.4 : 0.12 );
+			if ( lighted.length ) light( here, lighted, before );
 
 		}
 
@@ -264,8 +259,7 @@ export function createUncover( { renderer, scene, camera, driver, hud, game, sma
 
 	}
 
-	// (`wait`: how soon, in seconds, the road's gold is drawn afresh: from the air there's more, further off.)
-	function light( here, lighted, before, wait ) {
+	function light( here, lighted, before ) {
 
 		let length = 0;
 		for ( const piece of lighted ) length += piece.length;
@@ -273,7 +267,6 @@ export function createUncover( { renderer, scene, camera, driver, hud, game, sma
 		unsaved ||= 3;
 		fresh += length;
 		freshFor = 3;
-		patch.late ||= wait;
 		if ( here === own ) paint?.( lighted );
 		else here.fresh = true;
 		for ( const [ name, was ] of before ?? [] ) { const area = own.streets.areas.get( name ); reached( { name }, was, shareOf( area ), area.total ); }
@@ -342,53 +335,6 @@ export function createUncover( { renderer, scene, camera, driver, hud, game, sma
 
 	};
 	const textureOf = canvas => Object.assign( new CanvasTexture( canvas ), { flipY: false, generateMipmaps: false, minFilter: LinearFilter, magFilter: LinearFilter } );
-
-	// --- the gold on the road ------------------------------------------------------------------------
-
-	const patch = { side: small ? 512 : 1024, at: null, late: 0, made: null, texture: null };
-	const goldSwitch = $( 'gold-streets' );
-	let gold = true;
-	try { gold = localStorage.getItem( GOLD_KEPT ) !== 'off'; } catch { /* private mode */ }
-	goldSwitch.checked = gold;
-	goldSwitch.addEventListener( 'change', () => {
-
-		gold = goldSwitch.checked;
-		try { localStorage.setItem( GOLD_KEPT, gold ? 'on' : 'off' ); } catch { /* private mode */ }
-
-	} );
-
-	function goldRoad( dt, here ) {
-
-		litUniforms.litGlow.value = gold && here && patch.at ? STRENGTH : 0;
-		if ( ! gold || ! here || ! own ) return;
-		if ( patch.late > 0 ) patch.late -= dt;
-		const moved = ! patch.at || Math.hypot( patch.at.east - here.east, patch.at.north - here.north ) > MOVED;
-		if ( ! moved && ! ( patch.late < 0 ) ) return;
-		patch.late = 0;
-		patch.made ??= canvasOf( patch.side );
-		patch.texture ??= litUniforms.litMap.value = textureOf( patch.made.canvas );
-		if ( moved ) patch.at = { east: Math.round( here.east ), north: Math.round( here.north ) };
-		const { g } = patch.made, scale = patch.side / PATCH, x = patch.at.east - PATCH / 2, y = patch.at.north - PATCH / 2;
-		patch.made.clear();
-		for ( const { streets, dx, dy } of [ own, ...squares.values() ] ) {
-
-			const widths = byWidth( streets.near( patch.at.east - dx, patch.at.north - dy, PATCH * 0.72 ).filter( p => p.on ) );
-			for ( const [ width, pieces ] of widths ) for ( let s = RAMP; s >= - RAMP; s -= RAMP / 4 ) {
-
-				const wide = ( width + s * 2 ) * scale;
-				if ( wide <= 0.3 ) continue;
-				g.lineWidth = wide;
-				g.strokeStyle = `rgb(${ Math.round( 255 * ( 0.5 - s / RAMP / 2 ) ) },0,0)`;
-				lines( g, pieces, x - dx, y - dy, scale );
-
-			}
-
-		}
-
-		patch.texture.needsUpdate = true;
-		litUniforms.litBox.value.set( x, y, 1 / PATCH, 0 );
-
-	}
 
 	// --- the small map and its percent ---------------------------------------------------------------
 
@@ -802,14 +748,13 @@ export function createUncover( { renderer, scene, camera, driver, hud, game, sma
 			const out = outskirts(), here = game.here();
 			// (A square a frame at most: cutting its streets up takes a moment.)
 			const next = out?.ready.find( tile => ! squares.has( tile ) );
-			if ( next ) { squares.set( next, make( next.roads, next.dx, next.dy, () => '' ) ); patch.at = null; }
+			if ( next ) squares.set( next, make( next.roads, next.dx, next.dy, () => '' ) );
 			for ( const tile of squares.keys() ) if ( ! out?.ready.includes( tile ) ) squares.delete( tile );
 			nameThem( dt, here );
 			mark( dt );
 			// The last street of an area's lit: a moment to see it, then all of it from above.
 			if ( finished && ( finished.wait -= dt ) <= 0 && here ) { const { area } = finished; finished = null; if ( ! document.querySelector( 'dialog[open]' ) ) open( area ); }
 			if ( unsaved > 0 && ( unsaved -= dt ) <= 0 ) { unsaved = 0; save(); }
-			goldRoad( dt, here );
 			percentLine( dt, here );
 
 		},
