@@ -2730,7 +2730,7 @@ function showNear() {
 // goals (you.js): the main game's own, and none of them in the way of driving.
 const you = createYou( { scene, camera, driver, hud, chase, game, ride: () => state, city: () => city, vehicles: () => everyRide, whereIs, streets: () => chart.of === city ? chart.points : null, stats, resume: () => resume(), quiet: () => sights.busy || trips.on, workshop: () => workshop, areaNow: () => uncover.area, together: () => others.together, onWho: () => others.rehello(), partyNow: () => others.party } );
 you.onRides( refreshRides );
-// Uncover the Earth (uncover.js): the streets you've driven stay lit, on the small map and
+// Uncover the Earth (uncover.js): the streets you've driven stay lit, on the road, on the small map and
 // in the city from above (U).
 const uncover = createUncover( { renderer, scene, camera, driver, hud, game, small: touch, city: () => city, outskirts: () => outskirts, whereIs, afloat: () => float.on, resume: () => resume(), stats, boards: you.streetBoards, high: () => soaring.state.high } );
 // The real pipes under the street, where a city's published them (pipes.js): J, or the Below chip.
