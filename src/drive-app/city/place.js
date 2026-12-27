@@ -13,7 +13,8 @@ import { riverSpans, spanHeight } from './river-bridges.js';
 import { PARK_BRIDGES, parkSpan, walkLine } from './park-bridges.js';
 import { ICON_PLACES, deckLevel, evenGround, inPit, inYard, isleGround, isleHeight, onOwn, ownAxes, partOf, rampAt, standOf, throughArch, throughShut, upNow, viewOf, yardOf } from './icon-places.js';
 import { archiveOf, layersOf, release, reopen, steadily } from './archive.js';
-import { FARMS, farmOf, sow, turnOf } from './farm-plan.js';
+import { FARMS, NORTH, farmId, farmOf, sow, turnOf } from './farm-plan.js';
+import { circleOf, overRounds, roundRing, roundsFarmed } from './round-fields.js';
 import { cropMap } from './crop-map.js';
 import { VectorTile } from '@mapbox/vector-tile';
 import Pbf from 'pbf';
@@ -1624,7 +1625,7 @@ export async function buildPlace( { lat, lon, half: asked, most = Infinity, name
 	const counts = {};
 	const wood = new Uint8Array( columns * rows ), tended = new Uint8Array( columns * rows );
 	// (Farms by what's grown, and which way each one's rows run: farm-plan.js.)
-	const farm = new Uint8Array( columns * rows ), farmTurn = new Uint8Array( columns * rows );
+	const farm = new Uint8Array( columns * rows ), farmTurn = new Uint8Array( columns * rows ), rounds = [];
 	const paint = ( ring, kind, into = kinds, holes = [] ) => {
 
 		let y0 = Infinity, y1 = - Infinity;
@@ -1731,8 +1732,12 @@ export async function buildPlace( { lat, lon, half: asked, most = Infinity, name
 	// (The plain fields first, so a vineyard or a yard drawn inside one shows.)
 	for ( const [ , ring, p, holes ] of polygons( 'land_use', p => farmOf( p ) ).sort( ( a, b ) => Math.abs( area2( b[ 1 ] ) ) - Math.abs( area2( a[ 1 ] ) ) ) ) {
 
-		paint( ring, farmOf( p ), farm, holes );
-		paint( ring, turnOf( ring ), farmTurn, holes );
+		// (One drawn round is the circle it's meant for: round-fields.js. It has no sides for its rows to go by, so they run north and south.)
+		const round = roundRing( ring );
+		if ( round ) rounds.push( round.x, round.y, round.r );
+		const shape = round?.whole ? circleOf( round ) : ring;
+		paint( shape, farmOf( p ), farm, holes );
+		paint( shape, round ? NORTH : turnOf( ring ), farmTurn, holes );
 
 	}
 	// What covers the ground nobody mapped (the big patches first, so a clearing in a forest stays).
@@ -3196,7 +3201,37 @@ export async function buildPlace( { lat, lon, half: asked, most = Infinity, name
 
 		}
 		// (What the US's and Canada's own maps say is sown: crop-map.js.)
-		if ( crops ) sow( farm, farmTurn, crops.farm, i => kinds[ i ] === CROP || kinds[ i ] === BARE ? 2 : kinds[ i ] === MEADOW ? 1 : 0 );
+		// (A round field's all field, whatever a bit of it looked like from space.)
+		if ( crops ) {
+
+			const field = i => crops.inside[ i ] && kinds[ i ] !== LAND && kinds[ i ] !== SEA && kinds[ i ] !== LAKE;
+			sow( farm, farmTurn, crops.farm, i => field( i ) || kinds[ i ] === CROP || kinds[ i ] === BARE ? 2 : kinds[ i ] === MEADOW ? 1 : 0 );
+			for ( let i = 0; i < farm.length; i ++ ) if ( crops.inside[ i ] && farm[ i ] === crops.farm[ i ] ) farmTurn[ i ] = NORTH;
+
+		}
+
+		// (And where there's no such map, a satellite still sees the circles in a desert. One the open map draws as well is as that has it.)
+		{
+
+			const drawn = rounds.length, own = { columns, rows, spacing, west: - half, north: half }, seen = [];
+			const more = crops ? crops.rounds : ownCity( region ) || wonder ? [] : roundsFarmed( i => kinds[ i ] === CROP || farm[ i ] > 0, own );
+			for ( const { x, y, r } of more ) {
+
+				const e = x * spacing - half, n = half - y * spacing, long = r * spacing;
+				let twice = false;
+				for ( let k = 0; k < drawn; k += 3 ) if ( Math.hypot( e - rounds[ k ], n - rounds[ k + 1 ] ) < ( long + rounds[ k + 2 ] ) * 0.9 ) twice = true;
+				if ( ! twice ) seen.push( e, n, long );
+
+			}
+
+			if ( ! crops ) overRounds( seen, own, 0, i => { if ( farm[ i ] || kinds[ i ] === LAND ) return; farm[ i ] = farmId( 'field' ); farmTurn[ i ] = NORTH; } );
+			rounds.push( ...seen );
+			// (What it saw of a field past its edge, by a square or two, is as the ground beyond.)
+			const was = rounds.length ? kinds.slice() : null;
+			overRounds( rounds, own, 45, ( i, off, out ) => { if ( out >= 0 && ! farm[ i ] && ! farm[ out ] && ( was[ i ] === CROP || was[ i ] === MEADOW ) && was[ out ] !== LAND && was[ out ] !== SEA && was[ out ] !== LAKE ) kinds[ i ] = was[ out ]; } );
+
+		}
+
 		// A farm's ground is tilled (a pasture's is grass), whatever it looked like from space; water, sand, rock and snow stay
 		// themselves. No trees stand among its rows but its own (farms.js), except at its edges and on a pasture.
 		for ( let i = 0; i < farm.length; i ++ ) {
@@ -3439,7 +3474,7 @@ export async function buildPlace( { lat, lon, half: asked, most = Infinity, name
 	const city = {
 		id: 'place', name, credit: PLACE_CREDIT + ( recorded?.length ? RECORDS_CREDIT[ region ] ?? '' : '' ) + ( photographed?.facts?.length ? LOOKS_CREDIT[ region ] ?? '' : '' ) + ( kept ? STREETS_CREDIT[ region ] ?? '' : trees ? listed.credit : '' ) + ( woods ? TREES_CREDIT[ region ] ?? '' : '' ) + ( land ? SPACE.LAND_CREDIT : '' ) + ( crops && counts.farms ? crops.credit : '' ) + groundCredit( region, lat, lon ), origin: [ lat, lon ], size: [ 2 * half, 2 * half ], raised: Math.round( raised ), dry: counts.dry ?? 0, cos: cos0,
 		starts: [ { name, at: start.at, heading: start.heading } ],
-		ground: { columns, rows, spacing, west: - half, north: half, kinds_names: KINDS, heights, kinds, moved, ...( basins.length ? { basins: basins.map( b => [ ...b ] ) } : {} ), ...( land?.canopy ? { canopy: land.canopy } : {} ), ...( counts.farms ? { farm, farmTurn } : {} ), shores: narrows ? withNarrows( shoreFromRings( outlines, { columns, rows, spacing, half } ), narrows, i => kinds[ i ] === SEA || kinds[ i ] === LAKE, dug ) : shoreFromRings( outlines, { columns, rows, spacing, half } ), ...part_?.bank ? { walled: true } : {} },
+		ground: { columns, rows, spacing, west: - half, north: half, kinds_names: KINDS, heights, kinds, moved, ...( basins.length ? { basins: basins.map( b => [ ...b ] ) } : {} ), ...( land?.canopy ? { canopy: land.canopy } : {} ), ...( counts.farms ? { farm, farmTurn, ...rounds.length && { rounds } } : {} ), shores: narrows ? withNarrows( shoreFromRings( outlines, { columns, rows, spacing, half } ), narrows, i => kinds[ i ] === SEA || kinds[ i ] === LAKE, dug ) : shoreFromRings( outlines, { columns, rows, spacing, half } ), ...part_?.bank ? { walled: true } : {} },
 		graded: true, ...( ramparts.length ? { ramparts } : {} ), ...( airfield ? { airport: airfield.record } : {} ), ...parks_, ...wonder && { wonder: wonder.id, ...wonder.water && { water: wonder.water }, ...wonder.drive && { drive: wonder.drive }, calm: !! wonder.calm && ! town, views: viewsOf( wonder, [ lat, lon ], cos0 ) }, region, styles, buildings: notHere.size ? buildings.filter( b => ! notHere.has( b ) ) : buildings, roads: standing, lanes, crosswalks, ...( names ? { names } : {} ), ...( el ? { el } : {} ), ...( over ? { over } : {} ), ...( lifted.length ? { viaducts: lifted } : {} ), ...( skyparks ? { skyparks } : {} ), ...( cableways ? { cableways } : {} ), ...( piered.size ? { piers: standing.flatMap( ( road, i ) => piered.has( road ) ? [ i ] : [] ) } : {} ), ...( jetties.length ? { pier_lines: jetties } : {} ), ...( ferries.length ? { ferries } : {} ), rails: rails.filter( ( _, i ) => ! paved[ i ] ), trams, ...crooked.length && { crooked: { lines: crooked, width: part_.crooked.width, deep: part_.crooked.deep } }, landmarks: icons.map( icon => ( { id: icon.id, ...( icon.as ? { as: icon.as } : {} ), ...( icon.kit ? {} : { code: true } ), at: [ + icon.e.toFixed( 1 ), + icon.n.toFixed( 1 ) ], heading: icon.heading, summit: icon.summit, ...icon.foot && { foot: icon.foot }, ...icon.yard && { yard: icon.yard }, ...icon.bare && { bare: icon.bare }, ...icon.works && { works: icon.works }, ...icon.parts && { parts: icon.parts }, ...icon.pits && { pits: icon.pits }, ...icon.deck && { deck: true }, ...icon.floats && { afloat: true }, ...icon.ride && { ride: icon.ride }, ...icon.skaters && { skaters: icon.skaters }, ...icon.ball && { ball: true }, size: icon.size ?? [ icon.reach * 2, icon.reach * 2 ], view: viewOf( icon, icon.e, icon.n ) ?? undefined } ) ).concat( ports.filter( icon => ! icons.includes( icon ) ).map( icon => ( { id: icon.id, off: true, at: [ + icon.e.toFixed( 1 ), + icon.n.toFixed( 1 ) ], heading: icon.heading, works: icon.works, size: icon.size } ) ) ), props, named_roads: {}, bridges: suspended, ...crossings.length && { spans: crossings }, ...parkbridges.length && { parkbridges }, under, passages, entrances, ...trees && { trees, ...! kept && { listed: true } }, ...street && { street }, ...woods && { woods }, ...fair && { fair }, ...hard.length && { hard }, ...tracked && { tracked }, ...pools.length && { pools }, ...stairs.length && { stairs },
 	};
 	progress( 0.9, 'Nearly there' );

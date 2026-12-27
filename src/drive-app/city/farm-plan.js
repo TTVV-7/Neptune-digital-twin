@@ -1,3 +1,5 @@
+import { clearOf, roundsBy } from './round-fields.js';
+
 // Farms, by what's grown on them. The open map draws a farm's outline and often says more: a vineyard, an orchard and
 // of which trees, glasshouses, and a field's crop ( crop=rice ). place.js marks each spot of the ground with its kind of
 // farm and which way its rows run; build.js colours it from here, and farms.js sets the rows out close by, from
@@ -44,6 +46,9 @@ export const FARMS = [ null,
 	{ id: 'flax', name: 'Flax field', ground: 0x8796a8, gap: 2.2, step: 4, shape: 'crop', tint: 0x6f8f45, flower: 0x7f9fe0, closed: true },
 	{ id: 'hay', name: 'Hay field', ground: 0xa9ad5e, gap: 20, step: 18, shape: 'bale', tint: 0xc4a956, sparse: 0.4 },
 ];
+
+// Rows north and south, as North America's land survey lies: a farmTurn, in steps of 2 degrees from east.
+export const NORTH = 45;
 
 const AT = Object.fromEntries( FARMS.map( ( f, i ) => [ f?.id, i ] ) );
 export const farmId = name => AT[ name ] ?? 0;
@@ -119,6 +124,14 @@ export function cellAt( ground, e, n ) {
 
 }
 
+// What's grown at a spot itself: as its cell says, but by a round field's edge as the circle runs ( round-fields.js ).
+export function sownAt( ground, e, n ) {
+
+	const moved = clearOf( ground, e, n );
+	return moved ? cellAt( ground, ...moved ) : cellAt( ground, e, n );
+
+}
+
 /**
  * What stands in a box of a ground's farms: a plant, a length of row or a building at a time. Rows are counted from the
  * ground's middle, so two boxes side by side share them out with none twice.
@@ -131,8 +144,10 @@ export function rowsIn( ground, [ e0, n0, e1, n1 ], { loose = 1 } = {} ) {
 	const out = [];
 	if ( ! farm ) return out;
 	const here = new Set();
-	const c0 = Math.max( 0, Math.round( ( e0 - west ) / spacing ) ), c1 = Math.min( columns - 1, Math.round( ( e1 - west ) / spacing ) );
-	const r0 = Math.max( 0, Math.round( ( north - n1 ) / spacing ) ), r1 = Math.min( rows - 1, Math.round( ( north - n0 ) / spacing ) );
+	// (The round fields whose edge comes through the box, or none.)
+	const near = { ...ground, rounds: roundsBy( ground.rounds, [ e0, n0, e1, n1 ] ) }, more = near.rounds.length ? 1 : 0;
+	const c0 = Math.max( 0, Math.round( ( e0 - west ) / spacing ) - more ), c1 = Math.min( columns - 1, Math.round( ( e1 - west ) / spacing ) + more );
+	const r0 = Math.max( 0, Math.round( ( north - n1 ) / spacing ) - more ), r1 = Math.min( rows - 1, Math.round( ( north - n0 ) / spacing ) + more );
 	for ( let r = r0; r <= r1; r ++ ) for ( let c = c0; c <= c1; c ++ ) { const i = r * columns + c; if ( farm[ i ] ) here.add( farm[ i ] * 100 + farmTurn[ i ] ); }
 	for ( const key of here ) {
 
@@ -141,7 +156,7 @@ export function rowsIn( ground, [ e0, n0, e1, n1 ], { loose = 1 } = {} ) {
 		const gap = type.gap * loose, step = type.step;
 		const corners = [ [ e0, n0 ], [ e1, n0 ], [ e0, n1 ], [ e1, n1 ] ];
 		const us = corners.map( ( [ x, y ] ) => x * dx + y * dy ), vs = corners.map( ( [ x, y ] ) => y * dx - x * dy );
-		const mine = ( e, n ) => { const i = cellAt( ground, e, n ); return i >= 0 && farm[ i ] === id && farmTurn[ i ] === turn; };
+		const mine = ( e, n ) => { const i = sownAt( near, e, n ); return i >= 0 && farm[ i ] === id && farmTurn[ i ] === turn; };
 		for ( let k = Math.ceil( Math.min( ...vs ) / gap ); k * gap <= Math.max( ...vs ); k ++ ) for ( let j = Math.floor( Math.min( ...us ) / step ); j * step <= Math.max( ...us ); j ++ ) {
 
 			const u = ( j + 0.5 ) * step, v = k * gap;
@@ -177,8 +192,7 @@ export function sow( farm, farmTurn, crops, tilled ) {
 			// (Grass that's only grass to look at isn't made a pasture, in a town's parks and verges.)
 			const open = tilled( i );
 			if ( ! open || id === pasture && open < 2 ) continue;
-			// (North and south, as the land's survey lies.)
-			farmTurn[ i ] = 45;
+			farmTurn[ i ] = NORTH;
 
 		}
 

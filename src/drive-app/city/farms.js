@@ -7,7 +7,7 @@ import { BoxGeometry, BufferAttribute, Color, ConeGeometry, CylinderGeometry, Do
 import { mergeGeometries } from 'three/examples/jsm/utils/BufferGeometryUtils.js';
 import { BESIDE, cropArt, cropColour, cropKind, cropSense, cropShape, loadCrops } from './crop-art.js';
 import { farmKind, farmShape } from './farm-art.js';
-import { FARMS, cellAt, rowsIn } from './farm-plan.js';
+import { FARMS, cellAt, rowsIn, sownAt } from './farm-plan.js';
 
 const SIDE = 96;
 // How far off (m) a square of farm is set out, and how much further it's kept.
@@ -476,7 +476,7 @@ export function createFarms( { scene, small = false, squares, heightIn, clear, r
 			for ( const { ground, dx = 0, dy = 0 } of squares() ) {
 
 				if ( ! ground.farm ) continue;
-				const i = cellAt( ground, e - dx, n - dy );
+				const i = sownAt( ground, e - dx, n - dy );
 				if ( i >= 0 && ground.farm[ i ] ) return ground.farm[ i ];
 
 			}
