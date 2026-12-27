@@ -177,6 +177,33 @@ export function readSave( text ) {
 // How far you've got: the place of the next job after the furthest one done. Everything up to it is open.
 export const reached = save => Math.max( 0, ...Object.keys( save.done ).map( id => placeOf( id ) + 1 ) );
 export const openJob = ( save, id ) => { const n = placeOf( id ); return n >= 0 && n <= reached( save ); };
+// Two saves that were once the same one (`since`), made one again: everything won or bought on either, and the
+// money made on both. What was bought twice over is paid for once.
+export function joinSaves( there, here, since = freshSave() ) {
+
+	const save = freshSave();
+	let cash = there.cash + here.cash - since.cash;
+	for ( const { id } of EXTRAS ) {
+
+		const a = there.ups[ id ] ?? 0, b = here.ups[ id ] ?? 0;
+		save.ups[ id ] = Math.max( a, b );
+		for ( let i = since.ups[ id ] ?? 0; i < Math.min( a, b ); i ++ ) cash += priceOf( id, i );
+
+	}
+	save.cars = CARS.filter( ( { id } ) => there.cars.includes( id ) || here.cars.includes( id ) ).map( car => car.id );
+	for ( const { id, price } of CARS ) if ( there.cars.includes( id ) && here.cars.includes( id ) && ! since.cars.includes( id ) ) cash += price;
+	save.cash = Math.max( 0, cash ); save.runs = Math.max( there.runs, here.runs, there.runs + here.runs - since.runs );
+	for ( const id of new Set( [ ...Object.keys( there.done ), ...Object.keys( here.done ) ] ) ) { save.done[ id ] = Math.min( there.done[ id ] ?? Infinity, here.done[ id ] ?? Infinity ); save.medals[ id ] = ( there.medals[ id ] ?? 0 ) | ( here.medals[ id ] ?? 0 ); }
+	save.day = there.day > here.day ? there.day : here.day;
+	save.streak = Math.max( ...[ there, here ].filter( one => one.day === save.day ).map( one => one.streak ) );
+	// In the car and at the job picked last: here, if it's changed here and the other one hasn't got further.
+	save.car = here.car !== since.car && there.cars.every( id => here.cars.includes( id ) ) ? here.car : there.car;
+	save.at = here.at !== since.at && reached( here ) >= reached( there ) ? here.at : there.at;
+	return readSave( JSON.stringify( save ) );
+
+}
+const inOrder = v => v && typeof v === 'object' && ! Array.isArray( v ) ? Object.fromEntries( Object.keys( v ).sort().map( k => [ k, inOrder( v[ k ] ) ] ) ) : v;
+export const sameSave = ( a, b ) => JSON.stringify( inOrder( readSave( JSON.stringify( a ) ) ) ) === JSON.stringify( inOrder( readSave( JSON.stringify( b ) ) ) );
 // Buying: each gives whether it went through.
 export function buyUpgrade( save, id ) { const price = priceOf( id, save.ups[ id ] ?? 0 ); if ( price === null || save.cash < price ) return false; save.cash -= price; save.ups[ id ] = ( save.ups[ id ] ?? 0 ) + 1; return true; }
 export function buyCar( save, id ) { const car = CARS.find( c => c.id === id ); if ( ! car ) return false; if ( ! save.cars.includes( id ) ) { if ( save.cash < car.price ) return false; save.cash -= car.price; save.cars.push( id ); } save.car = id; return true; }
@@ -189,7 +216,7 @@ export function bank( save, { job, rig, state } ) {
 
 	const today = job.id === 'today', take = takeOf( { job, rig, state, before: today ? save.day === job.day : !! save.done[ job.id ] } ), made = state.over === 'MADE IT', won = medalsOf( { job, rig, state } );
 	take.run = take.grabbed + Math.round( ( take.haul + take.tidy ) * ( job.plain ?? job.pay ) / job.pay ); // (Today's extra is left off the board, where everyone's day differs.)
-	 take.medals = won; take.extra = 0; take.won = 0; save.runs ++;
+	take.medals = won; take.extra = 0; take.won = 0; save.runs ++;
 	if ( made && today ) { if ( save.day !== job.day ) { save.streak = streakOf( save, job.day ) + 1; save.day = job.day; take.streak = save.streak; } } else if ( made ) {
 
 		const t = Math.max( 1, Math.round( state.time ) ), was = reached( save ), had = save.medals[ job.id ] ?? 0;

@@ -1,7 +1,9 @@
 import { createView } from '../render.js';
 import { createBoard } from '../board.js';
 import { countRun } from '../count.js';
+import { createAccount } from '../account.js';
 import { createSound } from '../sound.js';
+import { createCarry } from './carry.js';
 import { drawMore, portrait } from './art.js';
 import { bank, BLAST, buyCar, buyUpgrade, CARS, carOf, countMedals, CREW, GADGETS, jobAt, jobOf, JOBS, MEDALS, mostOf, nextBuy, openJob, priceOf, reached, readSave, rigOf, SPRINGS, streakOf, todaysJob, UPGRADES } from './jobs.js';
 import { createRoad, LONG } from './road.js';
@@ -14,7 +16,8 @@ import { createRun, steerTo } from './run.js';
 
 const $ = id => document.getElementById( id );
 const SAVE = 'highway-heist.save';
-const store = () => { try { localStorage.setItem( SAVE, JSON.stringify( save ) ); } catch { /* nowhere to keep it */ } };
+let carry = null;
+const store = () => { try { localStorage.setItem( SAVE, JSON.stringify( save ) ); } catch { /* nowhere to keep it */ } carry?.changed(); };
 let save;
 try { save = readSave( localStorage.getItem( SAVE ) ); } catch { save = readSave( null ); }
 const money = n => `$${ Math.round( n ).toLocaleString( 'en-US' ) }`;
@@ -323,4 +326,14 @@ hideout();
 requestAnimationFrame( tick );
 
 // For the tests and the pictures (scripts/shots-highway.mjs): a hand on the wheel, and frames one at a time.
+// The same garage on every device, signed in (carry.js). In the hideout it changes as soon as it's known;
+// out on the road, for when you're back.
+const account = createAccount( { onChange: () => carry.ask(), say( text ) { const box = $( 'toast' ); box.textContent = text; box.hidden = false; clearTimeout( box.timer ); box.timer = setTimeout( () => { box.hidden = true; }, 5000 ); } } );
+carry = createCarry( {
+	get: () => save,
+	set( next ) { save = next; if ( mode === 'hideout' ) hideout(); },
+	told( signedIn ) { $( 'carry' ).hidden = signedIn === null; $( 'carry' ).firstChild.textContent = signedIn ? 'Saved to your account.' : 'Play on another device too?'; $( 'sign-in' ).textContent = signedIn ? 'Account' : 'Sign in to keep one garage'; },
+} );
+$( 'sign-in' ).addEventListener( 'click', () => account.open() );
+
 window.highway = { cam, view, picture, get run() { return run; }, get mode() { return mode; }, get save() { return save; }, begin, hideout, over, drive( f ) { robot = f; }, byHand() { hand = true; }, frame( dt ) { lastDt = dt; advance( dt ); picture(); }, skip( dt ) { run.step( dt, hands( dt ) ); }, give( more ) { Object.assign( save, more ); store(); hideout(); } };

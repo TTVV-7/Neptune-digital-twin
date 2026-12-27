@@ -103,3 +103,10 @@
 	/* (The end, with its buttons in sight.) */
 	.highway #end { padding: 12px 22px 14px; } .highway #end h2 { font-size: 38px; margin: 0; } .highway #end p { font-size: 14px; } .highway #end-list { margin: 4px 0; font-size: 14px; } .highway #end-list td { padding: 2px 0; } .highway #end-cash { font-size: 30px; } #end-next { margin: 3px 0 9px; } }
 @media ( prefers-reduced-motion: reduce ) { #line.chased b { animation: none; } }
+/* The same garage on every device (carry.js), and signing in for it (../account.js). */
+#sign-in { display: inline; padding: 0; text-align: left; background: none; border: 0; box-shadow: none; font: inherit; color: var( --red ); text-decoration: underline; text-transform: none; cursor: pointer; }
+#account, #toast { --muted: #57506e; --line: var( --ink ); --panel-solid: var( --paper ); --chip: #fff; --accent: var( --sun ); --accent-ink: var( --ink ); --sky: var( --red ); --font: system-ui, sans-serif; }
+#account { border: 4px solid var( --ink ); border-radius: 0; box-shadow: 9px 9px 0 var( --ink ); }
+#account::backdrop { background: rgb( 36 29 61 / 0.55 ); }
+#account h2 { font: 400 26px / 1 Bungee, Impact, sans-serif; color: var( --red ); } #account input { background: #fff; border-radius: 0; }
+#toast { position: fixed; left: 50%; width: max-content; max-width: 88vw; bottom: max( 20px, env( safe-area-inset-bottom ) ); z-index: 70; translate: -50% 0; padding: 10px 16px; background: var( --ink ); color: var( --paper ); } #toast[hidden] { display: none; }

@@ -7860,6 +7860,13 @@ drawing (`heist/render.js`, `sprites.js`), sounds and car knocks (`bodies.js`). 
   Tom likes that it's hard, so they're dear, and the last jobs are made for them: even with everything a
   sharp robot should lose them about half the time (`test-highway.mjs` checks).
 - Got there: the haul, the cash grabbed and a tidy-car bonus. Wrecked or busted: half the cash grabbed.
+- **The same garage on every device** (Tom, 2026-12-27: "I'm playing on my phone and then on the computer, and
+  it's not saving"): signed in, the save goes with the account (`carry.js`; `/api/heist-save`,
+  `worker/drive/heist-saves.js`, table `heist_saves`). `joinSaves` adds what's been done here since the two were last the same
+  to what the account has, so two careers that never met become one with everything from both. It's
+  sent a moment after each buy or run, and asked for as the page opens or is come back to. A new
+  field in the save wants a line in `readSave` and in `joinSaves`. Signed out, the garage's top line offers
+  signing in (`heist/account.js`, the game's own account panel). Test: `npm run test:heist-carry`.
 - `node scripts/highway-robot.mjs careers` plays whole careers with no picture, and
   `node scripts/highway-robot.mjs vegas ordinary 20` one job over and over: run them after a change of
   numbers. The first job should mostly be made in the first car, and forty-five runs get a robot to somewhere round the twenty-fifth job.

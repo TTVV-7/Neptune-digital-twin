@@ -213,6 +213,7 @@
     "test:loading-games": "node --test scripts/test-loading-games.mjs",
     "test:mini-boards": "node --test scripts/test-mini-boards.mjs",
     "test:heist-board": "node --test scripts/test-heist-board.mjs",
+    "test:heist-carry": "node --test scripts/test-heist-carry.mjs",
     "test:loading-games-ui": "node --test scripts/test-loading-games-ui.mjs",
     "test:loading-games-finish": "node --test scripts/test-loading-games-finish.mjs",
     "test:city-skyline": "node --test scripts/test-city-skyline.mjs",
