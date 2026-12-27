@@ -47,8 +47,11 @@ import { buildSignals, kerbside, loneSignals, signalSpots } from './signals.js';
 import { buildRooftops } from './rooftops.js';
 import { buildSports } from './sports.js';
 import { buildWorks } from './works.js';
+import { buildWorship } from './worship.js';
 import { buildPower } from './power.js';
 import { powerTest } from './power-plan.js';
+import { buildGrounds } from './grounds.js';
+import { groundsTest } from './grounds-plan.js';
 import { frontParts } from './street-fronts.js';
 import { buildStreetLife } from './streetlife.js';
 import { stairsUnder, stairWatch } from './stairs-plan.js';
@@ -1451,7 +1454,7 @@ async function openCity( id, { hold = false } = {} ) {
 		const onStream = streamTest( streams );
 		// (Nor over a ramp down to a tunnel.)
 		const onCut = openingTest( built.under.openings );
-		const onField = airfieldTest( data.airport ), onPower = powerTest( data.power ), claimed = ( e, n ) => !! onField?.clear( e, n ) || !! onPower?.( e, n ) || onCut( e, n, 0.8 ) || !! built.sports?.on( e, n ) || onFeature( e, n ) || onStream( e, n );
+		const onField = airfieldTest( data.airport ), onPower = powerTest( data.power ), onYard = groundsTest( data.grounds ), claimed = ( e, n ) => !! onField?.clear( e, n ) || !! onPower?.( e, n ) || !! onYard?.( e, n ) || onCut( e, n, 0.8 ) || !! built.sports?.on( e, n ) || onFeature( e, n ) || onStream( e, n );
 		if ( hero ) built.colliders.add( hero.scene );
 		if ( hero ) weatherHero( hero.scene, built.heightAt );
 		// What's knocked flying when it's driven into, and scores (smash.js): the files below hand
@@ -1528,7 +1531,11 @@ async function openCity( id, { hold = false } = {} ) {
 			// (Storage tanks, silos, water towers, masts, lighthouses: where the map has them.)
 			built.works = data.works ? buildWorks( data.works, built.heightAt ) : null;
 			if ( built.works ) built.group.add( built.works.group );
+			built.worship = data.worship ? buildWorship( data.worship, built.heightAt ) : null;
+			if ( built.worship ) built.group.add( built.worship.group );
 			// (Wind turbines, pylons and their wires, solar farms.)
+			built.grounds = data.grounds ? buildGrounds( data.grounds, built.heightAt ) : null;
+			if ( built.grounds ) built.group.add( built.grounds.group );
 			built.power = data.power ? buildPower( data.power, built.heightAt ) : null;
 			if ( built.power ) built.group.add( built.power.group );
 			built.group.add( built.rooftops.group );
@@ -2712,7 +2719,7 @@ function countDriving( dt ) {
 // The small things shown only near the camera (yards, parked cars, benches, roof fans...): tens of
 // thousands of little squares of them in a big city, so a part of them is looked through each frame,
 // in turn, and all of them at once when the camera's jumped (or something's been knocked about).
-const NEAR_THINGS = [ [ 'extras', 'district', 'models' ], [ 'streetlife', 'features', 'shops', 'kerb' ], [ 'gardens', 'rooftops', 'fronts', 'works', 'power' ], [ 'streams', 'elevated', 'overpasses' ] ];
+const NEAR_THINGS = [ [ 'extras', 'district', 'models' ], [ 'streetlife', 'features', 'shops', 'kerb' ], [ 'gardens', 'rooftops', 'fronts', 'works', 'power', 'worship', 'grounds' ], [ 'streams', 'elevated', 'overpasses' ] ];
 const nearLast = { of: null, turn: 0, at: new Vector3(), knocked: 0 };
 function showNear() {
 
