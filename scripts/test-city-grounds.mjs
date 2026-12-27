@@ -70,9 +70,21 @@ test( 'they are built where they are planned, small enough to have by the thousa
 	for ( const kind of [ 'portal', 'switches', 'transformer', 'mast', 'kiosk', 'fence' ] ) { const n = faces( groundModel( kind ) ); assert.ok( n < 1000, `${ kind }: ${ n }` ); }
 	const built = buildGrounds( { graves: [ { style: 'lawn', list: [ 100, 200, 0, 1, 150, 200, 0, 12 ] } ], parts: [ [ 'portal', 500, 500, 10, 100 ] ], fences: [ 0, 0, 0, 50 ] }, ( e, n ) => n / 10 );
 	assert.equal( built.count, 4 );
+	// (On this slope of one in ten a stone's foot follows the ground, and the stone still stands straight up.)
+	const m = built.group.children[ 0 ].instanceMatrix.array;
+	assert.ok( Math.abs( m[ 4 ] ) < 1e-6 && Math.abs( m[ 6 ] ) < 1e-6 && Math.abs( m[ 9 ] - 0.1 ) < 1e-3, `${ m.slice( 0, 12 ) }` );
 	built.update( { x: - 10, y: 5, z: 20 } );
 	assert.ok( built.group.children.some( c => c.visible ) );
 	built.update( { x: 9000, y: 5, z: 20 } );
 	assert.ok( built.group.children.every( c => ! c.visible ) );
+
+} );
+
+test( 'the sea keeps the snow off Norway\'s west coast, and nowhere else', async () => {
+
+	const { snowLineAt } = await import( '../src/drive-app/city/place.js' ), winter = new Date( 2026, 11, 27 ), summer = new Date( 2026, 6, 1 );
+	assert.ok( snowLineAt( 60.4, winter, 5.3 ) - 200 > 200, 'Bergen\'s quay is bare' );
+	assert.equal( snowLineAt( 60.2, winter, 24.9 ), snowLineAt( 60.2, winter ), 'Helsinki has its winter' );
+	assert.equal( snowLineAt( 60.4, summer, 5.3 ), snowLineAt( 60.4, summer ) );
 
 } );

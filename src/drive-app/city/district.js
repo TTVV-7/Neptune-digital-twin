@@ -179,9 +179,11 @@ const shapeOf = ( name, make ) => { if ( ! shapes.has( name ) ) shapes.set( name
 
 export class Copies {
 
-	constructor( geometry, material, size = CELL ) {
+	// (`upright`: on a slope the thing follows the ground along its foot but stands straight, as a gravestone or a fence post does.)
+	constructor( geometry, material, size = CELL, upright = false ) {
 
 		this.size = size;
+		this.upright = upright;
 		this.geometry = geometry;
 		this.material = material;
 		this.lists = new Map();
@@ -212,8 +214,10 @@ export class Copies {
 			for ( let i = 0; i < list.length; i += 9 ) {
 
 				// (The scene's x is west: a heading from north, clockwise, turns the other way.)
-				q.setFromEuler( euler.set( - list[ i + 4 ], - list[ i + 3 ], 0 ) );
-				mesh.setMatrixAt( i / 9, m.compose( v.set( - list[ i ], list[ i + 1 ], list[ i + 2 ] ), q, s.set( list[ i + 5 ], list[ i + 6 ], list[ i + 7 ] ) ) );
+				q.setFromEuler( euler.set( this.upright ? 0 : - list[ i + 4 ], - list[ i + 3 ], 0 ) );
+				m.compose( v.set( - list[ i ], list[ i + 1 ], list[ i + 2 ] ), q, s.set( list[ i + 5 ], list[ i + 6 ], list[ i + 7 ] ) );
+				if ( this.upright ) m.elements[ 9 ] = Math.tan( list[ i + 4 ] ) * list[ i + 7 ];
+				mesh.setMatrixAt( i / 9, m );
 				mesh.setColorAt( i / 9, colour.setHex( list[ i + 8 ] ) );
 
 			}

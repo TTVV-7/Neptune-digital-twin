@@ -119,7 +119,7 @@ export function buildGrounds( grounds, at ) {
 	const group = new Group(), cells = [], reach = TOUCH ? 0.55 : 1, sets = new Map();
 	let count = 0;
 	group.name = 'grounds';
-	const lay = ( name, k, size, far, shadow, one ) => { const key = `${ name }${ k }`; let set = sets.get( key ); if ( ! set ) sets.set( key, set = { copies: new Copies( groundModel( name, k ), paintedMaterial(), size ), far, shadow } ); set.copies.add( ...one ); count ++; };
+	const lay = ( name, k, size, far, shadow, one ) => { const key = `${ name }${ k }`; let set = sets.get( key ); if ( ! set ) sets.set( key, set = { copies: new Copies( groundModel( name, k ), paintedMaterial(), size, true ), far, shadow } ); set.copies.add( ...one ); count ++; };
 	for ( const { style, list } of grounds?.graves ?? [] ) for ( let i = 0; i + 3 < list.length; i += 4 ) {
 
 		// (Three stones long, laid along the slope.)

@@ -1614,7 +1614,7 @@ async function openCity( id, { hold = false } = {} ) {
 
 		}
 		// (Wet winters bring the snow lower on the rain coast.)
-		const asLand = { haze: AIR, snowLine: snowLineAt( spec.place?.lat ?? 0 ) - ( data.raised ?? 0 ) - ( lookOf( spec ).name === 'Rain coast' ? 300 : 0 ), look: lookOf( spec ),
+		const asLand = { haze: AIR, snowLine: snowLineAt( spec.place?.lat ?? 0, undefined, spec.place?.lon ) - ( data.raised ?? 0 ) - ( lookOf( spec ).name === 'Rain coast' ? 300 : 0 ), look: lookOf( spec ),
 			squares: () => outskirts && { side: outskirts.side, range: DRAW_RANGE, list: outskirts.shown } };
 		if ( ! land && spec.place && data.ground.moved && params.get( 'far' ) !== '0' ) wideLand = createWideLand( { data, scene, decode: elevationPicture, own: () => farLand, small: touch, space: params.get( 'land' ) !== '0', ...asLand } );
 		if ( ! land && spec.place && params.get( 'far' ) !== '0' ) placeFar( data, { decode: elevationPicture, space: params.get( 'land' ) !== '0', spacing: touch ? 300 : 200 } ).then( far => {

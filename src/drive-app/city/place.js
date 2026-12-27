@@ -106,13 +106,15 @@ const colourOf = name => PAINT.find( ( [ test ] ) => test.test( name ) )?.[ 1 ] 
 // How high the snow starts (m above the sea) at a latitude, today: the year-round snow line (about
 // 5,000 m in the tropics, 2,900 m at the Alps' 46°, 500 m at 70°), and in that hemisphere's winter
 // up to 1,300 m lower outside the tropics, half that in the months either side. A rule of thumb.
-export function snowLineAt( lat, date = new Date() ) {
+// (`lon`: from Iceland to Norway's coast the sea keeps winter off the shore, 300 m up: Bergen's quay is wet, not white.)
+export function snowLineAt( lat, date = new Date(), lon = undefined ) {
 
 	const far = Math.abs( lat );
 	const always = far <= 25 ? 5000 : far <= 70 ? 5000 - ( far - 25 ) * 100 : Math.max( 0, 500 - ( far - 70 ) * 50 );
 	const month = ( date.getMonth() + ( lat < 0 ? 6 : 0 ) ) % 12;
 	const season = month === 11 || month <= 1 ? 1 : month === 10 || month === 2 ? 0.75 : month === 9 || month === 3 ? 0.35 : 0;
-	return always - 1300 * season * Math.max( 0, Math.min( 1, ( far - 15 ) / 25 ) );
+	const mild = lat > 55 && lat < 68 && lon > - 25 && lon < 9 ? 300 * season : 0;
+	return always + mild - 1300 * season * Math.max( 0, Math.min( 1, ( far - 15 ) / 25 ) );
 
 }
 
@@ -3346,7 +3348,7 @@ export async function buildPlace( { lat, lon, half: asked, most = Infinity, name
 		// (A rebuilt city's streets are swept: no odd white patch on a square in Stockholm or St Petersburg for being so far north in December. The hills round it keep their snow.)
 		const swept = part_?.even && european( region );
 		// (`snow` in regions.js: a high, dry country's winter brings it no snow: Lhasa.)
-		const snowLine = part_?.snow ?? Math.max( part_?.even ? 500 : - Infinity, snowLineAt( lat ) );
+		const snowLine = part_?.snow ?? Math.max( part_?.even ? 500 : - Infinity, snowLineAt( lat, undefined, lon ) );
 		counts.snowLine = Math.round( snowLine );
 		for ( let r = 0; r < rows; r ++ ) for ( let c = 0; c < columns; c ++ ) {
 
