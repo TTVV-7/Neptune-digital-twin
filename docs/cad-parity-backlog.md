@@ -32,9 +32,12 @@ Tags: **CAD**, **Shapr3D**, **MCP**, **Bug**. Reference model for checks: the C3
       toggle is ft-in. Read and write through `src/units.js`; bare number = feet.
 - [ ] **CAD** Imperial in the P-panel's text fields with lengths in them (a solid's outline
       `u, v; ...`, the points table's E/N): still metres with ft-in on (split from #211).
-- [ ] **CAD** Map-site elevations: level 0 on map sites is the WGS84 ellipsoid, so typed levels
+- [~] in PR #222 **CAD** Map-site elevations: level 0 on map sites is the WGS84 ellipsoid, so typed levels
       and ELs are 13-17 m off at Neptune (geoid about -17 m). Use the measured ground / a geoid
-      model so ELs read true; fix the datum card wording on map sites.
+      model so ELs read true; fix the datum card wording on map sites. (Level 0 = measured ground
+      was done in #168; #222 adds the map's EL estimate to the datum box and get_project.)
+- [ ] **MCP** `set_datum` with `from_map: true` (and `create_project` the same) to take the map's
+      estimate once the editor has measured level 0 (split from #222).
 - [ ] **Bug** Face numbers shift when a corner is added or removed, so rods, `against`, bulkheads
       and dowel faces jump to the wrong face. Keep face identity stable across edits.
 - [ ] **Bug** `print-sheet-ui` test 4 fails (it failed before PR 171). Find out why and fix it.
