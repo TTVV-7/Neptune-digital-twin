@@ -31,6 +31,8 @@ import { indian } from './regions.js';
 import { buildNet } from './roadnet.js';
 import { buildRooftops } from './rooftops.js';
 import { buildWorks } from './works.js';
+import { buildPower } from './power.js';
+import { powerTest } from './power-plan.js';
 import { shopParts } from './shops.js';
 import { buildSignals, kerbside, loneSignals, signalSpots } from './signals.js';
 import { slowly } from './slices.js';
@@ -113,6 +115,8 @@ export async function plantSquare( square, { kinds, look, wild, trees = true, sh
 	const listed = work => smashWith( smash, work );
 	if ( ! await pause() ) return null;
 	// (Its sports pitches first: nothing else is put down on one.)
+	const onPower = powerTest( city.power );
+	if ( onPower ) { const others = work.skip; work.skip = ( e, n ) => onPower( e, n ) || !! others?.( e, n ); }
 	const sports = city.pitches ? step( 'sports', () => buildSports( city.pitches, at, { built: work.built, roadsNear: work.roadsNear, graded: true } ) ) : null;
 	if ( sports ) {
 
@@ -132,7 +136,7 @@ export async function plantSquare( square, { kinds, look, wild, trees = true, sh
 	const aloft = city.el ? planElevated( city.el, at, streetGrid( city ) ) : null, overhead = city.over ? planOver( city.over, at ) : null;
 	const props = await slow( 'props', propsParts( city, kinds, {
 		at, roadsNear: work.roadsNear, nearestRoad: work.nearestRoad, nearestStreet: work.nearestStreet, onWalk: work.onWalk, trees, cut: ( e, n ) => work.cut( e, n, 0.6 ) || !! aloft?.over( e, n ) || !! overhead?.over( e, n ),
-		spots: signalSpots( work.net, { roadsNear: work.roadsNear, built: work.built, low: kerbside( city ), twin: KERBS[ city.region ]?.twin } ), lone: loneSignals( work.net ), look, wild, yards: yards.yardTrees, clear: sports?.on,
+		spots: signalSpots( work.net, { roadsNear: work.roadsNear, built: work.built, low: kerbside( city ), twin: KERBS[ city.region ]?.twin } ), lone: loneSignals( work.net ), look, wild, yards: yards.yardTrees, clear: sports?.on || onPower ? ( e, n ) => !! sports?.on( e, n ) || !! onPower?.( e, n ) : undefined,
 	} ), listed );
 	if ( ! props ) return null;
 	const signals = buildSignals( props.signals );
@@ -195,6 +199,7 @@ export async function furnishSquare( square, planted, { models, crowd, look, sma
 
 		} ] ] : [],
 		[ 'rooftops', () => put( 'rooftops', buildRooftops( footprints ) ) ],
+		[ 'power', () => { if ( city.power ) put( 'power', buildPower( city.power, at ), shadows ); } ],
 		[ 'works', () => { if ( city.works ) put( 'works', buildWorks( city.works, at ), shadows ); } ],
 		[ 'gardens', () => {
 
