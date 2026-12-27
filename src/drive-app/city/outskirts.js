@@ -113,7 +113,7 @@ export function createOutskirts( { data, scene, look = null, shared = {}, shadow
 	while ( k > 1 && ( H / k ) % data.ground.spacing > 1e-6 ) k --;
 	const S = 2 * H / k;
 	const g = data.ground;
-	const shift = { columns: g.columns, rows: g.rows, spacing: g.spacing, half: H, values: g.moved };
+	const shift = { columns: g.columns, rows: g.rows, spacing: g.spacing, half: H, values: g.moved, wonder: data.wonder ?? null };
 	const tiles = new Map(); // 'i,j' -> { i, j, dx, dy, state: 'making' | 'ready' | 'failed', ... }
 	let hidden = false, ready = [], colliders = [], making = 0, dressing = false, gone = false, last = - Infinity, coming = null;
 	// What each square made so far came to (bytes), and what the first would be if it were one of them.

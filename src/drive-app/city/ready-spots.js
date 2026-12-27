@@ -38,6 +38,7 @@ export const READY_SPOTS = [
 	{ id: 'machu-picchu', lat: - 13.16534, lon: - 72.54465 },
 	{ id: 'stelvio', lat: 46.533509, lon: 10.481822 },
 	{ id: 'big-sur', lat: 36.369475, lon: - 121.90188 },
+	{ id: 'amalfi-coast', lat: 40.61394, lon: 14.55366 },
 	{ id: 'nordschleife', lat: 50.339892, lon: 6.955393 },
 	{ id: 'spa', lat: 50.4436, lon: 5.96558 },
 	// (The galaxy view's Vancouver card: city-cards.js.)

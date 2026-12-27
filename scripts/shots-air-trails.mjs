@@ -1,7 +1,7 @@
 // Pictures of the light trails in a jump in City Drive (src/drive-air-trails.js):
 //   node scripts/shots-air-trails.mjs <out folder> [day,night,...]
 // The car's thrown off the ground at speed down a street (or off the nearest stunt ramp: RAMP=1) and
-// the game stepped by hand, a picture every few steps. PHONE=1 for a phone; RIDE=<id>; FLIP=1 to spin; SIDE=1 seen from beside it.
+// the game stepped by hand, a picture every few steps. PHONE=1 for a phone; RIDE=<id>; FLIP=1 to spin; SIDE=1 seen from beside it, NEAR=1 close to its tail. SHOTS=6.
 import { spawn } from 'node:child_process';
 import { createHash } from 'node:crypto';
 import { existsSync, mkdirSync, readFileSync, writeFileSync } from 'node:fs';
@@ -68,19 +68,19 @@ for ( const time of times.split( ',' ) ) {
 		if ( ! spot ) { driver.keys.add( 'Space' ); driver.hop(); driver.keys.delete( 'Space' ); driver.vy = 9; }
 
 	}, { ride: process.env.RIDE, ramp: process.env.RAMP === '1', start: process.env.START ?? 'Gastown' } );
-	for ( let i = 0; i < 6; i ++ ) {
+	for ( let i = 0; i < ( Number( process.env.SHOTS ) || 6 ); i ++ ) {
 
-		const state = await page.evaluate( async ( { flip, side } ) => {
+		const state = await page.evaluate( async ( { flip, side, near } ) => {
 
 			const { driver, scene, renderer } = window.cityDrive;
 			if ( flip ) driver.press( 'KeyD' );
 			window.step( 0.25 );
-			if ( side ) {
+			if ( side || near ) {
 
 				const { camera } = window.cityDrive, r = driver.heading * Math.PI / 180;
 				const at = ( ahead, right, up ) => [ - ( driver.east + Math.sin( r ) * ahead + Math.cos( r ) * right ), driver.y + up, driver.north + Math.cos( r ) * ahead - Math.sin( r ) * right ];
-				camera.position.set( ...at( 3, 7, 1.6 ) );
-				camera.lookAt( ...at( - 6, 0, 0.2 ) );
+				camera.position.set( ...near ? at( - 6, 2.6, 2.6 ) : at( 3, 7, 1.6 ) );
+				camera.lookAt( ...near ? at( - 2, 0.2, 0.6 ) : at( - 6, 0, 0.2 ) );
 				camera.updateMatrixWorld();
 
 			}
@@ -89,7 +89,7 @@ for ( const time of times.split( ',' ) ) {
 			const mesh = scene.getObjectByName( 'air-trails' );
 			return { air: + driver.airTime.toFixed( 2 ), grounded: driver.grounded, kmh: Math.round( driver.speed * 3.6 ), shown: mesh?.visible, drawn: mesh?.geometry.drawRange.count };
 
-		}, { flip: process.env.FLIP === '1', side: process.env.SIDE === '1' } );
+		}, { flip: process.env.FLIP === '1', side: process.env.SIDE === '1', near: process.env.NEAR === '1' } );
 		console.log( time, i, JSON.stringify( state ) );
 		await page.screenshot( { path: join( out, `${ time }${ PHONE ? '-phone' : '' }${ process.env.TAG ?? '' }-${ i }.png` ), timeout: 120000 } );
 

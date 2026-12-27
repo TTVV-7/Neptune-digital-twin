@@ -499,7 +499,10 @@ while a car's in the air off a jump, in City Drive, on the 3D Earth, on every ot
 ball arena, and on the others you see driving. White in a glow of the ride's boost colour (ice blue
 for the plain flame), about a second long, from the ramp's lip; only for more than 0.22 s in the air,
 so kerbs leave none, and not for a drift's little hop, flying or a plane. One mesh, its buffers
-written in place. Test: `npm run test:drive-air-trails`; pictures: `node scripts/shots-air-trails.mjs <folder>`.
+written in place. They start on the body's own back corners, looked up on the model at a jump's first
+light (`backCorners`: mirrors, a ram, fenders and a spoiler left out, each side its own), not on its
+box. Test: `npm run test:drive-air-trails`; pictures: `node scripts/shots-air-trails.mjs <folder>`, and
+every ride with its corners marked: `node scripts/shots-air-corners.mjs <folder>`.
 
 Each moment of boosting and driving has a burst of its own (`src/drive-bursts.js`). drive-fx.js only
 makes them for a Driver with the booster, drifts or stunts on, which only World Drive's has, so the
@@ -7901,6 +7904,17 @@ The Stelvio Pass, the coast road at Big Sur, the Nordschleife and Spa are wonder
 - Place names only: no event names, logos or sponsors' boards.
 - **Drive them by robot**: `ROAD=1 node scripts/soak-city.mjs spa 60` (`stelvio`, `bigsur`, `nordschleife`;
   `PHONE=1` for a phone's page) says how far it got, and where it left the road or the surface was wrong.
+
+### The Amalfi Coast (since 2026-12-27)
+
+The cliff road from Positano to Amalfi (`amalfi-coast`, 14.5 km), asked for in a comment, is one of these drives, with:
+
+- **Rock tunnels** (`'bores'` in `scripts/wonders/drives.py`): the land is left standing over them, and `throughRock()` in
+  `drive-build.js` draws the rock, the way in and the lining.
+- **Stone** (`masonry`, `stone`, `arches` in `wonders.js`): low walls of stone, walls down to the slope, and `stoneBridge()`
+  for the bridge over the Furore fjord, whose inlet `fjord()` in `mend.py` cuts.
+- **`towns`**: squares opened in Positano and Amalfi keep their own ground, lamps and start; `near` is how close
+  to one of the road's own starts a drive has to be asked for to begin there.
 
 ## City Drive's airports (since 2026-12-24)
 

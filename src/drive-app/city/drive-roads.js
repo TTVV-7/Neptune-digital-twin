@@ -20,6 +20,10 @@ export function unpackRoad( file ) {
 	const road = { loop: file.loop, long: file.long, names: file.names, spans: file.spans, count: p.along.length, along: sum( p.along, 1 ), east: sum( p.east, 100 ), north: sum( p.north, 100 ), high: sum( p.high, 100 ), half: sum( p.wide, 200 ), bank: sum( p.bank, 1000 ), turn: sum( p.turn, 1e4 ), left: sum( p.left, 10 ), right: sum( p.right, 10 ) };
 	const n = road.count, bridge = road.bridge = new Uint8Array( n ), bowl = road.bowl = new Float32Array( n );
 	for ( const [ a, b ] of road.spans ) bridge.fill( 1, a, b + 1 );
+	// (Where it's in a tunnel: from point to point, and the hill over it, at ROOF m to its left, over its middle's own height.)
+	road.bores = file.bores ?? [];
+	const bore = road.bore = new Uint8Array( n );
+	for ( const { from, to } of road.bores ) bore.fill( 1, from, to + 1 );
 	// (The two bends driven in a concrete gutter: how far (m) their inner edge lies under the rest.)
 	for ( const [ i, name ] of road.names ) if ( /karussell/i.test( name ) ) {
 
@@ -30,6 +34,9 @@ export function unpackRoad( file ) {
 	return road;
 
 }
+
+/** How far to the left of a tunnel's middle its hill's height is known (drives.py). */
+export const ROOF = [ 30, 22, 15, 9, 4.5, 0, - 4.5, - 9, - 15, - 22, - 30 ];
 
 export const ease = v => { const t = Math.min( 1, Math.max( 0, v ) ); return t * t * ( 3 - 2 * t ); };
 
@@ -59,7 +66,7 @@ export function layRoad( road, wonder, at, cos ) {
 
 	const spot = ( i, px, py ) => { const j = ( i + 1 ) % n, ex = x[ j ] - x[ i ], ey = y[ j ] - y[ i ], t = Math.min( 1, Math.max( 0, ( ( px - x[ i ] ) * ex + ( py - y[ i ] ) * ey ) / ( ex * ex + ey * ey || 1 ) ) ); return { i, t, d: Math.hypot( px - x[ i ] - ex * t, py - y[ i ] - ey * t ), left: ex * ( py - y[ i ] ) - ey * ( px - x[ i ] ) > 0 }; };
 	return {
-		road, x, y,
+		road, x, y, slopes: slopesOf( wonder ),
 		near( px, py, reach = CELL ) {
 
 			let best = null;
@@ -86,12 +93,16 @@ export function layRoad( road, wonder, at, cos ) {
 // How far under the road's edge the ground is laid (m).
 export const UNDER = 0.24;
 
+/** How steeply (m to the metre) the land's banked down from a wonder's road, and cut up over it; mend.py's carve is told the same. */
+export const slopesOf = wonder => ( { bank: wonder.slopes?.[ 0 ] ?? 1.05, cut: wonder.slopes?.[ 1 ] ?? 1.25, gullies: !! wonder.masonry } );
+const BORED = 6;	// (and beside a tunnel, under the rock laid over it)
+
 /** A square's heights set to the road (as mend.py's carve does the country round): cut into the slope over it, banked up from the one below, and under all of it. */
 export function setLand( laid, heights, { columns, rows, spacing, half } ) {
 
-	const { road, x, y } = laid, n = road.count, FAR = 42, all = columns * rows, cap = new Float32Array( all ).fill( Infinity );
+	const { road, x, y, slopes } = laid, n = road.count, FAR = 42, all = columns * rows, cap = new Float32Array( all ).fill( Infinity );
 	// Each spot no lower than a bank down from the road over it, nor higher than a cut up from the road under it (and how far, m, it is from those two).
-	const low = new Float32Array( all ).fill( - Infinity ), top = new Float32Array( all ).fill( Infinity ), lowOff = new Float32Array( all ), topOff = new Float32Array( all );
+	const low = new Float32Array( all ).fill( - Infinity ), top = new Float32Array( all ).fill( Infinity ), nearest = slopes.gullies ? new Float32Array( all ).fill( Infinity ) : null, spanned = new Uint8Array( slopes.gullies ? all : 0 ), lowOff = new Float32Array( all ), topOff = new Float32Array( all );
 	for ( let i = 0; i < ( road.loop ? n : n - 1 ); i ++ ) {
 
 		const j = ( i + 1 ) % n, ex = x[ j ] - x[ i ], ey = y[ j ] - y[ i ], l2 = ex * ex + ey * ey || 1;
@@ -103,10 +114,13 @@ export function setLand( laid, heights, { columns, rows, spacing, half } ) {
 			if ( d >= FAR ) continue;
 			const high = road.high[ i ] + ( road.high[ j ] - road.high[ i ] ) * t;
 			if ( d < road.half[ i ] + 1.2 + spacing ) cap[ k ] = Math.min( cap[ k ], high - ( road.bridge[ i ] ? 2.5 : UNDER + lowest( road, i ) ) );
+			// (A bridge's own gully isn't banked up from its two ends.)
+			if ( nearest && d < nearest[ k ] ) { nearest[ k ] = d; spanned[ k ] = road.bridge[ i ] && t > 0 && t < 1 ? 1 : 0; }
 			if ( road.bridge[ i ] ) continue;
 			const bed = high - UNDER - lowest( road, i ), off = Math.max( 0, d - road.half[ i ] - ( ex * ( py - y[ i ] ) - ey * ( px - x[ i ] ) > 0 ? road.left[ i ] : road.right[ i ] ) - spacing * 0.6 );
-			if ( bed - off * 1.05 > low[ k ] ) { low[ k ] = bed - off * 1.05; lowOff[ k ] = off; }
-			if ( bed + off * 1.25 < top[ k ] ) { top[ k ] = bed + off * 1.25; topOff[ k ] = off; }
+			if ( bed - off * slopes.bank > low[ k ] ) { low[ k ] = bed - off * slopes.bank; lowOff[ k ] = off; }
+			const cut = road.bore[ i ] ? BORED : slopes.cut;
+			if ( bed + off * cut < top[ k ] ) { top[ k ] = bed + off * cut; topOff[ k ] = off; }
 
 		}
 
@@ -117,6 +131,7 @@ export function setLand( laid, heights, { columns, rows, spacing, half } ) {
 
 		// (Between two legs of a hairpin too close for either: one slope from the one to the other.)
 		const was = heights[ k ];
+		if ( nearest && spanned[ k ] ) low[ k ] = - Infinity;
 		if ( low[ k ] <= top[ k ] ) heights[ k ] = Math.min( Math.max( heights[ k ], low[ k ] ), top[ k ] );
 		else heights[ k ] = ( low[ k ] * topOff[ k ] + top[ k ] * lowOff[ k ] ) / ( lowOff[ k ] + topOff[ k ] || 1 ) + ( lowOff[ k ] + topOff[ k ] ? 0 : top[ k ] );
 		heights[ k ] = Math.min( heights[ k ], cap[ k ] );
