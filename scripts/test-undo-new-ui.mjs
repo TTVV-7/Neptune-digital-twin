@@ -203,9 +203,9 @@ test( 'a paste is still one step, and what a saved layout loads is no step', asy
 
 test( 'Export IFC has the drawn solids in it, as faceted B-reps', async () => {
 
-	const out = await page.evaluate( () => {
+	const out = await page.evaluate( async () => {
 
-		const { counts, skipped, text } = window.twin.ifcExport.exportNow();
+		const { counts, skipped, text } = await window.twin.ifcExport.exportNow();
 		return { counts, skipped, breps: ( text.match( /IFCFACETEDBREP\(/g ) ?? [] ).length };
 
 	} );
