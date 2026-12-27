@@ -28,42 +28,42 @@ Tags: **CAD**, **Shapr3D**, **MCP**, **Bug**. Reference model for checks: the C3
 - [x] done (#168) **Bug** Stepped extrude rebar: `drawnBars` in `src/extrude-design.js` drops a tier's whole top
       or bottom mat and its cover when any tier touches that face (C32 ANCHOR-BLK tier 2 verticals
       at 0 cover). Fix per tier, test with the C32 fixture.
-- [~] in PR #211 **CAD** Imperial units in the P-panel (precise) fields: they stay metric when the units
+- [x] done (#211) **CAD** Imperial units in the P-panel (precise) fields: they stay metric when the units
       toggle is ft-in. Read and write through `src/units.js`; bare number = feet.
 - [ ] **CAD** Imperial in the P-panel's text fields with lengths in them (a solid's outline
       `u, v; ...`, the points table's E/N): still metres with ft-in on (split from #211).
-- [~] in PR #222 **CAD** Map-site elevations: level 0 on map sites is the WGS84 ellipsoid, so typed levels
+- [x] done (#222) **CAD** Map-site elevations: level 0 on map sites is the WGS84 ellipsoid, so typed levels
       and ELs are 13-17 m off at Neptune (geoid about -17 m). Use the measured ground / a geoid
       model so ELs read true; fix the datum card wording on map sites. (Level 0 = measured ground
       was done in #168; #222 adds the map's EL estimate to the datum box and get_project.)
 - [ ] **MCP** `set_datum` with `from_map: true` (and `create_project` the same) to take the map's
       estimate once the editor has measured level 0 (split from #222).
-- [~] in PR #231 **Bug** Face numbers shift when a corner is added or removed, so rods, `against`, bulkheads
+- [x] done (#231) **Bug** Face numbers shift when a corner is added or removed, so rods, `against`, bulkheads
       and dowel faces jump to the wrong face. Keep face identity stable across edits. (#231: in the
       editor, a corner added or taken out with the handles or the points table; src/face-renumber.js.)
 - [ ] **MCP** Face numbers over MCP: `edit_item` with new `points` replaces the outline wholesale, so
       `against`, bulkheads, dowel faces and rods keep their old numbers. Match the old outline's edges
       to the new one's (face-renumber.js) when the points change (split from #231).
-- [~] in PR #233 **Bug** `print-sheet-ui` test 4 fails (it failed before PR 171). Find out why and fix it.
+- [x] done (#233) **Bug** `print-sheet-ui` test 4 fails (it failed before PR 171). Find out why and fix it.
       (#233: saved items came back in download order after a reload, which renumbers items over MCP;
       src/load-order.js. Also fixes phases-ui 5 and cad-layers-ui 9.)
-- [~] in PR #261 **MCP** (also found in the bug bash) `export_ifc`: a download link that works for an hour
+- [x] done (#261) **MCP** (also found in the bug bash) `export_ifc`: a download link that works for an hour
       (worker/drive/build-exports.js; only the link is stored, the file is written when it's opened).
 - [ ] **MCP** `export_dxf` over the same link route: the plan's shapes come from the editor's scene
       (snaps.js), so they need working out from the saved items first (split from the item above).
 - [ ] **MCP** `export_step`, and solids in `export_ifc`: solids' meshes need manifold-3d (WebAssembly)
       running in the Worker (split from the item above).
-- [~] in PR #304 **Bug** A rectangle markup can only be picked by its edges, not its inside. Make a click
+- [x] done (#304) **Bug** A rectangle markup can only be picked by its edges, not its inside. Make a click
       anywhere inside it select it. (Circles and closed polylines too; a locked one only by its edges.)
-- [~] in PR #341 **Bug** Library search doesn't filter the Tools cards (about 27). Make it match them too.
+- [x] done (#341) **Bug** Library search doesn't filter the Tools cards (about 27). Make it match them too.
       (By name or by what else a tool is called: src/tool-keywords.js.)
-- [~] in PR #373 **Bug** The tool bar and J/K/M only work with the library open, but the Controls legend
+- [x] done (#373) **Bug** The tool bar and J/K/M only work with the library open, but the Controls legend
       lists J/K when it's closed. Make the tools work with it closed, or the legend match.
       (Both: the bar comes with the selection, M measures any time.)
 - [ ] **Bug** Plan view entered while walking: K still changes the walking character instead of
       picking Push/Pull (`isWalking` in `src/main.js`, `src/player.js`). In plan view K should be
       Push/Pull (split from the item above).
-- [~] in PR #408 **Bug** Precise > Array's default spacing is 2 m whatever the item's size. Default to the
+- [x] done (#408) **Bug** Precise > Array's default spacing is 2 m whatever the item's size. Default to the
       item's size along the array direction plus a small gap. (arrayPitch in src/precision.js.)
 - [ ] **CAD** Precise > Offset's box says "m" with ft-in on, though a bare number is read as feet: label
       and default in the units shown, as Array's (split from #408).
@@ -74,7 +74,7 @@ Tags: **CAD**, **Shapr3D**, **MCP**, **Bug**. Reference model for checks: the C3
       shows items through trees has to be tried on real trees, or it also shows buried footings
       through solid ground. A way in: a depth pass of the placed items that the tiles' shader reads,
       to drop mesh in front of an item standing at or above the ground around it.
-- [~] in PR #452 **Bug** Export IFC leaves out library equipment (solids now export as faceted B-rep). Add
+- [x] done (#452) **Bug** Export IFC leaves out library equipment (solids now export as faceted B-rep). Add
       equipment as IfcBuildingElementProxy or similar (bug bash item 6). (src/ifc-shapes.js: library
       items, your own models, tower cranes and rows, each model's triangles once.)
 - [ ] **MCP** Equipment in `export_ifc`: the Worker has no models loaded, so it still leaves equipment

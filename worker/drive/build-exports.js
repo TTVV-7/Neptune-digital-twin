@@ -7,7 +7,7 @@ import { blankOf } from '../../src/blank-site.js';
 
 // A project's files for the MCP server's export tools: a few hundred kB, too big to answer a tool
 // call with, so it gives a link instead, that works for an hour for whoever has it (as a share link
-// does, for as long as it's shared). Nothing is stored but the link (migrations/0038_build_exports.sql,
+// does, for as long as it's shared). Nothing is stored but the link (migrations/0043_build_exports.sql,
 // its token hashed): the file is written when it's opened, from the project as it's saved then.
 
 export const EXPORT_MS = 60 * 60 * 1000;
