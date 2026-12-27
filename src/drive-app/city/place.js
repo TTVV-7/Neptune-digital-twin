@@ -3386,6 +3386,7 @@ export async function buildPlace( { lat, lon, half: asked, most = Infinity, name
 		const swept = part_?.even && european( region );
 		// (`snow` in regions.js: a high, dry country's winter brings it no snow: Lhasa.)
 		const snowLine = part_?.snow ?? Math.max( part_?.even ? 500 : - Infinity, snowLineAt( lat, undefined, lon ) );
+		const crag = part_?.crag ?? ( part_?.even ? 0 : 0.4 );
 		counts.snowLine = Math.round( snowLine );
 		for ( let r = 0; r < rows; r ++ ) for ( let c = 0; c < columns; c ++ ) {
 
@@ -3410,11 +3411,11 @@ export async function buildPlace( { lat, lon, half: asked, most = Infinity, name
 				// (A dry coast's park on a hillside is brush, not lawn: Griffith Park. `hills` in regions.js: how steep.)
 				else if ( kinds[ i ] === GREEN && slope > ( part_?.hills ?? 9 ) ) kinds[ i ] = SCRUB;
 
-			// (Between the houses of a town up a cliff, ground too steep to stand on is brush and rock, not paving. `crag` in regions.js: how steep.)
-			} else if ( part_?.crag && kinds[ i ] === LAND && r > 0 && c > 0 && r < rows - 1 && c < columns - 1 && clear( x, y ) > 4 ) {
+			// (Between the houses of a town up a cliff, ground too steep to stand on is brush and rock, not paving. `crag` in regions.js: how steep; Valparaiso's hills, and any town's nobody rebuilt.)
+			} else if ( crag && kinds[ i ] === LAND && r > 0 && c > 0 && r < rows - 1 && c < columns - 1 && clear( x, y ) > 4 ) {
 
 				const slope = Math.hypot( heights[ i + 1 ] - heights[ i - 1 ], heights[ i + columns ] - heights[ i - columns ] ) / ( 2 * spacing );
-				if ( slope > part_.crag ) kinds[ i ] = slope > 1.05 ? ROCK : SCRUB;
+				if ( slope > crag ) kinds[ i ] = slope > 1.05 ? ROCK : SCRUB;
 
 			}
 			// Above the snow line: snow, in patches over its lowest 200 m; a forest there is a snowy one,

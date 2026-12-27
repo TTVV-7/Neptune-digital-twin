@@ -33,7 +33,7 @@ export function offLine( line, x, y ) {
  * @param pieces { name, line: [ [ x, y ] ... ], tunnel: whether it's underground, bridge } a line can be cut where a tile of the map ends
  * @param lie( x, y ) the ground's height; half: the square's half side; onStreet( x, y ), taken( x, y ): whether a road, or a building or a road, is there
  * @returns [ { name, paint, house, span: between the two tracks, loop: whether they're one but where the cars pass, street,
- *   spots: [ [ x, y, the track's height, the ground's, whether it's in a tunnel ] ... ] from its foot up, ends: [ whether its foot and its head want a station ] } ]
+ *   spots: [ [ x, y, the track's height, the ground's at its highest across it, whether it's in a tunnel, the ground at its lowest ] ... ] from its foot up, ends: [ whether its foot and its head want a station ] } ]
  */
 export function planInclines( pieces, { lie, half, onStreet = () => false, taken = () => false } ) {
 
@@ -68,7 +68,14 @@ export function planInclines( pieces, { lie, half, onStreet = () => false, taken
 		if ( mx < - half || mx >= half || my < - half || my >= half ) continue;
 		if ( lie( ...line[ 0 ] ) > lie( ...line.at( - 1 ) ) ) line = line.slice().reverse();
 		const n = Math.max( 6, Math.round( all / ( all > 500 ? 6 : 3 ) ) ), spots = [];
-		for ( let i = 0; i <= n; i ++ ) { const [ x, y ] = spotOn( line, all * i / n ); spots.push( [ x, y, 0, lie( x, y ), near( dark, x, y ) ? 1 : 0, near( over, x, y ) ? 1 : 0 ] ); }
+		for ( let i = 0; i <= n; i ++ ) {
+
+			// (The ground right across it: a hill that falls to one side must not stand over its track, nor its walls end in the air.)
+			const [ x, y ] = spotOn( line, all * i / n ), p = spotOn( line, Math.max( 0, all * i / n - 2 ) ), q = spotOn( line, Math.min( all, all * i / n + 2 ) ), l = Math.hypot( q[ 0 ] - p[ 0 ], q[ 1 ] - p[ 1 ] ) || 1, c = ( q[ 0 ] - p[ 0 ] ) / l, s = ( q[ 1 ] - p[ 1 ] ) / l;
+			const across = [ - 1, - 0.5, 0, 0.5, 1 ].map( k => lie( x - s * k * ( span / 2 + 2.3 ), y + c * k * ( span / 2 + 2.3 ) ) );
+			spots.push( [ x, y, 0, Math.max( ...across ), near( dark, x, y ) ? 1 : 0, near( over, x, y ) ? 1 : 0, Math.min( ...across ) ] );
+
+		}
 		const street = spots.filter( s => onStreet( s[ 0 ], s[ 1 ] ) ).length > n * 0.55;
 		level( spots, street );
 		const seed = seedOf( name || `${ Math.round( spots[ 0 ][ 0 ] ) }` ), ends = [ 0, n ].map( ( i, k ) => {
@@ -77,7 +84,7 @@ export function planInclines( pieces, { lie, half, onStreet = () => false, taken
 			return ! street && ! spots[ i ][ 4 ] && ! [ 0, 2.5, 5 ].some( d => [ - 2, 0, 2 ].some( a => taken( x + u[ 0 ] * d - u[ 1 ] * a, y + u[ 1 ] * d + u[ 0 ] * a ) ) );
 
 		} );
-		made.push( { name, paint: KNOWN.find( ( [ re ] ) => re.test( name ) )?.[ 1 ] ?? PAINTS[ seed % PAINTS.length ], house: HOUSES[ ( seed >> 3 ) % HOUSES.length ], span, loop: ! twin && ( !! loop || all > 300 ), street, ends, spots: spots.map( s => s.slice( 0, 5 ) ) } );
+		made.push( { name, paint: KNOWN.find( ( [ re ] ) => re.test( name ) )?.[ 1 ] ?? PAINTS[ seed % PAINTS.length ], house: HOUSES[ ( seed >> 3 ) % HOUSES.length ], span, loop: ! twin && ( !! loop || all > 300 ), street, ends, spots: spots.map( s => [ ...s.slice( 0, 5 ), s[ 6 ] ] ) } );
 
 	}
 

@@ -38,7 +38,7 @@ export function wayOf( spots ) {
 		// (Past its ends, straight on, level.)
 		const i = Math.max( 1, Math.min( last, 1 + d.findIndex( ( v, k ) => k === last - 1 || d[ k + 1 ] >= x ) ) ), t = ( x - d[ i - 1 ] ) / ( d[ i ] - d[ i - 1 ] || 1 ), k = Math.max( 0, Math.min( 1, t ) ), p = spots[ i - 1 ], q = spots[ i ], a = turn[ i - 1 ], b = turn[ i ];
 		const mix = ( u, v, w ) => u + ( v - u ) * w, c = mix( a[ 0 ], b[ 0 ], k ), s = mix( a[ 1 ], b[ 1 ], k ), l = Math.hypot( c, s ) || 1;
-		return { e: mix( p[ 0 ], q[ 0 ], t ), n: mix( p[ 1 ], q[ 1 ], t ), y: mix( p[ 2 ], q[ 2 ], k ), g: mix( p[ 3 ], q[ 3 ], k ), dark: !! ( p[ 4 ] && q[ 4 ] ), c: c / l, s: s / l, tan: mix( a[ 2 ], b[ 2 ], k ) };
+		return { e: mix( p[ 0 ], q[ 0 ], t ), n: mix( p[ 1 ], q[ 1 ], t ), y: mix( p[ 2 ], q[ 2 ], k ), g: mix( p[ 5 ] ?? p[ 3 ], q[ 5 ] ?? q[ 3 ], k ), dark: !! ( p[ 4 ] && q[ 4 ] ), mouth: !! ( p[ 4 ] || q[ 4 ] ), c: c / l, s: s / l, tan: mix( a[ 2 ], b[ 2 ], k ) };
 
 	} };
 
@@ -112,7 +112,7 @@ function track( p, one, way ) {
 	for ( let i = 0; i < treads; i ++ ) {
 
 		const d0 = all * i / treads, d1 = all * ( i + 1 ) / treads, P = way.at( d0 ), Q = way.at( d1 ), a = wide( ( d0 + d1 ) / 2 ) + 0.1;
-		if ( P.dark ) continue;
+		if ( P.mouth || Q.mouth ) continue;
 		p.box( d0, d1, Math.min( P.y, Q.y ) - 0.1, Math.max( P.y, Q.y ) + 0.02, a, a + 0.95, STEP, { under: false } );
 		if ( i % 3 === 0 ) rail.push( [ d0, P.y, a + 0.98 ] );
 
