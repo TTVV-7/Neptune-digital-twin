@@ -150,10 +150,13 @@ export function setLand( laid, heights, { columns, rows, spacing, half } ) {
 
 }
 
+// How far (m) past a square's edge its pieces go on: where it runs along the edge, the square beside it has to know of it too, or it plants trees on it.
+const OVER = 20;
+
 /** The pieces of it in a square, as place.js's streets are (road[ 6 ] 4: drawn by drive-build.js, not with the streets). */
 export function piecesOf( { road, x, y }, half ) {
 
-	const out = [], n = road.count, inside = i => Math.abs( x[ i % n ] ) <= half && Math.abs( y[ i % n ] ) <= half;
+	const out = [], n = road.count, reach = half + OVER, inside = i => Math.abs( x[ i % n ] ) <= reach && Math.abs( y[ i % n ] ) <= reach;
 	let run = null;
 	const close = () => { if ( run && run.line.length > 3 ) out.push( [ run.line, + ( run.wide * 2 ).toFixed( 1 ), 'major', null, null, 0, 4 ] ); run = null; };
 	for ( let i = 0; i < n + ( road.loop ? 1 : 0 ); i ++ ) {

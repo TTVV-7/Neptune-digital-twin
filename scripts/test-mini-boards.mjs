@@ -7,10 +7,12 @@ import { readFileSync, readdirSync } from 'node:fs';
 import { DatabaseSync } from 'node:sqlite';
 import { beforeEach, describe, test } from 'node:test';
 import { createHash } from 'node:crypto';
-import { MATCH_SECONDS, MINI_GAMES } from '../src/drive-app/mini-games.js';
+import { MATCH_SECONDS, MINI_GAMES, miniScore } from '../src/drive-app/mini-games.js';
 import { MATCH } from '../src/drive-app/ball-match.js';
 import { GAP, miniBoard, postMini } from '../worker/drive/mini-boards.js';
 import { makeVisit } from '../worker/drive/visits.js';
+import { CARS, JOBS, rigOf, takeOf, CREW, GADGETS, mostOf, UPGRADES } from '../src/drive-app/heist/highway/jobs.js';
+import { play } from './highway-robot.mjs';
 
 const DIR = new URL( '../worker/drive/migrations/', import.meta.url );
 
@@ -163,6 +165,54 @@ describe( 'the Ceres ball\'s posted bests', () => {
 		await assert.rejects( post( id( 1 ), 'ball-streak', 5, { issued: NOW - 200e3 } ), { status: 400 } );
 		assert.equal( ( await post( id( 1 ), 'ball-streak', 2, { issued: NOW - 200e3 } ) ).rank, 1 );
 		await assert.rejects( post( id( 1 ), 'ball-streak', 3 ), { status: 429 } );
+
+	} );
+
+} );
+
+describe( 'the 2D heists\' posted bests', () => {
+
+	const run = async ( who, game, score, seconds, at = NOW ) => {
+
+		const visit = await makeVisit( env, NOW - 3600e3 ), request = new Request( 'https://w.example/api/mini-board', { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify( { id: who, secret, visit, game, score, seconds } ) } );
+		return ( await postMini( { request, env, url: new URL( request.url ), now: at, limits } ) ).json();
+
+	};
+
+	test( 'the best run of each goes up with how long it took, and only a better one replaces it', async () => {
+
+		player( 1, 'Ann' );
+		player( 2, 'Bo' );
+		assert.deepEqual( await run( id( 1 ), 'highway-heist', 3120, 71.24 ), { game: 'highway-heist', best: 3120, rank: 1, total: 1, isNewBest: true } );
+		await run( id( 2 ), 'highway-heist', 9000, 80 );
+		assert.equal( ( await run( id( 1 ), 'highway-heist', 2000, 65, NOW + GAP ) ).best, 3120 );
+		assert.equal( db.sql.prepare( 'SELECT seconds FROM loading_bests WHERE player_id = ?' ).get( id( 1 ) ).seconds, 71.2 );
+		assert.deepEqual( ( await get( 'highway-heist', id( 1 ) ) ).rows.map( r => [ r.rank, r.name, r.score ] ), [ [ 1, 'Bo', 9000 ], [ 2, 'Ann', 3120 ] ] );
+		assert.equal( ( await run( id( 1 ), 'hometown-heist', 84210, 140 ) ).rank, 1 );
+		assert.equal( ( await get( 'hometown-heist' ) ).total, 1 );
+
+	} );
+
+	test( 'more than the time allows, or no time at all, is refused', async () => {
+
+		player( 1, 'Ann' );
+		for ( const [ game, score, seconds ] of [ [ 'highway-heist', 3000, 12 ], [ 'highway-heist', 500000, 60 ], [ 'highway-heist', 800001, 900 ], [ 'highway-heist', 3000, undefined ], [ 'highway-heist', 3000, '80' ], [ 'hometown-heist', 900000, 20 ], [ 'hometown-heist', 5000, - 1 ], [ 'hometown-heist', 10000001, 9000 ], [ 'hometown-heist', 5000, 1e9 ] ] ) await assert.rejects( run( id( 1 ), game, score, seconds ), { status: 400 }, `${ game } ${ score } in ${ seconds }` );
+
+	} );
+
+	test( 'the best a robot can do in the best car is let on', () => {
+
+		const ups = Object.fromEntries( [ ...UPGRADES, ...CREW, ...GADGETS ].map( up => [ up.id, mostOf( up.id ) ] ) ), { most, possible } = MINI_GAMES.find( game => game.id === 'highway-heist' );
+		for ( const job of [ JOBS[ 0 ], JOBS.at( - 1 ) ] ) for ( const car of CARS.slice( 3 ) ) for ( let seed = 1; seed < 4; seed ++ ) { const rig = rigOf( car, ups ), { state } = play( job, rig, { seed, wait: 0.2, blur: 0.3 } ), { total } = takeOf( { job, rig, state } ); assert.ok( total <= most && ( state.over !== 'MADE IT' || total * 1.4 <= possible( state.time ) ), `${ job.id } ${ total } in ${ state.time }` ); }
+		// The most the road can pay for the haul itself.
+		assert.ok( takeOf( { job: JOBS.at( - 1 ), rig: { ...rigOf( CARS.at( - 1 ), ups ), hp: 1 }, state: { over: 'MADE IT', cash: 0, hp: 1 } } ).total < most * 0.6 );
+
+	} );
+
+	test( 'written in dollars', () => {
+
+		assert.equal( miniScore( MINI_GAMES.find( game => game.id === 'hometown-heist' ), 84210 ), '$84,210' );
+		assert.equal( miniScore( MINI_GAMES.find( game => game.id === 'ball-kick' ), 1200 ), '1,200' );
 
 	} );
 

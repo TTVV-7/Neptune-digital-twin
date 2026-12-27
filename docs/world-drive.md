@@ -499,9 +499,10 @@ while a car's in the air off a jump, in City Drive, on the 3D Earth, on every ot
 ball arena, and on the others you see driving. White in a glow of the ride's boost colour (ice blue
 for the plain flame), about a second long, from the ramp's lip; only for more than 0.22 s in the air,
 so kerbs leave none, and not for a drift's little hop, flying or a plane. One mesh, its buffers
-written in place. They start on the body's own back corners, looked up on the model at a jump's first
-light (`backCorners`: mirrors, a ram, fenders and a spoiler left out, each side its own), not on its
-box. Test: `npm run test:drive-air-trails`; pictures: `node scripts/shots-air-trails.mjs <folder>`, and
+written in place. They start on the body's own back corners,
+looked up once on the model (`backCorners`: mirrors, a ram, fenders and a spoiler left out, each side its
+own), not on its box, and at bumper height (about 0.6 m) however tall it is. A ride that turns into a boat
+has them on the boat. Test: `npm run test:drive-air-trails`; pictures: `node scripts/shots-air-trails.mjs <folder>`, and
 every ride with its corners marked: `node scripts/shots-air-corners.mjs <folder>`.
 
 Each moment of boosting and driving has a burst of its own (`src/drive-bursts.js`). drive-fx.js only
@@ -7837,10 +7838,18 @@ cars, taking damage, then back to upgrade the car, and "put it on the main page"
 `/heist/highway/` (`drive/heist/highway/index.html`), next to Hometown Heist (`/heist/`), and shares its
 drawing (`heist/render.js`, `sprites.js`), sounds and car knocks (`bodies.js`). All its art is drawn in code.
 
-- `src/drive-app/heist/highway/jobs.js`: the eight getaways, five cars, six upgrades, prices, and the save
+- `src/drive-app/heist/highway/jobs.js`: the nine getaways, five cars, six upgrades, the crew and the gadgets, prices, and the save
   (`localStorage`). Plain numbers: this is the file for making it easier or harder.
 - `road.js` makes a highway from a job (made up, in the spirit of the real one, and much shorter);
   `run.js` is one run: traffic, police, roadblocks, spikes, roadworks, ramps, oil, cash; `main.js` the page.
+- Every upgrade shows on the car, level by level: `dressed()` in `art.js` draws it (one place on the
+  sheet, drawn again by `view.redraw` when something's bought). A new upgrade wants its bit there.
+- The crew (Tom: "characters ... shoot out the sides as you got further up"): Dot on the left and Mack on
+  the right. Level 1 only helps (cash from further off, patching the car); from level 2 they shoot at the
+  police on their own side (`GUNS`). The police send more, sooner, after a car with guns in it.
+- The gadgets: springs (jump: X, J, a pad's B) and the shockwave (shove: C, K, a pad's X), each with a wait.
+  Tom likes that it's hard, so they're dear, and the last job is made for them: even with everything the
+  robot should lose it now and then (`test-highway.mjs` checks).
 - Got there: the haul, the cash grabbed and a tidy-car bonus. Wrecked or busted: half the cash grabbed.
 - `node scripts/highway-robot.mjs careers` plays whole careers with no picture, and
   `node scripts/highway-robot.mjs vegas ordinary 20` one job over and over: run them after a change of
@@ -8673,14 +8682,24 @@ and your own.
 | Discoveries | how many are found | `players.tallies` |
 | Ball wins | matches won in a row on Ceres | posted by the page (`mini-scores.js`) |
 | Longest kick | metres, on Ceres | posted by the page |
+| Highway Heist | dollars from one getaway that got there | posted by the page (`heist/board.js`) |
+| Hometown Heist | dollars grabbed in one run, however it ended | posted by the page |
 
-The last two start empty: matches and kicks from before weren't sent. They're kept in
+The posted ones start empty: matches, kicks and heists from before weren't sent. They're kept in
 `loading_bests` (no migration), and a post needs a visit's token, is bound to one player, and can't
-pass what's possible (400 m; a win for each three minutes of the visit). A believable forged score
-is still possible, as the game runs in the browser. Neither 2D heist (`/heist/`, `/heist/highway/`) has a board.
+pass what's possible (400 m; a win for each three minutes of the visit; for the heists, `possible( seconds )`
+in `mini-games.js`: change it, and `most`, if a new car or upgrade pays more). A believable forged score
+is still possible, as the game runs in the browser.
 
 `mini-games.js` is the list, `worker/drive/mini-boards.js` the Worker (`/api/mini-board`; a board's
 order is cached 2 minutes). Test: `npm run test:mini-boards`.
+
+The heists (since 2026-12-27) show theirs in the games too: `src/drive-app/heist/board.js`, a **Board**
+button in the garage and on the end panel, and a line there with your place, or asking for a name.
+Same nickname and account as the rest. A heist opened straight has no visit, so it gets one of its own
+(a robot check, counted as `visit_kind` `heist`) only once there's a score to put up; until then the
+best run waits in the browser (`world-drive.heist-bests`). Test: `npm run test:heist-board` (with
+`SHOTS=<dir>` for pictures, and Hometown Heist's own run, whose map comes from the net).
 
 ## The loading screen
 

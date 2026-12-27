@@ -1,3 +1,4 @@
+import { createBoard } from './board.js';
 import { createGame } from './game.js';
 import { createView, HOURS } from './render.js';
 import { countRun } from './count.js';
@@ -89,6 +90,7 @@ function over() {
 	mode = 'over';
 	const s = game.state, key = `best.${ place.lat.toFixed( 2 ) },${ place.lon.toFixed( 2 ) }`, was = + ( keep.get( key ) ?? 0 );
 	if ( s.cash > was ) keep.set( key, s.cash );
+	board.ran( s.cash, s.time );
 	setTimeout( () => {
 
 		if ( mode !== 'over' ) return;
@@ -102,6 +104,7 @@ function over() {
 	}, 1700 );
 
 }
+const board = createBoard( { id: 'hometown-heist', place: $( 'end-board' ), buttons: [ $( 'top' ), $( 'top-end' ) ] } );
 const money = n => `$${ Math.round( n ).toLocaleString( 'en-US' ) }`;
 
 function toTitle() { mode = 'title'; $( 'title' ).hidden = false; $( 'end' ).hidden = $( 'hud' ).hidden = true; $( 'play' ).textContent = 'PLAY'; }

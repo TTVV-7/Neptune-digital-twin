@@ -21,7 +21,7 @@ export function createView( canvas, { more = null } = {} ) {
 	renderer.info.autoReset = true;
 	const scene = new Scene(), camera = new PerspectiveCamera( 20, 1, 20, 900 );
 	camera.up.set( 0, 1, 0 );
-	const { canvas: art, at } = drawSheet( more );
+	const { canvas: art, at, kit } = drawSheet( more );
 	const sheet = new CanvasTexture( art );
 	sheet.colorSpace = NoColorSpace;
 	sheet.anisotropy = 4;
@@ -106,6 +106,8 @@ export function createView( canvas, { more = null } = {} ) {
 
 	return {
 		renderer, scene, camera, under, over, lights, art: at, sheet: art,
+		// One of the sheet's pictures drawn again by the game's own art (Highway Heist: your car, as it's built).
+		redraw( f ) { f( kit ); sheet.needsUpdate = true; },
 		add( cell ) {
 
 			const made = [];

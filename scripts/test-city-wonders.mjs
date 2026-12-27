@@ -2,7 +2,7 @@
 import assert from 'node:assert/strict';
 import { readFileSync, statSync } from 'node:fs';
 import { test } from 'node:test';
-import { driveRoad, layRoad } from '../src/drive-app/city/drive-roads.js';
+import { driveRoad, layRoad, piecesOf } from '../src/drive-app/city/drive-roads.js';
 import { buildDrive } from '../src/drive-app/city/drive-build.js';
 import { WONDERS, bestStart, heightIn, offsetOf, openHeights, viewsOf, wonderAt, wonderHeights, wonderLook } from '../src/drive-app/city/wonders.js';
 
@@ -113,6 +113,15 @@ for ( const wonder of WONDERS ) test( wonder.id, async t => {
 		assert.ok( Math.abs( own.at( ...wonder.at ) - wonder.level - heightIn( near, 0, 0 ) ) < 0.1 );
 
 	} );
+
+} );
+
+test( 'a square knows of a famous road that runs along its edge', () => {
+
+	// (Its trees and lamps keep off what it knows of: one stood on the Amalfi Coast's road, where that's just past the square's edge.)
+	const n = 60, road = { count: n, loop: false, half: Float64Array.from( { length: n }, () => 3.3 ) }, along = Float64Array.from( { length: n }, ( _, i ) => ( i - 30 ) * 8 );
+	for ( const off of [ 698, 701, 704 ] ) assert.equal( piecesOf( { road, x: along, y: along.map( () => off ) }, 700 ).reduce( ( sum, [ line ] ) => sum + line.length / 2 - 1, 0 ), n - 1, `${ off } m from its middle` );
+	assert.equal( piecesOf( { road, x: along, y: along.map( () => 760 ) }, 700 ).length, 0 );
 
 } );
 

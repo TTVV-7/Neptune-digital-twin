@@ -1,8 +1,9 @@
 import { createView } from '../render.js';
+import { createBoard } from '../board.js';
 import { countRun } from '../count.js';
 import { createSound } from '../sound.js';
-import { drawMore } from './art.js';
-import { bank, buyCar, buyUpgrade, CARS, carOf, jobOf, JOBS, MOST, openJob, priceOf, readSave, rigOf, UPGRADES } from './jobs.js';
+import { drawMore, portrait } from './art.js';
+import { bank, BLAST, buyCar, buyUpgrade, CARS, carOf, CREW, GADGETS, jobOf, JOBS, mostOf, nextBuy, openJob, priceOf, readSave, rigOf, SPRINGS, UPGRADES } from './jobs.js';
 import { createRoad, LONG } from './road.js';
 import { createRun, steerTo } from './run.js';
 
@@ -75,20 +76,27 @@ function paintHideout() {
 	$( 'car-back' ).disabled = i === 0; $( 'car-next' ).disabled = i === CARS.length - 1;
 	$( 'car-words' ).firstElementChild.textContent = car.name; $( 'car-words' ).lastElementChild.textContent = car.line;
 	$( 'buy-car' ).hidden = mine; $( 'buy-car' ).textContent = save.cash >= car.price ? `BUY IT, ${ money( car.price ) }` : `${ money( car.price ) }, ${ money( car.price - save.cash ) } TO GO`; $( 'buy-car' ).disabled = save.cash < car.price;
-	const art = $( 'car-art' ), g = art.getContext( '2d' ), s = view.art[ car.id === 'muscle' ? 'player' : `my-${ car.id }` ], sheet = view.sheet, long = 210;
+	const art = $( 'car-art' ), g = art.getContext( '2d' ), s = view.art.mine, sheet = view.sheet, long = 430;
+	view.redraw( kit => kit.dress( car.id, save.ups ) );
 	g.clearRect( 0, 0, art.width, art.height );
 	g.save(); g.translate( art.width / 2, art.height / 2 ); g.rotate( Math.PI / 2 ); g.scale( long / 6, long / 6 );
 	g.globalAlpha = mine ? 1 : 0.45;
-	g.drawImage( sheet, s.u0 * sheet.width, ( 1 - s.v1 ) * sheet.height, ( s.u1 - s.u0 ) * sheet.width, ( s.v1 - s.v0 ) * sheet.height, - s.w / 2, - s.h / 2, s.w, s.h ); g.restore();
-	$( 'ups' ).replaceChildren( ...UPGRADES.map( up => {
+	g.drawImage( sheet, s.u0 * sheet.width, ( 1 - s.v1 ) * sheet.height, ( s.u1 - s.u0 ) * sheet.width, ( s.v1 - s.v0 ) * sheet.height, - s.w / 2, - s.h / 2, s.w, s.h );
+	// (Whoever's been hired sits in it, guns out once they have them.)
+	for ( const { id, side } of CREW ) { const n = save.ups[ id ] ?? 0; if ( ! n ) continue; const p = view.art[ `${ id }${ n }` ]; g.save(); g.translate( side * ( car.wide / 2 - ( n > 1 ? 0.02 : 0.22 ) ), - ( car.seat ?? 0 ) ); if ( n > 1 ) g.rotate( side * 0.6 ); g.drawImage( sheet, p.u0 * sheet.width, ( 1 - p.v1 ) * sheet.height, ( p.u1 - p.u0 ) * sheet.width, ( p.v1 - p.v0 ) * sheet.height, - p.w / 2, - p.h / 2, p.w, p.h ); g.restore(); }
+	g.restore();
+	const card = up => {
 
-		const at = save.ups[ up.id ] ?? 0, price = priceOf( up.id, at ), can = price !== null && save.cash >= price;
-		const b = el( 'button', { type: 'button', disabled: ! can, className: can ? 'can' : '' }, el( 'em', { textContent: price === null ? 'FULL' : money( price ) } ), up.name, el( 'span', { textContent: up.line } ), el( 'u', {}, ...Array.from( { length: MOST }, ( _, k ) => el( 'i', { className: k < at ? 'on' : '' } ) ) ) );
-		b.dataset.up = up.id; b.setAttribute( 'aria-label', `${ up.name }: ${ up.line }. Level ${ at } of ${ MOST }${ price === null ? '' : `, next ${ money( price ) }` }` );
-		b.addEventListener( 'click', () => { if ( ! buyUpgrade( save, up.id ) ) return; store(); sound.wake(); sound.till(); paintHideout(); $( 'ups' ).querySelector( `[data-up="${ up.id }"]` )?.focus(); } );
+		const at = save.ups[ up.id ] ?? 0, most = mostOf( up.id ), line = up.line ?? up.lines[ Math.min( at, most - 1 ) ], price = priceOf( up.id, at ), can = price !== null && save.cash >= price;
+		const b = el( 'button', { type: 'button', disabled: ! can, className: can ? 'can' : '' }, el( 'em', { textContent: price === null ? 'FULL' : money( price ) } ), up.name, el( 'span', { textContent: line } ), el( 'u', {}, ...Array.from( { length: most }, ( _, k ) => el( 'i', { className: k < at ? 'on' : '' } ) ) ) );
+		b.dataset.up = up.id; b.setAttribute( 'aria-label', `${ up.name }: ${ line }. Level ${ at } of ${ most }${ price === null ? '' : `, next ${ money( price ) }` }` );
+		b.addEventListener( 'click', () => { if ( ! buyUpgrade( save, up.id ) ) return; store(); sound.wake(); sound.till(); set( job ); paintHideout(); $( 'title' ).querySelector( `[data-up="${ up.id }"]` )?.focus(); } );
+		if ( up.side ) { const face = el( 'canvas', { width: 100, height: 100 } ); portrait( up.id, face.getContext( '2d' ) ); b.prepend( face ); }
 		return b;
 
-	} ) );
+	};
+	$( 'ups' ).replaceChildren( ...UPGRADES.map( card ) );
+	$( 'more' ).replaceChildren( ...[ ...CREW, ...GADGETS ].map( card ) );
 
 }
 const clockOf = s => `${ Math.floor( s / 60 ) }:${ String( Math.floor( s % 60 ) ).padStart( 2, '0' ) }`;
@@ -105,6 +113,8 @@ function begin() {
 
 	sound.wake();
 	set( job );
+	view.redraw( kit => kit.dress( save.car, save.ups ) );
+	for ( const [ id, has ] of [ [ 'jump', 'springs' ], [ 'blast', 'blast' ] ] ) $( id ).hidden = ! run.rig[ has ];
 	$( 'from' ).textContent = job.from; $( 'to' ).textContent = job.to;
 	drop(); show( 'play' ); paintHud( true ); clock = 0;
 	say( `${ job.from.toUpperCase() } TO ${ job.to.toUpperCase() }` );
@@ -112,12 +122,15 @@ function begin() {
 
 }
 
+const board = createBoard( { id: 'highway-heist', place: $( 'end-board' ), buttons: [ $( 'top' ), $( 'top-end' ) ] } );
 function over() {
 
 	show( 'over' ); drop();
 	countRun( run.state.over === 'MADE IT' ? 'highway_made' : 'highway_lost' );
 	const done = job, take = bank( save, run );
 	store();
+	// (Only a getaway counts: the haul has to get there.)
+	board.ran( run.state.over === 'MADE IT' ? take.total : 0, run.state.time );
 	setTimeout( () => {
 
 		if ( mode !== 'over' ) return;
@@ -127,7 +140,7 @@ function over() {
 		$( 'end-place' ).textContent = made ? `${ done.from } to ${ done.to } in ${ clockOf( s.time ) }${ take.best ? ', your quickest yet' : '' }. ${ s.close } close shave${ s.close === 1 ? '' : 's' }, ${ s.wrecks } wreck${ s.wrecks === 1 ? '' : 's' }.` : `${ Math.max( 1, Math.round( ( 1 - run.you.y / done.long ) * 100 ) ) }% of the way still to go to ${ done.to }.`;
 		$( 'end-list' ).replaceChildren( ...rows.map( ( [ a, b ] ) => el( 'tr', {}, el( 'td', { textContent: a } ), el( 'td', { textContent: money( b ) } ) ) ) );
 		$( 'end-cash' ).textContent = `+${ money( take.total ) }`;
-		const want = UPGRADES.map( up => ( { up, price: priceOf( up.id, save.ups[ up.id ] ?? 0 ) } ) ).filter( u => u.price !== null ).sort( ( a, b ) => a.price - b.price )[ 0 ];
+		const want = nextBuy( save );
 		$( 'end-next' ).textContent = take.next ? `New job: ${ take.next.from } to ${ take.next.to }, for ${ money( take.next.pay ) }.` : take.first ? 'That was the last job. There\'s nothing left to steal.' : want && save.cash >= want.price ? `You have ${ money( save.cash ) }. ${ want.up.name } costs ${ money( want.price ) }.` : `You have ${ money( save.cash ) }.`;
 		show( 'end' ); $( 'again' ).focus( { preventScroll: true } );
 
@@ -156,16 +169,18 @@ $( 'share' ).addEventListener( 'click', async () => {
 // --- hands: keys, a finger, a pad ---
 
 const held = new Set();
+// The jump and the shockwave: a tap each, held till the next frame sees it.
+const taps = { jump: false, blast: false }, padWas = {};
 let thumb = null, aim = 0, boosting = false, braking = false;
 addEventListener( 'keydown', e => {
 
 	if ( e.code === 'Escape' || e.code === 'KeyP' ) { if ( mode === 'paused' ) $( 'resume' ).click(); else pause(); return; }
 	if ( e.code === 'Enter' && ! ( e.target instanceof HTMLButtonElement || e.target instanceof HTMLAnchorElement ) ) { if ( mode === 'hideout' ) begin(); else if ( mode === 'paused' ) $( 'resume' ).click(); }
-	if ( mode === 'play' || mode === 'over' ) { if ( /^(Arrow|Space)/.test( e.code ) ) e.preventDefault(); held.add( e.code ); }
+	if ( mode === 'play' || mode === 'over' ) { if ( /^(Arrow|Space)/.test( e.code ) ) e.preventDefault(); if ( ! e.repeat ) { if ( /^Key[XJ]$/.test( e.code ) ) taps.jump = true; if ( /^Key[CK]$/.test( e.code ) ) taps.blast = true; } held.add( e.code ); }
 
 } );
 addEventListener( 'keyup', e => held.delete( e.code ) );
-function drop() { held.clear(); thumb = null; boosting = braking = false; }
+function drop() { held.clear(); taps.jump = taps.blast = false; thumb = null; boosting = braking = false; }
 addEventListener( 'blur', drop );
 const touch = () => document.documentElement.classList.add( 'touch' );
 if ( matchMedia( '(pointer: coarse)' ).matches ) touch();
@@ -174,6 +189,7 @@ canvas.addEventListener( 'pointerdown', e => { if ( e.pointerType === 'mouse' &&
 canvas.addEventListener( 'pointermove', e => { if ( e.pointerId !== thumb?.id ) return; aim = Math.max( road.left + 1, Math.min( road.right - 1, aim + ( e.clientX - thumb.x ) * cam.tall / H * 1.35 ) ); thumb.x = e.clientX; } );
 for ( const type of [ 'pointerup', 'pointercancel' ] ) canvas.addEventListener( type, e => { if ( e.pointerId === thumb?.id ) thumb = null; } );
 for ( const [ id, f ] of [ [ 'nitro', on => { boosting = on; } ], [ 'brake', on => { braking = on; } ] ] ) { $( id ).addEventListener( 'pointerdown', e => { e.preventDefault(); f( true ); $( id ).setPointerCapture( e.pointerId ); } ); for ( const type of [ 'pointerup', 'pointercancel' ] ) $( id ).addEventListener( type, () => f( false ) ); }
+for ( const id of [ 'jump', 'blast' ] ) $( id ).addEventListener( 'pointerdown', e => { e.preventDefault(); taps[ id ] = true; } );
 document.addEventListener( 'contextmenu', e => { if ( e.target === canvas || e.target.closest?.( '#hud' ) ) e.preventDefault(); } );
 
 let robot = null, thumbed = false;
@@ -182,6 +198,9 @@ function hands( dt ) {
 	if ( robot ) return robot( dt );
 	const on = ( ...codes ) => codes.some( c => held.has( c ) );
 	const pad = [ ...navigator.getGamepads?.() ?? [] ].find( p => p?.connected ), x = pad?.axes[ 0 ] ?? 0;
+	for ( const [ k, n ] of [ [ 'jump', 1 ], [ 'blast', 2 ] ] ) { const down = !! pad?.buttons[ n ]?.pressed; if ( down && ! padWas[ k ] ) taps[ k ] = true; padWas[ k ] = down; }
+	const { jump, blast } = taps;
+	taps.jump = taps.blast = false;
 	let steer = ( on( 'ArrowRight', 'KeyD' ) ? 1 : 0 ) - ( on( 'ArrowLeft', 'KeyA' ) ? 1 : 0 );
 	const gas = ( on( 'ArrowUp', 'KeyW' ) || pad?.buttons[ 7 ]?.pressed ? 1 : 0 ) - ( on( 'ArrowDown', 'KeyS' ) || braking || pad?.buttons[ 6 ]?.pressed ? 1 : 0 );
 	if ( ! steer && Math.abs( x ) > 0.15 ) steer = x;
@@ -189,7 +208,7 @@ function hands( dt ) {
 	if ( thumb ) thumbed = true; else if ( steer ) thumbed = false;
 	const fingers = document.documentElement.classList.contains( 'touch' );
 	if ( thumbed ) steer = steerTo( run, aim );
-	return { steer, gas: gas || ( fingers ? 1 : 0 ), nitro: on( 'Space', 'ShiftLeft', 'ShiftRight' ) || boosting || !! pad?.buttons[ 0 ]?.pressed };
+	return { steer, gas: gas || ( fingers ? 1 : 0 ), nitro: on( 'Space', 'ShiftLeft', 'ShiftRight' ) || boosting || !! pad?.buttons[ 0 ]?.pressed, jump, blast };
 
 }
 
@@ -212,6 +231,7 @@ function paintHud( all ) {
 	put( 'at', Math.round( Math.min( 1, run.you.y / job.long ) * 1000 ) / 10, v => { $( 'line' ).firstElementChild.style.width = `${ v }%`; $( 'line' ).lastElementChild.style.left = `${ v }%`; } );
 	put( 'chased', s.nearest < 45, v => $( 'line' ).classList.toggle( 'chased', v ) );
 	put( 'speed', Math.round( run.you.vy * 3.6 / 3 ) * 3, v => { $( 'speed' ).firstElementChild.textContent = v; } );
+	for ( const [ id, left, all ] of [ [ 'jump', s.jumpIn, SPRINGS[ run.rig.springs ]?.again ], [ 'blast', s.blastIn, BLAST[ run.rig.blast ]?.again ] ] ) if ( all ) put( id, Math.ceil( left / all * 40 ), v => { $( id ).style.setProperty( '--wait', `${ v * 2.5 }%` ); $( id ).classList.toggle( 'ready', ! v ); } );
 	put( 'held', Math.round( s.held * 20 ), v => { $( 'held' ).hidden = v < 2; $( 'held' ).style.setProperty( '--at', `${ v * 5 }%` ); } );
 
 }
