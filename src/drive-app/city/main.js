@@ -45,6 +45,7 @@ import { landOf, startWildlife, wildCredits } from './wildlife.js';
 import { buildNet } from './roadnet.js';
 import { buildSignals, kerbside, loneSignals, signalSpots } from './signals.js';
 import { buildRooftops } from './rooftops.js';
+import { coldness, STEAM } from './steam.js';
 import { buildSports } from './sports.js';
 import { buildWorks } from './works.js';
 import { buildWorship } from './worship.js';
@@ -674,6 +675,7 @@ function animals( dt, here, tide ) {
 const daytime = startDaytime( { lights, sky, toward: facadeSun, base: weather.base, fog: fogBase.colour, air: AIR } );
 if ( Number.isFinite( parseFloat( params.get( 'time' ) ) ) ) daytime.hold( parseFloat( params.get( 'time' ) ) );
 const reflections = startReflections( sky.dome.material.uniforms );
+const steamSet = Number.isFinite( parseFloat( params.get( 'steam' ) ) ) ? parseFloat( params.get( 'steam' ) ) : null;
 const moving = movingLights();
 // And their beams in the rain (beams.js).
 const beams = lightBeams();
@@ -750,6 +752,9 @@ function light( dt ) {
 	// (And in a tunnel.)
 	const night = Math.max( daytime.state.night, weather.state.kind === 'storm' ? 0.35 * weather.state.shown : 0, 0.55 * below.state.dark );
 	const roofed = weather.sheltered;
+	// (Steam off the roofs: by the season and the place, or under snow; ?steam=0 none, ?steam=1 whatever the month.)
+	STEAM.amount.value = steamSet ?? Math.max( coldness( city?.data?.origin?.[ 0 ] ?? 0 ), weather.state.kind === 'snow' ? weather.state.shown : 0 );
+	STEAM.night.value = night;
 	wetSeen = roofed ? Math.max( 0, wetSeen - dt * 1.5 ) : wetSeen < weather.wet ? Math.min( weather.wet, wetSeen + dt * 1.5 ) : weather.wet;
 	// (The finishing pass turns this on again, each frame it's run.)
 	groundMirrored.value = 0;
