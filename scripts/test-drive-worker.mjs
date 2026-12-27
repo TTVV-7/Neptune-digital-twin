@@ -2086,6 +2086,7 @@ describe( 'World Drive Supporter Pass', () => {
 
 		// A page opened straight at City Drive: the same token, counted as that.
 		assert.match( ( await ask( { globe: true, start: 'city' } ) ).json.visit, /^v1\.[A-Za-z0-9_-]{21}m\./ );
+		assert.match( ( await ask( { globe: true, start: 'heist' } ) ).json.visit, /^v1\.[A-Za-z0-9_-]{21}m\./ );
 		// A free world's link wins over globe: true (its own kind).
 		assert.equal( ( await ask( { globe: true, world: 'moon' } ) ).json.world, 'moon' );
 		// Then the Earth's drives from the globe: the caps as ever (8 a visitor in this suite), the key,
@@ -2109,9 +2110,9 @@ describe( 'World Drive Supporter Pass', () => {
 
 		};
 		for ( let tries = 0; tries < 30 && added()[ 'visit_kind:moon_visitor_cap' ] !== 1; tries ++ ) await new Promise( resolve => setTimeout( resolve, 100 ) );
-		// Twelve pages (ten globes, City Drive and the Moon's link), not twenty-one: the Earth drives and the one over
+		// Thirteen pages (ten globes, City Drive, a heist and the Moon's link), not twenty-two: the Earth drives and the one over
 		// the cap were each a page already counted.
-		assert.deepEqual( added(), { 'visit:all': 12, 'visit_kind:globe': 10, 'visit_kind:city': 1, 'visit_kind:moon_link': 1, 'visit_kind:earth': 8, 'visit_kind:moon_visitor_cap': 1 } );
+		assert.deepEqual( added(), { 'visit:all': 13, 'visit_kind:globe': 10, 'visit_kind:city': 1, 'visit_kind:heist': 1, 'visit_kind:moon_link': 1, 'visit_kind:earth': 8, 'visit_kind:moon_visitor_cap': 1 } );
 
 	} );
 

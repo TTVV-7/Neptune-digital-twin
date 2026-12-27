@@ -218,12 +218,13 @@ export async function postStats( context ) {
 // The kinds of visit countVisit counts (metric 'visit_kind'): on the Earth ('earth', a supporter's
 // 'earth_supporter'), the owner's, on a free world opened on a link to it ('moon_link',
 // 'mars_link', 'vesta_link', 'ceres_link'), a plain load's, which opens on the orrery ('orrery'), a
-// page opened on its own globe of the Earth (a link to an Earth place, challenge or party: 'globe'),
+// page opened on its own globe of the Earth (a link to an Earth place, challenge or party: 'globe'), City
+// Drive opened straight ('city'), a 2D heist opened straight, once a score's to go up ('heist'),
 // neither with any of the Earth's drives spent until it drives there (an 'earth' kind then, counted
 // with `again`, not as another visit), and turned away by the day's cap for everyone or the
 // visitor's own ('moon_daily_cap', 'moon_visitor_cap': from the globe it stays on the globe; a page
 // from before, which asked as it loaded, opened on the Moon instead).
-const VISIT_KINDS = new Set( [ 'earth', 'earth_supporter', 'earth_bonus', 'earth_coins', 'owner', ...OFF_EARTH.map( world => `${ world }_link` ), 'orrery', 'globe', 'city', 'moon_daily_cap', 'moon_visitor_cap' ] );
+const VISIT_KINDS = new Set( [ 'earth', 'earth_supporter', 'earth_bonus', 'earth_coins', 'owner', ...OFF_EARTH.map( world => `${ world }_link` ), 'orrery', 'globe', 'city', 'heist', 'moon_daily_cap', 'moon_visitor_cap' ] );
 
 // A visit handed out at `now`: counted for the day and its hour (UTC). again: an Earth drive asked
 // for by a page that was counted as a visit already (its globe's or a link's), so only where it went

@@ -2791,7 +2791,7 @@ export async function start( { key, left = null, visit: token = null, earthVisit
 		// The Mini games: a card each (Tom, 2026-12-11: one game per world in time; for now the Moon
 		// base tycoon and the planets' Discoveries, the two that pay coins of their own).
 		games: [
-			...GAMES.filter( game => game.href ).map( game => ( { id: game.id, icon: game.icon, name: game.title, where: '2D', render: root => renderPageGame( root, { text: game.blurb, go: () => playPage( game ) } ) } ) ),
+			...GAMES.filter( game => game.href ).map( game => ( { id: game.id, icon: game.icon, name: game.title, where: '2D', board: () => board.open( { kind: 'mini', mini: game.id } ), render: root => renderPageGame( root, { text: game.blurb, go: () => playPage( game ) } ) } ) ),
 			{
 				id: 'moon-base', icon: '🌕', name: 'Moon base tycoon', where: 'Moon',
 				board: () => board.open( { kind: 'mini', mini: 'moon-base' } ),
