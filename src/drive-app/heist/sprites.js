@@ -116,7 +116,7 @@ export function drawSheet( more = null ) {
 	put( 'star', 2.4, 2.4, () => { const p = []; for ( let i = 0; i < 20; i ++ ) { const a = i / 20 * Math.PI * 2, r = i % 2 ? 0.55 : i % 4 ? 0.95 : 1.12; p.push( [ Math.cos( a ) * r, Math.sin( a ) * r ] ); } shape( p, '#ffe14d', 0.1 ); const q = p.map( ( [ a, b ] ) => [ a * 0.55, b * 0.55 ] ); shape( q, '#ff7a35', 0 ); }, 70 );
 	put( 'beam', 8, 14, () => { const f = g.createLinearGradient( 0, 7, 0, - 7 ); f.addColorStop( 0, 'rgba(255,240,190,.95)' ); f.addColorStop( 1, 'rgba(255,240,190,0)' ); g.fillStyle = f; for ( const s of [ - 0.7, 0.7 ] ) { g.beginPath(); g.moveTo( s - 0.2, 7 ); g.lineTo( s - 2.3, - 7 ); g.lineTo( s + 2.3, - 7 ); g.lineTo( s + 0.2, 7 ); g.fill(); } }, 16 );
 	put( 'glow', 6, 6, () => { const f = g.createRadialGradient( 0, 0, 0, 0, 0, 3 ); f.addColorStop( 0, 'rgba(255,255,255,1)' ); f.addColorStop( 0.5, 'rgba(255,255,255,.35)' ); f.addColorStop( 1, 'rgba(255,255,255,0)' ); g.fillStyle = f; g.fillRect( - 3, - 3, 6, 6 ); }, 24 );
-	const kit = more?.( { g, put, redo, coach, box, disc, shape, car, dark, INK, CREAM, GLASS, SHINE } );
+	const kit = more?.( { g, at, put, redo, coach, box, disc, shape, car, dark, INK, CREAM, GLASS, SHINE } );
 	if ( y + row > SHEET ) throw new Error( `the sheet is full: ${ y + row }` );
 	return { canvas, at, kit };
 

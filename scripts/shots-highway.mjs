@@ -2,11 +2,11 @@
 // Needs the dev server: npm run dev:drive -- --port 5199
 import { mkdirSync } from 'node:fs';
 import { createRequire } from 'node:module';
-import { mostOf } from '../src/drive-app/heist/highway/jobs.js';
+import { JOBS, mostOf } from '../src/drive-app/heist/highway/jobs.js';
 
 const { chromium } = createRequire( import.meta.url )( 'playwright' );
 const [ dir = 'shots-highway', ...rest ] = process.argv.slice( 2 ), phone = rest.includes( 'phone' ), size = rest.find( a => /^\d+x\d+$/.test( a ) )?.split( 'x' ).map( Number );
-const jobs = ( rest.find( a => /^[a-z]+(,[a-z]+)*$/.test( a ) && a !== 'phone' ) ?? 'vegas,keywest,whistler,nice,osaka,innsbruck,boston,abudhabi,detroit' ).split( ',' ), fars = ( rest.find( a => a.startsWith( 'far=' ) )?.slice( 4 ) ?? '0.12,0.3' ).split( ',' ).map( Number );
+const jobs = ( rest.find( a => /^[a-z]+\d*(,[a-z]+\d*)*$/.test( a ) && a !== 'phone' ) ?? JOBS.map( job => job.id ).join( ',' ) ).split( ',' ), fars = ( rest.find( a => a.startsWith( 'far=' ) )?.slice( 4 ) ?? '0.12,0.3' ).split( ',' ).map( Number );
 // (car=wedge, and full=5: everything at that level, or as near as it goes.)
 const car = rest.find( a => a.startsWith( 'car=' ) )?.slice( 4 ), full = + ( rest.find( a => a.startsWith( 'full=' ) )?.slice( 5 ) ?? - 1 ), ups = full < 0 ? { engine: 2, armour: 2, tyres: 1, nitro: 1 } : Object.fromEntries( [ 'engine', 'armour', 'tyres', 'nitro', 'ram', 'boot', 'dot', 'mack', 'springs', 'blast' ].map( k => [ k, Math.min( full, mostOf( k ) ) ] ) );
 mkdirSync( dir, { recursive: true } );
@@ -20,7 +20,7 @@ for ( const job of jobs ) {
 	await page.goto( `${ base }/heist/highway/index.html` );
 	await page.waitForFunction( () => window.highway, null, { timeout: 60000 } );
 	const tag = `${ job }${ phone ? '-phone' : '' }`;
-	await page.evaluate( async ( { job, root, car, ups } ) => { window.robotOf = ( await import( root ) ).drive; const h = window.highway, all = [ 'vegas', 'keywest', 'whistler', 'nice', 'osaka', 'innsbruck', 'boston', 'abudhabi', 'detroit' ]; h.byHand(); h.give( { done: Object.fromEntries( all.map( j => [ j, 99 ] ) ), at: job, cash: 5000, ups, ...( car ? { car, cars: [ 'banger', car ] } : {} ) } ); h.frame( 1 / 30 ); }, { job, car, ups, root: `/@fs${ new URL( './highway-robot.mjs', import.meta.url ).pathname }` } );
+	await page.evaluate( async ( { job, root, car, ups, all } ) => { window.robotOf = ( await import( root ) ).drive; const h = window.highway; h.byHand(); h.give( { done: Object.fromEntries( all.map( j => [ j, 99 ] ) ), at: job, cash: 5000, ups, ...( car ? { car, cars: [ 'banger', car ] } : {} ) } ); h.frame( 1 / 30 ); }, { job, car, ups, all: [ ...JOBS.slice( 0, JOBS.length ).map( j => j.id ), ...( /^w\d/.test( job ) ? [ job ] : [] ) ], root: `/@fs${ new URL( './highway-robot.mjs', import.meta.url ).pathname }` } );
 	await page.waitForTimeout( 400 );
 	if ( job === jobs[ 0 ] ) await page.screenshot( { path: `${ dir }/${ tag }-hideout.png` } );
 	await page.evaluate( () => { window.highway.begin(); window.highway.drive( window.robotOf( window.highway.run ) ); } );

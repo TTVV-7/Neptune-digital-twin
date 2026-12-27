@@ -23,7 +23,7 @@ export function createRoad( job, seed = 1 ) {
 
 	const land = LANDS[ job.land ], side = job.left ? - 1 : 1, mid = job.split ? 1.7 : 0.2;
 	const mine = mid + job.lanes * LANE, theirs = job.oncoming ? mid + job.oncoming * LANE : 0;
-	const p = hash( `${ job.id }bend` ) % 628 / 100, q = hash( `${ job.id }wiggle` ) % 628 / 100;
+	const p = hash( `${ job.day ?? job.id }bend` ) % 628 / 100, q = hash( `${ job.day ?? job.id }wiggle` ) % 628 / 100;
 	const swing = y => 0.62 * Math.sin( y / 230 + p ) + 0.38 * Math.sin( y / 97 + q );
 	const start = swing( 0 );
 	// Where the road's middle is at y, and which way it's heading there (as a slope).

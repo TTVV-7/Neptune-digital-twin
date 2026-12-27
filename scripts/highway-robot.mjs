@@ -1,7 +1,7 @@
 import { chance } from '../src/drive-app/heist/highway/chance.js';
 import { createRoad } from '../src/drive-app/heist/highway/road.js';
 import { createRun, steerTo } from '../src/drive-app/heist/highway/run.js';
-import { bank, buyCar, buyUpgrade, CARS, carOf, freshSave, jobOf, JOBS, nextBuy, openJob, rigOf, UPGRADES } from '../src/drive-app/heist/highway/jobs.js';
+import { bank, buyCar, buyUpgrade, CARS, carOf, countMedals, freshSave, jobAt, jobOf, JOBS, nextBuy, reached, rigOf, UPGRADES } from '../src/drive-app/heist/highway/jobs.js';
 
 // A robot that plays Highway Heist with no picture, to see how hard it is and how long the garage takes to
 // fill. It looks at the road only every so often (wait) and sees its places a bit wrong (blur), as a
@@ -49,20 +49,22 @@ export function play( job, rig, { seed = 1, ...how } = {} ) { const luck = chanc
 if ( globalThis.process?.argv[ 1 ]?.endsWith( 'highway-robot.mjs' ) ) {
 
 	// ordinary: about how a person does on their first evening. sharp: somebody good at it.
-	const [ what = 'careers', who = 'ordinary', count = '3', from = '0' ] = process.argv.slice( 2 ), how = who === 'sharp' ? { wait: 0.28, blur: 0.5 } : { wait: 0.5, blur: 0.95 };
-	if ( what === 'careers' ) for ( let n = 1 + Number( from ); n <= Number( from ) + Number( count ); n ++ ) {
+	const [ what = 'careers', who = 'ordinary', count = '3', from = '0', most = '60' ] = process.argv.slice( 2 ), how = who === 'sharp' ? { wait: 0.28, blur: 0.5 } : { wait: 0.5, blur: 0.95 };
+	if ( what === 'careers' ) for ( let n0 = 1 + Number( from ); n0 <= Number( from ) + Number( count ); n0 ++ ) {
 
-		const save = freshSave(), line = [];
-		for ( let r = 1; r <= 70 && ! save.done.detroit; r ++ ) {
+		// (As far as it gets in so many runs. A job lost three times running, it goes back and does easier ones.)
+		const save = freshSave(), line = [], tries = [];
+		let stuck = 0;
+		for ( let r = 1; r <= Number( most ); r ++ ) {
 
-			const job = jobOf( JOBS.filter( j => openJob( save, j.id ) ).at( - 1 ).id ), rig = rigOf( carOf( save.car ), save.ups ), run = play( job, rig, { seed: n * 1000 + r, ...how } ), take = bank( save, { job, rig, state: run.state } );
-			if ( r < 5 ) line.push( `(${ run.state.over } ${ Math.round( run.you.y / job.long * 100 ) }% +$${ take.total })` );
-			if ( take.first ) line.push( `${ job.id }@${ r }` );
+			const n = Math.max( 0, reached( save ) - ( stuck > 2 ? 1 + r % 3 : 0 ) ), job = jobAt( n ), rig = rigOf( carOf( save.car ), save.ups ), run = play( job, rig, { seed: n0 * 1000 + n * 77 + r, ...how } ), take = bank( save, { job, rig, state: run.state } );
+			if ( n === reached( save ) || take.next ) { stuck = take.next ? 0 : stuck + 1; tries[ n ] = ( tries[ n ] ?? 0 ) + 1; } else stuck = 1;
+			if ( take.next && n % 5 === 0 ) line.push( `${ n + 1 }@${ r }` );
 			for ( const car of CARS.slice( 1 ) ) if ( ! save.cars.includes( car.id ) && save.cash >= car.price ) buyCar( save, car.id );
-			for ( let next; ( next = nextBuy( save ) ) && buyUpgrade( save, next.up.id ); ) if ( ( next.up.side || next.up.id === 'springs' || next.up.id === 'blast' ) && save.ups[ next.up.id ] === 1 ) line.push( `[${ next.up.id }]` );
+			while ( nextBuy( save ) && buyUpgrade( save, nextBuy( save ).up.id ) );
 
 		}
-		console.log( `${ who } ${ n }: ${ line.join( ' ' ) } | $${ save.cash }, ${ save.cars.join( ',' ) }, ${ Object.values( save.ups ).join( '' ) }, ${ save.runs } runs` );
+		console.log( `${ who } ${ n0 }: job ${ reached( save ) + 1 } of ${ JOBS.length } after ${ save.runs } runs. ${ line.join( ' ' ) } | tries ${ tries.join( '' ) } | $${ save.cash }, ${ save.cars.at( - 1 ) }, ${ Object.values( save.ups ).join( '' ) }, ${ Object.values( save.medals ).reduce( ( a, m ) => a + countMedals( m ), 0 ) } medals` );
 
 	} else {
 

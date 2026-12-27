@@ -196,7 +196,7 @@ describe( 'the 2D heists\' posted bests', () => {
 	test( 'more than the time allows, or no time at all, is refused', async () => {
 
 		player( 1, 'Ann' );
-		for ( const [ game, score, seconds ] of [ [ 'highway-heist', 3000, 12 ], [ 'highway-heist', 500000, 60 ], [ 'highway-heist', 800001, 900 ], [ 'highway-heist', 3000, undefined ], [ 'highway-heist', 3000, '80' ], [ 'hometown-heist', 900000, 20 ], [ 'hometown-heist', 5000, - 1 ], [ 'hometown-heist', 10000001, 9000 ], [ 'hometown-heist', 5000, 1e9 ] ] ) await assert.rejects( run( id( 1 ), game, score, seconds ), { status: 400 }, `${ game } ${ score } in ${ seconds }` );
+		for ( const [ game, score, seconds ] of [ [ 'highway-heist', 3000, 12 ], [ 'highway-heist', 4000000, 60 ], [ 'highway-heist', 5000001, 900 ], [ 'highway-heist', 3000, undefined ], [ 'highway-heist', 3000, '80' ], [ 'hometown-heist', 900000, 20 ], [ 'hometown-heist', 5000, - 1 ], [ 'hometown-heist', 10000001, 9000 ], [ 'hometown-heist', 5000, 1e9 ] ] ) await assert.rejects( run( id( 1 ), game, score, seconds ), { status: 400 }, `${ game } ${ score } in ${ seconds }` );
 
 	} );
 
