@@ -266,7 +266,7 @@ class Row(Wharf):
         self.ground = ground
         m = self.m
         self.lap = self.skin(clapboard(), 1.2, "clap")
-        self.stone, self.chim, self.pot = m("steps", 0xa9a6a0, 0.95), m("chimney", 0xa8604a, 0.95), m("pot", 0xc98a68, 0.95)
+        self.stone, self.chim, self.pot = m("steps", 0xa9a6a0, 0.95), m("chimney", 0xa8604a, 0.95), m("pot", 0xe2cf9c, 0.9)
         self.trims = [self.white, m("trimcream", 0xf4ecd2, 0.7), m("trimnavy", 0x39507c, 0.7), m("trimgreen", 0x3f7a5c, 0.7), m("trimred", 0xb8443e, 0.7)]
         self.doors = [m("door%d" % i, c, 0.6) for i, c in enumerate((0xc8372f, 0x2f5a9a, 0xf0c040, 0x2f7f6a, 0x7a4a94, 0x3a3d42, 0xe88a3c))]
 

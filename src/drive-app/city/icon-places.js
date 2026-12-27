@@ -794,6 +794,14 @@ export const ICON_PLACES = [
 	{ id: 'st-johns-battery', lat: 47.5681, lon: - 52.6890, summit: true, foot: [ 60, 30 ], far: 1500, reach: 60, heading: 0, size: [ 260, 330 ], clear: [ - 75, - 135, 145, 140 ], bare: [ - 90, - 140, 150, 145 ], stand: [ 60, - 128, 20, 0 ] },
 	// Cabot Tower on Signal Hill, over the harbour's mouth (scripts/blender/cabot.py).
 	{ id: 'cabot-tower', lat: 47.570114, lon: - 52.682053, summit: true, far: 1800, reach: 14, heading: 12.7, size: [ 28, 28 ], clear: [ - 9, - 7, 7, 8 ], flat: [ - 9, - 7, 7, 8 ], bare: [ - 16, - 14, 16, 18 ], stand: [ 36, 22, 0, 0 ], open: 30 },
+	// St John's courthouse on its steep hill, and two supply ships at the harbour's quays (scripts/blender/courthouse.py, supplyship.py).
+	{ id: 'st-johns-courthouse', lat: 47.5646156, lon: - 52.7072337, foot: [ 15, 0 ], far: 1500, reach: 24, heading: 121.6, size: [ 34, 34 ], clear: [ - 17, - 16, 15, 15 ], bare: [ - 18, - 17, 34, 17 ], stand: [ 52, 10, 0, 0 ], open: 40 },
+	{ id: 'supply-ship', lat: 47.567764, lon: - 52.701243, afloat: true, floats: true, far: 1500, reach: 1, heading: 40.5, size: [ 80, 20 ], clear: [ 0, 0, 0.1, 0.1 ], yard: [ - 90, - 84, 92, - 9 ], stand: [ 0, - 60, 0, 0 ], open: 4 },
+	{ id: 'supply-ship-2', as: 'supply-ship', lat: 47.5686495, lon: - 52.6999232, afloat: true, floats: true, far: 1500, reach: 1, heading: 53.4, size: [ 80, 20 ], clear: [ 0, 0, 0.1, 0.1 ], yard: [ - 62, - 90, 58, - 9 ], stand: [ 0, - 60, 0, 0 ], open: 4 },
+	// Halifax's Town Clock under Citadel Hill, facing down Carmichael Street to the harbour (scripts/blender/townclock.py).
+	{ id: 'halifax-town-clock', lat: 44.647456, lon: - 63.577621, foot: [ 7, 0 ], far: 1500, reach: 12, heading: 68.6, size: [ 14, 16 ], clear: [ - 6, - 8, 6, 8 ], bare: [ - 9, - 12, 34, 12 ], stand: [ 60, 8, 0, 0 ], open: 40 },
+	// St Paul's church on the Grand Parade (scripts/blender/stpauls.py).
+	{ id: 'halifax-st-pauls', lat: 44.6474524, lon: - 63.5745864, foot: [ 19, 0 ], far: 1500, reach: 24, heading: 341, size: [ 46, 34 ], clear: [ - 26, - 16, 18, 16 ], bare: [ - 28, - 17, 34, 17 ], stand: [ 52, 6, 0, 0 ], open: 40 },
 	// West Vancouver (scripts/blender/westvan.py): Point Atkinson's lighthouse, and Horseshoe Bay's ferries and marina.
 	{ id: 'point-atkinson', lat: 49.330385, lon: - 123.264589, summit: true, far: 900, reach: 24, heading: 90, size: [ 124, 180 ], clear: [ - 8, - 8, 24, 8 ], bare: [ - 58, - 12, 40, 92 ], flat: [ - 6, - 7, 7, 5 ] },
 	// Horseshoe Bay (scripts/blender/horseshoe.py, bcships.py): the terminal's deck, halls, ramps' frames and fenders, and the two ferries the lidar found in.
