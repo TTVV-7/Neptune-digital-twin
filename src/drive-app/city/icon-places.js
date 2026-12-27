@@ -792,6 +792,9 @@ export const ICON_PLACES = [
 		parts: [ [ 'port-bulker', - 128.6, - 153, - 158.7, 0 ] ] },
 	// The old sugar refinery on the south shore (scripts/blender/sugar.py): the brick works on the street, the silos, the raw sugar's shed.
 	{ id: 'vancouver-sugar', lat: 49.2844, lon: - 123.0813, far: 1500, reach: 90, heading: 90, size: [ 190, 380 ], clear: [ [ - 100, - 45, 90, 152 ], [ 0, - 145, 48, - 30 ], [ - 36, - 92, 6, - 34 ], [ 40, - 56, 88, 32 ] ], stand: [ - 118, 160, - 60, 90 ], open: 10 },
+	// The old shipyard at the foot of Lonsdale (scripts/blender/shipyards.py): its yellow crane, red-roofed shops and steel frame, the restaurant on the point; the white hotel behind.
+	{ id: 'lonsdale-shipyards', lat: 49.3100, lon: - 123.0785, far: 1100, reach: 90, heading: 123.2, size: [ 64, 130 ], clear: [ [ - 113, 10, - 94, 81 ], [ - 92, - 3, - 66, 48 ], [ - 92, 86, - 71, 128 ], [ - 43.5, 14, - 33, 56 ], [ - 64, 0, - 47, 52 ] ], foot: [ - 93, 60 ], open: 8 },
+	{ id: 'lonsdale-hotel', lat: 49.3100, lon: - 123.0785, far: 1100, reach: 90, heading: 123.2, size: [ 92, 42 ], clear: [ - 106, - 46, - 14, - 5 ], foot: [ - 60, - 8 ], open: 8 },
 	{ id: 'second-narrows-bridge', lat: 49.296964, lon: - 123.026324, afloat: true, floats: true, far: 2600, reach: 0, heading: 359.1, size: [ 1196, 28 ], clear: [ 0, 0, 0, 0 ], deck: [ 598, [ [ - 598, 48 ], [ - 420, 56.9 ], [ - 340, 60.6 ], [ - 300, 61.7 ], [ - 250, 62.4 ], [ - 215, 62.2 ], [ - 172, 61.1 ], [ - 120, 58.7 ], [ 598, 22.8 ] ], 15, 1 ], open: 12 },
 	{ id: 'second-narrows-rail', lat: 49.295754, lon: - 123.024463, afloat: true, floats: true, far: 2200, reach: 0, heading: 1.56, size: [ 664, 16 ], clear: [ 0, 0, 0, 0 ], open: 12 },
 	{ id: 'vancouver-shipyard', lat: 49.311501, lon: - 123.1130, far: 1500, reach: 9, heading: 90, size: [ 1400, 1000 ], clear: [ 600, - 470, 710, - 280 ] },
