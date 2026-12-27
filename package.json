@@ -144,6 +144,8 @@
     "test:city-docks": "node --test scripts/test-city-docks.mjs",
     "test:city-power": "node --test scripts/test-city-power.mjs",
     "test:city-grounds": "node --test scripts/test-city-grounds.mjs",
+    "test:city-stands": "node --test scripts/test-city-stands.mjs",
+    "test:city-inclines": "node --test scripts/test-city-inclines.mjs",
     "test:city-worship": "node --test scripts/test-city-worship.mjs",
     "test:city-sports": "node --test scripts/test-city-sports.mjs",
     "test:city-quality": "node --test scripts/test-city-quality.mjs",
