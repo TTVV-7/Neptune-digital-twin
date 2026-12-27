@@ -1,0 +1,12 @@
+[
+	{
+		"relation": [ "delegate_permission/common.handle_all_urls" ],
+		"target": {
+			"namespace": "android_app",
+			"package_name": "app.worlddrive",
+			"sha256_cert_fingerprints": [
+				"31:0D:0D:6D:66:86:11:B3:F0:61:CD:FE:C6:55:BD:60:1E:96:97:D7:3F:94:77:9C:F6:01:BD:CE:7D:AA:70:40"
+			]
+		}
+	}
+]

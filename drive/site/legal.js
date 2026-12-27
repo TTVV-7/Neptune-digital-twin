@@ -152,7 +152,7 @@ function privacy( contact ) {
 	<h2>How long</h2>
 	<p>Your account and leaderboard entries until you ask for them to be deleted. Payment records for as long as tax law asks (in Canada, six years). Play statistics are totals only and kept as such.</p>
 	<h2>Your rights</h2>
-	<p>You can ask to see what's kept about you, have it corrected, or have your account, nickname and scores deleted: ${ emailLink( contact ) } from the account's email, or tell us the username, and you'll have an answer within 30 days. If you're not happy with the answer you can complain to the <a href="https://www.priv.gc.ca/">Office of the Privacy Commissioner of Canada</a> or, in the EU or the UK, to your own data protection authority.</p>
+	<p>Signed in, you can download what's kept about you and <a href="/build/account/#delete">delete your account</a> yourself, with its nickname and scores, on the account page. Or ask us to show you what's kept, correct it, or delete your account, nickname and scores: ${ emailLink( contact ) } from the account's email, or tell us the username, and you'll have an answer within 30 days. If you're not happy with the answer you can complain to the <a href="https://www.priv.gc.ca/">Office of the Privacy Commissioner of Canada</a> or, in the EU or the UK, to your own data protection authority.</p>
 	<h2>Children</h2>
 	<p>World Drive is a game anyone can play without an account, but accounts and the leaderboard's nicknames are for people 13 and over. If you think a child under 13 has made an account, ${ emailLink( contact, 'tell us' ) } and it will be deleted.</p>
 	<h2>Changes</h2>
@@ -230,7 +230,7 @@ function contactPage( contact ) {
 		<li><b>The pass didn't unlock?</b> Sign in with the same account you bought it with, open the Supporter Pass and press <b>Restore purchases</b>.</li>
 		<li><b>Cancel the monthly pass:</b> the Supporter Pass in the game, then <b>Manage your subscription</b>. See <a href="/refunds/">refunds and cancelling</a>.</li>
 		<li><b>Forgot your password?</b> Email us from the email on your account and say your username: you'll get a link to set a new one. Linked Google? Sign in with Google instead.</li>
-		<li><b>Delete your account or see your data:</b> see the <a href="/privacy/">privacy policy</a>.</li>
+		<li><b>Delete your account or see your data:</b> sign in on the <a href="/build/account/#delete">account page</a>, or see the <a href="/privacy/">privacy policy</a>.</li>
 	</ul>
 	<p>Read the <a href="/terms/">terms of use</a>, the <a href="/privacy/">privacy policy</a> and <a href="/refunds/">refunds and cancelling</a>.</p>`;
 
