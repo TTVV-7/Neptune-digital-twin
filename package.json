@@ -74,6 +74,7 @@
     "test:join": "node --test scripts/test-join.mjs",
     "test:join-ui": "node --test scripts/test-join-ui.mjs",
     "test:tools-ui": "node --test scripts/test-tools-ui.mjs",
+    "test:library-search-ui": "node --test scripts/test-library-search-ui.mjs",
     "test:embed-face": "node --test scripts/test-embed-face.mjs",
     "test:face-renumber": "node --test scripts/test-face-renumber.mjs",
     "test:face-renumber-ui": "node --test scripts/test-face-renumber-ui.mjs",
