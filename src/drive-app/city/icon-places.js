@@ -27,7 +27,7 @@ import { NORTHERN_PLACES } from './icon-places-north.js';
 // grit: [ [ x0, z0, x1, z1 ], ... ], gravel or dust there, whatever park the map has: a palace garden's walks, a bare hilltop (its lawns stay).
 // fleet: the floats within so many metres have a fishing fleet along them. marina: true: it stands on the water, and the marina's floats round it are the map's own.
 // ramps: { own: [ [ x0, z0, x1, z1 ], ... ], wide, lines: [ [ x, z, high, x, z, high, ... ], ... ] }: a ferry terminal's roads up in the air run along those lines, so
-// high over the water and so wide (m); the footways within its `own` boxes are the model's. off: [ [ x, z ], ... ], where a street on the ground, under them, that ends there is left out; dug: true, the lanes under the deck, mapped as tunnels, are too.
+// high over the water and so wide (m); the footways within its `own` boxes are the model's. off: [ [ x, z ], ... ], where a street on the ground, under them, that ends there is left out; dug: true, the lanes under the deck, mapped as tunnels, are too. piers: true, a road the map has as a pier, not a bridge, is up in the air too. split: [x, z], where such a road leaves the ground. gone: as `off`, for a bridge that's the model's.
 // way: the footpath over such a bridge is a road this wide (m), since you'd want to drive it.
 // boards: the footways the map has as bridges within this many metres are boardwalks on the forest floor, not decks up in the air (those it gives a layer of their own are up there).
 // yard: the box (as `clear` is; or a list of them), or how far round it, of paved ground that's its own: no lawn, trees or street things there.
@@ -781,6 +781,13 @@ export const ICON_PLACES = [
 	{ id: 'ferry-coastal', lat: 49.005532, lon: - 123.1324038, afloat: true, floats: true, far: 1500, reach: 1, heading: 37.4, size: [ 162, 30 ], clear: [ 0, 0, 0, 0 ], open: 4 },
 	{ id: 'ferry-salish', lat: 49.005784, lon: - 123.128953, afloat: true, floats: true, far: 900, reach: 1, heading: 0, size: [ 108, 26 ], clear: [ 0, 0, 0, 0 ], open: 4 },
 	{ id: 'tsawwassen-queue', lat: 49.006801, lon: - 123.1315, reach: 9, heading: 90, size: [ 700, 700 ], clear: [ 0, 0, 0, 0 ], flat: [ - 20, - 480, 360, - 115 ], level: 5.2 },
+	// Prince Rupert (scripts/blender/rupert.py, portkit.py): the ferry's ramp, its gallery and dolphins; the container dock along its quay, cranes where the open map has them.
+	{ id: 'rupert-berth', lat: 54.297806, lon: - 130.354085, afloat: true, floats: true, far: 1200, reach: 90, heading: 336, size: [ 460, 140 ], clear: [ 0, 0, 0, 0 ], stand: [ - 150, 75, - 60, 5 ],
+		parts: [ [ 'ferry-northern', 81.2, 0, 0, 0 ] ],
+		ramps: { split: [ - 183, 36.4 ], own: [ [ - 184.5, - 14, 6, 38 ], [ - 40, - 6, 146, 26 ], [ - 290, - 43, - 222, - 33 ] ], piers: true, gone: [ [ 140.6, 21 ] ], wide: 9, lines: [ [ - 183, 36.4, 8.2, - 94.2, 5.1, 7.6, - 33.5, 1.5, 6.4, 0, 0, 4.6 ], [ - 288, - 39.5, 6.6, - 273, - 37, 6.2, - 224, - 35, 5.8 ] ] } },
+	{ id: 'rupert-hall', lat: 54.295953, lon: - 130.351699, far: 900, reach: 24, heading: 108.3, size: [ 34, 22 ], clear: [ - 16, - 9.5, 16, 9.5 ], flat: [ - 17, - 10, 18, 13 ], stand: [ - 8, 44, 0, 0 ] },
+	{ id: 'rupert-dock', lat: 54.286505, lon: - 130.36075, far: 2200, reach: 60, heading: 4.5, size: [ 820, 260 ], clear: [ 0, 0, 0, 0 ], works: [ [ - 402, 0, 398, 262 ] ], flat: [ - 400, 1, 397, 205 ], level: 8, foot: [ 0, 60 ], stand: [ 60, 52, - 60, 0 ],
+		parts: [ [ 'port-crane-blue', 341, 17, - 90 ], [ 'port-crane-blue', 211, 17, - 90 ], [ 'port-crane-blue', 164, 17, - 90 ], [ 'port-crane-blue', - 17, 17, - 90 ], [ 'port-crane-blue', - 78, 17, - 90 ], [ 'port-crane-blue', - 140, 17, - 90 ], [ 'port-crane-blue', - 194, 17, - 90 ], [ 'port-crane-blue', - 247, 17, - 90 ], [ 'port-ship-blue', - 120, - 21, 0, 0 ], [ 'port-ship-pale', 250, - 21, 0, 0 ] ] },
 	// West Vancouver (scripts/blender/westvan.py): Point Atkinson's lighthouse, and Horseshoe Bay's ferries and marina.
 	{ id: 'point-atkinson', lat: 49.330385, lon: - 123.264589, summit: true, far: 900, reach: 24, heading: 90, size: [ 124, 180 ], clear: [ - 8, - 8, 24, 8 ], bare: [ - 58, - 12, 40, 92 ], flat: [ - 6, - 7, 7, 5 ] },
 	// Horseshoe Bay (scripts/blender/horseshoe.py, bcships.py): the terminal's deck, halls, ramps' frames and fenders, and the two ferries the lidar found in.

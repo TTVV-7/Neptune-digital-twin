@@ -63,7 +63,7 @@ def ends(front, back, half, tip, run, tail=None, tip2=None, n=7):
 
 class Ship:
     def __init__(self, name, long, side):
-        self.k, self.long = Painted(), long
+        self.k, self.long, self.met = Painted(), long, {}
         self.skin = Skin(paint(name + "_side", long, side), 1.0)
         m = lambda n, *a: mat("fs_" + n, *a)  # noqa: E731
         self.white, self.navy, self.black = m("white", WHITE, 0.45, 0.03), m("navy", NAVY, 0.45, 0.05), m("black", BLACK, 0.6)
@@ -78,10 +78,17 @@ class Ship:
         for i in range(len(rg)):
             j = (i + 1) % len(rg)
             (ax, az), (bx, bz), (cx, cz), (dx, dz) = rg[i], rg[j], up[j], up[i]
-            n = len(s.pts)
-            s.pts += [(ax, y0, az), (bx, y0, bz), (cx, y1, cz), (dx, y1, dz)]
-            s.at += [((L / 2 - x) / L, 0.5 + 0.5 * min(0.995, max(0.005, (y - FOOT) / HIGH))) for x, y in ((ax, y0), (bx, y0), (cx, y1), (dx, y1))]
-            s.faces.append((n + 3, n + 2, n + 1, n))
+            q = []
+            for p in ((ax, y0, az), (bx, y0, bz), (cx, y1, cz), (dx, y1, dz)):   # ( corners shared, so that the flare of the bow shades round smoothly )
+                at = tuple(round(v, 3) for v in p)
+                if at not in self.met:
+                    self.met[at] = len(s.pts)
+                    s.pts.append(p)
+                    s.at.append(((L / 2 - p[0]) / L, 0.5 + 0.5 * min(0.995, max(0.005, (p[1] - FOOT) / HIGH))))
+                if self.met[at] not in q:
+                    q.append(self.met[at])
+            if len(q) > 2:
+                s.faces.append(tuple(q[::-1]))
 
     def wall(self, rg, y0, y1, m=None, up=None, closed=True):
         up = up or rg
@@ -693,7 +700,176 @@ def salish(name):
     return s.done(name)
 
 
-BUILD = {"ferry-cowichan": cowichan, "ferry-salish": salish, "ferry-queen": queen, "ferry-spirit": spirit, "ferry-coastal": coastal}
+def northern(name):
+    """151 m, the long-haul one up the north coast ( Prince Rupert ): a high flared bow, a raked front under a wide bridge, cabins in rows behind it, a slatted navy funnel aft, a flat stern with its door."""
+    DECK, AFT, ROOF = 12.4, 17.5, 23.6
+
+    def side(put, rnd):
+        for j in range(186):                                                # silver paint sweeping down from the bow
+            y = 3.0 + j * 0.0508
+            put(76, 42 - (12.4 - y) * 3.3, y, y + 0.06, 0xb0b5b7)
+        put(76, -76, 10.9, 12.4, NAVY)
+        for a, n in ((42, 11), (-37, 14)):
+            for i in range(n):
+                put(a - i * 2.4, a - i * 2.4 - 1.5, 11.3, 12.0, PANE)
+        for i in range(9):                                                  # the lounge's big windows, each in three lights
+            q = 43.2 - i * 2.95
+            for f in (0, 0.75, 1.5):
+                put(q - f, q - f - 0.62, 13.5, 15.6, PANE, rnd.uniform(0.7, 1.3))
+        for i in range(10):
+            put(-40.4 - i * 2.35, -41.4 - i * 2.35, 14.4, 15.5, PANE, rnd.uniform(0.7, 1.3))
+        for q in (6, -8, -24, -40, -52):
+            put(q, q - 0.6, 8.6, 9.1, 0xc2c7c8)
+        put(3, -20, 3.4, 3.75, 0xc9cdcc)
+        put(52.6, 51.8, 6.2, 8.0, 0x6a6f72)
+    s = Ship(name.replace("-", "_"), 152.0, side)
+    k = s.k
+    red = mat("fs_boot", 0xa8452f, 0.6)
+    ring = lambda bow, stern, half, tip, run, tip2, tail=5: ends(bow, stern, half, tip, run, tail, tip2, 14)  # noqa: E731
+    keel, foot = ring(68.6, -74.6, 10.9, 0.4, 44, 9.6), ring(69.8, -75.3, 11.3, 0.7, 42, 10.4)
+    up = lambda m, a, y0, b, y1: k.grid(m, [[(x, y0, z) for x, z in a], [(x, y1, z) for x, z in b]], True, 25)  # noqa: E731
+    up(red, keel, -1.4, foot, 0.7)
+    waist = ring(70.6, -75.4, 11.45, 0.9, 40, 10.6)
+    up(s.black, foot, 0.7, waist, 3.4)
+    k.pipe(red, [(66, -0.4, 0), (72.6, -0.2, 0), (73.4, -0.5, 0)], [1.0, 0.9, 0.2], 10)
+    mid, top = ring(73.0, -75.0, 11.45, 2.0, 35, 10.6), ring(75.5, -74.2, 11.45, 3.8, 29, 10.6)
+    s.side(waist, 3.4, 8.0, mid)
+    s.side(mid, 8.0, DECK, top)
+    s.lid(top, DECK, s.deck)
+    fore = [(x, z) for x, z in top if x > 48]
+    s.wall(fore, DECK, 13.4, None, None, False)                              # the bulwark round the bow
+    s.wall([(x * 0.998, z * 0.985) for x, z in fore][::-1], DECK, 13.4, None, None, False)
+    for z in (-1, 1):
+        for x in (57.5, 63.0):                                              # fairleads, white-rimmed
+            i = min(range(len(top)), key=lambda n: abs(top[n][0] - x) + (0 if top[n][1] * z > 0 else 99))
+            k.ball(s.white, 0.5, (top[i][0], 11.7, top[i][1]), (1.9, 0.9, 0.7), 10, 6)
+        k.pipe(s.grey, [(62, 13.0, z * 3), (60, 13.0, z * 3)], 0.6, 8)
+    # ---- The front: a big raked face, three panes of lounge glass along its foot, a row of cabins over them.
+    block = lambda d: [(14, -11.42), (49 - d, -11.42), (54 - d, -6.5), (54 - d, 6.5), (49 - d, 11.42), (14, 11.42)]  # noqa: E731
+    H = 21.6
+    at = lambda y: (y - DECK) * 0.8  # noqa: E731
+    s.side(block(0), DECK, 16.0, block(at(16)))
+    s.wall(block(at(16)), 16.0, H, None, block(at(H)))
+    s.lid(block(at(H)), H, s.deck)
+
+    def face(i, a, b, y0, y1, d=0.05):
+        """A pane on one of the front's three faces ( a..b across it )."""
+        out = []
+        for t, y in ((a, y0), (b, y0), (b, y1), (a, y1)):
+            r = block(at(y) - d)
+            out.append((r[i][0] + (r[i + 1][0] - r[i][0]) * t, y, (r[i][1] + (r[i + 1][1] - r[i][1]) * t) * 1.003))
+        return out
+    for i, n in ((1, 1), (2, 1), (3, 1)):
+        p = face(i, 0.05, 0.95, 13.4, 15.9)
+        quad(s, "bridge", [p[1], p[0], p[3], p[2]], 0.5 if i != 2 else 0.95)
+    for i, q in ((1, (0.25, 0.7)), (2, (0.08, 0.25, 0.42, 0.6, 0.77, 0.93)), (3, (0.3, 0.75))):
+        for t in q:
+            w = 0.055 if i != 2 else 0.032
+            p = face(i, t - w, t + w, 18.3, 19.4)
+            k.poly(s.dark, *p[::-1])
+    for z in (-1, 1):
+        for x in (37.5, 34.5, 31.5, 28.5, 25, 21.5, 18):
+            k.box(s.dark, (0.9, 1.1, 0.08), (x, 18.3, z * 11.44))
+        t = [(14, DECK, z * 11.42), (9.5, DECK, z * 11.42), (14, 17.2, z * 11.42)]   # ( its after edge sweeps down to the open deck )
+        t2 = [(x, y, v - z * 0.25) for x, y, v in t]
+        k.poly(s.white, *(t if z < 0 else t[::-1]))
+        k.poly(s.white, *(t2[::-1] if z < 0 else t2))
+    s.rail([(x - 0.3, z) for x, z in block(at(H))], H, True)
+    # ---- The bridge, out over both sides, dark glass leaning.
+    low = [(33.6, -12.6), (42.4, -12.6), (45.0, -7.0), (48.4, -4.6), (48.4, 4.6), (45.0, 7.0), (42.4, 12.6), (33.6, 12.6)]
+    grow = lambda rg, d: [(x + (d if x > 40 else -d), z + math.copysign(d, z)) for x, z in rg]  # noqa: E731
+    s.slab(grow(low, -1.2), H - 0.02, 22.4, s.white, s.white, low)
+    s.wall(low, 22.4, 23.3)
+    s.wall(low, 23.3, 25.0, s.white, grow(low, 0.6))
+    s.glass(low, 23.32, 24.98, "bridge", 0.6, 13.0, d=0.05)
+    s.slab(grow(low, 1.2), 25.0, 25.5, s.white, s.white)
+    s.rail(grow(low, 0.7), 25.5)
+    for x, z in ((46, 0), (43, -8), (43, 8), (36, -11), (36, 11)):
+        k.pipe(s.grey, [(x, 25.5, z), (x, 27.4, z)], 0.1, 5)
+        k.box(s.grey, (0.6, 0.6, 0.6), (x, 27.2, z))
+    k.box(s.white, (6, 1.6, 6.4), (31.5, 23.55, 0))                           # the mast on its step, leaning back
+    k.grid(s.white, [[(30.8 - (y - 25) * 0.45 + a * w, y, b * w * 0.8) for a, b in ((-1, -1), (1, -1), (1, 1), (-1, 1))] for y, w in ((25.1, 1.7), (31.4, 0.7))], True, 20)
+    for y, w in ((27.4, 3.0), (31.4, 2.4)):
+        k.box(s.white, (w, 0.2, w * 1.2), (32.6 - (y - 25) * 0.45, y, 0))
+        k.box(s.grey, (0.4, 0.35, 4.0), (33.2 - (y - 25) * 0.45, y + 0.7, 0))
+    k.pipe(s.white, [(28, 31.5, 0), (28, 34.6, 0)], [0.2, 0.07], 5)
+    # ---- The long house of cabins, in from the side over an open deck; the lower tier comes out flush again aft.
+    house = [(16, -9.7), (16, 9.7), (-49, 9.7), (-52, 7.4), (-52, -7.4), (-49, -9.7)]
+    s.wall(house, DECK, ROOF)
+    s.lid(house, ROOF, s.white)
+    s.rail(house, ROOF)
+    s.wall([(34.5, -9.7), (34.5, 9.7), (16, 9.7), (16, -9.7)], H, ROOF)
+    s.lid([(34.5, -9.7), (34.5, 9.7), (16, 9.7), (16, -9.7)], ROOF, s.white)
+    tier, tip = [(-38, -11.44), (-38, 11.44), (-69, 11.44), (-74.2, 10.6), (-74.2, -10.6), (-69, -11.44)], [(-38, -11.44), (-38, 11.44), (-68, 11.44), (-72.6, 10.6), (-72.6, -10.6), (-68, -11.44)]
+    half = [(a[0] + (b[0] - a[0]) * 0.7, a[1]) for a, b in zip(tier, tip)]
+    s.side(tier, DECK, 16.0, half)
+    s.wall(half, 16.0, AFT, None, tip)
+    s.lid(tip, AFT, s.deck)
+    s.rail(tip, AFT)
+    for z in (-1, 1):
+        for i in range(13):
+            k.box(s.dark, (0.8, 1.0, 0.08), (12 - i * 2.9, 18.4, z * 9.72))
+        for i in range(8):
+            k.box(s.dark, (0.8, 1.0, 0.08), (-29 - i * 2.6, 18.9, z * 9.72))
+        for i in range(8):
+            k.box(s.grey, (1.7, 0.7, 0.08), (13 - i * 7.6, 21.4, z * 9.72))
+            k.box(s.dark, (1.7, 1.0, 0.08), (11 - i * 2.9, 13.7, z * 9.72))
+        for x in (-10.5, -44):
+            k.box(s.dark, (0.9, 1.9, 0.08), (x, 20.6 if x > -20 else 17.6, z * 9.73))
+        s.rail([(9.5, -11.3), (-38, -11.3)] if z < 0 else [(-38, 11.3), (9.5, 11.3)], DECK, False)
+        for x in (-66.6, -69.8):                                            # the two tall ovals in the stern's cheeks
+            n = 14
+            q = [(x + 1.0 * math.cos(a), 14.9 + 1.7 * math.sin(a), z * (11.47 if x > -68 else 11.32)) for a in np.linspace(0, 2 * math.pi, n + 1)[:-1]]
+            k.poly(s.dark, *(q if z > 0 else q[::-1]))
+        # the lifeboat under its arms, white below and orange above; the rescue boat forward of it; stairs; rafts
+        b = [(-15.6, 0.15), (-16.6, 0.75), (-18.6, 1.0), (-23.4, 1.0), (-25.2, 0.75), (-26.0, 0.15)]
+        k.pipe(s.white, [(x, 18.9, z * 11.6) for x, _ in b], [1.45 * r for _, r in b], 12)
+        k.pipe(s.orange, [(x, 19.6, z * 11.6) for x, _ in b], [1.5 * r for _, r in b], 12)
+        for x in (-17.4, -24.2):
+            k.pipe(s.white, [(x, 17.0, z * 9.7), (x, 20.6, z * 10.2), (x, 21.9, z * 11.6), (x, 21.0, z * 11.6)], 0.2, 5)
+        s.dinghy(-10.4, 14.6, z * 11.4)
+        k.pipe(s.white, [(-28.5, 17.3, z * 10.6), (-34.5, DECK + 0.2, z * 10.6)], 0.5, 4)
+        k.box(s.white, (9, 0.25, 1.8), (-33, 17.25, z * 10.6))
+        for x in (6.5, 3.1, -0.3):
+            s.raft(x, DECK + 0.1, z * 10.8)
+    s.wall([(-55, -8.6), (-55, 8.6), (-65, 8.6), (-65, -8.6)], AFT, 18.1)     # the glazed shelter aft
+    s.glass([(-55, 8.6), (-65, 8.6), (-65, -8.6), (-55, -8.6)], 18.1, 20.2, "lounge", 0, 21.0, False)
+    k.box(s.white, (11, 0.3, 18), (-60, 20.2, 0))
+    k.box(s.white, (0.3, 2.7, 17.2), (-55, AFT, 0))
+    # The stern: its door open on the car deck, framed in grey.
+    for y0, y1, w, m, d in ((4.0, 9.9, 5.6, s.grey, 0.08), (4.7, 9.4, 4.7, s.dark, 0.16)):
+        xx = lambda y: (-75.4 + (0.4 * (y - 3.4) / 4.6 if y < 8 else 0.4 + 0.8 * (y - 8) / 4.4)) - d  # noqa: E731,B023
+        r = [(xx(y0), y0, -w), (xx(8.0), 8.0, -w), (xx(y1), y1, -w), (xx(y1), y1, w), (xx(8.0), 8.0, w), (xx(y0), y0, w)]
+        k.poly(m, r[0], r[5], r[4], r[1])
+        k.poly(m, r[1], r[4], r[3], r[2])
+    # ---- The funnel: a navy sweep up and back, slats between its cheeks, steel pipes out of the top.
+    n, X, Y = 12, -15.0, ROOF
+    arc = [(-2.2 - 18.8 * t, Y + 8.4 * math.sin(math.pi / 2 * t) ** 0.9) for t in np.linspace(0, 1, n + 1)] + [(-23.6, Y + 4.4), (-26.2, Y)]
+    ins = [(X + (x - X) * 0.84, Y + (y - Y) * 0.84) for x, y in arc]
+    W = lambda y: 3.9 - (y - Y) * 0.14  # noqa: E731
+    for z in (-1, 1):
+        for i in range(n):
+            q = [(x, y, z * W(y)) for x, y in (arc[i], arc[i + 1], ins[i + 1], ins[i])]
+            k.poly(s.navy, *(q if z > 0 else q[::-1]))
+        q = [(x, y, z * (W(y) - 0.4)) for x, y in ins]
+        k.poly(s.dark, *(q if z > 0 else q[::-1]))
+        for j in range(9):
+            y = Y + 0.4 + j * 0.8
+            xs = [a + (b - a) * (y - h) / (g - h) for (a, h), (b, g) in zip(ins, ins[1:]) if min(h, g) <= y < max(h, g)] or [X]
+            a, b = min(xs) - 1.4, max(xs)
+            k.box(s.navy, (max(0.5, b - a), 0.36, 0.5), ((a + b) / 2, y, z * (W(y) - 0.2)))
+    k.grid(s.navy, [[(x, y, z * W(y)) for x, y in arc] for z in (1, -1)], False, 40)
+    for x in (-17.0, -18.4, -19.8, -21.0):
+        k.pipe(s.grey, [(x + 1.2, 30.4, 0.9 if int(x) % 2 else -0.9), (x - 1.0, 34.4, 0.9 if int(x) % 2 else -0.9)], 0.42, 9)
+    for x, z, r in ((9.0, 0, 0.9), (-32, 3, 0.6), (22, 4, 0.6)):
+        k.pipe(s.white, [(x, ROOF, z), (x, ROOF + 1.9, z)], 0.24, 6)
+        k.ball(s.white, r, (x, ROOF + 2.4, z), segs=12, rings=8)
+    for x, z, w in ((3, -4, 3.0), (-31, -3, 3.4), (-40, 2, 4), (17, -4, 2.4)):
+        k.box(s.grey, (w * 1.4, 1.1, w), (x, ROOF, z))
+    return s.done(name)
+
+
+BUILD = {"ferry-northern": northern, "ferry-cowichan": cowichan, "ferry-salish": salish, "ferry-queen": queen, "ferry-spirit": spirit, "ferry-coastal": coastal}
 
 if __name__ == "__main__":
     out, name = sys.argv[1], sys.argv[2]
