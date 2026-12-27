@@ -1,4 +1,5 @@
-import { FUNNEL, MAX_COUNTS, METRICS, SEEN_KEY, seenBucket, cameFrom, deviceOf, droveSteps, gameLinkOf, loadBucket, referrerOf, sourceOf } from './stats-protocol.js';
+import { CRASHES, FUNNEL, MAX_COUNTS, METRICS, SEEN_KEY, seenBucket, cameFrom, deviceOf, droveSteps, gameLinkOf, loadBucket, referrerOf, sourceOf } from './stats-protocol.js';
+import { APP } from './in-app.js';
 import { PLACES_PER_POST, cellOf } from './dropin-cells.js';
 import { START_STEPS, readStored, writeStored } from './orrery-first.js';
 import { leaveCounted } from './visit-counted.js';
@@ -23,8 +24,9 @@ const OPENED_ON = typeof location === 'undefined' ? '' : location.search;
 // and its Earth reload are one visit). later: the token's still to come (City Drive's page opened
 // straight, till its robot check's done): what's counted meanwhile is kept for setVisit's. inCity:
 // City Drive's page's, what its visit has counted there already (visit-counted.js's countedHere): its
-// once-a-visit counts are once over all the places it drives at, each a page.
-export function createStats( { visit, fetch: send = ( ...args ) => fetch( ...args ), startTest = null, tab = globalThis.sessionStorage, later = false, inCity = null, store = globalThis.localStorage } ) {
+// once-a-visit counts are once over all the places it drives at, each a page. app: World Drive's own app
+// this page is open in ('android', in-app.js), its visits counted as the app's as well, or null.
+export function createStats( { visit, fetch: send = ( ...args ) => fetch( ...args ), startTest = null, tab = globalThis.sessionStorage, later = false, inCity = null, store = globalThis.localStorage, app = APP } ) {
 
 	const arm = startTest?.arm ?? null;
 
@@ -64,6 +66,12 @@ export function createStats( { visit, fetch: send = ( ...args ) => fetch( ...arg
 		const name = `${ metric }:${ key }`;
 		if ( ! counts.has( name ) && counts.size >= MAX_COUNTS ) return;
 		counts.set( name, ( counts.get( name ) ?? 0 ) + n );
+		if ( app ) {
+
+			if ( metric === 'play' || ( metric === 'city' && key === 'play' ) ) add( 'app_play', app, n );
+			if ( metric === 'crash' || ( metric === 'city_problem' && CRASHES.some( crash => key.endsWith( crash ) ) ) ) add( 'app', `${ app } crash`, n );
+
+		}
 		// The start test's half: the pass's Buy followed to Stripe (any of its buttons), and the funnel's
 		// steps once for the tab (a reload's first minute isn't the visit's second).
 		if ( ! arm ) return;
@@ -89,6 +97,7 @@ export function createStats( { visit, fetch: send = ( ...args ) => fetch( ...arg
 		const name = `${ metric }:${ key }`;
 		if ( counted.has( name ) ) return;
 		counted.add( name );
+		let both = false;
 		if ( metric === 'city' && inCity ) {
 
 			if ( ! inCity.first( key ) ) {
@@ -98,11 +107,17 @@ export function createStats( { visit, fetch: send = ( ...args ) => fetch( ...arg
 
 			}
 
-			if ( inCity.inGame( key ) ) add( 'city', `both_${ key }` );
+			both = inCity.inGame( key );
+			if ( both ) add( 'city', `both_${ key }` );
 
 		}
 
 		add( metric, key );
+		// The app's: the visit, and how far it got, once whether it drove in the game, City Drive or both.
+		if ( ! app || both ) return;
+		if ( metric === 'device' ) add( 'app', `${ app } visit` );
+		else if ( metric === 'seen' && key === 'new' ) add( 'app', `${ app } new` );
+		else if ( metric === 'funnel' || metric === 'city' ) add( 'app', `${ app } ${ key }` );
 
 	}
 

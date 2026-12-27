@@ -5,7 +5,7 @@ import { BufferAttribute, BufferGeometry, Color, CustomBlending, DataTexture, Li
 // thousands of lamps, far too many for three.js's lights, so they're drawn as a map instead: the
 // light on the ground for a few hundred metres round the camera, painted into one small texture as
 // the ride moves, which every surface looks itself up in by where it stands (one texture read a
-// pixel; two in the wet). The headlights are a few sums a pixel. By day (NIGHT at 0) it's all skipped.
+// pixel; a few in the wet). The headlights are a few sums a pixel. By day (NIGHT at 0) it's all skipped.
 //
 // It goes into three.js's own shader code, as haze.js's fog does, so everything lit that has fog gets
 // it (the streets, walls, trees, cars, grass) without its material knowing. The values are shared by
@@ -24,17 +24,19 @@ const TOUCH = typeof navigator !== 'undefined' && navigator.maxTouchPoints > 0;
 const ACROSS = TOUCH ? 256 : 384, SIDE = TOUCH ? 256 : 512;
 // How high a lamp's head is over the ground (props.glb's lamp), and how far along its arm.
 const HEAD = 8.25, ARM = 2.2;
+// How many looks at the map a lamp's streak on a wet road takes.
+const STREAK = TOUCH ? 3 : 6;
 // A lamp's light reaches this far (m); a shopfront's spills this far over the sidewalk.
 const POOL = 19, SPILL = 8;
 // An airport's floodlight (airport.js, `flood`), over the planes at the gates: further, and whiter.
 const FLOOD = 52;
 // The heights the map's fourth channel can say, either side of the camera's ground (m).
-const RISE = 64;
+export const RISE = 64;
 
 const lampMap = shared( new DataTexture( new Uint8Array( SIDE * SIDE * 4 ), SIDE, SIDE, RGBAFormat, UnsignedByteType ) );
 lampMap.magFilter = lampMap.minFilter = LinearFilter;
 lampMap.needsUpdate = true;
-const VALUES = {
+export const VALUES = {
 	cityLamps: lampMap,
 	// The map's middle (x, z), the height its zero stands for, and 1 / its width.
 	cityLampAt: shared( new Vector4( 0, 0, 0, 1 / ACROSS ) ),
@@ -120,11 +122,23 @@ export function nightLights() {
 			vec2 meets = cityP.xz + look.xz * min( ${ HEAD.toFixed( 2 ) } / rise, 160.0 );
 			vec2 meetUv = ( meets - cityLampAt.xy ) * cityLampAt.w + 0.5;
 			vec2 meetEdge = smoothstep( vec2( 0.0 ), vec2( 0.1 ), meetUv ) * smoothstep( vec2( 0.0 ), vec2( 0.1 ), 1.0 - meetUv );
-			vec3 mirrored = texture2D( cityLamps, meetUv ).rgb;
+			// (And a little nearer and further, as the wet stones' own slopes throw it: a lamp's drawn out toward us.)
+			vec3 mirrored = vec3( 0.0 );
+			for ( int i = 0; i < ${ STREAK }; i ++ ) {
+				vec3 lampIn = texture2D( cityLamps, mix( lampUv, meetUv, 0.55 + 0.75 * float( i ) / ${ ( STREAK - 1 ).toFixed( 1 ) } ) ).rgb;
+				lampIn *= lampIn;
+				mirrored += lampIn * lampIn / ${ STREAK.toFixed( 1 ) };
+			}
 			float shine = 0.05 + 0.95 * pow( 1.0 - rise, 5.0 );
-			reflectedLight.directSpecular += mirrored * mirrored * mirrored * mirrored * 7.0 * shine * cityNight.y * cityNight.x * meetEdge.x * meetEdge.y;
+			#ifdef GROUND_MIRROR
+				// (Brightest in the puddles.)
+				shine *= 0.4 + 1.2 * groundMirror;
+			#endif
+			mirrored *= 8.0 * shine * cityNight.y * cityNight.x * meetEdge.x * meetEdge.y;
 			#ifdef LAMBERT
-				reflectedLight.directDiffuse += mirrored * mirrored * mirrored * mirrored * 7.0 * shine * cityNight.y * cityNight.x * meetEdge.x * meetEdge.y;
+				reflectedLight.directDiffuse += mirrored;
+			#else
+				reflectedLight.directSpecular += mirrored;
 			#endif
 
 		}
@@ -300,6 +314,27 @@ export function cityLights( { lamps = [], shops = [], at } ) {
 	const own = join( { lamps, shops, at } );
 	return {
 		heads: own.heads, join,
+		// The lamps nearest (x, z), at most `most` of them within `reach` m, for their beams in the rain (beams.js):
+		// into `out`, nearest first. (Of the ones on the map just now: update() keeps it.)
+		closest( x, z, most, reach, out = [] ) {
+
+			out.length = 0;
+			for ( const light of near ) {
+
+				const { lamp } = light;
+				if ( ! lamp || lamp.unseen || lamp.flood || lamp.down ) continue;
+				const top = lamp.top ?? light.y + HEAD, away = Math.hypot( - light.e - x, light.n - z );
+				if ( away < reach && top - light.y > 2.5 && top - light.y < 16 ) out.push( { x: - light.e, z: light.n, top, foot: light.y, tint: light.tint, strength: light.strength, away } );
+
+			}
+
+			out.sort( ( a, b ) => a.away - b.away );
+			// (How far the last of them is: they fade out toward it, so none goes in one step.)
+			out.reach = out.length > most ? out[ most ].away : reach;
+			out.length = Math.min( out.length, most );
+			return out;
+
+		},
 		// Every one's glows, for setNight().
 		get glowing() { return [ ...joined ].map( part => part.heads ); },
 		count: { lamps: lamps.length, shops: shops.length },

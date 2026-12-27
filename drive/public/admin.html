@@ -274,7 +274,7 @@
 		</div>
 	</section>
 	<nav class="jump" aria-label="Jump to">
-		<a href="#tiles">Numbers</a><a href="#each-day">Each day</a><a href="#places">Map</a><a href="#funnel">Funnel</a><a href="#rides">Rides</a><a href="#worlds">Worlds</a><a href="#problems">Problems</a><a href="#money">Money</a><a href="#sales">Sales</a><a href="#maps-cost">Maps cost</a><a href="#ch-played">Challenges played</a><a href="#board-finishes">Leaderboard finishes</a><a href="#challenges">Choose challenges</a><a href="#achievements">Achievements</a><a href="#requests">Requests</a><a href="#resets">Password resets</a><a href="#any">Any count</a><a href="#todo">To do</a>
+		<a href="#tiles">Numbers</a><a href="#each-day">Each day</a><a href="#places">Map</a><a href="#funnel">Funnel</a><a href="#rides">Rides</a><a href="#app">App</a><a href="#worlds">Worlds</a><a href="#problems">Problems</a><a href="#money">Money</a><a href="#sales">Sales</a><a href="#maps-cost">Maps cost</a><a href="#ch-played">Challenges played</a><a href="#board-finishes">Leaderboard finishes</a><a href="#challenges">Choose challenges</a><a href="#achievements">Achievements</a><a href="#requests">Requests</a><a href="#resets">Password resets</a><a href="#any">Any count</a><a href="#todo">To do</a>
 	</nav>
 	<div id="out"><p class="muted">Loading...</p></div>
 	<section class="card places" id="places" aria-labelledby="places-title" hidden>
@@ -435,6 +435,26 @@
 	const LEFT = [ [ 'driving', 'Driving' ], [ 'idle', 'Stopped (30 s not moving)' ], [ 'flying', 'Flying' ], [ 'walking', 'On foot' ], [ 'challenge', 'In a challenge run' ], [ 'paused', 'Paused' ], [ 'globe', 'On the globe' ], [ 'globe_used_up', 'On the globe, Earth used up' ], [ 'dropping', 'Dropping in' ], [ 'problem', 'Just after a problem' ], [ 'pass', 'Pass sheet open' ], [ 'dialog', 'Another window open' ], [ 'other', 'Something else' ] ];
 	// The start test's halves (stats-protocol.js's START_ARMS), and its rows from the period's
 	// `total`: [ name, arm => text ].
+	// World Drive's own app beside the website (stats-protocol.js's app and app_play; the website's are what's
+	// left of all the visits). Rows: [ name, app's, website's ].
+	const appRows = total => {
+
+		const app = what => total( 'app', `android ${ what }` );
+		const visits = app( 'visit' ), seconds = total( 'app_play', 'android' );
+		const webVisits = Math.max( 0, total( 'visit' ) - visits ), webSeconds = Math.max( 0, allPlay( total ) - seconds );
+		const share = ( n, of ) => of ? `${ num( n ) } (${ percent( n, of ) })` : num( n );
+		const each = ( s, of ) => of ? `${ ( s / of / 60 ).toFixed( 1 ) } min` : '-';
+		const step = ( name, what ) => [ name, share( app( what ), visits ), share( Math.max( 0, stepVisits( total, what ) - app( what ) ), webVisits ) ];
+		return [
+			[ 'Visits', num( visits ), num( webVisits ) ],
+			[ 'First time', share( app( 'new' ), visits ), share( Math.max( 0, total( 'seen', 'new' ) - app( 'new' ) ), webVisits ) ],
+			step( 'Started driving', 'driving' ), step( 'Drove 1 min', 'drove_1m' ), step( 'Drove 10 min', 'drove_10m' ), step( 'Drove 30 min', 'drove_30m' ),
+			[ 'Play time', hours( seconds ), hours( webSeconds ) ],
+			[ 'Play per visit', each( seconds, visits ), each( webSeconds, webVisits ) ],
+			[ 'Crashes', num( app( 'crash' ) ), num( Math.max( 0, total( 'crash' ) + total( 'city_problem', 'graphics_lost' ) + total( 'city_problem', 'page_killed' ) - app( 'crash' ) ) ) ],
+		];
+
+	};
 	const START_ARMS = [ 'globe', 'galaxy' ];
 	const START_ARM_NAMES = { globe: 'Earth globe', galaxy: 'Galaxy' };
 	const startTestRows = total => {
@@ -458,6 +478,7 @@
 	const LEFT_DROVE = [ [ 'none', 'Never drove' ], [ 'under_1m', 'Under a minute' ], [ '1_10m', '1 to 10 minutes' ], [ '10_30m', '10 to 30 minutes' ], [ '30m_plus', '30 minutes or more' ] ];
 	// What each metric is, for the chart of any metric by day.
 	const NAMES = {
+		app: 'The Android app\'s visits, and how far they got', app_play: 'Play time in the Android app (seconds)',
 		visit: 'Visits', visit_kind: 'Visits by where they went (the globe, Earth, a link to another world, or over a cap)', visit_hour: 'Visits by UTC hour', country: 'Visits by country', load: 'Loads by referring site', source: 'Loads by link tag (?ref= or ?utm_source=)', from: 'Loads by where they came from (link tag, else referring site)', load_time: 'Load time (buckets)', load_ms: 'Load time (ms, all together)',
 		dropin: 'Drop-ins by place', ride: 'Drop-ins by ride', play: 'Play time by ride, without City Drive (s)', play_with_others: 'Play with others (s)', play_world: 'Play time by world, without City Drive (s)', city: 'City Drive (play: seconds driven; the rest: times)',
 		garage_open: 'Garage opened', garage_edit: 'Garage changes', party: 'Parties', funnel: 'Funnel steps', device: 'Devices', world: 'Turns to the other worlds',
@@ -728,6 +749,7 @@
 				<div class="card wide" id="funnel"><h2>How far visits get</h2>${ bars( new Map( funnelRows.map( ( [ name, n ] ) => [ name, n ] ) ), num, 8, false, new Map( funnelRows.map( ( [ name, , note ] ) => [ name, note ] ) ) ) }<p class="note">Each step's share of the visits, then of the step before. Each is counted once a visit, as it's reached, and the minutes are the visit's driving, not paused. City Drive counts as well as the rest of the game: opening it is a drop-in, and one opened straight, with no globe, counts as past the first two steps. A party's Join can drop in without a pin, so a step can be more than the one before. On 2026-12-22 City Drive counted a visit again at each place it drove at, so that day's driving steps are a little high.</p></div>
 				<div class="card" id="returning"><h2>New and returning</h2>${ bars( named( 'seen', SEEN ), num, 5, false, shares( named( 'seen', SEEN ) ) ) }<p class="note">Visits by how long since that browser last played. Counted from 24 December 2026 (Vancouver), so on the first days players from before show as first time. A browser that's cleared, or private, counts as first time.</p></div>
 				<div class="card"><h2>Devices</h2>${ bars( named( 'device', DEVICES ), num, 3, false, shares( named( 'device', DEVICES ) ) ) }<p class="note">A fine pointer (a mouse, a trackpad) is a computer; a touch screen is a tablet when its shorter side is 600 px or more, else a phone.</p></div>
+				<div class="card" id="app"><h2>App and website</h2><div class="scroll"><table class="rides"><tr><th></th><th>Android app</th><th>Website</th></tr>${ appRows( total ).map( ( [ name, app, web ] ) => `<tr><td>${ esc( name ) }</td><td>${ esc( app ) }</td><td>${ esc( web ) }</td></tr>` ).join( '' ) }</table></div><p class="note">The app is this same site, so its visits are in every number on this page too; here they're set apart. Installs and store ratings are in Google Play Console.</p></div>
 				<div class="card" id="worlds"><h2>The worlds</h2>${ facts( [
 					[ 'Play in City Drive (the free Earth)', hours( inCity ), percent( inCity, worldPlay ) ],
 					[ 'Play on the real 3D Earth (Google\'s)', hours( total( 'play_world', 'earth' ) ), percent( total( 'play_world', 'earth' ), worldPlay ) ],
