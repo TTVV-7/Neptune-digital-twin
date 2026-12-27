@@ -19,6 +19,7 @@ import { phoneModels } from '../phone-models.js';
 import { loadVehicle, loadVehicles, plainGlass, rideLocked, specOf } from '../vehicles.js';
 import { loadHero, replacedBy } from './hero.js';
 import { weatherHero } from './surface.js';
+import { gravelRide, onGravel, ROUGH_GROUND } from './gravel.js';
 import { createInsides } from './insides.js';
 import { createDoors } from './doors.js';
 import { insideRing } from './inside-plan.js';
@@ -804,6 +805,9 @@ const GROUNDS = {
 	snow: { grip: 0.42, oversteer: 0.9 }, frost: { grip: 0.45, oversteer: 0.85 }, tundra: { grip: 0.72, oversteer: 0.5 }, rock: { grip: 0.85, oversteer: 0.3 },
 };
 let underTyres = null;
+// Gravel holds less than asphalt and lets the tail step out, and it's rocky to drive (gravel.js).
+const GRAVEL = { grip: 0.82, oversteer: 0.45, kind: 'gravel', rough: 1 };
+const gravelStep = gravelRide();
 function feelGround() {
 
 	underTyres = null;
@@ -812,10 +816,13 @@ function feelGround() {
 	const out = outskirts?.under( driver.east, driver.north );
 	const ground = out?.tile.ground ?? city.data.ground, east = out?.east ?? driver.east, at = out?.north ?? driver.north;
 	if ( driver.airfield.at( driver.east, driver.north )?.paved ) return;
+	const roads = out?.tile.roads ?? city.data.roads, lanes = out ? out.tile.lanes : city.data.lanes;
+	// (Not on a bridge or a roof over a gravel road.)
+	if ( onGravel( roads, lanes, east, at ) && driver.y - ( outskirts?.heightAt( driver.east, driver.north ) ?? city.heightAt( driver.east, driver.north ) ) < 1.5 ) { underTyres = GRAVEL; return; }
 	if ( out ? outskirts.roadsNear( driver.east, driver.north, 2.5 ) : city.roadsNear?.( driver.east, driver.north, 2.5 ) ) return;
 	const { columns, rows, spacing, west, north, kinds, kinds_names: names } = ground;
 	const kind = names[ kinds[ Math.min( rows - 1, Math.max( 0, Math.round( ( north - at ) / spacing ) ) ) * columns + Math.min( columns - 1, Math.max( 0, Math.round( ( east - west ) / spacing ) ) ) ] ];
-	underTyres = GROUNDS[ kind ] ? { ...GROUNDS[ kind ], kind } : null;
+	underTyres = GROUNDS[ kind ] ? { ...GROUNDS[ kind ], kind, rough: ROUGH_GROUND[ kind ] } : null;
 
 }
 
@@ -3003,6 +3010,17 @@ renderer.setAnimationLoop( time => {
 		Object.assign( driver.waveTilt ??= {}, { pitch: ridden.pitch, roll: ridden.roll } );
 		driver.rumble = Math.max( driver.rumble, ridden.rumble );
 		if ( ridden.down ) driver.payTricks( [ { name: 'All the way down the stairs', points: 150 } ] );
+
+	} );
+	// On gravel: the body bounces (on top of any stairs'), the view shakes and the stones crunch.
+	guard( 'gravel', () => {
+
+		const rolling = here && ! game.walking && driver.grounded && ! driver.aircraft?.on && ! float.on && ! driver.floats;
+		const felt = gravelStep( rolling ? underTyres?.rough ?? 0 : 0, driver.speed, dt ), tilt = driver.waveTilt ??= { pitch: 0, roll: 0 };
+		tilt.pitch += felt.pitch;
+		tilt.roll += felt.roll;
+		tilt.lift = felt.lift;
+		driver.rocky = felt.rocky;
 
 	} );
 	guard( 'walkers', () => city?.walkers?.update( camera.position, dt, driver, city.traffic, city.trains ) );
