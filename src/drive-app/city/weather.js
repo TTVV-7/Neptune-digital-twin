@@ -166,8 +166,9 @@ export function startWeather( { scene, camera, lights, sky, driver, fog, where, 
 		}
 
 		make();
-		// Lightning.
-		if ( look.flash ) {
+		// Lightning. (Only once the storm's all here: the reflections aren't drawn in a flash, and would fall behind a sky that's still changing.)
+		const settled = same && shown === 1;
+		if ( look.flash && settled ) {
 
 			nextFlash -= dt;
 			if ( nextFlash <= 0 ) {
@@ -179,7 +180,7 @@ export function startWeather( { scene, camera, lights, sky, driver, fog, where, 
 
 		}
 
-		flash = Math.max( 0, flash - dt );
+		flash = settled ? Math.max( 0, flash - dt ) : 0;
 		const lit = flash > 0 ? 1 + 2.2 * Math.abs( Math.sin( flash * 40 ) ) : 1;
 		const cover = look.clouds.cover * shown;
 		// The sun itself goes behind the clouds (its shadows with it); the sky's own light holds up.
