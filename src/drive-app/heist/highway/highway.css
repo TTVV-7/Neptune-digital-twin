@@ -27,7 +27,7 @@
 .highway h1 span { display: inline; }
 .highway .pitch { grid-row: 2; margin: 6px 0 0; font-size: 16px; }
 #bank { grid-row: 1 / 3; grid-column: 2; align-self: center; font: 400 clamp( 26px, 4.4vw, 40px ) / 1 Bungee, Impact, sans-serif; color: #2f7d44; }
-.two { display: grid; grid-template-columns: 1fr 1fr; gap: 24px; margin: 14px 0; }
+.two { display: grid; grid-template-columns: repeat( 2, minmax( 0, 1fr ) ); gap: 24px; margin: 14px 0; }
 .highway #title h2, #paused h2 { margin: 0 0 8px; font: 400 17px / 1 Bungee, Impact, sans-serif; }
 #jobs { display: grid; gap: 7px; }
 #jobs button { display: grid; grid-template-columns: 1fr auto; column-gap: 10px; padding: 7px 10px 5px; text-align: left; box-shadow: none; border-width: 2px; font-size: 13.5px; line-height: 1.25; }
@@ -66,7 +66,7 @@
 	.highway #title { padding: 14px 14px 10px; width: calc( 100vw - 16px ); }
 	.highway #title header { column-gap: 10px; } .highway h1 span { display: block; } .highway h1 { font-size: clamp( 30px, 10.5vw, 46px ); } .highway h1 span + span { text-align: left; }
 	.highway .pitch { grid-column: 1 / 3; } #bank { grid-row: 1; }
-	.two { grid-template-columns: 1fr; gap: 14px; margin: 10px 0; }
+	.two { grid-template-columns: minmax( 0, 1fr ); gap: 14px; margin: 10px 0; }
 	/* The jobs in a row to swipe, so the garage and GO are on the first screen. */
 	#jobs { display: flex; overflow-x: auto; margin: 0 -14px; padding: 0 14px 4px; scroll-snap-type: x proximity; scroll-padding: 14px; } #jobs button { flex: 0 0 218px; scroll-snap-align: start; }
 	#car canvas { height: 82px; }
@@ -75,5 +75,7 @@
 	.highway #cash { top: calc( max( 12px, env( safe-area-inset-top ) ) + 36px ); font-size: 30px; } .highway #health { top: calc( max( 12px, env( safe-area-inset-top ) ) + 72px ); } .highway #tank { top: calc( max( 12px, env( safe-area-inset-top ) ) + 92px ); }
 	.highway #say { top: calc( max( 12px, env( safe-area-inset-top ) ) + 116px ); }
 }
-@media ( max-height: 560px ) and ( min-width: 701px ) { .highway #title { padding: 10px 16px 8px; } .two { margin: 8px 0; } .highway .pitch { font-size: 14px; } #jobs { max-height: 200px; overflow: auto; } .go { position: sticky; bottom: -8px; padding: 6px 0 8px; background: var( --paper ); } #car canvas { height: 66px; } #car button { height: 60px; } }
+@media ( max-height: 560px ) and ( min-width: 701px ) { .highway #title { padding: 10px 16px 8px; } .two { margin: 8px 0; } .highway .pitch { font-size: 14px; } #jobs { max-height: 200px; overflow: auto; } .go { position: sticky; bottom: -8px; padding: 6px 0 8px; background: var( --paper ); } #car canvas { height: 66px; } #car button { height: 60px; }
+	/* (The end, with its buttons in sight.) */
+	.highway #end { padding: 12px 22px 14px; } .highway #end h2 { font-size: 38px; margin: 0; } .highway #end p { font-size: 14px; } .highway #end-list { margin: 4px 0; font-size: 14px; } .highway #end-list td { padding: 2px 0; } .highway #end-cash { font-size: 30px; } #end-next { margin: 3px 0 9px; } }
 @media ( prefers-reduced-motion: reduce ) { #line.chased b { animation: none; } }

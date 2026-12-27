@@ -124,7 +124,7 @@ function over() {
 		const made = run.state.over === 'MADE IT', s = run.state, rows = made ? [ [ done.haul, take.haul ], [ 'Grabbed on the way', take.grabbed ], [ 'Car still in one piece', take.tidy ] ] : [ [ `${ done.haul }, lost`, 0 ], [ 'Half of what you grabbed', take.grabbed ] ];
 		$( 'end' ).classList.toggle( 'made', made );
 		$( 'end' ).querySelector( 'h2' ).textContent = s.over;
-		$( 'end-place' ).textContent = made ? `${ done.from } to ${ done.to } in ${ clockOf( s.time ) }${ take.best ? ', your quickest yet' : '' }. ${ s.close } close shaves, ${ s.wrecks } wrecks.` : `${ Math.max( 1, Math.round( ( 1 - run.you.y / done.long ) * 100 ) ) }% of the way still to go to ${ done.to }.`;
+		$( 'end-place' ).textContent = made ? `${ done.from } to ${ done.to } in ${ clockOf( s.time ) }${ take.best ? ', your quickest yet' : '' }. ${ s.close } close shave${ s.close === 1 ? '' : 's' }, ${ s.wrecks } wreck${ s.wrecks === 1 ? '' : 's' }.` : `${ Math.max( 1, Math.round( ( 1 - run.you.y / done.long ) * 100 ) ) }% of the way still to go to ${ done.to }.`;
 		$( 'end-list' ).replaceChildren( ...rows.map( ( [ a, b ] ) => el( 'tr', {}, el( 'td', { textContent: a } ), el( 'td', { textContent: money( b ) } ) ) ) );
 		$( 'end-cash' ).textContent = `+${ money( take.total ) }`;
 		const want = UPGRADES.map( up => ( { up, price: priceOf( up.id, save.ups[ up.id ] ?? 0 ) } ) ).filter( u => u.price !== null ).sort( ( a, b ) => a.price - b.price )[ 0 ];

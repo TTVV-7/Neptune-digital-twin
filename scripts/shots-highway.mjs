@@ -11,7 +11,7 @@ const browser = await chromium.launch( { args: [ '--use-angle=swiftshader', '--e
 const base = `http://localhost:${ process.env.SHOTS_PORT ?? 5199 }`;
 for ( const job of jobs ) {
 
-	const page = await ( await browser.newContext( phone ? { viewport: { width: 390, height: 844 }, deviceScaleFactor: 1, hasTouch: true, isMobile: true } : { viewport: { width: size?.[ 0 ] ?? 1280, height: size?.[ 1 ] ?? 720 }, deviceScaleFactor: 1 } ) ).newPage();
+	const page = await ( await browser.newContext( phone ? { viewport: { width: size?.[ 0 ] ?? 390, height: size?.[ 1 ] ?? 844 }, deviceScaleFactor: 1, hasTouch: true, isMobile: true } : { viewport: { width: size?.[ 0 ] ?? 1280, height: size?.[ 1 ] ?? 720 }, deviceScaleFactor: 1 } ) ).newPage();
 	page.on( 'pageerror', e => console.log( 'PAGE ERROR', e.message, e.stack?.split( '\n' )[ 1 ] ) );
 	page.on( 'console', m => { if ( m.type() === 'error' ) console.log( m.type(), m.text().slice( 0, 400 ) ); } );
 	await page.goto( `${ base }/heist/highway/index.html` );
