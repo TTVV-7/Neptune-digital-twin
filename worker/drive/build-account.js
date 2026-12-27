@@ -125,7 +125,7 @@ export async function exportAccount( context ) {
 	const players = 'SELECT id FROM players WHERE account_id = ?1';
 	const [
 		[ row ], login, sessions, layouts, logo, views, calls, apps, purchases, subscriptions, invoices, comp,
-		playerRows, bestScores, times, achievements, discoveries, deeds, landmarks, streets, requests, bugReports,
+		playerRows, bestScores, times, achievements, discoveries, deeds, landmarks, streets, requests, bugReports, heist,
 	] = await Promise.all( [
 		all( 'SELECT id, email, name, google_sub NOT LIKE \'none:%\' AS google, contact_email, stripe_customer, created_at, last_login_at FROM accounts WHERE id = ?', id ),
 		all( 'SELECT username, created_at, changed_at FROM logins WHERE account_id = ?', id ),
@@ -153,6 +153,7 @@ export async function exportAccount( context ) {
 		all( `SELECT player_id, block, cells FROM city_streets WHERE player_id IN ( ${ players } )`, id ),
 		all( 'SELECT name, text, created_at, done_at FROM feature_requests WHERE account_id = ? ORDER BY created_at', id ),
 		all( 'SELECT page, note, state, created_at FROM bug_reports WHERE account_id = ? ORDER BY created_at', id ),
+		all( 'SELECT save, updated_at FROM heist_saves WHERE account_id = ?', id ),
 	] );
 	const parse = text => {
 
@@ -217,6 +218,7 @@ export async function exportAccount( context ) {
 				// (Squares of about 2.8 km on the Earth's grid, and which spots of each: uncover-rules.js.)
 				streetsDriven: streets.map( s => ( { player: s.player_id, block: s.block, cells: s.cells } ) ),
 			},
+			highwayHeist: heist[ 0 ] ? { garage: parse( heist[ 0 ].save ), updatedAt: heist[ 0 ].updated_at } : null,
 			featureRequests: requests.map( r => ( { name: r.name, text: r.text, createdAt: r.created_at, doneAt: r.done_at } ) ),
 			// The editor's Report bug button (bug-report.js): without their screenshots.
 			bugReports: bugReports.map( r => ( { page: r.page, note: r.note, state: JSON.parse( r.state ), createdAt: r.created_at } ) ),
