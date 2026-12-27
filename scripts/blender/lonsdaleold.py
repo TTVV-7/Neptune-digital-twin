@@ -682,7 +682,7 @@ def syndicate(b):
 def cottage(b):
     """A drydock company's little office of the wars, moved up the hill: blue boards, a wide hipped roof, four slim posts before the door; a floor lower at its back."""
     m, k = b.m, b.k
-    blue, white, roof, brown = b.skin(boards("lo_bluesiding", 0xa9c0d2, 6), 1.6, "siding3"), m("whites", 0xeceeec, 0.75), b.skin(shingles(), 2.4, "shingles"), m("chimney", 0x9a5a45, 0.9)
+    blue, white, roof, brown = b.skin(boards("lo_bluesiding", 0xc0cfda, 6), 1.6, "siding3"), m("whites", 0xeceeec, 0.75), b.skin(shingles(), 2.4, "shingles"), m("chimney", 0x9a5a45, 0.9)
     ring = ring_of(-24.2, -5.8, -257.2, -247.8)
     F, east, south, west = sides(ring)
     zero = G(28.6)
