@@ -1,7 +1,6 @@
-"""The Fraser docks and Deep Cove for City Drive: the river's container terminal (stacks, harbour cranes, a ship) and the little boats at the Cove.
+"""The Fraser docks for City Drive: the river's container terminal: stacks, harbour cranes, a ship.
   python fraser.py OUT id...    ( one id a run; x east, z south of each model's spot in icon-places.js, heading 90; metres )
 Shapes from OpenStreetMap; photos looked at only. No names or logos."""
-import math
 import os
 import random
 import sys
@@ -11,7 +10,7 @@ import bpy  # noqa: E402,F401
 from bcferries import unit  # noqa: E402
 from deltaport import beam, gantry, house, hull, pack, slab  # noqa: E402
 from deltaport import paints as port_paints  # noqa: E402
-from lib import export, mat, reset  # noqa: E402
+from lib import export, reset  # noqa: E402
 from mason import Kit  # noqa: E402
 
 # The mapped stacking blocks: (middle, the way they run, long, wide). The terminal's spot is 49.1820, -122.9150.
@@ -73,63 +72,7 @@ def ship():
     return k.node("fraser-ship", 4.0, ground=False)
 
 
-# Deep Cove's floats, from the map: the long walk and the four fingers off it. Spot: 49.3277, -122.9468.
-FLOATS = [[(-131.1, 50.5), (-59.1, 22.6), (-0.7, 1.4), (41.7, -14.8)], [(-76.0, -10.5), (-49.7, 52.4)], [(-45.8, -24.7), (-20.2, 43.9)], [(-17.0, -34.8), (13.1, 30.6)], [(24.9, -58.2), (57.4, 24.1)]]
-
-
-def boat(k, p, roll, c, u, size):
-    """A pleasure boat: a sailing sloop with its mast and boom, or a little motor cruiser."""
-    v = (-u[1], u[0])
-
-    def at(a, y, s):
-        return (c[0] + u[0] * a * size + v[0] * s * size, y * size, c[1] + u[1] * a * size + v[1] * s * size)
-    paint = p[roll.choice(["white", "white", "white", "blue", "red", "teal"])]
-    deck = [(-4.2, -1.3), (-4.2, 1.3), (-0.5, 1.6), (2.6, 1.0), (4.6, 0.0), (2.6, -1.0), (-0.5, -1.6)]
-    for i in range(len(deck)):
-        (a, s), (b, t) = deck[i], deck[(i + 1) % len(deck)]
-        k.poly(paint, at(a * 0.9, -0.3, s * 0.6), at(b * 0.9, -0.3, t * 0.6), at(b, 0.9, t), at(a, 0.9, s))
-    k.poly(p["deck"], *[at(a * 0.97, 0.9, s * 0.94) for a, s in deck])
-    sail = roll.random() < 0.6
-    long, high = (1.6, 1.45) if sail else (2.3, 2.1)
-    slab(k, p["white"], (at(-0.4, 0, 0)[0], at(-0.4, 0, 0)[2]), u, long * size, 0.85 * size, 0.9 * size, high * size, True)
-    if not sail:
-        slab(k, p["glass"], (at(0.2, 0, 0)[0], at(0.2, 0, 0)[2]), u, 1.75 * size, 0.88 * size, 1.45 * size, 1.85 * size)
-        return
-    top = roll.uniform(9.5, 13.0)
-    beam(k, p["mast"], at(0.6, 0.9, 0), at(0.6, top, 0), 0.07)
-    beam(k, p["mast"], at(0.6, 2.2, 0), at(-3.6, 2.1, 0), 0.06)
-    beam(k, p["cover"], at(0.3, 2.35, 0), at(-3.4, 2.25, 0), 0.2 * size, 6)
-
-
-def cove():
-    """The marina: planked floats and the boats tied either side of them, a rack of bright kayaks on the beach float."""
-    k, roll = Kit(), random.Random(21)
-    p = {"white": mat("dc_white", 0xEFEFEA, 0.6), "blue": mat("dc_blue", 0x27506F, 0.6), "red": mat("dc_red", 0x9C3428, 0.6), "teal": mat("dc_teal", 0x2F7C78, 0.6), "deck": mat("dc_deck", 0xB8B2A4, 0.9),
-         "glass": mat("dc_glass", 0x283A46, 0.2, 0.4), "mast": mat("dc_mast", 0xC9CDD0, 0.4, 0.6), "cover": mat("dc_cover", 0x2C5E8A, 0.9), "plank": mat("dc_plank", 0x8D8274, 0.95),
-         "steel": mat("dc_steel", 0x50565C, 0.5, 0.5), "k1": mat("dc_k1", 0xE0442E, 0.6), "k2": mat("dc_k2", 0xF2B21C, 0.6), "k3": mat("dc_k3", 0x2E9BC4, 0.6), "k4": mat("dc_k4", 0x5BAE4A, 0.6)}
-    for f, line in enumerate(FLOATS):
-        for (ax, az), (bx, bz) in zip(line, line[1:]):
-            long = math.hypot(bx - ax, bz - az)
-            u = ((bx - ax) / long, (bz - az) / long)
-            slab(k, p["plank"], ((ax + bx) / 2, (az + bz) / 2), u, long / 2, 1.2, -0.2, 0.5, True)
-            if not f:
-                continue
-            d = 8.0
-            while d < long - 3:
-                for side in (-1, 1):
-                    if roll.random() < 0.8:
-                        size = roll.uniform(0.75, 1.0)
-                        way = (-u[1] * side, u[0] * side)
-                        off = 1.5 + 4.6 * size
-                        boat(k, p, roll, (ax + u[0] * d + way[0] * off, az + u[1] * d + way[1] * off), way, size)
-                d += roll.uniform(4.6, 6.0)
-    for i in range(14):
-        x, z = -112.0 + i * 1.5, 43.0 - i * 0.58
-        k.ball(p["k%d" % (1 + i % 4)], 1.0, (x, 0.75, z), (0.36, 0.22, 1.7), 8, 5)
-    return k.node("cove-boats", 3.0, ground=False)
-
-
-BUILD = {"fraser-stacks": stacks, "fraser-cranes": cranes, "fraser-ship": ship, "cove-boats": cove}
+BUILD = {"fraser-stacks": stacks, "fraser-cranes": cranes, "fraser-ship": ship}
 
 
 if __name__ == "__main__":

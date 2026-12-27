@@ -25,6 +25,9 @@ import { NORTHERN_PLACES } from './icon-places-north.js';
 // sink: the same, for ground to let down: a shore road under a cliff that the height map has smeared out over it.
 // asl: true: those heights are over the sea, not over the water there (for a town with none: rothenburg-rathaus).
 // grit: [ [ x0, z0, x1, z1 ], ... ], gravel or dust there, whatever park the map has: a palace garden's walks, a bare hilltop (its lawns stay).
+// fleet: the floats within so many metres have a fishing fleet along them. marina: true: it stands on the water, and the marina's floats round it are the map's own.
+// ramps: { own: [ [ x0, z0, x1, z1 ], ... ], wide, lines: [ [ x, z, high, x, z, high, ... ], ... ] }: a ferry terminal's roads up in the air run along those lines, so
+// high over the water and so wide (m); the footways within its `own` boxes are the model's. off: [ [ x, z ], ... ], where a street on the ground, under them, that ends there is left out; dug: true, the lanes under the deck, mapped as tunnels, are too.
 // way: the footpath over such a bridge is a road this wide (m), since you'd want to drive it.
 // boards: the footways the map has as bridges within this many metres are boardwalks on the forest floor, not decks up in the air (those it gives a layer of their own are up there).
 // yard: the box (as `clear` is; or a list of them), or how far round it, of paved ground that's its own: no lawn, trees or street things there.
@@ -626,7 +629,8 @@ export const ICON_PLACES = [
 	{ id: 'thrangu-monastery', lat: 49.154152, lon: - 123.090702, far: 1500, reach: 34, heading: 90, size: [ 62, 30 ], clear: [ - 24, - 11, 35, 14 ], flat: true, stand: [ - 66, 2, 0, 2 ], open: 14 },
 	{ id: 'victoria-empress', lat: 48.4217, lon: - 123.3674, far: 2400, reach: 60, heading: 99, size: [ 104, 154 ], clear: [ - 50, - 91, 54, 64 ], stand: [ - 120, 6, - 30, 4 ], open: 16 },
 	{ id: 'ubc-museum', lat: 49.2694, lon: - 123.2593, far: 1800, reach: 50, heading: 112, size: [ 100, 142 ], clear: [ - 64, - 84, 37, 61 ], also: [ [ - 90, 66, - 63, 90 ] ], bare: [ [ - 112, - 40, 37, 61 ], [ - 95, 58, - 58, 92 ] ], flat: [ [ - 64, - 84, 37, 61 ], [ - 92, 62, - 60, 92 ] ], stand: [ - 118, 30, - 40, 28 ], open: 14 },
-	{ id: 'langley-fort', lat: 49.1678, lon: - 122.5718, far: 900, reach: 60, heading: 90, size: [ 170, 170 ], flat: true, clear: [ 0, 0, 0.1, 0.1 ], stand: [ 70, 45, 5, 5 ], open: 14 },
+	// Fort Langley (scripts/blender/langley.py): the palisade and all the old fort's houses.
+	{ id: 'langley-fort', lat: 49.1678, lon: - 122.5718, far: 900, reach: 60, heading: 90, size: [ 190, 190 ], flat: [ - 111, - 92, 72, 92 ], clear: [ [ - 34.5, 48.7, - 24.5, 58.7 ], [ - 42.5, 55.5, - 32.5, 65.5 ], [ - 76, 68, - 66, 78 ], [ - 62.5, - 6, - 52.5, 4 ], [ - 60.5, - 14.7, - 50.5, - 4.7 ], [ - 64.3, 2, - 54.3, 12 ], [ - 77, 55, - 67, 65 ], [ - 107, 47, - 97, 57 ], [ - 60, 41.5, - 48, 53.5 ], [ 18, - 15.7, 30, - 3.7 ], [ - 36.5, - 22.7, - 24.5, - 10.7 ], [ 23.3, - 59.2, 35.3, - 47.2 ], [ 44.7, - 47.5, 56.7, - 35.5 ], [ 34.5, - 34.7, 46.5, - 22.7 ], [ 10.5, - 66.5, 22.5, - 54.5 ], [ 5.5, - 88, 17.5, - 76 ], [ 58, - 53.5, 70, - 41.5 ], [ - 19.5, 31, - 7.5, 43 ], [ - 1.5, 7.5, 10.5, 19.5 ] ], stand: [ 41, 4, - 40, 30 ], open: 14, summit: 0.47 },
 	{ id: 'quebec-chateau', lat: 46.81195, lon: - 71.2053, far: 3000, reach: 60, heading: 90, size: [ 148, 132 ], summit: true, clear: [ - 88, - 53, 62, 82 ], stand: [ - 140, 40, - 30, 5 ], open: 16 },
 	{ id: 'banff-springs', lat: 51.1645, lon: - 115.562, far: 3200, reach: 60, heading: 90, size: [ 218, 260 ], clear: [ - 75, - 76, 150, 190 ], stand: [ 190, - 20, 70, 100 ], open: 16 },
 	{ id: 'nanaimo-bastion', lat: 49.167068, lon: - 123.935645, far: 800, reach: 9, heading: 90, size: [ 12, 12 ], clear: [ - 6, - 6, 6, 6 ], bare: [ - 14, - 14, 14, 14 ], summit: true, stand: [ 24, 24, 0, 0 ] },
@@ -686,7 +690,7 @@ export const ICON_PLACES = [
 	{ id: 'angkor-wat', lat: 13.412452, lon: 103.86694, far: 2400, reach: 40, heading: 90, size: [ 1400, 820 ], clear: [ [ - 135, - 100, 100, 100 ], [ - 240, - 30, - 135, 30 ], [ - 600, - 130, - 530, 130 ], [ - 30, - 430, 30, - 390 ], [ - 30, 390, 30, 430 ], [ 460, - 40, 520, 40 ] ], bare: [ [ - 910, - 65, - 122, 65 ], [ - 122, - 135, 130, 135 ] ], flat: [ [ - 135, - 100, 100, 100, - 1 ], [ - 620, - 20, - 135, 20 ], [ - 290, - 62, - 180, 62 ], [ - 575, - 130, - 545, 130 ], [ - 565, - 412, - 556, 412 ], [ 474, - 412, 482, 412 ], [ - 560, - 408, 480, - 400 ], [ - 560, 400, 480, 408 ] ], stand: [ - 230, 3, - 4, 0 ], open: 14 },
 	{ id: 'chichen-itza', lat: 20.683, lon: - 88.5686, far: 1800, reach: 40, heading: 90, size: [ 600, 800 ], clear: [ [ - 41, - 37, 34, 40 ], [ 125, - 45, 182, 12 ], [ 45, - 54, 285, 134 ], [ - 207, - 265, - 96, - 88 ], [ - 192, - 221, - 112, - 128 ], [ - 268, 367, - 176, 468 ], [ - 249, 158, - 211, 196 ], [ - 100, - 178, - 60, - 122 ], [ - 83, - 124, - 68, - 108 ], [ 18, - 124, 42, - 98 ], [ - 318, 494, - 244, 568 ], [ - 164, - 250, - 100, - 226 ], [ - 202, - 104, - 160, - 79 ], [ 132, - 115, 180, - 53 ], [ 128, - 50, 190, 20 ] ], bare: [ [ - 50, - 50, 50, 50 ], [ 110, - 62, 260, 140 ], [ - 215, - 270, - 90, - 75 ], [ - 285, 360, - 175, 480 ] ], flat: [ [ - 45, - 45, 45, 45 ], [ 45, - 54, 285, 134 ], [ - 207, - 265, - 96, - 88 ], [ - 268, 367, - 176, 468 ], [ - 255, 155, - 208, 200 ], [ - 100, - 178, - 60, - 108 ], [ 15, - 126, 45, - 95 ], [ - 318, 494, - 244, 568 ] ], stand: [ - 10, - 130, - 4, 0 ], open: 14 },
 	{ id: 'eye-of-the-wind', lat: 49.387497, lon: - 123.074036, far: 7000, reach: 12, heading: 90, size: [ 80, 80 ], clear: [ - 7, - 7, 7, 7 ], stand: [ 90, 90, 0, 0 ], open: 8 },
-	{ id: 'coal-floatplanes', lat: 49.2899, lon: - 123.118, afloat: true, floats: true, far: 2000, reach: 1, heading: 90, size: [ 200, 130 ], clear: [ 0, 0, 0.1, 0.1 ], stand: [ 60, 30, 40, - 100 ], open: 4 },
+	{ id: 'coal-floatplanes', lat: 49.29085, lon: - 123.11735, afloat: true, floats: true, far: 2000, reach: 1, heading: 9.8, size: [ 200, 180 ], clear: [ - 62, - 62, - 38, - 46 ], stand: [ - 131, 36, - 7, - 6 ], open: 4 },
 	{ id: 'coal-fuel', lat: 49.289901, lon: - 123.118, afloat: true, floats: true, far: 1500, reach: 1, heading: 90, size: [ 60, 40 ], clear: [ 0, 0, 0.1, 0.1 ], stand: [ 30, - 520, - 20, - 520 ], open: 4 },
 	{ id: 'canada-place-ship', lat: 49.289701, lon: - 123.110275, afloat: true, floats: true, far: 3000, reach: 1, heading: 62, size: [ 260, 40 ], clear: [ 0, 0, 0.1, 0.1 ], stand: [ 190, - 200, 0, 0 ], open: 4 },
 	// The Cinque Terre (models: scripts/blender/europe_liguria.py): Manarola on its rock seen across the harbour, Vernazza on its headland, its church by the water.
@@ -753,11 +757,21 @@ export const ICON_PLACES = [
 	{ id: 'deltaport-coal', lat: 49.021502, lon: - 123.1590, reach: 9, far: 2500, heading: 90, size: [ 900, 700 ], clear: [ 0, 0, 0, 0 ], flat: [ - 900, - 300, 780, 860 ], level: 4 },
 	{ id: 'deltaport-ships', lat: 49.021503, lon: - 123.1590, afloat: 0, reach: 9, far: 2500, heading: 90, size: [ 2000, 2200 ], clear: [ 0, 0, 0, 0 ] },
 	// Tsawwassen (scripts/blender/bcferries.py): the big car ferries at their berths, and the queue waiting in the lanes.
-	{ id: 'tsawwassen-ferries', lat: 49.0068, lon: - 123.1315, afloat: 0, far: 1500, reach: 9, heading: 90, size: [ 500, 300 ], clear: [ 0, 0, 0, 0 ] },
-	{ id: 'tsawwassen-queue', lat: 49.006801, lon: - 123.1315, reach: 9, heading: 90, size: [ 700, 700 ], clear: [ 0, 0, 0, 0 ], flat: [ - 20, - 480, 360, 0 ] },
+	// Tsawwassen (scripts/blender/tsawwassen.py, bcships.py): the terminal's walkways, halls, fenders and breakwater, and the big car ferries at their berths, where the lidar found them.
+	{ id: 'tsawwassen-berths', lat: 49.0068, lon: - 123.1315, afloat: true, floats: true, far: 900, reach: 240, heading: 90, size: [ 600, 420 ], clear: [ - 130, - 60, 110, 110 ], works: [ [ - 130, - 110, 210, 110 ] ], grit: [ [ - 90, 60, 45, 255 ] ], flat: [ - 130, - 120, 215, 75 ], level: 5.2, lift: [ [ - 60, - 84, 5, 9, 4.6 ], [ - 52, - 91, 4, 9, 3.4 ], [ - 43, - 99, 3, 9, 1 ] ], stand: [ 60, - 70, - 60, 40 ],
+		ramps: { own: [ [ - 200, - 95, 118, 260 ], [ 118, 20, 220, 210 ] ], off: [ [ 33, 31 ], [ - 125, - 15 ], [ - 67, 32 ], [ - 13, 82 ] ], wide: 8, lines: [ [ - 59, - 85, 10.1, - 74, - 69, 11.7, - 45, - 41, 12.5, - 21, - 19, 13.2, 34, 32, 13.1, 40, 37, 12.9 ], [ - 74, - 69, 11.7, - 98, - 45, 12.2, - 120, - 21, 10.3, - 125, - 15, 10 ], [ - 21, - 19, 13.2, - 38, - 1, 13.2, - 56, 18, 11.8, - 67, 32, 11.5 ], [ 34, 32, 13.1, 22, 45, 13.4, 16, 52, 13.2, 5, 64, 11.4, - 13, 82, 9 ], [ 40, 37, 12.9, 60, 32, 11.6, 97, 31, 8.4 ], [ 43, 10, 6, 26, - 6, 8.6, 3, - 28, 11.8, - 5, - 31, 12, - 21, - 19, 13.2 ], [ 5, - 38, 5.6, 0, - 30, 5.6, 39, 12, 5.6 ] ] } },
+	{ id: 'ferry-spirit', lat: 49.0062964, lon: - 123.1340609, afloat: true, floats: true, far: 1500, reach: 1, heading: 42.3, size: [ 168, 34 ], clear: [ 0, 0, 0, 0 ], open: 4 },
+	{ id: 'ferry-queen', lat: 49.0060985, lon: - 123.1329242, afloat: true, floats: true, far: 1500, reach: 1, heading: 34.8, size: [ 142, 26 ], clear: [ 0, 0, 0, 0 ], open: 4 },
+	{ id: 'ferry-coastal', lat: 49.005532, lon: - 123.1324038, afloat: true, floats: true, far: 1500, reach: 1, heading: 37.4, size: [ 162, 30 ], clear: [ 0, 0, 0, 0 ], open: 4 },
+	{ id: 'ferry-salish', lat: 49.005784, lon: - 123.128953, afloat: true, floats: true, far: 900, reach: 1, heading: 0, size: [ 108, 26 ], clear: [ 0, 0, 0, 0 ], open: 4 },
+	{ id: 'tsawwassen-queue', lat: 49.006801, lon: - 123.1315, reach: 9, heading: 90, size: [ 700, 700 ], clear: [ 0, 0, 0, 0 ], flat: [ - 20, - 480, 360, - 115 ], level: 5.2 },
 	// West Vancouver (scripts/blender/westvan.py): Point Atkinson's lighthouse, and Horseshoe Bay's ferries and marina.
 	{ id: 'point-atkinson', lat: 49.330385, lon: - 123.264589, summit: true, far: 900, reach: 24, heading: 90, size: [ 124, 180 ], clear: [ - 8, - 8, 24, 8 ], bare: [ - 58, - 12, 40, 92 ], flat: [ - 6, - 7, 7, 5 ] },
-	{ id: 'horseshoe-bay', lat: 49.3760, lon: - 123.2730, afloat: 0, far: 900, reach: 9, heading: 90, size: [ 420, 340 ], clear: [ 0, 0, 0, 0 ] },
+	// Horseshoe Bay (scripts/blender/horseshoe.py, bcships.py): the terminal's deck, halls, ramps' frames and fenders, and the two ferries the lidar found in.
+	{ id: 'horseshoe-berths', lat: 49.3760, lon: - 123.2730, afloat: true, floats: true, marina: true, far: 900, reach: 200, heading: 90, size: [ 440, 520 ], clear: [ [ 68, - 6, 130, 64 ], [ 143, 0, 160, 42 ], [ 24, 196, 68, 246 ], [ 108, 156, 121, 170 ] ], stand: [ 20, 140, 60, 60 ],
+		ramps: { own: [ [ 40, - 60, 165, 172 ], [ 40, 56, 82, 205 ] ], dug: true, wide: 5, lines: [ [ 67, 29, 10.8, 66, 52, 12.4, 66, 63, 12.7, 67, 81, 12.6, 76, 92, 12.7, 81, 102, 12.7, 84, 122, 12.3, 87, 143, 10.5, 90, 163, 9.3 ], [ 101, 4, 10.6, 100, 23, 11.3, 98, 42, 12.3, 97, 52, 12.8, 90, 70, 12.7, 83, 89, 12.6, 81, 102, 12.7 ], [ 143, - 30, 9.6, 135, 2, 11.4, 130, 32, 12.6, 122, 48, 12.6, 126, 76, 13, 131, 105, 13.4, 129, 132, 14.2, 121, 164, 15.7 ], [ 98, 69, 12.9, 102, 105, 13.4, 108, 132, 14.2, 121, 164, 15.7 ], [ 98, 69, 12.9, 109, 60, 12.8, 118, 51, 12.65 ], [ 107, 61, 12.8, 97, 52, 12.8 ] ] } },
+	{ id: 'ferry-coastal-2', as: 'ferry-coastal', lat: 49.376431, lon: - 123.272145, afloat: true, floats: true, far: 900, reach: 1, heading: 0, size: [ 160, 30 ], clear: [ 0, 0, 0, 0 ], open: 4 },
+	{ id: 'ferry-cowichan', lat: 49.376629, lon: - 123.271544, afloat: true, floats: true, far: 900, reach: 1, heading: 3.4, size: [ 140, 28 ], clear: [ 0, 0, 0, 0 ], open: 4 },
 	// The North Shore's port (scripts/blender/northshore.py): the sulphur pile, a ship loading beside it, and the shipyard's gantry.
 	{ id: 'vancouver-sulphur', lat: 49.3115, lon: - 123.1130, far: 1500, reach: 9, heading: 90, size: [ 420, 660 ], clear: [ - 215, 95, - 95, 325 ], works: [ [ - 215, 95, - 95, 325 ] ] },
 	{ id: 'vancouver-shipyard', lat: 49.311501, lon: - 123.1130, far: 1500, reach: 9, heading: 90, size: [ 1400, 1000 ], clear: [ 600, - 470, 710, - 280 ] },
@@ -776,7 +790,6 @@ export const ICON_PLACES = [
 	{ id: 'fraser-stacks', lat: 49.182, lon: - 122.915, far: 1100, reach: 20, heading: 90, size: [ 420, 440 ], clear: [ 0, 0, 0, 0 ], works: [ [ 130, - 660, 560, - 220 ] ] },
 	{ id: 'fraser-cranes', lat: 49.182001, lon: - 122.915, far: 1100, reach: 20, heading: 90, size: [ 320, 650 ], clear: [ 0, 0, 0, 0 ], works: [ [ - 20, - 920, 310, - 280 ] ], stand: [ 120, - 200 ] },
 	{ id: 'fraser-ship', lat: 49.182002, lon: - 122.915, afloat: 0, far: 1100, reach: 40, heading: 90, size: [ 120, 240 ], clear: [ 0, 0, 0, 0 ] },
-	{ id: 'cove-boats', lat: 49.3277, lon: - 122.9468, afloat: 0, far: 600, reach: 8, heading: 90, size: [ 200, 130 ], clear: [ 0, 0, 0, 0 ] },
 	// Buildings like nowhere else (scripts/blender/unique.py).
 	{ id: 'chinatown-gate', lat: 49.280675, lon: - 123.10531, far: 500, reach: 3, heading: 195.6, size: [ 23, 7 ], clear: [ 0, 0, 0, 0 ], stand: [ 0, 44 ] },
 	{ id: 'richmond-oval', lat: 49.174859, lon: - 123.151722, far: 1200, reach: 20, heading: 90, size: [ 230, 150 ], clear: [ - 108, - 55, 116, 92 ], stand: [ 0, 120 ] },
@@ -786,8 +799,7 @@ export const ICON_PLACES = [
 	{ id: 'vanterm-yard', placed: true, lat: 49.288, lon: - 123.0715, far: 1200, reach: 20, heading: 90, size: [ 500, 300 ], clear: [ 0, 0, 0, 0 ] },
 	{ id: 'vanterm-quay', placed: true, lat: 49.288001, lon: - 123.0715, far: 1400, reach: 20, heading: 90, size: [ 700, 250 ], clear: [ 0, 0, 0, 0 ], stand: [ -150, 200 ] },
 	// Steveston (scripts/blender/steveston.py): the Gulf of Georgia Cannery on its wharf, and the fishing fleet tied along the floats.
-	{ id: 'steveston-cannery', lat: 49.124617, lon: - 123.186789, reach: 40, far: 400, heading: 90, size: [ 75, 100 ], clear: [ - 40, - 68, 39, 33 ], flat: [ - 41, - 69, 42, 32 ] },
-	{ id: 'steveston-boats', lat: 49.1234, lon: - 123.1855, afloat: 0, far: 600, reach: 9, heading: 90, size: [ 220, 160 ], clear: [ 0, 0, 0, 0 ] },
+	{ id: 'steveston-cannery', fleet: 260, lat: 49.124617, lon: - 123.186789, reach: 40, far: 400, heading: 90, size: [ 75, 100 ], clear: [ - 40, - 68, 39, 33 ], flat: [ - 41, - 69, 42, 32 ] },
 	// Kingman, on Route 66: the locomotive in its park, the old powerhouse, and the shield a car drives through.
 	{ id: 'kingman-steam', lat: 35.189645, lon: - 114.05798, flat: true, reach: 24, heading: 15, size: [ 46, 8 ], clear: [ - 26, - 6, 24, 6 ], stand: [ - 41, - 26, 0, 0 ], open: 12 },
 	{ id: 'kingman-powerhouse', lat: 35.189103, lon: - 114.05893, reach: 30, heading: 102, size: [ 52, 36 ], clear: [ - 28, - 20, 30, 20 ] },
@@ -1554,6 +1566,30 @@ export function ownAxes( icon, dx, dy ) {
 
 	const a = icon.heading * Math.PI / 180;
 	return [ dx * Math.sin( a ) + dy * Math.cos( a ), dx * Math.cos( a ) - dy * Math.sin( a ) ];
+
+}
+
+// Whether a spot on a landmark's own axes is among the roads and walks that are its `ramps`.
+export const onOwn = ( ramps, [ x, z ] ) => ramps.own.some( ( [ x0, z0, x1, z1 ] ) => x > x0 && x < x1 && z > z0 && z < z1 );
+
+// How high (m over the water) its `ramps` are at a spot ( m east and north, as the landmark's own e and n are ): as the nearest of their lines is.
+export function rampAt( icon ) {
+
+	return ( e, n ) => {
+
+		const [ x, z ] = ownAxes( icon, e - icon.e, n - icon.n );
+		let least = Infinity, high = 0;
+		for ( const line of icon.ramps.lines ) for ( let i = 3; i < line.length; i += 3 ) {
+
+			const [ x0, z0, h0, x1, z1, h1 ] = line.slice( i - 3, i + 3 ), long = ( x1 - x0 ) ** 2 + ( z1 - z0 ) ** 2;
+			const t = Math.max( 0, Math.min( 1, ( ( x - x0 ) * ( x1 - x0 ) + ( z - z0 ) * ( z1 - z0 ) ) / long ) ), d = Math.hypot( x - x0 - t * ( x1 - x0 ), z - z0 - t * ( z1 - z0 ) );
+			if ( d < least ) { least = d; high = h0 + ( h1 - h0 ) * t; }
+
+		}
+
+		return high;
+
+	};
 
 }
 
