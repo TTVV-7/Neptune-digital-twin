@@ -1,0 +1,67 @@
+<!doctype html>
+<html lang="en">
+	<head>
+		<meta charset="utf-8" />
+		<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover, user-scalable=no" />
+		<title>Highway Heist: a free top-down getaway driving game – World Drive</title>
+		<meta name="description" content="Grab the haul and drive it down the highway from A to B. Dodge the traffic, shake off the police, then spend the take on your car. A free top-down driving game, in your browser." />
+		<link rel="canonical" href="https://worlddrive.app/heist/highway/" />
+		<meta property="og:type" content="website" />
+		<meta property="og:title" content="Highway Heist" />
+		<meta property="og:description" content="Grab the haul, dodge the traffic, lose the police, upgrade the car. Free, in your browser." />
+		<meta property="og:url" content="https://worlddrive.app/heist/highway/" />
+		<meta property="og:image" content="https://worlddrive.app/og/highway-heist.png" />
+		<meta name="twitter:card" content="summary_large_image" />
+		<meta name="theme-color" content="#241d3d" />
+		<link rel="icon" href="/favicon.svg?v=2" type="image/svg+xml" />
+		<link rel="apple-touch-icon" href="/apple-touch-icon.png?v=2" />
+		<link rel="stylesheet" href="/src/drive-app/heist/heist.css" />
+		<link rel="stylesheet" href="/src/drive-app/heist/highway/highway.css" />
+	</head>
+	<body class="highway">
+		<canvas id="town"></canvas>
+		<canvas id="ink"></canvas>
+		<div id="hud" hidden>
+			<div id="trip"><span id="from"></span><div id="line"><i></i><b></b></div><span id="to"></span></div>
+			<div id="cash"><b>$0</b><span id="combo"></span></div>
+			<div id="health" role="meter" aria-label="Car's health" aria-valuemin="0" aria-valuemax="100"><i></i><span>CAR</span></div>
+			<div id="tank" aria-label="Nitro"><i></i><span>NITRO</span></div>
+			<div id="speed"><b>0</b> <span>km/h</span></div>
+			<div id="say" role="status"></div>
+			<div id="held" hidden><span>GET MOVING</span><i></i></div>
+			<button id="pause" type="button" aria-label="Pause">II</button>
+			<button id="brake" type="button">BRAKE</button>
+			<button id="nitro" type="button">NITRO</button>
+		</div>
+		<main id="title">
+			<header>
+				<h1><span>HIGHWAY</span> <span>HEIST</span></h1>
+				<p class="pitch">Get the haul from A to B. Mind the traffic, and the police.</p>
+				<div id="bank" aria-live="polite">$0</div>
+			</header>
+			<div class="two">
+				<section id="jobs-box"><h2>The job</h2><div id="jobs"></div></section>
+				<section id="garage">
+					<h2>Your car</h2>
+					<div id="car"><button id="car-back" type="button" aria-label="The car before">◀</button><canvas id="car-art" width="260" height="130"></canvas><button id="car-next" type="button" aria-label="The next car">▶</button></div>
+					<div id="car-words"><b></b> <span></span></div>
+					<button id="buy-car" type="button" hidden></button>
+					<div id="ups"></div>
+				</section>
+			</div>
+			<div class="row go"><button id="play" type="button">GO</button><button id="mute" type="button">SOUND ON</button></div>
+			<p class="how"><span class="keys"><b>Left and right</b> to change lanes, <b>up</b> for faster, <b>down</b> to brake, <b>Space</b> for nitro.</span><span class="thumbs">Slide a finger left and right to steer. It drives itself forward.</span> Squeeze past cars to earn cash and nitro.</p>
+			<p class="credit"><a href="/heist/">Hometown Heist: rob your own town</a> · <a href="/">World Drive</a></p>
+		</main>
+		<section id="paused" hidden><h2>PAUSED</h2><div class="row"><button id="resume" type="button">KEEP GOING</button><button id="leave" type="button">GIVE UP</button></div></section>
+		<section id="end" hidden>
+			<h2></h2>
+			<p id="end-place"></p>
+			<table id="end-list"></table>
+			<div id="end-cash"></div>
+			<p id="end-next"></p>
+			<div class="row"><button id="again" type="button">GARAGE</button><button id="retry" type="button">AGAIN</button><button id="share" type="button">SHARE</button></div>
+		</section>
+		<script type="module" src="/src/drive-app/heist/highway/main.js"></script>
+	</body>
+</html>

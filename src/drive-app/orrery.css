@@ -1014,7 +1014,7 @@ body.touch .orrery-hint-touch {
 
 }
 
-/* A phone held upright: three across the bottom, over the credit. */
+/* A phone held upright: three across the bottom, over the credit, the rest a swipe away. */
 @media ( max-width: 760px ) {
 
 	.orrery-side {
@@ -1027,7 +1027,12 @@ body.touch .orrery-hint-touch {
 
 	.orrery-games {
 		display: grid;
-		grid-template-columns: repeat( 3, minmax( 0, 1fr ) );
+		grid-auto-flow: column;
+		grid-auto-columns: calc( ( 100% - 16px ) / 3.2 );
+		position: relative;
+		padding-top: 18px;
+		overflow-x: auto;
+		scrollbar-width: none;
 	}
 
 	/* The cities a row above them, lower, so the scene keeps its room. */
@@ -1053,6 +1058,14 @@ body.touch .orrery-hint-touch {
 
 	.orrery-games-title {
 		grid-column: 1 / -1;
+	}
+
+	/* (Out of the row, so the first picture starts at the edge.) */
+	.orrery-side .orrery-games .orrery-games-title {
+		position: absolute;
+		top: 0;
+		left: 0;
+		margin: 0;
 	}
 
 	.orrery-game {

@@ -50,7 +50,7 @@ test( 'a bag of cash pays and mends the car', () => {
 	run( 1.2, { gas: 1 } );
 	assert.equal( game.state.bags, 1 );
 	assert.ok( game.state.cash >= 1500 );
-	assert.equal( game.you.hp, 80 );
+	assert.equal( game.you.hp, 70 );
 
 } );
 
@@ -112,5 +112,16 @@ test( 'nose against a wall, it can still turn itself out', () => {
 	game.reset( 37.6, 0, 0 );
 	run( 1.5, { gas: 1, steer: 1 } );
 	assert.ok( Math.abs( game.you.a ) > 0.4, `${ game.you.a }` );
+
+} );
+
+test( 'the alarm has the police out before anything is broken', () => {
+
+	const { game, said, run } = town();
+	run( 1 );
+	assert.equal( game.state.stars, 0 );
+	game.alarm(); game.alarm();
+	assert.equal( game.state.stars, 1 );
+	assert.deepEqual( said, [ 'THE POLICE ARE ON TO YOU' ] );
 
 } );

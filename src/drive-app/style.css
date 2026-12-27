@@ -478,6 +478,84 @@ body.touch .rocket-launch :is( span:not( .hud-icon ), kbd ) {
 	background: var( --chip-hover );
 }
 
+/* The mini games: a row of pictures to swipe, two and a bit showing so it's plain there are more. */
+#globe-ui .mini-games {
+	margin: 0 0 12px;
+}
+
+#globe-ui .mini-games h2 {
+	margin: 0 0 6px;
+}
+
+#globe-ui .mini-row {
+	display: flex;
+	gap: 8px;
+	margin: 0 -4px;
+	padding: 2px 4px 4px;
+	overflow-x: auto;
+	overscroll-behavior-x: contain;
+	scroll-snap-type: x proximity;
+	scrollbar-width: none;
+	list-style: none;
+}
+
+#globe-ui .mini-row li {
+	flex: 0 0 42%;
+	scroll-snap-align: start;
+}
+
+#globe-ui .mini-row button {
+	position: relative;
+	display: block;
+	width: 100%;
+	height: 72px;
+	padding: 0;
+	overflow: hidden;
+	border: 1px solid var( --line );
+	border-radius: 12px;
+	background: var( --chip );
+	color: #fff;
+}
+
+#globe-ui .mini-row button:hover,
+#globe-ui .mini-row button:focus-visible {
+	border-color: var( --accent );
+}
+
+#globe-ui .mini-row img {
+	position: absolute;
+	inset: 0;
+	width: 100%;
+	height: 100%;
+	object-fit: cover;
+}
+
+#globe-ui .mini-row span {
+	position: absolute;
+	right: 0;
+	bottom: 0;
+	left: 0;
+	padding: 16px 7px 5px;
+	background: linear-gradient( transparent, rgba( 0, 0, 0, 0.8 ) );
+	font-size: 12.5px;
+	letter-spacing: -0.01em;
+	font-weight: 800;
+	line-height: 1.1;
+	text-align: left;
+	white-space: nowrap;
+}
+
+#globe-ui .mini-row b {
+	position: absolute;
+	top: 5px;
+	right: 5px;
+	padding: 2px 6px;
+	border-radius: 6px;
+	background: var( --accent );
+	color: var( --accent-ink );
+	font-size: 11px;
+}
+
 .search {
 	display: flex;
 	gap: 8px;

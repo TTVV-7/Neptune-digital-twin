@@ -1,0 +1,294 @@
+import { createView } from '../render.js';
+import { countRun } from '../count.js';
+import { createSound } from '../sound.js';
+import { drawMore } from './art.js';
+import { bank, buyCar, buyUpgrade, CARS, carOf, jobOf, JOBS, MOST, openJob, priceOf, readSave, rigOf, UPGRADES } from './jobs.js';
+import { createRoad, LONG } from './road.js';
+import { createRun, steerTo } from './run.js';
+
+// Highway Heist (/heist/highway/, drive/heist/highway/index.html): Hometown Heist's sister. No map: its
+// highways are made up (road.js), so it opens at once and works anywhere. Pick a job and a car in the
+// hideout, drive the haul from A to B (run.js), and spend what you got away with (jobs.js).
+// ?job=<id> opens on one that's unlocked.
+
+const $ = id => document.getElementById( id );
+const SAVE = 'highway-heist.save';
+const store = () => { try { localStorage.setItem( SAVE, JSON.stringify( save ) ); } catch { /* nowhere to keep it */ } };
+let save;
+try { save = readSave( localStorage.getItem( SAVE ) ); } catch { save = readSave( null ); }
+const money = n => `$${ Math.round( n ).toLocaleString( 'en-US' ) }`;
+
+const canvas = $( 'town' ), ink = $( 'ink' ), pen = ink.getContext( '2d' );
+let view;
+try { view = createView( canvas, { more: drawMore } ); } catch ( err ) { document.querySelector( '.pitch' ).textContent = 'This browser can\'t draw the game (it needs WebGL 2).'; throw err; }
+const sound = createSound();
+let sayTimer = 0;
+const say = text => { $( 'say' ).textContent = text; $( 'say' ).classList.add( 'on' ); clearTimeout( sayTimer ); sayTimer = setTimeout( () => $( 'say' ).classList.remove( 'on' ), 1500 ); };
+
+let run = null, road = null, mode = 'hideout', clock = 0, job = jobOf( new URLSearchParams( location.search ).get( 'job' ) ?? save.at );
+if ( ! openJob( save, job.id ) ) job = jobOf( save.at );
+let looking = save.car, W = 1, H = 1;
+const cam = { x: 0, y: 0, tall: 90 }, laid = new Map(), drops = [];
+
+// --- the road, laid ahead and taken up behind ---
+
+function lay( all = false ) {
+
+	const from = Math.floor( ( cam.y - 90 ) / LONG ), to = Math.floor( ( cam.y + 130 ) / LONG );
+	for ( const [ n, c ] of laid ) if ( n < from || n > to + 1 ) { c.drawn.dispose(); laid.delete( n ); }
+	// (One a frame, a little ahead of being seen, so none is ever felt.)
+	for ( let n = from; n <= to + ( all ? 0 : 1 ); n ++ ) if ( ! laid.has( n ) ) { const c = road.chunk( n ); laid.set( n, { lamps: c.lamps, drawn: view.add( c ) } ); if ( ! all ) return; }
+
+}
+const lamps = () => [ ...laid.values() ].flatMap( c => c.lamps );
+
+function set( j ) {
+
+	for ( const c of laid.values() ) c.drawn.dispose();
+	laid.clear();
+	job = j;
+	const seed = 1 + Math.floor( Math.random() * 1e6 );
+	road = createRoad( job, seed );
+	run = createRun( { road, job, rig: rigOf( carOf( save.car ), save.ups ), view, sound, say } );
+	view.hour( job.hour );
+	drops.length = 0;
+	aim = run.you.off; cam.y = run.you.y + 20; cam.x = 0; cam.tall = tall( 16 );
+	lay( true );
+
+}
+
+// --- the hideout ---
+
+const el = ( tag, props = {}, ...kids ) => { const e = Object.assign( document.createElement( tag ), props ); e.append( ...kids ); return e; };
+function paintHideout() {
+
+	$( 'bank' ).textContent = money( save.cash );
+	$( 'jobs' ).replaceChildren( ...JOBS.map( ( j, i ) => {
+
+		const open = openJob( save, j.id ), best = save.done[ j.id ], b = el( 'button', { type: 'button', disabled: ! open }, `${ j.from } to ${ j.to }`, el( 'b', { textContent: money( j.pay ) } ), el( 'span', { textContent: ! open ? `Do the ${ JOBS[ i - 1 ].to } job first` : best ? `Done in ${ clockOf( best ) }` : `${ j.haul }, ${ j.road }${ j.wet ? ', wet' : j.hour === 'day' ? '' : `, ${ j.hour }` }` } ), el( 'i', { textContent: '★'.repeat( j.heat ), ariaLabel: `${ j.heat } of 5 police` } ) );
+		b.dataset.job = j.id; b.setAttribute( 'aria-pressed', String( j === job ) );
+		b.addEventListener( 'click', () => { save.at = j.id; store(); set( j ); paintHideout(); } );
+		return b;
+
+	} ) );
+	const i = CARS.findIndex( c => c.id === looking ), car = CARS[ i ], mine = save.cars.includes( car.id );
+	$( 'car-back' ).disabled = i === 0; $( 'car-next' ).disabled = i === CARS.length - 1;
+	$( 'car-words' ).firstElementChild.textContent = car.name; $( 'car-words' ).lastElementChild.textContent = car.line;
+	$( 'buy-car' ).hidden = mine; $( 'buy-car' ).textContent = save.cash >= car.price ? `BUY IT, ${ money( car.price ) }` : `${ money( car.price ) }, ${ money( car.price - save.cash ) } TO GO`; $( 'buy-car' ).disabled = save.cash < car.price;
+	const art = $( 'car-art' ), g = art.getContext( '2d' ), s = view.art[ car.id === 'muscle' ? 'player' : `my-${ car.id }` ], sheet = view.sheet, long = 210;
+	g.clearRect( 0, 0, art.width, art.height );
+	g.save(); g.translate( art.width / 2, art.height / 2 ); g.rotate( Math.PI / 2 ); g.scale( long / 6, long / 6 );
+	g.globalAlpha = mine ? 1 : 0.45;
+	g.drawImage( sheet, s.u0 * sheet.width, ( 1 - s.v1 ) * sheet.height, ( s.u1 - s.u0 ) * sheet.width, ( s.v1 - s.v0 ) * sheet.height, - s.w / 2, - s.h / 2, s.w, s.h ); g.restore();
+	$( 'ups' ).replaceChildren( ...UPGRADES.map( up => {
+
+		const at = save.ups[ up.id ] ?? 0, price = priceOf( up.id, at ), can = price !== null && save.cash >= price;
+		const b = el( 'button', { type: 'button', disabled: ! can, className: can ? 'can' : '' }, el( 'em', { textContent: price === null ? 'FULL' : money( price ) } ), up.name, el( 'span', { textContent: up.line } ), el( 'u', {}, ...Array.from( { length: MOST }, ( _, k ) => el( 'i', { className: k < at ? 'on' : '' } ) ) ) );
+		b.dataset.up = up.id; b.setAttribute( 'aria-label', `${ up.name }: ${ up.line }. Level ${ at } of ${ MOST }${ price === null ? '' : `, next ${ money( price ) }` }` );
+		b.addEventListener( 'click', () => { if ( ! buyUpgrade( save, up.id ) ) return; store(); sound.wake(); sound.till(); paintHideout(); $( 'ups' ).querySelector( `[data-up="${ up.id }"]` )?.focus(); } );
+		return b;
+
+	} ) );
+
+}
+const clockOf = s => `${ Math.floor( s / 60 ) }:${ String( Math.floor( s % 60 ) ).padStart( 2, '0' ) }`;
+function turnCar( by ) { looking = CARS[ Math.max( 0, Math.min( CARS.length - 1, CARS.findIndex( c => c.id === looking ) + by ) ) ].id; if ( save.cars.includes( looking ) ) { save.car = looking; store(); set( job ); } paintHideout(); }
+$( 'car-back' ).addEventListener( 'click', () => turnCar( - 1 ) );
+$( 'car-next' ).addEventListener( 'click', () => turnCar( 1 ) );
+$( 'buy-car' ).addEventListener( 'click', () => { if ( buyCar( save, looking ) ) { store(); sound.wake(); sound.till(); set( job ); paintHideout(); } } );
+
+const panels = { hideout: 'title', paused: 'paused', end: 'end', play: 'hud', over: 'hud' };
+function show( m ) { mode = m; for ( const id of [ 'title', 'paused', 'end', 'hud' ] ) $( id ).hidden = panels[ m ] !== id; if ( m === 'hideout' ) $( 'jobs' ).querySelector( '[aria-pressed="true"]' )?.scrollIntoView( { block: 'nearest', inline: 'center' } ); }
+
+function hideout() { looking = save.car; job = jobOf( save.at ); set( job ); paintHideout(); show( 'hideout' ); }
+function begin() {
+
+	sound.wake();
+	set( job );
+	$( 'from' ).textContent = job.from; $( 'to' ).textContent = job.to;
+	drop(); show( 'play' ); paintHud( true ); clock = 0;
+	say( `${ job.from.toUpperCase() } TO ${ job.to.toUpperCase() }` );
+	countRun( 'highway_go' );
+
+}
+
+function over() {
+
+	show( 'over' ); drop();
+	countRun( run.state.over === 'MADE IT' ? 'highway_made' : 'highway_lost' );
+	const done = job, take = bank( save, run );
+	store();
+	setTimeout( () => {
+
+		if ( mode !== 'over' ) return;
+		const made = run.state.over === 'MADE IT', s = run.state, rows = made ? [ [ done.haul, take.haul ], [ 'Grabbed on the way', take.grabbed ], [ 'Car still in one piece', take.tidy ] ] : [ [ `${ done.haul }, lost`, 0 ], [ 'Half of what you grabbed', take.grabbed ] ];
+		$( 'end' ).classList.toggle( 'made', made );
+		$( 'end' ).querySelector( 'h2' ).textContent = s.over;
+		$( 'end-place' ).textContent = made ? `${ done.from } to ${ done.to } in ${ clockOf( s.time ) }${ take.best ? ', your quickest yet' : '' }. ${ s.close } close shaves, ${ s.wrecks } wrecks.` : `${ Math.max( 1, Math.round( ( 1 - run.you.y / done.long ) * 100 ) ) }% of the way still to go to ${ done.to }.`;
+		$( 'end-list' ).replaceChildren( ...rows.map( ( [ a, b ] ) => el( 'tr', {}, el( 'td', { textContent: a } ), el( 'td', { textContent: money( b ) } ) ) ) );
+		$( 'end-cash' ).textContent = `+${ money( take.total ) }`;
+		const want = UPGRADES.map( up => ( { up, price: priceOf( up.id, save.ups[ up.id ] ?? 0 ) } ) ).filter( u => u.price !== null ).sort( ( a, b ) => a.price - b.price )[ 0 ];
+		$( 'end-next' ).textContent = take.next ? `New job: ${ take.next.from } to ${ take.next.to }, for ${ money( take.next.pay ) }.` : take.first ? 'That was the last job. There\'s nothing left to steal.' : want && save.cash >= want.price ? `You have ${ money( save.cash ) }. ${ want.up.name } costs ${ money( want.price ) }.` : `You have ${ money( save.cash ) }.`;
+		show( 'end' ); $( 'again' ).focus( { preventScroll: true } );
+
+	}, run.state.over === 'MADE IT' ? 1500 : 1700 );
+
+}
+
+$( 'play' ).addEventListener( 'click', begin );
+$( 'retry' ).addEventListener( 'click', begin );
+$( 'again' ).addEventListener( 'click', hideout );
+$( 'leave' ).addEventListener( 'click', hideout );
+$( 'resume' ).addEventListener( 'click', () => { sound.wake(); drop(); show( 'play' ); } );
+function pause() { if ( mode !== 'play' ) return; drop(); show( 'paused' ); sound.run( { speed: 0, gas: 0, slip: 0, chase: 0, time: clock, on: false } ); }
+$( 'pause' ).addEventListener( 'click', pause );
+document.addEventListener( 'visibilitychange', () => { if ( document.hidden ) pause(); } );
+const muteWords = () => { $( 'mute' ).textContent = sound.muted ? 'SOUND OFF' : 'SOUND ON'; };
+$( 'mute' ).addEventListener( 'click', () => { sound.wake(); sound.mute( ! sound.muted ); muteWords(); } );
+muteWords();
+$( 'share' ).addEventListener( 'click', async () => {
+
+	const s = run.state, text = s.over === 'MADE IT' ? `I got ${ money( job.pay ) } of ${ job.haul.toLowerCase() } from ${ job.from } to ${ job.to } in ${ clockOf( s.time ) }. Your turn.` : `I was ${ s.over.toLowerCase() } on the way to ${ job.to }. See if you can do better.`, url = 'https://worlddrive.app/highway-heist?ref=heist-share';
+	try { if ( navigator.share ) await navigator.share( { text, url } ); else { await navigator.clipboard.writeText( `${ text } ${ url }` ); $( 'share' ).textContent = 'COPIED'; setTimeout( () => { $( 'share' ).textContent = 'SHARE'; }, 1500 ); } } catch { /* thought better of it */ }
+
+} );
+
+// --- hands: keys, a finger, a pad ---
+
+const held = new Set();
+let thumb = null, aim = 0, boosting = false, braking = false;
+addEventListener( 'keydown', e => {
+
+	if ( e.code === 'Escape' || e.code === 'KeyP' ) { if ( mode === 'paused' ) $( 'resume' ).click(); else pause(); return; }
+	if ( e.code === 'Enter' && ! ( e.target instanceof HTMLButtonElement || e.target instanceof HTMLAnchorElement ) ) { if ( mode === 'hideout' ) begin(); else if ( mode === 'paused' ) $( 'resume' ).click(); }
+	if ( mode === 'play' || mode === 'over' ) { if ( /^(Arrow|Space)/.test( e.code ) ) e.preventDefault(); held.add( e.code ); }
+
+} );
+addEventListener( 'keyup', e => held.delete( e.code ) );
+function drop() { held.clear(); thumb = null; boosting = braking = false; }
+addEventListener( 'blur', drop );
+const touch = () => document.documentElement.classList.add( 'touch' );
+if ( matchMedia( '(pointer: coarse)' ).matches ) touch();
+// The car goes across as your finger does, wherever on the glass it is: it's the move that counts.
+canvas.addEventListener( 'pointerdown', e => { if ( e.pointerType === 'mouse' && e.button ) return; if ( e.pointerType !== 'mouse' ) touch(); if ( thumb || mode !== 'play' ) return; thumb = { id: e.pointerId, x: e.clientX }; aim = run.you.off; canvas.setPointerCapture( e.pointerId ); } );
+canvas.addEventListener( 'pointermove', e => { if ( e.pointerId !== thumb?.id ) return; aim = Math.max( road.left + 1, Math.min( road.right - 1, aim + ( e.clientX - thumb.x ) * cam.tall / H * 1.35 ) ); thumb.x = e.clientX; } );
+for ( const type of [ 'pointerup', 'pointercancel' ] ) canvas.addEventListener( type, e => { if ( e.pointerId === thumb?.id ) thumb = null; } );
+for ( const [ id, f ] of [ [ 'nitro', on => { boosting = on; } ], [ 'brake', on => { braking = on; } ] ] ) { $( id ).addEventListener( 'pointerdown', e => { e.preventDefault(); f( true ); $( id ).setPointerCapture( e.pointerId ); } ); for ( const type of [ 'pointerup', 'pointercancel' ] ) $( id ).addEventListener( type, () => f( false ) ); }
+document.addEventListener( 'contextmenu', e => { if ( e.target === canvas || e.target.closest?.( '#hud' ) ) e.preventDefault(); } );
+
+let robot = null, thumbed = false;
+function hands( dt ) {
+
+	if ( robot ) return robot( dt );
+	const on = ( ...codes ) => codes.some( c => held.has( c ) );
+	const pad = [ ...navigator.getGamepads?.() ?? [] ].find( p => p?.connected ), x = pad?.axes[ 0 ] ?? 0;
+	let steer = ( on( 'ArrowRight', 'KeyD' ) ? 1 : 0 ) - ( on( 'ArrowLeft', 'KeyA' ) ? 1 : 0 );
+	const gas = ( on( 'ArrowUp', 'KeyW' ) || pad?.buttons[ 7 ]?.pressed ? 1 : 0 ) - ( on( 'ArrowDown', 'KeyS' ) || braking || pad?.buttons[ 6 ]?.pressed ? 1 : 0 );
+	if ( ! steer && Math.abs( x ) > 0.15 ) steer = x;
+	// (A finger that's lifted leaves the car in its lane, the bends taken care of.)
+	if ( thumb ) thumbed = true; else if ( steer ) thumbed = false;
+	const fingers = document.documentElement.classList.contains( 'touch' );
+	if ( thumbed ) steer = steerTo( run, aim );
+	return { steer, gas: gas || ( fingers ? 1 : 0 ), nitro: on( 'Space', 'ShiftLeft', 'ShiftRight' ) || boosting || !! pad?.buttons[ 0 ]?.pressed };
+
+}
+
+// --- the picture ---
+
+let ratio = Math.min( devicePixelRatio, 2 ), slow = 0;
+const tall = v => ( W > H ? 76 : Math.max( 92, 34 * H / W ) ) * ( 1 + Math.min( 1, v / 55 ) * 0.16 );
+function size() { W = innerWidth; H = innerHeight; view.size( W, H, ratio ); const k = Math.min( devicePixelRatio, 2 ); ink.width = W * k; ink.height = H * k; pen.setTransform( k, 0, 0, k, 0, 0 ); }
+addEventListener( 'resize', size );
+size();
+
+let shown = {};
+function paintHud( all ) {
+
+	const s = run.state, put = ( k, v, f ) => { if ( all || shown[ k ] !== v ) { shown[ k ] = v; f( v ); } };
+	put( 'cash', s.cash, v => { $( 'cash' ).firstElementChild.textContent = money( v ); } );
+	put( 'combo', run.many(), v => { $( 'combo' ).textContent = v > 1 ? `x${ v }` : ''; } );
+	put( 'hp', Math.ceil( s.hp / run.rig.hp * 100 ), v => { $( 'health' ).firstElementChild.style.width = `${ v }%`; $( 'health' ).classList.toggle( 'low', v < 35 ); $( 'health' ).setAttribute( 'aria-valuenow', v ); } );
+	put( 'tank', Math.round( s.nitro / run.rig.tank * 100 ), v => { $( 'tank' ).firstElementChild.style.width = `${ v }%`; $( 'nitro' ).classList.toggle( 'dry', v < 8 ); } );
+	put( 'at', Math.round( Math.min( 1, run.you.y / job.long ) * 1000 ) / 10, v => { $( 'line' ).firstElementChild.style.width = `${ v }%`; $( 'line' ).lastElementChild.style.left = `${ v }%`; } );
+	put( 'chased', s.nearest < 45, v => $( 'line' ).classList.toggle( 'chased', v ) );
+	put( 'speed', Math.round( run.you.vy * 3.6 / 3 ) * 3, v => { $( 'speed' ).firstElementChild.textContent = v; } );
+	put( 'held', Math.round( s.held * 20 ), v => { $( 'held' ).hidden = v < 2; $( 'held' ).style.setProperty( '--at', `${ v * 5 }%` ); } );
+
+}
+
+function paintInk( dt ) {
+
+	pen.clearRect( 0, 0, W, H );
+	const k = H / cam.tall;
+	// Rain, in streaks that lean back the faster you go.
+	if ( job.wet && ( mode === 'play' || mode === 'over' || mode === 'hideout' ) ) {
+
+		while ( drops.length < Math.min( 130, W * H / 7000 ) ) drops.push( [ Math.random() * W, Math.random() * H, 0.6 + Math.random() * 0.8 ] );
+		pen.strokeStyle = job.land === 'snow' ? 'rgba(255,255,255,.75)' : 'rgba(224,240,248,.4)'; pen.lineWidth = job.land === 'snow' ? 3 : 1.6; pen.lineCap = 'round'; pen.beginPath();
+		const fall = 260 + run.you.vy * 22, long = job.land === 'snow' ? 4 : 24;
+		for ( const d of drops ) { d[ 1 ] += fall * d[ 2 ] * dt * ( job.land === 'snow' ? 0.6 : 1 ); if ( d[ 1 ] > H + 20 ) { d[ 0 ] = Math.random() * W; d[ 1 ] = - 20; } pen.moveTo( d[ 0 ], d[ 1 ] ); pen.lineTo( d[ 0 ] + 2, d[ 1 ] - long * d[ 2 ] ); }
+		pen.stroke();
+
+	}
+	if ( mode !== 'play' && mode !== 'over' ) return;
+	pen.textAlign = 'center'; pen.lineJoin = 'round'; pen.strokeStyle = '#241d3d';
+	for ( const f of run.floats ) {
+
+		// (They stay by the car, not the bit of road it was on, or they'd be gone in a blink.)
+		f.up ??= f.y - run.you.y;
+		const x = Math.max( 60, Math.min( W - 60, W / 2 + ( f.x - cam.x ) * k ) ), y = H / 2 - ( run.you.y + f.up - cam.y ) * k - 26 - f.age * 50 - ( f.lift ?? 0 ), pop = f.age < 0.12 ? 0.6 + f.age * 4.5 : 1.14 - Math.min( 0.14, f.age - 0.12 );
+		pen.globalAlpha = Math.min( 1, ( 1.15 - f.age ) * 3.5 );
+		const px = ( f.big ? 25 : 18 ) * pop;
+		pen.font = `${ px }px Bungee, Impact, sans-serif`; pen.lineWidth = px * 0.26;
+		pen.strokeText( f.text, x, y ); pen.fillStyle = f.bad ? '#ff6a5e' : f.big ? '#ffe14d' : '#fbeccb'; pen.fillText( f.text, x, y );
+		if ( f.word ) { pen.font = `${ px * 0.72 }px Bungee, Impact, sans-serif`; pen.strokeText( f.word, x, y - px ); pen.fillStyle = '#fff'; pen.fillText( f.word, x, y - px ); }
+
+	}
+	// Something coming up behind, off the picture: which side it's on.
+	for ( const c of run.cops ) { const y = H / 2 - ( c.y - cam.y ) * k; if ( c.dead || y < H + 10 || c.y < run.you.y - 80 ) continue; const x = W / 2 + ( c.x - cam.x ) * k; pen.globalAlpha = 1; pen.fillStyle = Math.floor( clock * 7 ) % 2 ? '#ff3b30' : '#3a6cff'; pen.lineWidth = 5; pen.beginPath(); pen.moveTo( x, H - 30 ); pen.lineTo( x - 12, H - 9 ); pen.lineTo( x + 12, H - 9 ); pen.closePath(); pen.stroke(); pen.fill(); }
+	pen.globalAlpha = 1;
+
+}
+
+function advance( dt ) {
+
+	clock += dt;
+	const you = run.you;
+	if ( mode === 'play' || mode === 'over' ) {
+
+		const input = mode === 'play' ? hands( dt ) : { steer: 0, gas: 0, nitro: false }, n = Math.max( 1, Math.ceil( dt / 0.0125 ) );
+		for ( let i = 0; i < n; i ++ ) run.step( dt / n, input );
+		const s = run.state, e = 1 - Math.exp( - 5 * dt );
+		cam.tall += ( tall( you.vy ) - cam.tall ) * ( 1 - Math.exp( - 1.5 * dt ) );
+		// The road is what's looked at, not the car, so changing lanes doesn't swing the world about.
+		cam.x += ( road.xAt( you.y + 12 ) + you.off * ( W > H ? 0.25 : 0.55 ) - cam.x ) * e;
+		cam.y = you.y + cam.tall * ( W > H ? 0.25 : 0.2 );
+		sound.run( { speed: you.vy, gas: s.gas, slip: s.slip, chase: Math.max( 0, 1 - s.nearest / 70 ), time: clock, on: mode === 'play' } );
+		if ( s.over && mode === 'play' ) over();
+		paintHud();
+
+	} else if ( mode === 'hideout' ) { cam.y = 60 + clock * 9 % Math.max( 1, job.long - 300 ); cam.x = road.xAt( cam.y ); cam.tall = tall( 0 ) * 1.1; }
+	lay();
+
+}
+let lastDt = 0;
+function picture() { const j = run.shake; run.draw( { playing: mode !== 'hideout', lamps: job.hour === 'day' ? [] : lamps() } ); view.look( cam.x + ( Math.random() - 0.5 ) * j, cam.y + ( Math.random() - 0.5 ) * j, cam.tall ); view.draw( clock ); paintInk( lastDt ); }
+
+let last = performance.now(), hand = false;
+function tick( now ) {
+
+	if ( hand ) return;
+	requestAnimationFrame( tick );
+	const dt = Math.min( 0.05, ( now - last ) / 1000 );
+	// (A phone that can't keep up gets a coarser picture.)
+	if ( mode === 'play' ) { slow = slow * 0.97 + ( now - last > 24 ? 0.03 : 0 ); if ( slow > 0.6 && ratio > 1 ) { ratio = Math.max( 1, ratio - 0.5 ); slow = 0; size(); } }
+	last = now;
+	if ( mode !== 'paused' && mode !== 'end' ) { lastDt = dt; advance( dt ); } else lastDt = 0;
+	picture();
+
+}
+hideout();
+requestAnimationFrame( tick );
+
+// For the tests and the pictures (scripts/shots-highway.mjs): a hand on the wheel, and frames one at a time.
+window.highway = { cam, view, picture, get run() { return run; }, get mode() { return mode; }, get save() { return save; }, begin, hideout, over, drive( f ) { robot = f; }, byHand() { hand = true; }, frame( dt ) { lastDt = dt; advance( dt ); picture(); }, skip( dt ) { run.step( dt, hands( dt ) ); }, give( more ) { Object.assign( save, more ); store(); hideout(); } };

@@ -13,7 +13,7 @@ const LOOKS = {
 };
 export const HOURS = Object.keys( LOOKS );
 
-export function createView( canvas ) {
+export function createView( canvas, { more = null } = {} ) {
 
 	ColorManagement.enabled = false;	// the drawing's own colours, straight through
 	const renderer = new WebGLRenderer( { canvas, antialias: true, stencil: true, powerPreference: 'high-performance' } );
@@ -21,7 +21,7 @@ export function createView( canvas ) {
 	renderer.info.autoReset = true;
 	const scene = new Scene(), camera = new PerspectiveCamera( 20, 1, 20, 900 );
 	camera.up.set( 0, 1, 0 );
-	const { canvas: art, at } = drawSheet();
+	const { canvas: art, at } = drawSheet( more );
 	const sheet = new CanvasTexture( art );
 	sheet.colorSpace = NoColorSpace;
 	sheet.anisotropy = 4;
@@ -105,7 +105,7 @@ export function createView( canvas ) {
 	const TREES = 5;
 
 	return {
-		renderer, scene, camera, under, over, lights, art: at,
+		renderer, scene, camera, under, over, lights, art: at, sheet: art,
 		add( cell ) {
 
 			const made = [];
@@ -118,7 +118,8 @@ export function createView( canvas ) {
 			const n = cell.props.length / 4, trees = cell.trees.length / 4;
 			const things = n ? quads( n * 2, { order: 3 } ) : null, crowns = trees ? quads( trees * 2, { order: 4 } ) : null;
 			if ( things ) { things.begin(); for ( let i = 0; i < n; i ++ ) { const [ t, x, y, a ] = cell.props.subarray( i * 4, i * 4 + 4 ), s = at[ PROPS[ t ] ]; things.put( 'round', x + 0.3, y - 0.3, 0.17, 0, Math.min( s.w, s.h ) * 0.42, 0.14, 0.11, 0.24, 0.35 ); things.put( PROPS[ t ], x, y, 0.4, a ); } things.end(); scene.add( things.mesh ); }
-			if ( crowns ) { crowns.begin(); for ( let i = 0; i < trees; i ++ ) { const [ x, y, r ] = cell.trees.subarray( i * 4, i * 4 + 3 ); crowns.put( 'round', x + r * 0.75, y - r * 0.75, 0.18, 0, r * 0.95, 0.14, 0.11, 0.24, 0.3 ); } for ( let i = 0; i < trees; i ++ ) { const [ x, y, r, k ] = cell.trees.subarray( i * 4, i * 4 + 4 ); crowns.put( `tree${ k > 2 && i % 5 ? k % 3 : k % TREES }`, x, y, 3 + r, Math.PI / 2 + i % 7 * 0.2, r / 1.1 ); } crowns.end(); scene.add( crowns.mesh ); }
+			if ( crowns ) { crowns.begin(); for ( let i = 0; i < trees; i ++ ) { const [ x, y, r, k ] = cell.trees.subarray( i * 4, i * 4 + 4 ), off = k > 14 ? 0.25 : 0.75; crowns.put( 'round', x + r * off, y - r * off, 0.18, 0, r * 0.95, 0.14, 0.11, 0.24, 0.3 ); } for ( let i = 0; i < trees; i ++ ) { const [ x, y, r, k ] = cell.trees.subarray( i * 4, i * 4 + 4 ); // (From 10 up they're another game's own, off its sheet; from 15, lying flat on the ground.)
+				crowns.put( k > 9 ? `tree${ k }` : `tree${ k > 2 && i % 5 ? k % 3 : k % TREES }`, x, y, k > 14 ? 0.3 : 3 + r, Math.PI / 2 + i % 7 * 0.2, r / 1.1 ); } crowns.end(); scene.add( crowns.mesh ); }
 			return { drop: i => { things.drop( i * 2 ); things.drop( i * 2 + 1 ); }, dispose() { for ( const m of made ) { m.geometry.dispose(); scene.remove( m ); } for ( const q of [ things, crowns ] ) if ( q ) { scene.remove( q.mesh ); q.dispose(); } } };
 
 		},

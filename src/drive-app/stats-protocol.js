@@ -127,8 +127,10 @@ export const METRICS = {
 	// The page was opened on a mini game's link (once a visit: play-links.js), worlddrive.app/mars-tycoon
 	// or ?play=: which game, whatever tag the link carries besides.
 	game_link: { key: key => GAMES.some( game => game.id === key ) ? key : null, most: 1 },
-	// A mini game's picture bubble tapped on the galaxy start (orrery.js): which game.
+	// A mini game's picture tapped, on the globe's panel or the galaxy view (main.js's playGame): which game.
 	game_bubble: { key: key => GAMES.some( game => game.id === key ) ? key : null, most: 10 },
+	// The 2D heists' runs, from their own pages (heist/count.js): begun, and a highway's haul got home or not.
+	heist: { key: key => [ 'hometown_go', 'highway_go', 'highway_made', 'highway_lost' ].includes( key ) ? key : null, most: 40 },
 	// A rebuilt city's picture card tapped in the galaxy view (city-cards.js): which city.
 	city_card: { key: key => CITY_CARDS.some( card => card.id === key ) ? key : null, most: 10 },
 	// How long from opening the page to the globe showing: how many in each bucket, and the

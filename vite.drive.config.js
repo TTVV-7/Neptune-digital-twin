@@ -312,7 +312,7 @@ function cityDrive() {
 }
 
 // Hometown Heist (/heist/, drive/heist/index.html: the 2D game, src/drive-app/heist/), in a build of its own into
-// dist-drive/heist/, as City Drive is.
+// dist-drive/heist/, as City Drive is, with Highway Heist (/heist/highway/) beside it.
 function heist() {
 
 	return {
@@ -328,7 +328,7 @@ function heist() {
 				logLevel: 'warn',
 				resolve: { alias: [ { find: /^\/src\//, replacement: `${ join( ROOT, 'src' ) }/` } ] },
 				worker: { format: 'es' },
-				build: { outDir: join( ROOT, 'dist-drive', 'heist' ), emptyOutDir: true, chunkSizeWarningLimit: 1500 },
+				build: { outDir: join( ROOT, 'dist-drive', 'heist' ), emptyOutDir: true, chunkSizeWarningLimit: 1500, rollupOptions: { input: { home: join( ROOT, 'drive', 'heist', 'index.html' ), highway: join( ROOT, 'drive', 'heist', 'highway', 'index.html' ) } } },
 			} );
 
 		},

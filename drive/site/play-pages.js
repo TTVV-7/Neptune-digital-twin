@@ -26,10 +26,10 @@ function playPage( game ) {
 	const title = `${ game.title } · World Drive`;
 	const url = `${ SITE }/${ game.id }`;
 	const card = `${ SITE }/og/${ game.card }`;
-	const to = `/?${ PLAY_PARAM }=${ game.id }`;
+	const to = game.href ?? `/?${ PLAY_PARAM }=${ game.id }`;
 	// (play-links.js's playUrl, written out for the browser: the game's own ?play= first, then the
 	// rest of the query as it came.)
-	const go = `var q=new URLSearchParams(location.search);q.delete(${ JSON.stringify( PLAY_PARAM ) });var r=q.toString();location.replace(${ JSON.stringify( to ) }+(r?'&'+r:'')+location.hash);`;
+	const go = `var q=new URLSearchParams(location.search);q.delete(${ JSON.stringify( PLAY_PARAM ) });var r=q.toString();location.replace(${ JSON.stringify( to ) }+(r?'${ game.href ? '?' : '&' }'+r:'')+location.hash);`;
 	return `<!doctype html>
 <html lang="en">
 <head>
