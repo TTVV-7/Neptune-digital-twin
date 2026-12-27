@@ -11,7 +11,7 @@ import { MATCH_SECONDS, MINI_GAMES, miniScore } from '../src/drive-app/mini-game
 import { MATCH } from '../src/drive-app/ball-match.js';
 import { GAP, miniBoard, postMini } from '../worker/drive/mini-boards.js';
 import { makeVisit } from '../worker/drive/visits.js';
-import { CARS, JOBS, rigOf, takeOf, UPGRADES } from '../src/drive-app/heist/highway/jobs.js';
+import { CARS, JOBS, rigOf, takeOf, CREW, GADGETS, mostOf, UPGRADES } from '../src/drive-app/heist/highway/jobs.js';
 import { play } from './highway-robot.mjs';
 
 const DIR = new URL( '../worker/drive/migrations/', import.meta.url );
@@ -196,13 +196,13 @@ describe( 'the 2D heists\' posted bests', () => {
 	test( 'more than the time allows, or no time at all, is refused', async () => {
 
 		player( 1, 'Ann' );
-		for ( const [ game, score, seconds ] of [ [ 'highway-heist', 3000, 12 ], [ 'highway-heist', 400000, 60 ], [ 'highway-heist', 450001, 900 ], [ 'highway-heist', 3000, undefined ], [ 'highway-heist', 3000, '80' ], [ 'hometown-heist', 900000, 20 ], [ 'hometown-heist', 5000, - 1 ], [ 'hometown-heist', 10000001, 9000 ], [ 'hometown-heist', 5000, 1e9 ] ] ) await assert.rejects( run( id( 1 ), game, score, seconds ), { status: 400 }, `${ game } ${ score } in ${ seconds }` );
+		for ( const [ game, score, seconds ] of [ [ 'highway-heist', 3000, 12 ], [ 'highway-heist', 500000, 60 ], [ 'highway-heist', 800001, 900 ], [ 'highway-heist', 3000, undefined ], [ 'highway-heist', 3000, '80' ], [ 'hometown-heist', 900000, 20 ], [ 'hometown-heist', 5000, - 1 ], [ 'hometown-heist', 10000001, 9000 ], [ 'hometown-heist', 5000, 1e9 ] ] ) await assert.rejects( run( id( 1 ), game, score, seconds ), { status: 400 }, `${ game } ${ score } in ${ seconds }` );
 
 	} );
 
 	test( 'the best a robot can do in the best car is let on', () => {
 
-		const ups = Object.fromEntries( UPGRADES.map( up => [ up.id, 5 ] ) ), { most, possible } = MINI_GAMES.find( game => game.id === 'highway-heist' );
+		const ups = Object.fromEntries( [ ...UPGRADES, ...CREW, ...GADGETS ].map( up => [ up.id, mostOf( up.id ) ] ) ), { most, possible } = MINI_GAMES.find( game => game.id === 'highway-heist' );
 		for ( const job of [ JOBS[ 0 ], JOBS.at( - 1 ) ] ) for ( const car of CARS.slice( 3 ) ) for ( let seed = 1; seed < 4; seed ++ ) { const rig = rigOf( car, ups ), { state } = play( job, rig, { seed, wait: 0.2, blur: 0.3 } ), { total } = takeOf( { job, rig, state } ); assert.ok( total <= most && ( state.over !== 'MADE IT' || total * 1.4 <= possible( state.time ) ), `${ job.id } ${ total } in ${ state.time }` ); }
 		// The most the road can pay for the haul itself.
 		assert.ok( takeOf( { job: JOBS.at( - 1 ), rig: { ...rigOf( CARS.at( - 1 ), ups ), hp: 1 }, state: { over: 'MADE IT', cash: 0, hp: 1 } } ).total < most * 0.6 );

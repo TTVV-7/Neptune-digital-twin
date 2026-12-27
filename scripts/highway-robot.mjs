@@ -1,7 +1,7 @@
 import { chance } from '../src/drive-app/heist/highway/chance.js';
 import { createRoad } from '../src/drive-app/heist/highway/road.js';
 import { createRun, steerTo } from '../src/drive-app/heist/highway/run.js';
-import { bank, buyCar, buyUpgrade, CARS, carOf, freshSave, jobOf, JOBS, openJob, priceOf, rigOf, UPGRADES } from '../src/drive-app/heist/highway/jobs.js';
+import { bank, buyCar, buyUpgrade, CARS, carOf, freshSave, jobOf, JOBS, nextBuy, openJob, rigOf, UPGRADES } from '../src/drive-app/heist/highway/jobs.js';
 
 // A robot that plays Highway Heist with no picture, to see how hard it is and how long the garage takes to
 // fill. It looks at the road only every so often (wait) and sees its places a bit wrong (blur), as a
@@ -11,7 +11,7 @@ import { bank, buyCar, buyUpgrade, CARS, carOf, freshSave, jobOf, JOBS, openJob,
 export function drive( run, { wait = 0.28, blur = 0.5, luck = Math.random } = {} ) {
 
 	const { road, you } = run;
-	let next = 0, to = you.off, brake = false, nitro = false;
+	let next = 0, to = you.off, brake = false, nitro = false, jump = false, blast = false;
 	const places = [ ...road.lanes, ...road.lanes.slice( 1 ).map( ( o, i ) => ( o + road.lanes[ i ] ) / 2 ), road.side * ( road.mine + 0.9 ) ];
 	return dt => {
 
@@ -33,10 +33,12 @@ export function drive( run, { wait = 0.28, blur = 0.5, luck = Math.random } = {}
 			};
 			for ( const off of places ) { const c = cost( off ); if ( c < best ) { best = c; to = off; } }
 			to += ( luck() - 0.5 ) * 2 * blur;
+			// (Its gadgets when there's no way round, or the police have it between them.)
+			jump = best > 34; blast = best > 40 && ! jump || run.cops.filter( c => ! c.dead && Math.hypot( c.off - you.off, c.y - you.y ) < 8 ).length > 1;
 			brake = best > 45; nitro = best < 3 && run.state.nitro > 0.8 && luck() < 0.5 || nitro && best < 8;
 
 		}
-		return { steer: steerTo( run, to ), gas: brake ? - 1 : 1, nitro: nitro && ! brake };
+		return { steer: steerTo( run, to ), gas: brake ? - 1 : 1, nitro: nitro && ! brake, jump, blast };
 
 	};
 
@@ -51,13 +53,13 @@ if ( globalThis.process?.argv[ 1 ]?.endsWith( 'highway-robot.mjs' ) ) {
 	if ( what === 'careers' ) for ( let n = 1 + Number( from ); n <= Number( from ) + Number( count ); n ++ ) {
 
 		const save = freshSave(), line = [];
-		for ( let r = 1; r <= 70 && ! save.done.abudhabi; r ++ ) {
+		for ( let r = 1; r <= 70 && ! save.done.detroit; r ++ ) {
 
 			const job = jobOf( JOBS.filter( j => openJob( save, j.id ) ).at( - 1 ).id ), rig = rigOf( carOf( save.car ), save.ups ), run = play( job, rig, { seed: n * 1000 + r, ...how } ), take = bank( save, { job, rig, state: run.state } );
 			if ( r < 5 ) line.push( `(${ run.state.over } ${ Math.round( run.you.y / job.long * 100 ) }% +$${ take.total })` );
 			if ( take.first ) line.push( `${ job.id }@${ r }` );
 			for ( const car of CARS.slice( 1 ) ) if ( ! save.cars.includes( car.id ) && save.cash >= car.price ) buyCar( save, car.id );
-			for ( ;; ) { const up = UPGRADES.filter( u => priceOf( u.id, save.ups[ u.id ] ?? 0 ) !== null ).sort( ( a, b ) => priceOf( a.id, save.ups[ a.id ] ?? 0 ) - priceOf( b.id, save.ups[ b.id ] ?? 0 ) )[ 0 ]; if ( ! up || ! buyUpgrade( save, up.id ) ) break; }
+			for ( let next; ( next = nextBuy( save ) ) && buyUpgrade( save, next.up.id ); ) if ( ( next.up.side || next.up.id === 'springs' || next.up.id === 'blast' ) && save.ups[ next.up.id ] === 1 ) line.push( `[${ next.up.id }]` );
 
 		}
 		console.log( `${ who } ${ n }: ${ line.join( ' ' ) } | $${ save.cash }, ${ save.cars.join( ',' ) }, ${ Object.values( save.ups ).join( '' ) }, ${ save.runs } runs` );

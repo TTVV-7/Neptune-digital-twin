@@ -1,16 +1,61 @@
 // Highway Heist's own drawn things, on the same sheet as Hometown Heist's (sprites.js): your five cars, the
 // big trucks, what lies on the road, and what grows beside it.
 
-export function drawMore( { g, put, box, disc, shape, car, INK, CREAM, GLASS } ) {
+export function drawMore( { g, put, redo, coach, box, disc, shape, INK, CREAM, GLASS } ) {
 
 	const RED = '#ff3b30', line = ( pts, w, c = INK ) => { g.beginPath(); pts.forEach( ( p, i ) => g[ i ? 'lineTo' : 'moveTo' ]( ...p ) ); g.lineWidth = w; g.strokeStyle = c; g.stroke(); };
 
-	// Yours.
-	car( 'my-banger', '#b98d5a', { w: 1.9, l: 4.3, cab: [ - 0.5, 1.2 ], extra: ( w, l ) => { g.fillStyle = '#8a5f3c'; g.beginPath(); g.ellipse( - 0.5, - 1.5, 0.3, 0.22, 0.4, 0, 7 ); g.fill(); g.beginPath(); g.ellipse( 0.55, 1.6, 0.22, 0.3, 0, 0, 7 ); g.fill(); box( 0.1, - l / 2 + 0.25, w / 2 - 0.2, 0.75, 0.12, '#7fa3a0', 0.07 ); } } );
-	car( 'my-estate', '#3f8f6b', { w: 2, l: 5, cab: [ - 0.75, 1.75 ], extra: () => { for ( const s of [ - 0.55, 0.45 ] ) box( s, - 0.5, 0.1, 2.1, 0.04, CREAM, 0.05 ); box( - 0.42, 0, 0.84, 0.75, 0.08, '#cf8148', 0.08 ); box( - 0.3, 0.85, 0.7, 0.5, 0.08, '#e9b44c', 0.08 ); } } );
-	car( 'my-wedge', '#ffc629', { w: 2.05, l: 4.5, cab: [ - 0.2, 0.95 ], extra: ( w, l ) => { shape( [ [ - 0.12, - l / 2 + 0.12 ], [ 0.12, - l / 2 + 0.12 ], [ 0.34, - 0.85 ], [ - 0.34, - 0.85 ] ], INK, 0 ); box( - w / 2 - 0.05, l / 2 - 0.5, w + 0.1, 0.34, 0.06, INK, 0 ); for ( const s of [ - 1, 1 ] ) box( s * 0.55 - 0.2, 1.4, 0.4, 0.32, 0.05, '#4a4460', 0.06 ); } } );
-	car( 'my-tank', '#6a86a0', { w: 2.3, l: 5.6, cab: [ - 1.55, 2.2 ], roof: '#8fa8bd', extra: ( w ) => { g.fillStyle = CREAM; g.fillRect( - w / 2 + 0.12, 0.9, w - 0.24, 0.34 ); disc( 0, - 0.1, 0.5, '#e9b44c', 0.1 ); g.fillStyle = INK; g.font = '900 0.75px sans-serif'; g.textAlign = 'center'; g.fillText( '$', 0, 0.17 ); for ( const s of [ - 0.95, 0.78 ] ) for ( const y of [ - 0.8, 1.7 ] ) disc( s + 0.08, y, 0.08, INK, 0 ); } } );
-	// (The Red Stripe is Hometown Heist's own car: 'player'.)
+	// Yours, as they come out of the showroom: paint, and coach()'s look. (The Red Stripe is Hometown Heist's own.)
+	const MINE = {
+		banger: [ '#b98d5a', { w: 1.9, l: 4.3, cab: [ - 0.5, 1.2 ], extra: ( w, l ) => { g.fillStyle = '#8a5f3c'; g.beginPath(); g.ellipse( - 0.5, - 1.5, 0.3, 0.22, 0.4, 0, 7 ); g.fill(); g.beginPath(); g.ellipse( 0.55, 1.6, 0.22, 0.3, 0, 0, 7 ); g.fill(); box( 0.1, - l / 2 + 0.25, w / 2 - 0.2, 0.75, 0.12, '#7fa3a0', 0.07 ); } } ],
+		estate: [ '#3f8f6b', { w: 2, l: 5, cab: [ - 0.75, 1.75 ], extra: () => { for ( const s of [ - 0.55, 0.45 ] ) box( s, - 0.5, 0.1, 2.1, 0.04, CREAM, 0.05 ); box( - 0.42, 0, 0.84, 0.75, 0.08, '#cf8148', 0.08 ); box( - 0.3, 0.85, 0.7, 0.5, 0.08, '#e9b44c', 0.08 ); } } ],
+		wedge: [ '#ffc629', { w: 2.05, l: 4.5, cab: [ - 0.2, 0.95 ], extra: ( w, l ) => { shape( [ [ - 0.12, - l / 2 + 0.12 ], [ 0.12, - l / 2 + 0.12 ], [ 0.34, - 0.85 ], [ - 0.34, - 0.85 ] ], INK, 0 ); box( - w / 2 - 0.05, l / 2 - 0.5, w + 0.1, 0.34, 0.06, INK, 0 ); for ( const s of [ - 1, 1 ] ) box( s * 0.55 - 0.2, 1.4, 0.4, 0.32, 0.05, '#4a4460', 0.06 ); } } ],
+		tank: [ '#6a86a0', { w: 2.3, l: 5.6, cab: [ - 1.55, 2.2 ], roof: '#8fa8bd', extra: ( w ) => { g.fillStyle = CREAM; g.fillRect( - w / 2 + 0.12, 0.9, w - 0.24, 0.34 ); disc( 0, - 0.1, 0.5, '#e9b44c', 0.1 ); g.fillStyle = INK; g.font = '900 0.75px sans-serif'; g.textAlign = 'center'; g.fillText( '$', 0, 0.17 ); for ( const s of [ - 0.95, 0.78 ] ) for ( const y of [ - 0.8, 1.7 ] ) disc( s + 0.08, y, 0.08, INK, 0 ); } } ],
+		muscle: [ RED, { w: 2.05, l: 4.6, extra: ( w, l ) => { for ( const o of [ - 0.26, 0.26 ] ) { g.fillStyle = CREAM; g.fillRect( o - 0.13, - l / 2 + 0.1, 0.26, 1.15 ); g.fillRect( o - 0.13, - 0.4, 0.26, 1.6 ); g.fillRect( o - 0.13, l / 2 - 0.55, 0.26, 0.3 ); } box( - w / 2 + 0.02, l / 2 - 0.42, w - 0.04, 0.3, 0.08, '#c4242c', 0.1 ); } } ],
+	};
+	const STEEL = '#a9b7c4', IRON = '#6d6585', GOLD = '#e9b44c', TEAL = '#2ea7b3';
+	// One of them with everything that's been bolted on it, each level something you can see.
+	function dressed( id, ups = {} ) {
+
+		const [ paint, look ] = MINE[ id ], w = look.w, l = look.l, [ c0, c1 ] = look.cab ?? [ - 0.55, 1.35 ], { engine = 0, armour = 0, tyres = 0, nitro = 0, ram = 0, boot = 0, springs = 0, blast = 0 } = ups, both = f => { f( - 1 ); f( 1 ); }, x = w / 2, front = - l / 2, back = l / 2, bolt = ( a, b ) => disc( a, b, 0.055, INK, 0 );
+		// Under it: springs at the corners, fat tyres, the shockwave's ring of coils.
+		if ( springs ) both( s => { for ( const y of [ front + 0.55, back - 0.55 ] ) for ( let k = 0; k <= springs; k ++ ) box( s * ( x + 0.1 + k * 0.1 ) - 0.09, y - 0.26, 0.18, 0.52, 0.09, k % 2 ? GOLD : '#ffe14d', 0.07 ); } );
+		if ( tyres ) both( s => { for ( const y of [ - l * 0.31, l * 0.3 ] ) { const fat = 0.3 + tyres * 0.07, long = 0.86 + tyres * 0.05, x0 = s > 0 ? x - 0.16 : - x + 0.16 - fat; box( x0, y - long / 2, fat, long, 0.1, INK, 0 ); if ( tyres > 2 ) for ( let k = 0; k < 4; k ++ ) box( x0, y - long / 2 + 0.08 + k * long / 4, fat, 0.07, 0, IRON, 0 ); } } );
+		// Behind: a pipe for each level, and flames painted round the last of them.
+		for ( let k = 0; k < nitro; k ++ ) { const p = ( k - ( nitro - 1 ) / 2 ) * 0.34; box( p - 0.11, back - 0.12, 0.22, 0.42, 0.05, STEEL, 0.07 ); disc( p, back + 0.24, 0.05, INK, 0 ); }
+		coach( paint, look );
+		// Armour: plates down the sides, then over the back, the bonnet and the glass.
+		if ( armour ) both( s => { const n = Math.min( 3, armour ); for ( let k = 0; k < n; k ++ ) { const long = ( l - 1.5 ) / 3, y = - ( l - 1.5 ) / 2 + 0.15 + k * long; box( s > 0 ? x - 0.24 : - x - 0.06, y, 0.3, long - 0.05, 0.04, STEEL, 0.07 ); bolt( s * ( x - 0.09 ), y + 0.13 ); bolt( s * ( x - 0.09 ), y + long - 0.2 ); } } );
+		if ( armour > 3 ) { box( - x + 0.3, c1 + 0.02, w - 0.6, 0.42, 0.05, STEEL, 0.07 ); both( s => bolt( s * ( x - 0.44 ), c1 + 0.22 ) ); }
+		if ( armour > 4 ) for ( let k = - 2; k < 3; k ++ ) box( k * 0.27 - 0.035, c0 - 0.62, 0.07, 0.72, 0, INK, 0 );
+		// The engine, coming up through the bonnet.
+		const nose = ( front + c0 - 0.6 ) / 2, deep = Math.max( 0.5, c0 - 0.75 - front );
+		if ( engine === 1 ) both( s => box( s * 0.3 - 0.08, nose - 0.25, 0.16, 0.5, 0.05, INK, 0 ) );
+		if ( engine > 1 ) { const e = Math.min( 0.95, deep * 0.62 ) * ( 0.7 + engine * 0.07 ); if ( engine > 3 ) both( s => { for ( let k = 0; k < 3; k ++ ) box( s > 0 ? 0.3 : - 0.72, nose - e / 2 + 0.03 + k * e / 3, 0.42, e / 3 - 0.09, 0.05, GOLD, 0.05 ); } ); box( - 0.36, nose - e / 2, 0.72, e, 0.08, engine > 2 ? STEEL : IRON, 0.09 ); box( - 0.24, nose - e / 2 + 0.08, 0.48, 0.17, 0.05, INK, 0 ); if ( engine > 2 ) for ( let k = 0; k < 2; k ++ ) box( - 0.24, nose + k * 0.17, 0.48, 0.07, 0, IRON, 0 ); if ( engine > 4 ) both( s => disc( s * 0.17, nose - e / 2 + 0.16, 0.13, RED, 0.06 ) ); }
+		// The ram bar.
+		if ( ram ) { const out = 0.1 + ram * 0.05; box( - x + 0.1 - ram * 0.03, front - out, w - 0.2 + ram * 0.06, 0.12 + ram * 0.035, 0.05, ram > 3 ? RED : IRON, 0.08 ); both( s => box( s * 0.5 - 0.07, front - out + 0.05, 0.14, 0.4, 0.03, IRON, 0.05 ) ); if ( ram > 2 ) for ( let k = 0; k < ( ram > 4 ? 5 : 3 ); k ++ ) { const n = ram > 4 ? 5 : 3, p = ( k - ( n - 1 ) / 2 ) * ( w - 0.3 ) / n; shape( [ [ p - 0.16, front - out + 0.03 ], [ p, front - out - 0.34 ], [ p + 0.16, front - out + 0.03 ] ], CREAM, 0.07 ); } }
+		// What the boot won't hold goes on the roof: a rack, then more and more under a net.
+		const y0 = Math.max( c0 + 0.5, 0.35 ), room = c1 - y0;
+		if ( boot ) { for ( const y of [ y0, y0 + room * 0.85 ] ) box( - x + 0.32, y, w - 0.64, 0.09, 0, INK, 0 ); [ [ - 0.38, 0.22, 0.32, '#6fbf5a' ], [ 0.32, 0.3, 0.3, '#cf8148' ], [ - 0.3, 0.78, 0.29, GOLD ], [ 0.34, 0.8, 0.32, '#6fbf5a' ], [ 0, 0.5, 0.36, '#8fd873' ] ].slice( 0, boot ).forEach( ( [ a, b, r, c ], k ) => { if ( k % 2 ) box( a - r, y0 + b * room - r * 0.8, r * 2, r * 1.6, 0.06, c, 0.08 ); else { disc( a, y0 + b * room, r, c, 0.08 ); box( a - 0.05, y0 + b * room - 0.12, 0.1, 0.24, 0, CREAM, 0 ); } } ); }
+		// The shockwave's dish, behind the glass at the back.
+		if ( blast ) { const y = Math.min( back - 0.42, c1 + 0.62 ), r = 0.24 + blast * 0.05; disc( 0, y, r, TEAL, 0.09 ); disc( 0, y, r * 0.6, '#8fd0dc', 0.06 ); disc( 0, y, r * 0.25, CREAM, 0 ); if ( blast > 1 ) both( s => box( s * ( r + 0.16 ) - 0.07, y - 0.2, 0.14, 0.4, 0.05, TEAL, 0.06 ) ); if ( blast > 2 ) both( s => disc( s * ( r + 0.16 ), y - 0.26, 0.09, '#ffe14d', 0.04 ) ); }
+
+	}
+	// (Room for the widest and longest of it: put down once here, and drawn again as it's dressed.)
+	put( 'mine', 3.6, 7.4, () => dressed( 'banger' ), 84 );
+
+	// The crew from above, looking up the page: at the wheel's side for a start, then out of the window with
+	// something that gets bigger. Not anybody real.
+	const HAIR = { dot: [ '#d8352f', '#8a4b2a', TEAL ], mack: [ '#3b2a4a', '#c98a4a', '#e98a1c' ] };
+	for ( const id of [ 'dot', 'mack' ] ) for ( let n = 1; n < 5; n ++ ) put( `${ id }${ n }`, 1.5, 3, () => {
+
+		const [ hat, skin, coat ] = HAIR[ id ];
+		if ( n > 1 ) { const long = [ 0, 0, 0.75, 0.95, 1.1 ][ n ], wide = [ 0, 0, 0.13, 0.15, 0.22 ][ n ]; box( - wide / 2, - 0.35 - long, wide, long, 0.03, n > 3 ? GOLD : IRON, 0.06 ); if ( n > 2 ) box( - 0.13, - 0.62, 0.26, 0.2, 0.05, INK, 0 ); if ( n > 3 ) box( - 0.16, - 0.42 - long, 0.32, 0.14, 0.03, IRON, 0.05 ); for ( const s of [ - 1, 1 ] ) { line( [ [ s * 0.3, 0.02 ], [ s * 0.08, - 0.5 ] ], 0.24 ); line( [ [ s * 0.3, 0.02 ], [ s * 0.08, - 0.5 ] ], 0.14, coat ); disc( s * 0.08, - 0.52, 0.09, skin, 0.04 ); } }
+		box( - 0.42, - 0.18, 0.84, 0.42, 0.2, coat, 0.07 ); disc( 0, 0, 0.25, hat, 0.07 );
+		if ( id === 'dot' ) { shape( [ [ - 0.1, 0.18 ], [ 0.1, 0.18 ], [ 0.17, 0.46 ], [ - 0.17, 0.46 ] ], hat, 0.05 ); for ( const [ a, b ] of [ [ - 0.09, - 0.08 ], [ 0.1, 0 ], [ - 0.02, 0.12 ] ] ) disc( a, b, 0.035, CREAM, 0 ); } else { box( - 0.24, - 0.3, 0.48, 0.13, 0.05, hat, 0.05 ); disc( 0, 0, 0.07, '#e98a1c', 0.03 ); }
+
+	}, 100 );
+	put( 'ring', 2.1, 2.1, () => { g.lineWidth = 0.13; g.strokeStyle = '#fff'; g.beginPath(); g.arc( 0, 0, 0.95, 0, 7 ); g.stroke(); }, 120 );
 
 	// The big ones: a cab, and what it pulls. All 2.6 m wide, 13 long.
 	const cab = paint => { box( - 1.15, - 6.4, 2.3, 2.4, [ 0.5, 0.5, 0.15, 0.15 ], paint ); box( - 0.95, - 5.95, 1.9, 0.6, 0.12, GLASS, 0.1 ); box( - 0.8, - 5.2, 1.6, 0.95, 0.1, CREAM, 0.08 ); box( - 0.5, - 4.05, 1, 0.5, 0, INK, 0 ); for ( const s of [ - 0.95, 0.6 ] ) box( s, - 6.36, 0.36, 0.18, 0.06, '#ffe58a', 0.05 ); };
@@ -47,5 +92,37 @@ export function drawMore( { g, put, box, disc, shape, car, INK, CREAM, GLASS } )
 	rock( 'tree16', '#b0643f', '#d98a58' );
 	rock( 'tree17', '#8a93b5', '#ffffff' );
 	rock( 'tree18', '#7d7690', '#a59fb8' );
+
+	return { dress: ( id, ups ) => redo( 'mine', () => dressed( id, ups ) ) };
+
+}
+
+// The crew's faces, for their cards in the hideout: 100 across, on a canvas of its own.
+export function portrait( id, g ) {
+
+	const INK = '#241d3d', fill = ( c, w = 4 ) => { g.fillStyle = c; g.fill(); if ( w ) { g.lineWidth = w; g.strokeStyle = INK; g.stroke(); } }, oval = ( x, y, a, b, c, w ) => { g.beginPath(); g.ellipse( x, y, a, b, 0, 0, 7 ); fill( c, w ); }, path = ( d, c, w ) => { const p = new Path2D( d ); if ( c ) { g.fillStyle = c; g.fill( p ); } if ( w !== 0 ) { g.lineWidth = w ?? 4; g.strokeStyle = INK; g.stroke( p ); } };
+	g.lineJoin = g.lineCap = 'round';
+	g.fillStyle = id === 'dot' ? '#ffe14d' : '#8fd0dc'; g.fillRect( 0, 0, 100, 100 );
+	if ( id === 'dot' ) {
+
+		path( 'M18 104 Q20 78 50 78 Q80 78 82 104 Z', '#2ea7b3' );
+		path( 'M20 60 Q14 88 28 92 L34 62 Z', '#5a2f1f' );
+		oval( 50, 52, 26, 29, '#c98457' );
+		path( 'M22 46 Q22 14 50 14 Q78 14 78 46 Q64 32 50 34 Q36 32 22 46 Z', '#d8352f' ); path( 'M76 40 Q92 40 94 54 Q84 54 77 47 Z', '#d8352f' );
+		for ( const [ x, y ] of [ [ 34, 30 ], [ 48, 23 ], [ 63, 29 ] ] ) oval( x, y, 3, 3, '#fff0cc', 0 );
+		oval( 40, 52, 3.4, 4.4, INK, 0 ); oval( 61, 52, 3.4, 4.4, INK, 0 );
+		path( 'M33 44 L45 42', null, 4 ); path( 'M56 41 L68 45', null, 4 );
+		path( 'M41 66 Q52 74 63 63', null, 4 );
+
+	} else {
+
+		path( 'M10 104 Q12 78 50 78 Q88 78 90 104 Z', '#e98a1c' );
+		oval( 50, 52, 28, 28, '#f0b98a' );
+		path( 'M22 52 Q20 88 50 90 Q80 88 78 52 Q70 62 50 61 Q30 62 22 52 Z', '#6b3f2a' );
+		path( 'M20 44 Q18 12 50 12 Q82 12 80 44 Z', '#3b2a4a' ); path( 'M17 38 H83 V49 H17 Z', '#57407a' ); oval( 50, 11, 7, 7, '#e98a1c' );
+		oval( 40, 56, 3.2, 3.8, INK, 0 ); oval( 61, 56, 3.2, 3.8, INK, 0 );
+		path( 'M42 74 H60', '#fff0cc', 4 );
+
+	}
 
 }
