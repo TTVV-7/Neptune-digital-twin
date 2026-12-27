@@ -6,7 +6,7 @@
 
 import { describe, test } from 'node:test';
 import assert from 'node:assert/strict';
-import { Vector3 } from 'three';
+import { BoxGeometry, DoubleSide, Mesh, MeshBasicMaterial, Raycaster, Vector3 } from 'three';
 import { Driver } from '../src/drive.js';
 import { CITY_FEEL, pedal, straighten, turnLimit, windWheel, wrap } from '../src/drive-feel.js';
 import { alongside, backOnStreet, streetLines, streetWay } from '../src/drive-app/city/road-help.js';
@@ -158,6 +158,40 @@ describe( 'the streets', () => {
 		const [ down ] = backOnStreet( lines, 20, 40, 170 );
 		assert.ok( down.east < 0 && Math.abs( down.heading - 180 ) < 1e-6, JSON.stringify( down ) );
 		assert.deepEqual( backOnStreet( lines, 5000, 5000, 0 ), [] );
+
+	} );
+
+} );
+
+// Steered into a wall and held there (as in a tight bend with a wall round it), it runs on along the wall.
+describe( 'a wall', () => {
+
+	// A wall across the north, `reach` m on; one more face `corner` m east of it closes the way.
+	function against( { steer, fps = 60, corner = Infinity } ) {
+
+		const face = new BoxGeometry( 1, 1, 1 ), box = ( x, z, w, d ) => { const m = new Mesh( face, new MeshBasicMaterial( { side: DoubleSide } ) ); m.position.set( x, 1, z ); m.scale.set( w, 4, d ); m.updateMatrixWorld(); return m; };
+		const walls = [ box( 0, 3.5, 2000, 1 ) ], ray = new Raycaster();
+		if ( corner < Infinity ) walls.push( box( - corner - 0.5, 0, 1, 40 ) );
+		const d = car( { kmh: 40 } );
+		Object.assign( d, {
+			east: 0, north: 1.8, y: 0, heading: 85, course: 85, front: 2.2, rear: 2.2, width: 2, bumpers: [ 0.5 ], launch: true, walls: 'slide', shake: 0, motion: false, scrapeAt: { at: new Vector3(), normal: new Vector3() },
+			cast: ( from, way, far ) => { ray.set( from, way ); ray.far = far; return ray.intersectObjects( walls )[ 0 ] ?? null; }, contact: () => ( { point: new Vector3() } ), hud: { flash() {} }, squashBy() {},
+		} );
+		for ( let t = 0; t < 2 - 1e-9; t += 1 / fps ) { d.heading -= steer / fps; d.course = d.heading; d.speed = 40 / KMH; d.move( 1 / fps ); }
+		return d;
+
+	}
+
+	test( 'held into it, it goes on along it instead of hanging there', () => {
+
+		for ( const fps of [ 30, 60, 144 ] ) { const d = against( { steer: 90, fps } ); assert.ok( d.east > 15, `${ fps }: ${ d.east } m along it in 2 s` ); assert.ok( d.north < 2.05, `${ d.north }` ); }
+
+	} );
+
+	test( 'and not through what stands at the end of it', () => {
+
+		const d = against( { steer: 90, corner: 8 } );
+		assert.ok( d.east < 8 && d.north < 2.05, `${ d.east }, ${ d.north }` );
 
 	} );
 
