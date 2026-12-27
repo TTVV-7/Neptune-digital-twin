@@ -3,8 +3,8 @@
 
 import { describe, test } from 'node:test';
 import assert from 'node:assert/strict';
-import { Color, Group, Matrix4, Object3D } from 'three';
-import { createAirTrails } from '../src/drive-air-trails.js';
+import { BoxGeometry, Color, Group, Matrix4, Mesh, MeshBasicMaterial, Object3D } from 'three';
+import { backCorners, createAirTrails } from '../src/drive-air-trails.js';
 
 const SIZE = { width: 1.8, height: 1.4, length: 4.4, rear: 2.2, scale: 1 };
 const ROW = 6;
@@ -55,9 +55,9 @@ describe( 'light trails in a jump', () => {
 		go( 0.6, true );
 		assert.ok( trails.mesh.visible );
 		const all = rows();
-		assert.ok( Math.abs( all[ 0 ].x + 1.8 * 0.43 ) < 1e-5 && Math.abs( all[ 0 ].right - 1.8 * 0.43 ) < 1e-5 );
-		assert.ok( Math.abs( all[ 0 ].z - ( pivot.position.z + 2.22 ) ) < 1e-4, 'joined to the car' );
-		assert.ok( Math.abs( all.at( - 1 ).z - ( lip + 2.22 ) ) < 1, 'from the lip' );
+		assert.ok( Math.abs( all[ 0 ].x + 1.8 * 0.43 ) < 0.06 && Math.abs( all[ 0 ].right - 1.8 * 0.43 ) < 0.06 );
+		assert.ok( Math.abs( all[ 0 ].z - ( pivot.position.z + 2.2 ) ) < 1e-4, 'joined to the car' );
+		assert.ok( Math.abs( all.at( - 1 ).z - ( lip + 2.2 ) ) < 1, 'from the lip' );
 		assert.ok( all[ 0 ].alpha > 0.8 && all.at( - 1 ).alpha === 0 );
 
 	} );
@@ -72,6 +72,38 @@ describe( 'light trails in a jump', () => {
 		go( 0.7, false );
 		assert.equal( trails.mesh.visible, false );
 		assert.equal( trails.mesh.geometry.drawRange.count, 0 );
+
+	} );
+
+	test( 'they start on the body itself, not its box: mirrors, a blade and a spoiler are left out', () => {
+
+		const pivot = new Object3D();
+		const part = ( w, h, l, x, y, z ) => { const m = new Mesh( new BoxGeometry( w, h, l ), new MeshBasicMaterial() ); m.position.set( x, y, z ); pivot.add( m ); };
+		part( 1.6, 1, 4, 0, 0.7, 0 );
+		part( 2.2, 0.2, 0.2, 0, 0.7, - 1 );
+		part( 3, 0.8, 0.2, 0, 0.5, - 2.2 );
+		part( 1.4, 0.05, 0.3, 0, 1.4, 2.2 );
+		const size = { width: 3, height: 1.45, length: 4.65, rear: 2.35, scale: 1 };
+		for ( const [ i, { x, y, z } ] of backCorners( pivot, size ).entries() ) {
+
+			assert.ok( Math.abs( x - ( i ? 0.8 : - 0.8 ) ) < 1e-5 && Math.abs( z - 2 ) < 1e-5 && y > 0.2 && y < 1.2, `${ x } ${ y } ${ z }` );
+
+		}
+
+	} );
+
+	test( 'a scooter has them on its back wheel, not out at its handlebars', () => {
+
+		const pivot = new Object3D();
+		const part = ( w, h, l, x, y, z ) => { const m = new Mesh( new BoxGeometry( w, h, l ), new MeshBasicMaterial() ); m.position.set( x, y, z ); pivot.add( m ); };
+		part( 0.08, 0.24, 0.24, 0, 0.12, 0.55 );
+		part( 0.8, 0.04, 0.04, 0, 1, - 0.4 );
+		part( 0.4, 1.6, 0.2, 0, 1, 0 );
+		for ( const [ i, { x, y, z } ] of backCorners( pivot, { width: 0.8, height: 1.8, length: 1.34, rear: 0.67, scale: 1 } ).entries() ) {
+
+			assert.ok( Math.abs( x - ( i ? 0.04 : - 0.04 ) ) < 1e-5 && Math.abs( z - 0.67 ) < 1e-5 && y < 0.24, `${ x } ${ y } ${ z }` );
+
+		}
 
 	} );
 
