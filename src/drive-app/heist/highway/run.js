@@ -1,10 +1,9 @@
 import { bump } from '../bodies.js';
-import { ARMS, BLAST, BOUNTY, FALLS, FINE, GUNS, haulOf, LEAK, RATTLE, SPILL, SPRINGS } from './jobs.js';
+import { ARMS, BLAST, dent, FALLS, GUNS, RATTLE, SOUND, SPRINGS } from './jobs.js';
 import { LANE } from './road.js';
 
 // Highway Heist's rules: one run down the road from A to B. Your car, the traffic, what's on the road, the
-// police, and what hurts. You set off with the whole haul in the boot, and every knock shakes some of it out
-// (Tom: "you lost money over time ... as your car got hurt"). createRun( { road, job, rig, haul, view, sound, say, luck } ) keeps it all;
+// police, what hurts and what pays. createRun( { road, job, rig, view, sound, say, luck } ) keeps it all;
 // step( dt, { steer, gas, nitro, jump, blast, fire } ) moves it on (steer: 1 is right) and draw() hands its sprites to the
 // picture. Without a view it still runs, which is how the tests and the balance robot drive it.
 //
@@ -18,21 +17,21 @@ const SIZE = { bike: [ 2.4, 0.9, 0.35 ], swat0: [ 6, 2.4, 2.6 ], bus: [ 11, 2.6,
 const PARKED = t => t.kind === 'block' || t.kind === 'stall';
 const silent = { shot() {}, rocket() {}, drip() {}, boing() {}, whoomp() {}, bang() {}, pop() {}, till() {}, star() {}, over() {} };
 
-export function createRun( { road, job, rig, haul = haulOf( { job, rig } ), view = null, sound = silent, say = () => {}, luck = Math.random } ) {
+export function createRun( { road, job, rig, view = null, sound = silent, say = () => {}, luck = Math.random } ) {
 
 	const { under, over, lights } = view ?? {};
 	const rand = ( a, b ) => a + luck() * ( b - a ), pick = list => list[ Math.floor( luck() * list.length ) ], S = road.side, night = job.hour === 'night' ? 1 : job.hour === 'dusk' ? 0.55 : 0;
 	const place = c => { c.x = road.xAt( c.y ) + c.off; c.vx = road.slopeAt( c.y ) * c.vy + c.vo; return c; };
 	const unplace = c => { c.off = c.x - road.xAt( c.y ); c.vo = c.vx - road.slopeAt( c.y ) * c.vy; };
-	const body = ( kind, off, y, vy, more = {} ) => { const [ l, w, m ] = SIZE[ kind ] ?? SIZE[ kind.slice( 0, - 1 ) ] ?? [ 4.5, 1.95, 1 ]; return place( { kind, off, y, vy, vo: 0, a: vy < 0 ? - UP : UP, w: 0, l, wide: w, m, hp: l > 10 ? 200 : 55, ...more } ); };
+	const body = ( kind, off, y, vy, more = {} ) => { const [ l, w, m ] = SIZE[ kind ] ?? SIZE[ kind.slice( 0, - 1 ) ] ?? [ 4.5, 1.95, 1 ]; return place( { kind, off, y, vy, vo: 0, a: vy < 0 ? - UP : UP, w: 0, l, wide: w, m, hp: l > 10 ? 200 : SOUND, ...more } ); };
 
 	const you = body( 'mine', road.lanes[ Math.floor( road.lanes.length / 2 ) ], 0, 16, { l: rig.l, wide: rig.wide, m: rig.m, hp: rig.hp, spin: 0 } );
-	const state = { on: true, over: null, full: haul, loot: haul, hp: rig.hp, nitro: rig.tank, burning: false, combo: 0, comboFor: 0, best: 0, time: 0, air: 0, flat: 0, slick: 0, held: 0, wrecks: 0, close: 0, fell: [], rattled: 0, gas: 0, slip: 0, nearest: 999, wrong: 0, soft: false, top: 0, jumpIn: 0, blastIn: 0, shot: 0, hits: 0, bounty: 0, fined: 0, armIn: 0, arm: null, ...Object.fromEntries( Object.keys( ARMS ).map( k => [ k, ARMS[ k ][ rig[ k ] ?? 0 ] ] ) ) };
+	const state = { on: true, over: null, cash: 0, bags: 0, hp: rig.hp, nitro: rig.tank, burning: false, combo: 0, comboFor: 0, best: 0, time: 0, air: 0, flat: 0, slick: 0, held: 0, wrecks: 0, close: 0, fell: [], rattled: 0, gas: 0, slip: 0, nearest: 999, wrong: 0, soft: false, top: 0, jumpIn: 0, blastIn: 0, shot: 0, hits: 0, punch: 0, armIn: 0, arm: null, ...Object.fromEntries( Object.keys( ARMS ).map( k => [ k, ARMS[ k ][ rig[ k ] ?? 0 ] ] ) ) };
 	const tough = job.tough ?? 1;
 	// The crew, each at their own side: level, what they shoot with, seconds to the next shot, where they're looking.
 	const crew = [ [ 'dot', - 1 ], [ 'mack', 1 ] ].filter( ( [ id ] ) => rig[ id ] ).map( ( [ id, side ] ) => ( { id, side, level: rig[ id ], gun: GUNS[ rig[ id ] ], in: 1, look: UP - side * 1.2, kick: 0, out: false } ) ), aboard = id => crew.some( c => c.id === id && ! c.out ), guns = crew.filter( c => c.gun ).length, armed = guns + Object.keys( ARMS ).filter( k => rig[ k ] ).length * 0.6;
 	let cars = [], cops = [], logs = [], bits = [], puffs = [], floats = [], marks = [], flying = [], shots = [], rings = [], dropped = [], rockets = [], time = 0, shake = 0, copIn = 7, rivalIn = 16, dropIn = 24, dripped = 0;
-	const things = [], goodies = [];
+	const things = [], goodies = [], purse = Math.max( 50, Math.round( ( job.plain ?? job.pay ) * 0.007 / 10 ) * 10 );	// what a bag on the road holds
 
 	// --- what's waiting on the way ---
 
@@ -66,16 +65,16 @@ export function createRun( { road, job, rig, haul = haulOf( { job, rig } ), view
 			things.push( t );
 
 		} );
-		// Worth steering for: a can of nitro, and now and then a wrench. (No money: that's all in the boot.)
-		for ( let y = 200, i = 0; y < job.long - 60; y += rand( 230, 380 ), i ++ ) {
+		// Cash along the way, in lines worth steering for; now and then a wrench, or a can of nitro.
+		for ( let y = 150, i = 0; y < job.long - 60; y += rand( 85, 150 ), i ++ ) {
 
-			const wrong = road.coming.length && ! job.split && luck() < 0.3, off = pick( wrong ? road.coming : road.lanes ), kind = i % 3 === 2 ? 'wrench' : 'can';
+			const wrong = road.coming.length && ! job.split && luck() < 0.3, off = pick( wrong ? road.coming : road.lanes ), kind = i % 6 === 4 ? 'wrench' : i % 6 === 2 ? 'can' : 'bag';
 			const shut = things.some( t => t.kind !== 'oil' && t.kind !== 'ramp' && y > t.y - 40 && y < t.y + 60 );
 			if ( shut ) continue;
-			goodies.push( { kind, off, y, a: luck() * 9 } );
+			for ( let k = 0; k < ( kind === 'bag' ? wrong ? 3 : 2 : 1 ); k ++ ) goodies.push( { kind, off, y: y + k * 9, a: luck() * 9 } );
 
 		}
-		for ( const t of things ) if ( t.kind === 'ramp' ) goodies.push( { kind: luck() < 0.4 ? 'wrench' : 'can', off: road.lanes[ t.lane ], y: t.y + 26, a: 1, high: true } );
+		for ( const t of things ) if ( t.kind === 'ramp' ) for ( let k = 0; k < 3; k ++ ) goodies.push( { kind: 'bag', off: road.lanes[ t.lane ], y: t.y + 24 + k * 9, a: k, high: true } );
 		// The shoulder isn't a lane: somebody's broken down on it every so often, and some of them are waiting for you.
 		if ( job.stalls ) for ( let y = 170 + rand( 0, 60 ); y < job.long - 80; y += job.stalls * rand( 0.6, 1.3 ) ) for ( const s of ! job.split && luck() < 0.5 ? [ S, - S ] : [ S ] ) {
 
@@ -103,30 +102,19 @@ export function createRun( { road, job, rig, haul = haulOf( { job, rig } ), view
 	// --- nerve, which fills the nitro, and what a knock costs ---
 
 	const many = () => 1 + Math.min( 4, Math.floor( state.combo / 3 ) );
-	function cheer( x, y, word, nitro, big = false, paid = 0 ) { state.combo ++; state.comboFor = 3.2; state.best = Math.max( state.best, many() ); fuel( nitro * ( 0.85 + many() * 0.15 ) ); if ( paid ) float( x, y, `+${ dollars( paid ) }`, word, big ); else float( x, y, word, '', big ); }
-	const dollars = n => `$${ ( Math.max( 1, Math.round( n / 10 ) ) * 10 ).toLocaleString( 'en-US' ) }`;
+	// (n: what it's worth, more in a run of them; nitro: what it puts in the tank.)
+	function pay( n, x, y, word, nitro = 0, big = false ) { state.combo ++; state.comboFor = 3.2; state.best = Math.max( state.best, many() ); fuel( nitro * ( 0.85 + many() * 0.15 ) ); const got = Math.max( 10, Math.round( n * many() / 10 ) * 10 ); state.cash += got; float( x, y, `$${ got.toLocaleString( 'en-US' ) }`, word, big ); }
 	const fuel = n => { state.nitro = Math.min( rig.tank, state.nitro + n ); };
 	function hurt( n ) {
 
 		if ( n <= 0 || ! state.on ) return;
-		n *= tough; state.combo = 0;
+		state.combo = 0;
 		const was = state.hp / rig.hp;
 		state.hp -= n;
-		// What it shakes out of the boot: as much of the haul as it took of the car.
-		spill( Math.min( n, was * rig.hp ) / rig.hp * SPILL * state.full, n >= 3 );
+		if ( n >= 3 ) { float( you.x, you.y + 3, `-${ Math.round( n ) }` ); floats[ floats.length - 1 ].bad = true; }
 		for ( const at of FALLS ) if ( was > at && state.hp / rig.hp <= at && state.hp > 0 ) fall();
 		if ( state.hp > 0 ) return;
 		state.hp = 0; boom( you ); finish( 'WRECKED' );
-
-	}
-	function spill( worth, seen ) {
-
-		const lost = Math.min( state.loot, worth );
-		state.loot -= lost;
-		if ( ! seen || lost < 1 ) return;
-		float( you.x, you.y + 3, `-${ dollars( lost ) }` ); floats[ floats.length - 1 ].bad = true;
-		for ( let i = 0; i < Math.min( 5, 1 + lost / state.full * 14 ); i ++ ) toss( 'bag', you.x, you.y - you.l / 2, rand( - 8, 8 ), you.vy * rand( 0.35, 0.7 ) );
-		crumbs( you.x, you.y - you.l / 2, 9, [ 0.45, 0.8, 0.4 ], 8 );
 
 	}
 	const toss = ( sprite, x, y, vx, vy ) => { flying.push( { sprite, x, y, z: 1, a: 1, w: rand( - 9, 9 ), vx, vy, vz: rand( 5, 9 ), age: 0 } ); cap( flying, 60 ); };
@@ -140,13 +128,15 @@ export function createRun( { road, job, rig, haul = haulOf( { job, rig } ), view
 		c.out = true; state.fell.push( c.id ); toss( `${ c.id }${ Math.min( 3, c.level ) }`, p.x, p.y, c.side * 11, you.vy * 0.6 ); say( `${ c.id.toUpperCase() } FELL OUT` ); sound.boing();
 
 	}
+	// Worn away, not knocked: no figure, but it counts.
+	function wear( n ) { if ( ! state.on ) return; const was = state.hp / rig.hp; state.hp -= n; for ( const at of FALLS ) if ( was > at && state.hp / rig.hp <= at && state.hp > 0 ) fall(); if ( state.hp <= 0 ) { state.hp = 0; boom( you ); finish( 'WRECKED' ); } }
 	function finish( how ) { if ( state.over ) return; state.over = how; state.on = false; state.burning = false; if ( how === 'MADE IT' ) sound.till(); else sound.over(); }
-	function wreck( c, mine ) { if ( c.dead ) return; c.dead = true; c.loose = true; c.gone = 0; boom( c ); if ( ! mine || ! state.on ) return; state.wrecks ++; if ( ! c.cop ) { fine( c ); return; } reward( c, c.rival ? 'HIJACKERS OUT' : 'POLICE CAR OUT' ); if ( c.rival ) { rivalIn = Math.max( rivalIn, 7 ); } else if ( c.cop ) { copIn = Math.max( copIn, respawn() ); } }
-	// Cash for each of the police you're rid of, and a fine for anybody who was only driving to work.
-	function reward( c, word ) { const paid = Math.min( BOUNTY.each * job.pay, BOUNTY.most * job.pay - state.bounty ); state.bounty += paid; cheer( c.x, c.y, word, 0.6, true, paid ); }
-	function fine( c ) { const lost = Math.min( state.loot, FINE * state.full ); state.loot -= lost; state.fined += lost; float( c.x, c.y, `-${ dollars( lost ) }`, 'HIT AND RUN' ); floats[ floats.length - 1 ].bad = true; }
+	function wreck( c, mine ) { if ( c.dead ) return; c.dead = true; c.loose = true; c.gone = 0; boom( c ); if ( ! mine || ! state.on ) return; state.wrecks ++; if ( ! c.cop ) { float( c.x, c.y, 'KNOCKED OUT' ); return; } reward( c, c.rival ? 'HIJACKERS OUT' : 'POLICE CAR OUT' ); if ( c.rival ) { rivalIn = Math.max( rivalIn, 7 ); } else if ( c.cop ) { copIn = Math.max( copIn, respawn() ); } }
+	function reward( c, word ) { pay( purse * 1.5, c.x, c.y, word, 0.6, true ); }
 	// (Word gets round about a car with guns in it: they come quicker, and one more of them.)
-	const respawn = () => Math.max( 1.6, 7.5 - job.heat * 0.9 - ( tough - 1 ) * 0.8 ) * ( 1 - armed * 0.13 );
+	// (The first few jobs, they've not got the hang of it: fewer from up the road or on your bumper, longer between goes.)
+	const green = Math.exp( - ( job.n ?? 9 ) / 4 );
+	const respawn = () => 5 * green + Math.max( 1.6, 7.5 - job.heat * 0.9 - ( tough - 1 ) * 0.8 ) * ( 1 - armed * 0.13 );
 
 	// --- your car ---
 
@@ -177,8 +167,8 @@ export function createRun( { road, job, rig, haul = haulOf( { job, rig } ), view
 		// The edges: a fence, or a wall. Along it you scrape; into it you hit.
 		const r = you.wide / 2;
 		for ( const [ edge, dir ] of [ [ road.left + r, 1 ], [ road.right - r, - 1 ] ] ) if ( ( you.off - edge ) * dir < 0 ) { const hard = - you.vo * dir; you.off = edge; if ( hard > 0 ) you.vo = - you.vo * 0.35; if ( ! state.air && hard > 1.5 ) { hurt( ( hard - 1.5 ) * 0.55 * rig.soak ); sound.bang( hard / 14 ); jolt( hard / 16 ); crumbs( you.x - dir * r, you.y, 7, [ 1, 0.85, 0.5 ] ); you.vy *= 0.93; } }
-		// The shoulder's no lane either: the rumble strip, or the dirt past it, has the boot open before long.
-		if ( ! state.air && you.vy > 9 && road.rough( you.off ) ) { if ( ( state.rattled += dt ) > RATTLE.after ) { jolt( 0.22 ); spill( state.full * ( soft ? RATTLE.soft : RATTLE.rough ) * dt ); if ( ( dripped -= dt ) < 0 ) { dripped = 0.45; toss( 'bag', you.x, you.y - you.l / 2, rand( - 5, 5 ), you.vy * 0.5 ); } if ( ! state.warned ) { state.warned = true; say( 'RUMBLE STRIP' ); } } } else state.rattled = Math.max( 0, state.rattled - dt * 2 );
+		// The shoulder's no lane either: the rumble strip, or the dirt past it, shakes the car to bits.
+		if ( ! state.air && you.vy > 9 && road.rough( you.off ) ) { if ( ( state.rattled += dt ) > RATTLE.after ) { jolt( 0.22 ); wear( rig.hp * ( soft ? RATTLE.soft : RATTLE.rough ) * dt ); if ( ! state.warned ) { state.warned = true; say( 'RUMBLE STRIP' ); } } } else state.rattled = Math.max( 0, state.rattled - dt * 2 );
 		place( you );
 		you.a = Math.atan2( Math.max( 8, you.vy ), you.vx * 0.9 ) + you.spin;
 		if ( ( state.slip || state.flat > 0 ) && ! state.air ) { for ( const o of [ - 0.75, 0.75 ] ) { marks.push( { x: you.x + o, y: you.y - 1.4, a: Math.atan2( you.vy, you.vx ), l: you.vy * dt + 0.3 } ); if ( Math.random() < dt * 22 ) puff( you.x + o, you.y - 1.6, 0.45, [ 1, 0.97, 0.9 ], 0.5, 0.5, 2.2 ); } cap( marks, 420 ); }
@@ -198,8 +188,6 @@ export function createRun( { road, job, rig, haul = haulOf( { job, rig } ), view
 		const arm = input.fire === true ? state.arm : input.fire;
 		if ( arm && state[ arm ] > 0 && ! state.armIn && ! state.air ) fire( arm );
 		if ( aboard( 'mack' ) && state.hp < rig.hp * 0.5 ) state.hp += dt * 0.4;
-		// The boot won't shut on a car this bent: it blows away a little all the time, till a wrench sees to it.
-		if ( state.hp < rig.hp * LEAK.under ) { spill( state.full * LEAK.rate * dt ); if ( ( dripped -= dt ) < 0 ) { dripped = 0.5; toss( 'bag', you.x, you.y - you.l / 2, rand( - 5, 5 ), you.vy * 0.5 ); if ( ! state.open ) { state.open = true; say( 'THE BOOT\'S OPEN' ); } } } else state.open = false;
 		for ( const c of crew ) {
 
 			c.kick = Math.max( 0, c.kick - dt * 6 );
@@ -226,34 +214,43 @@ export function createRun( { road, job, rig, haul = haulOf( { job, rig } ), view
 
 	const parkedNear = far => things.filter( t => PARKED( t ) && t.y > you.y && t.y < you.y + far ).flatMap( t => t.parts.filter( p => p.car ).map( p => p.car ) );
 	// Who a rocket would go for: the nearest of the police ahead, and more or less in front.
-	const ahead = () => [ ...cops, ...parkedNear( 85 ) ].filter( c => c.cop && ! c.dead && c.y > you.y + 7 && c.y < you.y + 85 && Math.abs( c.off - you.off ) < 3.4 ).sort( ( a, b ) => a.y - b.y )[ 0 ];
+	const ahead = () => [ ...cops, ...parkedNear( 85 ) ].filter( c => c.cop && ! c.dead && c.y > you.y + 7 && c.y < you.y + 85 && Math.abs( c.off - you.off ) < 3.4 && ! rockets.some( r => r.to === c ) ).sort( ( a, b ) => a.y - b.y )[ 0 ];
 	// The one button: whichever of them there's somebody for just now, or none, so none are wasted.
 	function pickArm() {
 
 		if ( state.rocket && ahead() ) return 'rocket';
-		const behind = ( state.mines || state.oil ) && cops.some( c => ! c.dead && ! c.loose && c.y < you.y - 6 && c.y > you.y - 40 && Math.abs( c.off - you.off ) < 4 );
-		return ! behind ? null : state.oil ? 'oil' : 'mines';
+		if ( state.slam && beside().length ) return 'slam';
+		const behind = ( state.mines || state.oil ) && cops.some( c => ! c.dead && ! c.loose && c.y < you.y - 6 && c.y > you.y - 22 && Math.abs( c.off - you.off ) < 2.6 );
+		return ! behind ? null : state.mines ? 'mines' : 'oil';
 
 	}
+	const beside = () => cops.filter( c => ! c.dead && ! c.loose && Math.abs( c.y - you.y ) < 5.5 && Math.abs( c.off - you.off ) < 6.6 );
 	function fire( arm ) {
 
 		state[ arm ] --; state.armIn = 0.4;
 		const y = you.y - you.l / 2 - 1.6;
 		if ( arm === 'rocket' ) { rockets.push( { off: you.off, y: you.y + you.l / 2 + 1, vy: you.vy + 46, to: ahead(), age: 0 } ); sound.rocket(); jolt( 0.3 ); }
-		else if ( arm === 'oil' ) { dropped.push( { kind: 'oil', off: you.off, y, a: luck() * TAU, hit: new Set() } ); sound.drip(); }
+		else if ( arm === 'slam' ) {
+
+			// Out of both doors at once, and whoever's there goes the way they were leaning.
+			state.punch = 0.28; sound.bang( 1 ); jolt( 0.5 );
+			for ( const c of [ ...beside(), ...cars.filter( c => Math.abs( c.y - you.y ) < 5 && Math.abs( c.off - you.off ) < 5 && c.l < 10 ) ] ) { const side = Math.sign( c.off - you.off ) || 1; c.loose = true; c.gone = 0; c.hitAt = time; c.ramming = 0; c.vo = side * 15; c.w = side * rand( - 5, - 2 ); if ( c.cop ) c.hp -= 70; place( c ); crumbs( c.x - side, c.y, 9, [ 1, 0.88, 0.45 ] ); if ( c.hp <= 0 ) wreck( c, true ); }
+
+		} else if ( arm === 'oil' ) { dropped.push( { kind: 'oil', off: you.off, y, a: luck() * TAU, hit: new Set() } ); sound.drip(); }
 		else { for ( const o of [ - 3, 0, 3 ] ) if ( ! road.soft( you.off + o ) ) dropped.push( { kind: 'bomb', off: you.off + o, y: y - Math.abs( o ) * 0.4, a: 0, hit: new Set() } ); sound.drip(); }
 
 	}
 	// What's been dropped and who drives over it, and what's in the air.
 	function arms( dt ) {
 
+		state.punch = Math.max( 0, state.punch - dt );
 		for ( const d of dropped ) for ( const c of cops ) {
 
 			if ( c.dead || d.gone || d.hit.has( c ) || Math.abs( c.y - d.y ) > 1.4 + c.l / 2 || Math.abs( c.off - d.off ) > ( d.kind === 'oil' ? 2.9 : 0.9 + c.wide / 2 ) ) continue;
 			d.hit.add( c );
 			const way = luck() < 0.5 ? - 1 : 1;
 			c.loose = true; c.hitAt = time; c.ramming = 0;
-			if ( d.kind === 'oil' ) { c.gone = - 0.9; c.w = way * rand( 4, 7 ); c.vo = way * rand( 5, 9 ); c.hp -= 16; if ( c.hp > 0 ) cheer( c.x, c.y, 'SPUN OUT', 0.2 ); }
+			if ( d.kind === 'oil' ) { c.gone = - 0.9; c.w = way * rand( 4, 7 ); c.vo = way * rand( 5, 9 ); c.hp -= 16; if ( c.hp > 0 ) pay( purse * 0.5, c.x, c.y, 'SPUN OUT', 0.2 ); }
 			else { d.gone = true; c.gone = - 0.4; c.w = way * 5; c.vo = way * 6; c.vy *= 0.6; c.hp -= 125; if ( c.hp > 0 ) boom( { ...c, vy: c.vy } ); }
 			place( c );
 			if ( c.hp <= 0 ) wreck( c, true );
@@ -288,7 +285,7 @@ export function createRun( { road, job, rig, haul = haulOf( { job, rig } ), view
 			if ( c.dead || d > reach + c.l / 4 || c.l >= 10 ) continue;
 			const hard = 1 - d / ( reach + 3 ), side = Math.abs( dx ) < 0.6 ? ( luck() < 0.5 ? - 1 : 1 ) : Math.sign( dx );
 			if ( parked.includes( c ) ) { freed( c ); boom( c ); }
-			c.loose = true; c.gone = 0; c.hitAt = time; c.vo = side * ( 8 + 11 * hard ); c.vy = you.vy + ( dy > 0 ? 9 : - 13 ) * ( 0.4 + hard ); c.w = side * rand( - 4, - 1.5 ); c.hp -= 14 + 16 * hard; place( c );
+			c.loose = true; c.gone = 0; c.hitAt = time; c.vo = side * ( 8 + 11 * hard ); c.vy = you.vy + ( dy > 0 ? 9 : - 13 ) * ( 0.4 + hard ); c.w = side * rand( - 4, - 1.5 ); c.hp -= 20 + 24 * hard; place( c );
 			if ( c.hp <= 0 ) wreck( c, true );
 
 		}
@@ -358,7 +355,8 @@ export function createRun( { road, job, rig, haul = haulOf( { job, rig } ), view
 			passed( c );
 
 		}
-		cars = cars.filter( c => ! c.lost && c.y > from - 25 && c.y < to + 40 && ! ( c.dead && c.gone > 9 ) );
+		// (What you've gone past is out of sight and out of the way: the police have a clear road behind you.)
+		cars = cars.filter( c => ! c.lost && ! ( c.way > 0 && you.vy > 24 && c.y < you.y - 24 && ! c.loose ) && c.y > from - 25 && c.y < to + 40 && ! ( c.dead && c.gone > 9 ) );
 
 	}
 
@@ -372,7 +370,7 @@ export function createRun( { road, job, rig, haul = haulOf( { job, rig } ), view
 		if ( was === undefined || was === ahead || c.told || ! state.on || state.air || Math.abs( you.vy - c.vy ) < 6 || time - ( c.hitAt ?? - 9 ) < 1 ) return;
 		const room = Math.abs( c.off - you.off ) - ( c.wide + you.wide ) / 2;
 		if ( room > 1.15 ) return;
-		c.told = true; state.close ++; cheer( ( c.x + you.x ) / 2, you.y, c.way < 0 ? 'HEAD-ON' : 'CLOSE', c.way < 0 ? 0.55 : 0.32 ); sound.pop( state.combo );
+		c.told = true; state.close ++; pay( purse * ( c.way < 0 ? 0.35 : 0.16 ), ( c.x + you.x ) / 2, you.y, c.way < 0 ? 'HEAD-ON' : 'CLOSE', c.way < 0 ? 0.55 : 0.32 ); sound.pop( state.combo );
 
 	}
 
@@ -383,7 +381,7 @@ export function createRun( { road, job, rig, haul = haulOf( { job, rig } ), view
 		hijack( dt ); fromAbove( dt );
 		const far = you.y / job.long, want = Math.min( 5 + armed / 2 + ( tough - 1 ), Math.round( 0.45 + job.heat * ( 0.42 + 0.5 * far ) + armed * 0.5 ) ), alive = cops.filter( c => ! c.dead && ! c.rival && ! c.head ).length;
 		// A speed trap wakes up as you go by.
-		for ( const t of things ) if ( t.trap && t.y < you.y - 4 && t.parts.length && state.on ) { const c = t.parts[ 0 ].car; t.parts = []; t.trap = false; if ( you.y - t.y > 30 ) continue; Object.assign( c, { still: false, stalled: false, m: 1, vy: Math.max( 14, you.vy * 0.7 ), flank: S, mood: rand( 1.5, 2.5 ), ramming: 0, hp: 62 * ( 0.6 + 0.4 * tough ) } ); cops.push( c ); say( 'SPEED TRAP' ); state.met = true; sound.star(); }
+		for ( const t of things ) if ( t.trap && t.y < you.y - 4 && t.parts.length && state.on ) { const c = t.parts[ 0 ].car; t.parts = []; t.trap = false; if ( you.y - t.y > 30 ) continue; Object.assign( c, { still: false, stalled: false, m: 1, vy: Math.max( 14, you.vy * 0.7 ), flank: S, mood: rand( 1.5, 2.5 ), ramming: 0, hp: SOUND * ( 0.6 + 0.4 * tough ) } ); cops.push( c ); say( 'SPEED TRAP' ); state.met = true; sound.star(); }
 		if ( state.on && you.y < job.long - 120 && ( copIn -= dt ) < 0 && alive < want ) {
 
 			copIn = respawn();
@@ -391,10 +389,12 @@ export function createRun( { road, job, rig, haul = haulOf( { job, rig } ), view
 			if ( type ) special( type ); else {
 
 			const swat = job.heat > 3 && luck() < 0.35, off = pick( road.lanes );
-			cops.push( body( swat ? 'swat0' : 'cop0', off, you.y - 62 + guns * 9, Math.max( 24, you.vy + 8 ), { cop: true, swat, hp: ( swat ? 130 : 62 ) * ( 0.6 + 0.4 * tough ), flank: luck() < 0.5 ? 1 : - 1, mood: rand( 1.5, 3 ), ramming: 0 } ) );
+			// (Not all of them come from behind: some are waiting up the road, and drop back onto you.)
+			const front = luck() < 0.4 * ( 1 - green ) && you.y < job.long - 320 && ! things.some( t => t.kind === 'block' && Math.abs( t.y - you.y - 100 ) < 60 );
+			cops.push( body( swat ? 'swat0' : 'cop0', off, front ? you.y + 100 : you.y - 32, front ? Math.max( 18, you.vy * 0.7 ) : Math.max( 24, you.vy + 10 ), { cop: true, swat, tail: luck() < 0.4 * ( 1 - green ), hp: ( swat ? 140 : SOUND ) * ( 0.6 + 0.4 * tough ), flank: luck() < 0.5 ? 1 : - 1, mood: rand( 1.5, 3 ), ramming: 0 } ) );
 
 			}
-			if ( ! state.met ) { state.met = true; say( 'POLICE BEHIND YOU' ); sound.star(); }
+			if ( ! state.met ) { state.met = true; say( 'POLICE' ); sound.star(); }
 
 		}
 		let nearest = 999;
@@ -402,25 +402,27 @@ export function createRun( { road, job, rig, haul = haulOf( { job, rig } ), view
 
 			if ( c.dead ) { loosen( c, dt ); continue; }
 			if ( c.loose ) { loosen( c, dt ); if ( c.gone > 0.75 ) { c.loose = false; c.gone = 0; } continue; }
+			// (Dropped right out of the picture, one's back at the bottom of it: they don't give up.)
+			if ( you.y - c.y > 48 && state.on && ! c.head ) { c.y = you.y - 34; c.vy = Math.max( c.vy, you.vy + 6 ); }
 			const dy = you.y - c.y, dx = you.off - c.off, d = Math.hypot( dx, dy );
 			if ( c.head ) { headOn( c, dt, dy ); continue; }
 			if ( ! c.rival ) nearest = Math.min( nearest, d );
 			// Alongside, then over into you. It gets its breath back between goes.
 			c.mood -= dt;
-			if ( c.ramming > 0 ) c.ramming -= dt; else if ( c.shoots ) shootBack( c, dt, dx, dy ); else if ( c.mood < 0 && ! c.sly && Math.abs( dy ) < 5.5 && Math.abs( dx ) < 6 && state.on ) { c.ramming = 0.65; c.mood = rand( 2.8, 4.6 ) - job.heat * 0.35; if ( luck() < 0.4 ) c.flank *= - 1; }
+			if ( c.ramming > 0 ) c.ramming -= dt; else if ( c.shoots ) shootBack( c, dt, dx, dy ); else if ( c.mood < 0 && ! c.sly && ( c.tail ? dy > 0 && dy < 13 && Math.abs( dx ) < 2 : Math.abs( dy ) < 5.5 && Math.abs( dx ) < 6 ) && state.on ) { c.ramming = c.tail ? 0.9 : 0.65; c.mood = rand( 2.8, 4.6 ) - job.heat * 0.35 + 3 * green; if ( luck() < 0.4 ) c.flank *= - 1; }
 			const wide = c.rival || c.gun ? 5.2 : c.bike ? 2.9 : 3.4, beside = clamp( you.off + c.flank * wide, road.left + 1.2, road.right - 1.2 );
-			let to = c.ramming > 0 ? you.off : Math.abs( dy ) < 22 ? Math.abs( beside - you.off ) < 2 ? you.off - c.flank * wide : beside : c.off;
+			let to = c.ramming > 0 || c.tail && dy > 5 && dy < 30 ? you.off : Math.abs( dy ) < 22 ? Math.abs( beside - you.off ) < 2 ? you.off - c.flank * wide : beside : c.off;
 			// The unmarked one goes past, gets in your lane, and stops.
 			if ( c.sly && dy < - 7 ) { to = you.off; if ( ( c.brake = ( c.brake ?? 1.2 ) - dt ) < - 0.85 ) c.brake = rand( 1.5, 2.8 ); }
 			const stamping = c.sly && c.brake < 0 && dy < - 5;
 			// Round what's in front, if it sees it in time.
 			const look = 10 + c.vy * 0.42;
 			let slow = false;
-			for ( const o of [ ...cars, ...cops ] ) { if ( o === c ) continue; const f = o.y - c.y; if ( f > 0 && f < look && Math.abs( o.off - c.off ) < ( c.bike ? 1.6 : 2.3 ) && o.vy < c.vy - 1 ) { const s = Math.sign( c.off - o.off || c.flank ); to = clamp( o.off + s * ( c.bike ? 1.9 : 3.4 ), road.left + 1.2, road.right - 1.2 ); slow = f < 9; } }
+			for ( const o of [ ...cars, ...cops ] ) { if ( o === c ) continue; const f = o.y - c.y; if ( f > 0 && f < look && Math.abs( o.off - c.off ) < ( c.bike ? 1.6 : 2.3 ) && o.vy < c.vy - 1 ) { const s = Math.sign( c.off - o.off || c.flank ); to = clamp( o.off + s * ( c.bike ? 1.9 : 3.4 ), road.left + 1.2, road.right - 1.2 ); slow = f < 7; } }
 			for ( const t of things ) if ( t.kind === 'block' && t.y > c.y && t.y - c.y < 60 ) to = road.lanes[ t.lane ]; else if ( t.kind === 'works' && t.y - 25 < c.y + 25 && t.y + t.long > c.y && Math.abs( road.lanes[ t.lane ] - to ) < 2.6 ) to = road.lanes[ t.lane ? t.lane - 1 : 1 ];
 			// (It keeps up with anything, a shade faster than you are.)
-			const top = clamp( you.vy + ( dy > 4 ? Math.min( 13 + guns * 4, dy * 0.5 ) : c.sly && dy > - 15 ? 12 : dy < - 1 ? c.sly ? stamping ? - you.vy * 0.6 : 0 : - 5 : 0.5 ), state.on && you.vy > 6 ? 8 : 0, Math.max( 47 + job.heat * 2.6, rig.top + 4 + Math.max( 1, job.heat ) ) - ( c.swat ? 3 : 0 ) );
-			c.vy += clamp( ( slow ? Math.min( top, 24 ) : top ) - c.vy, - ( stamping ? 34 : 26 ) * dt, 17 * dt );
+			const top = clamp( you.vy + ( c.tail && c.ramming > 0 && dy > 0 ? 9 : c.tail && dy > 0 && dy < 9 ? - 1.5 : dy > 4 ? Math.min( 17, 2 + dy * 0.7 ) : dy < - 25 ? - 13 : c.sly && dy > - 15 ? 12 : dy < - 1 ? c.sly ? stamping ? - you.vy * 0.6 : 0 : - 5 : 0.5 ), state.on && you.vy > 6 ? 8 : 0, Math.max( 47 + job.heat * 2.6, rig.top + 4 + Math.max( 1, job.heat ), you.vy + 5 ) - ( c.swat ? 2 : 0 ) );
+			c.vy += clamp( ( slow ? Math.min( top, Math.max( 24, you.vy * 0.8 ) ) : top ) - c.vy, - ( stamping ? 34 : 26 ) * dt, 23 * dt );
 			c.vo += clamp( clamp( ( to - c.off ) * 2.6, - 9, 9 ) * Math.min( 1, c.vy / 12 ) + ( c.ramming > 0 ? Math.sign( dx ) * 3 : 0 ) - c.vo, - 38 * dt, 38 * dt );
 			c.y += c.vy * dt; c.off += c.vo * dt;
 			if ( c.off < road.left + 1 || c.off > road.right - 1 ) { c.off = clamp( c.off, road.left + 1, road.right - 1 ); if ( Math.abs( c.vo ) > 7 ) { c.hp -= 12; crumbs( c.x, c.y, 6, [ 1, 0.85, 0.4 ] ); if ( c.hp <= 0 ) wreck( c, d < 40 ); } c.vo *= - 0.3; }
@@ -444,11 +446,11 @@ export function createRun( { road, job, rig, haul = haulOf( { job, rig } ), view
 			const y = you.y + 210;
 			if ( y > job.long - 40 || things.some( t => t.kind === 'block' && Math.abs( t.y - y ) < 120 ) ) return;
 			const lane = road.lanes.reduce( ( a, off ) => Math.abs( off - you.off ) < Math.abs( a - you.off ) ? off : a );
-			cops.push( body( 'cop0', lane, y, - 21, { ...from, head: true, hp: 62 * strong } ) );
+			cops.push( body( 'cop0', lane, y, - 21, { ...from, head: true, hp: SOUND * strong } ) );
 
-		} else if ( type === 'bike' ) cops.push( body( 'bike0', S * ( road.mine + 0.9 ), you.y - 62, fast, { ...from, bike: true, shoots: { hurt: 2.4, every: [ 1, 1.9 ] }, hp: 26 * strong } ) );
-		else if ( type === 'gun' ) cops.push( body( 'gun0', pick( road.lanes ), you.y - 62, fast, { ...from, gun: true, shoots: { hurt: 4.2, every: [ 1.3, 2.2 ] }, hp: 70 * strong } ) );
-		else cops.push( body( 'sly0', pick( road.lanes ), you.y - 62, fast, { ...from, sly: true, hp: 75 * strong } ) );
+		} else if ( type === 'bike' ) cops.push( body( 'bike0', S * ( road.mine + 0.9 ), you.y - 32, fast, { ...from, bike: true, shoots: { hurt: 2.4, every: [ 1, 1.9 ] }, hp: 40 * strong } ) );
+		else if ( type === 'gun' ) cops.push( body( 'gun0', pick( road.lanes ), you.y - 32, fast, { ...from, gun: true, shoots: { hurt: 4.2, every: [ 1.3, 2.2 ] }, hp: SOUND * strong } ) );
+		else cops.push( body( 'sly0', pick( road.lanes ), you.y - 32, fast, { ...from, sly: true, hp: SOUND * strong } ) );
 		if ( ! told.has( type ) || type === 'head' ) { told.add( type ); say( word ); if ( state.met ) sound.star(); }
 
 	}
@@ -467,7 +469,7 @@ export function createRun( { road, job, rig, haul = haulOf( { job, rig } ), view
 
 		if ( ! job.rivals || ! state.on || you.y > job.long - 200 || ( rivalIn -= dt ) > 0 || cops.filter( c => c.rival && ! c.dead ).length >= job.rivals ) return;
 		rivalIn = Math.max( 6, 17 - job.n * 0.2 );
-		cops.push( body( 'rival0', pick( road.lanes ), you.y - 48, Math.max( 24, you.vy + 9 ), { cop: true, rival: true, shoots: { hurt: 3.2, every: [ 0.8, 1.5 ] }, hp: 48 * tough, flank: luck() < 0.5 ? 1 : - 1, mood: 1.5, ramming: 0 } ) );
+		cops.push( body( 'rival0', pick( road.lanes ), you.y - 48, Math.max( 24, you.vy + 9 ), { cop: true, rival: true, shoots: { hurt: 3.2, every: [ 0.8, 1.5 ] }, hp: 70 * tough, flank: luck() < 0.5 ? 1 : - 1, mood: 1.5, ramming: 0 } ) );
 		if ( ! state.robbed ) { state.robbed = true; say( 'HIJACKERS' ); sound.star(); }
 
 	}
@@ -507,8 +509,8 @@ export function createRun( { road, job, rig, haul = haulOf( { job, rig } ), view
 			sound.bang( Math.min( 1.3, hit.hard / 15 ) ); jolt( Math.min( 1.4, hit.hard / 18 ) );
 			crumbs( hit.x, hit.y, Math.min( 16, 3 + hit.hard * 0.7 ), [ 1, 0.88, 0.45 ] );
 			puffs.push( { x: hit.x, y: hit.y, vy: you.vy, s: Math.min( 1.7, 0.5 + hit.hard / 18 ), star: true, c: [ 1, 1, 1 ], alpha: 1, long: 0.16, rise: 0.8, a: Math.random() * TAU, age: 0 } );
-			c.hp -= hit.hard * ( c.cop ? 3 : 2.2 ) * ( 1 + rig.ram * 0.28 );
-			if ( ! c.dead && ! again ) hurt( clamp( ( hit.hard - 2 ) * ( c.cop && ! c.still ? 0.85 : 1.25 ) * rig.soak, 0, 62 ) );
+			// (The same knock takes the same off both cars; a ram bar's what tips it.)
+			if ( ! again ) { const knock = dent( hit.hard ) * tough; c.hp -= knock * ( 1 + rig.ram * 0.2 ); if ( ! c.dead ) hurt( knock * rig.soak ); }
 			c.still = false;
 			if ( c.l < 10 ) { c.loose = true; c.gone = 0; }
 			if ( still.includes( c ) ) freed( c );
@@ -525,7 +527,7 @@ export function createRun( { road, job, rig, haul = haulOf( { job, rig } ), view
 			if ( hit.hard < 4 ) continue;
 			const seen = Math.abs( hit.y - you.y ) < 70;
 			if ( seen ) { sound.bang( Math.min( 0.8, hit.hard / 25 ) ); crumbs( hit.x, hit.y, 6, [ 1, 0.88, 0.45 ] ); }
-			for ( const c of [ a, b ] ) { c.hp -= hit.hard * 2; c.hitAt = time; if ( c.l < 10 ) { c.loose = true; c.gone = 0; } if ( c.hp <= 0 ) wreck( c, seen && c.cop ); }
+			for ( const c of [ a, b ] ) { c.hp -= dent( hit.hard ); c.hitAt = time; if ( c.l < 10 ) { c.loose = true; c.gone = 0; } if ( c.hp <= 0 ) wreck( c, seen && c.cop ); }
 
 		}
 
@@ -547,7 +549,7 @@ export function createRun( { road, job, rig, haul = haulOf( { job, rig } ), view
 			const near = Math.abs( t.y - you.y );
 			if ( t.kind === 'spikes' && ! t.done && near < you.l / 2 + 0.4 && you.off > Math.min( off, road.lanes[ t.lane + t.wide - 1 ] ) - 1.9 - you.wide / 3 && you.off < Math.max( off, road.lanes[ t.lane + t.wide - 1 ] ) + 1.9 + you.wide / 3 ) { t.done = true; state.flat = 5.5 - rig.tyres * 0.5; hurt( 7 ); say( 'TYRES GONE' ); sound.bang( 0.8 ); }
 			if ( t.kind === 'oil' && near < 2.6 && Math.abs( off - you.off ) < 2.3 ) state.slick = Math.max( state.slick, 1.1 - rig.tyres * 0.1 );
-			if ( t.kind === 'ramp' && ! t.done && Math.abs( t.y - 0 - you.y ) < 2.5 && Math.abs( off - you.off ) < 1.9 ) { t.done = true; if ( you.vy > 18 ) { state.air = state.flew = clamp( you.vy / 34, 0.7, 1.7 ); state.flat = 0; you.spin = 0; you.w = 0; sound.star(); cheer( you.x, you.y, 'AIRBORNE', 0.3, true ); } }
+			if ( t.kind === 'ramp' && ! t.done && Math.abs( t.y - 0 - you.y ) < 2.5 && Math.abs( off - you.off ) < 1.9 ) { t.done = true; if ( you.vy > 18 ) { state.air = state.flew = clamp( you.vy / 34, 0.7, 1.7 ); state.flat = 0; you.spin = 0; you.w = 0; sound.star(); pay( purse * 0.5, you.x, you.y, 'AIRBORNE', 0.3, true ); } }
 			for ( const p of t.parts ) {
 
 				if ( p.car || p.gone || Math.abs( p.y - you.y ) > you.l / 2 + p.r * 0.5 || Math.abs( p.off - you.off ) > you.wide / 2 + ( p.sprite === 'cone' ? 0.3 : p.r ) ) continue;
@@ -563,7 +565,7 @@ export function createRun( { road, job, rig, haul = haulOf( { job, rig } ), view
 
 			if ( g.gone || Math.abs( g.y - you.y ) > you.l / 2 + 1.3 || Math.abs( g.off - you.off ) > you.wide / 2 + 1.25 + ( aboard( 'dot' ) ? 1 : 0 ) || g.high && ! state.air || ! state.on ) continue;
 			g.gone = true;
-			if ( g.kind === 'wrench' ) { state.hp = Math.min( rig.hp, state.hp + 25 ); float( you.x, g.y, 'MENDED' ); sound.till(); } else { fuel( 1.2 ); float( you.x, g.y, 'NITRO' ); sound.till(); }
+			if ( g.kind === 'bag' ) { state.bags ++; pay( purse, you.x, g.y, '', 0, true ); sound.pop( state.combo ); crumbs( you.x, g.y, 9, [ 0.45, 0.8, 0.4 ], 8 ); } else if ( g.kind === 'wrench' ) { state.hp = Math.min( rig.hp, state.hp + 25 ); float( you.x, g.y, 'MENDED' ); sound.till(); } else { fuel( 1.2 ); float( you.x, g.y, 'NITRO' ); sound.till(); }
 
 		}
 
@@ -597,7 +599,7 @@ export function createRun( { road, job, rig, haul = haulOf( { job, rig } ), view
 			for ( const k of [ 'flat', 'slick' ] ) state[ k ] = Math.max( 0, state[ k ] - dt );
 			if ( state.air > 0 && ( state.air -= dt ) <= 0 ) { state.air = 0; land(); }
 			if ( ( state.comboFor -= dt ) <= 0 ) state.combo = 0;
-			if ( road.wrongWay( you.off ) && you.vy > 22 && ! state.air ) { if ( ( state.wrong += dt ) > 1 ) { state.wrong -= 1; cheer( you.x, you.y, 'WRONG WAY', 0.15 ); } } else state.wrong = 0;
+			if ( road.wrongWay( you.off ) && you.vy > 22 && ! state.air ) { if ( ( state.wrong += dt ) > 1 ) { state.wrong -= 1; pay( purse * 0.22, you.x, you.y, 'WRONG WAY', 0.15 ); } } else state.wrong = 0;
 			if ( state.hp < rig.hp * 0.42 && Math.random() < dt * 26 ) puff( you.x, you.y + 1.6, 0.7, state.hp < rig.hp * 0.2 ? [ 0.25, 0.2, 0.3 ] : [ 0.75, 0.72, 0.72 ], 0.7, 0.9, 2, you.vy * 0.3 );
 			if ( was < job.long && you.y >= job.long ) finish( 'MADE IT' );
 
@@ -638,20 +640,21 @@ export function createRun( { road, job, rig, haul = haulOf( { job, rig } ), view
 		}
 		for ( const d of dropped ) { const x = road.xAt( d.y ) + d.off; if ( d.kind === 'oil' ) under.put( 'oil', x, d.y, 0.18, d.a, 1.35 ); else { shadeOf( x, d.y, UP, 1, 1, 0.2 ); under.put( 'bomb', x, d.y, 0.3 ); if ( flash ) lights.put( 'glow', x, d.y, 0.8, 0, 0.9, 1, 0.15, 0.1, 0.8 ); } }
 		for ( const r of rockets ) { const x = road.xAt( r.y ) + r.off; shadeOf( x, r.y, UP, 0.7, 2, 1 ); over.put( 'rocket', x, r.y, 2, UP + Math.atan( - road.slopeAt( r.y ) ) ); lights.put( 'glow', x, r.y - 1.3, 2, 0, 1.4, 1, 0.6, 0.2, 0.8 ); }
-		for ( const g of goodies ) if ( ! g.gone && seen( g.y ) ) { const x = road.xAt( g.y ) + g.off, p = 1 + Math.sin( time * 5 + g.a ) * 0.09, z = g.high ? 3 : 0.5; under.put( 'round', x, g.y, 0.2, 0, 1.35 * p, 1, 0.88, 0.3, g.high ? 0.2 : 0.42 ); under.put( g.kind, x, g.y, z, UP + Math.sin( time * 3 + g.a ) * 0.14, 1.1 * p ); if ( night ) lights.put( 'glow', x, g.y, 1, 0, 1.3, 1, 0.85, 0.3, 0.35 * night ); }
+		for ( const g of goodies ) if ( ! g.gone && seen( g.y ) ) { const x = road.xAt( g.y ) + g.off, p = 1 + Math.sin( time * 5 + g.a ) * 0.09, z = g.high ? 3 : 0.5; under.put( 'round', x, g.y, 0.2, 0, 1.35 * p, 1, 0.88, 0.3, g.high ? 0.2 : 0.42 ); under.put( g.kind, x, g.y, z, UP + Math.sin( time * 3 + g.a ) * 0.14, ( g.kind === 'bag' ? 1.35 : 1.1 ) * p ); if ( night ) lights.put( 'glow', x, g.y, 1, 0, 1.3, 1, 0.85, 0.3, 0.35 * night ); }
 		for ( const l of logs ) { const x = road.xAt( l.y ) + l.off; shadeOf( x, l.y, UP + l.a, 0.6, 5, 0.25 + l.z * 0.3, 0.3 ); under.put( 'log', x, l.y, 0.4 + l.z, UP + l.a, 1.1 ); }
 		const parked = things.filter( t => PARKED( t ) && seen( t.y ) ).flatMap( t => t.parts.filter( p => p.car ).map( p => p.car ) );
 		for ( const list of [ cars, parked, cops ] ) for ( const c of list ) {
 
 			if ( ! seen( c.y ) ) continue;
 			shadeOf( c.x, c.y, c.a, c.wide, c.l );
-			const t = 1 - clamp( 1 - c.hp / 55, 0, 0.3 ), ca = Math.cos( c.a ), sa = Math.sin( c.a );
+			const t = 1 - clamp( 1 - c.hp / SOUND, 0, 0.3 ), ca = Math.cos( c.a ), sa = Math.sin( c.a );
 			if ( c.dead ) { under.put( 'wreck', c.x, c.y, 0.5, c.a, c.wide / 1.96, 1, 1, 1, 1, c.l / 4.5 ); continue; }
 			under.put( c.cop ? c.kind.slice( 0, - 1 ) + ( c.stalled ? 0 : flash ) : c.kind, c.x, c.y, 0.5, c.a, 1, t, t, t );
 			if ( c.turn && Math.floor( time * 5 ) % 2 ) for ( const e of [ 1, - 1 ] ) { const side = c.turn * c.way; under.put( 'round', c.x + ca * c.l * 0.45 * e + sa * c.wide * 0.5 * side, c.y + sa * c.l * 0.45 * e - ca * c.wide * 0.5 * side, 0.9, 0, 0.32, 1, 0.65, 0.1, 1 ); }
 			if ( night && ! c.loose && ! c.stalled ) lights.put( 'beam', c.x + ca * ( c.l / 2 + 6.6 ), c.y + sa * ( c.l / 2 + 6.6 ), 0.6, c.a, 1, 1, 1, 1, 0.32 * night );
 			if ( c.shoots && time - ( c.lit ?? - 9 ) < 0.07 ) over.put( 'star', c.x + Math.sign( you.x - c.x ) * ( c.bike ? 0.8 : 1.3 ), c.y, 1, time * 40, 0.3 );
 			if ( c.sly && c.brake < 0 ) for ( const o of [ - 0.65, 0.65 ] ) lights.put( 'glow', c.x + o, c.y - 2.4, 0.8, 0, 1.1, 1, 0.12, 0.1, 0.9 );
+			if ( ! c.dead && c.hp < SOUND * 0.4 && Math.random() < 0.3 ) puff( c.x, c.y + 1.2, 0.6, [ 0.6, 0.57, 0.6 ], 0.6, 0.8, 2, c.vy * 0.6 );
 			if ( c.stalled && ! c.cop ) { if ( Math.floor( time * 2.6 ) % 2 ) for ( const e of [ - 1, 1 ] ) under.put( 'round', c.x + e * c.wide * 0.42, c.y - c.l * 0.45, 0.9, 0, 0.36, 1, 0.65, 0.1, 1 ); } else if ( ! c.rival && c.cop && ! c.stalled ) lights.put( 'glow', c.x, c.y, 0.7, 0, 2.6, flash ? 0.2 : 1, 0.25, flash ? 1 : 0.2, 0.28 + night * 0.3 );
 
 		}
@@ -663,6 +666,7 @@ export function createRun( { road, job, rig, haul = haulOf( { job, rig } ), view
 			if ( state.over === 'WRECKED' ) under.put( 'wreck', you.x, you.y, 0.5, you.a, you.wide / 1.96, 1, 1, 1, 1, you.l / 4.5 );
 			else ( up ? over : under ).put( you.kind, you.x, you.y + up * 0.6, 0.55 + up * 4, you.a, 1 + up * 0.3 );
 			if ( state.over !== 'WRECKED' ) for ( const c of crew ) if ( ! c.out ) { const p = seat( c ), z = ( up ? over : under ), back = c.kick * 0.18; z.put( `${ c.id }${ Math.min( 3, c.level ) }`, p.x - Math.cos( c.look ) * back, p.y + up * 0.6 - Math.sin( c.look ) * back, 0.62 + up * 4, c.gun ? c.look : you.a, 1 + up * 0.3 ); if ( c.kick > 0.7 ) over.put( 'star', p.x + Math.cos( c.look ) * 1.35, p.y + Math.sin( c.look ) * 1.35, 1, time * 40, 0.3 ); }
+			if ( state.punch ) for ( const s of [ - 1, 1 ] ) { const out = Math.sin( state.punch / 0.28 * Math.PI ) * 1.9, m = s * ( you.wide / 2 + out / 2 ); under.put( 'white', you.x + sa * m, you.y - ca * m, 0.6, you.a + UP, 1.5, 0.43, 0.4, 0.52, 1, out / 0.6 ); under.put( 'white', you.x + sa * s * ( you.wide / 2 + out ), you.y - ca * s * ( you.wide / 2 + out ), 0.62, you.a, 0.6, 1, 0.77, 0.16, 1, 2.6 ); }
 			if ( state.burning ) for ( const o of [ - 0.45, 0.45 ] ) over.put( 'puff', you.x - ca * ( you.l / 2 + 0.7 ) + sa * o, you.y - sa * ( you.l / 2 + 0.7 ) - ca * o, 0.8 + up * 4, time * 30, 0.55 + Math.random() * 0.35, 1, 0.75, 0.25, 0.95 );
 			if ( night && state.over !== 'WRECKED' ) lights.put( 'beam', you.x + ca * ( you.l / 2 + 6.6 ), you.y + sa * ( you.l / 2 + 6.6 ), 0.6, you.a, 1.25, 1, 1, 1, 0.6 * night, 1.25 );
 			// The eye in the sky, on the big jobs: it's only watching.
