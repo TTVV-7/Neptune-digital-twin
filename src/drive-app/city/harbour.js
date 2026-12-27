@@ -123,7 +123,7 @@ export function buildHarbour( extras, at, footprints, { skip = null, nearestRoad
 
 	// Where the piers are, in 30 m squares: their rings, and their lines' pieces with their widths.
 	const rings = ( extras?.piers ?? [] ).map( points ).filter( p => p.length >= 3 );
-	const floats = ( extras?.pier_lines ?? [] ).map( ( [ line, width ] ) => ( { p: points( line ), width } ) );
+	const floats = ( extras?.pier_lines ?? [] ).map( ( [ line, width, fishing ] ) => ( { p: points( line ), width, fishing } ) );
 	const grid = new Map();
 	const mark = ( x, y, item ) => {
 
@@ -309,7 +309,7 @@ export function buildHarbour( extras, at, footprints, { skip = null, nearestRoad
 					const n = index * 311 + run * 7 + side;
 					if ( hash( n, 1 ) > 0.62 ) continue;
 					const roll = hash( n, 2 );
-					const kind = roll < 0.45 ? 'sailing' : roll < 0.7 ? 'pleasure' : roll < 0.86 ? 'runabout' : roll < 0.92 ? 'rib' : 'fishing';
+					const kind = float.fishing && roll > 0.12 ? 'fishing' : roll < 0.45 ? 'sailing' : roll < 0.7 ? 'pleasure' : roll < 0.86 ? 'runabout' : roll < 0.92 ? 'rib' : 'fishing';
 					const sizes = SIZES[ kind ], [ long, beam ] = sizes[ Math.floor( hash( n, 3 ) * sizes.length ) ];
 					const nx = uy * side, ny = - ux * side;
 					const out = float.width / 2 + 0.5 + long / 2;

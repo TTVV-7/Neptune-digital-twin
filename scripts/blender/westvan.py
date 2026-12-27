@@ -1,4 +1,4 @@
-"""West Vancouver's waterfront for City Drive: Point Atkinson's lighthouse on its rock, and Horseshoe Bay's ferries and marina.
+"""West Vancouver's waterfront for City Drive: Point Atkinson's lighthouse on its rock.
   python westvan.py OUT id...    ( one id a run; x east, z south of the place's own middle; metres; icon-places.js with heading 90 )
 Shapes and berths from OpenStreetMap; photos looked at only."""
 import math
@@ -8,12 +8,8 @@ import sys
 
 sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
 import bpy  # noqa: E402,F401
-from bcferries import ferry, unit  # noqa: E402
-from bcferries import paints as ferry_paints  # noqa: E402
 from lib import export, mat, reset  # noqa: E402
 from mason import TAU, Kit  # noqa: E402
-from steveston import boat  # noqa: E402
-from steveston import paints as boat_paints  # noqa: E402
 
 
 def ring(r, y, n=6, turn=0.0):
@@ -80,34 +76,7 @@ def lighthouse():
     return k.node("point-atkinson", 2.5, ground=False)
 
 
-# the marina's floats: from, to (m from 49.3760, -123.2730)
-FLOATS = [((-127, -167), (-63, -48)), ((-110, -195), (-42, -70)), ((-92, -230), (-23, -85)), ((-68, 20), (7, 77)), ((-43, 5), (29, 60)),
-          ((-159, -42), (-135, -3)), ((-139, -47), (-118, -12)), ((-118, -55), (-100, -23)), ((-101, -69), (-81, -37))]
-
-
-def bay():
-    """Two ferries in at the ramps, and the marina's boats along its floats. Origin: 49.3760, -123.2730."""
-    k, p, q, roll = Kit(), ferry_paints(), boat_paints(), random.Random(17)
-    ferry(k, p, (67.0, -12.0), unit(0.0, -1.0), 135.0, 25.0)
-    ferry(k, p, (153.0, -66.0), unit(0.18, -0.98), 128.0, 24.0)
-    for (ax, az), (bx, bz) in FLOATS:
-        dx, dz = bx - ax, bz - az
-        long = math.hypot(dx, dz)
-        ux, uz = dx / long, dz / long
-        wx, wz = -uz * 1.0, ux * 1.0
-        k.poly(q["deck"], (ax - wx, 0.5, az - wz), (ax + wx, 0.5, az + wz), (bx + wx, 0.5, bz + wz), (bx - wx, 0.5, bz - wz))
-        for side in (-1, 1):
-            d = 6.0
-            while d < long - 4:
-                size = roll.uniform(0.5, 0.66)
-                if roll.random() < 0.8:
-                    off = side * (1.2 + 2.3 * size)
-                    boat(k, q, roll, ax + ux * d - uz * off, az + uz * d + ux * off, -uz * side, ux * side, size)
-                d += 8.2
-    return k.node("horseshoe-bay", 3.0, ground=False)
-
-
-BUILD = {"point-atkinson": lighthouse, "horseshoe-bay": bay}
+BUILD = {"point-atkinson": lighthouse}
 
 
 if __name__ == "__main__":
