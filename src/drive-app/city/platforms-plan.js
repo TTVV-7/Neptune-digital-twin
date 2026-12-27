@@ -89,10 +89,10 @@ const edgesOf = ( line, closed, kind ) => line.flatMap( ( p, i ) => i || closed 
 /**
  * @param shapes the map's platforms: [ { ring or line, p: its own properties } ]
  * @param tracks [ { line: [ [ x, y ] ... ], kind: rail or tram } ] on the ground; stations [ { x, y, name } ]
- * @param lie( x, y ) the ground's height; half the square's half side; covered( x, y ) whether a big building's there; onStreet( x, y )
+ * @param lie( x, y ) the ground's height; half the square's half side; covered( x, y ) whether a big building's there; onStreet( x, y ); under( x, y ) whether it's under a train shed's roof
  * @returns [ { spots: [ [ x, y, left, right, top, whether a track's to the left, to the right ] ... ], kind, style, name, roof: [ from, to ] spots or null, shelter: spot or - 1 } ]
  */
-export function planPlatforms( shapes, { tracks, stations = [], lie, half, zone, covered = () => false, onStreet = () => false } ) {
+export function planPlatforms( shapes, { tracks, stations = [], lie, half, zone, covered = () => false, onStreet = () => false, under = () => false } ) {
 
 	const out = [], rails = tracks.flatMap( ( { line, kind } ) => edgesOf( line, false, kind ) ), taken = [];
 	const byRail = ( x, y ) => rails.filter( ( [ ax, ay, bx, by ] ) => Math.min( ax, bx ) - REACH < x && Math.max( ax, bx ) + REACH > x && Math.min( ay, by ) - REACH < y && Math.max( ay, by ) + REACH > y );
@@ -142,11 +142,13 @@ export function planPlatforms( shapes, { tracks, stations = [], lie, half, zone,
 			spots.forEach( ( s, i ) => { s[ 4 ] = Math.max( byTrack[ i ] + rise, behind[ i ] + 0.12 ); } );
 			// Its roof: over the middle of a long one; a shelter on a short one, or on one the map says has only that.
 			const wide = spots.reduce( ( sum, s ) => sum + s[ 2 ] + s[ 3 ], 0 ) / spots.length, bare = tags.shelter === 'no' && tags.covered !== 'yes';
-			const roofed = kind === 'rail' && ! bare && wide > 3 && ( tags.covered === 'yes' && long > 24 || long > 110 ), part = tags.covered === 'yes' ? 0.86 : clamp( 90 / long, 0.4, 0.62 ), from = Math.round( ( spots.length - 1 ) * ( 1 - part ) / 2 );
+			const shaded = spots.map( s => under( s[ 0 ], s[ 1 ] ) ), sheltered = shaded.some( Boolean );
+			// (Past a train shed's end, it has a roof of its own only as far as that.)
+			const roofed = ! sheltered && kind === 'rail' && ! bare && wide > 3 && ( tags.covered === 'yes' && long > 24 || long > 110 ), part = tags.covered === 'yes' ? 0.86 : clamp( 90 / long, 0.4, 0.62 ), from = Math.round( ( spots.length - 1 ) * ( 1 - part ) / 2 );
 			const [ mx, my ] = spots[ spots.length >> 1 ], station = stations.map( s => [ Math.hypot( s.x - mx, s.y - my ), s.name ] ).filter( s => s[ 0 ] < ( kind === 'tram' ? 60 : 420 ) && s[ 1 ] ).sort( ( a, b ) => a[ 0 ] - b[ 0 ] )[ 0 ]?.[ 1 ];
 			const own = p[ '@name' ] && ! /platform|bahnsteig|gleis|quai|voie|track|spoor|andén|binario|^\W*\d/i.test( p[ '@name' ] ) ? p[ '@name' ] : null;
 			taken.push( [ ...spots.map( s => [ s[ 0 ] - s[ 8 ] * s[ 2 ], s[ 1 ] + s[ 7 ] * s[ 2 ] ] ), ...spots.map( s => [ s[ 0 ] + s[ 8 ] * s[ 3 ], s[ 1 ] - s[ 7 ] * s[ 3 ] ] ).reverse() ] );
-			out.push( { spots: spots.map( s => s.slice( 0, 7 ) ), kind, style: zone.style, rise, name: station ?? own ?? '', roof: roofed ? [ from, spots.length - 1 - from ] : null, shelter: ! roofed && ! bare && wide > 2.1 && long > 18 ? spots.length >> 1 : - 1 } );
+			out.push( { spots: spots.map( ( s, i ) => [ ...s.slice( 0, 7 ), ...shaded[ i ] ? [ true ] : [] ] ), kind, style: zone.style, rise, name: station ?? own ?? '', roof: roofed ? [ from, spots.length - 1 - from ] : null, shelter: ! roofed && ! sheltered && ! bare && wide > 2.1 && long > 18 ? spots.length >> 1 : - 1 } );
 
 		}
 

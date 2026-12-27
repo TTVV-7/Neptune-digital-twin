@@ -155,7 +155,7 @@ export function layPlatform( parts, one ) {
 	if ( kind === 'rail' ) for ( let i = 1, k = 0; i < last; i ++ ) {
 
 		if ( roof && i >= roof[ 0 ] - 1 && i <= roof[ 1 ] + 1 || shelter >= 0 && Math.abs( i - shelter ) < 2 ) continue;
-		if ( i % 5 === 1 ) lamp( i, back( i ) );
+		if ( i % 5 === 1 ) { if ( spots[ i ][ 7 ] ) bench( i, back( i ), spots[ i ][ 5 ] && spots[ i ][ 6 ] ); else lamp( i, back( i ) ); }
 		else if ( i % 5 === 3 && k ++ % 2 === 0 && one.name ) {
 
 			const here = local( i, back( i ) );

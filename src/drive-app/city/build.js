@@ -92,6 +92,7 @@ const KIND_COLOURS = {
 // Fields' own colours, one to a field (a block some 150 m across, set a little askew).
 const CROPS = [ 0xbfb56c, 0xa7bd69, 0xd4c588, 0x8eac5f, 0xc9a964 ].map( hex => new Color( hex ) );
 const FARM_GROUND = FARMS.map( farm => farm && new Color( farm.ground ) );
+const TRACKSIDE = new Color( 0x8f8a81 );
 // Plain land away from the big buildings: grass, a little off the parks' green.
 const YARD = new Color( 0x86ab6c );
 const FLOOR = 3.2;
@@ -639,6 +640,7 @@ function buildGround( ground, city = null, look = null, close = null ) {
 	}
 
 
+	const gravel = new Set( city?.sheds?.gravel );	// between a big station's tracks
 	const { columns, rows, spacing, west, north, heights, kinds } = ground;
 	const names = ground.kinds_names ?? [ 'land', 'sea', 'green', 'sand', 'lake' ];
 	// (A region's own lawn and park greens, where looks.js gives them: drier ones in a dry place.)
@@ -655,6 +657,7 @@ function buildGround( ground, city = null, look = null, close = null ) {
 		position[ i * 3 + 2 ] = north - r * spacing;
 		const land = names[ kinds[ i ] ] === 'land';
 		let tint = land && city && ( close || ! paved[ i ] ) ? yard : palette[ kinds[ i ] ] ?? palette[ 0 ];
+		if ( land && gravel.has( i ) ) tint = TRACKSIDE;
 		if ( names[ kinds[ i ] ] === 'crop' ) {
 
 			const e = west + c * spacing, n = north - r * spacing;
