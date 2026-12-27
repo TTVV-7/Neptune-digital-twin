@@ -1347,8 +1347,8 @@ async function openCity( id, { hold = false } = {} ) {
 		setLaid( characterOf( data ) );
 		const hero = await loadHero( data, shadows );
 		// Car parks, parkades and piers (OpenStreetMap's), where the city has them.
-		// (A place built on the spot has none of these yet: empty lists, so what reads them finds nothing.)
-		const extras = spec.place ? Object.fromEntries( [ 'lots', 'parkades', 'rooftops', 'piers', 'pier_lines', 'industrial', 'cranes', 'silos', 'rails', 'boxes', 'sites', 'helipads', 'airgates', 'pitches', 'gardens', 'playgrounds', 'entrances' ].map( key => [ key, key === 'rails' || key === 'entrances' ? data[ key ] ?? [] : [] ] ) ) : await asked.extras;
+		// (A place built on the spot has few of these yet: empty lists, so what reads them finds nothing.)
+		const extras = spec.place ? Object.fromEntries( [ 'lots', 'parkades', 'rooftops', 'piers', 'pier_lines', 'industrial', 'cranes', 'silos', 'rails', 'boxes', 'sites', 'helipads', 'airgates', 'pitches', 'gardens', 'playgrounds', 'entrances' ].map( key => [ key, key === 'rails' || key === 'entrances' || key === 'pier_lines' ? data[ key ] ?? [] : [] ] ) ) : await asked.extras;
 		// The houses made up along residential streets that OpenStreetMap has no buildings on
 		// (scripts/make-infill.py): more of the city's buildings, drawn as the mapped ones are.
 		for ( const record of await sides.infill ?? [] ) data.buildings.push( record );
