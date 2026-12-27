@@ -747,7 +747,14 @@ BIMcollab Zoom, Bonsai). Real elements, not a mesh:
 - GlobalIds come from each item's id, so exporting again gives the same ids and the engineer's
   software updates the model instead of doubling it.
 
-Not exported: equipment, earthworks, trenches, forms and shoring, sleeves, markups. A chamfer is
+Equipment goes in too (`src/ifc-shapes.js`, December 2026): each library item, model of your own,
+tower crane and row of an item is an `IfcBuildingElementProxy` where it stands, with its category,
+size, heading, EL and phases (`WorldDrive_Equipment`). Its shape is its model's own triangles, a face
+set a colour (a texture's mean), thinned towards 8,000 by meshoptimizer without moving a surface more
+than 1 % of its longest side (100 mm at most) or changing its size. A model placed ten times, or a
+row's copies, is written once and placed ten times.
+
+Not exported: earthworks, trenches, forms and shoring, sleeves, markups. A chamfer is
 left off its tier. Opened in IfcOpenShell, the C32 take-up model validates clean (schema and rules)
 and every shape builds (`npm run test:ifc-export`, with `IFC_PYTHON` set to a python that has
 ifcopenshell; `npm run test:ifc-export-ui` clicks the button).

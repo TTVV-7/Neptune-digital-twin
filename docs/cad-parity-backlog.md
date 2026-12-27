@@ -67,11 +67,18 @@ Tags: **CAD**, **Shapr3D**, **MCP**, **Bug**. Reference model for checks: the C3
       item's size along the array direction plus a small gap. (arrayPitch in src/precision.js.)
 - [ ] **CAD** Precise > Offset's box says "m" with ft-in on, though a bare number is read as feet: label
       and default in the units shown, as Array's (split from #408).
-- [ ] **Bug** Map sites: items under Google tree canopy get hidden. A 1 m solid among trees shows
-      patchy holes in plan view and disappears in 3D, because the canopy mesh draws over it. Keep
-      placed items visible through the canopy (bug bash item 5).
-- [ ] **Bug** Export IFC leaves out library equipment (solids now export as faceted B-rep). Add
-      equipment as IfcBuildingElementProxy or similar (bug bash item 6).
+- [!] blocked: needs Google's real map, which the nightly run can't reach **Bug** Map sites: items
+      under Google tree canopy get hidden. A 1 m solid among trees shows patchy holes in plan view and
+      disappears in 3D, because the canopy mesh draws over it. Keep placed items visible through the
+      canopy (bug bash item 5). The mesh doesn't say what's a tree and what's ground, so a rule that
+      shows items through trees has to be tried on real trees, or it also shows buried footings
+      through solid ground. A way in: a depth pass of the placed items that the tiles' shader reads,
+      to drop mesh in front of an item standing at or above the ground around it.
+- [~] in PR #452 **Bug** Export IFC leaves out library equipment (solids now export as faceted B-rep). Add
+      equipment as IfcBuildingElementProxy or similar (bug bash item 6). (src/ifc-shapes.js: library
+      items, your own models, tower cranes and rows, each model's triangles once.)
+- [ ] **MCP** Equipment in `export_ifc`: the Worker has no models loaded, so it still leaves equipment
+      out. Write each as a box of its library size, or read the .glb (split from the item above).
 - [~] **Shapr3D** Redesign the P (precise) panel: lil-gui cuts off labels and long choices. In
       progress in the PR 199 thread (Figma mock-up first).
 - [ ] **MCP** `view_site` label leaders: numbered labels overlap on busy sites; add leaders and
