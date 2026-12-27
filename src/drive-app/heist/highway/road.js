@@ -21,7 +21,7 @@ const ease = t => t <= 0 ? 0 : t >= 1 ? 1 : t * t * ( 3 - 2 * t );
 
 export function createRoad( job, seed = 1 ) {
 
-	const land = LANDS[ job.land ], side = job.left ? - 1 : 1, mid = job.split ? 1.7 : 0.2;
+	const land = LANDS[ job.land ], side = job.left ? - 1 : 1, mid = job.split ? 1.2 : 0.2;	// (No room to sit between the barrier and the first lane.)
 	const mine = mid + job.lanes * LANE, theirs = job.oncoming ? mid + job.oncoming * LANE : 0;
 	const p = hash( `${ job.day ?? job.id }bend` ) % 628 / 100, q = hash( `${ job.day ?? job.id }wiggle` ) % 628 / 100;
 	const swing = y => 0.62 * Math.sin( y / 230 + p ) + 0.38 * Math.sin( y / 97 + q );
@@ -38,6 +38,8 @@ export function createRoad( job, seed = 1 ) {
 		left: side > 0 ? lo : - hi, right: side > 0 ? hi : - lo,
 		// Off the tarmac, in the dirt.
 		soft: off => { const o = off * side; return o > mine + SHOULDER + 0.3 || o < ( job.split ? - 99 : - ( theirs + SHOULDER + 0.3 ) ); },
+		// On the shoulder's rumble strip, or past it: no place to drive all day (run.js shakes the haul out).
+		rough: off => { const o = off * side; return o > mine + 0.25 || ! job.split && o < - ( theirs + 0.25 ); },
 		// In the lanes that come the other way, with nothing between.
 		wrongWay: off => ! job.split && off * side < - 0.9 && off * side > - theirs - 1,
 		chunk,
@@ -69,6 +71,9 @@ export function createRoad( job, seed = 1 ) {
 		solid( out[ 0 ] + SHOULDER - 0.1 ); solid( out[ 1 ] - SHOULDER + 0.1 );
 		if ( job.split ) { if ( job.oncoming ) solid( - side * mid, sun ); solid( side * mid, sun ); } else { solid( - 0.2, sun ); solid( 0.2, sun ); }
 		for ( const s of [ side, - side ] ) for ( let i = 1; i < ( s === side ? job.lanes : job.oncoming ); i ++ ) for ( let y = Math.ceil( y0 / 9 ) * 9; y < y0 + LONG; y += 9 ) { const x = s * ( mid + i * LANE ); T.quad( [ xAt( y ) + x - 0.11, y ], [ xAt( y ) + x + 0.11, y ], [ xAt( y + 3 ) + x + 0.11, y + 3 ], [ xAt( y + 3 ) + x - 0.11, y + 3 ], 0.15, DAY.lane, PAT.plain ); }
+
+		// The rumble strip, along the inside of the shoulder.
+		for ( const o of [ side * ( mine + 0.62 ), ...( job.oncoming ? [ - side * ( theirs + 0.62 ) ] : [] ) ] ) for ( let y = y0, k = 0; y < y0 + LONG; y += 1.6, k ++ ) { const x = xAt( y ) + o; T.quad( [ x - 0.34, y ], [ x + 0.34, y ], [ x + 0.34, y + 0.55 ], [ x - 0.34, y + 0.55 ], 0.148, k % 2 ? DAY.lane : rgb( 0xe8603c ), PAT.plain ); }
 
 		// Low walls: down the middle, or along the edge where there's nothing past it.
 		const wall = ( off, half = 0.3, top = rgb( 0xe9ddc8 ) ) => { band( S, off, off + half + 0.8, 0.16, DAY.ink, 0 ); band( W, off - half - 0.09, off + half + 0.09, 0.9, DAY.ink, PAT.plain ); band( W, off - half, off + half, 0.95, top, PAT.plain ); };

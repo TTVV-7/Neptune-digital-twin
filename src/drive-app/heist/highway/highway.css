@@ -110,3 +110,6 @@
 #account::backdrop { background: rgb( 36 29 61 / 0.55 ); }
 #account h2 { font: 400 26px / 1 Bungee, Impact, sans-serif; color: var( --red ); } #account input { background: #fff; border-radius: 0; }
 #toast { position: fixed; left: 50%; width: max-content; max-width: 88vw; bottom: max( 20px, env( safe-area-inset-bottom ) ); z-index: 70; translate: -50% 0; padding: 10px 16px; background: var( --ink ); color: var( --paper ); } #toast[hidden] { display: none; }
+/* What's left of the haul goes red as some of it goes; and where on the car's bar the crew fall out. */
+.highway #cash b { transition: color 0.3s; } .highway #cash.less b { color: #ff6a5e; transition: none; }
+#health s { position: absolute; top: 0; bottom: 0; width: 3px; margin-left: -1px; background: var( --ink ); } #health s[hidden] { display: none; }

@@ -5,7 +5,7 @@ import { createAccount } from '../account.js';
 import { createSound } from '../sound.js';
 import { createCarry } from './carry.js';
 import { drawMore, portrait } from './art.js';
-import { bank, BLAST, buyCar, buyUpgrade, CARS, carOf, countMedals, CREW, GADGETS, jobAt, jobOf, JOBS, MEDALS, mostOf, nextBuy, openJob, priceOf, reached, readSave, rigOf, SPRINGS, streakOf, todaysJob, UPGRADES } from './jobs.js';
+import { bank, BLAST, buyCar, buyUpgrade, CARS, carOf, countMedals, CREW, doneBefore, FALLS, GADGETS, haulOf, jobAt, jobOf, JOBS, MEDALS, mostOf, nextBuy, openJob, priceOf, reached, readSave, rigOf, SPRINGS, streakOf, todaysJob, UPGRADES } from './jobs.js';
 import { createRoad, LONG } from './road.js';
 import { createRun, steerTo } from './run.js';
 
@@ -53,7 +53,8 @@ function set( j ) {
 	job = j;
 	const seed = 1 + Math.floor( Math.random() * 1e6 );
 	road = createRoad( job, seed );
-	run = createRun( { road, job, rig: rigOf( carOf( save.car ), save.ups ), view, sound, say } );
+	const rig = rigOf( carOf( save.car ), save.ups );
+	run = createRun( { road, job, rig, haul: haulOf( { job, rig, before: doneBefore( save, job ) } ), view, sound, say } );
 	view.hour( job.hour );
 	drops.length = 0;
 	aim = run.you.off; cam.y = run.you.y + 20; cam.x = 0; cam.tall = tall( 16 );
@@ -147,14 +148,15 @@ function over() {
 	setTimeout( () => {
 
 		if ( mode !== 'over' ) return;
-		const made = run.state.over === 'MADE IT', s = run.state, rows = made ? [ [ done.haul, take.haul ], [ 'Grabbed on the way', take.grabbed ], [ 'Car still in one piece', take.tidy ], ...( take.extra ? [ [ `New medal: ${ MEDALS.filter( ( _, k ) => k && take.won & 1 << k ).join( ' and ' ).toLowerCase() }`, take.extra ] ] : [] ) ] : [ [ `${ done.haul }, lost`, 0 ], [ 'Half of what you grabbed', take.grabbed ] ];
+		const made = run.state.over === 'MADE IT', s = run.state, rows = [ [ `${ done.haul }, as you set off`, money( s.full ) ], [ made ? 'Lost on the way' : 'All of it lost', `-${ money( take.lost ) }` ], ...( take.extra ? [ [ `New medal: ${ MEDALS.filter( ( _, k ) => k && take.won & 1 << k ).join( ' and ' ).toLowerCase() }`, money( take.extra ) ] ] : [] ) ], fell = CREW.filter( c => s.fell.includes( c.id ) ).map( c => c.name ).join( ' and ' );
 		$( 'end' ).classList.toggle( 'made', made );
 		$( 'end' ).querySelector( 'h2' ).textContent = s.over;
 		$( 'end-place' ).textContent = made ? `${ done.from } to ${ done.to } in ${ clockOf( s.time ) }${ take.best ? ', your quickest yet' : '' }. ${ countMedals( take.medals ) } of 3 medals, ${ s.close } close shave${ s.close === 1 ? '' : 's' }, ${ s.wrecks } wreck${ s.wrecks === 1 ? '' : 's' }.` : `${ Math.max( 1, Math.round( ( 1 - run.you.y / done.long ) * 100 ) ) }% of the way still to go to ${ done.to }.`;
-		$( 'end-list' ).replaceChildren( ...rows.map( ( [ a, b ] ) => el( 'tr', {}, el( 'td', { textContent: a } ), el( 'td', { textContent: money( b ) } ) ) ) );
+		if ( fell ) $( 'end-place' ).append( ` ${ fell } fell out, and will be back for the next one.` );
+		$( 'end-list' ).replaceChildren( ...rows.map( ( [ a, b ] ) => el( 'tr', {}, el( 'td', { textContent: a } ), el( 'td', { textContent: b } ) ) ) );
 		$( 'end-cash' ).textContent = `+${ money( take.total ) }`;
 		const want = nextBuy( save );
-		$( 'end-next' ).textContent = take.next ? `New job: ${ take.next.from } to ${ take.next.to }, for ${ money( take.next.pay ) }.` : take.streak ? `${ take.streak } day${ take.streak === 1 ? '' : 's' } in a row. There's a new one tomorrow.` : made && ! ( take.medals & 4 ) && done.id !== 'today' ? `Under ${ clockOf( done.par ) } gets you the quick medal.` : made && ! ( take.medals & 2 ) && done.id !== 'today' ? 'Half the car left gets you the tidy medal.' : want && save.cash >= want.price ? `You have ${ money( save.cash ) }. ${ want.up.name } costs ${ money( want.price ) }.` : `You have ${ money( save.cash ) }.`;
+		$( 'end-next' ).textContent = take.next ? `New job: ${ take.next.from } to ${ take.next.to }, for ${ money( take.next.pay ) }.` : take.streak ? `${ take.streak } day${ take.streak === 1 ? '' : 's' } in a row. There's a new one tomorrow.` : made && ! ( take.medals & 4 ) && done.id !== 'today' ? `Under ${ clockOf( done.par ) } gets you the quick medal.` : made && ! ( take.medals & 2 ) && done.id !== 'today' ? 'Three quarters of the haul gets you the tidy medal.' : want && save.cash >= want.price ? `You have ${ money( save.cash ) }. ${ want.up.name } costs ${ money( want.price ) }.` : `You have ${ money( save.cash ) }.`;
 		show( 'end' ); $( 'again' ).focus( { preventScroll: true } );
 
 	}, run.state.over === 'MADE IT' ? 1500 : 1700 );
@@ -174,7 +176,7 @@ $( 'mute' ).addEventListener( 'click', () => { sound.wake(); sound.mute( ! sound
 muteWords();
 $( 'share' ).addEventListener( 'click', async () => {
 
-	const s = run.state, text = s.over === 'MADE IT' ? `I got ${ money( job.pay ) } of ${ job.haul.toLowerCase() } from ${ job.from } to ${ job.to } in ${ clockOf( s.time ) }. Your turn.` : `I was ${ s.over.toLowerCase() } on the way to ${ job.to }. See if you can do better.`, url = 'https://worlddrive.app/highway-heist?ref=heist-share';
+	const s = run.state, text = s.over === 'MADE IT' ? `I got ${ money( s.loot ) } of ${ job.haul.toLowerCase() } from ${ job.from } to ${ job.to } in ${ clockOf( s.time ) }. Your turn.` : `I was ${ s.over.toLowerCase() } on the way to ${ job.to }. See if you can do better.`, url = 'https://worlddrive.app/highway-heist?ref=heist-share';
 	try { if ( navigator.share ) await navigator.share( { text, url } ); else { await navigator.clipboard.writeText( `${ text } ${ url }` ); $( 'share' ).textContent = 'COPIED'; setTimeout( () => { $( 'share' ).textContent = 'SHARE'; }, 1500 ); } } catch { /* thought better of it */ }
 
 } );
@@ -237,7 +239,9 @@ let shown = {};
 function paintHud( all ) {
 
 	const s = run.state, put = ( k, v, f ) => { if ( all || shown[ k ] !== v ) { shown[ k ] = v; f( v ); } };
-	put( 'cash', s.cash, v => { $( 'cash' ).firstElementChild.textContent = money( v ); } );
+	put( 'cash', Math.round( s.loot / 10 ) * 10, v => { const less = v < ( shown.loot ?? v ); shown.loot = v; $( 'cash' ).firstElementChild.textContent = money( v ); if ( less && ! all ) { $( 'cash' ).classList.add( 'less' ); clearTimeout( shown.red ); shown.red = setTimeout( () => $( 'cash' ).classList.remove( 'less' ), 350 ); } } );
+	// (A notch on the car's bar for each of the crew still to lose, where they'd go.)
+	put( 'crew', run.crew.filter( c => ! c.out ).length, v => { const left = FALLS.filter( at => s.hp / run.rig.hp > at ).slice( 0, v ); $( 'health' ).querySelectorAll( 's' ).forEach( ( e, i ) => { e.hidden = left[ i ] === undefined; e.style.left = `${ ( left[ i ] ?? 0 ) * 100 }%`; } ); } );
 	put( 'combo', run.many(), v => { $( 'combo' ).textContent = v > 1 ? `x${ v }` : ''; } );
 	put( 'hp', Math.ceil( s.hp / run.rig.hp * 100 ), v => { $( 'health' ).firstElementChild.style.width = `${ v }%`; $( 'health' ).classList.toggle( 'low', v < 35 ); $( 'health' ).setAttribute( 'aria-valuenow', v ); } );
 	put( 'tank', Math.round( s.nitro / run.rig.tank * 100 ), v => { $( 'tank' ).firstElementChild.style.width = `${ v }%`; $( 'nitro' ).classList.toggle( 'dry', v < 8 ); } );
@@ -279,6 +283,8 @@ function paintInk( dt ) {
 		if ( f.word ) { pen.font = `${ px * 0.72 }px Bungee, Impact, sans-serif`; pen.strokeText( f.word, x, y - px ); pen.fillStyle = '#fff'; pen.fillText( f.word, x, y - px ); }
 
 	}
+	// And one coming the wrong way, from ahead.
+	for ( const c of run.cops ) { const y = H / 2 - ( c.y - cam.y ) * k; if ( ! c.head || c.dead || y > 0 ) continue; const x = W / 2 + ( c.off + road.xAt( run.you.y + 40 ) - cam.x ) * k, big = Math.floor( clock * 7 ) % 2 ? 15 : 12; pen.globalAlpha = 1; pen.strokeStyle = '#241d3d'; pen.fillStyle = '#ff3b30'; pen.lineWidth = 5; pen.beginPath(); pen.moveTo( x, 82 + big ); pen.lineTo( x - big, 82 - big ); pen.lineTo( x + big, 82 - big ); pen.closePath(); pen.stroke(); pen.fill(); }
 	// Something coming up behind, off the picture: which side it's on.
 	for ( const c of run.cops ) { const y = H / 2 - ( c.y - cam.y ) * k; if ( c.dead || y < H + 10 || c.y < run.you.y - 80 ) continue; const x = W / 2 + ( c.x - cam.x ) * k; pen.globalAlpha = 1; pen.strokeStyle = '#241d3d'; pen.fillStyle = c.rival ? '#c6f04a' : Math.floor( clock * 7 ) % 2 ? '#ff3b30' : '#3a6cff'; pen.lineWidth = 5; pen.beginPath(); pen.moveTo( x, H - 30 ); pen.lineTo( x - 12, H - 9 ); pen.lineTo( x + 12, H - 9 ); pen.closePath(); pen.stroke(); pen.fill(); }
 	pen.globalAlpha = 1;
