@@ -800,6 +800,8 @@ export const ICON_PLACES = [
 	{ id: 'st-johns-courthouse', lat: 47.5646156, lon: - 52.7072337, foot: [ 15, 0 ], far: 1500, reach: 24, heading: 121.6, size: [ 34, 34 ], clear: [ - 17, - 16, 15, 15 ], bare: [ - 18, - 17, 34, 17 ], stand: [ 52, 10, 0, 0 ], open: 40 },
 	{ id: 'supply-ship', lat: 47.567764, lon: - 52.701243, afloat: true, floats: true, far: 1500, reach: 1, heading: 40.5, size: [ 80, 20 ], clear: [ 0, 0, 0.1, 0.1 ], yard: [ - 90, - 84, 92, - 9 ], stand: [ 0, - 60, 0, 0 ], open: 4 },
 	{ id: 'supply-ship-2', as: 'supply-ship', lat: 47.5686495, lon: - 52.6999232, afloat: true, floats: true, far: 1500, reach: 1, heading: 53.4, size: [ 80, 20 ], clear: [ 0, 0, 0.1, 0.1 ], yard: [ - 62, - 90, 58, - 9 ], stand: [ 0, - 60, 0, 0 ], open: 4 },
+	// Valparaiso's old clock building, the thin end of the bank streets' wedge (scripts/blender/turri.py).
+	{ id: 'valparaiso-clock', lat: - 33.040594, lon: - 71.626329, foot: [ 9, 0 ], far: 2200, reach: 50, heading: 129.3, size: [ 60, 30 ], clear: [ - 48, - 3, - 1, 13 ], flat: [ - 52, - 6, 6, 17 ], bare: [ - 52, - 5, 7, 16 ], stand: [ 60, 6, 0, 0 ], open: 50 },
 	// Halifax's Town Clock under Citadel Hill, facing down Carmichael Street to the harbour (scripts/blender/townclock.py).
 	{ id: 'halifax-town-clock', lat: 44.647456, lon: - 63.577621, foot: [ 7, 0 ], far: 1500, reach: 12, heading: 68.6, size: [ 14, 16 ], clear: [ - 6, - 8, 6, 8 ], bare: [ - 9, - 12, 34, 12 ], stand: [ 60, 8, 0, 0 ], open: 40 },
 	// St Paul's church on the Grand Parade (scripts/blender/stpauls.py).
