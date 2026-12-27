@@ -48,10 +48,13 @@ try {
 			pivot.updateMatrixWorld( true );
 			const box = new T.Box3().setFromObject( pivot );
 			model.position.x -= ( box.min.x + box.max.x ) / 2; model.position.z -= ( box.min.z + box.max.z ) / 2; model.position.y -= box.min.y;
+			// (As big as it's driven.)
+			const { rideFit } = await import( '/src/drive-app/ride-sizes.js' );
+			const fit = rideFit( { id } );
 			pivot.updateMatrixWorld( true );
 			const d = box.getSize( new T.Vector3() );
 			const began = performance.now();
-			const corners = backCorners( pivot, { width: d.x, height: d.y, length: d.z, rear: d.z / 2, scale: 1 } );
+			const corners = backCorners( pivot, fit );
 			const ms = performance.now() - began;
 			const scene = new T.Scene();
 			scene.background = new T.Color( 0x8899aa );
@@ -68,11 +71,11 @@ try {
 			camera.position.set( 0, d.y + reach * 3.6, d.z * 0.3 ); camera.up.set( 0, 0, - 1 ); camera.lookAt( 0, 0, d.z * 0.3 );
 			r.render( scene, camera ); sheet.drawImage( r.domElement, 240, 0, 240, 200 );
 			sheet.font = '13px sans-serif'; sheet.fillText( id, 4, 14 );
-			return { png: canvas.toDataURL().split( ',' )[ 1 ], ms: Math.round( ms ), corners, half: d.x / 2, rear: d.z / 2, high: corners[ 0 ].y / d.y };
+			return { png: canvas.toDataURL().split( ',' )[ 1 ], ms: Math.round( ms ), corners, half: d.x / 2, rear: d.z / 2, high: corners[ 0 ].y * fit };
 
 		}, ride );
 		writeFileSync( `${ out }/${ ride.id }.png`, Buffer.from( got.png, 'base64' ) );
-		console.log( ride.id, `${ got.ms } ms, x ${ got.corners.map( c => c.x.toFixed( 2 ) ) } of ${ got.half.toFixed( 2 ) }, z ${ got.corners.map( c => c.z.toFixed( 2 ) ) } of ${ got.rear.toFixed( 2 ) }, ${ got.high.toFixed( 2 ) } up` );
+		console.log( ride.id, `${ got.ms } ms, x ${ got.corners.map( c => c.x.toFixed( 2 ) ) } of ${ got.half.toFixed( 2 ) }, z ${ got.corners.map( c => c.z.toFixed( 2 ) ) } of ${ got.rear.toFixed( 2 ) }, ${ got.high.toFixed( 2 ) } m up` );
 
 	} catch ( err ) { console.log( ride.id, String( err ).slice( 0, 300 ) ); }
 
