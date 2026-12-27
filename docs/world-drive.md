@@ -7859,10 +7859,34 @@ drawing (`heist/render.js`, `sprites.js`), sounds and car knocks (`bodies.js`). 
 - The gadgets: springs (jump: X, J, a pad's B) and the shockwave (shove: C, K, a pad's X), each with a wait.
   Tom likes that it's hard, so they're dear, and the last jobs are made for them: even with everything a
   sharp robot should lose them about half the time (`test-highway.mjs` checks).
-- Got there: the haul, the cash grabbed and a tidy-car bonus. Wrecked or busted: half the cash grabbed.
+- **Weapons** (Tom, 2026-12-27: the game from childhood is The Heist, 2008, and its sequel; "I think the weapons is
+  a good idea"): oil, mines and rockets (`WEAPONS`, so many a job in `ARMS`), fired by hand. One button (F, a pad's Y)
+  picks whichever there's somebody for (`pickArm`), and does nothing when there's nobody; 1, 2 and 3 pick for
+  yourself. The police send more after a car with them (`armed`). A police car knocked out pays (`BOUNTY`, up to
+  so much a run, and not onto the leaderboard); an ordinary one is a fine (`FINE`). Not wanted: slow motion ("we still
+  want it to be difficult"), and planning the robbery, "for now".
+- **You set off with all of it, and lose it** (Tom, 2026-12-27: "you didn't gain money over time ... as your
+  car got hurt, you would lose money", "as you damage your car, you can also lose the crew"): the whole haul's
+  in the boot at the start (`haulOf`), and each knock shakes out as much of it as it took of the car (`SPILL`).
+  Under a third of the car left, the boot won't shut and it blows away by itself (`LEAK`) till a wrench. Nothing
+  on the road pays; near misses fill the nitro. The crew fall out at half and at a quarter of the car (`FALLS`,
+  the notches on its bar), and are back for the next job. Wrecked or busted pays nothing.
+- **The shoulder's no lane** (Tom: "you can just hug the bike lane"; a car that sat on it all the way used to make it 46
+  times in 48): a rumble strip that rattles the haul out (`RATTLE`, `road.rough`), and broken-down cars on it
+  (`job.stalls`). The barrier side is too narrow to sit in.
+- **The police** (`POLICE` in `jobs.js`, `special` in `run.js`; Tom: "different types ... don't necessarily follow
+  rules ... can also shoot at me"): besides the car that rams, speed traps on the shoulder, motorbikes and roof gunners that
+  shoot, unmarked cars that get in front and brake, and patrols the wrong way up the road. Each starts from its own job.
+- **The same garage on every device** (Tom, 2026-12-27: "I'm playing on my phone and then on the computer, and
+  it's not saving"): signed in, the save goes with the account (`carry.js`; `/api/heist-save`,
+  `worker/drive/heist-saves.js`, table `heist_saves`). `joinSaves` adds what's been done here since the two were last the same
+  to what the account has, so two careers that never met become one with everything from both. It's
+  sent a moment after each buy or run, and asked for as the page opens or is come back to. A new
+  field in the save wants a line in `readSave` and in `joinSaves`. Signed out, the garage's top line offers
+  signing in (`heist/account.js`, the game's own account panel). Test: `npm run test:heist-carry`.
 - `node scripts/highway-robot.mjs careers` plays whole careers with no picture, and
   `node scripts/highway-robot.mjs vegas ordinary 20` one job over and over: run them after a change of
-  numbers. The first job should mostly be made in the first car, and forty-five runs get a robot to somewhere round the twenty-fifth job.
+  numbers. The first job should mostly be made in the first car, and forty-five runs get a robot to somewhere between the sixteenth job and the twenty-fifth.
 - `npm run test:heist` tests both heists' rules. `scripts/shots-highway.mjs` takes pictures,
   `scripts/art-heist.mjs` the covers and link cards.
 

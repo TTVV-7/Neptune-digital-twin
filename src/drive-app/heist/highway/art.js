@@ -17,7 +17,7 @@ export function drawMore( { g, at, put, redo, coach, box, disc, shape, INK, CREA
 	// One of them with everything that's been bolted on it, each level something you can see.
 	function dressed( id, ups = {} ) {
 
-		const [ paint, look ] = MINE[ id ], w = look.w, l = look.l, [ c0, c1 ] = look.cab ?? [ - 0.55, 1.35 ], KEYS = [ 'engine', 'armour', 'tyres', 'nitro', 'ram', 'boot', 'springs', 'blast' ], [ engine, armour, tyres, nitro, ram, boot, springs, blast ] = KEYS.map( ( k, i ) => Math.min( i > 5 ? 3 : 5, ups[ k ] ?? 0 ) ),
+		const [ paint, look ] = MINE[ id ], w = look.w, l = look.l, [ c0, c1 ] = look.cab ?? [ - 0.55, 1.35 ], KEYS = [ 'engine', 'armour', 'tyres', 'nitro', 'ram', 'boot', 'springs', 'blast', 'oil', 'mines', 'rocket' ], [ engine, armour, tyres, nitro, ram, boot, springs, blast, oil, mines, rocket ] = KEYS.map( ( k, i ) => Math.min( i > 5 ? 3 : 5, ups[ k ] ?? 0 ) ),
 			// (Past those it's all on there, so it's what it's made of that goes up: copper, blue steel, gold.)
 			metal = ( k, plain, from = 5 ) => [ plain, '#d9824a', '#7fc4ee', '#ffcf3f' ][ Math.max( 0, Math.min( 3, ( ups[ k ] ?? 0 ) - from ) ) ], both = f => { f( - 1 ); f( 1 ); }, x = w / 2, front = - l / 2, back = l / 2, bolt = ( a, b ) => disc( a, b, 0.055, INK, 0 );
 		// Under it: springs at the corners, fat tyres, the shockwave's ring of coils.
@@ -39,6 +39,10 @@ export function drawMore( { g, at, put, redo, coach, box, disc, shape, INK, CREA
 		// What the boot won't hold goes on the roof: a rack, then more and more under a net.
 		const y0 = Math.max( c0 + 0.5, 0.35 ), room = c1 - y0;
 		if ( boot ) { for ( const y of [ y0, y0 + room * 0.85 ] ) box( - x + 0.32, y, w - 0.64, 0.09, 0, INK, 0 ); [ [ - 0.38, 0.22, 0.32, '#6fbf5a' ], [ 0.32, 0.3, 0.3, '#cf8148' ], [ - 0.3, 0.78, 0.29, GOLD ], [ 0.34, 0.8, 0.32, '#6fbf5a' ], [ 0, 0.5, 0.36, '#8fd873' ] ].slice( 0, boot ).forEach( ( [ a, b, r, c ], k ) => { if ( k % 2 ) box( a - r, y0 + b * room - r * 0.8, r * 2, r * 1.6, 0.06, c, 0.08 ); else { disc( a, y0 + b * room, r, c, 0.08 ); box( a - 0.05, y0 + b * room - 0.12, 0.1, 0.24, 0, CREAM, 0 ); } } ); }
+		// What you fire: a drum of oil and a rack of mines on the back bumper, and tubes down the bonnet's edges.
+		if ( oil ) { disc( - x + 0.3, back - 0.02, 0.2 + oil * 0.035, INK, 0.06 ); disc( - x + 0.3, back - 0.02, 0.11 + oil * 0.02, '#7a6ea8', 0.04 ); }
+		for ( let k = 0; k < mines; k ++ ) { disc( x - 0.28, back + 0.1 - k * 0.3, 0.16, IRON, 0.06 ); disc( x - 0.28, back + 0.1 - k * 0.3, 0.06, RED, 0 ); }
+		if ( rocket ) both( s => { const wide = 0.16 + rocket * 0.04; box( s * ( x - 0.2 ) - wide / 2, front + 0.15, wide, 1.05, 0.05, '#4d8a45', 0.07 ); shape( [ [ s * ( x - 0.2 ) - wide / 2, front + 0.15 ], [ s * ( x - 0.2 ), front - 0.12 ], [ s * ( x - 0.2 ) + wide / 2, front + 0.15 ] ], RED, 0.05 ); } );
 		// The shockwave's dish, behind the glass at the back.
 		if ( blast ) { const y = Math.min( back - 0.42, c1 + 0.62 ), r = 0.24 + blast * 0.05; disc( 0, y, r, metal( 'blast', TEAL, 3 ), 0.09 ); disc( 0, y, r * 0.6, '#8fd0dc', 0.06 ); disc( 0, y, r * 0.25, CREAM, 0 ); if ( blast > 1 ) both( s => box( s * ( r + 0.16 ) - 0.07, y - 0.2, 0.14, 0.4, 0.05, TEAL, 0.06 ) ); if ( blast > 2 ) both( s => disc( s * ( r + 0.16 ), y - 0.26, 0.09, '#ffe14d', 0.04 ) ); }
 
@@ -60,6 +64,15 @@ export function drawMore( { g, at, put, redo, coach, box, disc, shape, INK, CREA
 	// The hijackers' car.
 	put( 'rival0', 2.7, 5, () => coach( '#3a2f58', { w: 2, l: 4.6, roof: '#2c2346', extra: ( w, l ) => { box( - 0.32, - l / 2 + 0.12, 0.64, l - 0.3, 0.05, '#c6f04a', 0 ); box( - w / 2 + 0.02, l / 2 - 0.4, w - 0.04, 0.26, 0.06, '#c6f04a', 0.08 ); } } ) );
 	at.rival1 = at.rival0;
+	// More police: a motorbike, an unmarked car that isn't fooling anybody, and one with somebody up through the roof.
+	const lit = ( n, y, s = 1 ) => { box( - 0.5 * s, y, 0.5 * s, 0.3, 0.06, n ? '#8f1d36' : '#ff6b6b', 0.07 ); box( 0, y, 0.5 * s, 0.3, 0.06, n ? '#7cc7ff' : '#1d3f9f', 0.07 ); };
+	for ( const n of [ 0, 1 ] ) {
+
+		put( `bike${ n }`, 1.7, 3, () => { box( - 0.13, - 1.2, 0.26, 2.4, 0.1, INK, 0 ); box( - 0.3, - 0.75, 0.6, 1.5, 0.22, '#f7f0e2' ); line( [ [ - 0.5, - 0.62 ], [ 0.5, - 0.62 ] ], 0.13 ); lit( n, 0.72, 0.75 ); for ( const s of [ - 1, 1 ] ) { line( [ [ s * 0.3, 0.1 ], [ s * 0.44, - 0.55 ] ], 0.24 ); line( [ [ s * 0.3, 0.1 ], [ s * 0.44, - 0.55 ] ], 0.13, '#2b3a8c' ); } box( - 0.4, - 0.12, 0.8, 0.5, 0.2, '#2b3a8c', 0.08 ); disc( 0, 0, 0.27, '#f7f0e2', 0.08 ); g.fillStyle = '#ffc629'; g.fillRect( - 0.05, - 0.24, 0.1, 0.48 ); }, 46 );
+		put( `sly${ n }`, 2.7, 5, () => coach( '#3b3650', { w: 2, l: 4.7, roof: '#2a2540', extra: ( w, l ) => { box( - 0.62, - l / 2 + 0.3, 0.5, 0.2, 0.05, n ? '#7cc7ff' : '#1d3f9f', 0.06 ); box( 0.12, - l / 2 + 0.3, 0.5, 0.2, 0.05, n ? '#8f1d36' : '#ff6b6b', 0.06 ); line( [ [ 0.5, 0.95 ], [ 0.75, 1.75 ] ], 0.06 ); } } ) );
+		put( `gun${ n }`, 2.7, 5, () => coach( '#2b3a8c', { w: 2.05, l: 4.7, roof: '#f7f0e2', extra: () => { lit( n, - 0.42, 1.35 ); disc( 0, 0.55, 0.5, INK, 0 ); box( - 0.36, 0.38, 0.72, 0.4, 0.2, '#57527a', 0.07 ); disc( 0, 0.52, 0.24, '#2b3a8c', 0.07 ); box( - 0.06, 0.38, 0.12, 0.2, 0.02, '#ffc629', 0 ); } } ) );
+
+	}
 	put( 'ring', 2.1, 2.1, () => { g.lineWidth = 0.13; g.strokeStyle = '#fff'; g.beginPath(); g.arc( 0, 0, 0.95, 0, 7 ); g.stroke(); }, 120 );
 
 	// The big ones: a cab, and what it pulls. All 2.6 m wide, 13 long.
@@ -76,6 +89,8 @@ export function drawMore( { g, at, put, redo, coach, box, disc, shape, INK, CREA
 	put( 'can', 2.2, 2.2, () => { disc( 0, 0, 0.95, '#7a6ea8', 0.13 ); shape( [ [ 0.2, - 0.7 ], [ - 0.42, 0.12 ], [ - 0.04, 0.12 ], [ - 0.2, 0.72 ], [ 0.42, - 0.12 ], [ 0.05, - 0.12 ] ], '#ffe14d', 0.1 ); }, 70 );
 	put( 'spikes', 3.9, 1.2, () => { box( - 1.85, - 0.32, 3.7, 0.64, 0.1, INK, 0 ); for ( let i = 0; i < 9; i ++ ) shape( [ [ - 1.72 + i * 0.41, 0.3 ], [ - 1.55 + i * 0.41, - 0.5 ], [ - 1.38 + i * 0.41, 0.3 ] ], i % 2 ? '#ffe14d' : CREAM, 0.06 ); }, 40 );
 	put( 'oil', 5, 5, () => { g.fillStyle = 'rgba(36,29,61,.92)'; for ( const [ a, b, r ] of [ [ 0, 0, 1.5 ], [ 0.9, 0.8, 0.8 ], [ - 1, 0.6, 0.75 ], [ 0.4, - 1.2, 0.8 ], [ - 0.7, - 0.9, 0.6 ], [ 1.7, 1.5, 0.25 ], [ - 1.8, - 0.2, 0.3 ] ] ) { g.beginPath(); g.arc( a, b, r, 0, 7 ); g.fill(); } g.lineWidth = 0.16; for ( const [ r, c ] of [ [ 0.95, '#7a6ea8' ], [ 0.7, '#2ea7b3' ], [ 0.45, '#e57a5a' ] ] ) { g.strokeStyle = c; g.beginPath(); g.arc( - 0.15, - 0.15, r, 3.4, 5.2 ); g.stroke(); } }, 30 );
+	put( 'bomb', 1.5, 1.5, () => { for ( let i = 0; i < 6; i ++ ) { g.save(); g.rotate( i * Math.PI / 3 ); box( - 0.08, - 0.66, 0.16, 0.3, 0.04, IRON, 0.05 ); g.restore(); } disc( 0, 0, 0.44, '#4a4460', 0.09 ); disc( 0, 0, 0.17, RED, 0.06 ); }, 40 );
+	put( 'rocket', 1.1, 2.5, () => { shape( [ [ - 0.45, 1 ], [ - 0.2, 0.3 ], [ 0.2, 0.3 ], [ 0.45, 1 ] ], RED, 0.07 ); box( - 0.21, - 0.6, 0.42, 1.6, 0.05, CREAM, 0.08 ); shape( [ [ - 0.21, - 0.58 ], [ 0, - 1.14 ], [ 0.21, - 0.58 ] ], RED, 0.08 ); }, 40 );
 	put( 'ramp', 3.6, 7, () => { box( - 1.6, - 3.3, 3.2, 6.6, 0.1, '#e9b44c' ); for ( let i = 0; i < 4; i ++ ) { const y = 2.6 - i * 1.55; shape( [ [ - 1.3, y ], [ 0, y - 1 ], [ 1.3, y ], [ 1.3, y - 0.55 ], [ 0, y - 1.55 ], [ - 1.3, y - 0.55 ] ], i % 2 ? RED : CREAM, 0.07 ); } box( - 1.6, - 3.35, 3.2, 0.42, 0.05, INK, 0 ); }, 40 );
 	put( 'board', 3.8, 1, () => { box( - 1.8, - 0.28, 3.6, 0.56, 0.08, CREAM ); for ( let i = 0; i < 5; i ++ ) shape( [ [ - 1.65 + i * 0.72, 0.22 ], [ - 1.35 + i * 0.72, - 0.22 ], [ - 1 + i * 0.72, - 0.22 ], [ - 1.3 + i * 0.72, 0.22 ] ], RED, 0 ); for ( const s of [ - 1.5, 1.5 ] ) disc( s, - 0.05, 0.2, '#ffc629', 0.07 ); }, 50 );
 	put( 'digger', 3, 6, () => { for ( const s of [ - 1.2, 0.75 ] ) box( s, - 1.1, 0.45, 3.6, 0.12, INK, 0 ); box( - 0.95, - 0.9, 1.9, 3.1, 0.25, '#ffb02e' ); box( - 0.75, - 0.6, 1, 1.2, 0.12, GLASS, 0.1 ); box( 0.32, - 2.6, 0.4, 2.8, 0.1, '#e98a1c', 0.1 ); box( 0.05, - 2.9, 0.95, 0.55, 0.12, '#57527a', 0.1 ); }, 40 );

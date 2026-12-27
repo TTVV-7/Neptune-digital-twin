@@ -647,7 +647,7 @@ export async function linkGoogle( context ) {
 	const { sub, email, name } = await googleClaims( env, sent.credential );
 	const account = await changing( context );
 	const KEEPS = `EXISTS ( SELECT 1 FROM logins WHERE account_id = accounts.id ) OR EXISTS ( SELECT 1 FROM players WHERE account_id = accounts.id )
-		OR EXISTS ( SELECT 1 FROM purchases WHERE account_id = accounts.id )`;
+		OR EXISTS ( SELECT 1 FROM purchases WHERE account_id = accounts.id ) OR EXISTS ( SELECT 1 FROM heist_saves WHERE account_id = accounts.id )`;
 	const other = await db.prepare( `SELECT id, ${ KEEPS } AS keeps FROM accounts WHERE google_sub = ?` ).bind( sub ).first();
 	if ( other?.id === account.id ) return json( await meFor( env, account ) );
 	if ( account.google ) throw new HttpError( 409, 'This account has a Google account linked already. Unlink it first' );
