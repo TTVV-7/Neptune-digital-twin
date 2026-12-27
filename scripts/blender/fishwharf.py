@@ -124,7 +124,7 @@ class Wharf(Block):
         """A wall with what's asked for in it: ( kind, how far along from -1 to 1 ). Returns nothing; wide trims go round each."""
         k, h, holes = self.k, F.long / 2, []
         for kind, at in plan:
-            w, a, b = {"slide": (2.5, 0.05, 2.15), "door": (0.95, 0.05, 2.1), "win": (1.25, 0.95, 2.1), "wide": (2.1, 0.9, 2.1), "big": (2.6, 0.6, 2.2), "slot": (1.3, 1.6, 2.1), "tall": (0.75, 0.6, 2.15), "small": (0.7, 1.1, 1.95)}[kind]
+            w, a, b = {"slide": (2.5, 0.05, 2.15), "door": (0.95, 0.05, 2.1), "win": (1.25, 0.95, 2.1), "wide": (2.1, 0.9, 2.1), "big": (2.6, 0.6, 2.2), "slot": (1.3, 1.6, 2.1), "tall": (0.75, 0.6, 2.15), "small": (0.7, 1.1, 1.95), "dormer": (0.72, 0.12, 1.5), "sash": (0.95, 0.5, 2.2)}[kind]
             w = min(w, F.long - 0.6)
             c = max(-h + w / 2 + 0.2, min(h - w / 2 - 0.2, at * h))
             if any(c - w / 2 < q[1] + 0.25 and c + w / 2 > q[0] - 0.25 for q, _ in holes):
