@@ -15,9 +15,10 @@ const LONG = 170;	// and how long one is at least
 const GRADE = 0.022, STEEP = 0.04;	// how it climbs by choice, and at most
 
 // The ones whose heights are known: `high` m over the water between `at`'s two towers, `fall` m lower each metre off from
-// them, `reach` m to either side.
+// them, `reach` m to either side. (Or `high` a list of [ m along from the first to the second, how high ].)
 export const KNOWN_RAILS = [
 	{ own: 'hell-gate', test: /northeast corridor|fremont industrial|new york connecting/i, at: [ [ 40.7836, - 73.92337 ], [ 40.7815, - 73.92061 ] ], high: 43.6, fall: 0.0118, reach: 2300 },
+	{ own: 'second-narrows-rail', test: /north shore industrial line|^$/i, at: [ [ 49.292782, - 123.024588 ], [ 49.298727, - 123.024339 ] ], high: [ [ 0, 17 ], [ 138, 17 ], [ 290, 17 ], [ 367, 16.4 ], [ 661, 12.9 ] ], fall: 0, reach: 6 },
 ];
 
 /** One of those where it lies here: project( lat, lon ) => m from the middle. `across`: from one tower to the other, where a model's its own deck. */
@@ -25,6 +26,21 @@ export function pinRails( { own, test, at, high, fall, reach }, project ) {
 
 	const [ [ ax, ay ], [ bx, by ] ] = at.map( p => project( ...p ) ), away = ( x, y ) => Math.min( Math.hypot( x - ax, y - ay ), Math.hypot( x - bx, y - by ) );
 	const mx = ( ax + bx ) / 2, my = ( ay + by ) / 2, side = Math.hypot( bx - ax, by - ay ) / 2;
+	// (One whose every height is known: only on its own line, since some of its track has no name.)
+	if ( Array.isArray( high ) ) {
+
+		const pin = ( x, y ) => {
+
+			const dx = ( bx - ax ) / side / 2, dy = ( by - ay ) / side / 2, s = ( x - ax ) * dx + ( y - ay ) * dy;
+			if ( s < - reach || s > side * 2 + reach || Math.abs( ( x - ax ) * dy - ( y - ay ) * dx ) > 8 ) return null;
+			const i = Math.max( 1, high.findIndex( ( [ d ] ) => d >= Math.min( s, high.at( - 1 )[ 0 ] ) ) ), [ [ d0, h0 ], [ d1, h1 ] ] = high.slice( i - 1, i + 1 );
+			return h0 + ( h1 - h0 ) * Math.max( 0, Math.min( 1, ( s - d0 ) / ( d1 - d0 ) ) );
+
+		};
+		return { test, own, across: [ ax, ay, bx, by ], reaches: line => line.some( ( q, i ) => pin( ...q ) !== null || i && pin( ( q[ 0 ] + line[ i - 1 ][ 0 ] ) / 2, ( q[ 1 ] + line[ i - 1 ][ 1 ] ) / 2 ) !== null ), pin };
+
+	}
+
 	return { test, own, across: [ ax, ay, bx, by ], reaches: line => line.some( ( [ x, y ] ) => Math.hypot( x - mx, y - my ) < reach + side ), pin: ( x, y ) => Math.hypot( x - mx, y - my ) < side ? high : away( x, y ) < reach ? high - away( x, y ) * fall : null };
 
 }
