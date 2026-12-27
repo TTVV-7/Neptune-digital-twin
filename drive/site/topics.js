@@ -106,11 +106,12 @@ export const TOPICS = [
 		crumb: 'Space games',
 		title: 'Free Space Games in Your Browser: Mars, Moon, Ceres',
 		heading: 'Free space games on real worlds',
-		description: 'Three free browser games on real worlds: build a colony on Mars, run a base on the Moon, or play car football in an arena on Ceres. No download.',
+		description: 'Free browser games on real worlds: build a colony on Mars, run a base on the Moon, or play car football in an arena on Ceres. No download.',
 		lede: 'Three games inside World Drive, each on real ground mapped by spacecraft. All free, all in the browser.',
 		list: [ 'games/mars-tycoon', 'games/moon-base', 'games/ceres-ball' ],
 		body: [
-			{ h: 'And the driving', html: '<p>All three sit inside a bigger game: <a href="/space/">driving the Moon, Mars and ten more worlds</a>, and <a href="/drive-anywhere/">driving anywhere on Earth</a>.</p>' },
+			{ h: 'Two more, seen from above', html: '<p><a href="/heist/highway/">Highway Heist</a> is a 2D getaway: drive the haul from one city to the next, dodge the traffic, lose the police, then spend the take on your car. <a href="/heist/">Hometown Heist</a> puts you on the real streets of any town you type. Both are free, in the browser.</p>' },
+			{ h: 'And the driving', html: '<p>The first three sit inside a bigger game: <a href="/space/">driving the Moon, Mars and ten more worlds</a>, and <a href="/drive-anywhere/">driving anywhere on Earth</a>.</p>' },
 		],
 	},
 	{

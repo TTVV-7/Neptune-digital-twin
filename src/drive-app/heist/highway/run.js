@@ -1,0 +1,452 @@
+import { bump } from '../bodies.js';
+import { LANE } from './road.js';
+
+// Highway Heist's rules: one run down the road from A to B. Your car, the traffic, what's on the road, the
+// police, what hurts and what pays. createRun( { road, job, rig, view, sound, say, luck } ) keeps it all;
+// step( dt, { steer, gas, nitro } ) moves it on (steer: 1 is right) and draw() hands its sprites to the
+// picture. Without a view it still runs, which is how the tests and the balance robot drive it.
+//
+// Everything keeps its place on the road (off: metres right of its middle; y: along it), so bends come free;
+// x, vx, vy are the same in the picture, for cars knocking into each other (bodies.js).
+
+const TAU = Math.PI * 2, UP = Math.PI / 2, clamp = ( v, a, b ) => v < a ? a : v > b ? b : v;
+const wrap = a => { a %= TAU; return a > Math.PI ? a - TAU : a < - Math.PI ? a + TAU : a; };
+const CARS = [ 'car0', 'car1', 'car2', 'car3', 'car4', 'car5', 'taxi', 'pickup', 'van' ], BIG = [ 'truck', 'truck2', 'tanker', 'logger', 'bus' ];
+const SIZE = { swat0: [ 6, 2.4, 2.6 ], bus: [ 11, 2.6, 5 ], van: [ 5.6, 2.2, 1.6 ], pickup: [ 5.1, 2.05, 1.2 ], truck: [ 13, 2.6, 9 ], truck2: [ 13, 2.6, 9 ], tanker: [ 13, 2.6, 9 ], logger: [ 13, 2.6, 9 ] };
+const silent = { bang() {}, pop() {}, till() {}, star() {}, over() {} };
+
+export function createRun( { road, job, rig, view = null, sound = silent, say = () => {}, luck = Math.random } ) {
+
+	const { under, over, lights } = view ?? {};
+	const rand = ( a, b ) => a + luck() * ( b - a ), pick = list => list[ Math.floor( luck() * list.length ) ], S = road.side, night = job.hour === 'night' ? 1 : job.hour === 'dusk' ? 0.55 : 0;
+	const purse = Math.max( 50, Math.round( job.pay * 0.007 / 10 ) * 10 );	// what a bag on the road holds
+	const place = c => { c.x = road.xAt( c.y ) + c.off; c.vx = road.slopeAt( c.y ) * c.vy + c.vo; return c; };
+	const unplace = c => { c.off = c.x - road.xAt( c.y ); c.vo = c.vx - road.slopeAt( c.y ) * c.vy; };
+	const body = ( kind, off, y, vy, more = {} ) => { const [ l, w, m ] = SIZE[ kind ] ?? [ 4.5, 1.95, 1 ]; return place( { kind, off, y, vy, vo: 0, a: vy < 0 ? - UP : UP, w: 0, l, wide: w, m, hp: l > 10 ? 200 : 55, ...more } ); };
+
+	const you = body( rig.car === 'muscle' ? 'player' : `my-${ rig.car }`, road.lanes[ Math.floor( road.lanes.length / 2 ) ], 0, 16, { l: rig.l, wide: rig.wide, m: rig.m, hp: rig.hp, spin: 0 } );
+	const state = { on: true, over: null, cash: 0, hp: rig.hp, nitro: rig.tank, burning: false, combo: 0, comboFor: 0, best: 0, time: 0, air: 0, flat: 0, slick: 0, held: 0, wrecks: 0, close: 0, bags: 0, gas: 0, slip: 0, nearest: 999, wrong: 0, soft: false, top: 0 };
+	let cars = [], cops = [], logs = [], bits = [], puffs = [], floats = [], marks = [], flying = [], time = 0, shake = 0, copIn = 7, hush = 0;
+	const things = [], goodies = [];
+
+	// --- what's waiting on the way ---
+
+	function layOut() {
+
+		const list = Object.entries( job.things ).flatMap( ( [ kind, n ] ) => Array( n ).fill( kind ) );
+		for ( let i = list.length - 1; i > 0; i -- ) { const k = Math.floor( luck() * ( i + 1 ) ); [ list[ i ], list[ k ] ] = [ list[ k ], list[ i ] ]; }
+		// (A roadblock isn't the first thing anyone meets.)
+		if ( list[ 0 ] === 'block' ) { const k = list.findIndex( t => t !== 'block' ); if ( k > 0 ) [ list[ 0 ], list[ k ] ] = [ list[ k ], list[ 0 ] ]; }
+		const gap = ( job.long - 620 ) / list.length;
+		list.forEach( ( kind, i ) => {
+
+			const y = 330 + gap * ( i + rand( 0.1, 0.6 ) ), n = road.lanes.length, t = { kind, y, lane: Math.floor( luck() * n ), parts: [] };
+			const part = ( sprite, off, dy, hold, more = {} ) => t.parts.push( { sprite, off, y: y + dy, a: 0, r: 1, hold, ...more } );
+			if ( kind === 'block' ) {
+
+				// One lane left open, and the hard shoulder shut. (Off-road is a way round, if a slow one.)
+				road.lanes.forEach( ( off, k ) => { if ( k === t.lane ) { part( 'cone', off - 1.75, - 7, 0 ); part( 'cone', off + 1.75, - 7, 0 ); } else t.parts.push( { car: body( job.heat > 3 && k % 2 ? 'swat0' : 'cop0', off, y + rand( - 0.8, 0.8 ), 0, { a: k % 2 ? 0.12 : Math.PI - 0.1, cop: true, still: true, hp: 60, m: 2.2 } ) } ); } );
+				part( 'board', S * ( road.mine + 1.2 ), - 1.5, 5, { a: 0, r: 1.5 } );
+
+			} else if ( kind === 'spikes' ) { t.wide = n > 2 ? 2 : 1; t.lane = Math.min( t.lane, n - t.wide ); }
+			else if ( kind === 'works' ) {
+
+				t.lane = luck() < 0.7 ? n - 1 : 0; t.long = rand( 26, 44 );
+				const off = road.lanes[ t.lane ], in_ = t.lane ? - S : S;
+				for ( let k = 0; k < 6; k ++ ) part( 'cone', off - in_ * 1.7 + in_ * k * 0.68, - 26 + k * 4.4, 0 );
+				for ( let d = 0; d < t.long; d += 5 ) part( 'cone', off + in_ * 1.7, d, 0 );
+				part( 'board', off, 1, 6, { r: 1.7 } ); part( 'digger', off, t.long * 0.55, 30, { r: 1.5, a: UP + rand( - 0.5, 0.5 ), hard: true } );
+
+			}
+			things.push( t );
+
+		} );
+		// Cash along the way, in lines worth steering for; now and then a wrench, or a can of nitro.
+		for ( let y = 150, i = 0; y < job.long - 60; y += rand( 85, 150 ), i ++ ) {
+
+			const wrong = road.coming.length && ! job.split && luck() < 0.3, off = pick( wrong ? road.coming : road.lanes ), kind = i % 6 === 4 ? 'wrench' : i % 6 === 2 ? 'can' : 'bag';
+			const shut = things.some( t => t.kind !== 'oil' && t.kind !== 'ramp' && y > t.y - 40 && y < t.y + 60 );
+			if ( shut ) continue;
+			for ( let k = 0; k < ( kind === 'bag' ? wrong ? 3 : 2 : 1 ); k ++ ) goodies.push( { kind, off, y: y + k * 9, a: luck() * 9 } );
+
+		}
+		for ( const t of things ) if ( t.kind === 'ramp' ) for ( let k = 0; k < 3; k ++ ) goodies.push( { kind: 'bag', off: road.lanes[ t.lane ], y: t.y + 24 + k * 9, a: k, high: true } );
+		things.sort( ( a, b ) => a.y - b.y );
+
+	}
+	layOut();
+
+	// --- what's seen: bits, smoke, the figures that float up ---
+
+	const cap = ( list, n ) => { if ( list.length > n ) list.splice( 0, list.length - n ); };
+	const crumbs = ( x, y, n, [ r, g, b ], fast = 9 ) => { for ( let i = 0; i < n; i ++ ) { const a = Math.random() * TAU, v = ( 0.3 + Math.random() * 0.7 ) * fast; bits.push( { x, y, z: 0.5, vx: Math.cos( a ) * v + you.vx * 0.45, vy: Math.sin( a ) * v + you.vy * 0.45, vz: 3 + Math.random() * 6, a, w: Math.random() * 18 - 9, r, g, b, s: 0.5 + Math.random() * 0.7, age: 0 } ); } cap( bits, 400 ); };
+	const puff = ( x, y, s, c = [ 0.98, 0.93, 0.82 ], alpha = 0.7, long = 0.7, rise = 1.4, vy = 0 ) => { puffs.push( { x, y, s, c, alpha, long, rise, vy, a: Math.random() * TAU, age: 0 } ); cap( puffs, 280 ); };
+	const jolt = n => { shake = Math.max( shake, n ); };
+	const boom = c => { for ( let i = 0; i < 18; i ++ ) { const a = Math.random() * TAU, d = Math.random() * 2.8; puff( c.x + Math.cos( a ) * d, c.y + Math.sin( a ) * d, 0.8 + Math.random() * 1.2, i % 3 ? [ 1, 0.55 + Math.random() * 0.3, 0.2 ] : [ 0.25, 0.2, 0.32 ], 0.95, 0.5 + Math.random() * 0.7, 2.2, c.vy * 0.4 ); } crumbs( c.x, c.y, 16, [ 0.35, 0.3, 0.42 ], 16 ); sound.bang( 1.5 ); jolt( 1.3 ); };
+	function float( x, y, text, word = '', big = false ) { for ( const f of floats ) if ( f.age < 0.5 ) f.lift = ( f.lift ?? 0 ) + ( word ? 46 : 28 ); floats.push( { x, y, text, word, age: 0, big } ); cap( floats, 9 ); }
+
+	// --- what it pays, and what it costs ---
+
+	const many = () => 1 + Math.min( 4, Math.floor( state.combo / 3 ) );
+	function pay( n, x, y, word = '', big = false ) { state.combo ++; state.comboFor = 3.2; state.best = Math.max( state.best, many() ); const got = Math.max( 10, Math.round( n * many() / 10 ) * 10 ); state.cash += got; float( x, y, `$${ got.toLocaleString( 'en-US' ) }`, word, big ); }
+	const fuel = n => { state.nitro = Math.min( rig.tank, state.nitro + n ); };
+	function hurt( n ) {
+
+		if ( n <= 0 || ! state.on ) return;
+		state.hp -= n; state.combo = 0;
+		if ( n >= 3 ) float( you.x, you.y + 3, `-${ Math.round( n ) }`, '', false );
+		if ( floats.length && n >= 3 ) floats[ floats.length - 1 ].bad = true;
+		if ( state.hp > 0 ) return;
+		state.hp = 0; boom( you ); finish( 'WRECKED' );
+
+	}
+	function finish( how ) { if ( state.over ) return; state.over = how; state.on = false; state.burning = false; if ( how === 'MADE IT' ) sound.till(); else sound.over(); }
+	function wreck( c, mine ) { if ( c.dead ) return; c.dead = true; c.loose = true; c.gone = 0; boom( c ); if ( ! mine || ! state.on ) return; state.wrecks ++; pay( purse * ( c.cop ? 1.5 : 0.4 ), c.x, c.y, c.cop ? 'PATROL CAR TOTALLED' : 'WRECKED', true ); if ( c.cop ) { fuel( 0.6 ); copIn = Math.max( copIn, respawn() ); } }
+	const respawn = () => 7.5 - job.heat * 0.9;
+
+	// --- your car ---
+
+	function drive( dt, { steer, gas, nitro } ) {
+
+		const v = you.vy, soft = state.soft = ! state.air && road.soft( you.off );
+		state.burning = nitro && state.nitro > 0 && state.on && ( state.burning || state.nitro > 0.15 );
+		const flat = state.flat > 0 ? 0.8 : 1, top = ( soft ? rig.top * 0.58 : rig.top * flat ) + ( state.burning ? soft ? 8 : 17 : 0 ), want = gas > 0 || state.burning ? top : gas < 0 ? 0 : top * 0.74;
+		if ( ! state.air ) {
+
+			if ( gas < 0 && ! state.burning ) you.vy = Math.max( 0, v - ( job.wet ? 22 : 30 ) * dt );
+			else if ( v < want ) you.vy = Math.min( want, v + ( rig.push + ( state.burning ? 24 : 0 ) ) * clamp( 1.25 - v / want, 0.12, 1 ) * dt );
+			else you.vy = v + ( want - v ) * Math.min( 1, ( soft ? 2.2 : 0.9 ) * dt );
+
+		}
+		if ( state.burning ) { state.nitro = Math.max( 0, state.nitro - dt ); if ( Math.random() < dt * 60 ) puff( you.x + Math.random() - 0.5, you.y - you.l / 2, 0.5, [ 1, 0.7, 0.25 ], 0.95, 0.25, 1.2, you.vy * 0.5 ); }
+		// Sideways: the tyres take you over at so many metres a second, quicker the better they bite.
+		const bite = rig.bite * ( state.air ? 0.12 : state.slick > 0 ? 0.16 : ( job.wet ? 0.62 + rig.tyres * 0.06 : 1 ) * flat * ( soft ? 0.7 : 1 ) );
+		const side = steer * rig.side * clamp( you.vy / 13, 0, 1 ) * ( state.burning ? 0.85 : 1 ) * ( state.air ? 0.7 : 1 );
+		const slide = side - you.vo;
+		you.vo += slide * Math.min( 1, bite * dt );
+		state.slip = ! state.air && you.vy > 12 && Math.abs( slide ) > 9 ? Math.abs( slide ) * 0.6 : 0;
+		if ( gas < 0 && you.vy > 16 && ! state.air ) state.slip = Math.max( state.slip, 5 );
+		if ( state.slick > 0 ) state.slip = 5;
+		you.y += you.vy * dt; you.off += you.vo * dt;
+		you.w *= Math.exp( - 5 * dt ); you.spin = ( you.spin + you.w * dt ) * Math.exp( - 4.5 * dt );
+		if ( state.slick > 0 ) you.spin += Math.sin( time * 9 ) * 1.6 * dt;
+		// The edges: a fence, or a wall. Along it you scrape; into it you hit.
+		const r = you.wide / 2;
+		for ( const [ edge, dir ] of [ [ road.left + r, 1 ], [ road.right - r, - 1 ] ] ) if ( ( you.off - edge ) * dir < 0 ) { const hard = - you.vo * dir; you.off = edge; if ( hard > 0 ) you.vo = - you.vo * 0.35; if ( ! state.air && hard > 1.5 ) { hurt( ( hard - 1.5 ) * 0.55 * ( 1 - rig.ram * 0.06 ) ); sound.bang( hard / 14 ); jolt( hard / 16 ); crumbs( you.x - dir * r, you.y, 7, [ 1, 0.85, 0.5 ] ); you.vy *= 0.93; } }
+		place( you );
+		you.a = Math.atan2( Math.max( 8, you.vy ), you.vx * 0.9 ) + you.spin;
+		if ( ( state.slip || state.flat > 0 ) && ! state.air ) { for ( const o of [ - 0.75, 0.75 ] ) { marks.push( { x: you.x + o, y: you.y - 1.4, a: Math.atan2( you.vy, you.vx ), l: you.vy * dt + 0.3 } ); if ( Math.random() < dt * 22 ) puff( you.x + o, you.y - 1.6, 0.45, [ 1, 0.97, 0.9 ], 0.5, 0.5, 2.2 ); } cap( marks, 420 ); }
+		if ( soft && you.vy > 8 && Math.random() < dt * 45 ) puff( you.x + Math.random() * 1.6 - 0.8, you.y - 2, 0.7, job.land === 'snow' ? [ 1, 1, 1 ] : [ 0.86, 0.72, 0.5 ], 0.7, 0.7, 2 );
+		if ( job.wet && ! soft && ! state.air && you.vy > 15 && Math.random() < dt * 26 ) puff( you.x + Math.random() * 1.4 - 0.7, you.y - 2.4, 0.5, [ 0.86, 0.94, 0.98 ], 0.42, 0.5, 2.4 );
+
+	}
+
+	// --- the traffic ---
+
+	const all = () => [ ...cars, ...cops ];
+	const shutLane = ( off, y, far = 70 ) => things.find( t => { if ( t.kind === 'oil' || t.kind === 'spikes' || t.y - y > far || t.y + ( t.long ?? 0 ) + 4 < y ) return false; return t.kind === 'block' ? off * S > 0 : Math.abs( road.lanes[ t.lane ] - off ) < 2; } );
+
+	function traffic( dt ) {
+
+		const from = you.y - 75, to = you.y + 235;
+		for ( const [ lanes, way ] of [ [ road.lanes, 1 ], [ road.coming, - 1 ] ] ) {
+
+			if ( ! lanes.length ) continue;
+			// (Quiet at the start, busier as it goes on.)
+			const busy = job.traffic * ( 0.62 + 0.38 * Math.min( 1, you.y / job.long * 1.6 ) ) * ( way < 0 ? 0.62 : 1 ), want = lanes.length * busy * 3.1;
+			let here = cars.filter( c => c.way === way ).length;
+			for ( let tries = 0; here < want && tries < 3; tries ++ ) {
+
+				const first = state.time < 0.1, slow = way > 0 && you.vy < 17 && ! first, big = luck() < job.trucks, lane = Math.floor( luck() * lanes.length ), pace = way > 0 ? rand( 17, 24 ) + ( lanes.length - 1 - lane ) * 1.8 : rand( 14, 20 );
+				const y = first ? you.y + rand( 38, 230 ) : slow ? from + 8 : to - rand( 0, 25 ), off = lanes[ lane ];
+				if ( y > job.long + 120 || cars.some( c => c.way === way && Math.abs( c.off - off ) < 2 && Math.abs( c.y - y ) < ( big ? 30 : 21 ) ) || way > 0 && shutLane( off, y, 100 ) ) continue;
+				// (Never a wall of them, side by side.)
+				if ( cars.filter( c => c.way === way && Math.abs( c.y - y ) < 13 ).length >= lanes.length - 1 && lanes.length > 1 ) continue;
+				const kind = big ? pick( job.land === 'city' ? BIG : BIG.slice( 0, 4 ) ) : pick( CARS );
+				cars.push( body( kind, off, y, way * ( big ? pace - 3 : pace ), { way, lane, pace: big ? pace - 3 : pace, think: rand( 1, 5 ), blink: 0 } ) ); here ++;
+
+			}
+
+		}
+
+		for ( const c of cars ) {
+
+			if ( c.loose ) { loosen( c, dt ); continue; }
+			const lanes = c.way > 0 ? road.lanes : road.coming, seen = Math.abs( c.y - you.y ) < 85;
+			let room = 40;
+			for ( const o of [ ...all(), ...( state.air ? [] : [ you ] ) ] ) { if ( o === c || Math.abs( o.off - c.off ) > 2.1 ) continue; const d = ( o.y - c.y ) * c.way - ( o.l + c.l ) / 2; if ( d > - 2 && d < room && ( o !== you || c.way > 0 ) ) room = d; }
+			let want = room < 3 ? 0 : Math.min( c.pace, room * 1.5 );
+			const shut = c.way > 0 && shutLane( c.off, c.y );
+			if ( shut ) {
+
+				if ( ! seen ) { c.lost = true; continue; }
+				if ( shut.kind === 'block' ) { c.pull = true; want = Math.min( want, 9 ); } else if ( ! c.blink ) c.think = 0;
+				want = Math.min( want, Math.max( 0, ( shut.y - c.y - 32 ) * 0.5 + 6 ) );
+
+			}
+			// Over a lane, now and then, or when it has to: the blinker goes first.
+			if ( c.pull ) { c.goal = S * ( road.mine + 1 ); if ( Math.abs( c.goal - c.off ) < 0.4 ) want = 0; } else if ( ( c.think -= dt ) < 0 && lanes.length > 1 ) {
+
+				c.think = shut ? 0.4 : rand( 2.5, 9 );
+				const to = c.lane + ( c.lane === 0 ? 1 : c.lane === lanes.length - 1 ? - 1 : luck() < 0.5 ? 1 : - 1 ), off = lanes[ to ];
+				if ( ! all().some( o => o !== c && Math.abs( o.off - off ) < 2.2 && Math.abs( o.y - c.y ) < 11 + ( o.l + c.l ) / 2 ) && ! ( Math.abs( you.off - off ) < 2.4 && Math.abs( you.y - c.y ) < 9 ) && ! ( c.way > 0 && shutLane( off, c.y ) ) ) { c.lane = to; c.blink = shut ? 0.35 : 0.9; c.goal = off; c.turn = Math.sign( off - c.off ); }
+
+			}
+			if ( c.blink > 0 ) c.blink = Math.max( 0, c.blink - dt );
+			if ( c.goal !== undefined && ! c.blink ) { const d = c.goal - c.off; c.vo = clamp( d * 2.2, - 3.6, 3.6 ); if ( Math.abs( d ) < 0.06 ) { c.goal = undefined; c.turn = 0; } } else c.vo = 0;
+			c.vy += clamp( c.way * want - c.vy, - ( c.way > 0 ? 17 : 8 ) * dt, ( c.way > 0 ? 6 : 17 ) * dt );
+			c.y += c.vy * dt; c.off += c.vo * dt; place( c );
+			c.a = Math.atan2( c.vy || c.way, c.vx ); if ( Math.abs( c.vy ) < 1 ) c.a = c.way * UP;
+			// The log lorry's straps: they go when you're right behind it.
+			if ( c.kind === 'logger' && ! c.shed && c.way > 0 && job.heat > 1 && c.y - you.y > 20 && c.y - you.y < 44 && Math.abs( c.off - you.off ) < 4.5 ) { c.shed = true; if ( luck() < 0.65 ) for ( let k = 0; k < 2; k ++ ) logs.push( { off: c.off + rand( - 0.9, 0.9 ), y: c.y - 8 - k * 5, vy: c.vy * 0.82, vo: rand( - 1.4, 1.4 ), a: rand( - 0.4, 0.4 ), w: rand( - 1.5, 1.5 ), z: 1.4 } ); if ( state.on && c.shed ) say( 'MIND THE LORRY' ); }
+			passed( c );
+
+		}
+		cars = cars.filter( c => ! c.lost && c.y > from - 25 && c.y < to + 40 && ! ( c.dead && c.gone > 9 ) );
+
+	}
+
+	// Knocked loose: it slides and spins till it stops.
+	function loosen( c, dt ) { const k = Math.exp( - ( c.dead ? 1.5 : 1 ) * dt ); c.vx *= k; c.vy *= k; c.w *= Math.exp( - 1.6 * dt ); c.x += c.vx * dt; c.y += c.vy * dt; c.a = wrap( c.a + c.w * dt ); unplace( c ); if ( c.off < road.left + 1 ) { c.off = road.left + 1; c.vo = Math.abs( c.vo ) * 0.4; } else if ( c.off > road.right - 1 ) { c.off = road.right - 1; c.vo = - Math.abs( c.vo ) * 0.4; } place( c ); c.gone = ( c.gone ?? 0 ) + dt; if ( c.dead && Math.random() < dt * 8 ) puff( c.x, c.y, 0.8, [ 0.3, 0.26, 0.38 ], 0.6, 1.4, 1.8 ); }
+
+	// Went by with a coat of paint to spare: that pays, and it's what fills the nitro.
+	function passed( c ) {
+
+		const ahead = c.y > you.y, was = c.ahead; c.ahead = ahead;
+		if ( was === undefined || was === ahead || c.told || ! state.on || state.air || Math.abs( you.vy - c.vy ) < 6 || time - ( c.hitAt ?? - 9 ) < 1 ) return;
+		const room = Math.abs( c.off - you.off ) - ( c.wide + you.wide ) / 2;
+		if ( room > 1.15 ) return;
+		c.told = true; state.close ++; fuel( c.way < 0 ? 0.55 : 0.32 ); pay( purse * ( c.way < 0 ? 0.35 : 0.16 ), ( c.x + you.x ) / 2, you.y, c.way < 0 ? 'HEAD-ON' : 'CLOSE' ); sound.pop( state.combo );
+
+	}
+
+	// --- the police ---
+
+	function police( dt ) {
+
+		const far = you.y / job.long, want = Math.min( 5, Math.round( 0.45 + job.heat * ( 0.42 + 0.5 * far ) ) ), alive = cops.filter( c => ! c.dead ).length;
+		if ( state.on && you.y < job.long - 120 && ( copIn -= dt ) < 0 && alive < want ) {
+
+			copIn = respawn();
+			const swat = job.heat > 3 && luck() < 0.35, off = pick( road.lanes );
+			cops.push( body( swat ? 'swat0' : 'cop0', off, you.y - 62, Math.max( 24, you.vy + 8 ), { cop: true, swat, hp: swat ? 130 : 62, flank: luck() < 0.5 ? 1 : - 1, mood: rand( 1.5, 3 ), ramming: 0 } ) );
+			if ( ! state.met ) { state.met = true; say( 'POLICE BEHIND YOU' ); sound.star(); }
+
+		}
+		let nearest = 999;
+		for ( const c of cops ) {
+
+			if ( c.dead ) { loosen( c, dt ); continue; }
+			if ( c.loose ) { loosen( c, dt ); if ( c.gone > 0.75 ) { c.loose = false; c.gone = 0; } continue; }
+			const dy = you.y - c.y, dx = you.off - c.off, d = Math.hypot( dx, dy );
+			nearest = Math.min( nearest, d );
+			// Alongside, then over into you. It gets its breath back between goes.
+			c.mood -= dt;
+			if ( c.ramming > 0 ) c.ramming -= dt; else if ( c.mood < 0 && Math.abs( dy ) < 5.5 && Math.abs( dx ) < 6 && state.on ) { c.ramming = 0.65; c.mood = rand( 2.8, 4.6 ) - job.heat * 0.35; if ( luck() < 0.4 ) c.flank *= - 1; }
+			const beside = clamp( you.off + c.flank * 3.4, road.left + 1.2, road.right - 1.2 );
+			let to = c.ramming > 0 ? you.off : Math.abs( dy ) < 22 ? Math.abs( beside - you.off ) < 2 ? you.off - c.flank * 3.4 : beside : c.off;
+			// Round what's in front, if it sees it in time.
+			const look = 10 + c.vy * 0.42;
+			let slow = false;
+			for ( const o of [ ...cars, ...cops ] ) { if ( o === c ) continue; const f = o.y - c.y; if ( f > 0 && f < look && Math.abs( o.off - c.off ) < 2.3 && o.vy < c.vy - 1 ) { const s = Math.sign( c.off - o.off || c.flank ); to = clamp( o.off + s * 3.4, road.left + 1.2, road.right - 1.2 ); slow = f < 9; } }
+			for ( const t of things ) if ( t.kind === 'block' && t.y > c.y && t.y - c.y < 60 ) to = road.lanes[ t.lane ]; else if ( t.kind === 'works' && t.y - 25 < c.y + 25 && t.y + t.long > c.y && Math.abs( road.lanes[ t.lane ] - to ) < 2.6 ) to = road.lanes[ t.lane ? t.lane - 1 : 1 ];
+			// (It keeps up with anything, a shade faster than you are.)
+			const top = clamp( you.vy + ( dy > 4 ? Math.min( 13, dy * 0.5 ) : dy < - 1 ? - 5 : 0.5 ), state.on && you.vy > 6 ? 8 : 0, 47 + job.heat * 2.6 - ( c.swat ? 3 : 0 ) );
+			c.vy += clamp( ( slow ? Math.min( top, 24 ) : top ) - c.vy, - 26 * dt, 17 * dt );
+			c.vo += clamp( clamp( ( to - c.off ) * 2.6, - 9, 9 ) * Math.min( 1, c.vy / 12 ) + ( c.ramming > 0 ? Math.sign( dx ) * 3 : 0 ) - c.vo, - 38 * dt, 38 * dt );
+			c.y += c.vy * dt; c.off += c.vo * dt;
+			if ( c.off < road.left + 1 || c.off > road.right - 1 ) { c.off = clamp( c.off, road.left + 1, road.right - 1 ); if ( Math.abs( c.vo ) > 7 ) { c.hp -= 12; crumbs( c.x, c.y, 6, [ 1, 0.85, 0.4 ] ); if ( c.hp <= 0 ) wreck( c, d < 40 ); } c.vo *= - 0.3; }
+			place( c ); c.a = Math.atan2( Math.max( 6, c.vy ), c.vx );
+
+		}
+		cops = cops.filter( c => c.y > you.y - 130 && c.y < you.y + 170 && ! ( c.dead && c.gone > 9 ) );
+		state.nearest = nearest;
+		if ( state.on && nearest < 8 && you.vy < 5 ) state.held += dt / 1.7; else state.held = Math.max( 0, state.held - dt );
+		if ( state.held >= 1 ) finish( 'BUSTED' );
+
+	}
+
+	// --- knocks ---
+
+	function knocks() {
+
+		const list = all(), still = things.filter( t => t.kind === 'block' && Math.abs( t.y - you.y ) < 90 ).flatMap( t => t.parts.filter( p => p.car ).map( p => p.car ) );
+		if ( ! state.air ) for ( const c of [ ...list, ...still ] ) {
+
+			if ( Math.abs( c.y - you.y ) > 12 ) continue;
+			const hit = bump( you, c );
+			if ( ! hit ) continue;
+			unplace( you ); unplace( c ); you.vy = Math.max( 0, you.vy ); you.w = clamp( you.w, - 2.2, 2.2 );
+			if ( hit.hard < 1.5 ) continue;
+			const again = time - ( c.hitAt ?? - 9 ) < 0.3; c.hitAt = time;
+			sound.bang( Math.min( 1.3, hit.hard / 15 ) ); jolt( Math.min( 1.4, hit.hard / 18 ) );
+			crumbs( hit.x, hit.y, Math.min( 16, 3 + hit.hard * 0.7 ), [ 1, 0.88, 0.45 ] );
+			puffs.push( { x: hit.x, y: hit.y, vy: you.vy, s: Math.min( 1.7, 0.5 + hit.hard / 18 ), star: true, c: [ 1, 1, 1 ], alpha: 1, long: 0.16, rise: 0.8, a: Math.random() * TAU, age: 0 } );
+			c.hp -= hit.hard * ( c.cop ? 3 : 2.2 ) * ( 1 + rig.ram * 0.28 );
+			if ( ! c.dead && ! again ) hurt( clamp( ( hit.hard - 2 ) * ( c.cop && ! c.still ? 0.85 : 1.25 ) * ( 1 - rig.ram * 0.1 ), 0, 62 ) );
+			c.still = false;
+			if ( c.l < 10 ) { c.loose = true; c.gone = 0; }
+			if ( still.includes( c ) ) freed( c );
+			if ( c.hp <= 0 ) wreck( c, true );
+
+		}
+		for ( let i = 0; i < list.length; i ++ ) for ( let j = i + 1; j < list.length; j ++ ) {
+
+			const a = list[ i ], b = list[ j ];
+			if ( Math.abs( a.y - b.y ) > 13 || a.lane === b.lane && ! a.loose && ! b.loose && ! a.cop && ! b.cop ) continue;
+			const hit = bump( a, b );
+			if ( ! hit ) continue;
+			unplace( a ); unplace( b );
+			if ( hit.hard < 4 ) continue;
+			const seen = Math.abs( hit.y - you.y ) < 70;
+			if ( seen ) { sound.bang( Math.min( 0.8, hit.hard / 25 ) ); crumbs( hit.x, hit.y, 6, [ 1, 0.88, 0.45 ] ); }
+			for ( const c of [ a, b ] ) { c.hp -= hit.hard * 2; c.hitAt = time; if ( c.l < 10 ) { c.loose = true; c.gone = 0; } if ( c.hp <= 0 ) wreck( c, seen && ( a.cop || b.cop ) ); }
+
+		}
+
+	}
+	// A roadblock's car, knocked out of its place, is a wreck like any other.
+	function freed( c ) { for ( const t of things ) t.parts = t.parts.filter( p => p.car !== c ); c.dead = true; c.loose = true; c.gone = 0; cops.push( c ); }
+
+	// --- what's on the road ---
+
+	function meet( dt ) {
+
+		for ( const t of things ) {
+
+			if ( Math.abs( t.y - you.y ) > 90 ) continue;
+			const off = road.lanes[ t.lane ];
+			if ( ! t.told && t.y - you.y < 85 && t.y > you.y && state.on ) { t.told = true; const word = { block: 'ROADBLOCK AHEAD', spikes: 'SPIKES AHEAD', works: 'ROADWORKS' }[ t.kind ]; if ( word ) say( word ); }
+			for ( const p of t.parts ) if ( p.car ) place( p.car );
+			if ( state.air ) continue;
+			const near = Math.abs( t.y - you.y );
+			if ( t.kind === 'spikes' && ! t.done && near < you.l / 2 + 0.4 && you.off > Math.min( off, road.lanes[ t.lane + t.wide - 1 ] ) - 1.9 - you.wide / 3 && you.off < Math.max( off, road.lanes[ t.lane + t.wide - 1 ] ) + 1.9 + you.wide / 3 ) { t.done = true; state.flat = 5.5 - rig.tyres * 0.7; hurt( 7 ); say( 'TYRES GONE' ); sound.bang( 0.8 ); }
+			if ( t.kind === 'oil' && near < 2.6 && Math.abs( off - you.off ) < 2.3 ) state.slick = Math.max( state.slick, 1.1 - rig.tyres * 0.13 );
+			if ( t.kind === 'ramp' && ! t.done && Math.abs( t.y - 0 - you.y ) < 2.5 && Math.abs( off - you.off ) < 1.9 ) { t.done = true; if ( you.vy > 18 ) { state.air = state.flew = clamp( you.vy / 34, 0.7, 1.7 ); state.flat = 0; you.spin = 0; you.w = 0; sound.star(); pay( purse * 0.5, you.x, you.y, 'AIRBORNE', true ); } }
+			for ( const p of t.parts ) {
+
+				if ( p.car || p.gone || Math.abs( p.y - you.y ) > you.l / 2 + p.r * 0.5 || Math.abs( p.off - you.off ) > you.wide / 2 + ( p.sprite === 'cone' ? 0.3 : p.r ) ) continue;
+				if ( p.hard ) { if ( you.vy > 4 ) { hurt( clamp( you.vy * 0.95 * ( 1 - rig.ram * 0.08 ), 5, 45 ) ); boom( you ); } you.vy *= 0.2; you.off += you.off < p.off ? - 1.4 : 1.4; you.y -= 1.5; p.gone = true; flying.push( { ...p, x: road.xAt( p.y ) + p.off, z: 0.6, w: 2, vx: 0, vy: 12, vz: 8, age: 0 } ); continue; }
+				p.gone = true; hurt( p.hold * ( 1 - rig.ram * 0.12 ) ); you.vy *= p.hold ? 0.85 : 0.985; sound.bang( p.hold ? 0.7 : 0.25 ); jolt( p.hold ? 0.5 : 0.15 );
+				flying.push( { ...p, x: road.xAt( p.y ) + p.off, z: 0.6, w: rand( - 12, 12 ), vx: ( p.off - you.off ) * 4, vy: you.vy * rand( 0.9, 1.3 ), vz: rand( 5, 10 ), age: 0 } );
+
+			}
+
+		}
+
+		for ( const g of goodies ) {
+
+			if ( g.gone || Math.abs( g.y - you.y ) > you.l / 2 + 1.3 || Math.abs( g.off - you.off ) > you.wide / 2 + 1.25 || g.high && ! state.air || ! state.on ) continue;
+			g.gone = true;
+			if ( g.kind === 'bag' ) { state.bags ++; pay( purse, you.x, g.y, '', true ); sound.pop( state.combo ); crumbs( you.x, g.y, 9, [ 0.45, 0.8, 0.4 ], 8 ); } else if ( g.kind === 'wrench' ) { state.hp = Math.min( rig.hp, state.hp + 30 ); float( you.x, g.y, 'MENDED' ); sound.till(); } else { fuel( 1.2 ); float( you.x, g.y, 'NITRO' ); sound.till(); }
+
+		}
+
+		for ( const l of logs ) {
+
+			l.vy *= Math.exp( - 0.55 * dt ); l.y += l.vy * dt; l.off += l.vo * dt; l.vo *= Math.exp( - 0.9 * dt ); l.a += l.w * dt; l.w *= Math.exp( - dt ); l.z = Math.max( 0.3, l.z - 3 * dt );
+			if ( ! l.gone && ! state.air && Math.abs( l.y - you.y ) < you.l / 2 + 1 && Math.abs( l.off - you.off ) < you.wide / 2 + 1.7 ) { l.gone = true; hurt( 9 * ( 1 - rig.ram * 0.1 ) ); you.vy *= 0.82; sound.bang( 0.9 ); jolt( 0.7 ); flying.push( { sprite: 'log', x: road.xAt( l.y ) + l.off, y: l.y, z: 0.8, a: l.a, w: rand( - 9, 9 ), vx: rand( - 6, 6 ), vy: you.vy, vz: 8, age: 0 } ); }
+
+		}
+		logs = logs.filter( l => ! l.gone && l.y > you.y - 70 );
+
+	}
+
+	function land() {
+
+		// Down on whatever's there. Worse for it than for you.
+		jolt( 0.6 ); sound.bang( 0.5 ); for ( let i = 0; i < 8; i ++ ) puff( you.x + rand( - 1.5, 1.5 ), you.y + rand( - 2, 2 ), 0.7, undefined, 0.6, 0.6, 2 );
+		for ( const c of all() ) if ( ! c.dead && c.l < 10 && Math.abs( c.y - you.y ) < 4.6 && Math.abs( c.off - you.off ) < 2 ) { c.vy = you.vy * 0.4; wreck( c, true ); float( c.x, c.y, 'SQUASHED' ); you.vy *= 0.85; }
+
+	}
+
+	function step( dt, input ) {
+
+		time += dt;
+		const was = you.y;
+		if ( state.on ) {
+
+			state.time += dt; state.gas = input.gas < 0 ? 0 : input.nitro ? 1 : 0.4 + input.gas * 0.6;
+			drive( dt, input );
+			state.top = Math.max( state.top, you.vy );
+			for ( const k of [ 'flat', 'slick' ] ) state[ k ] = Math.max( 0, state[ k ] - dt );
+			if ( state.air > 0 && ( state.air -= dt ) <= 0 ) { state.air = 0; land(); }
+			if ( ( state.comboFor -= dt ) <= 0 ) state.combo = 0;
+			if ( road.wrongWay( you.off ) && you.vy > 22 && ! state.air ) { if ( ( state.wrong += dt ) > 1 ) { state.wrong -= 1; pay( purse * 0.22, you.x, you.y, 'WRONG WAY' ); fuel( 0.12 ); } } else state.wrong = 0;
+			if ( state.hp < rig.hp * 0.42 && Math.random() < dt * 26 ) puff( you.x, you.y + 1.6, 0.7, state.hp < rig.hp * 0.2 ? [ 0.25, 0.2, 0.3 ] : [ 0.75, 0.72, 0.72 ], 0.7, 0.9, 2, you.vy * 0.3 );
+			if ( was < job.long && you.y >= job.long ) finish( 'MADE IT' );
+
+		} else { state.gas = state.slip = 0; you.vy *= Math.exp( - ( state.over === 'MADE IT' ? 0.7 : 1.7 ) * dt ); you.vo *= Math.exp( - 3 * dt ); you.y += you.vy * dt; you.off = clamp( you.off + you.vo * dt, road.left + 1, road.right - 1 ); place( you ); if ( state.over === 'WRECKED' && Math.random() < dt * 14 ) puff( you.x, you.y, 1, [ 0.28, 0.22, 0.34 ], 0.8, 1.4, 2 ); }
+
+		traffic( dt ); police( dt ); knocks(); meet( dt );
+		for ( const list of [ flying, bits ] ) for ( const f of list ) { f.age += dt; f.vz -= 26 * dt; f.z += f.vz * dt; if ( f.z < 0.2 ) { f.z = 0.2; f.vz = Math.abs( f.vz ) > 3 ? - f.vz * 0.35 : 0; f.vx *= 0.6; f.vy *= 0.6; f.w *= 0.5; } f.x += f.vx * dt; f.y += f.vy * dt; f.a += f.w * dt; }
+		flying = flying.filter( f => f.age < 4 ); bits = bits.filter( f => f.age < 1.5 );
+		for ( const p of puffs ) { p.age += dt; p.y += p.vy * dt; }
+		puffs = puffs.filter( p => p.age < p.long );
+		for ( const f of floats ) f.age += dt;
+		floats = floats.filter( f => f.age < 1.15 );
+		shake *= Math.exp( - 7 * dt );
+
+	}
+
+	// --- the picture ---
+
+	const shadeOf = ( x, y, a, w, l, d = 0.42, alpha = 0.38 ) => under.put( 'shade', x + d, y - d, 0.19, a, w / 2, 0.14, 0.11, 0.24, alpha, l / 4.6 );
+	function draw( { playing = true, lamps = [] } = {} ) {
+
+		under.begin(); over.begin(); lights.begin();
+		const flash = Math.floor( time * 7 ) % 2, seen = y => y > you.y - 75 && y < you.y + 125;
+		marks.forEach( ( m, i ) => { if ( seen( m.y ) ) under.put( 'white', m.x, m.y, 0.17, m.a, 0.5, 0.14, 0.11, 0.24, 0.34 * Math.min( 1, i / 80 ), m.l / 0.6 ); } );
+		for ( const t of things ) {
+
+			if ( ! seen( t.y ) && ! seen( t.y + ( t.long ?? 0 ) ) ) continue;
+			const off = road.lanes[ t.lane ], x = road.xAt( t.y ) + off;
+			if ( t.kind === 'oil' ) under.put( 'oil', x, t.y, 0.18, 0.4, 0.95 );
+			else if ( t.kind === 'ramp' ) { under.put( 'shade', x + 0.7, t.y - 0.3, 0.19, UP, 1.75, 0.14, 0.11, 0.24, 0.38, 1.5 ); under.put( 'ramp', x, t.y, 0.3 ); }
+			else if ( t.kind === 'spikes' ) for ( let k = 0; k < t.wide; k ++ ) under.put( 'spikes', road.xAt( t.y ) + road.lanes[ t.lane + k ], t.y, 0.2, UP );
+			for ( const p of t.parts ) if ( ! p.gone && ! p.car ) { const px = road.xAt( p.y ) + p.off; under.put( 'round', px + 0.3, p.y - 0.3, 0.18, 0, Math.min( 1.4, p.r * 0.7 ) * ( p.sprite === 'cone' ? 0.6 : 1 ), 0.14, 0.11, 0.24, 0.3 ); under.put( p.sprite, px, p.y, 0.45, p.a || UP, p.sprite === 'cone' ? 1.35 : 1 ); if ( p.sprite === 'board' && flash ) lights.put( 'glow', px, p.y, 0.7, 0, 0.8, 1, 0.6, 0.1, 0.5 ); }
+
+		}
+		for ( const g of goodies ) if ( ! g.gone && seen( g.y ) ) { const x = road.xAt( g.y ) + g.off, p = 1 + Math.sin( time * 5 + g.a ) * 0.09, z = g.high ? 3 : 0.5; under.put( 'round', x, g.y, 0.2, 0, 1.35 * p, 1, 0.88, 0.3, g.high ? 0.2 : 0.42 ); under.put( g.kind, x, g.y, z, UP + Math.sin( time * 3 + g.a ) * 0.14, ( g.kind === 'bag' ? 1.35 : 1.1 ) * p ); if ( night ) lights.put( 'glow', x, g.y, 1, 0, 1.3, 1, 0.85, 0.3, 0.35 * night ); }
+		for ( const l of logs ) { const x = road.xAt( l.y ) + l.off; shadeOf( x, l.y, UP + l.a, 0.6, 5, 0.25 + l.z * 0.3, 0.3 ); under.put( 'log', x, l.y, 0.4 + l.z, UP + l.a, 1.1 ); }
+		const parked = things.filter( t => t.kind === 'block' && seen( t.y ) ).flatMap( t => t.parts.filter( p => p.car ).map( p => p.car ) );
+		for ( const list of [ cars, parked, cops ] ) for ( const c of list ) {
+
+			if ( ! seen( c.y ) ) continue;
+			shadeOf( c.x, c.y, c.a, c.wide, c.l );
+			const t = 1 - clamp( 1 - c.hp / 55, 0, 0.3 ), ca = Math.cos( c.a ), sa = Math.sin( c.a );
+			if ( c.dead ) { under.put( 'wreck', c.x, c.y, 0.5, c.a, c.wide / 1.96, 1, 1, 1, 1, c.l / 4.5 ); continue; }
+			under.put( c.cop ? c.kind.slice( 0, - 1 ) + flash : c.kind, c.x, c.y, 0.5, c.a, 1, t, t, t );
+			if ( c.turn && Math.floor( time * 5 ) % 2 ) for ( const e of [ 1, - 1 ] ) { const side = c.turn * c.way; under.put( 'round', c.x + ca * c.l * 0.45 * e + sa * c.wide * 0.5 * side, c.y + sa * c.l * 0.45 * e - ca * c.wide * 0.5 * side, 0.9, 0, 0.32, 1, 0.65, 0.1, 1 ); }
+			if ( night && ! c.loose ) lights.put( 'beam', c.x + ca * ( c.l / 2 + 6.6 ), c.y + sa * ( c.l / 2 + 6.6 ), 0.6, c.a, 1, 1, 1, 1, 0.32 * night );
+			if ( c.cop ) lights.put( 'glow', c.x, c.y, 0.7, 0, 2.6, flash ? 0.2 : 1, 0.25, flash ? 1 : 0.2, 0.28 + night * 0.3 );
+
+		}
+
+		if ( playing ) {
+
+			const up = state.air ? Math.sin( clamp( 1 - state.air / state.flew, 0, 1 ) * Math.PI ) : 0, ca = Math.cos( you.a ), sa = Math.sin( you.a );
+			shadeOf( you.x, you.y, you.a, you.wide, you.l, 0.42 + up * 3.4, 0.38 - up * 0.12 );
+			if ( state.over === 'WRECKED' ) under.put( 'wreck', you.x, you.y, 0.5, you.a, you.wide / 1.96, 1, 1, 1, 1, you.l / 4.5 );
+			else ( up ? over : under ).put( you.kind, you.x, you.y + up * 0.6, 0.55 + up * 4, you.a, 1 + up * 0.16 );
+			if ( state.burning ) for ( const o of [ - 0.45, 0.45 ] ) over.put( 'puff', you.x - ca * ( you.l / 2 + 0.7 ) + sa * o, you.y - sa * ( you.l / 2 + 0.7 ) - ca * o, 0.8 + up * 4, time * 30, 0.55 + Math.random() * 0.35, 1, 0.75, 0.25, 0.95 );
+			if ( night && state.over !== 'WRECKED' ) lights.put( 'beam', you.x + ca * ( you.l / 2 + 6.6 ), you.y + sa * ( you.l / 2 + 6.6 ), 0.6, you.a, 1.25, 1, 1, 1, 0.6 * night, 1.25 );
+			// The eye in the sky, on the big jobs: it's only watching.
+			if ( job.heat > 3 && state.met && state.on ) { const hx = you.x + Math.sin( time * 0.6 ) * 9, hy = you.y - 13 + Math.sin( time * 0.43 ) * 4; over.put( 'shade', hx + 7, hy - 7, 0.6, UP, 1.2, 0.14, 0.11, 0.24, 0.3, 1.8 ); lights.put( 'glow', you.x + Math.sin( time * 1.1 ) * 2, you.y + 3, 0.8, 0, 3.4, 0.9, 0.95, 1, 0.16 + night * 0.16 ); over.put( 'heli', hx, hy, 14, UP + Math.sin( time * 0.6 ) * 0.2, 1.1 ); over.put( 'blades', hx, hy + 0.7, 14.2, time * 27, 1.1, 1, 1, 1, 0.75 ); }
+
+		}
+		if ( night ) for ( const [ x, y ] of lamps ) if ( seen( y ) ) lights.put( 'glow', x, y, 1, 0, 2.7, 1, 0.8, 0.45, 0.32 * night );
+
+		for ( const f of flying ) { over.put( 'round', f.x + f.z * 0.4, f.y - f.z * 0.4, 0.2, 0, 0.4, 0.14, 0.11, 0.24, 0.3 ); over.put( f.sprite, f.x, f.y, f.z, f.a || UP, 1 + f.z * 0.05, 1, 1, 1, Math.min( 1, 4 - f.age ) ); }
+		for ( const b of bits ) over.put( 'white', b.x, b.y, b.z, b.a, b.s * 0.75, b.r, b.g, b.b, Math.min( 1, ( 1.5 - b.age ) * 3 ) );
+		for ( const p of puffs ) { const k = p.age / p.long; over.put( p.star ? 'star' : 'puff', p.x, p.y, 2.2, p.a, p.s * ( 1 + k * p.rise ), ...p.c, p.alpha * ( p.star ? 1 : 1 - k ) ); }
+		under.end(); over.end(); lights.end();
+
+	}
+
+	return { step, draw, you, state, things, goodies, rig, job, road, many, get cars() { return cars; }, get cops() { return cops; }, get logs() { return logs; }, get floats() { return floats; }, get shake() { return shake; } };
+
+}
+// Steering for a finger, or a robot: over towards a place on the road, easing off as it gets there.
+export const steerTo = ( run, off ) => clamp( ( off - run.you.off ) * 0.62 - run.you.vo * 0.045, - 1, 1 );
+export { LANE };

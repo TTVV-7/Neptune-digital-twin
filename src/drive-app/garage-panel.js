@@ -70,6 +70,18 @@ export function renderFindsGame( root, { have, of, open } ) {
 
 }
 
+// A game with a page of its own (the 2D heists): what it is, and the way in.
+export function renderPageGame( root, { text, go } ) {
+
+	const button = element( 'button', 'primary', '▶ Play' );
+	button.type = 'button';
+	button.addEventListener( 'click', go );
+	const buttons = element( 'div', 'panel-buttons' );
+	buttons.append( button );
+	root.replaceChildren( element( 'p', 'small', text ), buttons );
+
+}
+
 export function element( tag, className = '', text = '' ) {
 
 	const node = document.createElement( tag );

@@ -7830,6 +7830,27 @@ here moves a building or changes a cost, a rule or a save.
 - **Phones**: a smaller land and shadow picture, plainer stones. In the cloud's software drawing a frame
   takes about 15 to 25% longer than before.
 
+## Highway Heist (since 2026-12-27)
+
+Tom asked for a game like one from childhood: seen from above, down a highway from A to B, dodging the
+cars, taking damage, then back to upgrade the car, and "put it on the main page". It's a page of its own,
+`/heist/highway/` (`drive/heist/highway/index.html`), next to Hometown Heist (`/heist/`), and shares its
+drawing (`heist/render.js`, `sprites.js`), sounds and car knocks (`bodies.js`). All its art is drawn in code.
+
+- `src/drive-app/heist/highway/jobs.js`: the eight getaways, five cars, six upgrades, prices, and the save
+  (`localStorage`). Plain numbers: this is the file for making it easier or harder.
+- `road.js` makes a highway from a job (made up, in the spirit of the real one, and much shorter);
+  `run.js` is one run: traffic, police, roadblocks, spikes, roadworks, ramps, oil, cash; `main.js` the page.
+- Got there: the haul, the cash grabbed and a tidy-car bonus. Wrecked or busted: half the cash grabbed.
+- `node scripts/highway-robot.mjs careers` plays whole careers with no picture, and
+  `node scripts/highway-robot.mjs vegas ordinary 20` one job over and over: run them after a change of
+  numbers. The first job should mostly be made in the first car, and a career take about fifteen runs.
+- `npm run test:heist` tests both heists' rules. `scripts/shots-highway.mjs` takes pictures,
+  `scripts/art-heist.mjs` the covers and link cards.
+
+Both heists are in `GAMES` (`play-links.js`) with an `href` in place of a `spot`, so they're in the main
+page's **Mini games** row (`panel.js`), the galaxy view's pictures and Account & settings.
+
 ## Links to the mini games (since 2026-12-17)
 
 Short addresses that open a mini game straight away, for Reels, bios and posts (Tom, 2026-12-17:
@@ -8656,7 +8677,7 @@ and your own.
 The last two start empty: matches and kicks from before weren't sent. They're kept in
 `loading_bests` (no migration), and a post needs a visit's token, is bound to one player, and can't
 pass what's possible (400 m; a win for each three minutes of the visit). A believable forged score
-is still possible, as the game runs in the browser. Hometown Heist (`/heist/`) has no board.
+is still possible, as the game runs in the browser. Neither 2D heist (`/heist/`, `/heist/highway/`) has a board.
 
 `mini-games.js` is the list, `worker/drive/mini-boards.js` the Worker (`/api/mini-board`; a board's
 order is cached 2 minutes). Test: `npm run test:mini-boards`.
@@ -8758,7 +8779,8 @@ share), a day, as `metric:key`:
 | `country` | Cloudflare's two-letter country code (`request.cf.country`; `XX` unknown, `T1` Tor) | Visits by the country they came from, counted with `visit` (since 2026-12-06; the admin page's Countries card names them). Only a tally a day, never the address, so still no cookie or consent banner |
 | `load` | the referring site's host name, or `direct` | Where people come from (once a visit) |
 | `source` | the link's `?ref=` (else `?utm_source=`) tag, lower case, up to 32 letters, digits, `.`, `-` or `_` | Which tagged link people opened (once a visit), such as `worlddrive.app/?ref=instagram`: counted even when the app it's opened in sends no referring site |
-| `game_link` | `mars-tycoon`, `moon-base`, `ceres-ball` | The page was opened on a mini game's link (once a visit: [Links to the mini games](#links-to-the-mini-games-since-2026-12-17)), whatever `?ref=` it had too |
+| `heist` | `hometown_go`, `highway_go`, `highway_made`, `highway_lost` | A run in a 2D heist by somebody who came from the main page (`heist/count.js`): begun, and a highway's haul got home or not |
+| `game_link` | `highway-heist`, `hometown-heist`, `mars-tycoon`, `moon-base`, `ceres-ball` | The page was opened on a mini game's link (once a visit: [Links to the mini games](#links-to-the-mini-games-since-2026-12-17)), whatever `?ref=` it had too |
 | `city_card` | `new-york`, `vancouver` | A rebuilt city's picture card tapped in the galaxy view ([Rebuilt cities](#rebuilt-cities-in-the-galaxy-view-since-2026-12-22)), since 2026-12-22 |
 | `load_time`, `load_ms` | a bucket (under 2 s to over 20 s); `total` | From asking for the page to the globe showing, and the milliseconds together for the mean |
 | `city` | `open`, `driving`, `play`, `drove_1m`, `drove_10m`, `drove_30m`, `offer`, `offer_open`, `goal`, `board`, `you`, `globe`, `uncover`, `sights`, `sight_go`, `sight`, `workshop`, `fitting`, `ramp`, `drove_30s`, `drove_3m`, `first_hit`, `through`, `loan`, `again`, `both_...` | City Drive opened from the pin card and driven, each once a visit, and seconds driven (`play`), since 2026-12-21. Since 2026-12-23 once a visit means over every place it drives at (each a page: `src/drive-app/visit-counted.js`), `again` is driving begun at each place after the first, and `both_dropin`, `both_driving`, `both_drove_1m`, `both_drove_10m` and `both_drove_30m` are the visits that got to that step of the `funnel` in the game too. Goals done (`goal`), and its leaderboard, account sheet and way back to the globe opened, and the city looked at from above (`uncover`), the sights opened (`sights`), one set off for or jumped to (`sight_go`) and one reached for the first time (`sight`), since 2026-12-22. The Workshop opened (`workshop`), and a fitting or a ramp built there, since 2026-12-22. Its first minutes, each once a visit: 30 seconds and 3 minutes driven, the first thing hit (`first_hit`), a building driven through (`through`), and the ram lent (`loan`). `offer`: City Drive offered where the real 3D Earth had no ground (main.js's `noGround`), `offer_open` taken. Its start of driving also sends the drop-in's cell to [where people drop in](#where-people-drop-in) |

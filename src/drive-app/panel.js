@@ -5,6 +5,7 @@ import { EARTH_ONCE } from './earth-free.js';
 import { cityCan, cityUrl, formatLatLon, parseLatLon, quickPlaces, recentPlaces, SPOTS, storage } from './places.js';
 import { searchWorld, SPOTS_ON } from './world-places.js';
 import { pickSurprise } from './surprise-rules.js';
+import { GAMES } from './play-links.js';
 import { EARTH, OnWorld, TheWorld, WORLD_IDS, WORLDS } from './worlds.js';
 import { openPass, proBadge } from './pass.js';
 import { isPro, onProChange } from './pro.js';
@@ -47,13 +48,14 @@ const WORDS = {
 // places: 'moon', 'mars' and so on), 'coordinates' (typed), and 'nothing' as well for one that
 // found nothing; never what was typed.
 // onQuick( kind ): the quick row used, for the play stats: 'surprise' or 'featured' (one of its spots).
+// onPlay( game ): a mini game's picture tapped (play-links.js's GAMES).
 // onAchievements(): open the Achievements grid (a locked construction ride's note links to it).
 // realEarth(): how the real 3D Earth stands here: 'mine' (the pass, or the owner), 'try' (the free try
 // not had), 'open' (being had on this page) or 'pass' (had). onCity(): off to City Drive from the pin.
 // earthOut(): whether the Earth is shut for this whole visit (boot.js's usedUp):
 // Surprise me sends to another world then. onSurprise( spot, { from, earthOut } ): its dice sent the
 // globe to a spot on another world than the one it was on (`from`).
-export function setUpPanel( { root, vehicles, flyTo, onDrive, onClearPin, onWorlds = () => {}, onSearch = () => {}, onQuick = () => {}, onAchievements = () => {}, earthOut = () => false, onSurprise = () => {}, realEarth = () => 'mine', onCity = () => {} } ) {
+export function setUpPanel( { root, vehicles, flyTo, onDrive, onClearPin, onWorlds = () => {}, onSearch = () => {}, onQuick = () => {}, onPlay = () => {}, onAchievements = () => {}, earthOut = () => false, onSurprise = () => {}, realEarth = () => 'mine', onCity = () => {} } ) {
 
 	const $ = selector => root.querySelector( selector );
 	const form = $( '.search' );
@@ -273,6 +275,23 @@ export function setUpPanel( { root, vehicles, flyTo, onDrive, onClearPin, onWorl
 		} ) );
 
 	}
+
+	// The mini games, a picture each, on every world's globe (Tom, 2026-12-26: "just put it on the main
+	// page"): the newest first, the rest a swipe away.
+	const MINI = GAMES.filter( game => game.cover );
+	$( '.mini-row' ).replaceChildren( ...MINI.map( game => {
+
+		const li = document.createElement( 'li' );
+		const button = Object.assign( document.createElement( 'button' ), { type: 'button', title: game.blurb } );
+		button.dataset.game = game.id;
+		button.setAttribute( 'aria-label', `Play ${ game.title }` );
+		button.append( Object.assign( document.createElement( 'img' ), { src: game.cover, alt: '', decoding: 'async', draggable: false } ), Object.assign( document.createElement( 'span' ), { textContent: game.short } ) );
+		if ( game.fresh ) button.append( Object.assign( document.createElement( 'b' ), { textContent: 'New' } ) );
+		button.addEventListener( 'click', () => onPlay( game ) );
+		li.append( button );
+		return li;
+
+	} ) );
 
 	// Surprise me (surprise-rules.js): mostly one of this world's start spots, now and then one on
 	// another world this player may drive on; once the Earth's out for the day, always another world.

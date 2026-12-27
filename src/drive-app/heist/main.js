@@ -1,5 +1,6 @@
 import { createGame } from './game.js';
 import { createView, HOURS } from './render.js';
+import { countRun } from './count.js';
 import { createSound } from './sound.js';
 import { createWorld } from './world.js';
 
@@ -24,7 +25,7 @@ const world = createWorld( { view, onCell: c => game.cellIn( c ), onDrop: c => g
 game = createGame( { world, view, sound, say } );
 game.reset( 0, 0, 0 );
 
-let place = null, ready = false, mode = 'title', hour = HOURS.includes( query.get( 'hour' ) ) ? query.get( 'hour' ) : 'day', dark = 0, wantGo = query.get( 'go' ) === '1';
+let alarmed = false, place = null, ready = false, mode = 'title', hour = HOURS.includes( query.get( 'hour' ) ) ? query.get( 'hour' ) : 'day', dark = 0, wantGo = query.get( 'go' ) === '1';
 const cam = { x: 0, y: 0, tall: 80 };
 let W = 1, H = 1, clock = 0;
 
@@ -77,7 +78,7 @@ function begin() {
 	// (The parked cars again, all in their places.)
 	world.start( place.lat, place.lon );
 	cam.x = s.x; cam.y = s.y; clock = 0;
-	mode = 'loading';
+	mode = 'loading'; alarmed = false; countRun( 'hometown_go' );
 	$( 'title' ).hidden = $( 'end' ).hidden = true; $( 'hud' ).hidden = false;
 	paintHud( true );
 
@@ -224,6 +225,8 @@ function advance( dt ) {
 		cam.x += ( you.x + you.vx * 0.42 - cam.x ) * e * 1.6; cam.y += ( you.y + you.vy * 0.42 - cam.y ) * e * 1.6;
 		sound.run( { speed: v, gas: s.gas, slip: s.slip, chase: s.stars ? Math.max( 0, 1 - ( s.nearest ?? 999 ) / 90 ) : 0, time: clock, on: mode === 'play' } );
 		if ( ( streetAt -= dt ) < 0 ) { streetAt = 0.35; const near = world.streetAt( you.x, you.y, 18 ); if ( near?.street.name ) street = near.street.name; }
+		// The alarm's gone off before you've got your belt on.
+		if ( ! alarmed && s.time > 2.4 ) { alarmed = true; game.alarm(); }
 		if ( s.over && mode === 'play' ) over();
 		paintHud();
 
