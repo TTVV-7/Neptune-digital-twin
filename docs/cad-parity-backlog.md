@@ -53,8 +53,8 @@ Tags: **CAD**, **Shapr3D**, **MCP**, **Bug**. Reference model for checks: the C3
       (snaps.js), so they need working out from the saved items first (split from the item above).
 - [ ] **MCP** `export_step`, and solids in `export_ifc`: solids' meshes need manifold-3d (WebAssembly)
       running in the Worker (split from the item above).
-- [ ] **Bug** A rectangle markup can only be picked by its edges, not its inside. Make a click
-      anywhere inside it select it.
+- [~] in PR #304 **Bug** A rectangle markup can only be picked by its edges, not its inside. Make a click
+      anywhere inside it select it. (Circles and closed polylines too; a locked one only by its edges.)
 - [ ] **Bug** Library search doesn't filter the Tools cards (about 27). Make it match them too.
 - [ ] **Bug** The tool bar and J/K/M only work with the library open, but the Controls legend
       lists J/K when it's closed. Make the tools work with it closed, or the legend match.
