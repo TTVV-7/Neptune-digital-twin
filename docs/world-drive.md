@@ -3341,9 +3341,9 @@ City Drive's jump ramps and police chases, on the real 3D Earth too, for everyon
 
 ## Gold streets on the 3D Earth
 
-City Drive's gold streets, on the real 3D Earth too, for everyone (src/drive-app/earth-gold.js, its rules in earth-gold-rules.js, part of `earth-tour.js`'s chunk): every street driven turns gold for good, and the chip at the top says how much of the neighbourhood that is.
+The gold for streets you've driven (City Drive's, which shows it on its maps only), on the real 3D Earth's roads, for everyone (src/drive-app/earth-gold.js, its rules in earth-gold-rules.js, part of `earth-tour.js`'s chunk): every street driven turns gold for good, and the chip at the top says how much of the neighbourhood that is.
 
-- **One memory with City Drive**: the same grid cells in the same localStorage (`world-drive.lit.`, `world-drive.driven.`) and the same switch (pause menu, `world-drive.gold-streets`), so a street driven in one is gold in both, and counts once on the streets' boards (`city/driven.js`).
+- **One memory with City Drive**: the same grid cells in the same localStorage (`world-drive.lit.`, `world-drive.driven.`) so a street driven in one is gold in the other; the pause menu's switch (`world-drive.gold-streets`) takes the Earth's strip off, and counts once on the streets' boards (`city/driven.js`).
 - The streets are OpenFreeMap's, the squares the traffic and goals already have (earth-roads.js). Not marked: anything jumped or flown over, a challenge's run, a rocket.
 - The gold is a strip of our own laid on the ground round the car, its heights looked up on Google's ground a few looks a frame. Nothing's traced from Google's tiles, and no map is drawn.
 - Areas' names and lengths are Overture's, read as City Drive reads them (`city/areas.js`). A quarter, a half, three quarters and all of an area say so and pay points. The tile readers were split out of the big `city/place.js` into `city/archive.js`, so this mode needn't fetch City Drive's builder.
@@ -8178,9 +8178,8 @@ Supporter Pass (or a bonus drive earned or bought with coins, one a day).
   `city-police`). With no traffic the lights still change and people, trains and streetcars go by them;
   with no police their goals aren't asked for. Parked cars stay either way.
 - **Uncover the Earth** (since 2026-12-22, `src/drive-app/city/uncover.js`): every street driven,
-  jumped or flown over stays gold, on the road (`lit-road.js`: `STRENGTH` is how much, and the menu's "Gold on the streets you've
-  driven" takes it off), on the small map, and in the city from above (U, or a tap on the percent on the
-  small map), where all the rest is dark. Kept in the browser (`world-drive.lit.*`) by where on Earth the
+  jumped or flown over stays gold on the small map and in the city from above (U, or a tap on the percent on the
+  small map), where all the rest is dark. The road itself is left as it is while you drive (the gold on it came off 2026-12-27). Kept in the browser (`world-drive.lit.*`) by where on Earth the
   street is (`uncover-rules.js`), so it holds in any built square. The percent counts streets 6 m wide and
   up, not back lanes. A quarter, a half, three quarters and all of an area pay points, and when the last
   of one's streets is lit the city opens from above by itself: "Gastown finished!".
