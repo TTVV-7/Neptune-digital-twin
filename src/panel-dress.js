@@ -4,6 +4,12 @@
 // Extrude | Revolve | Sweep) instead of a dropdown; read-only figures and buttons get classes of
 // their own to be styled by (build-theme.css). Safe to run again (each refresh): what it's already
 // dressed it leaves, and it dresses rows that came since (lil-gui's options() makes a new one).
+//
+// Lengths follow the units button (units.js): with ft-in on, a box in metres ("(m)", "(m down)")
+// shows feet and inches (12'-6 1/2") and takes them typed, a bare number as feet ("12.5", 12' 6",
+// 3.5 m and 600 mm work too). The value kept is still metres, so saves, the MCP and undo don't change.
+
+import { feetInches, isImperial, onUnits, parseLength } from './units.js';
 
 // "(m)", "(m³)", "(°)", "(× units)": short enough to sit in the box as its unit.
 const UNIT = /\s*\(([^()]{1,8})\)\s*$/;
@@ -29,6 +35,7 @@ export function dressController( controller ) {
 	row.classList.toggle( 'action', isAction );
 	if ( ! isAction ) labelAndUnit( controller );
 	if ( controller.$select ) segmented( controller );
+	if ( controller._lengthUnit ) inUnits( controller );
 
 }
 
@@ -45,6 +52,8 @@ function labelAndUnit( controller ) {
 	const label = ( unit ? name.replace( UNIT, '' ) : hint ? name.replace( HINT, '' ) : name ).trim();
 	controller.$name.textContent = label;
 	controller.$name.dataset.dressed = name;
+	// A length in metres: "m", or "m down" / "m, as up" (what the length is from).
+	controller._lengthUnit = unit && /^m(?:$|[\s,])/.test( unit[ 1 ] ) ? unit[ 1 ] : null;
 	if ( hint ) row.title = hint[ 1 ];
 	const widget = controller.$widget;
 	if ( ! widget ) return;
@@ -59,9 +68,7 @@ function labelAndUnit( controller ) {
 
 		}
 
-		span.textContent = unit[ 1 ];
-		row.classList.add( 'has-unit' );
-		row.style.setProperty( '--unit-chars', String( unit[ 1 ].length ) );
+		showUnit( controller, unit[ 1 ] );
 
 	} else {
 
@@ -69,6 +76,127 @@ function labelAndUnit( controller ) {
 		row.classList.remove( 'has-unit' );
 
 	}
+
+}
+
+// The unit in the box: as given, or for a length in feet and inches only what it's from ("down",
+// "as up"), since 12'-6" says its own unit.
+function showUnit( controller, given = controller.domElement.dataset.unit ) {
+
+	const row = controller.domElement;
+	const span = controller.$widget?.querySelector( ':scope > .unit' );
+	if ( ! span || given === undefined ) return;
+	row.dataset.unit = given;
+	const text = controller._lengthUnit && isImperial() ? given.replace( /^m[\s,]*/, '' ) : given;
+	span.textContent = text;
+	row.classList.toggle( 'has-unit', !! text );
+	row.style.setProperty( '--unit-chars', String( text.length ) );
+
+}
+
+// --- lengths in feet and inches ------------------------------------------------------------------
+
+// The length boxes dressed so far, shown again when the units change (those gone from the page
+// dropped then).
+const lengthBoxes = new Set();
+let listening = false;
+
+function inUnits( controller ) {
+
+	if ( ! controller.$input ) return;
+	if ( ! listening ) {
+
+		listening = true;
+		onUnits( () => {
+
+			for ( const c of lengthBoxes ) {
+
+				if ( ! c.domElement.isConnected ) {
+
+					lengthBoxes.delete( c );
+					continue;
+
+				}
+
+				showUnit( c );
+				c.updateDisplay();
+
+			}
+
+		} );
+
+	}
+
+	lengthBoxes.add( controller );
+	if ( controller._feetInches ) return;
+	controller._feetInches = true;
+	const input = controller.$input;
+	const row = controller.domElement;
+	// Shown in feet and inches (lil-gui writes the number, then this its feet and inches over it).
+	const update = controller.updateDisplay.bind( controller );
+	controller.updateDisplay = function () {
+
+		update();
+		if ( isImperial() && ! controller._inputFocused && Number.isFinite( controller.getValue() ) ) input.value = feetInches( controller.getValue() );
+		return controller;
+
+	};
+
+	// Typed: lil-gui reads the box with parseFloat as it's typed ("12'" would be 12 m), so in
+	// imperial what's typed is only read once it's finished (Enter, or leaving the box). These
+	// listen on the row in the capture phase, so they come before lil-gui's own on the box.
+	const finish = () => {
+
+		// Left as shown (to the 1/16"), it keeps its exact value rather than the rounded one.
+		if ( input.value.trim() === feetInches( controller.getValue() ) ) return;
+		const metres = parseLength( input.value, 'imperial' );
+		if ( ! Number.isFinite( metres ) ) return;
+		// Not snapped to its step: a step in metres (0.01) would round 4'-6" to 4'-5 15/16".
+		const value = controller._clamp( metres );
+		if ( value !== controller.getValue() ) controller.setValue( value );
+
+	};
+	const nudge = inches => {
+
+		controller.setValue( controller._clamp( controller.getValue() + inches * 0.0254 ) );
+		input.value = feetInches( controller.getValue() );
+
+	};
+	row.addEventListener( 'input', e => {
+
+		if ( isImperial() && e.target === input ) e.stopPropagation();
+
+	}, true );
+	row.addEventListener( 'keydown', e => {
+
+		if ( ! isImperial() || e.target !== input ) return;
+		if ( e.key === 'Enter' ) finish();
+		if ( e.code === 'ArrowUp' || e.code === 'ArrowDown' ) {
+
+			// An inch a press, a foot with Shift.
+			e.preventDefault();
+			e.stopPropagation();
+			finish();
+			nudge( ( e.code === 'ArrowUp' ? 1 : - 1 ) * ( e.shiftKey ? 12 : 1 ) );
+
+		}
+
+	}, true );
+	row.addEventListener( 'wheel', e => {
+
+		if ( ! isImperial() || e.target !== input || ! controller._inputFocused ) return;
+		e.preventDefault();
+		e.stopPropagation();
+		nudge( e.deltaY < 0 ? 1 : - 1 );
+
+	}, { capture: true, passive: false } );
+	// blur doesn't bubble, but it does pass the row in the capture phase.
+	row.addEventListener( 'blur', e => {
+
+		if ( isImperial() && e.target === input ) finish();
+
+	}, true );
+	if ( isImperial() ) controller.updateDisplay();
 
 }
 

@@ -653,6 +653,14 @@ kbd {
 	display: contents;
 }
 
+#library .items .no-match {
+	grid-column: 1 / -1;
+	margin: 8px 0;
+	font-size: 13px;
+	color: var( --muted );
+	overflow-wrap: anywhere;
+}
+
 #library .items h3 {
 	grid-column: 1 / -1;
 	margin: 8px 0 0;
