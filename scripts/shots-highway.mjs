@@ -8,7 +8,7 @@ const { chromium } = createRequire( import.meta.url )( 'playwright' );
 const [ dir = 'shots-highway', ...rest ] = process.argv.slice( 2 ), phone = rest.includes( 'phone' ), size = rest.find( a => /^\d+x\d+$/.test( a ) )?.split( 'x' ).map( Number );
 const jobs = ( rest.find( a => /^[a-z]+\d*(,[a-z]+\d*)*$/.test( a ) && a !== 'phone' ) ?? JOBS.map( job => job.id ).join( ',' ) ).split( ',' ), fars = ( rest.find( a => a.startsWith( 'far=' ) )?.slice( 4 ) ?? '0.12,0.3' ).split( ',' ).map( Number );
 // (car=wedge, and full=5: everything at that level, or as near as it goes.)
-const car = rest.find( a => a.startsWith( 'car=' ) )?.slice( 4 ), full = + ( rest.find( a => a.startsWith( 'full=' ) )?.slice( 5 ) ?? - 1 ), ups = full < 0 ? { engine: 2, armour: 2, tyres: 1, nitro: 1 } : Object.fromEntries( [ 'engine', 'armour', 'tyres', 'nitro', 'ram', 'boot', 'dot', 'mack', 'springs', 'blast' ].map( k => [ k, Math.min( full, mostOf( k ) ) ] ) );
+const car = rest.find( a => a.startsWith( 'car=' ) )?.slice( 4 ), full = + ( rest.find( a => a.startsWith( 'full=' ) )?.slice( 5 ) ?? - 1 ), ups = full < 0 ? { engine: 2, armour: 2, tyres: 1, nitro: 1 } : Object.fromEntries( [ 'engine', 'armour', 'tyres', 'nitro', 'ram', 'boot', 'dot', 'mack', 'springs', 'blast', 'oil', 'mines', 'rocket' ].map( k => [ k, Math.min( full, mostOf( k ) ) ] ) );
 mkdirSync( dir, { recursive: true } );
 const browser = await chromium.launch( { args: [ '--use-angle=swiftshader', '--enable-unsafe-swiftshader' ] } );
 const base = `http://localhost:${ process.env.SHOTS_PORT ?? 5199 }`;

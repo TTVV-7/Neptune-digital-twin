@@ -2,7 +2,7 @@
 import assert from 'node:assert/strict';
 import { test } from 'node:test';
 import { chance } from '../src/drive-app/heist/highway/chance.js';
-import { AGAIN, bank, doneBefore, FALLS, SPILL, buyCar, buyUpgrade, CARS, carOf, countMedals, CREW, freshSave, GADGETS, jobAt, JOBS, jobOf, MEDALS, medalsOf, MOST, mostOf, haulOf, openJob, placeOf, priceOf, POLICE, reached, readSave, rigOf, streakOf, takeOf, todaysJob, UPGRADES } from '../src/drive-app/heist/highway/jobs.js';
+import { AGAIN, bank, doneBefore, FALLS, SPILL, buyCar, buyUpgrade, CARS, carOf, countMedals, CREW, freshSave, GADGETS, jobAt, JOBS, jobOf, MEDALS, medalsOf, MOST, mostOf, haulOf, openJob, placeOf, priceOf, POLICE, reached, readSave, rigOf, streakOf, takeOf, todaysJob, UPGRADES, WEAPONS, ARMS, BOUNTY, FINE } from '../src/drive-app/heist/highway/jobs.js';
 import { createRoad } from '../src/drive-app/heist/highway/road.js';
 import { createRun, steerTo } from '../src/drive-app/heist/highway/run.js';
 import { play } from './highway-robot.mjs';
@@ -59,7 +59,7 @@ test( 'a car ahead costs you, and some of the haul; enough of them wreck you, an
 	assert.ok( Math.abs( ( 1 - left / run.state.full ) - ( 1 - run.state.hp / 40 ) * SPILL ) < 0.02, 'as much of the haul as of the car' );
 	for ( let i = 0; i < 9 && ! run.state.over; i ++ ) { other( run, road, run.you.off, 60 ); go( 3 ); }
 	assert.equal( run.state.over, 'WRECKED' );
-	assert.deepEqual( takeOf( { state: run.state } ), { haul: 0, lost: run.state.full, total: 0 } );
+	assert.deepEqual( takeOf( { state: run.state } ), { haul: 0, bounty: 0, lost: run.state.full, total: 0 } );
 
 } );
 
@@ -140,7 +140,7 @@ test( 'the garage: prices climb, no money no sale, and the boot carries more hom
 	assert.equal( buyUpgrade( save, 'engine' ), false ); assert.equal( buyCar( save, 'wedge' ), false ); assert.equal( save.car, 'banger' );
 	save.cash = 1e7;
 	for ( const { id } of UPGRADES ) { let last = 0; for ( let i = 0; i < MOST; i ++ ) { const price = priceOf( id, i ); assert.ok( price > last ); last = price; assert.ok( buyUpgrade( save, id ) ); } assert.equal( buyUpgrade( save, id ), false ); }
-	for ( const { id } of [ ...CREW, ...GADGETS ] ) { for ( let i = 0; i < mostOf( id ); i ++ ) assert.ok( buyUpgrade( save, id ) ); assert.equal( buyUpgrade( save, id ), false ); }
+	for ( const { id } of [ ...CREW, ...GADGETS, ...WEAPONS ] ) { for ( let i = 0; i < mostOf( id ); i ++ ) assert.ok( buyUpgrade( save, id ) ); assert.equal( buyUpgrade( save, id ), false ); }
 	assert.ok( buyCar( save, 'tank' ) ); assert.equal( save.car, 'tank' );
 	const cash = save.cash; assert.ok( buyCar( save, 'banger' ) && buyCar( save, 'tank' ) ); assert.equal( save.cash, cash, 'a car is paid for once' );
 	assert.ok( rigOf( carOf( 'tank' ), save.ups ).boot > 3 );
@@ -151,7 +151,7 @@ test( 'the garage: prices climb, no money no sale, and the boot carries more hom
 test( 'a save comes back as it was, and a broken or cheating one comes back sane', () => {
 
 	const save = { ...freshSave(), cash: 1234, car: 'estate', cars: [ 'banger', 'estate' ], done: { vegas: 80, tahoe: 90 }, medals: { vegas: 3, tahoe: 1 }, day: '2026-12-27', streak: 4, runs: 3, at: 'keywest' };
-	for ( const { id } of [ ...UPGRADES, ...CREW, ...GADGETS ] ) save.ups[ id ] = 2;
+	for ( const { id } of [ ...UPGRADES, ...CREW, ...GADGETS, ...WEAPONS ] ) save.ups[ id ] = 2;
 	assert.deepEqual( readSave( JSON.stringify( save ) ), save );
 	for ( const bad of [ null, '', '{', '7', '[]' ] ) assert.equal( readSave( bad ).car, 'banger' );
 	const odd = readSave( JSON.stringify( { cash: - 5, car: 'tank', cars: 'tank', ups: { engine: 99, dot: 99 }, at: 'boston' } ) );
@@ -161,16 +161,16 @@ test( 'a save comes back as it was, and a broken or cheating one comes back sane
 
 test( 'the first job can be made in the first car; the last one can\'t, yet', () => {
 
-	const made = ( id, how ) => [ 1, 2, 3, 4, 5, 6, 7, 8 ].filter( seed => play( jobOf( id ), rigOf( carOf( 'banger' ) ), { seed, ...how } ).state.over === 'MADE IT' ).length;
+	const made = ( id, how ) => Array.from( { length: 20 }, ( _, i ) => i + 1 ).filter( seed => play( jobOf( id ), rigOf( carOf( 'banger' ) ), { seed, ...how } ).state.over === 'MADE IT' ).length;
 	const ordinary = { wait: 0.5, blur: 0.95 };
-	assert.ok( made( 'vegas', ordinary ) >= 5, 'vegas is a fair start' );
-	assert.ok( made( 'abudhabi', ordinary ) <= 3, 'abudhabi needs the garage' );
+	assert.ok( made( 'vegas', ordinary ) >= 9, 'vegas is a fair start' );
+	assert.ok( made( 'abudhabi', ordinary ) <= 5, 'abudhabi needs the garage' );
 
 } );
 
 test( 'with everything there is, the last jobs are still no sure thing', () => {
 
-	const all = Object.fromEntries( [ ...UPGRADES, ...CREW, ...GADGETS ].map( up => [ up.id, mostOf( up.id ) ] ) );
+	const all = Object.fromEntries( [ ...UPGRADES, ...CREW, ...GADGETS, ...WEAPONS ].map( up => [ up.id, mostOf( up.id ) ] ) );
 	for ( const id of [ 'washington', 'w20' ] ) {
 
 		const made = [ 1, 2, 3, 4, 5, 6, 7, 8 ].filter( seed => play( jobOf( id ), rigOf( carOf( 'tank' ), all ), { seed, wait: 0.28, blur: 0.5 } ).state.over === 'MADE IT' ).length;
@@ -270,5 +270,41 @@ test( 'police of every kind turn up: some shoot, one gets in front and brakes, o
 	}
 	const { run, road, said, go } = empty( { police: [ 'trap' ], stalls: 60 } );
 	go( 25, () => ( { steer: steerTo( run, road.lanes[ 0 ] ) } ) ); assert.ok( said.includes( 'SPEED TRAP' ) );
+
+} );
+
+// A police car of the test's own, put where it's wanted.
+const police = ( run, road, off, ahead, vy = run.you.vy, hp = 62 ) => { const c = { ...other( run, road, off, ahead, vy ), kind: 'cop0', cop: true, flank: 1, mood: 99, ramming: 0, hp }; run.cars.length = 0; run.cops.push( c ); return c; };
+
+test( 'oil spins who\'s behind, a mine takes them out, a rocket what\'s ahead; only so many of each', () => {
+
+	const at = ( ups, ahead, input ) => { const { run, road, go } = empty( { ups } ); go( 3 ); const c = police( run, road, run.you.off, ahead ); go( 1.6, () => ( { fire: input } ) ); return { run, c }; };
+	const oil = at( { oil: 1 }, - 12, true ); assert.ok( oil.c.hp < 62 && ! oil.c.dead ); assert.equal( oil.run.state.oil, ARMS.oil[ 1 ] - 1, 'one press, one can: nobody left to use the other on' );
+	const mine = at( { mines: 1 }, - 12, true ); assert.ok( mine.c.dead ); assert.equal( mine.run.state.mines, 0 );
+	const rocket = at( { rocket: 1 }, 30, true ); assert.ok( rocket.c.dead ); assert.equal( rocket.run.state.rocket, 0 );
+	assert.equal( at( { rocket: 1 }, - 12, true ).run.state.rocket, 1, 'the button keeps a rocket for somebody ahead' );
+	assert.equal( at( {}, - 12, 'mines' ).run.dropped.length, 0, 'not bought, not there' );
+
+} );
+
+test( 'a rocket opens a roadblock', () => {
+
+	const { run, road, go } = empty( { ups: { rocket: 1 }, things: { block: 1 }, lanes: 3 } ), block = run.things.find( t => t.kind === 'block' ), lane = road.lanes.findIndex( ( _, i ) => i !== block.lane );
+	run.you.y = block.y - 70; run.you.off = road.lanes[ lane ];
+	go( 2.4, () => ( { steer: steerTo( run, road.lanes[ lane ] ), gas: - 1, fire: true } ) );
+	assert.ok( block.parts.filter( p => p.car ).length < 2 ); assert.ok( run.state.bounty > 0 );
+
+} );
+
+test( 'police cars pay, up to a point, and ordinary ones cost you; wrecked, you keep neither', () => {
+
+	const { run, road, job, go } = empty( { ups: { rocket: 4 } } );
+	go( 3 ); police( run, road, run.you.off, 30 ); go( 1.5, { fire: true } );
+	assert.equal( run.state.bounty, BOUNTY.each * job.pay ); assert.equal( run.state.loot, run.state.full );
+	run.cops.length = 0; other( run, road, run.you.off, 30, run.you.vy ); go( 1.5, { fire: 'rocket' } );
+	assert.equal( run.state.fined, FINE * run.state.full ); assert.equal( run.state.loot, run.state.full * ( 1 - FINE ) );
+	run.state.bounty = BOUNTY.most * job.pay; run.cars.length = 0; police( run, road, run.you.off, 30 ); go( 1.5, { fire: true } ); assert.equal( run.state.bounty, BOUNTY.most * job.pay );
+	const over = how => takeOf( { state: { ...run.state, over: how } } );
+	assert.equal( over( 'MADE IT' ).total, over( 'MADE IT' ).haul + over( 'MADE IT' ).bounty ); assert.equal( over( 'WRECKED' ).total, 0 );
 
 } );

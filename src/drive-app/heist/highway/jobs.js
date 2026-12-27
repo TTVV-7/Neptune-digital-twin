@@ -126,7 +126,17 @@ export const GADGETS = [
 	{ id: 'springs', name: 'Springs', price: 6000, times: 2.5, lines: [ 'Jump clean over trouble', ...Array( 4 ).fill( 'Higher, and ready sooner' ) ] },
 	{ id: 'blast', name: 'Shockwave', price: 8000, times: 2.5, lines: [ 'Shoves everyone off you', ...Array( 4 ).fill( 'Reaches further, more often' ) ] },
 ];
-const EXTRAS = [ ...UPGRADES, ...CREW, ...GADGETS ];
+// What you fire yourself (Tom's game from childhood had them): so many a job, and no more till the next.
+export const WEAPONS = [
+	{ id: 'oil', name: 'Oil', price: 3500, times: 2.1, lines: [ 'Spins whoever\'s behind you', ...Array( 3 ).fill( 'One more can of it' ) ] },
+	{ id: 'mines', name: 'Mines', price: 9000, times: 2.2, lines: [ 'Out of the back, three across', ...Array( 3 ).fill( 'Another lot of three' ) ] },
+	{ id: 'rocket', name: 'Rockets', price: 18000, times: 2.2, lines: [ 'Clears what\'s in front', ...Array( 3 ).fill( 'Room for another' ) ] },
+];
+export const ARMS = { oil: [ 0, 2, 3, 4, 5 ], mines: [ 0, 1, 2, 3, 4 ], rocket: [ 0, 1, 2, 3, 4 ] };
+// A police car (or a hijacker) knocked out pays this much of what the job does, up to so much a run;
+// an ordinary one costs you this much of the haul.
+export const BOUNTY = { each: 0.02, most: 0.3 }, FINE = 0.03;
+const EXTRAS = [ ...UPGRADES, ...CREW, ...GADGETS, ...WEAPONS ];
 export const extraOf = id => EXTRAS.find( up => up.id === id );
 export const mostOf = id => extraOf( id ).lines?.length ?? MOST;
 // How the crew shoot at each level: seconds between shots, what a hit does (a police car has 62, more later on), how often it hits.
@@ -151,14 +161,15 @@ export function rigOf( car, ups = {} ) {
 
 	// (An engine's last three levels are worth less each: nothing should outrun everybody.)
 	const u = id => Math.max( 0, Math.min( mostOf( id ), ups[ id ] ?? 0 ) );
-	return { dot: u( 'dot' ), mack: u( 'mack' ), springs: u( 'springs' ), blast: u( 'blast' ), seat: car.seat ?? 0, car: car.id, l: car.l, wide: car.wide, soak: 1 / ( 1 + u( 'ram' ) * 0.15 ), m: car.m * ( 1 + u( 'ram' ) * 0.12 ), top: car.top + Math.min( 5, u( 'engine' ) ) * 2.6 + Math.max( 0, u( 'engine' ) - 5 ) * 1.2, push: car.push + u( 'engine' ) * 1.7, hp: car.body + u( 'armour' ) * 28, side: ( 11.5 + u( 'tyres' ) * 1.3 ) * car.grip, bite: ( 4.6 + u( 'tyres' ) * 0.8 ) * car.grip, tyres: u( 'tyres' ), tank: 1.8 + u( 'nitro' ) * 0.8, ram: u( 'ram' ), boot: car.boot * ( 1 + u( 'boot' ) * 0.15 ) };
+	return { dot: u( 'dot' ), mack: u( 'mack' ), springs: u( 'springs' ), blast: u( 'blast' ), oil: u( 'oil' ), mines: u( 'mines' ), rocket: u( 'rocket' ), seat: car.seat ?? 0, car: car.id, l: car.l, wide: car.wide, soak: 1 / ( 1 + u( 'ram' ) * 0.15 ), m: car.m * ( 1 + u( 'ram' ) * 0.12 ), top: car.top + Math.min( 5, u( 'engine' ) ) * 2.6 + Math.max( 0, u( 'engine' ) - 5 ) * 1.2, push: car.push + u( 'engine' ) * 1.7, hp: car.body + u( 'armour' ) * 28, side: ( 11.5 + u( 'tyres' ) * 1.3 ) * car.grip, bite: ( 4.6 + u( 'tyres' ) * 0.8 ) * car.grip, tyres: u( 'tyres' ), tank: 1.8 + u( 'nitro' ) * 0.8, ram: u( 'ram' ), boot: car.boot * ( 1 + u( 'boot' ) * 0.15 ) };
 
 }
 
 // What's in the boot as you set off: as much of the haul as the car carries.
 export const haulOf = ( { job, rig, before } ) => Math.round( job.pay * rig.boot * ( before ? AGAIN : 1 ) / 10 ) * 10;
-// What a run brings home: whatever's still in the boot (run.js: every knock costs some). Not made it, nothing.
-export function takeOf( { state } ) { const total = state.over === 'MADE IT' ? Math.round( state.loot / 10 ) * 10 : 0; return { haul: total, lost: state.full - total, total }; }
+// What a run brings home: whatever's still in the boot (run.js: every knock costs some), and what the police
+// cars paid. Not made it, nothing.
+export function takeOf( { state } ) { const ten = n => state.over === 'MADE IT' ? Math.round( ( n ?? 0 ) / 10 ) * 10 : 0, haul = ten( state.loot ), bounty = ten( state.bounty ); return { haul, bounty, lost: state.full - haul, total: haul + bounty }; }
 
 // --- what's kept in the browser ---
 

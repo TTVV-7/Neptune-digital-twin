@@ -7859,6 +7859,12 @@ drawing (`heist/render.js`, `sprites.js`), sounds and car knocks (`bodies.js`). 
 - The gadgets: springs (jump: X, J, a pad's B) and the shockwave (shove: C, K, a pad's X), each with a wait.
   Tom likes that it's hard, so they're dear, and the last jobs are made for them: even with everything a
   sharp robot should lose them about half the time (`test-highway.mjs` checks).
+- **Weapons** (Tom, 2026-12-27: the game from childhood is The Heist, 2008, and its sequel; "I think the weapons is
+  a good idea"): oil, mines and rockets (`WEAPONS`, so many a job in `ARMS`), fired by hand. One button (F, a pad's Y)
+  picks whichever there's somebody for (`pickArm`), and does nothing when there's nobody; 1, 2 and 3 pick for
+  yourself. The police send more after a car with them (`armed`). A police car knocked out pays (`BOUNTY`, up to
+  so much a run, and not onto the leaderboard); an ordinary one is a fine (`FINE`). Not wanted: slow motion ("we still
+  want it to be difficult"), and planning the robbery, "for now".
 - **You set off with all of it, and lose it** (Tom, 2026-12-27: "you didn't gain money over time ... as your
   car got hurt, you would lose money", "as you damage your car, you can also lose the crew"): the whole haul's
   in the boot at the start (`haulOf`), and each knock shakes out as much of it as it took of the car (`SPILL`).
