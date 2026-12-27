@@ -108,11 +108,20 @@ function stand( ring, f, high, zone ) {
 
 // Seats' colours: a club's own, one for the whole ground.
 const SEATS = [ 0x2456a6, 0xb3282d, 0x1f7a4d, 0x46586f, 0x2456a6, 0xb3282d, 0xd9a21b, 0x7d8791, 0x5b2d82, 0xc75a1c ];
+// (Grounds whose seats everyone knows: latitude, longitude, colour.)
+const KNOWN_SEATS = [
+	[ 53.4308, - 2.9608, 0xb51f2a ], [ 53.4388, - 2.9664, 0x1f4fa8 ], [ 53.4631, - 2.2913, 0xb51f2a ], [ 53.4831, - 2.2004, 0x6fa9d8 ], [ 51.5549, - 0.1084, 0xb51f2a ], [ 51.4817, - 0.191, 0x1f4fa8 ],
+	[ 51.6043, - 0.0662, 0x24304a ], [ 54.9756, - 1.6217, 0x3c4046 ], [ 52.5091, - 1.8848, 0x7a2338 ], [ 53.7778, - 1.5721, 0x2a5cb0 ], [ 55.8497, - 4.2055, 0x1f7a4d ], [ 55.8532, - 4.3093, 0x1f4fa8 ],
+	[ 41.3809, 2.1228, 0x23408e ], [ 40.453, - 3.6883, 0x2a4f9e ], [ 51.4926, 7.4519, 0xe0b81e ], [ 60.3668, 5.3576, 0xb3282d ], [ 52.3143, 4.9419, 0xb3282d ], [ 38.7527, - 9.1847, 0xb3282d ], [ 41.1618, - 8.5839, 0x2456a6 ],
+	[ 38.7612, - 9.1608, 0x1f7a4d ], [ 42.2658, - 83.7487, 0x24407a ], [ 40.0017, - 83.0197, 0xa8242c ], [ 44.5013, - 88.0622, 0x2a5a3c ], [ 39.0489, - 94.4839, 0xb3282d ], [ - 33.4644, - 70.6106, 0xb3282d ],
+];
 /** Where stands have roofs: not over most of North America's, or a warm country's bowls. */
 export function standZone( lat, lon ) {
 
 	const america = lon < - 52 && lat > 15, europe = lat > 35 && lon > - 12 && lon < 60, east = lat > 20 && lon > 95 && lon < 150;
-	return { roofs: europe || east, stands: ! america };
+	// (`seats`: the colour of the ground x, y metres east and north of here, if it's a known one.)
+	const known = KNOWN_SEATS.map( ( [ la, lo, rgb ] ) => [ ( lo - lon ) * 111320 * Math.cos( lat * Math.PI / 180 ), ( la - lat ) * 110900, rgb ] ).filter( ( [ x, y ] ) => Math.hypot( x, y ) < 9000 );
+	return { roofs: europe || east, stands: ! america, seats: ( x, y ) => known.find( k => Math.hypot( k[ 0 ] - x, k[ 1 ] - y ) < 300 )?.[ 2 ] };
 
 }
 
@@ -150,7 +159,7 @@ export function planStands( shapes, pitches, zone ) {
 		if ( ! made ) return;
 		// (One colour round one pitch.)
 		const pick = Math.abs( Math.round( field.x * 7 + field.y * 13 ) );
-		out.push( { index, ring, ...made, colour: SEATS[ pick % SEATS.length ], id, middle: [ field.x, field.y ], ground: round ? [ field.x, field.y ] : null } );
+		out.push( { index, ring, ...made, colour: zone.seats?.( field.x, field.y ) ?? SEATS[ pick % SEATS.length ], id, middle: [ field.x, field.y ], ground: round ? [ field.x, field.y ] : null } );
 
 	} );
 	return out;

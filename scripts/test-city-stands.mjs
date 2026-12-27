@@ -22,6 +22,8 @@ test( 'a stadium\'s outline over its pitch becomes seats all round it, off the g
 
 	}
 
+	assert.equal( standZone( 53.43, - 2.96 ).seats( - 50, 90 ), 0xb51f2a, 'Anfield is red' );
+	assert.equal( standZone( 53.43, - 2.96 ).seats( - 2000, 0 ), undefined );
 	assert.ok( planStands( [ { ring: oval( 125, 100 ), kind: 'stadium' } ], [ soccer ], liverpool )[ 0 ].roof > 0, 'roofed in Europe' );
 
 } );
