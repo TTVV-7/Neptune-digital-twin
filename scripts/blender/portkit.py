@@ -1,5 +1,5 @@
 """A container port's big things for City Drive: the ship-to-shore crane, the yard's rubber-tyred crane, the ships, and stacks of boxes.
-  python portkit.py OUT port-crane|port-crane-up|port-yard-crane|port-ship-pale|port-ship-black [preview]
+  python portkit.py OUT port-crane|port-crane-up|port-crane-white|port-crane-white-up|port-yard-crane|port-ship-pale|port-ship-black [preview]
 Crane: +x out to sea, y 0 the quay, its middle between its rails. Ship: +x the bow, y 0 the water. Metres.
 Shapes measured off photos of Vancouver's own docks, looked at only. No names, no line's marks. One model each, set down at every berth ( icon-places.js, `as` )."""
 import math
@@ -140,11 +140,15 @@ def stage(k, floor, rail, x0, x1, y, z0, z1, sides="nsew"):
             guard(k, rail, [a, b])
 
 
-def crane(name, up=False):
+def crane(name, up=False, pale=False):
     k = Kit()
     m = lambda n, *a: mat("pk_" + n, *a)  # noqa: E731
     red, deep, yellow = m("red", 0xcf5232, 0.55, 0.1), m("deep", 0xb8402a, 0.6, 0.1), m("yellow", 0xe3b11f, 0.6)
     white, dark, pane, wire, grey = m("white", 0xe9e9e4, 0.5), m("dark", 0x23262a, 0.7), m("pane", 0x24333d, 0.2, 0.3), m("wire", 0x3a3d40, 0.6, 0.4), m("grey", 0x8b9196, 0.7, 0.2)
+    house, rib = red, deep
+    if pale:                                                                                    # Roberts Bank's: white all over, a blue machinery house
+        red, deep, yellow, house = m("chalk", 0xe3e7e9, 0.55, 0.1), m("chalky", 0xc9cfd3, 0.6, 0.1), m("rails", 0xb9bfc2, 0.6), m("house", 0x2f4f8f, 0.6)
+        rib = m("rib", 0x274478, 0.6)
     S, L, W = 12.0, -12.0, 9.0                                                                  # sea rail, land rail, half its breadth along the quay
     G = 36.0                                                                                    # the girder's foot
     for x in (S, L):
@@ -226,15 +230,15 @@ def crane(name, up=False):
         k.pipe(wire, [(top[0], top[1] + 2.0, z * 1.6), out(B - 5, 2.6, z * 1.6)], 0.09, 4)
         k.pipe(wire, [(top[0], top[1] + 2.0, z * 1.6), (-9.0, 45.0, z * 1.6)], 0.09, 4)
     # The machinery house: a ribbed box on the girders, between the legs and just behind.
-    k.box(red, (15.0, 6.2, 9.0), (-8.5, G + 3.4, 0))
+    k.box(house, (15.0, 6.2, 9.0), (-8.5, G + 3.4, 0))
     for i in range(11):
         x = -15.6 + i * 1.42
         for z in (-4.56, 4.56):
-            k.box(deep, (0.4, 5.4, 0.14), (x, G + 3.8, z))
+            k.box(rib, (0.4, 5.4, 0.14), (x, G + 3.8, z))
     for z in (-3, -1, 1, 3):
         for x in (-16.06, -0.94):
-            k.box(deep, (0.14, 5.4, 0.4), (x, G + 3.8, z))
-    k.box(deep, (15.5, 0.3, 9.5), (-8.5, G + 9.6, 0))
+            k.box(rib, (0.14, 5.4, 0.4), (x, G + 3.8, z))
+    k.box(rib, (15.5, 0.3, 9.5), (-8.5, G + 9.6, 0))
     stage(k, grey, yellow, -17.6, 0.6, G + 3.3, -6.1, 6.1)
     for x in (-12.5, -5.0):
         k.box(grey, (1.8, 1.0, 1.8), (x, G + 9.9, 1.5))
@@ -325,7 +329,7 @@ HULLS = {"port-ship-pale": (0xb4c3cd, 0x39505f, 0x1f4a86), "port-ship-black": (0
 SHIP, BEAM, DECK = 262.0, 32.2, 12.6
 
 
-def plates(name, colour, foot):
+def plates(name, colour, foot, line=1.5):
     """The ship's side, stern to bow, from 2 m under the water to 16 over it: its plates, its streaks, its foot's paint."""
     rnd = np.random.default_rng(8)
     W, H = 2048, 256
@@ -335,9 +339,9 @@ def plates(name, colour, foot):
     t = 1 + 0.03 * noise((H, W), 60, 160, rnd) + 0.025 * noise((H, W), 9, 26, rnd)
     t[(x % 92 < 1) | (y % 36 < 1)] *= 0.93
     c *= t[..., None]
-    low = up + 0.12 * noise((H, W), 300, 40, rnd) < 1.5
+    low = up + 0.12 * noise((H, W), 300, 40, rnd) < line
     c[low] = (rgb(foot) * (1 + 0.1 * noise((H, W), 12, 60, rnd))[..., None])[low]
-    rust = np.clip(noise((H, W), 90, 5, rnd) - 0.35, 0, 1) * np.clip(1.4 - np.abs(up - 4) / 7, 0, 1) + np.clip(noise((H, W), 10, 90, rnd) - 0.3, 0, 1) * (np.abs(up - 1.6) < 0.8)
+    rust = np.clip(noise((H, W), 90, 5, rnd) - 0.35, 0, 1) * np.clip(1.4 - np.abs(up - 4) / 7, 0, 1) + np.clip(noise((H, W), 10, 90, rnd) - 0.3, 0, 1) * (np.abs(up - line - 0.1) < 0.8)
     c += (rgb(0x7b4527) - c) * np.clip(rust * 0.38, 0, 0.6)[..., None]
     for a in range(60, W - 60, 118):                                                           # scuppers and their weeping
         g = (np.abs(x - a) < 2.5) & (np.abs(up - 11.2) < 0.25)
@@ -490,7 +494,7 @@ def ship(name):
     return o
 
 
-BUILD = {"port-crane": lambda n: crane(n), "port-crane-up": lambda n: crane(n, True), "port-yard-crane": yard_crane, "port-ship-pale": ship, "port-ship-black": ship}
+BUILD = {"port-crane": lambda n: crane(n), "port-crane-up": lambda n: crane(n, True), "port-crane-white": lambda n: crane(n, False, True), "port-crane-white-up": lambda n: crane(n, True, True), "port-yard-crane": yard_crane, "port-ship-pale": ship, "port-ship-black": ship}
 
 if __name__ == "__main__":
     out, name = sys.argv[1], sys.argv[2]
