@@ -320,6 +320,8 @@ export function createGamepad( { driver, game, card = { open: false } } ) {
 		const level = driver.drifting ? driver.driftLevel ?? 0 : 0;
 		if ( level > felt.level ) rumble( 0.12 + 0.08 * level, 70, 1.4 );
 		if ( driver.firing && ! felt.firing ) rumble( 0.22, 130, 1.2 );
+		// Rattling over gravel, in short bursts.
+		if ( driver.rocky > 0.1 && driver.grounded && ( felt.rattle = ( felt.rattle ?? 0 ) + 1 ) % 6 === 0 ) rumble( 0.08 + 0.22 * driver.rocky, 110, 1.3 );
 		// (The Driver moves after this in the frame, so on landing vy here is still the fall's.)
 		Object.assign( felt, { grounded: driver.grounded, vy: driver.vy ?? 0, level, firing: !! driver.firing } );
 
