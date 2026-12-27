@@ -154,8 +154,9 @@ describe( 'in the page', { timeout: 4 * 60000 }, () => {
 
 	test( 'signed out it\'s this browser\'s; signing in takes it along; somebody else gets their own', async () => {
 
-		const pc = await device( career( { cash: 7000 } ), null );
+		const pc = await device( career( { cash: 7000 } ), null, true );
 		await pc.page.waitForSelector( '#carry:not([hidden])' ); assert.match( await pc.line(), /Sign in/ );
+		assert.ok( await pc.page.evaluate( () => document.querySelector( '#sign-in' ).getBoundingClientRect().right <= innerWidth - 20 ), 'the line runs off a phone\'s screen' );
 		await pc.page.click( '#sign-in' ); await pc.page.waitForSelector( '#account[open] input' );
 		if ( SHOTS ) await pc.page.screenshot( { path: `${ SHOTS }/carry-sign-in.png` } );
 		await pc.page.click( '#account button.close' );
