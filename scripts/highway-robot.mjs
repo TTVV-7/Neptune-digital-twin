@@ -1,7 +1,7 @@
 import { chance } from '../src/drive-app/heist/highway/chance.js';
 import { createRoad } from '../src/drive-app/heist/highway/road.js';
 import { createRun, steerTo } from '../src/drive-app/heist/highway/run.js';
-import { bank, buyCar, buyUpgrade, CARS, carOf, countMedals, doneBefore, freshSave, haulOf, jobAt, jobOf, JOBS, nextBuy, reached, rigOf, UPGRADES } from '../src/drive-app/heist/highway/jobs.js';
+import { bank, buyCar, buyUpgrade, CARS, carOf, countMedals, freshSave, jobAt, jobOf, JOBS, nextBuy, reached, rigOf, UPGRADES } from '../src/drive-app/heist/highway/jobs.js';
 
 // A robot that plays Highway Heist with no picture, to see how hard it is and how long the garage takes to
 // fill. It looks at the road only every so often (wait) and sees its places a bit wrong (blur), as a
@@ -45,7 +45,7 @@ export function drive( run, { wait = 0.28, blur = 0.5, luck = Math.random } = {}
 
 }
 
-export function play( job, rig, { seed = 1, haul, ...how } = {} ) { const luck = chance( seed ), road = createRoad( job, seed ), run = createRun( { road, job, rig, haul, luck } ), hands = drive( run, { luck, ...how } ); const dt = 1 / 80; for ( let t = 0; t < 400 && ! run.state.over; t += dt ) run.step( dt, hands( dt ) ); return run; }
+export function play( job, rig, { seed = 1, ...how } = {} ) { const luck = chance( seed ), road = createRoad( job, seed ), run = createRun( { road, job, rig, luck } ), hands = drive( run, { luck, ...how } ); const dt = 1 / 80; for ( let t = 0; t < 400 && ! run.state.over; t += dt ) run.step( dt, hands( dt ) ); return run; }
 
 if ( globalThis.process?.argv[ 1 ]?.endsWith( 'highway-robot.mjs' ) ) {
 
@@ -58,7 +58,7 @@ if ( globalThis.process?.argv[ 1 ]?.endsWith( 'highway-robot.mjs' ) ) {
 		let stuck = 0;
 		for ( let r = 1; r <= Number( most ); r ++ ) {
 
-			const n = Math.max( 0, reached( save ) - ( stuck > 2 ? 1 + r % 3 : 0 ) ), job = jobAt( n ), rig = rigOf( carOf( save.car ), save.ups ), run = play( job, rig, { seed: n0 * 1000 + n * 77 + r, haul: haulOf( { job, rig, before: doneBefore( save, job ) } ), ...how } ), take = bank( save, { job, rig, state: run.state } );
+			const n = Math.max( 0, reached( save ) - ( stuck > 2 ? 1 + r % 3 : 0 ) ), job = jobAt( n ), rig = rigOf( carOf( save.car ), save.ups ), run = play( job, rig, { seed: n0 * 1000 + n * 77 + r, ...how } ), take = bank( save, { job, rig, state: run.state } );
 			if ( n === reached( save ) || take.next ) { stuck = take.next ? 0 : stuck + 1; tries[ n ] = ( tries[ n ] ?? 0 ) + 1; } else stuck = 1;
 			if ( take.next && n % 5 === 0 ) line.push( `${ n + 1 }@${ r }` );
 			for ( const car of CARS.slice( 1 ) ) if ( ! save.cars.includes( car.id ) && save.cash >= car.price ) buyCar( save, car.id );
@@ -71,7 +71,7 @@ if ( globalThis.process?.argv[ 1 ]?.endsWith( 'highway-robot.mjs' ) ) {
 
 		// One job, by its id: how often it's made, with what.
 		const job = jobOf( what ), ups = n => Object.fromEntries( UPGRADES.map( u => [ u.id, n ] ) );
-		for ( const [ car, n ] of [ [ 'banger', 0 ], [ 'banger', 1 ], [ 'estate', 2 ], [ 'muscle', 4 ] ] ) { const runs = Array.from( { length: Number( count ) }, ( _, i ) => play( job, rigOf( carOf( car ), ups( n ) ), { seed: i + 1, ...how } ) ), mean = f => Math.round( runs.reduce( ( a, r ) => a + f( r ), 0 ) / runs.length ); console.log( job.id.padEnd( 10 ), who, `${ car } ${ n }`.padEnd( 9 ), `made ${ mean( r => r.state.over === 'MADE IT' ? 100 : 0 ) }%, busted ${ mean( r => r.state.over === 'BUSTED' ? 100 : 0 ) }%, got ${ mean( r => Math.min( 100, r.you.y / job.long * 100 ) ) }% of the way, ${ mean( r => r.state.time ) }s, home with ${ mean( r => r.state.over === 'MADE IT' ? r.state.loot / r.state.full * 100 : 0 ) }% of the haul` ); }
+		for ( const [ car, n ] of [ [ 'banger', 0 ], [ 'banger', 1 ], [ 'estate', 2 ], [ 'muscle', 4 ] ] ) { const runs = Array.from( { length: Number( count ) }, ( _, i ) => play( job, rigOf( carOf( car ), ups( n ) ), { seed: i + 1, ...how } ) ), mean = f => Math.round( runs.reduce( ( a, r ) => a + f( r ), 0 ) / runs.length ); console.log( job.id.padEnd( 10 ), who, `${ car } ${ n }`.padEnd( 9 ), `made ${ mean( r => r.state.over === 'MADE IT' ? 100 : 0 ) }%, busted ${ mean( r => r.state.over === 'BUSTED' ? 100 : 0 ) }%, got ${ mean( r => Math.min( 100, r.you.y / job.long * 100 ) ) }% of the way, ${ mean( r => r.state.time ) }s, picked up $${ mean( r => r.state.cash ) }` ); }
 
 	}
 

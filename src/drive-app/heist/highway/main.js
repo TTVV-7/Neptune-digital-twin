@@ -5,7 +5,7 @@ import { createAccount } from '../account.js';
 import { createSound } from '../sound.js';
 import { createCarry } from './carry.js';
 import { drawMore, portrait } from './art.js';
-import { bank, BLAST, buyCar, buyUpgrade, CARS, carOf, countMedals, CREW, doneBefore, FALLS, GADGETS, haulOf, jobAt, jobOf, JOBS, MEDALS, mostOf, nextBuy, openJob, priceOf, reached, readSave, rigOf, SPRINGS, streakOf, todaysJob, UPGRADES, WEAPONS } from './jobs.js';
+import { bank, BLAST, buyCar, buyUpgrade, CARS, carOf, countMedals, CREW, FALLS, GADGETS, jobAt, jobOf, JOBS, MEDALS, mostOf, nextBuy, openJob, priceOf, reached, readSave, rigOf, SPRINGS, streakOf, todaysJob, UPGRADES, WEAPONS } from './jobs.js';
 import { createRoad, LONG } from './road.js';
 import { createRun, steerTo } from './run.js';
 
@@ -54,7 +54,7 @@ function set( j ) {
 	const seed = 1 + Math.floor( Math.random() * 1e6 );
 	road = createRoad( job, seed );
 	const rig = rigOf( carOf( save.car ), save.ups );
-	run = createRun( { road, job, rig, haul: haulOf( { job, rig, before: doneBefore( save, job ) } ), view, sound, say } );
+	run = createRun( { road, job, rig, view, sound, say } );
 	view.hour( job.hour );
 	drops.length = 0;
 	aim = run.you.off; cam.y = run.you.y + 20; cam.x = 0; cam.tall = tall( 16 );
@@ -149,15 +149,15 @@ function over() {
 	setTimeout( () => {
 
 		if ( mode !== 'over' ) return;
-		const made = run.state.over === 'MADE IT', s = run.state, rows = [ [ `${ done.haul }, as you set off`, money( s.full ) ], [ made ? 'Lost on the way' : 'All of it lost', `-${ money( take.lost - ( made ? Math.min( take.lost, Math.round( s.fined / 10 ) * 10 ) : 0 ) ) }` ], ...( made && s.fined > 5 ? [ [ 'Fines, for ordinary cars', `-${ money( Math.min( take.lost, Math.round( s.fined / 10 ) * 10 ) ) }` ] ] : [] ), ...( take.bounty ? [ [ 'Police cars you got rid of', `+${ money( take.bounty ) }` ] ] : [] ), ...( take.extra ? [ [ `New medal: ${ MEDALS.filter( ( _, k ) => k && take.won & 1 << k ).join( ' and ' ).toLowerCase() }`, money( take.extra ) ] ] : [] ) ], fell = CREW.filter( c => s.fell.includes( c.id ) ).map( c => c.name ).join( ' and ' );
+		const made = run.state.over === 'MADE IT', s = run.state, rows = made ? [ [ done.haul, take.haul ], [ 'Picked up on the way', take.grabbed ], [ 'Car still in one piece', take.tidy ], ...( take.extra ? [ [ `New medal: ${ MEDALS.filter( ( _, k ) => k && take.won & 1 << k ).join( ' and ' ).toLowerCase() }`, take.extra ] ] : [] ) ] : [ [ `${ done.haul }, lost`, 0 ], [ 'Half of what you picked up', take.grabbed ] ], fell = CREW.filter( c => s.fell.includes( c.id ) ).map( c => c.name ).join( ' and ' );
 		$( 'end' ).classList.toggle( 'made', made );
 		$( 'end' ).querySelector( 'h2' ).textContent = s.over;
 		$( 'end-place' ).textContent = made ? `${ done.from } to ${ done.to } in ${ clockOf( s.time ) }${ take.best ? ', your quickest yet' : '' }. ${ countMedals( take.medals ) } of 3 medals, ${ s.close } close shave${ s.close === 1 ? '' : 's' }, ${ s.wrecks } wreck${ s.wrecks === 1 ? '' : 's' }.` : `${ Math.max( 1, Math.round( ( 1 - run.you.y / done.long ) * 100 ) ) }% of the way still to go to ${ done.to }.`;
 		if ( fell ) $( 'end-place' ).append( ` ${ fell } fell out, and will be back for the next one.` );
-		$( 'end-list' ).replaceChildren( ...rows.map( ( [ a, b ] ) => el( 'tr', {}, el( 'td', { textContent: a } ), el( 'td', { textContent: b } ) ) ) );
+		$( 'end-list' ).replaceChildren( ...rows.map( ( [ a, b ] ) => el( 'tr', {}, el( 'td', { textContent: a } ), el( 'td', { textContent: money( b ) } ) ) ) );
 		$( 'end-cash' ).textContent = `+${ money( take.total ) }`;
 		const want = nextBuy( save );
-		$( 'end-next' ).textContent = take.next ? `New job: ${ take.next.from } to ${ take.next.to }, for ${ money( take.next.pay ) }.` : take.streak ? `${ take.streak } day${ take.streak === 1 ? '' : 's' } in a row. There's a new one tomorrow.` : made && ! ( take.medals & 4 ) && done.id !== 'today' ? `Under ${ clockOf( done.par ) } gets you the quick medal.` : made && ! ( take.medals & 2 ) && done.id !== 'today' ? 'Three quarters of the haul gets you the tidy medal.' : want && save.cash >= want.price ? `You have ${ money( save.cash ) }. ${ want.up.name } costs ${ money( want.price ) }.` : `You have ${ money( save.cash ) }.`;
+		$( 'end-next' ).textContent = take.next ? `New job: ${ take.next.from } to ${ take.next.to }, for ${ money( take.next.pay ) }.` : take.streak ? `${ take.streak } day${ take.streak === 1 ? '' : 's' } in a row. There's a new one tomorrow.` : made && ! ( take.medals & 4 ) && done.id !== 'today' ? `Under ${ clockOf( done.par ) } gets you the quick medal.` : made && ! ( take.medals & 2 ) && done.id !== 'today' ? 'Half the car left gets you the tidy medal.' : want && save.cash >= want.price ? `You have ${ money( save.cash ) }. ${ want.up.name } costs ${ money( want.price ) }.` : `You have ${ money( save.cash ) }.`;
 		show( 'end' ); $( 'again' ).focus( { preventScroll: true } );
 
 	}, run.state.over === 'MADE IT' ? 1500 : 1700 );
@@ -177,7 +177,7 @@ $( 'mute' ).addEventListener( 'click', () => { sound.wake(); sound.mute( ! sound
 muteWords();
 $( 'share' ).addEventListener( 'click', async () => {
 
-	const s = run.state, text = s.over === 'MADE IT' ? `I got ${ money( s.loot ) } of ${ job.haul.toLowerCase() } from ${ job.from } to ${ job.to } in ${ clockOf( s.time ) }. Your turn.` : `I was ${ s.over.toLowerCase() } on the way to ${ job.to }. See if you can do better.`, url = 'https://worlddrive.app/highway-heist?ref=heist-share';
+	const s = run.state, text = s.over === 'MADE IT' ? `I got ${ job.haul.toLowerCase() } from ${ job.from } to ${ job.to } in ${ clockOf( s.time ) }. Your turn.` : `I was ${ s.over.toLowerCase() } on the way to ${ job.to }. See if you can do better.`, url = 'https://worlddrive.app/highway-heist?ref=heist-share';
 	try { if ( navigator.share ) await navigator.share( { text, url } ); else { await navigator.clipboard.writeText( `${ text } ${ url }` ); $( 'share' ).textContent = 'COPIED'; setTimeout( () => { $( 'share' ).textContent = 'SHARE'; }, 1500 ); } } catch { /* thought better of it */ }
 
 } );
@@ -192,7 +192,7 @@ addEventListener( 'keydown', e => {
 
 	if ( e.code === 'Escape' || e.code === 'KeyP' ) { if ( mode === 'paused' ) $( 'resume' ).click(); else pause(); return; }
 	if ( e.code === 'Enter' && ! ( e.target instanceof HTMLButtonElement || e.target instanceof HTMLAnchorElement ) ) { if ( mode === 'hideout' ) begin(); else if ( mode === 'paused' ) $( 'resume' ).click(); }
-	if ( mode === 'play' || mode === 'over' ) { if ( /^(Arrow|Space)/.test( e.code ) ) e.preventDefault(); if ( ! e.repeat ) { if ( /^Key[XJ]$/.test( e.code ) ) taps.jump = true; if ( /^Key[CK]$/.test( e.code ) ) taps.blast = true; if ( e.code === 'KeyF' ) taps.fire = true; const arm = /^Digit[123]$/.test( e.code ) && WEAPONS[ e.code.at( - 1 ) - 1 ]; if ( arm ) taps.fire = arm.id; } held.add( e.code ); }
+	if ( mode === 'play' || mode === 'over' ) { if ( /^(Arrow|Space)/.test( e.code ) ) e.preventDefault(); if ( ! e.repeat ) { if ( /^Key[XJ]$/.test( e.code ) ) taps.jump = true; if ( /^Key[CK]$/.test( e.code ) ) taps.blast = true; if ( e.code === 'KeyF' ) taps.fire = true; const arm = /^Digit[1234]$/.test( e.code ) && WEAPONS[ e.code.at( - 1 ) - 1 ]; if ( arm ) taps.fire = arm.id; } held.add( e.code ); }
 
 } );
 addEventListener( 'keyup', e => held.delete( e.code ) );
@@ -240,7 +240,7 @@ let shown = {};
 function paintHud( all ) {
 
 	const s = run.state, put = ( k, v, f ) => { if ( all || shown[ k ] !== v ) { shown[ k ] = v; f( v ); } };
-	put( 'cash', Math.round( ( s.loot + s.bounty ) / 10 ) * 10, v => { const less = v < ( shown.loot ?? v ); shown.loot = v; $( 'cash' ).firstElementChild.textContent = money( v ); if ( less && ! all ) { $( 'cash' ).classList.add( 'less' ); clearTimeout( shown.red ); shown.red = setTimeout( () => $( 'cash' ).classList.remove( 'less' ), 350 ); } } );
+	put( 'cash', s.cash, v => { $( 'cash' ).firstElementChild.textContent = money( v ); } );
 	// (A notch on the car's bar for each of the crew still to lose, where they'd go.)
 	put( 'crew', run.crew.filter( c => ! c.out ).length, v => { const left = FALLS.filter( at => s.hp / run.rig.hp > at ).slice( 0, v ); $( 'health' ).querySelectorAll( 's' ).forEach( ( e, i ) => { e.hidden = left[ i ] === undefined; e.style.left = `${ ( left[ i ] ?? 0 ) * 100 }%`; } ); } );
 	put( 'combo', run.many(), v => { $( 'combo' ).textContent = v > 1 ? `x${ v }` : ''; } );
@@ -307,7 +307,7 @@ function advance( dt ) {
 		cam.tall += ( tall( you.vy ) - cam.tall ) * ( 1 - Math.exp( - 1.5 * dt ) );
 		// The road is what's looked at, not the car, so changing lanes doesn't swing the world about.
 		cam.x += ( road.xAt( you.y + 12 ) + you.off * ( W > H ? 0.25 : 0.55 ) - cam.x ) * e;
-		cam.y = you.y + cam.tall * ( W > H ? 0.25 : 0.2 );
+		cam.y = you.y + cam.tall * ( W > H ? 0.19 : 0.17 );
 		sound.run( { speed: you.vy, gas: s.gas, slip: s.slip, chase: Math.max( 0, 1 - s.nearest / 70 ), time: clock, on: mode === 'play' } );
 		if ( s.over && mode === 'play' ) over();
 		paintHud();

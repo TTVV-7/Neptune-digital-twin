@@ -2,7 +2,7 @@
 import assert from 'node:assert/strict';
 import { test } from 'node:test';
 import { chance } from '../src/drive-app/heist/highway/chance.js';
-import { AGAIN, bank, doneBefore, FALLS, SPILL, buyCar, buyUpgrade, CARS, carOf, countMedals, CREW, freshSave, GADGETS, jobAt, JOBS, jobOf, MEDALS, medalsOf, MOST, mostOf, haulOf, openJob, placeOf, priceOf, POLICE, reached, readSave, rigOf, streakOf, takeOf, todaysJob, UPGRADES, WEAPONS, ARMS, BOUNTY, FINE } from '../src/drive-app/heist/highway/jobs.js';
+import { AGAIN, bank, dent, doneBefore, FALLS, buyCar, buyUpgrade, CARS, carOf, countMedals, CREW, freshSave, GADGETS, jobAt, JOBS, jobOf, MEDALS, medalsOf, MOST, mostOf, openJob, placeOf, priceOf, POLICE, reached, readSave, rigOf, streakOf, takeOf, todaysJob, UPGRADES, WEAPONS, ARMS } from '../src/drive-app/heist/highway/jobs.js';
 import { createRoad } from '../src/drive-app/heist/highway/road.js';
 import { createRun, steerTo } from '../src/drive-app/heist/highway/run.js';
 import { play } from './highway-robot.mjs';
@@ -18,7 +18,7 @@ function empty( { hp, ups, ...more } = {} ) {
 	return { run, road, job, said, go };
 
 }
-const other = ( run, road, off, ahead, vy = 0 ) => { const c = { kind: 'taxi', l: 4.6, wide: 1.96, m: 1.2, off, y: run.you.y + ahead, x: road.xAt( run.you.y + ahead ) + off, vx: 0, vy, vo: 0, w: 0, a: Math.PI / 2, hp: 55, way: 1, lane: 0, pace: vy, think: 99, blink: 0 }; run.cars.push( c ); return c; };
+const other = ( run, road, off, ahead, vy = 0 ) => { const c = { kind: 'taxi', l: 4.6, wide: 1.96, m: 1.2, off, y: run.you.y + ahead, x: road.xAt( run.you.y + ahead ) + off, vx: 0, vy, vo: 0, w: 0, a: Math.PI / 2, hp: 90, way: 1, lane: 0, pace: vy, think: 99, blink: 0 }; run.cars.push( c ); return c; };
 
 test( 'every job has a road that joins up, with lanes on your own side of it', () => {
 
@@ -42,24 +42,22 @@ test( 'A to B: getting there pays the haul and opens the next job', () => {
 	const save = freshSave();
 	assert.ok( ! openJob( save, 'tahoe' ) );
 	const take = bank( save, { job: jobOf( 'vegas' ), rig: run.rig, state: run.state } );
-	assert.equal( take.haul, job.pay ); assert.equal( take.lost, 0 );
+	assert.equal( take.haul, job.pay ); assert.equal( take.tidy, Math.round( job.pay * 0.25 / 10 ) * 10 );
 	assert.equal( save.cash, take.total ); assert.equal( take.total, take.run + take.extra ); assert.ok( openJob( save, 'tahoe' ) && save.at === 'tahoe' && ! openJob( save, 'keywest' ) );
-	assert.equal( haulOf( { job, rig: run.rig, before: true } ), Math.round( job.pay * AGAIN ), 'less the next time' );
+	assert.equal( bank( save, { job: jobOf( 'vegas' ), rig: run.rig, state: run.state } ).haul, Math.round( job.pay * AGAIN ), 'less the next time' );
 
 } );
 
-test( 'a car ahead costs you, and some of the haul; enough of them wreck you, and that\'s all of it', () => {
+test( 'a car ahead costs you health and nothing else; enough of them wreck you: the haul is gone, half the cash is kept', () => {
 
 	const { run, road, go } = empty( { hp: 40 } );
-	go( 3 );
+	go( 3 ); run.state.cash = 500;
 	other( run, road, run.you.off, 30 );
 	go( 1.5 );
-	assert.ok( run.state.hp < 40, 'the bump hurt' );
-	const left = run.state.loot; assert.ok( left < run.state.full && left > 0, `${ left } of ${ run.state.full }` );
-	assert.ok( Math.abs( ( 1 - left / run.state.full ) - ( 1 - run.state.hp / 40 ) * SPILL ) < 0.02, 'as much of the haul as of the car' );
+	assert.ok( run.state.hp < 40, 'the bump hurt' ); assert.equal( run.state.cash, 500 );
 	for ( let i = 0; i < 9 && ! run.state.over; i ++ ) { other( run, road, run.you.off, 60 ); go( 3 ); }
 	assert.equal( run.state.over, 'WRECKED' );
-	assert.deepEqual( takeOf( { state: run.state } ), { haul: 0, bounty: 0, lost: run.state.full, total: 0 } );
+	assert.deepEqual( takeOf( { job: run.job, rig: run.rig, state: { ...run.state, cash: 500 } } ), { haul: 0, grabbed: 250, tidy: 0, total: 250 } );
 
 } );
 
@@ -72,7 +70,7 @@ test( 'armour and a ram bar take the sting out of the same crash', () => {
 
 } );
 
-test( 'a close pass tops up the nitro and pays nothing; a wide one is nothing at all', () => {
+test( 'a close pass pays and tops up the nitro; a wide one is nothing', () => {
 
 	for ( const [ gap, close ] of [ [ 2.5, 1 ], [ 6, 0 ] ] ) {
 
@@ -80,7 +78,7 @@ test( 'a close pass tops up the nitro and pays nothing; a wide one is nothing at
 		go( 3 ); run.state.nitro = 0;
 		other( run, road, run.you.off + ( run.you.off > road.lanes[ 1 ] ? - gap : gap ), 25, 12 );
 		go( 2 );
-		assert.equal( run.state.close, close ); assert.equal( run.state.loot, run.state.full ); assert.equal( run.state.nitro > 0, !! close );
+		assert.equal( run.state.close, close ); assert.equal( run.state.cash > 0, !! close ); assert.equal( run.state.nitro > 0, !! close );
 
 	}
 
@@ -173,8 +171,8 @@ test( 'with everything there is, the last jobs are still no sure thing', () => {
 	const all = Object.fromEntries( [ ...UPGRADES, ...CREW, ...GADGETS, ...WEAPONS ].map( up => [ up.id, mostOf( up.id ) ] ) );
 	for ( const id of [ 'washington', 'w20' ] ) {
 
-		const made = [ 1, 2, 3, 4, 5, 6, 7, 8 ].filter( seed => play( jobOf( id ), rigOf( carOf( 'tank' ), all ), { seed, wait: 0.28, blur: 0.5 } ).state.over === 'MADE IT' ).length;
-		assert.ok( made >= 1 && made <= 6, `${ id }: made ${ made } of 8` );
+		const made = Array.from( { length: 16 }, ( _, i ) => i + 1 ).filter( seed => play( jobOf( id ), rigOf( carOf( 'tank' ), all ), { seed, wait: 0.28, blur: 0.5 } ).state.over === 'MADE IT' ).length;
+		assert.ok( made >= 1 && made <= 12, `${ id }: made ${ made } of 16` );
 
 	}
 
@@ -183,7 +181,7 @@ test( 'with everything there is, the last jobs are still no sure thing', () => {
 test( 'the jobs get harder all the way, and there\'s always another', () => {
 
 	for ( let n = 1; n < 120; n ++ ) { const a = jobAt( n - 1 ), b = jobAt( n ); assert.ok( b.tough > a.tough && b.pay >= a.pay && b.heat >= a.heat, b.id ); assert.equal( placeOf( b.id ), n ); }
-	const save = freshSave(), last = JOBS.at( - 1 ), rig = rigOf( carOf( 'tank' ) ), won = { over: 'MADE IT', full: 100, loot: 100, hp: rig.hp, time: 999 };
+	const save = freshSave(), last = JOBS.at( - 1 ), rig = rigOf( carOf( 'tank' ) ), won = { over: 'MADE IT', cash: 0, hp: rig.hp, time: 999 };
 	save.done.detroit = 80; assert.ok( openJob( save, 'boston' ) && openJob( save, 'alice' ) && ! openJob( save, 'geneva' ), 'an old save keeps its place' );
 	save.done.washington = 80; bank( save, { job: last, rig, state: won } );
 	assert.ok( openJob( save, 'w1' ) && ! openJob( save, 'w2' ) ); bank( save, { job: jobOf( 'w1' ), rig, state: won } ); assert.equal( save.at, 'w2' );
@@ -195,8 +193,8 @@ test( 'the jobs get harder all the way, and there\'s always another', () => {
 
 test( 'medals: got there, tidy and quick, each paid once', () => {
 
-	const save = freshSave(), job = jobOf( 'vegas' ), rig = rigOf( carOf( 'banger' ) ), end = ( loot, time ) => bank( save, { job, rig, state: { over: 'MADE IT', full: 100, loot, hp: 9, time } } ), prize = Math.round( job.pay * 0.03 ) * 10;
-	assert.equal( MEDALS.length, 3 ); assert.equal( medalsOf( { job, rig, state: { over: 'WRECKED', full: 100, loot: 0, time: 9 } } ), 0 );
+	const save = freshSave(), job = jobOf( 'vegas' ), rig = rigOf( carOf( 'banger' ) ), end = ( hp, time ) => bank( save, { job, rig, state: { over: 'MADE IT', cash: 0, hp, time } } ), prize = Math.round( job.pay * 0.03 ) * 10;
+	assert.equal( MEDALS.length, 3 ); assert.equal( medalsOf( { job, rig, state: { over: 'WRECKED', hp: 0, time: 9 } } ), 0 );
 	assert.equal( end( 10, 999 ).extra, 0 ); assert.equal( countMedals( save.medals.vegas ), 1 );
 	assert.equal( end( 100, 999 ).extra, prize ); assert.equal( end( 100, 999 ).extra, 0 );
 	assert.equal( end( 10, job.par ).extra, prize ); assert.equal( save.medals.vegas, 7 );
@@ -205,7 +203,7 @@ test( 'medals: got there, tidy and quick, each paid once', () => {
 
 test( 'today\'s job is the same all day, pays more once, and counts days in a row', () => {
 
-	const save = freshSave(), rig = rigOf( carOf( 'banger' ) ), state = { over: 'MADE IT', full: 9000, loot: 9000, hp: 1, time: 99 }, a = todaysJob( save, '2026-12-31' );
+	const save = freshSave(), rig = rigOf( carOf( 'banger' ) ), state = { over: 'MADE IT', cash: 0, hp: 1, time: 99 }, a = todaysJob( save, '2026-12-31' );
 	assert.equal( a.from, todaysJob( save, '2026-12-31' ).from );
 	const take = bank( save, { job: a, rig, state } );
 	assert.ok( take.run < take.haul ); assert.equal( save.streak, 1 ); assert.equal( reached( save ), 0, 'it opens nothing' );
@@ -234,20 +232,10 @@ test( 'the crew fall out as the car gets hurt, the better one first, and don\'t 
 
 } );
 
-test( 'a car bent far enough won\'t shut its boot: the haul blows away till it\'s mended', () => {
-
-	const { run, said, go } = empty();
-	go( 1 ); run.hurt( run.rig.hp * 0.7 );
-	const was = run.state.loot; go( 4 );
-	assert.ok( run.state.loot < was ); assert.ok( said.includes( 'THE BOOT\'S OPEN' ) );
-	run.state.hp = run.rig.hp; const now = run.state.loot; go( 3 ); assert.equal( run.state.loot, now );
-
-} );
-
-test( 'the shoulder is no way through: it rattles the haul out, and there\'s always somebody broken down on it', () => {
+test( 'the shoulder is no way through: it shakes the car to bits, and there\'s always somebody broken down on it', () => {
 
 	const { run, road, go } = empty(), hug = () => ( { steer: steerTo( run, road.side * ( road.mine + 1 ) ) } );
-	go( 12, hug ); assert.ok( run.state.loot < run.state.full * 0.97 ); assert.equal( run.state.hp, run.rig.hp );
+	go( 12, hug ); assert.ok( run.state.hp < run.rig.hp * 0.9 );
 	for ( const n of [ 0, 4, 9, 16 ] ) for ( let seed = 1; seed < 5; seed ++ ) {
 
 		const job = jobAt( n ), luck = chance( seed ), on = createRoad( job, seed ), one = createRun( { road: on, job, rig: rigOf( carOf( 'muscle' ), { engine: 3, armour: 3 } ), luck } );
@@ -274,15 +262,15 @@ test( 'police of every kind turn up: some shoot, one gets in front and brakes, o
 } );
 
 // A police car of the test's own, put where it's wanted.
-const police = ( run, road, off, ahead, vy = run.you.vy, hp = 62 ) => { const c = { ...other( run, road, off, ahead, vy ), kind: 'cop0', cop: true, flank: 1, mood: 99, ramming: 0, hp }; run.cars.length = 0; run.cops.push( c ); return c; };
+const police = ( run, road, off, ahead, vy = run.you.vy, hp = 90 ) => { const c = { ...other( run, road, off, ahead, vy ), kind: 'cop0', cop: true, flank: 1, mood: 99, ramming: 0, hp }; run.cars.length = 0; run.cops.push( c ); return c; };
 
 test( 'oil spins who\'s behind, a mine takes them out, a rocket what\'s ahead; only so many of each', () => {
 
 	const at = ( ups, ahead, input ) => { const { run, road, go } = empty( { ups } ); go( 3 ); const c = police( run, road, run.you.off, ahead ); go( 1.6, () => ( { fire: input } ) ); return { run, c }; };
-	const oil = at( { oil: 1 }, - 12, true ); assert.ok( oil.c.hp < 62 && ! oil.c.dead ); assert.equal( oil.run.state.oil, ARMS.oil[ 1 ] - 1, 'one press, one can: nobody left to use the other on' );
-	const mine = at( { mines: 1 }, - 12, true ); assert.ok( mine.c.dead ); assert.equal( mine.run.state.mines, 0 );
-	const rocket = at( { rocket: 1 }, 30, true ); assert.ok( rocket.c.dead ); assert.equal( rocket.run.state.rocket, 0 );
-	assert.equal( at( { rocket: 1 }, - 12, true ).run.state.rocket, 1, 'the button keeps a rocket for somebody ahead' );
+	const oil = at( { oil: 1 }, - 12, true ); assert.ok( oil.c.hp < 90 && ! oil.c.dead ); assert.equal( oil.run.state.oil, ARMS.oil[ 1 ] - 1, 'one press, one can: nobody left to use the other on' );
+	const mine = at( { mines: 1 }, - 12, true ); assert.ok( mine.c.dead ); assert.equal( mine.run.state.mines, ARMS.mines[ 1 ] - 1 );
+	const rocket = at( { rocket: 1 }, 30, true ); assert.ok( rocket.c.dead ); assert.equal( rocket.run.state.rocket, ARMS.rocket[ 1 ] - 1, 'one each' );
+	assert.equal( at( { rocket: 1 }, - 12, true ).run.state.rocket, ARMS.rocket[ 1 ], 'the button keeps a rocket for somebody ahead' );
 	assert.equal( at( {}, - 12, 'mines' ).run.dropped.length, 0, 'not bought, not there' );
 
 } );
@@ -292,19 +280,63 @@ test( 'a rocket opens a roadblock', () => {
 	const { run, road, go } = empty( { ups: { rocket: 1 }, things: { block: 1 }, lanes: 3 } ), block = run.things.find( t => t.kind === 'block' ), lane = road.lanes.findIndex( ( _, i ) => i !== block.lane );
 	run.you.y = block.y - 70; run.you.off = road.lanes[ lane ];
 	go( 2.4, () => ( { steer: steerTo( run, road.lanes[ lane ] ), gas: - 1, fire: true } ) );
-	assert.ok( block.parts.filter( p => p.car ).length < 2 ); assert.ok( run.state.bounty > 0 );
+	assert.ok( block.parts.filter( p => p.car ).length < 2 ); assert.ok( run.state.cash > 0 );
 
 } );
 
-test( 'police cars pay, up to a point, and ordinary ones cost you; wrecked, you keep neither', () => {
+test( 'police cars pay, ordinary ones pay nothing, and what\'s on the road is worth picking up', () => {
 
-	const { run, road, job, go } = empty( { ups: { rocket: 4 } } );
+	const { run, road, go } = empty( { ups: { rocket: 4 } } );
 	go( 3 ); police( run, road, run.you.off, 30 ); go( 1.5, { fire: true } );
-	assert.equal( run.state.bounty, BOUNTY.each * job.pay ); assert.equal( run.state.loot, run.state.full );
+	const paid = run.state.cash; assert.ok( paid > 0 );
 	run.cops.length = 0; other( run, road, run.you.off, 30, run.you.vy ); go( 1.5, { fire: 'rocket' } );
-	assert.equal( run.state.fined, FINE * run.state.full ); assert.equal( run.state.loot, run.state.full * ( 1 - FINE ) );
-	run.state.bounty = BOUNTY.most * job.pay; run.cars.length = 0; police( run, road, run.you.off, 30 ); go( 1.5, { fire: true } ); assert.equal( run.state.bounty, BOUNTY.most * job.pay );
-	const over = how => takeOf( { state: { ...run.state, over: how } } );
-	assert.equal( over( 'MADE IT' ).total, over( 'MADE IT' ).haul + over( 'MADE IT' ).bounty ); assert.equal( over( 'WRECKED' ).total, 0 );
+	assert.equal( run.state.cash, paid );
+	run.goodies.push( { kind: 'bag', off: run.you.off, y: run.you.y + 20, a: 0 } ); go( 1.5 );
+	assert.ok( run.state.cash > paid ); assert.equal( run.state.bags, 1 );
+	assert.ok( createRun( { road, job: jobOf( 'vegas' ), rig: run.rig } ).goodies.filter( g => g.kind === 'bag' ).length > 15 );
+
+} );
+
+test( 'the same knock takes the same off your car and theirs', () => {
+
+	assert.ok( Math.abs( rigOf( carOf( 'banger' ) ).hp - 90 ) <= 10, 'and both start with about as much' );
+	for ( const cop of [ false, true ] ) {
+
+		const { run, road, go } = empty(); go( 3 );
+		const c = cop ? police( run, road, run.you.off, 9, 12 ) : other( run, road, run.you.off, 9, 12 ); let once = 0;
+		go( 3, () => { if ( c.hp < 90 && ! once ) once = 90 - c.hp; return once ? { gas: - 1 } : {}; } );
+		const mine = run.rig.hp - run.state.hp;
+		assert.ok( once > 3 && Math.abs( mine - once ) < 0.5, `yours ${ mine }, theirs ${ once }` );
+
+	}
+	assert.equal( dent( 1 ), 0 ); assert.ok( dent( 20 ) > dent( 10 ) );
+
+} );
+
+test( 'the side rams throw whoever\'s beside you, either side, and leave who\'s behind', () => {
+
+	for ( const side of [ - 1, 1 ] ) {
+
+		const { run, road, go } = empty( { ups: { slam: 1 } } ); go( 3, () => ( { steer: steerTo( run, road.lanes[ 1 ] ) } ) );
+		const c = police( run, road, run.you.off + side * 3.2, 0 ), was = c.off; go( 0.3, { fire: true } );
+		assert.ok( ( c.off - was ) * side > 1 && c.hp < 90 ); assert.equal( run.state.slam, ARMS.slam[ 1 ] - 1 );
+
+	}
+	const { run, road, go } = empty( { ups: { slam: 1 } } ); go( 3 ); police( run, road, run.you.off, - 15 ); go( 0.3, { fire: true } );
+	assert.equal( run.state.slam, ARMS.slam[ 1 ] );
+
+} );
+
+test( 'the police catch you and stay: near you most of the time, whatever you drive', () => {
+
+	let ahead = false;
+	for ( const [ n, car, lv, seed ] of [ [ 5, 'estate', 2, 6 ], [ 16, 'wedge', 6, 6 ], [ 9, 'muscle', 4, 2 ], [ 9, 'muscle', 4, 3 ] ] ) {
+
+		const { run, road, go } = empty( { heat: 4, long: 9000, n } ), fast = createRun( { road, job: { ...run.job, police: [] }, rig: { ...rigOf( carOf( car ), { engine: lv, nitro: lv } ), hp: 1e6 }, luck: chance( seed ) } ); let near = 0, all = 0;
+		for ( let t = 0; t < 70; t += HZ ) { fast.step( HZ, { steer: steerTo( fast, road.lanes[ 1 ] ), gas: 1, nitro: true } ); fast.state.nitro = 9; const live = fast.cops.filter( c => ! c.dead && ! c.rival ); if ( live.some( c => c.y > fast.you.y + 40 ) ) ahead = true; if ( t > 20 ) { all ++; if ( live.some( c => Math.hypot( c.y - fast.you.y, c.off - fast.you.off ) < 40 ) ) near ++; } }
+		assert.ok( near / all > 0.75, `${ car }: ${ near / all }` );
+
+	}
+	assert.ok( ahead, 'some of them from up the road' );
 
 } );
