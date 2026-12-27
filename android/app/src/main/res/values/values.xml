@@ -1,0 +1,13 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="app_name">World Drive</string>
+    <string name="offline_title">No connection</string>
+    <string name="offline_message">World Drive builds the world from the internet as you drive. Connect and try again.</string>
+    <string name="offline_retry">Try again</string>
+    <string name="offline_close">Close</string>
+    <string name="asset_statements" translatable="false">[{\"relation\": [\"delegate_permission/common.handle_all_urls\"], \"target\": {\"namespace\": \"web\", \"site\": \"https://worlddrive.app\"}}]</string>
+    <color name="night">#070C16</color>
+    <style name="Theme.WorldDrive" parent="android:Theme.DeviceDefault.NoActionBar">
+        <item name="android:windowBackground">@color/night</item>
+    </style>
+</resources>

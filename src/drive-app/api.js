@@ -1,3 +1,5 @@
+import { APP } from './in-app.js';
+
 // Talking to World Drive's Worker (worker/drive/): the settings, the visit that hands out the Maps
 // key after a Turnstile check, the place search, the leaderboard, and signing in for the Supporter
 // Pass.
@@ -17,7 +19,9 @@ export async function getConfig() {
 		globalThis.worldDriveConfig = null;
 		const res = await ( early ?? fetch( '/api/config', { headers: { Accept: 'application/json' } } ) );
 		if ( ! res.ok || ! /json/.test( res.headers.get( 'Content-Type' ) ?? '' ) ) return null;
-		return await res.json();
+		const config = await res.json();
+		// (No ads in the app: in-app.js.)
+		return APP && config ? { ...config, adsense: null } : config;
 
 	} catch {
 
