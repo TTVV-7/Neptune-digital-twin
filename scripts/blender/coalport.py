@@ -39,8 +39,8 @@ def coal_paint():
     rnd = np.random.default_rng(21)
     N = 512
     c = np.ones((N, N, 3)) * rgb(0x2b2a2b)
-    c *= (1 + 0.20 * noise((N, N), 70, 5, rnd) + 0.10 * noise((N, N), 5, 5, rnd) + 0.10 * noise((N, N), 90, 90, rnd))[..., None]
-    c += (rgb(0x55504b) - c) * (np.clip(noise((N, N), 60, 14, rnd) - 0.8, 0, 1) * 0.45)[..., None]
+    c *= (1 + 0.30 * noise((N, N), 70, 6, rnd) + 0.22 * noise((N, N), 7, 7, rnd) + 0.10 * noise((N, N), 90, 90, rnd))[..., None]
+    c += (rgb(0x55504b) - c) * (np.clip(noise((N, N), 60, 14, rnd) - 0.5, 0, 1) * 0.7)[..., None]
     return picture("rb_coal", np.clip(c, 0, 1), 0.92)
 
 
@@ -199,7 +199,7 @@ def coal(name):
     for h, (x0, x1, zc, top) in enumerate(HEAPS):
         n = max(2, round((x1 - x0) / 21))
         dug = roll.random() < 0.45
-        for spread, up, tone in ((13.0, 0.16, "dust"), (5.0, 0.26, "dusty")):                       # black dust trodden out round its foot
+        for spread, up, tone in ((13.0, 0.5, "dust"), (5.0, 0.66, "dusty")):                       # black dust trodden out round its foot
             r, bend = top * 1.36 + spread, [roll.uniform(0, 6.28) for _ in range(3)]
             ring = []
             for q in range(44):
@@ -233,7 +233,7 @@ def coal(name):
                     continue
                 m = len(heap.pts)
                 heap.pts += q
-                heap.at += [((c[0] * 0.8 + c[2] * 0.6) / 34, (c[1] - g) / 17 + (c[2] - zc) * 0.004) for c in q]
+                heap.at += [((c[0] * 0.8 + c[2] * 0.6) / 15, (c[1] - g) / 10 + (c[2] - zc) * 0.004) for c in q]
                 heap.faces.append((m, m + 1, m + 2, m + 3))
     # Two berms the length of the yard, the belt down each, rails for the machines that ride them.
     for z in BERMS:
