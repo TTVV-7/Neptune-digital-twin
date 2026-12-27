@@ -46,6 +46,12 @@ export const FUNNEL = [ 'globe', 'pin', 'dropin', 'driving', ...names( DROVE ) ]
 // The funnel's steps City Drive has too, as counted for a visit that got to them in both (METRICS.city).
 export const CITY_BOTH = FUNNEL.slice( 2 ).map( step => `both_${ step }` );
 export const DEVICES = [ 'phone', 'tablet', 'computer' ];
+// City Drive's crashes: the system, and how long the page had been open (s, up to).
+export const SYSTEMS = [ 'iphone', 'ipad', 'android', 'other' ];
+export const LIVED = [ [ 'under 30 s', 30 ], [ '30-120 s', 120 ], [ '2-10 min', 600 ], [ 'over 10 min', Infinity ] ];
+export const livedBucket = seconds => LIVED.find( ( [ , most ] ) => seconds < most )[ 0 ];
+// (An iPad's Safari calls itself a Mac: its touch screen tells.)
+export const systemOf = ( { agent = '', touches = 0 } ) => /iPhone|iPod/.test( agent ) ? 'iphone' : /iPad/.test( agent ) || /Macintosh/.test( agent ) && touches > 1 ? 'ipad' : /Android/.test( agent ) ? 'android' : 'other';
 // The start test's halves (orrery-first.js's ARMS).
 export const START_ARMS = [ 'globe', 'galaxy' ];
 // A search's kind: of the map ('earth'), of another world's places (its id: 'moon', 'mars'),
@@ -199,6 +205,9 @@ export const METRICS = {
 	city_asked: { key: oneOf( DEVICES ), most: 10 },
 	city_failed_why: { key: oneOf( CITY_WHY ), most: 10 },
 	city_killed_while: { key: oneOf( [ 'opening', 'driving', 'again' ] ), most: 3 },
+	// What kind of phone or tablet the page was on when the browser closed it or took its 3D, and about how
+	// long it had been open: 'iphone closed 30-120 s'. (Nothing that says whose it is.)
+	city_crash_after: { key: oneOf( SYSTEMS.flatMap( system => [ 'closed', 'graphics' ].flatMap( what => LIVED.map( ( [ name ] ) => `${ system } ${ what } ${ name }` ) ) ) ), most: 2 },
 	// Whether the 3D was lost with the page out of sight (or just back), opening its place, or driving; and the
 	// part of the frame that failed in the script, by the name hold-up.js's guard has for it.
 	city_lost_while: { key: oneOf( [ 'away', 'opening', 'driving' ] ), most: 2 },

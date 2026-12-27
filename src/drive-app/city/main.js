@@ -113,7 +113,7 @@ import { buildStunts } from './stunts.js';
 import { setLaid } from './laid-streets.js';
 import { characterOf, loadCharacter } from './street-character.js';
 import { createStats } from '../stats.js';
-import { CITY_DROVE, LEFT_IDLE, deviceOf, dropinBucket, droveSteps, leftDrove, whyFailed } from '../stats-protocol.js';
+import { CITY_DROVE, LEFT_IDLE, deviceOf, dropinBucket, droveSteps, leftDrove, whyFailed, livedBucket, systemOf } from '../stats-protocol.js';
 import { DEFAULT_RIDE } from '../catalog.js';
 import { CITY_VISIT, readStored, startTabOf } from '../orrery-first.js';
 import { countedHere } from '../visit-counted.js';
@@ -2537,6 +2537,13 @@ quality.off = plainlyHigh;
 if ( touch && params.get( 'quality' ) === 'high' ) quality.set( 0 );
 else if ( touch && lastPage.killed ) quality.set( Math.max( 3, quality.level ) );
 
+// Which system, and how long the page had been open (stats-protocol.js's city_crash_after).
+function countCrash( what, seconds ) {
+
+	stats.once( 'city_crash_after', `${ systemOf( { agent: navigator.userAgent, touches: navigator.maxTouchPoints } ) } ${ what } ${ livedBucket( seconds ) }` );
+
+}
+
 // The 3D lost (graphics-lost.js): say so, and carry on from the same spot in a fresh page, a step or
 // two lighter.
 const spotNow = () => {
@@ -2552,6 +2559,7 @@ keepSpot( { storage: tabStore, where: spotNow } );
 if ( lastPage.killed ) {
 
 	wentWrong( 'page_killed', { once: true } );
+	if ( lastPage.lived !== null ) countCrash( 'closed', lastPage.lived );
 	stats.once( 'city_killed_while', lastPage.opening ? 'opening' : 'driving' );
 	// (Closed a second time in the one tab: the smaller square didn't fit either.)
 	if ( lastPage.kills > 1 ) stats.once( 'city_killed_while', 'again' );
@@ -2564,6 +2572,7 @@ watchGraphics( renderer.domElement, {
 	lost( away ) {
 
 		wentWrong( 'graphics_lost', { once: true } );
+		countCrash( 'graphics', performance.now() / 1000 );
 		stats.once( 'city_lost_while', away ? 'away' : view.opening || window.cityLoad?.active || ! city ? 'opening' : 'driving' );
 		if ( ! away ) floor?.lower();
 
