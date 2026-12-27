@@ -63,8 +63,10 @@ Tags: **CAD**, **Shapr3D**, **MCP**, **Bug**. Reference model for checks: the C3
 - [ ] **Bug** Plan view entered while walking: K still changes the walking character instead of
       picking Push/Pull (`isWalking` in `src/main.js`, `src/player.js`). In plan view K should be
       Push/Pull (split from the item above).
-- [ ] **Bug** Precise > Array's default spacing is 2 m whatever the item's size. Default to the
-      item's size along the array direction plus a small gap.
+- [~] in PR #408 **Bug** Precise > Array's default spacing is 2 m whatever the item's size. Default to the
+      item's size along the array direction plus a small gap. (arrayPitch in src/precision.js.)
+- [ ] **CAD** Precise > Offset's box says "m" with ft-in on, though a bare number is read as feet: label
+      and default in the units shown, as Array's (split from #408).
 - [ ] **Bug** Map sites: items under Google tree canopy get hidden. A 1 m solid among trees shows
       patchy holes in plan view and disappears in 3D, because the canopy mesh draws over it. Keep
       placed items visible through the canopy (bug bash item 5).
