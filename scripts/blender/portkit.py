@@ -140,7 +140,7 @@ def stage(k, floor, rail, x0, x1, y, z0, z1, sides="nsew"):
             guard(k, rail, [a, b])
 
 
-def crane(name, up=False, pale=False):
+def crane(name, up=False, pale=False, blue=False):
     k = Kit()
     m = lambda n, *a: mat("pk_" + n, *a)  # noqa: E731
     red, deep, yellow = m("red", 0xcf5232, 0.55, 0.1), m("deep", 0xb8402a, 0.6, 0.1), m("yellow", 0xe3b11f, 0.6)
@@ -149,10 +149,14 @@ def crane(name, up=False, pale=False):
     if pale:                                                                                    # Roberts Bank's: white all over, a blue machinery house
         red, deep, yellow, house = m("chalk", 0xe3e7e9, 0.55, 0.1), m("chalky", 0xc9cfd3, 0.6, 0.1), m("rails", 0xb9bfc2, 0.6), m("house", 0x2f4f8f, 0.6)
         rib = m("rib", 0x274478, 0.6)
+    legs = red
+    if blue:                                                                                    # Prince Rupert's: legs, house and back reach blue; mast, stays and boom red
+        legs, house, rib, deep = m("azure", 0x456aa8, 0.55, 0.1), m("azure", 0x456aa8, 0.55, 0.1), m("azurely", 0x38578c, 0.6, 0.1), m("azurely", 0x38578c, 0.6, 0.1)
+        yellow = m("rails2", 0x9aa7b8, 0.6)
     S, L, W = 12.0, -12.0, 9.0                                                                  # sea rail, land rail, half its breadth along the quay
     G = 36.0                                                                                    # the girder's foot
     for x in (S, L):
-        bar(k, red, (x, 3.1, -W - 1.4), (x, 3.1, W + 1.4), 1.3, 1.5)                            # the sill
+        bar(k, legs, (x, 3.1, -W - 1.4), (x, 3.1, W + 1.4), 1.3, 1.5)                            # the sill
         for z in (-W, W):
             bar(k, deep, (x, 2.0, z - 3.6), (x, 2.0, z + 3.6), 0.8, 0.9)
             for q in (-2.7, -0.9, 0.9, 2.7):                                                    # bogies, their wheels
@@ -160,16 +164,16 @@ def crane(name, up=False, pale=False):
                 k.pipe(dark, [(x - 0.25, 0.45, z + q), (x + 0.25, 0.45, z + q)], 0.45, 8)
             k.box(yellow, (0.5, 0.7, 0.4), (x, 1.0, z + math.copysign(3.8, z)))
     for z in (-W, W):
-        bar(k, red, (S, 3.4, z), (S, 40.5, z), 1.5, 1.7)
-        bar(k, red, (L, 3.4, z), (L, 40.5, z), 1.2, 1.4)
-        bar(k, red, (L, 14.0, z), (S, 14.0, z), 1.2, 2.3)                                       # the portal
-        bar(k, red, (S, 15.0, z), (L, 35.0, z), 0.9)                                            # the great diagonal
-        bar(k, red, (L, 34.6, z), (S, 34.6, z), 0.9, 1.3)
+        bar(k, legs, (S, 3.4, z), (S, 40.5, z), 1.5, 1.7)
+        bar(k, legs, (L, 3.4, z), (L, 40.5, z), 1.2, 1.4)
+        bar(k, legs, (L, 14.0, z), (S, 14.0, z), 1.2, 2.3)                                       # the portal
+        bar(k, legs, (S, 15.0, z), (L, 35.0, z), 0.9)                                            # the great diagonal
+        bar(k, legs, (L, 34.6, z), (S, 34.6, z), 0.9, 1.3)
         stage(k, grey, yellow, L - 0.4, S + 0.4, 15.3, z + math.copysign(0.7, z) - 0.6, z + math.copysign(0.7, z) + 0.6, "ns")
     for x in (S, L):
-        bar(k, red, (x, 14.0, -W), (x, 14.0, W), 1.1, 1.9)
-        bar(k, red, (x, 38.6, -W), (x, 38.6, W), 1.3, 1.7)
-    bar(k, red, (L, 26.5, -W), (L, 26.5, W), 0.8, 1.0)
+        bar(k, legs, (x, 14.0, -W), (x, 14.0, W), 1.1, 1.9)
+        bar(k, legs, (x, 38.6, -W), (x, 38.6, W), 1.3, 1.7)
+    bar(k, legs, (L, 26.5, -W), (L, 26.5, W), 0.8, 1.0)
     # The mast over the sea legs, leaning together to the sheaves at its top; its back legs.
     top = (10.0, 58.5)
     for z in (-1, 1):
@@ -192,7 +196,7 @@ def crane(name, up=False, pale=False):
     def out(d, y, z):                                                                          # d out from the hinge, y over the girder's foot
         return (H + d * math.cos(turn) - (y - 1.2) * math.sin(turn), G + 1.2 + d * math.sin(turn) + (y - 1.2) * math.cos(turn), z)
     for z in (-3.1, 3.1):
-        bar(k, red, (-49.0, G + 1.2, z), (H - 0.3, G + 1.2, z), 1.15, 2.3)
+        bar(k, legs, (-49.0, G + 1.2, z), (H - 0.3, G + 1.2, z), 1.15, 2.3)
         bar(k, red, out(0.3, 1.2, z), out(B, 1.2, z), 1.05, 2.1)
         bar(k, grey, (-49.0, G + 2.45, z), (H - 0.3, G + 2.45, z), 0.2)
         k.box(yellow, (1.5, 2.9, 0.5), (H, G - 0.2, z * 1.24))
@@ -206,7 +210,7 @@ def crane(name, up=False, pale=False):
         bar(k, red, out(d, 2.0, -3.1), out(d, 2.0, 3.1), 0.45)
     bar(k, red, out(B - 0.4, 1.2, -4.2), out(B - 0.4, 1.2, 4.2), 1.2, 2.2)
     for x in range(-48, 12, 10):
-        bar(k, red, (x, G + 2.0, -3.1), (x, G + 2.0, 3.1), 0.45)
+        bar(k, legs, (x, G + 2.0, -3.1), (x, G + 2.0, 3.1), 0.45)
     if not up:
         stage(k, yellow, yellow, H + B - 3.5, H + B + 1.6, G + 2.4, -4.8, 4.8)
         stage(k, yellow, yellow, H + B - 2.5, H + B + 1.6, G - 1.6, -4.2, 4.2)
@@ -325,7 +329,7 @@ def yard_crane(name):
     return k.node(name, 6.0, 0.5, 14, ground=False)
 
 
-HULLS = {"port-ship-pale": (0xb4c3cd, 0x39505f, 0x1f4a86), "port-ship-black": (0x23272d, 0x7a2a22, 0xb7462c)}
+HULLS = {"port-ship-blue": (0x3f8fc4, 0x7a2a22, 0xb7462c), "port-ship-pale": (0xb4c3cd, 0x39505f, 0x1f4a86), "port-ship-black": (0x23272d, 0x7a2a22, 0xb7462c)}
 SHIP, BEAM, DECK = 262.0, 32.2, 12.6
 
 
@@ -494,12 +498,12 @@ def ship(name):
     return o
 
 
-BUILD = {"port-crane": lambda n: crane(n), "port-crane-up": lambda n: crane(n, True), "port-crane-white": lambda n: crane(n, False, True), "port-crane-white-up": lambda n: crane(n, True, True), "port-yard-crane": yard_crane, "port-ship-pale": ship, "port-ship-black": ship}
+BUILD = {"port-crane": lambda n: crane(n), "port-crane-up": lambda n: crane(n, True), "port-crane-white": lambda n: crane(n, False, True), "port-crane-white-up": lambda n: crane(n, True, True), "port-crane-blue": lambda n: crane(n, False, False, True), "port-yard-crane": yard_crane, "port-ship-blue": ship, "port-ship-pale": ship, "port-ship-black": ship}
 
 if __name__ == "__main__":
     out, name = sys.argv[1], sys.argv[2]
     reset()
     export(os.path.join(out, name + ".glb"), [BUILD[name](name)])
     if len(sys.argv) > 3:
-        far = {"port-ship-pale": 150, "port-ship-black": 150, "port-yard-crane": 34}.get(name, 88)
+        far = {"port-ship-pale": 150, "port-ship-black": 150, "port-ship-blue": 150, "port-yard-crane": 34}.get(name, 88)
         look(sys.argv[3], (0, 11 if far != 88 else 32, 0), far, ((40, 8), (90, 5), (125, 22), (300, 14)), 900)

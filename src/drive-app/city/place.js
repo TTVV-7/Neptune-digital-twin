@@ -1420,6 +1420,9 @@ export async function buildPlace( { lat, lon, half: asked, most = Infinity, name
 	const climbs = [];	// the mapped stairs
 	for ( const [ type, line, p, flags ] of segments ) {
 
+		// (Half on land, half a pier up in the air: cut where a terminal says, so its first part keeps to the ground.)
+		const cut = type === 2 ? terminals.find( icon => icon.ramps.split && cutAt( line, icon ) ) : null;
+		if ( cut ) { segments.push( ...cutAt( line, cut ).map( piece => [ type, piece, p, flags ] ) ); continue; }
 		if ( type === 2 && p.subtype === 'rail' ) {
 
 			const kind = p.class ?? 'unknown', own = p.rail_flags ?? '';
@@ -1461,7 +1464,7 @@ export async function buildPlace( { lat, lon, half: asked, most = Infinity, name
 		// A bridge (most of its length flagged so): on a deck at heights worked out once the ground's
 		// final, with points every 20 m so a long span can rise and fall.
 		const low = path && ! ( levelOf( p, flags?.mid ?? 0.5 ) > 0 ) && icons.some( icon => icon.boards && line.every( q => Math.hypot( q[ 0 ] - icon.e, q[ 1 ] - icon.n ) < icon.boards ) );
-		const bridge = ! boards && ! low && ( flags ? flags.bridge && ! flags.tunnel : share( p.road_flags, 'is_bridge' ) > 0.3 );
+		const bridge = ! boards && ! low && ( flags ? flags.bridge && ! flags.tunnel : share( p.road_flags, 'is_bridge' ) > 0.3 || ! path && ! tunnel && terminals.some( icon => icon.ramps.piers && line.every( q => onOwn( icon.ramps, ownAxes( icon, q[ 0 ] - icon.e, q[ 1 ] - icon.n ) ) ) ) );
 		if ( plazas.length && ( kind === 'pedestrian' || path ) && onPlaza( line ) ) continue;
 		// (A footway up in a park of its own, or a stair to it: sky-parks.js has them.)
 		if ( path && parks.length && ( bridge || levelOf( p, flags?.mid ?? 0.5 ) > 0 || parks.some( park => park.entry.name.test( nameOf( p ) ?? '' ) ) ) && parks.some( park => onPark( park, line ) ) ) continue;
@@ -1483,6 +1486,7 @@ export async function buildPlace( { lat, lon, half: asked, most = Infinity, name
 		if ( on && ! on.way ) continue;
 		if ( on ) { path = undefined; width = on.way; }
 		const dock = terminals.length ? terminals.find( icon => line.every( q => onOwn( icon.ramps, ownAxes( icon, q[ 0 ] - icon.e, q[ 1 ] - icon.n ) ) ) ) : null;
+		if ( dock?.ramps.gone?.some( ( [ x, z ] ) => [ line[ 0 ], line[ line.length - 1 ] ].some( q => { const at = ownAxes( dock, q[ 0 ] - dock.e, q[ 1 ] - dock.n ); return Math.hypot( at[ 0 ] - x, at[ 1 ] - z ) < 3; } ) ) ) continue;
 		if ( dock && ( path || tunnel && dock.ramps.dug || ! bridge && dock.ramps.off?.some( ( [ x, z ] ) => [ line[ 0 ], line[ line.length - 1 ] ].some( q => { const at = ownAxes( dock, q[ 0 ] - dock.e, q[ 1 ] - dock.n ); return Math.hypot( at[ 0 ] - x, at[ 1 ] - z ) < 3; } ) ) ) ) continue;
 		const ramp = dock && bridge ? rampAt( dock ) : null;
 		if ( ramp ) width = dock.ramps.wide;
@@ -1963,6 +1967,24 @@ export async function buildPlace( { lat, lon, half: asked, most = Infinity, name
 		// (The nearest 9 km of them: about 2,000 boats, as Vancouver's harbour has.)
 		let left = 9000;
 		return list.sort( ( a, b ) => a.far - b.far ).filter( ( { long } ) => ( left -= long ) > 0 ).map( ( { float } ) => float );
+
+	}
+
+	/** A line in two where a terminal's `split` lies on it, if that's not at an end. */
+	function cutAt( line, icon ) {
+
+		const [ along, right ] = icon.ramps.split, h = icon.heading * Math.PI / 180;
+		const x = icon.e + along * Math.sin( h ) + right * Math.cos( h ), y = icon.n + along * Math.cos( h ) - right * Math.sin( h );
+		for ( let i = 1; i < line.length; i ++ ) {
+
+			const a = line[ i - 1 ], b = line[ i ], dx = b[ 0 ] - a[ 0 ], dy = b[ 1 ] - a[ 1 ], t = ( ( x - a[ 0 ] ) * dx + ( y - a[ 1 ] ) * dy ) / ( dx * dx + dy * dy || 1 );
+			const q = [ a[ 0 ] + dx * t, a[ 1 ] + dy * t ];
+			if ( t < 0 || t > 1 || Math.hypot( q[ 0 ] - x, q[ 1 ] - y ) > 2 || [ line[ 0 ], line[ line.length - 1 ] ].some( e => Math.hypot( e[ 0 ] - q[ 0 ], e[ 1 ] - q[ 1 ] ) < 5 ) ) continue;
+			return [ [ ...line.slice( 0, i ), q ], [ q, ...line.slice( i ) ] ];
+
+		}
+
+		return null;
 
 	}
 
