@@ -44,7 +44,9 @@ Tags: **CAD**, **Shapr3D**, **MCP**, **Bug**. Reference model for checks: the C3
 - [ ] **MCP** Face numbers over MCP: `edit_item` with new `points` replaces the outline wholesale, so
       `against`, bulkheads, dowel faces and rods keep their old numbers. Match the old outline's edges
       to the new one's (face-renumber.js) when the points change (split from #231).
-- [ ] **Bug** `print-sheet-ui` test 4 fails (it failed before PR 171). Find out why and fix it.
+- [~] in PR #233 **Bug** `print-sheet-ui` test 4 fails (it failed before PR 171). Find out why and fix it.
+      (#233: saved items came back in download order after a reload, which renumbers items over MCP;
+      src/load-order.js. Also fixes phases-ui 5 and cad-layers-ui 9.)
 - [ ] **MCP** (also found in the bug bash) `export_ifc` / `export_dxf` / `export_step`: a download-link route (file stored by
       the Worker, short-lived URL returned) since a 470 KB file is too big to send inline.
 - [ ] **Bug** A rectangle markup can only be picked by its edges, not its inside. Make a click
