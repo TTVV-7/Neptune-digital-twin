@@ -11,6 +11,7 @@
         android:appCategory="game"
         android:icon="@mipmap/ic_launcher"
         android:label="@string/app_name"
+        android:manageSpaceActivity="com.google.androidbrowserhelper.trusted.ManageDataLauncherActivity"
         android:theme="@style/Theme.WorldDrive">
 
         <!-- The site that may open full screen in the app (the other half: worlddrive.app/.well-known/assetlinks.json). -->
@@ -45,6 +46,12 @@
                 <data android:path="/city/" />
                 <data android:path="/c" />
             </intent-filter>
+        </activity>
+
+        <!-- "Site settings" when the icon's held, and "Manage space" in the phone's settings: Chrome's page for
+             the site's saved data. The launcher closes with an error on opening if this isn't here. -->
+        <activity android:name="com.google.androidbrowserhelper.trusted.ManageDataLauncherActivity">
+            <meta-data android:name="android.support.customtabs.trusted.MANAGE_SPACE_URL" android:value="https://worlddrive.app/" />
         </activity>
 
         <!-- Hands the splash picture to Chrome, so it stays up till the page is drawn. -->
