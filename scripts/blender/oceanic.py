@@ -21,11 +21,11 @@ def panes(name, seed=3, floors=8, bays=8, px=96, wide=52):
     y, x = np.mgrid[0:H, 0:W]
     row, col, fy, fx = y // px, x // wide, (y % px) / px, (x % wide) / wide
     own = rnd.uniform(0.82, 1.2, (floors, bays))[row, col]
-    c = (rgb(0x5f8a80) + (rgb(0x3f655e) - rgb(0x5f8a80)) * np.clip(fy / 0.6, 0, 1)[..., None]) * (own * (1 + 0.12 * noise((H, W), 40, 90, rnd)))[..., None]
+    c = (rgb(0x7fb0a3) + (rgb(0x55857b) - rgb(0x7fb0a3)) * np.clip(fy / 0.6, 0, 1)[..., None]) * (own * (1 + 0.12 * noise((H, W), 40, 90, rnd)))[..., None]
     blind = (rnd.random((floors, bays)) < 0.22)[row, col] & (fy < rnd.uniform(0.2, 0.6, (floors, bays))[row, col])
-    c[blind] = rgb(0x95b0a3)
+    c[blind] = rgb(0xb4cfc1)
     panel = fy > 0.6
-    c[panel] = (rgb(0x86ab9b) * (0.95 + 0.1 * noise((H, W), 60, 60, rnd))[..., None] * own[..., None] ** 0.3)[panel]
+    c[panel] = (rgb(0xa6ccba) * (0.95 + 0.1 * noise((H, W), 60, 60, rnd))[..., None] * own[..., None] ** 0.3)[panel]
     c[(np.abs(fy - 0.6) < 0.014) | (fy < 0.022)] = rgb(0xd0dad3)
     c[(fx < 0.022) | (fx > 0.978)] = rgb(0xbccac2)
     return picture(name, np.clip(c, 0, 1), 0.2)

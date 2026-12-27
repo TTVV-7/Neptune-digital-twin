@@ -15,7 +15,7 @@ from painted import look  # noqa: E402
 FOOT, FLOOR = 18.4, 3.8
 MAIN, SIDE = 98.2, 91.0
 MID = -0.6                            # ( the arches' middle, z )
-PINK = 0xb58a7c
+PINK = 0xb6958a
 
 
 def storeys(name, seed=5, floors=8, bays=8, px=96, wide=56, deep=0.44):

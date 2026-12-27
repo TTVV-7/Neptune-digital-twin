@@ -35,7 +35,7 @@ def bands(name, high, low, band, line, deep, seed, floors=8, bays=8, px=80, wide
 
 
 def build(name):
-    broad = Skin(bands("sct_broad", 0x5a4a44, 0x403532, 0x5d524d, 0x9b918a, 0.42, 7), 1.0)
+    broad = Skin(bands("sct_broad", 0x6b5952, 0x4b3f3b, 0x6e625c, 0xb5aba3, 0.42, 7), 1.0)
     ladder = Skin(bands("sct_ladder", 0x57555a, 0x36343a, 0xe2dfda, 0xb9b5af, 0.46, 8, 8, 6, 80, 56, margin=0.15), 1.0)
     white, vent = Skin(plain("sct_white", 0xe2dfda, 0.7), 8.0), Skin(curtain("sct_vent", 0x4b4441, 0x3a3432, 0x625853, 1, 12, bar_=0.09, blinds=0, vary=0.08, seed=9), 1.0)
     foot, top = Skin(curtain("sct_foot", 0x5a5350, 0x35302e, 0x8f8780, 2, 6, bar_=0.05, blinds=0, lamps=0.3, seed=10), 1.0), Even(gravel("sct_roof"), 8.0)
