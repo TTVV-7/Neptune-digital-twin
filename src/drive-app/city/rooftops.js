@@ -4,6 +4,7 @@ import { bush, paintedMaterial } from './bushes.js';
 import { footprintBox, insideRing } from './build.js';
 import { Copies } from './district.js';
 import { european, REGIONS } from './regions.js';
+import { Steam, STEAM } from './steam.js';
 
 // What's on the flat roofs, in 3D: air conditioners singly and in rows, big air handlers, vents and
 // skylights on most; on some a roof garden (planters, planted beds, a deck with a table and a
@@ -128,13 +129,23 @@ export function buildRooftops( footprints ) {
 	const material = paintedMaterial();
 	const models = kit();
 	const copies = Object.fromEntries( Object.keys( models ).map( name => [ name, new Copies( models[ name ], material, CELL ) ] ) );
+	const steam = new Steam();
 	const count = { roofs: 0, gardens: 0, solar: 0, tanks: 0, hives: 0, things: 0 };
 
 	// (How many roofs in this part of the world have a water tank on them.)
 	const tanks = REGIONS[ footprints.region ]?.tanks ?? 0;
 	for ( const f of footprints ) {
 
-		for ( const [ e, n, y, heading, long ] of f.pots ?? [] ) { const many = Math.max( 2, Math.min( 5, Math.round( long / POT ) ) ); copies[ `pots${ many }` ].add( e, y, n, heading, 0, 1, 1, long / ( many * POT ), 0xffffff ); }
+		for ( const [ e, n, y, heading, long ] of f.pots ?? [] ) {
+
+			const many = Math.max( 2, Math.min( 5, Math.round( long / POT ) ) );
+			copies[ `pots${ many }` ].add( e, y, n, heading, 0, 1, 1, long / ( many * POT ), 0xffffff );
+			// (A fire lit under one stack in six.)
+			const lit = rand( e, n );
+			if ( lit < 0.17 ) steam.add( e, y + 0.85, n, 0.55, lit * 5.9 );
+
+		}
+
 		// ( Nothing up on a grain elevator, or on another wall with no window in it. )
 		if ( f.roofY == null || f.area < 70 || f.p.length < 4 || f.style === 'plain' ) continue;
 		const frame = footprintBox( f.p );
@@ -157,6 +168,10 @@ export function buildRooftops( footprints ) {
 			if ( taken.some( t => Math.hypot( t[ 0 ] - e, t[ 1 ] - n ) < t[ 2 ] + reach * 0.85 ) ) return false;
 			taken.push( [ e, n, reach * 0.85 ] );
 			copies[ name ].add( e, y, n, heading + turn, 0, size, size, size, hex );
+			// (Steam off half the big air handlers and one vent in eight.)
+			const warm = rand( e, n );
+			if ( name === 'acBig' && warm < 0.5 ) steam.add( e, y + 1.5, n, 1, warm * 2 );
+			else if ( name === 'vent' && warm < 0.125 ) steam.add( e, y + 0.9, n, 0.7, warm * 8 );
 			count.things ++;
 			return true;
 
@@ -237,11 +252,13 @@ export function buildRooftops( footprints ) {
 
 	const cells = [];
 	for ( const list of Object.values( copies ) ) list.build( group, cells, false, list === copies.tank ? TANKS_TO : ROOFS_TO );
+	steam.build( group, cells );
+	count.steam = steam.sources;
 	return {
 		group, count,
 		update( camera ) {
 
-			for ( const cell of cells ) cell.mesh.visible = Math.hypot( cell.x - camera.x, cell.z - camera.z ) < cell.range + cell.half;
+			for ( const cell of cells ) cell.mesh.visible = ( ! cell.steam || STEAM.amount.value > 0 ) && Math.hypot( cell.x - camera.x, cell.z - camera.z ) < cell.range + cell.half;
 
 		},
 	};
