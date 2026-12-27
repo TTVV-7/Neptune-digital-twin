@@ -2616,8 +2616,10 @@ function showSkyline( on ) {
 }
 
 const showGrass = on => { if ( city?.grass ) city.grass.mesh.visible = on; };
+// (A computer's draw distance as it starts, for the step back up.)
+const FULL_NEAR = scene.fog.near, FULL_FAR = DRAW_RANGE;
 const COMPUTER_STEPS = [
-	{ name: 'pixels', down: () => resize( 1.25 ) },
+	{ name: 'pixels', down: () => resize( 1.25 ), up: () => resize( 1.5 ) },
 	// The city mirrored in the water (water.js): the sky alone is left in it.
 	// And the finishing pass's dear parts (contact shading, sun rays, the lamps' glow).
 	{ name: 'look', down() {
@@ -2625,10 +2627,15 @@ const COMPUTER_STEPS = [
 		lookPlain = true;
 		look?.lighter();
 
+	}, up() {
+
+		lookPlain = false;
+		look?.richer();
+
 	} },
 	// The grass round the camera.
-	{ name: 'grass', down: () => showGrass( false ) },
-	{ name: 'plain', down: () => resize( 1 ) },
+	{ name: 'grass', down: () => showGrass( false ), up: () => showGrass( true ) },
+	{ name: 'plain', down: () => resize( 1 ), up: () => resize( 1.25 ) },
 	// (Not castShadow: without it every material needs another shader, all made at once in one long freeze.
 	// None of these steps may change what a material's shader is.)
 	{ name: 'shadows', down() {
@@ -2637,11 +2644,17 @@ const COMPUTER_STEPS = [
 		renderer.shadowMap.autoUpdate = false;
 		lights.sun.shadow.intensity = 0;
 
+	}, up() {
+
+		nearShadows = shadows;
+		renderer.shadowMap.autoUpdate = true;
+		lights.sun.shadow.intensity = 1;
+
 	} },
-	{ name: 'skyline', down: () => showSkyline( false ) },
-	{ name: 'range', down: () => drawTo( 450, Math.min( DRAW_RANGE, 1200 ) ) },
+	{ name: 'skyline', down: () => showSkyline( false ), up: () => showSkyline( true ) },
+	{ name: 'range', down: () => drawTo( 450, Math.min( DRAW_RANGE, 1200 ) ), up: () => drawTo( FULL_NEAR, FULL_FAR ) },
 	// The towers' long shade (shade.js), last: it's cheap, and does the most for the look.
-	{ name: 'shade', down: () => shade.lighter() },
+	{ name: 'shade', down: () => shade.lighter(), up: () => shade.richer() },
 ];
 const PHONE_STEPS = [
 	{ name: 'sharp', down: () => resize( 1.5 ), up: () => resize( 2 ) },
@@ -2668,7 +2681,7 @@ const floor = touch ? createFloor( { store: { getItem: key => localStorage.getIt
 if ( lastPage.killed && ! lastPage.opening ) floor?.lower();
 const plainlyHigh = navigator.webdriver || params.get( 'quality' ) === 'high';
 const quality = createQuality( {
-	steps: touch ? PHONE_STEPS : COMPUTER_STEPS, up: touch, best: floor?.get() ?? 0, start: touch ? 1 : plainlyHigh ? 0 : keptOnComputer(), fewest: touch ? 50 : 45,
+	steps: touch ? PHONE_STEPS : COMPUTER_STEPS, up: true, twoAtOnce: ! touch, best: floor?.get() ?? 0, start: touch ? 1 : plainlyHigh ? 0 : keptOnComputer(), fewest: touch ? 50 : 45,
 	store: {
 		get() { try { return localStorage.getItem( QUALITY_KEPT ); } catch { return null; } },
 		set( level ) { try { localStorage.setItem( QUALITY_KEPT, touch ? level : JSON.stringify( { level, at: Date.now() } ) ); } catch { /* private mode */ } },

@@ -158,13 +158,15 @@ vec3 cityBounce = vec3( 0.0 );
 export function startShade( { renderer, toward, near = () => null, night = () => 0, sunny = () => 1 } ) {
 
 	renderer.toneMappingExposure = EXPOSURE;
-	if ( ! installed ) return { update() {}, lighter() {}, counts: null };
+	if ( ! installed ) return { update() {}, lighter() {}, richer() {}, counts: null };
 	const wide = TOUCH ? null : wideMap( renderer, toward );
 	const small = smallMap( toward );
 	let eye = null, last = 0, widely = true;
 	return {
 		// (A slow computer's: without the wide shadow map.)
 		lighter() { widely = false; if ( wide ) VALUES.cityWideOn.x = 0; },
+		// (And with it again: the last one drawn serves till the next.)
+		richer() { widely = true; if ( wide?.counts.redraws ) VALUES.cityWideOn.x = 1; },
 		get counts() { return { ...wide?.counts, ...small.counts }; },
 		wide,
 		update( camera, city, outskirts ) {

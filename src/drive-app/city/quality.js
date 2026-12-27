@@ -1,10 +1,11 @@
 // Keeping City Drive smooth: the time between frames is watched, and when they come too slowly the
 // next thing down a list is given up (fewer pixels, no grass, less far...). main.js makes the list.
 //
-// On a computer a step stays taken. On a phone (`up`) it goes both ways: a phone starts a step below
-// the sharpest, and after a while of smooth driving the step above is tried, so a fast phone gets a
-// sharper picture and a warm one a lighter one. A step up that turns out too slow is left longer
-// before it's tried again, and where it settles is kept for the next visit.
+// With `up` it goes both ways: after a while of smooth driving the step above is tried, so one slow
+// spell doesn't cost the rest of the visit, or the week the step is kept. (A phone starts a step below
+// the sharpest, so a fast one gets a sharper picture and a warm one a lighter one.) A step up that
+// turns out too slow is left longer before it's tried again, and where it settles is kept for the next
+// visit.
 //
 // An iPhone in Low Power Mode runs every page at 30 frames a second whatever it draws, and some
 // browsers do the same on a low battery. Frames 33 ms apart on the dot look like a slow phone, and
@@ -24,8 +25,9 @@ const UP_AFTER = 15;
 
 // steps: from the top, { name, down(), up() } (up only where steps go back). start: how many are taken
 // from the off. best: the lowest it may go back up to. fewest: the slowest that's smooth (frames a second).
+// twoAtOnce: take two steps when far too slow.
 // store: { get(), set( level ) }.
-export function createQuality( { steps, start = 0, best = 0, up = false, fewest = 45, store = null, say = () => {} } ) {
+export function createQuality( { steps, start = 0, best = 0, up = false, twoAtOnce = ! up, fewest = 45, store = null, say = () => {} } ) {
 
 	const saved = up ? Number.parseInt( store?.get() ?? '', 10 ) : NaN;
 	const strikes = steps.map( () => 0 );
@@ -96,7 +98,7 @@ export function createQuality( { steps, start = 0, best = 0, up = false, fewest 
 
 			if ( level >= steps.length ) return;
 			// (Far too slow, on a computer: two at once, and it's smooth the sooner.)
-			const far = ! up && fps < fewest * 0.6 && level + 1 < steps.length;
+			const far = twoAtOnce && fps < fewest * 0.6 && level + 1 < steps.length;
 			if ( quality.tried === level ) strikes[ level ] = Math.min( 5, strikes[ level ] + 1 );
 			quality.tried = null;
 			steps[ level ++ ].down();
