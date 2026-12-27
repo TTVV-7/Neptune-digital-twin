@@ -4,7 +4,7 @@ import { crowdSound } from '../crowd-sound.js';
 import { createEngineSound, engineSoundOn, engineVolume, setEngineSoundOn, setEngineVolume } from '../engine-sound.js';
 import { hornAudio, hornsOn, playHorn, setHornsOn } from '../horns.js';
 import { createMusic } from '../music.js';
-import { createSfx } from '../sfx.js';
+import { createSfx, setSfxOn, sfxOn } from '../sfx.js';
 import { createOnFoot, dressOf, JET } from '../on-foot.js';
 import { createBoostPads } from '../pads.js';
 import { groundGlow, liftGlow } from '../underglow.js';
@@ -221,8 +221,8 @@ export function createMainGame( { renderer, scene, camera, canvas, driver, hud, 
 
 	const music = createMusic( { enabled: SOUND } );
 	const engine = createEngineSound( { enabled: SOUND } );
-	// The recorded sounds (sfx.js): off with the ride's sounds, and while nothing's being driven or walked.
-	const sfx = createSfx( { heard: () => SOUND && engineSoundOn() && ( driver.active || !! onFoot?.active && ! walkPaused ) && ! document.hidden } );
+	// The recorded sounds (sfx.js): off with their own switch, and while nothing's being driven or walked.
+	const sfx = createSfx( { heard: () => SOUND && sfxOn() && ( driver.active || !! onFoot?.active && ! walkPaused ) && ! document.hidden } );
 	const pads = createBoostPads( { scene, driver, ground: new Ground( grounds ), water: { clear: ( east, north ) => dry( east, north ) }, onPad } );
 	const lessMotion = window.matchMedia?.( '(prefers-reduced-motion: reduce)' );
 	// The rush at full boost, overdrive's flash, the buffet and fewer sparks on a phone (screen-fx.js),
@@ -246,13 +246,14 @@ export function createMainGame( { renderer, scene, camera, canvas, driver, hud, 
 		},
 		pads: on => { pads.enabled = on; },
 		engine: setEngineSoundOn,
+		sfx: setSfxOn,
 		horn: setHornsOn,
 		music: on => music.setOn( on ),
 	};
 	const now = {
 		tricks: kept( 'tricks' ), realistic: kept( 'realistic' ), physics: kept( 'physics' ), pads: pads.enabled,
 		'steer-help': kept( 'steer-help', true ),
-		engine: engineSoundOn(), horn: hornsOn(), music: music.on,
+		engine: engineSoundOn(), sfx: sfxOn(), horn: hornsOn(), music: music.on,
 	};
 	for ( const [ key, on ] of Object.entries( now ) ) {
 
@@ -313,6 +314,7 @@ export function createMainGame( { renderer, scene, camera, canvas, driver, hud, 
 		screenFx.update( dt, driver.active );
 		engine.update( dt, driver, { heard: driver.active, air: 1, echo: echo() } );
 		hearCrowd();
+		sfx.warm();
 		sfx.rain( rain() );
 		pads.update( dt );
 		if ( entry ) {

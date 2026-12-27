@@ -703,7 +703,8 @@ the track needs another plan or has to go within 60 days.
 - **Rewards:** a coin for a bonus, a new sight or stunt spot, a stunt landed, a goal done, a level up.
 - **Water, air and sky:** the boat going in, a jump landing, rain and thunder.
 
-They go off with **Engine sounds** in the pause menu. Hometown Heist's music plays during a run and goes
+They have their own switch, **Sound effects**, in the pause menu. The files are levelled to be heard over the
+music. Hometown Heist's music plays during a run and goes
 off with **SOUND OFF**. Tests: `npm run test:sfx`.
 
 ### The car's shadow and the feel of speed (since 2026-12-09)
