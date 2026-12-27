@@ -54,11 +54,11 @@ def heap_paint():
     """Raked sulphur: bright, streaked down where it has slid, crusted paler and greyer in drifts."""
     rnd = np.random.default_rng(12)
     N = 512
-    base = np.ones((N, N, 3)) * rgb(0xeed22a)
+    base = np.ones((N, N, 3)) * rgb(0xe2ca40)
     streak = noise((N, N), 70, 5, rnd)
     base *= (1 + 0.06 * streak + 0.05 * noise((N, N), 6, 6, rnd) + 0.05 * noise((N, N), 90, 90, rnd))[..., None]
     crust = np.clip(noise((N, N), 50, 34, rnd) - 0.55, 0, 1)
-    base += (rgb(0xf4e78a) - base) * (crust * 0.7)[..., None]
+    base += (rgb(0xefe49a) - base) * (crust * 0.7)[..., None]
     dirt = np.clip(noise((N, N), 24, 60, rnd) - 0.9, 0, 1)
     base += (rgb(0xb59d2c) - base) * (dirt * 0.6)[..., None]
     return picture("ns_heap", np.clip(base, 0, 1), 0.95)

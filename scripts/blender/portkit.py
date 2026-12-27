@@ -91,7 +91,7 @@ def stack(s, c, u, n, wide, heights, y=0.0, gap=0.55, side=0.12, colour=None, ro
                 if roll.random() < 0.6:
                     run = roll.randrange(ROWS)
                 row = colour(i, j, k) if colour else run
-                y0, y1 = k * HIGH, (k + 1) * HIGH - 0.03
+                y0, y1 = k * HIGH, (k + 1) * HIGH - (0.03 if k == h[i][j] - 1 else 0)
                 lo, hi = 1 - (row + 0.985) / ROWS, 1 - (row + 0.015) / ROWS
 
                 def uv(strip, flip=False):
