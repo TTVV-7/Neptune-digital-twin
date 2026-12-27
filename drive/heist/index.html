@@ -29,6 +29,7 @@
 		<link rel="apple-touch-icon" href="/apple-touch-icon.png?v=2" />
 		<link rel="manifest" href="/site.webmanifest" />
 		<link rel="stylesheet" href="/src/drive-app/heist/heist.css" />
+		<link rel="stylesheet" href="/src/drive-app/heist/board.css" />
 	</head>
 	<body>
 		<canvas id="town"></canvas>
@@ -53,7 +54,7 @@
 			</form>
 			<div id="found" aria-live="polite"></div>
 			<div id="places"></div>
-			<div class="row"><button id="play" type="button">PLAY</button><button id="hour" type="button">DAY</button><button id="mute" type="button">SOUND ON</button></div>
+			<div class="row"><button id="play" type="button">PLAY</button><button id="hour" type="button">DAY</button><button id="mute" type="button">SOUND ON</button><button id="top" type="button">BOARD</button></div>
 			<p class="how"><b class="keys">Arrows or WASD to drive, Space to drift.</b><b class="thumbs">Drag anywhere to steer. Hold DRIFT to slide.</b> Follow the yellow arrow to the cash.</p>
 			<p class="credit">Map © <a href="https://www.openstreetmap.org/copyright" target="_blank" rel="noopener">OpenStreetMap</a> contributors, Overture Maps, ESA WorldCover. <a href="/heist/highway/">Highway Heist</a> · <a href="/">World Drive</a> · <a href="/privacy/">Privacy</a> · <a href="/terms/">Terms</a></p>
 		</main>
@@ -63,7 +64,8 @@
 			<div id="end-cash"></div>
 			<p id="end-best"></p>
 			<ul id="end-list"></ul>
-			<div class="row"><button id="again" type="button">AGAIN</button><button id="elsewhere" type="button">NEW TOWN</button><button id="share" type="button">SHARE</button></div>
+			<div id="end-board"></div>
+			<div class="row"><button id="again" type="button">AGAIN</button><button id="elsewhere" type="button">NEW TOWN</button><button id="share" type="button">SHARE</button><button id="top-end" type="button">BOARD</button></div>
 		</section>
 		<script type="module" src="/src/drive-app/heist/main.js"></script>
 	</body>

@@ -5,7 +5,7 @@ import { LEVEL_MAX, levelLine } from './levels.js';
 import { storage } from './places.js';
 import { WORLDS, isWorld } from './worlds.js';
 import { CITY_BOARD, CITY_ENDING } from './city-board.js';
-import { MINI_GAMES, miniGame } from './mini-games.js';
+import { MINI_GAMES, miniGame, miniScore } from './mini-games.js';
 import { DEEDS, deedWords } from './city-deeds.js';
 import { LOADING_GAMES, loadingGame } from './loading-games.js';
 import { ORE_TRUCK } from './colony-rules.js';
@@ -539,11 +539,13 @@ export function setUpLeaderboard( { dialog, card, vehicles, worker, getPlace, on
 		say( rows.length ? '' : empty() );
 		list.replaceChildren( ...rows.map( row => rowItem( row, !! me && row.rank === me.rank ) ) );
 		mine.hidden = ! total;
-		if ( me && me.rank > rows.length ) mine.textContent = `You're #${ me.rank } of ${ total }, with ${ points( me.score, kind ) }`;
+		if ( me && me.rank > rows.length ) mine.textContent = `You're #${ me.rank } of ${ total }, with ${ scoreOf( me ) }`;
 		else if ( me ) mine.textContent = `You're #${ me.rank } of ${ total }`;
 		else mine.textContent = `${ total } ${ onGames() || onMini() ? 'player' : 'driver' }${ total === 1 ? '' : 's' } on this board`;
 
 	}
+
+	const scoreOf = row => onMini() ? miniScore( miniGame( mini ), row.score ) : points( row.score, kind );
 
 	// What an empty board says.
 	function empty() {
@@ -589,7 +591,7 @@ export function setUpLeaderboard( { dialog, card, vehicles, worker, getPlace, on
 		const line = Object.assign( document.createElement( 'span' ), { className: 'name-line' } );
 		line.append( name, ...tags );
 		who.append( line, ...( level ? [ Object.assign( document.createElement( 'span' ), { className: 'lvl', textContent: level } ) ] : [] ), Object.assign( document.createElement( 'span' ), { className: 'what', textContent: what } ) );
-		li.append( Object.assign( document.createElement( 'span' ), { className: 'rank', textContent: String( row.rank ) } ), who, Object.assign( document.createElement( 'span' ), { className: 'score', textContent: points( row.score, kind ) } ) );
+		li.append( Object.assign( document.createElement( 'span' ), { className: 'rank', textContent: String( row.rank ) } ), who, Object.assign( document.createElement( 'span' ), { className: 'score', textContent: scoreOf( row ) } ) );
 		return li;
 
 	}

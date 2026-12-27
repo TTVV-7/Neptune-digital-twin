@@ -1,6 +1,6 @@
 import { HttpError, isObject, json, readJson } from '../http.js';
 import { BASE } from '../../src/drive-app/base-rules.js';
-import { MATCH_SECONDS, miniGame } from '../../src/drive-app/mini-games.js';
+import { MATCH_SECONDS, MINI_GAMES, miniGame } from '../../src/drive-app/mini-games.js';
 import { dateOf } from './boards.js';
 import { PLAYER_ID, authenticate, credentials, database, takeTurn } from './players.js';
 import { standingOf, xpOf } from './progress.js';
@@ -13,17 +13,20 @@ import { readVisit } from './visits.js';
 // (or a player not signed in).
 //
 // The Moon base, the Mars colony and the Discoveries are ranked by what the Worker already keeps, so
-// there's nothing to post and the boards have everyone who has played. The Ceres ball runs in the
-// page, so its wins in a row and longest kick are posted, and kept with the loading games' bests
-// (loading_bests, loading_runs; `seconds` isn't used), believable the same ways: a visit's token,
-// bound to one player, a limit on what's possible, one every GAP and a day's limit a visitor.
+// there's nothing to post and the boards have everyone who has played. The Ceres ball and the 2D heists
+// run in the page, so its wins in a row and longest kick, and the most got away with in one run of each
+// heist, are posted, and kept with the loading games' bests (loading_bests, loading_runs; `seconds` is
+// the heists' alone), believable the same ways: a visit's token, bound to one player, a limit on what's
+// possible, one every GAP and a day's limit a visitor.
 
 export const GAP = 5000;
 const DAILY = 300;
 const TOP = 20;
 // How long a board's order is kept in Cloudflare's cache (s): working it out reads every row.
 export const MINI_CACHE = 120;
-const POSTED = new Set( [ 'ball-streak', 'ball-kick' ] );
+const POSTED = new Set( MINI_GAMES.filter( game => game.most ).map( game => game.id ) );
+// (A run no longer than this, s: nobody's away from the police all day.)
+const LONGEST = 6 * 3600;
 
 // The account a player's rows count for, as the colony's owner is written: 'a:…' or 'p:…'.
 const OWNER = p => `CASE WHEN ${ p }.account_id IS NULL THEN 'p:' || ${ p }.id ELSE 'a:' || ${ p }.account_id END`;
@@ -103,8 +106,8 @@ export async function miniBoard( { env, url, now } ) {
 
 }
 
-// POST /api/mini-board { id, secret, visit, game, score }: a Ceres ball best. { game, best, rank,
-// total, isNewBest }.
+// POST /api/mini-board { id, secret, visit, game, score, seconds }: a Ceres ball best, or a heist's
+// (seconds: how long the run took). { game, best, rank, total, isNewBest }.
 export async function postMini( { request, env, url, now, limits } ) {
 
 	const db = database( env );
@@ -113,6 +116,9 @@ export async function postMini( { request, env, url, now, limits } ) {
 	const { id, secret } = credentials( body );
 	const { game, score } = body;
 	if ( ! POSTED.has( game ) || ! Number.isSafeInteger( score ) || score < 1 || score > miniGame( game ).most ) throw bad();
+	const { possible } = miniGame( game );
+	if ( possible && ! ( Number.isFinite( body.seconds ) && body.seconds > 0 && body.seconds <= LONGEST && score <= possible( body.seconds ) ) ) throw bad();
+	const seconds = possible ? Math.round( body.seconds * 10 ) / 10 : 0;
 
 	const visit = await readVisit( env, body.visit, now );
 	if ( ! visit ) throw new HttpError( 403, 'Forbidden', { reason: 'visit' } );
@@ -136,12 +142,13 @@ export async function postMini( { request, env, url, now, limits } ) {
 	await takeTurn( limits, request, 'mini', now, setting( env.MINI_PER_VISITOR_DAILY, DAILY ) );
 
 	const [ logged ] = await db.batch( [
-		db.prepare( `INSERT INTO loading_runs ( game, player_id, score, seconds, visit, created_at ) SELECT ?1, ?2, ?3, 0, ?4, ?5
-			WHERE NOT EXISTS ( SELECT 1 FROM loading_bests WHERE game = ?1 AND player_id = ?2 AND score >= ?3 )` ).bind( game, id, score, visit.id, now ),
-		db.prepare( `INSERT INTO loading_bests ( game, player_id, score, seconds, created_at, posted_at ) VALUES ( ?1, ?2, ?3, 0, ?4, ?4 )
+		db.prepare( `INSERT INTO loading_runs ( game, player_id, score, seconds, visit, created_at ) SELECT ?1, ?2, ?3, ?6, ?4, ?5
+			WHERE NOT EXISTS ( SELECT 1 FROM loading_bests WHERE game = ?1 AND player_id = ?2 AND score >= ?3 )` ).bind( game, id, score, visit.id, now, seconds ),
+		db.prepare( `INSERT INTO loading_bests ( game, player_id, score, seconds, created_at, posted_at ) VALUES ( ?1, ?2, ?3, ?5, ?4, ?4 )
 			ON CONFLICT ( game, player_id ) DO UPDATE SET posted_at = excluded.posted_at,
 				created_at = CASE WHEN excluded.score > score THEN excluded.created_at ELSE created_at END,
-				score = MAX( score, excluded.score )` ).bind( game, id, score, now ),
+				seconds = CASE WHEN excluded.score > score THEN excluded.seconds ELSE seconds END,
+				score = MAX( score, excluded.score )` ).bind( game, id, score, now, seconds ),
 		db.prepare( 'DELETE FROM loading_runs WHERE created_at < ?' ).bind( now - KEEP ),
 	] );
 	const isNewBest = logged.meta.changes > 0;

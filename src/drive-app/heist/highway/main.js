@@ -1,4 +1,5 @@
 import { createView } from '../render.js';
+import { createBoard } from '../board.js';
 import { countRun } from '../count.js';
 import { createSound } from '../sound.js';
 import { drawMore } from './art.js';
@@ -112,12 +113,15 @@ function begin() {
 
 }
 
+const board = createBoard( { id: 'highway-heist', place: $( 'end-board' ), buttons: [ $( 'top' ), $( 'top-end' ) ] } );
 function over() {
 
 	show( 'over' ); drop();
 	countRun( run.state.over === 'MADE IT' ? 'highway_made' : 'highway_lost' );
 	const done = job, take = bank( save, run );
 	store();
+	// (Only a getaway counts: the haul has to get there.)
+	board.ran( run.state.over === 'MADE IT' ? take.total : 0, run.state.time );
 	setTimeout( () => {
 
 		if ( mode !== 'over' ) return;

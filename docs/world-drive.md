@@ -8674,14 +8674,24 @@ and your own.
 | Discoveries | how many are found | `players.tallies` |
 | Ball wins | matches won in a row on Ceres | posted by the page (`mini-scores.js`) |
 | Longest kick | metres, on Ceres | posted by the page |
+| Highway Heist | dollars from one getaway that got there | posted by the page (`heist/board.js`) |
+| Hometown Heist | dollars grabbed in one run, however it ended | posted by the page |
 
-The last two start empty: matches and kicks from before weren't sent. They're kept in
+The posted ones start empty: matches, kicks and heists from before weren't sent. They're kept in
 `loading_bests` (no migration), and a post needs a visit's token, is bound to one player, and can't
-pass what's possible (400 m; a win for each three minutes of the visit). A believable forged score
-is still possible, as the game runs in the browser. Neither 2D heist (`/heist/`, `/heist/highway/`) has a board.
+pass what's possible (400 m; a win for each three minutes of the visit; for the heists, `possible( seconds )`
+in `mini-games.js`: change it, and `most`, if a new car or upgrade pays more). A believable forged score
+is still possible, as the game runs in the browser.
 
 `mini-games.js` is the list, `worker/drive/mini-boards.js` the Worker (`/api/mini-board`; a board's
 order is cached 2 minutes). Test: `npm run test:mini-boards`.
+
+The heists (since 2026-12-27) show theirs in the games too: `src/drive-app/heist/board.js`, a **Board**
+button in the garage and on the end panel, and a line there with your place, or asking for a name.
+Same nickname and account as the rest. A heist opened straight has no visit, so it gets one of its own
+(a robot check, counted as `visit_kind` `heist`) only once there's a score to put up; until then the
+best run waits in the browser (`world-drive.heist-bests`). Test: `npm run test:heist-board` (with
+`SHOTS=<dir>` for pictures, and Hometown Heist's own run, whose map comes from the net).
 
 ## The loading screen
 
