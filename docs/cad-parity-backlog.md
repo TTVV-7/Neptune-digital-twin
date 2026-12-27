@@ -74,7 +74,7 @@ Tags: **CAD**, **Shapr3D**, **MCP**, **Bug**. Reference model for checks: the C3
       shows items through trees has to be tried on real trees, or it also shows buried footings
       through solid ground. A way in: a depth pass of the placed items that the tiles' shader reads,
       to drop mesh in front of an item standing at or above the ground around it.
-- [~] in PR #NNN **Bug** Export IFC leaves out library equipment (solids now export as faceted B-rep). Add
+- [~] in PR #452 **Bug** Export IFC leaves out library equipment (solids now export as faceted B-rep). Add
       equipment as IfcBuildingElementProxy or similar (bug bash item 6). (src/ifc-shapes.js: library
       items, your own models, tower cranes and rows, each model's triangles once.)
 - [ ] **MCP** Equipment in `export_ifc`: the Worker has no models loaded, so it still leaves equipment
