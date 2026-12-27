@@ -1,4 +1,5 @@
 import { FARMS } from './farm-plan.js';
+import { softenEdges } from './round-fields.js';
 import { hasFront, raiseFront } from './fronts.js';
 import { LONDON, LONDON_DORMERS } from './fronts-london.js';
 import { AMERICA, AMERICA_DORMERS } from './fronts-america.js';
@@ -669,6 +670,7 @@ function buildGround( ground, city = null, look = null, close = null ) {
 
 	}
 
+	softenEdges( ground, [ [ colour, 3 ] ], i => ! ground.farm?.[ i ] && names[ kinds[ i ] ] === 'land' );
 	const index = [];
 	const shore = shoreline( ground, columns * rows, i => ( { r: colour[ i * 3 ], g: colour[ i * 3 + 1 ], b: colour[ i * 3 + 2 ] } ), look?.ground?.sand );
 	for ( let r = 0; r < rows - 1; r ++ ) for ( let c = 0; c < columns - 1; c ++ ) {

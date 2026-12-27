@@ -3,6 +3,7 @@
 //
 // Plain JS, asked by place.js in the page, its workers and node.
 import { farmId } from './farm-plan.js';
+import { fillRounds, findRounds, MOST } from './round-fields.js';
 import { readSite, wrapLon } from './records.js';
 
 export const CROP_CREDIT = {
@@ -52,7 +53,8 @@ export const cropMaps = ( south, west, north, east ) => Object.keys( BOXES ).fil
 /**
  * A grid's crops.
  * @param grid { columns, rows, latAt( r ), lonAt( c ) }, north to south and west to east
- * @returns { farm: a FARMS index at each point, 0 none; credit; bytes }, or null where nothing came
+ * @returns { farm: a FARMS index at each point, 0 none; rounds: its round fields, [ { x, y, r } ] in the grid's columns and rows;
+ *   inside: which points are in one; credit; bytes }, or null where nothing came
  */
 export async function cropMap( { columns, rows, latAt, lonAt }, { read = readSite, patience = PATIENCE } = {} ) {
 
@@ -107,6 +109,31 @@ export async function cropMap( { columns, rows, latAt, lonAt }, { read = readSit
 
 	}
 
-	return used.size ? { farm, credit: [ ...used ].map( map => CROP_CREDIT[ map ] ).join( '' ), bytes } : null;
+	if ( ! used.size ) return null;
+	const { rounds, speck } = roundsIn( { columns, rows, latAt, lonAt }, maps[ 0 ], tiles ), inside = fillRounds( farm, { columns, rows }, rounds, speck );
+	return { farm, rounds, inside, credit: [ ...used ].map( map => CROP_CREDIT[ map ] ).join( '' ), bytes };
+
+}
+
+// The round fields on and by a grid, as far as the tiles that came show them: in its columns and rows.
+function roundsIn( { columns, rows, latAt, lonAt }, map, tiles ) {
+
+	const n = 2 ** ZOOM * SIDE, across = lon => ( wrapLon( lon ) + 180 ) / 360 * n, down = lat => ( 1 - Math.asinh( Math.tan( lat * Math.PI / 180 ) ) / Math.PI ) / 2 * n;
+	const west = across( lonAt( 0 ) ), east = across( lonAt( columns - 1 ) ), north = down( latAt( 0 ) ), south = down( latAt( rows - 1 ) ), speck = ( columns - 1 ) / ( east - west );
+	// (A square of the map in metres: the whole way round the world at this latitude, shared out. One the grid's on the edge of is seen whole.)
+	const size = 40075017 * Math.cos( latAt( rows >> 1 ) * Math.PI / 180 ) / n, more = Math.ceil( MOST / size ) + 3;
+	if ( ! ( speck > 0 ) || ! ( east - west < 1000 ) ) return { rounds: [], speck: 1 };
+	const x0 = Math.floor( west ) - more, y0 = Math.floor( north ) - more, wide = Math.ceil( east ) + more - x0, high = Math.ceil( south ) + more - y0, data = new Uint8Array( wide * high ).fill( 255 );
+	for ( const [ name, points ] of tiles ) {
+
+		const [ from, , tx, ty ] = name.split( '/' );
+		if ( from !== map ) continue;
+		for ( let y = Math.max( y0, ty * SIDE ); y < Math.min( y0 + high, ty * SIDE + SIDE ); y ++ ) for ( let x = Math.max( x0, tx * SIDE ); x < Math.min( x0 + wide, tx * SIDE + SIDE ); x ++ ) data[ ( y - y0 ) * wide + x - x0 ] = points[ ( y - ty * SIDE ) * SIDE + x - tx * SIDE ];
+
+	}
+
+	// (A square's middle is half on from its corner.)
+	const rounds = findRounds( { wide, high, data }, size ).map( ( { x, y, r } ) => ( { x: ( x + x0 + 0.5 - west ) * speck, y: ( y + y0 + 0.5 - north ) * ( rows - 1 ) / ( south - north ), r: r * speck } ) );
+	return { rounds: rounds.filter( ( { x, y, r } ) => x > - r && y > - r && x < columns + r && y < rows + r ), speck };
 
 }

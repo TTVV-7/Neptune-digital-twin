@@ -1,6 +1,7 @@
 import { BufferAttribute, BufferGeometry, Mesh } from 'three';
 import { drivesOn } from './driving-side.js';
 import { FARMS } from './farm-plan.js';
+import { softenEdges } from './round-fields.js';
 import { inYard, ownAxes } from './icon-places.js';
 import { Numbers, taken } from './lists.js';
 import { middleOf, sectionOf } from './street-section.js';
@@ -446,6 +447,8 @@ export function groundLook( ground, names, roads, built, gravel = false ) {
 		if ( farm?.closed ) lay[ i * 3 + 2 ] = farm.shape === 'corn' ? 2 : 1.5;
 
 	}
+
+	softenEdges( ground, [ [ splat, 4 ], [ lay, 3 ] ], i => built.paving[ i ] > 0 || ! ground.farm?.[ i ] && names[ kinds[ i ] ] === 'land' );
 
 	// Along a river's walls (shore.js) a town is paved to the edge: there's nothing built on the water to say it's one.
 	if ( ground.walled || ground.quays ) {

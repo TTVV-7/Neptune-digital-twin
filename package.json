@@ -214,7 +214,7 @@
     "test:city-highways": "node --test scripts/test-city-highways.mjs",
     "bridges:check": "node scripts/bridge-holes.mjs",
     "test:city-land": "node --test scripts/test-city-land.mjs",
-    "test:city-farms": "node --test scripts/test-city-farms.mjs",
+    "test:city-farms": "node --test scripts/test-city-farms.mjs scripts/test-round-fields.mjs",
     "test:city-far": "node --test scripts/test-city-far.mjs",
     "test:city-wide-land": "node --test scripts/test-city-wide-land.mjs",
     "test:city-from-above": "node --test scripts/test-city-from-above.mjs",
