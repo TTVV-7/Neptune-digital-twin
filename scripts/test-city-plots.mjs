@@ -98,7 +98,7 @@ test( 'all of it is drawn, on a slope too, and what can be hit has a name the bo
 	const { buildPlots } = await import( '../src/drive-app/city/plots.js' );
 	const lines = LINES.flatMap( ( _, k ) => [ k, 150, k * 50, 0, 0, 30 ] ), things = [ BED, HUT, 2, 3, SEAT, STRIP, GATE, CHARGER ].flatMap( ( k, i ) => [ k, i * 60, 100, 30, 38, 6 ] );
 	const { group, count } = buildPlots( { lines, things, rings: [] }, ( e, n ) => 5 + n * 0.1 );
-	assert.equal( count, 17 );
+	assert.equal( count, LINES.length + 8 );
 	assert.ok( group.children.length >= 15 );
 	assert.equal( buildPlots( { lines, things: [], rings: [] }, ( e, n ) => n > 0 ? 9 : 0 ).count, 0 );
 	for ( const name of [ ...LINES, 'bedLeaves', 'bedMixed', 'bedTall', 'bedFlowers', 'bedBare', 'gardenHut', 'compost', 'gardenTap', 'plotSeat', 'plotGate', 'charger' ] ) assert.ok( CITY_HITS.has( SMASH[ name ]?.[ 0 ] ), name );

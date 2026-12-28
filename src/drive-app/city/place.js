@@ -13,7 +13,8 @@ import { heapRings, moundHeight, planBreakwaters } from './breakwaters-plan.js';
 import { planRows } from './tree-rows-plan.js';
 import { markersOf, outside, planPistes, skiing } from './pistes-plan.js';
 import { highOf, isGate, planGates } from './gates-plan.js';
-import { onPathOf, pathThrough, planPlots, wayTo } from './plots-plan.js';
+import { planDropRails } from './drop-rails-plan.js';
+import { HEDGE, onPathOf, pathThrough, planPlots, wayTo } from './plots-plan.js';
 import { planPoles } from './poles-plan.js';
 import { electric as electrified, planCatenary } from './catenary-plan.js';
 import { armsOf, barredBy, planFinds, postOf } from './kerb-finds-plan.js';
@@ -4293,8 +4294,21 @@ export async function buildPlace( { lat, lon, half: asked, most = Infinity, name
 	function plotsRecord() {
 
 		if ( wonder || ! region ) return null;
-		const { onStreet } = streetsAndHouses(), { wet } = groundOf(), open = openGround();
-		const plan = planPlots( base.layers.land_use ?? [], base.layers.infrastructure ?? [], { half: half - 2, lon, dry: counts.dry > 0.3, way: wayTo( roads ), across: pathThrough( roads ), onPath: onPathOf( roads ), free: ( x, y, by ) => ! onStreet( x, y ) && ! wet( x, y ) && open( x, y, by ) } );
+		const { onStreet } = streetsAndHouses(), { lie, wet } = groundOf(), open = openGround();
+		let plan = planPlots( base.layers.land_use ?? [], base.layers.infrastructure ?? [], { half: half - 2, lon, dry: counts.dry > 0.3, way: wayTo( roads ), across: pathThrough( roads ), onPath: onPathOf( roads ), free: ( x, y, by ) => ! onStreet( x, y ) && ! wet( x, y ) && open( x, y, by ) } );
+		// (And rails where a road has a drop beside it, but on a famous drive, which has its own walls.)
+		if ( ! drive && ! part_?.canals ) {
+
+			const cell = ( x, y ) => Math.floor( x / 5 ) * 65536 + Math.floor( y / 5 ), had = new Set(), { lines = [] } = plan ?? {};
+			for ( let i = 0; i < lines.length; i += 6 ) if ( lines[ i ] !== HEDGE ) for ( const a of [ - 3, 0, 3 ] ) for ( const b of [ - 3, 0, 3 ] ) had.add( cell( lines[ i + 2 ] / 10 + a, lines[ i + 3 ] / 10 + b ) );
+			const C = 45, homes = new Map(), block = ( x, y ) => Math.floor( x / C ) * 65536 + Math.floor( y / C );
+			for ( const { ring, area } of found ) if ( area > 40 ) { const k = block( ...ring[ 0 ] ); homes.set( k, ( homes.get( k ) ?? 0 ) + Math.min( 6, 1 + area / 300 ) ); }
+			const town = ( x, y ) => { let n = 0; for ( const a of [ - C, 0, C ] ) for ( const b of [ - C, 0, C ] ) n += homes.get( block( x + a, y + b ) ) ?? 0; return n > 4; };
+			const rails = planDropRails( roads, { town, half: half - 2, lie, wet, street: onStreet, open, near: ( x, y ) => had.has( cell( x, y ) ) } );
+			counts.dropRails = rails.length / 6;
+			if ( rails.length ) plan = plan ? { ...plan, lines: [ ...lines, ...rails ] } : { lines: rails, things: [], rings: [] };
+
+		}
 		counts.plots = plan ? plan.things.length / 6 : 0;
 		counts.fences = plan ? plan.lines.length / 6 : 0;
 		return plan;

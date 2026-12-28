@@ -3,9 +3,9 @@
 // electric cars charge at. What each is and where; plots.js draws them.
 import { boxOf } from './roofs-plan.js';
 
-// The kinds of line, each in pieces of about 3 m.
-export const RAILS = 0, WALL = 1, HEDGE = 2, WIRE = 3, WOOD = 4, CONCRETE = 5, BRICK = 6, JERSEY = 7, GUARD = 8;
-export const LINES = [ 'plotRails', 'plotWall', 'plotHedge', 'plotWire', 'plotWood', 'plotConcrete', 'plotBrick', 'plotJersey', 'plotGuard' ];
+// The kinds of line, each in pieces of about 3 m. (The last is a guard rail on its road's own edge, drop-rails-plan.js: how far it is from the road's middle in place of how high.)
+export const RAILS = 0, WALL = 1, HEDGE = 2, WIRE = 3, WOOD = 4, CONCRETE = 5, BRICK = 6, JERSEY = 7, GUARD = 8, ROADSIDE = 9;
+export const LINES = [ 'plotRails', 'plotWall', 'plotHedge', 'plotWire', 'plotWood', 'plotConcrete', 'plotBrick', 'plotJersey', 'plotGuard', 'plotGuard' ];
 const HIGH = [ 1.25, 1.25, 1.2, 1.5, 1.7, 1.1, 1.5, 0.82, 0.76 ];
 // The kinds of thing in a garden.
 export const BED = 0, HUT = 1, BIN = 2, TAP = 3, SEAT = 4, STRIP = 5, GATE = 6, CHARGER = 7;

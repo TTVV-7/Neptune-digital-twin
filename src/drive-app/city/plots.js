@@ -3,7 +3,7 @@
 // (smash.js).
 import { BoxGeometry, ConeGeometry, CylinderGeometry, DataTexture, DoubleSide, Group, LinearFilter, LinearMipmapLinearFilter, MeshLambertMaterial, PlaneGeometry, RepeatWrapping, SRGBColorSpace } from 'three';
 import { mergeGeometries } from 'three/examples/jsm/utils/BufferGeometryUtils.js';
-import { BED, BIN, CHARGER, GATE, HUT, LINES, SEAT, STRIP, TAP, WIRE } from './plots-plan.js';
+import { BED, BIN, CHARGER, GATE, HUT, LINES, ROADSIDE, SEAT, STRIP, TAP, WIRE } from './plots-plan.js';
 import { hedge, paintedMaterial } from './bushes.js';
 import { Copies } from './district.js';
 import { box, bush, drum, part } from './rooftops.js';
@@ -125,10 +125,12 @@ export function buildPlots( plots, at, { crossed = null } = {} ) {
 
 		const [ kind, high, e10, n10, turn100, long10 ] = lines.slice( i, i + 6 ), e = e10 / 10, n = n10 / 10, turn = turn100 / 100, long = long10 / 10;
 		if ( crossed?.( e, n ) ) continue;
-		const de = Math.sin( turn ) * long / 2, dn = Math.cos( turn ) * long / 2, y0 = at( e - de, n - dn ), y1 = at( e + de, n + dn );
+		const de = Math.sin( turn ) * long / 2, dn = Math.cos( turn ) * long / 2;
+		// (A road's as high at its edge as in its middle, however the ground falls away there.)
+		const foot = ( x, y ) => kind === ROADSIDE ? Math.max( at( x, y ), at( x - Math.cos( turn ) * high / 100, y + Math.sin( turn ) * high / 100 ) ) : at( x, y ), y0 = foot( e - de, n - dn ), y1 = foot( e + de, n + dn );
 		// (Not up a cliff or a building's side of the ground.)
 		if ( Math.abs( y1 - y0 ) > long * 1.4 ) continue;
-		for ( const name of kind === WIRE ? [ LINES[ kind ], 'plotMesh' ] : [ LINES[ kind ] ] ) add( name, e, ( y0 + y1 ) / 2, n, turn, Math.atan2( y1 - y0, long ), 1, high / 100 / MADE[ kind ], long / 3, 0xffffff );
+		for ( const name of kind === WIRE ? [ LINES[ kind ], 'plotMesh' ] : [ LINES[ kind ] ] ) add( name, e, ( y0 + y1 ) / 2, n, turn, Math.atan2( y1 - y0, long ), 1, kind === ROADSIDE ? 1 : high / 100 / MADE[ kind ], long / 3, 0xffffff );
 		count ++;
 
 	}
