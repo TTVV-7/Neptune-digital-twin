@@ -96,7 +96,7 @@ export const SHEER = new Set( [ 'glass_teal', 'glass_blue', 'glass_dark', 'balco
 export const HOMES = new Set( [ 'house_siding', 'bay_gable', 'house_stucco', 'shed', 'house_shingle', 'house_special', 'house_brick', 'house_japan', 'house_timber', 'chalet', 'victorian', 'edwardian', 'marina' ] );
 const GLASS_LIST = Object.values( GLASSES );
 // A wall with no tile: just its colour (parapets, plant rooms).
-export const PLAIN = [ 0, 0, 9 ];
+export const PLAIN = [ 0, 0, 9 ], PLAIN_CELL = [ 0, 0.4 ];
 
 // What a wall's third number says (the first is its style's first layer, plus 256 for each floor):
 // a tile to show everywhere (0 up), 6 a big store, 7 a parkade, 9 plain; or, below 0, how its floors are laid out
@@ -295,6 +295,8 @@ vec3 wallRoom( vec2 uv, vec3 dir, vec2 id, float lit ) {
 export function facadeMaterial( kit ) {
 
 	const material = new MeshStandardMaterial( { side: DoubleSide, roughness: 1, metalness: 0, envMapIntensity: 1 } );
+	// (What a shape that's plain all over leaves out: build.js's Walls.)
+	material.defaultAttributeValues = { cell: PLAIN_CELL, facade: PLAIN };
 	material.onBeforeCompile = shader => {
 
 		Object.assign( shader.uniforms, {

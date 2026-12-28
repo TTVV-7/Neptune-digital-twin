@@ -41,6 +41,7 @@ import { buildPins } from './features.js';
 import { buildBreakwaters } from './breakwaters.js';
 import { buildGates } from './gates.js';
 import { buildPlots } from './plots.js';
+import { buildPoles } from './poles.js';
 import { buildOpenRoofs } from './open-roofs.js';
 import { buildBulk } from './bulk.js';
 import { buildLandings } from './ferry-landings.js';
@@ -221,6 +222,7 @@ export async function furnishSquare( square, planted, { models, crowd, look, sma
 		[ 'pins', () => { if ( city.golf?.pins.length ) put( 'pins', buildPins( city.golf.pins, at ), shadows ); } ],
 		[ 'gates', () => { if ( city.gates ) put( 'gates', buildGates( city.gates, at ), shadows ); } ],
 		[ 'plots', () => { if ( city.plots ) put( 'plots', buildPlots( city.plots, at ), shadows ); } ],
+		[ 'poles', () => { if ( city.poles ) put( 'poles', buildPoles( city.poles, at ), shadows ); } ],
 		[ 'breakwaters', () => { if ( city.ground.mounds || city.breakwaters ) put( 'breakwaters', buildBreakwaters( city, { ground: ( e, n ) => landHeight( city.ground, e, n ), half: city.size[ 0 ] / 2, share: small ? 0.45 : 0.8 } ), shadows ); } ],
 		[ 'openRoofs', () => { if ( city.roofs?.list.length ) put( 'openRoofs', buildOpenRoofs( city.roofs ), shadows ); } ],
 		[ 'services', () => { if ( city.services ) put( 'services', buildServices( city.services ), shadows ); } ],

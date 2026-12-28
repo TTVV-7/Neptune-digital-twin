@@ -130,7 +130,7 @@ const [ things, lands, holy ] = await Promise.all( [
 // The street's small things the map has: toilets, lockers, dumpsters, machines (its bicycle racks, post boxes and bins it has: features.json).
 {
 
-	const plan = planFinds( await mapped( 'base', 'infrastructure', 13, p => !! kindOf( p ) ), { half, americas: true, skip: [ 'rack', 'post', 'bin', 'news' ], way: wayTo( city.roads ), housed: ( x, y ) => over( x, y ).length > 0,
+	const plan = planFinds( await mapped( 'base', 'infrastructure', 13, p => !! kindOf( p ) ), { half, americas: true, skip: [ 'rack', 'post', 'bin', 'news', 'bollard', 'block' ], way: wayTo( city.roads ), housed: ( x, y ) => over( x, y ).length > 0,
 		free: ( x, y, by ) => ! wet( x, y ) && toWay( x, y ) > 0.3 && [ [ 0, 0 ], [ by, 0 ], [ - by, 0 ], [ 0, by ], [ 0, - by ] ].every( ( [ a, b ] ) => ! over( x + a, y + b ).length ) && ! modelled( x, y ) } );
 	if ( plan ) city.finds = plan; else delete city.finds;
 	console.log( `  small things of the street: ${ JSON.stringify( plan?.kinds ?? {} ) }` );

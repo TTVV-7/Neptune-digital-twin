@@ -141,20 +141,27 @@ export function onPathOf( roads ) {
 
 }
 
-/** Whether a piece of fence lies across a path: ( x, y, turn ) => bool. There's a way through it there. */
+/** Whether a piece of fence lies across a path: ( x, y, turn ) => true, as there's a way through it there. One that stands along a path, on its paving (the map's a metre out, and a path's width is a guess): the spot at that path's edge, [ x, y ]. */
 export function pathThrough( roads ) {
 
 	const C = 12, cells = new Map(), key = ( x, y ) => Math.floor( x / C ) * 65536 + Math.floor( y / C );
-	for ( const [ line, , kind ] of roads ) if ( kind === 'path' ) for ( let i = 0; i + 3 < line.length; i += 2 ) {
+	for ( const [ line, width, kind ] of roads ) if ( kind === 'path' ) for ( let i = 0; i + 3 < line.length; i += 2 ) {
 
 		const [ ax, ay, bx, by ] = [ line[ i ] / 10, line[ i + 1 ] / 10, line[ i + 2 ] / 10, line[ i + 3 ] / 10 ], l = Math.hypot( bx - ax, by - ay ), n = Math.max( 1, Math.ceil( l / 1.5 ) );
-		if ( l > 0.1 ) for ( let k = 0; k <= n; k ++ ) { const x = ax + ( bx - ax ) * k / n, y = ay + ( by - ay ) * k / n, at = key( x, y ), list = cells.get( at ), spot = [ x, y, ( bx - ax ) / l, ( by - ay ) / l ]; if ( list ) list.push( spot ); else cells.set( at, [ spot ] ); }
+		if ( l > 0.1 ) for ( let k = 0; k <= n; k ++ ) { const x = ax + ( bx - ax ) * k / n, y = ay + ( by - ay ) * k / n, at = key( x, y ), list = cells.get( at ), spot = [ x, y, ( bx - ax ) / l, ( by - ay ) / l, Math.min( 5, width ) / 2 + 0.12 ]; if ( list ) list.push( spot ); else cells.set( at, [ spot ] ); }
 
 	}
 	return ( x, y, turn ) => {
 
 		for ( let a = - 1; a <= 1; a ++ ) for ( let b = - 1; b <= 1; b ++ ) for ( const q of cells.get( key( x + a * C, y + b * C ) ) ?? [] ) if ( Math.hypot( q[ 0 ] - x, q[ 1 ] - y ) < 1.8 && Math.abs( Math.sin( turn ) * q[ 3 ] - Math.cos( turn ) * q[ 2 ] ) > 0.5 ) return true;
-		return false;
+		let best = null, deep = 0.05;
+		for ( let a = - 1; a <= 1; a ++ ) for ( let b = - 1; b <= 1; b ++ ) for ( const q of cells.get( key( x + a * C, y + b * C ) ) ?? [] ) {
+
+			const dx = x - q[ 0 ], dy = y - q[ 1 ], along = dx * q[ 2 ] + dy * q[ 3 ], side = dx * q[ 3 ] - dy * q[ 2 ], into = q[ 4 ] - Math.abs( side );
+			if ( Math.abs( along ) < 0.8 && into > deep ) { deep = into; best = [ x + q[ 3 ] * into * ( side < 0 ? - 1 : 1 ), y - q[ 2 ] * into * ( side < 0 ? - 1 : 1 ) ]; }
+
+		}
+		return best;
 
 	};
 
@@ -164,20 +171,21 @@ export function pathThrough( roads ) {
  * @param lands the map's land use, things its infrastructure: [ type (1 a spot, 2 a line, 3 a ring), points (m), properties ]
  * @param free( x, y, room ) whether something can stand there: off the streets and tracks, out of the buildings and the water
  * @param way( x, y ) which way the nearest street or stall is from there (from north, clockwise), or null
- * @param across( x, y, turn ) whether a path goes through a piece of fence there
+ * @param across( x, y, turn ) pathThrough()'s: true where a path goes through a piece of fence there, or where it stands off a path's paving
  * @param onPath( x, y ) whether a path runs there
  * @param known lines of fence a city has already (dm, flat): a garden with one of its own gets no second
  * @param mapped false where a city has its own fences and walls already
  * @returns { lines: [ kind, how high (cm), x, y (dm), turn (hundredths), how long (dm), ... ], things: [ kind, x, y, turn, half long, half wide (dm), ... ], rings: the gardens' grounds, dm, runs: the dog parks' (which have their trees and grass) }, or null
  */
-export function planPlots( lands, things, { half = Infinity, free = () => true, way = () => null, across = () => false, onPath = () => false, lon = 0, dry = false, known = [], mapped = true } = {} ) {
+export function planPlots( lands, things, { half = Infinity, free = () => true, way = () => null, across = () => null, onPath = () => false, lon = 0, dry = false, known = [], mapped = true } = {} ) {
 
 	const lines = [], stood = [], rings = [], runs = [], ringOf = shape => { const ring = Array.isArray( shape[ 0 ]?.[ 0 ] ) ? shape[ 0 ] : shape, a = ring[ 0 ], z = ring.at( - 1 ); return ring.length > 1 && Math.hypot( a[ 0 ] - z[ 0 ], a[ 1 ] - z[ 1 ] ) < 0.05 ? ring.slice( 0, - 1 ) : ring; }, here = ( x, y ) => Math.abs( x ) < half && Math.abs( y ) < half;
 	const r = Math.round, dm = ring => ring.flatMap( ( [ x, y ] ) => [ r( x * 10 ), r( y * 10 ) ] ), seen = new Set();
-	const run = ( line, kind, high, but = null ) => { for ( const [ x, y, turn, long ] of piecesOf( line ) ) {
+	const run = ( line, kind, high, but = null ) => { for ( const [ x0, y0, turn, long ] of piecesOf( line ) ) {
 
+		const way = across( x0, y0, turn ), [ x, y ] = way?.length ? way : [ x0, y0 ];
 		// (The same one's in two tiles by their edge, and two gardens share a fence.)
-		if ( lines.length / 6 >= MOST.lines || ! here( x, y ) || ! free( x, y, 0.15 ) || across( x, y, turn ) || but?.( x, y ) ) continue;
+		if ( lines.length / 6 >= MOST.lines || ! here( x, y ) || ! free( x, y, 0.15 ) || way === true || way && across( x, y, turn ) === true || but?.( x, y ) ) continue;
 		const key = `${ r( x / 1.2 ) },${ r( y / 1.2 ) },${ r( turn / Math.PI * 4 + 8 ) % 4 }`;
 		if ( seen.has( key ) ) continue;
 		seen.add( key );

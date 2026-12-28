@@ -61,7 +61,7 @@ function makeKit() {
 		newsbox: mergeGeometries( [ box( 0.12, 0.4, 0.12, DARK, 0, 0, 0 ), box( 0.48, 0.8, 0.42, 0xffffff, 0, 0.4, 0 ), box( 0.38, 0.4, 0.02, 0x20262c, 0, 0.72, 0.21 ) ] ),
 		mailbox: mergeGeometries( [
 			...[ [ - 0.22, - 0.18 ], [ 0.22, - 0.18 ], [ 0.22, 0.18 ], [ - 0.22, 0.18 ] ].map( ( [ x, z ] ) => box( 0.06, 0.3, 0.06, DARK, x, 0, z ) ),
-			box( 0.6, 0.8, 0.5, 0xc2252c, 0, 0.3, 0 ), part( new CylinderGeometry( 0.25, 0.25, 0.6, 10, 1, false, 0, Math.PI ).rotateZ( Math.PI / 2 ).rotateX( - Math.PI / 2 ), 0xc2252c, 0, 1.1, 0 ),
+			box( 0.6, 0.8, 0.5, 0xc2252c, 0, 0.3, 0 ), part( new CylinderGeometry( 0.25, 0.25, 0.6, 10, 1, false, 0, Math.PI ).rotateZ( Math.PI / 2 ), 0xc2252c, 0, 1.1, 0 ),
 			box( 0.4, 0.05, 0.02, 0x1a1a1a, 0, 0.95, 0.255 ),
 		] ),
 		board: mergeGeometries( [ leaning( 1 ), leaning( - 1 ), box( 0.5, 0.55, 0.01, 0x24282c, 0, 0.25, 0.16, - 0.3 ) ] ),
@@ -142,7 +142,7 @@ function makeKit() {
 }
 
 // How far round some of its things what comes after keeps off (m); 0.6 round the rest.
-const ROOMY = { toiletbox: 2, bottlebank: 1.1, dumpster: 1.1, parcels: 1.3, scooter: 0.7, playtower: 4, swing: 2, roundabout: 1.5, seesaw: 1.8, bikehoops: 1.2, newsstand: 1.6, adcolumn: 1, phonebox: 0.9, recycle: 1.2, cabinet: 0.9, planterbox: 0.9, bench: 1.1, bikes: 1.2, terrace: 0.9, trattoria: 0.9, bistro: 0.9, cafe: 1.1, stall: 1.1 };
+const ROOMY = { toiletbox: 2, bottlebank: 1.1, dumpster: 1.1, parcels: 1.3, scooter: 0.7, steelpost: 0.25, stonepost: 0.3, foldpost: 0.25, roadblock: 0.8, boulder: 0.8, playtower: 4, swing: 2, roundabout: 1.5, seesaw: 1.8, bikehoops: 1.2, newsstand: 1.6, adcolumn: 1, phonebox: 0.9, recycle: 1.2, cabinet: 0.9, planterbox: 0.9, bench: 1.1, bikes: 1.2, terrace: 0.9, trattoria: 0.9, bistro: 0.9, cafe: 1.1, stall: 1.1 };
 
 /**
  * @param city the city's file (its roads, its props' bus stops, lamps and signals, its ground)

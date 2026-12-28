@@ -63,6 +63,15 @@ test( 'nothing stands in the street, in a building or in another thing', () => {
 
 } );
 
+test( 'bollards stand where they are, each of what the map says', () => {
+
+	const plan = planFinds( [ ...[ 0, 1.5, 3, 4.5 ].map( x => spot( x, 0, 'bollard' ) ), spot( 0, 20, 'bollard', { material: 'stone' } ), spot( 0, 30, 'bollard', { bollard: 'removable' } ), spot( 40, 40, 'bollard' ), spot( 60, 0, 'block' ) ], { free: ( x, y ) => Math.hypot( x - 40, y - 40 ) > 3 } );
+	assert.deepEqual( listOf( plan.put.steelpost ).map( q => q.slice( 0, 2 ) ), [ [ 0, 0 ], [ 15, 0 ], [ 30, 0 ], [ 45, 0 ] ] );
+	assert.ok( plan.put.stonepost.length === 4 && plan.put.foldpost.length === 4 && plan.put.roadblock.length === 4 );
+	assert.equal( plan.kinds.bollard, 6 );	// (The one in the middle of a street isn't stood on its kerb.)
+
+} );
+
 test( 'too many are thinned out all over, and every shape can be hit by a name the board knows', () => {
 
 	const many = Array.from( { length: 4000 }, ( _, i ) => spot( ( i % 80 ) * 12.3, Math.floor( i / 80 ) * 13.7, 'bicycle_parking', { capacity: '8' } ) ), plan = planFinds( many, {} );
@@ -70,7 +79,7 @@ test( 'too many are thinned out all over, and every shape can be hit by a name t
 	assert.ok( hoops.length > 600 && hoops.length < 1300, `${ hoops.length }` );
 	assert.ok( hoops.filter( q => q[ 1 ] > 3500 ).length > hoops.length * 0.3 );
 	const kit = kerbKit();
-	for ( const name of [ 'barehoop', 'bikeroof', 'scooter', 'ticketpost', 'parcels', 'bottlebank', 'dumpster', 'toiletbox', 'watertap' ] ) {
+	for ( const name of [ 'barehoop', 'bikeroof', 'scooter', 'ticketpost', 'parcels', 'bottlebank', 'dumpster', 'toiletbox', 'watertap', 'steelpost', 'stonepost', 'foldpost', 'roadblock', 'boulder' ] ) {
 
 		assert.ok( kit[ name ]?.attributes.color, name );
 		kit[ name ].computeBoundingBox();

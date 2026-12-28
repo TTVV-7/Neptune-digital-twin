@@ -44,6 +44,16 @@ test( 'a fence stops at a street and lets a path through, and is drawn once', ()
 
 } );
 
+test( 'a railing along a cycle path stands at its edge, not on it', () => {
+
+	const roads = [ [ [ 0, - 1000, 0, 1000 ], 3, 'path' ] ], across = pathThrough( roads ), plan = planPlots( [], [ [ 2, [ [ 0.4, - 30 ], [ 0.4, 30 ] ], { class: 'fence' } ], [ 2, [ [ - 6, - 30 ], [ - 6, 30 ] ], { class: 'fence' } ] ], { across } ), all = linesOf( plan );
+	assert.ok( all.length > 35 && all.every( q => Math.abs( q[ 2 ] / 10 ) > 1.5 ), `${ all.map( q => q[ 2 ] ) }` );
+	assert.ok( all.some( q => q[ 2 ] > 0 ) && all.filter( q => q[ 2 ] === - 60 ).length > 15 );
+	// (Between two paths side by side, where moving it off one puts it on the other, it stays at the first one's edge or goes.)
+	assert.equal( across( 40, 0, 0 ), null );
+
+} );
+
 test( 'a community garden has raised beds; an allotment a hut to each plot; all inside it', () => {
 
 	const ring = box( 0, 0, 40, 26 ), beds = layGarden( ring ), plots = layGarden( box( 0, 0, 60, 45 ), { plots: true } );
