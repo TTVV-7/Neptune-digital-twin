@@ -54,6 +54,7 @@ export const SMASH = {
 	dumpster: [ 'Dumpster', 60, 1, 0.12 ],
 	toiletbox: [ 'Public toilet', 120, 1.6, 0.25 ],
 	watertap: [ 'Water fountain', 40, 0.3, 0.04 ],
+	trough: [ 'Water fountain', 60, 1, 0.2 ],
 	steelpost: [ 'Bollard', 20, 0.22, 0.05 ],
 	stonepost: [ 'Bollard', 25, 0.26, 0.07 ],
 	foldpost: [ 'Bollard', 15, 0.2, 0.02 ],

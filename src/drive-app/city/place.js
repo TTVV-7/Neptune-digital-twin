@@ -4235,7 +4235,7 @@ export async function buildPlace( { lat, lon, half: asked, most = Infinity, name
 
 		if ( wonder || ! region || KERBS[ region ]?.whole ) return null;
 		const { onStreet } = streetsAndHouses(), { wet, lie } = groundOf(), open = openGround(), trod = onPathOf( roads );
-		const plan = planFinds( base.layers.infrastructure ?? [], { half: half - 2, way: wayTo( roads ), land: lie, wet, trod, barred: barredBy( plots?.lines ), housed: ( x, y ) => ! open( x, y, 0 ), post: postOf( lat, lon ), americas: lon < - 30 && lon > - 170, skip: /^(paris|london|rome)$/.test( KERBS[ region ]?.beside ) ? [ 'post', 'bin', 'tap', 'news', 'bollard' ] : [],
+		const plan = planFinds( base.layers.infrastructure ?? [], { half: half - 2, way: wayTo( roads ), land: lie, wet, trod, barred: barredBy( plots?.lines ), housed: ( x, y ) => ! open( x, y, 0 ), post: postOf( lat, lon ), basins: lat > 45.7 && lat < 48.3 && lon > 5.9 && lon < 15.5, americas: lon < - 30 && lon > - 170, skip: /^(paris|london|rome)$/.test( KERBS[ region ]?.beside ) ? [ 'post', 'bin', 'tap', 'news', 'bollard' ] : [],
 			free: ( x, y, by ) => ! onStreet( x, y ) && ! wet( x, y ) && open( x, y, by ) } );
 		counts.finds = plan?.kinds ?? null;
 		return plan;

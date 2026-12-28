@@ -99,7 +99,7 @@ test( 'too many are thinned out all over, and every shape can be hit by a name t
 	assert.ok( hoops.length > 600 && hoops.length < 1300, `${ hoops.length }` );
 	assert.ok( hoops.filter( q => q[ 1 ] > 3500 ).length > hoops.length * 0.3 );
 	const kit = kerbKit();
-	for ( const name of [ 'barehoop', 'bikeroof', 'scooter', 'ticketpost', 'parcels', 'bottlebank', 'dumpster', 'toiletbox', 'watertap', 'steelpost', 'stonepost', 'foldpost', 'roadblock', 'boulder', 'lookrail', 'spyglass', 'viewboard' ] ) {
+	for ( const name of [ 'barehoop', 'bikeroof', 'scooter', 'ticketpost', 'parcels', 'bottlebank', 'dumpster', 'toiletbox', 'watertap', 'steelpost', 'stonepost', 'foldpost', 'roadblock', 'boulder', 'trough', 'lookrail', 'spyglass', 'viewboard' ] ) {
 
 		assert.ok( kit[ name ]?.attributes.color, name );
 		kit[ name ].computeBoundingBox();
