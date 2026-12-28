@@ -288,9 +288,9 @@ export function bedsOf( streets, { heights, still, off = OFF, lift = Infinity, .
 
 }
 
-const CELL = 10, SIZE = 9, FACTS = 9, indexes = new WeakMap(), ALONG = new Float64Array( 512 );
+const CELL = 10, SIZE = 9, FACTS = 10, indexes = new WeakMap(), ALONG = new Float64Array( 512 );
 // Which stretches are near each square of the place: the squares' lists one after another, and each stretch's
-// facts in m (its start, which way and how far, its height and climb, its shelf's width, one over its length and that squared).
+// facts in m (its start, which way and how far, its height and climb, its shelf's width, one over its length and that squared, half its own width).
 function indexOf( beds ) {
 
 	let index = indexes.get( beds );
@@ -301,7 +301,7 @@ function indexOf( beds ) {
 
 		const i = n * SIZE, ax = beds[ i + 1 ] / 10, ay = beds[ i + 2 ] / 10, bx = beds[ i + 4 ] / 10, by = beds[ i + 5 ] / 10, wide = ( beds[ i + 7 ] + beds[ i + 8 ] ) / 10, reach = wide + REACH, l2 = ( bx - ax ) ** 2 + ( by - ay ) ** 2;
 		street[ n ] = beds[ i ];
-		facts.set( [ ax, ay, bx - ax, by - ay, beds[ i + 3 ] / 100, ( beds[ i + 6 ] - beds[ i + 3 ] ) / 100, wide, 1 / Math.sqrt( l2 ), 1 / l2 ], n * FACTS );
+		facts.set( [ ax, ay, bx - ax, by - ay, beds[ i + 3 ] / 100, ( beds[ i + 6 ] - beds[ i + 3 ] ) / 100, wide, 1 / Math.sqrt( l2 ), 1 / l2, beds[ i + 7 ] / 10 ], n * FACTS );
 		box.set( [ Math.floor( ( Math.min( ax, bx ) - reach ) / CELL ), Math.floor( ( Math.max( ax, bx ) + reach ) / CELL ), Math.floor( ( Math.min( ay, by ) - reach ) / CELL ), Math.floor( ( Math.max( ay, by ) + reach ) / CELL ) ], n * 4 );
 		c0 = Math.min( c0, box[ n * 4 ] ); c1 = Math.max( c1, box[ n * 4 + 1 ] ); r0 = Math.min( r0, box[ n * 4 + 2 ] ); r1 = Math.max( r1, box[ n * 4 + 3 ] );
 
@@ -336,7 +336,7 @@ export function bedHeight( beds, x, y, land ) {
 	const c = Math.floor( x / CELL ) - c0, r = Math.floor( y / CELL ) - r0;
 	if ( c < 0 || r < 0 || c >= columns || r >= rows ) return land;
 	const end = starts[ r * columns + c + 1 ];
-	let sum = 0, weight = 0, bank = land;
+	let sum = 0, weight = 0, past = Infinity;
 	for ( let k = starts[ r * columns + c ]; k < end; ) {
 
 		// (Each street by the nearest of its stretches. Inside a bend two are as near as each other and not as high, so
@@ -362,19 +362,26 @@ export function bedHeight( beds, x, y, land ) {
 			const d = ALONG[ ( n - from ) * 2 + 1 ];
 			if ( d >= most ) continue;
 			// (On past its ends as steep as it is, so that a straight road's stretches agree.)
-			const f = list[ n ] * FACTS, w = 1 - ( Math.sqrt( d ) - least ) / over, past = least * facts[ f + 7 ], t = Math.max( - past, Math.min( 1 + past, ALONG[ ( n - from ) * 2 ] ) );
+			const f = list[ n ] * FACTS, w = 1 - ( Math.sqrt( d ) - least ) / over, on = least * facts[ f + 7 ], t = Math.max( - on, Math.min( 1 + on, ALONG[ ( n - from ) * 2 ] ) );
 			high += ( facts[ f + 4 ] + facts[ f + 5 ] * t ) * w;
 			whole += w;
 
 		}
 
 		high /= whole;
-		if ( least < wide ) { const q = 1 - least / wide, w = q * q * q * q + 1e-6; sum += high * w; weight += w; }
-		else { const h = high - ( least - wide ) * BANK; if ( h > bank ) bank = h; }
+		// (Where streets meet, a corner's as high as each at that one's edge, and between them by how near each is: ended at its
+		// own shelf's edge, one uphill had a step there of a metre and more. On a street, the others by it hardly count.)
+		const half = facts[ list[ from ] * FACTS + 9 ], e = least - half, q = 1 - Math.min( least, half ) / wide, edge = 1 - half / wide, fade = 1 - e / ( wide - half + REACH );
+		const w = e > 0 ? fade * fade / ( ( e + 0.1 ) * ( e + 0.1 ) ) : 100 * ( q * q * q * q + 1e-6 ) / ( edge * edge * edge * edge + 1e-6 );
+		sum += high * w;
+		weight += w;
+		if ( least - wide < past ) past = least - wide;
 
 	}
 
-	return weight ? sum / weight : bank;
+	if ( ! weight ) return land;
+	const high = sum / weight;
+	return past < 0 ? high : Math.max( land, high - past * BANK );
 
 }
 

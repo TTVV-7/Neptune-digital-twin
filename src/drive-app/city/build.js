@@ -1298,7 +1298,8 @@ function buildRoads( city, colliders, group, at, close = null ) {
 			const shelf = shelves?.get( roadNumber - 1 );
 			if ( shelf !== undefined && close && ! heights && kind !== 'path' ) for ( const side of [ 1, - 1 ] ) {
 
-				// (Lying on the ground at each step out, so that one leg of a hairpin's never lies over the other's sidewalk.)
+				// (Lying on the ground at each step out, so that one leg of a hairpin's never lies over the other's sidewalk; and
+				// under its own, which at a corner's ramp is only a hand above the ground.)
 				const bank = ( v, i, corner ) => {
 
 					const way = sides[ i ].clone().multiplyScalar( side ), long = way.length();
@@ -1306,14 +1307,15 @@ function buildRoads( city, colliders, group, at, close = null ) {
 					const spot = d => [ v.x + way.x * ( 1 + d / long ), v.y + way.y * ( 1 + d / long ) ], land = d => landHeight( city.ground, ...spot( d ) ), over = level[ i ] - land( shelf );
 					if ( over > 0.05 ) while ( out < shelf + 6 && level[ i ] - ( out - shelf ) * BANK > land( out ) ) out += 0.4;
 					const down = ( d, under ) => { const [ x, y ] = spot( d ); return [ - x, Math.min( level[ i ], at( x, y ) ) - under, y ]; };
-					return { over, at: [ [ corner[ 0 ], corner[ 1 ] - 0.03, corner[ 2 ] ], down( shelf, 0.02 ), down( ( shelf + out ) / 2, 0.02 ), down( Math.max( out, shelf + 0.1 ), 0.15 ) ] };
+					return { over, at: [ [ corner[ 0 ], corner[ 1 ] - ( shelf > 0.5 ? lift + 0.04 : 0.03 ), corner[ 2 ] ], down( shelf, shelf > 0.5 ? 0.04 : 0.02 ), down( ( shelf + out ) / 2, 0.02 ), down( Math.max( out, shelf + 0.1 ), 0.15 ) ] };
 
 				};
 				const [ c0, c1 ] = side > 0 ? [ corners[ 0 ], corners[ 3 ] ] : [ corners[ 1 ], corners[ 2 ] ], f0 = bank( a, i, c0 ), f1 = bank( b, i + 1, c1 );
-				if ( Math.max( f0.over, f1.over ) < 0.05 ) continue;
+				const high = Math.max( f0.over, f1.over );
+				if ( high < ( shelf > 0.5 ? 0.12 : 0.05 ) ) continue;
 				const wide = 0.5 / tile, v0 = along / tile, v1 = ( along + length ) / tile;
-				// (A low one's a strip or two: a town has tens of thousands.)
-				const high = Math.max( f0.over, f1.over ), steps = high > 0.8 ? [ 0, 1, 2, 3 ] : shelf > 0.5 ? [ 0, 1, 3 ] : [ 0, 3 ];
+				// (A low one's a strip or two, a town has tens of thousands: none under a sidewalk.)
+				const steps = high > 0.8 ? [ 0, 1, 2, 3 ] : shelf > 0.5 ? high > 0.35 ? [ 0, 1, 3 ] : [ 1, 3 ] : [ 0, 3 ];
 				for ( let k = 0; k + 1 < steps.length; k ++ ) {
 
 					const [ n0, n1, o0, o1 ] = [ f0.at[ steps[ k ] ], f1.at[ steps[ k ] ], f0.at[ steps[ k + 1 ] ], f1.at[ steps[ k + 1 ] ] ];

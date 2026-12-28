@@ -9,6 +9,7 @@ import { bedHeight, bedsOf, roadProfiles } from '../src/drive-app/city/road-prof
 
 const MOST = 1.5;	// m a street's moved at most: the city's buildings and bridges stand at the heights they were made for
 const LIFT = 2;	// m the land's moved at most, for streets close together at different heights
+const WALK = Number( process.env.WALK ?? 2.8 );	// m past a street's edge that its sidewalk takes
 const id = process.argv[ 2 ], at = name => new URL( `../drive/public/cities/${ name }`, import.meta.url );
 const text = readFileSync( at( `${ id }.json` ), 'utf8' ), city = JSON.parse( text ), { ground, roads } = city, { columns, rows, spacing, west, north } = ground, n = columns * rows;
 const bytes = readFileSync( at( ground.file ) ), buffer = bytes.buffer.slice( bytes.byteOffset, bytes.byteOffset + bytes.length );
@@ -32,7 +33,8 @@ const streets = roads.flatMap( ( [ flat, width, kind, deck, , , tunnel, highway 
 	if ( kind === 'path' || deck || tunnel || flat.length < 4 ) return [];
 	const line = [];
 	for ( let i = 0; i < flat.length; i += 2 ) line.push( [ flat[ i ] / 10, flat[ i + 1 ] / 10 ] );
-	return [ { id, line, wide: width / 2, highway } ];
+	// (Its sidewalks level with it, as place.js has them.)
+	return [ { id, line, wide: width / 2, highway, ...( width >= 6 && ! highway ? { shelf: WALK } : {} ) } ];
 
 } );
 const edge = ( x, y ) => ends.has( key( x, y ) ) || x < west + 12 || y > north - 12 || x > west + ( columns - 1 ) * spacing - 12 || y < north - ( rows - 1 ) * spacing + 12;
@@ -56,11 +58,13 @@ const rough = height => {
 	return `${ ( hard / all * 100 ).toFixed( 2 ) }%`;
 
 };
-let through = 0, spots = 0, moved = 0, most = 0;
-for ( const { line, wide } of streets ) for ( let k = 1; k < line.length; k ++ ) {
+let through = 0, spots = 0, buried = 0, walks = 0, moved = 0, most = 0;
+for ( const { line, wide, highway } of streets ) for ( let k = 1; k < line.length; k ++ ) {
 
 	const [ ax, ay ] = line[ k - 1 ], [ bx, by ] = line[ k ], long = Math.hypot( bx - ax, by - ay ), m = Math.ceil( long / 2 );
 	for ( let s = 0; s < m; s ++ ) for ( const o of [ - wide, - wide / 2, 0, wide / 2, wide ] ) { const x = ax + ( bx - ax ) * s / m - ( by - ay ) / long * o, y = ay + ( by - ay ) * s / m + ( bx - ax ) / long * o; spots ++; if ( land( x, y ) > now( x, y ) + 0.15 ) through ++; }
+	// (And how much of the sidewalks isn't as high as the street beside it.)
+	if ( wide >= 3 && ! highway ) for ( let s = 0; s < m; s ++ ) for ( const o of [ - wide - 2.5, - wide - 1.2, wide + 1.2, wide + 2.5 ] ) { const x = ax + ( bx - ax ) * s / m, y = ay + ( by - ay ) * s / m, nx = - ( by - ay ) / long * o, ny = ( bx - ax ) / long * o; walks ++; if ( land( x + nx, y + ny ) > now( x, y ) + 0.2 ) buried ++; }
 
 }
 for ( let i = 0; i < n; i ++ ) { const d = Math.abs( heights[ i ] - before[ i ] ); if ( d > 0.1 ) moved ++; most = Math.max( most, d ); }
@@ -68,4 +72,4 @@ for ( let i = 0; i < n; i ++ ) { const d = Math.abs( heights[ i ] - before[ i ] 
 const packed = gzipSync( packLevel( { heights, kinds, columns, rows, beds } ), { level: 9 } ), file = `${ id }.level.gz`;
 writeFileSync( at( file ), packed );
 if ( ground.level !== file ) { ground.level = file; writeFileSync( at( `${ id }.json` ), JSON.stringify( city ) + ( text.endsWith( '\n' ) ? '\n' : '' ) ); }
-console.log( `${ id }: rough road ${ rough( was ) } -> ${ rough( now ) }; ${ new Set( beds.filter( ( _, i ) => i % 9 === 0 ) ).size } of ${ streets.length } streets with heights of their own, ${ beds.length / 9 } stretches; land up through ${ ( through / spots * 100 ).toFixed( 2 ) }%; ${ moved } points moved over 0.1 m, ${ most.toFixed( 1 ) } at most; ${ Math.round( bytes.length / 1000 ) } KB -> ${ Math.round( packed.length / 1000 ) } KB` );
+console.log( `${ id }: rough road ${ rough( was ) } -> ${ rough( now ) }; ${ new Set( beds.filter( ( _, i ) => i % 9 === 0 ) ).size } of ${ streets.length } streets with heights of their own, ${ beds.length / 9 } stretches; land up through ${ ( through / spots * 100 ).toFixed( 2 ) }%, over ${ ( buried / walks * 100 ).toFixed( 2 ) }% of sidewalks; ${ moved } points moved over 0.1 m, ${ most.toFixed( 1 ) } at most; ${ Math.round( bytes.length / 1000 ) } KB -> ${ Math.round( packed.length / 1000 ) } KB` );
