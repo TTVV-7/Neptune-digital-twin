@@ -52,6 +52,17 @@ function makeKerbKit() {
 		bikeroof: mergeGeometries( [ ...[ - 1.15, 1.15 ].flatMap( x => [ tube( [ x, 0, - 1.05 ], [ x, 2.1, - 1.05 ], 0.04, 0x6d7478 ), tube( [ x, 2.1, - 1.05 ], [ x, 2.42, - 0.3 ], 0.035, 0x6d7478 ), tube( [ x, 2.42, - 0.3 ], [ x, 2.4, 1.05 ], 0.035, 0x6d7478 ) ] ),
 			part( new BoxGeometry( 2.4, 0.025, 0.84 ).rotateX( - 0.4 ), 0xa9bcc2, 0, 2.27, - 0.68 ), box( 2.4, 0.025, 1.4, 0xb4c6cb, 0, 2.42, 0.37 ), box( 2.4, 0.07, 0.05, 0x6d7478, 0, 2.38, 1.06 ), box( 2.24, 1.3, 0.02, 0xb4c6cb, 0, 0.5, - 1.05 ), box( 2.3, 0.05, 0.05, 0x6d7478, 0, 0.45, - 1.05 ), box( 2.3, 0.05, 0.05, 0x6d7478, 0, 1.8, - 1.05 ) ] ),
 		// What keeps cars off a path or a square: a cast post with a collar and a cap, a stone one, one that folds down, a block, a rock.
+		// (Ski runs' markers: a pole with an orange top, and the signs of how hard a run is.)
+		runpole: mergeGeometries( [ drum( 0.025, 1.5, 0xc9b27a, 0, 0, 0, 6 ), drum( 0.03, 0.45, 0xf0641e, 0, 1.5, 0, 6 ) ] ),
+		...Object.fromEntries( Object.entries( {
+			runcircle: [ part( new CylinderGeometry( 0.2, 0.2, 0.012, 16 ).rotateX( Math.PI / 2 ), 0x1f8f45, 0, 1.95, 0.05 ) ], runsquare: [ box( 0.35, 0.35, 0.012, 0x1c5fb4, 0, 1.775, 0.05 ) ],
+			rundiamond: [ part( new BoxGeometry( 0.29, 0.29, 0.012 ).rotateZ( Math.PI / 4 ), 0x121314, 0, 1.95, 0.05 ) ],
+			rundiamonds: [ - 0.12, 0.12 ].map( x => part( new BoxGeometry( 0.17, 0.17, 0.012 ).rotateZ( Math.PI / 4 ), 0x121314, x, 1.95, 0.05 ) ),
+		} ).map( ( [ name, sign ] ) => [ name, mergeGeometries( [ box( 0.07, 2.2, 0.05, 0x6d5338, 0, 0, 0 ), box( 0.54, 0.54, 0.03, 0xf4f4f0, 0, 1.68, 0.03 ), box( 0.54, 0.16, 0.03, 0xe8e2cf, 0, 1.48, 0.03 ), ...sign ] ) ] ) ),
+		rundisc: ownPaint( mergeGeometries( [ drum( 0.03, 2, 0x8d9296, 0, 0, 0, 6 ), part( new CylinderGeometry( 0.26, 0.26, 0.03, 18 ).rotateX( Math.PI / 2 ), 0xffffff, 0, 1.95, 0.045 ), drum( 0.034, 0.3, 0xf0641e, 0, 2.2, 0, 6 ) ] ) ),
+		// (Britain's: cast iron, black, tapering from a foot to a collar and a domed cap. Copperfield Street, London; a white band on some.)
+		...Object.fromEntries( [ [ 'ironpost', 0x1b1d1f ], [ 'ironpostwhite', 0xe9e9e4 ] ].map( ( [ name, shaft ] ) => [ name, mergeGeometries( [ drum( 0.125, 0.08, 0x1b1d1f, 0, 0, 0, 10 ), drum( 0.105, 0.17, 0x1b1d1f, 0, 0.08, 0, 10 ), part( new CylinderGeometry( 0.072, 0.09, 0.52, 10 ), shaft, 0, 0.51, 0 ),
+			drum( 0.092, 0.035, 0x1b1d1f, 0, 0.77, 0, 10 ), drum( 0.074, 0.11, 0x1b1d1f, 0, 0.805, 0, 10 ), drum( 0.1, 0.035, 0x1b1d1f, 0, 0.915, 0, 10 ), part( new SphereGeometry( 0.082, 10, 5, 0, Math.PI * 2, 0, Math.PI / 2 ), 0x1b1d1f, 0, 0.95, 0 ) ] ) ] ) ),
 		steelpost: mergeGeometries( [ drum( 0.075, 0.1, 0x2a2f31, 0, 0, 0, 10 ), drum( 0.055, 0.8, 0x33393b, 0, 0.1, 0, 10 ), drum( 0.066, 0.035, 0x2a2f31, 0, 0.72, 0, 10 ), drum( 0.057, 0.07, 0xdfe3e2, 0, 0.78, 0, 10 ), part( new SphereGeometry( 0.062, 10, 5, 0, Math.PI * 2, 0, Math.PI / 2 ), 0x33393b, 0, 0.9, 0 ) ] ),
 		stonepost: mergeGeometries( [ part( new CylinderGeometry( 0.14, 0.17, 0.62, 10 ), 0xaaa59a, 0, 0.31, 0 ), part( new SphereGeometry( 0.14, 10, 5, 0, Math.PI * 2, 0, Math.PI / 2 ), 0xb5b0a5, 0, 0.62, 0 ) ] ),
 		foldpost: mergeGeometries( [ box( 0.16, 0.03, 0.26, 0x6d7478, 0, 0, 0 ), ...[ 0, 1, 2, 3, 4 ].map( k => box( 0.07, 0.19, 0.07, k % 2 ? 0xf0efe9 : 0xc2261f, 0, 0.03 + k * 0.19, 0 ) ), box( 0.05, 0.05, 0.03, 0x8d9498, 0, 0.12, 0.045 ) ] ),
