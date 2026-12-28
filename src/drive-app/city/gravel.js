@@ -3,8 +3,13 @@
 // shakes the view by `driver.rocky` and throws up the dust, engine-sound.js crunches by it.
 
 const CELL = 32;	// m
-// Off the streets, ground that's stony underfoot is rough too, if less so.
-export const ROUGH_GROUND = { bare: 0.55, rock: 0.7 };
+// Off the streets everything's a bit rough, if far less than gravel; stony ground more, and snow and
+// sand, which fill their own hollows, less. (`grit`, 0 to 1: how much it crunches as gravel does.)
+const OFF_ROAD = { rough: 0.4, grit: 0.15 };
+const ROUGH = { bare: { rough: 0.55, grit: 0.8 }, rock: { rough: 0.7, grit: 0.8 }, forest: { rough: 0.5, grit: 0.25 }, scrub: { rough: 0.5, grit: 0.3 }, crop: { rough: 0.5, grit: 0.2 }, sand: { rough: 0.3, grit: 0.3 }, snow: { rough: 0.25, grit: 0 }, frost: { rough: 0.25, grit: 0 } };
+
+/** How rough the ground of this kind (place.js's, or none said) is off the road. */
+export const roughness = kind => ROUGH[ kind ] ?? OFF_ROAD;
 // Flat out rocky by this speed (m/s), and nothing below STILL.
 const FULL = 14, STILL = 0.4;
 

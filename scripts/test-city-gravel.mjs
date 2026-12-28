@@ -1,6 +1,6 @@
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
-import { gravelRide, onGravel } from '../src/drive-app/city/gravel.js';
+import { gravelRide, onGravel, roughness } from '../src/drive-app/city/gravel.js';
 import { surfaceOf } from '../src/drive-app/city/street-section.js';
 
 // A gravel road running east from the middle, 6 m wide, and a paved one running north (lines in dm).
@@ -43,5 +43,19 @@ test( 'what counts as gravel on the map', () => {
 	assert.equal( surfaceOf( { class: 'track' } ), 3 );
 	assert.equal( surfaceOf( { class: 'residential' } ), 0 );
 	assert.equal( surfaceOf( said( 'paved' ) ), 0 );
+
+} );
+
+test( 'all ground off the road is a bit rough, less than gravel', () => {
+
+	for ( const kind of [ undefined, 'land', 'green', 'meadow', 'forest', 'sand', 'snow', 'bare', 'rock' ] ) {
+
+		const { rough, grit } = roughness( kind );
+		assert.ok( rough > 0.2 && rough < 1, `${ kind } ${ rough }` );
+		assert.ok( grit >= 0 && grit < 1 );
+
+	}
+
+	assert.ok( roughness( 'green' ).rough < roughness( 'rock' ).rough );
 
 } );
