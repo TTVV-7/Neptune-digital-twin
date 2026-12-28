@@ -24,6 +24,7 @@ import { deckGates, gateLining, wallAround, wallOpenings } from './deck-gates.js
 import { buildTunnels, cutOpenings, tunnelParts } from './tunnels.js';
 import { pondSurfaces, seaDistance, shoreline, toTheWall } from './shore.js';
 import { BANK, bedHeight, shelvesOf } from './road-profiles.js';
+import { openLevel } from './level-file.js';
 import { moundHeight } from './breakwaters-plan.js';
 import { buildSea, pondMaterial, waterTime } from './water.js';
 import { buildLandmarks, loadLandmarks } from './landmarks.js';
@@ -32,7 +33,7 @@ import { linesOf, sectionOf } from './street-section.js';
 import { cycleway, lanePaint, layMarks } from './lane-marks.js';
 import { parkingSides } from './kerbside.js';
 import { drivesOn } from './driving-side.js';
-import { Sheet, buildPavement, builtUp, groundLook, keep, pavementTest, planCrossings, regionOf, streetField, overWalks, LIFTS } from './pavement.js';
+import { DRAPE, LEDGE, Sheet, buildPavement, builtUp, groundLook, keep, pavementTest, planCrossings, regionOf, streetField, overWalks, LIFTS } from './pavement.js';
 import { HIGHWAY, SLIP, besideHighway, highwayGrid, layout } from './highways.js';
 import { layAirfield } from './airfield-shapes.js';
 import { layGolf, layLots } from './car-park-shapes.js';
@@ -82,8 +83,6 @@ const PAVED_WALK = [ [ 1, 0 ], [ 1, 0 ], [ 1, 0 ], [ 1, 0 ] ];
 const LIFT = { path: 0.12, walk: 0.15, minor: 0.18, major: 0.24 };
 // How far sidewalks reach past a street's edge (m).
 const SIDEWALK = 2.5;
-// Streets are draped over the ground at least this often (m).
-const DRAPE = 2.5;
 // The lowest anything stands (m above sea level): a quay's or a pier's deck.
 const SHORE = 0.8;
 const KIND_COLOURS = {
@@ -389,6 +388,19 @@ export async function loadCity( url ) {
 	const res = await fetchAgain( url, NEWEST );
 	if ( ! res.ok ) throw new Error( `the city answered ${ res.status }` );
 	const city = await res.json();
+	// (Its streets evened out, and packed: level-file.js. The plain file as it was made, where that can't be had.)
+	if ( city.ground.level && typeof DecompressionStream !== 'undefined' ) try {
+
+		const packed = await fetchAgain( new URL( city.ground.level, new URL( url, location.href ) ), NEWEST );
+		if ( ! packed.ok || /html/.test( packed.headers.get( 'Content-Type' ) ?? '' ) ) throw new Error( `its level ground answered ${ packed.status }` );
+		// (Unpacked on its way already, from some servers: the dev one.)
+		const bytes = await packed.arrayBuffer(), [ first, second ] = new Uint8Array( bytes, 0, 2 );
+		const plain = first === 0x1f && second === 0x8b ? await new Response( new Blob( [ bytes ] ).stream().pipeThrough( new DecompressionStream( 'gzip' ) ) ).arrayBuffer() : bytes;
+		city.ground = { ...city.ground, kinds_names: city.ground.kinds, ...openLevel( plain, city.ground ) };
+		return city;
+
+	} catch ( err ) { console.warn( 'City Drive: the plain ground', err.message ); }
+
 	const file = new URL( city.ground.file, new URL( url, location.href ) );
 	const ground = await fetchAgain( file, NEWEST );
 	if ( ! ground.ok ) throw new Error( `its ground answered ${ ground.status }` );
@@ -1204,6 +1216,23 @@ function buildRoads( city, colliders, group, at, close = null ) {
 
 		}
 
+		// Where a side street or a driveway runs into a wider street: on that one's surface (level at its own middle's
+		// height, its end stuck up out of a street on a slope like a wedge).
+		const onto = ( q, own ) => {
+
+			if ( ! close || heights ) return own;
+			let high = null;
+			for ( const o of field.listAt( q.x, q.y ) ) {
+
+				if ( o.deck || o.road === roadNumber - 1 || o.half <= half + 0.2 ) continue;
+				const dx = q.x - o.ax, dy = q.y - o.ay, t = dx * o.ux + dy * o.uy;
+				if ( t > 0 && t < o.long && Math.abs( dx * o.uy - dy * o.ux ) < o.half ) { const y = field.height( o, q.x, q.y ) - 0.01; if ( Math.abs( y - own ) < LEDGE ) high = Math.max( high ?? y, y ); }
+
+			}
+
+			return high ?? own;
+
+		};
 		let travelled = 0;
 		const target = kind === 'path' ? paths : isRed( roadNumber - 1 ) ? laid[ 4 ] : laid[ surfaceKind ] ?? roads;
 		// For its asphalt's wear: its lanes (each's width, and how far they reach from its middle).
@@ -1243,7 +1272,7 @@ function buildRoads( city, colliders, group, at, close = null ) {
 			// A street in a place built from the open map lies level across (place.js cut its shelf in
 			// the hill), unless what's left of the hill still rises over an edge (the ground's a height
 			// every 10 m); a footpath, and a city's streets, follow the ground at each edge.
-			const edge = ( q, i ) => heights ? ( ramp ? Math.max( h( i ), at( q.x, q.y ) + lift ) : h( i ) ) : graded && kind !== 'path' ? Math.max( h( i ), at( q.x, q.y ) + lift ) : Math.max( at( q.x, q.y ), level[ i ] - 0.6 ) + crown[ i ] + lift;
+			const edge = ( q, i ) => heights ? ( ramp ? Math.max( h( i ), at( q.x, q.y ) + lift ) : h( i ) ) : graded && kind !== 'path' ? onto( q, Math.max( h( i ), at( q.x, q.y ) + lift ) ) : Math.max( at( q.x, q.y ), level[ i ] - 0.6 ) + crown[ i ] + lift;
 			const corners = [ [ - la.x, edge( la, i ), la.y ], [ - ra.x, edge( ra, i ), ra.y ], [ - rb.x, edge( rb, i + 1 ), rb.y ], [ - lb.x, edge( lb, i + 1 ), lb.y ] ];
 			// (What it ends in at a joint: any gap left between the pieces there is filled in, below.)
 			for ( const [ end, from ] of [ [ i === 0 && joined[ 0 ], 0 ], [ i === p.length - 2 && joined[ 1 ], 2 ] ] ) if ( end ) {
@@ -1284,7 +1313,8 @@ function buildRoads( city, colliders, group, at, close = null ) {
 			const shelf = shelves?.get( roadNumber - 1 );
 			if ( shelf !== undefined && close && ! heights && kind !== 'path' ) for ( const side of [ 1, - 1 ] ) {
 
-				// (Lying on the ground at each step out, so that one leg of a hairpin's never lies over the other's sidewalk.)
+				// (Lying on the ground at each step out, so that one leg of a hairpin's never lies over the other's sidewalk; and
+				// under its own, which at a corner's ramp is only a hand above the ground.)
 				const bank = ( v, i, corner ) => {
 
 					const way = sides[ i ].clone().multiplyScalar( side ), long = way.length();
@@ -1292,15 +1322,18 @@ function buildRoads( city, colliders, group, at, close = null ) {
 					const spot = d => [ v.x + way.x * ( 1 + d / long ), v.y + way.y * ( 1 + d / long ) ], land = d => landHeight( city.ground, ...spot( d ) ), over = level[ i ] - land( shelf );
 					if ( over > 0.05 ) while ( out < shelf + 6 && level[ i ] - ( out - shelf ) * BANK > land( out ) ) out += 0.4;
 					const down = ( d, under ) => { const [ x, y ] = spot( d ); return [ - x, Math.min( level[ i ], at( x, y ) ) - under, y ]; };
-					return { over, at: [ [ corner[ 0 ], corner[ 1 ] - 0.03, corner[ 2 ] ], down( shelf, 0.02 ), down( ( shelf + out ) / 2, 0.02 ), down( out, 0.15 ) ] };
+					return { over, at: [ [ corner[ 0 ], corner[ 1 ] - ( shelf > 0.5 ? lift + 0.04 : 0.03 ), corner[ 2 ] ], down( shelf, shelf > 0.5 ? 0.04 : 0.02 ), down( ( shelf + out ) / 2, 0.02 ), down( Math.max( out, shelf + 0.1 ), 0.15 ) ] };
 
 				};
 				const [ c0, c1 ] = side > 0 ? [ corners[ 0 ], corners[ 3 ] ] : [ corners[ 1 ], corners[ 2 ] ], f0 = bank( a, i, c0 ), f1 = bank( b, i + 1, c1 );
-				if ( Math.max( f0.over, f1.over ) < 0.05 ) continue;
+				const high = Math.max( f0.over, f1.over );
+				if ( high < ( shelf > 0.5 ? 0.12 : 0.05 ) ) continue;
 				const wide = 0.5 / tile, v0 = along / tile, v1 = ( along + length ) / tile;
-				for ( let k = 0; k < 3; k ++ ) {
+				// (A low one's a strip or two, a town has tens of thousands: none under a sidewalk.)
+				const steps = high > 0.8 ? [ 0, 1, 2, 3 ] : shelf > 0.5 ? high > 0.35 ? [ 0, 1, 3 ] : [ 1, 3 ] : [ 0, 3 ];
+				for ( let k = 0; k + 1 < steps.length; k ++ ) {
 
-					const [ n0, n1, o0, o1 ] = [ f0.at[ k ], f1.at[ k ], f0.at[ k + 1 ], f1.at[ k + 1 ] ];
+					const [ n0, n1, o0, o1 ] = [ f0.at[ steps[ k ] ], f1.at[ steps[ k ] ], f0.at[ steps[ k + 1 ] ], f1.at[ steps[ k + 1 ] ] ];
 					if ( asphaltNear( - ( o0[ 0 ] + o1[ 0 ] ) / 2, ( o0[ 2 ] + o1[ 2 ] ) / 2, 0 ) ) break;
 					laid[ 3 ].strip( false, side > 0 ? [ o0, n0, n1, o1 ] : [ n0, o0, o1, n1 ], [ [ - wide, v0 ], [ wide, v0 ], [ wide, v1 ], [ - wide, v1 ] ], [ 0, 0, 0, 0 ], [ 0, 0, 0, 0 ], 0 );
 

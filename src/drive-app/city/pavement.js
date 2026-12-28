@@ -25,6 +25,10 @@ const VERGE = 1.7, GUTTER = 0.34;
 const CELL = TOUCH ? 1.5 : 1, ROUND = 4.2, ROUND_ALLEY = 1.6;
 // (A slip road's lies just under the highway it leaves, so the two don't flicker where they're one.)
 export const LIFTS = { minor: 0.18, major: 0.21, slip: 0.195 };
+// Streets are draped over the ground at least this often (m).
+export const DRAPE = 2.5;
+// Two streets' surfaces less than this apart (m) are one, and any further are a wall between two.
+export const LEDGE = 0.8;
 const BIN = 16, REACH = 10;
 
 // How each part of the world lays its sidewalks and paints its streets: laid (ground-materials.js's walk styles),
@@ -99,7 +103,7 @@ export function streetField( roads, at ) {
 			const s = { ax, ay, ux: ( bx - ax ) / long, uy: ( by - ay ) / long, long, half: width / 2, road, run, kind, walks: width >= 6 && ! highway && ! ( kind === 'major' && width >= 13 ), highway, lift: highway === 2 ? LIFTS.slip : LIFTS[ kind ] ?? LIFTS.minor, before: null, after: null, deck: false };
 			run += long;
 			// (The stretch before it, where the street bends between them on a hill: height().)
-			if ( last && Math.abs( last.ux * s.uy - last.uy * s.ux ) > 0.12 && ( steep( s ) || steep( last ) ) ) { s.before = last; last.after = s; }
+			if ( last && Math.abs( last.ux * s.uy - last.uy * s.ux ) > 0.03 && ( steep( s ) || steep( last ) ) ) { s.before = last; last.after = s; }
 			last = s;
 			segments.push( s );
 			bin( s );
@@ -170,36 +174,52 @@ export function streetField( roads, at ) {
 
 	};
 
+	// (How much shorter a bend from a to b makes a spot 1 m to its left: the slope of the line that halves it.)
+	const halfTurn = ( a, b ) => { const turn = a.ux * b.uy - a.uy * b.ux; return Math.max( - 1.7, Math.min( 1.7, turn / Math.max( 0.1, 1 + a.ux * b.ux + a.uy * b.uy ) ) ); };
+
+	// How far along it a spot is as the road's laid (m). At a bend that's to the line that halves it, so its inside is
+	// shorter than its middle and its outside longer: the kerb and the sidewalk climb as the road between them does, and
+	// meet the next part's there.
+	const reached = ( s, along, off ) => {
+
+		if ( ! s.before && ! s.after ) return along;
+		const end = along > s.long / 2, o = end ? s.after : s.before;
+		if ( ! o ) return along;
+		const less = off * ( end ? halfTurn( s, o ) : halfTurn( o, s ) ), from = Math.min( s.long / 2, Math.max( s.long / Math.ceil( s.long / DRAPE ), less * 1.4 ) ), back = end ? s.long - along : along;
+		if ( back >= from ) return along;
+		const now = from * ( 1 - ( from - back ) / Math.max( 0.05, from - less ) );
+		return end ? s.long - now : now;
+
+	};
+
 	// The street's own height at a spot (level across, as build.js lays it).
 	const height = ( s, x, y ) => {
 
-		const t = Math.min( s.long, Math.max( 0, ( x - s.ax ) * s.ux + ( y - s.ay ) * s.uy ) );
-		let middle = at( s.ax + s.ux * t, s.ay + s.uy * t );
-		// (Inside a bend its two parts are as near as each other and, on a hill, not as high: from one's height to the
-		// other's little by little, or the kerb and the sidewalk have a step there.)
-		if ( s.before || s.after ) {
+		const dx = x - s.ax, dy = y - s.ay, t = Math.min( s.long, Math.max( 0, reached( s, dx * s.ux + dy * s.uy, dy * s.ux - dx * s.uy ) ) );
+		return Math.max( at( s.ax + s.ux * t, s.ay + s.uy * t ), at( x, y ) ) + s.lift;
 
-			const far = o => edgeOf( o, x, y ) + o.half, a = far( s ), b = s.before ? far( s.before ) : Infinity, c = s.after ? far( s.after ) : Infinity, least = Math.min( a, b, c ), reach = 0.35 * least + 1e-3;
-			if ( Math.min( b, c ) < least + reach ) {
+	};
 
-				let sum = 0, whole = 0;
-				for ( const [ o, d ] of [ [ s, a ], [ s.before, b ], [ s.after, c ] ] ) {
+	// How high the road itself is there, to the triangle (build.js's strips): by a bend on a hill a piece of it is twisted,
+	// and either half some way off what's between its corners.
+	const laid = ( s, x, y ) => {
 
-					const w = 1 - ( d - least ) / reach;
-					if ( ! ( w > 0 ) ) continue;
-					const q = Math.min( o.long, Math.max( 0, ( x - o.ax ) * o.ux + ( y - o.ay ) * o.uy ) );
-					sum += w * ( o === s ? middle : at( o.ax + o.ux * q, o.ay + o.uy * q ) );
-					whole += w;
+		if ( ! s.before && ! s.after ) return height( s, x, y );
+		const dx = x - s.ax, dy = y - s.ay, along = dx * s.ux + dy * s.uy, off = dy * s.ux - dx * s.uy;
+		const n = Math.ceil( s.long / DRAPE ), k = Math.max( 0, Math.min( n - 1, Math.floor( reached( s, along, off ) / s.long * n ) ) );
+		// (Its corners: how far along and to the left, and how high.)
+		const corner = ( k, o ) => {
 
-				}
+			const d = s.long * k / n, t = k === 0 && s.before ? o * halfTurn( s.before, s ) : k === n && s.after ? s.long - o * halfTurn( s, s.after ) : d;
+			return [ t, o, Math.max( at( s.ax + s.ux * d, s.ay + s.uy * d ), at( s.ax + s.ux * t - s.uy * o, s.ay + s.uy * t + s.ux * o ) ) ];
 
-				middle = sum / whole;
-
-			}
-
-		}
-
-		return Math.max( middle, at( x, y ) ) + s.lift;
+		};
+		const a = corner( k, s.half ), c = corner( k + 1, - s.half );
+		const b = ( c[ 0 ] - a[ 0 ] ) * ( off - a[ 1 ] ) - ( c[ 1 ] - a[ 1 ] ) * ( along - a[ 0 ] ) > 0 ? corner( k + 1, s.half ) : corner( k, - s.half );
+		const px = b[ 0 ] - a[ 0 ], py = b[ 1 ] - a[ 1 ], qx = c[ 0 ] - a[ 0 ], qy = c[ 1 ] - a[ 1 ], whole = px * qy - py * qx, ex = along - a[ 0 ], ey = off - a[ 1 ];
+		if ( Math.abs( whole ) < 0.05 ) return height( s, x, y );
+		const v = ( ex * qy - ey * qx ) / whole, w = ( px * ey - py * ex ) / whole;
+		return a[ 2 ] + ( b[ 2 ] - a[ 2 ] ) * v + ( c[ 2 ] - a[ 2 ] ) * w + s.lift;
 
 	};
 
@@ -243,7 +263,7 @@ export function streetField( roads, at ) {
 
 	};
 
-	return { segments, short, near, others, height, surface, edgeOf, listAt, strip };
+	return { segments, short, near, others, height, laid, surface, edgeOf, listAt, strip };
 
 }
 
@@ -886,9 +906,9 @@ export function buildPavement( { roads, size, crossings, field, built, land, at,
 		return most;
 
 	};
-	const topAt = ( s, x, y, out ) => {
+	const topAt = ( s, x, y, out, foot = field.height( s, x, y ) ) => {
 
-		const foot = field.height( s, x, y ), top = Math.max( at( x, y ) + TOP, foot + 0.11 );
+		const top = Math.max( at( x, y ) + TOP, foot + 0.11 );
 		const dip = dipAt( x, y, out );
 		return dip ? top + ( foot + 0.025 - top ) * dip : top;
 
@@ -933,7 +953,7 @@ export function buildPavement( { roads, size, crossings, field, built, land, at,
 	const section = ( s, x, y, nx, ny, along, walked, bend ) => {
 
 		const p = out => [ x + nx * ( s.half + out ) * bend, y + ny * ( s.half + out ) * bend ];
-		const k = p( 0 ), foot = field.height( s, ...k );
+		const k = p( 0 ), foot = field.laid( s, ...k );
 		if ( ! walked ) {
 
 			const a = p( 0.55 ), b = p( WALK );
@@ -942,7 +962,7 @@ export function buildPavement( { roads, size, crossings, field, built, land, at,
 		}
 
 		const g = p( - GUTTER ), i = p( 0.02 ), m = p( 1.7 ), w = p( WALK ), v = p( WALK + VERGE );
-		return { along, walked, k, foot, g, i, w, v, m, ih: topAt( s, ...i, 0.02 ), mh: topAt( s, ...m, 1.7 ), wh: topAt( s, ...w, WALK ), vh: at( ...v ) + 0.01, s };
+		return { along, walked, k, foot, g, low: field.laid( s, ...g ), i, w, v, m, ih: topAt( s, ...i, 0.02, foot ), mh: topAt( s, ...m, 1.7 ), wh: topAt( s, ...w, WALK ), vh: at( ...v ) + 0.01, s };
 
 	};
 	const join = ( a, b ) => {
@@ -967,7 +987,7 @@ export function buildPavement( { roads, size, crossings, field, built, land, at,
 			walks.tri( A, B, C ); walks.tri( A, C, D );
 
 		};
-		strip( 'g', 'foot', - GUTTER, 'k', 'foot', - 0.003, 0.012, 0.022 );
+		strip( 'g', 'low', - GUTTER, 'k', 'foot', - 0.003, 0.012, 0.022 );
 		const face = [ a.k[ 0 ] - a.g[ 0 ], a.g[ 1 ] - a.k[ 1 ] ];
 		const A = c( a.k, a.foot, a.along, 0 ), B = c( b.k, b.foot, b.along, 0 ), C = c( b.i, b.ih, b.along, 0.02 ), D = c( a.i, a.ih, a.along, 0.02 );
 		walks.tri( A, B, C, face ); walks.tri( A, C, D, face );
@@ -992,7 +1012,7 @@ export function buildPavement( { roads, size, crossings, field, built, land, at,
 
 					const m = list[ i ], t = ( m.along - a.along ) / span;
 					for ( const key of a.walked ? [ 'k', 'w' ] : [ 'k', 'b' ] ) if ( Math.hypot( a[ key ][ 0 ] + ( b[ key ][ 0 ] - a[ key ][ 0 ] ) * t - m[ key ][ 0 ], a[ key ][ 1 ] + ( b[ key ][ 1 ] - a[ key ][ 1 ] ) * t - m[ key ][ 1 ] ) > 0.03 ) fits = false;
-					for ( const key of a.walked ? [ 'foot', 'ih', 'mh', 'wh', 'vh' ] : [ 'foot', 'ah', 'bh' ] ) if ( Math.abs( a[ key ] + ( b[ key ] - a[ key ] ) * t - m[ key ] ) > 0.015 ) fits = false;
+					for ( const key of a.walked ? [ 'foot', 'low', 'ih', 'mh', 'wh', 'vh' ] : [ 'foot', 'ah', 'bh' ] ) if ( Math.abs( a[ key ] + ( b[ key ] - a[ key ] ) * t - m[ key ] ) > 0.015 ) fits = false;
 
 				}
 
@@ -1017,7 +1037,7 @@ export function buildPavement( { roads, size, crossings, field, built, land, at,
 		list.forEach( ( s, i ) => {
 
 			const next = list[ i + 1 ], before = list[ i - 1 ];
-			const steps = Math.max( 1, Math.ceil( s.long / 2.5 ) ), at_ = [];
+			const steps = Math.max( 1, Math.ceil( s.long / DRAPE ) ), at_ = [];
 			for ( let k = i ? 1 : 0; k <= steps; k ++ ) at_.push( s.long * k / steps );
 			for ( const [ x, y ] of across.get( s.road ) ?? [] ) {
 
@@ -1149,7 +1169,22 @@ export function buildPavement( { roads, size, crossings, field, built, land, at,
 		const spot = ( i, j, edge ) => { const x = ( cx + i ) * CELL, y = ( cy + j ) * CELL; return [ x, y, edge, s.run + ( x - s.ax ) * s.ux + ( y - s.ay ) * s.uy ]; };
 		const ring = [ spot( 0, 0, e0 ), spot( 1, 0, e1 ), spot( 1, 1, e2 ), spot( 0, 1, e3 ) ];
 		const walked = paved( s, mx, my ) || field.listAt( mx, my ).some( o => field.edgeOf( o, mx, my ) < WALK && paved( o, mx, my ) );
-		const foot = ( x, y ) => field.height( s, x, y );
+		// (Where two streets' strips lie over each other, at a bend between them or a corner, the upper one's; but not from the foot of a wall to the street along its top.)
+		const foot = ( x, y ) => {
+
+			const own = field.laid( s, x, y );
+			let high = own;
+			for ( const o of field.listAt( x, y ) ) {
+
+				if ( o === s || o.deck ) continue;
+				const dx = x - o.ax, dy = y - o.ay, t = dx * o.ux + dy * o.uy;
+				if ( t > - 0.02 && t < o.long + 0.02 && Math.abs( dx * o.uy - dy * o.ux ) < o.half + 0.01 ) { const h = field.laid( o, x, y ); if ( h > high && h < own + LEDGE ) high = h; }
+
+			}
+
+			return high;
+
+		};
 		// The roadway the streets' own strips leave out.
 		const road = keep( ring, p => - p[ 2 ] );
 		if ( road.length > 2 && road.some( p => ! inStrip( p[ 0 ], p[ 1 ] ) ) ) fill( road.map( ( [ x, y ] ) => [ - x, foot( x, y ) - 0.006, y, x, y ] ), s );
@@ -1172,7 +1207,7 @@ export function buildPavement( { roads, size, crossings, field, built, land, at,
 		if ( out.length > 2 ) {
 
 			const top = keep( out, p => WALK - p[ 2 ] ), beyond = keep( keep( out, p => p[ 2 ] - WALK ), p => WALK + VERGE - p[ 2 ] );
-			if ( top.length > 2 ) walks.fan( top.map( ( [ x, y, e, along ] ) => [ - x, topAt( s, x, y, e ), y, along, Math.max( e, 0.02 ) ] ) );
+			if ( top.length > 2 ) walks.fan( top.map( ( [ x, y, e, along ] ) => [ - x, topAt( s, x, y, e, foot( x, y ) ), y, along, Math.max( e, 0.02 ) ] ) );
 			if ( beyond.length > 2 ) verges.fan( beyond.map( ( [ x, y, e ] ) => { const t = ( e - WALK ) / VERGE, h = topAt( s, x, y, WALK ) - 0.006; return verge( x, y, h + ( at( x, y ) + 0.01 - h ) * t, s, 0 ); } ) );
 
 		}
@@ -1182,7 +1217,7 @@ export function buildPavement( { roads, size, crossings, field, built, land, at,
 			// The kerb's face along the line, toward the street.
 			const [ a, b ] = cut, low = ring.reduce( ( p, q ) => q[ 2 ] < p[ 2 ] ? q : p );
 			const mid = [ ( a[ 0 ] + b[ 0 ] ) / 2, ( a[ 1 ] + b[ 1 ] ) / 2 ];
-			walks.fan( [ [ - a[ 0 ], foot( a[ 0 ], a[ 1 ] ), a[ 1 ], a[ 3 ], 0 ], [ - b[ 0 ], foot( b[ 0 ], b[ 1 ] ), b[ 1 ], b[ 3 ], 0 ], [ - b[ 0 ], topAt( s, b[ 0 ], b[ 1 ], 0 ), b[ 1 ], b[ 3 ], 0.02 ], [ - a[ 0 ], topAt( s, a[ 0 ], a[ 1 ], 0 ), a[ 1 ], a[ 3 ], 0.02 ] ], [ mid[ 0 ] - low[ 0 ], low[ 1 ] - mid[ 1 ] ] );
+			walks.fan( [ [ - a[ 0 ], foot( a[ 0 ], a[ 1 ] ), a[ 1 ], a[ 3 ], 0 ], [ - b[ 0 ], foot( b[ 0 ], b[ 1 ] ), b[ 1 ], b[ 3 ], 0 ], [ - b[ 0 ], topAt( s, b[ 0 ], b[ 1 ], 0, foot( b[ 0 ], b[ 1 ] ) ), b[ 1 ], b[ 3 ], 0.02 ], [ - a[ 0 ], topAt( s, a[ 0 ], a[ 1 ], 0, foot( a[ 0 ], a[ 1 ] ) ), a[ 1 ], a[ 3 ], 0.02 ] ], [ mid[ 0 ] - low[ 0 ], low[ 1 ] - mid[ 1 ] ] );
 
 		}
 
