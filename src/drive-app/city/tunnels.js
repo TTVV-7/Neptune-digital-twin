@@ -864,7 +864,7 @@ function onStreets( city ) {
 
 	}
 
-	return ( x, y ) => ( cells.get( cellOf( x, y ) ) ?? [] ).some( ( [ ax, ay, bx, by, w ] ) => { const ex = bx - ax, ey = by - ay, t = Math.max( 0, Math.min( 1, ( ( x - ax ) * ex + ( y - ay ) * ey ) / ( ex * ex + ey * ey || 1 ) ) ); return Math.hypot( ax + ex * t - x, ay + ey * t - y ) < w; } );
+	return ( x, y ) => ( cells.get( cellOf( x, y ) ) ?? [] ).some( ( [ ax, ay, bx, by, w ] ) => { const ex = bx - ax, ey = by - ay, t = Math.max( 0, Math.min( 1, ( ( x - ax ) * ex + ( y - ay ) * ey ) / ( ex * ex + ey * ey || 1 ) ) ); const ox = ax + ex * t - x, oy = ay + ey * t - y; return Math.sqrt( ox * ox + oy * oy ) < w; } );
 
 }
 

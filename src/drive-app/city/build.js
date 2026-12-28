@@ -130,7 +130,7 @@ class Builder {
 		const ux = b[ 0 ] - a[ 0 ], uy = b[ 1 ] - a[ 1 ], uz = b[ 2 ] - a[ 2 ];
 		const vx = c[ 0 ] - a[ 0 ], vy = c[ 1 ] - a[ 1 ], vz = c[ 2 ] - a[ 2 ];
 		let nx = uy * vz - uz * vy, ny = uz * vx - ux * vz, nz = ux * vy - uy * vx;
-		const length = Math.hypot( nx, ny, nz ) || 1;
+		const length = Math.sqrt( nx * nx + ny * ny + nz * nz ) || 1;
 		nx /= length; ny /= length; nz /= length;
 		for ( let i = 0; i < 3; i ++ ) {
 
@@ -925,10 +925,12 @@ function buildRoads( city, colliders, group, at, close = null ) {
 			for ( const [ ax, ay, bx, by, half, other, onDeck ] of list ) {
 
 				if ( other === number || onDeck !== deck || highway && city.roads[ other - 1 ][ 7 ] ) continue;
-				const dx = bx - ax, dy = by - ay, long = Math.hypot( dx, dy );
+				// (Not Math.hypot here or in the triangles: asked millions of times, and it's far slower.)
+				const dx = bx - ax, dy = by - ay, long = Math.sqrt( dx * dx + dy * dy );
 				if ( long < 0.1 || Math.abs( ( dx * ux + dy * uy ) / long ) > 0.9 ) continue;
 				const t = Math.min( 1, Math.max( 0, ( ( x - ax ) * dx + ( y - ay ) * dy ) / ( long * long ) ) );
-				if ( Math.hypot( x - ax - dx * t, y - ay - dy * t ) < half + 0.2 ) return true;
+				const ox = x - ax - dx * t, oy = y - ay - dy * t;
+				if ( Math.sqrt( ox * ox + oy * oy ) < half + 0.2 ) return true;
 
 			}
 
@@ -1969,7 +1971,7 @@ class Walls {
 		const ux = b[ 0 ] - a[ 0 ], uy = b[ 1 ] - a[ 1 ], uz = b[ 2 ] - a[ 2 ];
 		const vx = c[ 0 ] - a[ 0 ], vy = c[ 1 ] - a[ 1 ], vz = c[ 2 ] - a[ 2 ];
 		let nx = uy * vz - uz * vy, ny = uz * vx - ux * vz, nz = ux * vy - uy * vx;
-		const length = Math.hypot( nx, ny, nz ) || 1;
+		const length = Math.sqrt( nx * nx + ny * ny + nz * nz ) || 1;
 		nx /= length; ny /= length; nz /= length;
 		if ( this.bare && facade !== PLAIN ) {
 
