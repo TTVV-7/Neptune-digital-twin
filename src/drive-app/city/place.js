@@ -8,6 +8,8 @@ import { isIncline, planInclines, stripRound } from './inclines-plan.js';
 import { planStands, standZone } from './stands-plan.js';
 import { levelSheds, outlineOf, planShed } from './sheds-plan.js';
 import { OPEN_ROOF, planRoof } from './roofs-plan.js';
+import { planGolf } from './golf-plan.js';
+import { planGates } from './gates-plan.js';
 import { apronOf, isCampus, planServices, serviceZone } from './services-plan.js';
 import { planPlatforms, platformZone, ringOf } from './platforms-plan.js';
 import { faithOf, planPart, planWorship, wallOf, zoneOf } from './worship-plan.js';
@@ -1698,6 +1700,7 @@ export async function buildPlace( { lat, lon, half: asked, most = Infinity, name
 
 	};
 	const climbs = [];	// the mapped stairs
+	const courses = ( base.layers.land_use ?? [] ).filter( ( [ type, , p ] ) => type === 3 && p.class === 'golf_course' ).map( ( [ , ring ] ) => ring );
 	for ( const [ type, line, p, flags ] of segments ) {
 
 		// (Half on land, half a pier up in the air: cut where a terminal says, so its first part keeps to the ground.)
@@ -1728,7 +1731,9 @@ export async function buildPlace( { lat, lon, half: asked, most = Infinity, name
 		const kind = p.class ?? 'unknown';
 		const boards = region === 'boroughs' && PATHS[ kind ] ? BOARDWALKS.find( b => b.name.test( nameOf( p ) ?? '' ) ) : null;
 		const own = onOurs.get( line );
-		let path = PATHS[ kind ] ?? ( own?.path ? 3 : undefined );
+		// (A lane that keeps within a golf course is its carts'.)
+		const carts = kind === 'service' && ! p.subclass && ! nameOf( p ) && courses.some( ring => line.every( q => inside( ring, ...q ) ) );
+		let path = PATHS[ kind ] ?? ( own?.path || carts ? 3 : undefined );
 		const pier = path && PIERS.find( ( [ test ] ) => test.test( nameOf( p ) ) );
 		if ( pier ) path = pier[ 1 ];
 		const link = ! path && /is_link/.test( p.road_flags ?? '' ) && LINKS[ kind ], highway = kind !== 'motorway' ? 0 : link ? SLIP : HIGHWAY;
@@ -1904,7 +1909,7 @@ export async function buildPlace( { lat, lon, half: asked, most = Infinity, name
 	}
 
 	const counts = {};
-	const wood = new Uint8Array( columns * rows ), tended = new Uint8Array( columns * rows );
+	const wood = new Uint8Array( columns * rows ), tended = new Uint8Array( columns * rows ), linksAt = new Uint8Array( columns * rows );
 	// (Farms by what's grown, and which way each one's rows run: farm-plan.js.)
 	const farm = new Uint8Array( columns * rows ), farmTurn = new Uint8Array( columns * rows );
 	const paint = ( ring, kind, into = kinds, holes = [] ) => {
@@ -1941,6 +1946,8 @@ export async function buildPlace( { lat, lon, half: asked, most = Infinity, name
 	for ( const [ , ring ] of polygons( 'land_use', p => GREEN_USE.has( p.subtype ) && p.class !== 'beach_resort' || p.class === 'grass' || p.class === 'meadow' || p.class === 'garden' ) ) if ( ! parks.some( park => onPark( park, ring, 0.6, 3 ) ) ) paint( ring, GREEN );
 	for ( const [ , ring ] of polygons( 'land', p => GREEN_LAND.has( p.subtype ) ) ) paint( ring, GREEN );
 	for ( const [ , ring ] of polygons( 'land_use', p => TENDED.has( p.subtype ) && p.class !== 'beach_resort' || p.class === 'garden' ) ) if ( Math.abs( area2( ring ) ) < WILD_PARK ) paint( ring, 1, tended );
+	for ( const ring of courses ) paint( ring, 1, linksAt );
+	for ( const [ , ring ] of polygons( 'land_use', p => /^(fairway|green|tee|bunker|driving_range)$/.test( p.class ) ) ) paint( ring, 2, linksAt );
 	for ( const [ , ring ] of polygons( 'land', p => p.subtype === 'sand' ) ) paint( ring, SAND );
 	for ( const [ , ring ] of polygons( 'land_use', p => p.class === 'beach' || p.class === 'beach_resort' ) ) paint( ring, SAND );
 	for ( const ring of station?.rings ?? [] ) paint( ring, LAND );
@@ -3469,6 +3476,8 @@ export async function buildPlace( { lat, lon, half: asked, most = Infinity, name
 		const snowLine = part_?.snow ?? Math.max( part_?.even ? 500 : - Infinity, snowLineAt( lat, undefined, lon ) );
 		const crag = part_?.crag ?? ( part_?.even ? 0 : 0.4 );
 		counts.snowLine = Math.round( snowLine );
+		// (The trees between a golf course's holes, as seen from space: where how tall they are is known, props.js plants them on the grass.)
+		const treeLine = ( i, seen ) => seen === FOREST && linksAt[ i ] === 1 && ! canopy && ! woods;
 		for ( let r = 0; r < rows; r ++ ) for ( let c = 0; c < columns; c ++ ) {
 
 			const i = r * columns + c;
@@ -3481,7 +3490,7 @@ export async function buildPlace( { lat, lon, half: asked, most = Infinity, name
 			let seen = swept && ( NO_FIELD.has( seenAt( i ) ) || was === GREEN && seenAt( i ) === MEADOW ) ? 0 : seenAt( i ), own = cover[ i ];
 			// (A coal yard on a rain coast is no desert: Neptune Terminals, North Vancouver.)
 			if ( works[ i ] && ( seen || own ) === BARE ) { yard ++; seen = own = 0; }
-			if ( seen && ( wood[ i ] || was === GREEN && ! tended[ i ] ) ) kinds[ i ] = seen;
+			if ( seen && ( wood[ i ] || was === GREEN && ! tended[ i ] || treeLine( i, seen ) ) ) kinds[ i ] = seen;
 			else if ( wood[ i ] ) kinds[ i ] = FOREST;
 			// (Nor is the square a landmark stands in bare earth, whatever it looks like from space.)
 			// (Satellites take Sydney's harbour lawns, dry in a summer, for bare earth; and St Petersburg's pale squares for snow.)
@@ -3746,8 +3755,9 @@ export async function buildPlace( { lat, lon, half: asked, most = Infinity, name
 
 	const services = servicesRecord(), bulk = bulkRecord();
 	let roofs = null;
-	const parks_ = parkingLots(), fair = fairground(), cableways = await cablesOver(), inclines = hillways.length ? upTheHills() : null, platforms = region && ( rails.length || trams.length ) ? alongTheTracks() : null, ferries = sailed(), { hard, works: tracked } = paving(), pools = swimming(), over = overs.length ? railsOver() : null;
+	const parks_ = parkingLots(), golf = golfing(), fair = fairground(), cableways = await cablesOver(), inclines = hillways.length ? upTheHills() : null, platforms = region && ( rails.length || trams.length ) ? alongTheTracks() : null, ferries = sailed(), { hard, works: tracked } = paving(), pools = swimming(), over = overs.length ? railsOver() : null;
 	roofs = roofsRecord( platforms );
+	const gates = gatesRecord();
 	if ( airfield ) {
 
 		airfield.record.planes = parkPlanes( airfield.record, airfield.gates, buildings, half );
@@ -3763,7 +3773,7 @@ export async function buildPlace( { lat, lon, half: asked, most = Infinity, name
 		id: 'place', name, credit: PLACE_CREDIT + ( recorded?.length ? RECORDS_CREDIT[ region ] ?? '' : '' ) + ( photographed?.facts?.length ? LOOKS_CREDIT[ region ] ?? '' : '' ) + ( kept ? STREETS_CREDIT[ region ] ?? '' : trees ? listed.credit : '' ) + ( woods ? TREES_CREDIT[ region ] ?? '' : '' ) + ( land ? SPACE.LAND_CREDIT : '' ) + ( crops && counts.farms ? crops.credit : '' ) + groundCredit( region, lat, lon ), origin: [ lat, lon ], size: [ 2 * half, 2 * half ], raised: Math.round( raised ), dry: counts.dry ?? 0, cos: cos0,
 		starts: [ { name, at: start.at, heading: start.heading } ],
 		ground: { columns, rows, spacing, west: - half, north: half, kinds_names: KINDS, heights, kinds, moved, ...( basins.length ? { basins: basins.map( b => [ ...b ] ) } : {} ), ...( land?.canopy ? { canopy: land.canopy } : {} ), ...( counts.farms ? { farm, farmTurn } : {} ), shores: narrows ? withNarrows( shoreFromRings( outlines, { columns, rows, spacing, half } ), narrows, i => kinds[ i ] === SEA || kinds[ i ] === LAKE, dug ) : shoreFromRings( outlines, { columns, rows, spacing, half } ), ...part_?.bank ? { walled: true } : {} },
-		graded: true, ...( ramparts.length ? { ramparts } : {} ), ...( airfield ? { airport: airfield.record } : {} ), ...parks_, ...sports, ...power && { power }, ...( graves.length || station ) && { grounds: groundsRecord() }, ...worship.list.length && { worship }, ...stands.length && { stands: standsRecord() }, ...inclines && { inclines }, ...platforms && { platforms }, ...sheds.length && { sheds: shedsRecord() }, ...services && { services }, ...roofs && { roofs }, ...bulk && { bulk }, ...harbours.industrial.length || harbours.docks.length ? { industrial: harbours.industrial, cranes: harbours.cranes ?? [], docks: harbours.docks } : {}, ...standalone.length && { works: standalone.map( ( [ kind, x, y, r, h, pick ] ) => [ kind, Math.round( x * 10 ), Math.round( y * 10 ), Math.round( r * 10 ) / 10, Math.round( h * 10 ) / 10, pick ] ) }, ...wonder && { wonder: wonder.id, ...wonder.water && { water: wonder.water }, ...wonder.drive && { drive: wonder.drive }, calm: !! wonder.calm && ! town, views: viewsOf( wonder, [ lat, lon ], cos0 ) }, region, styles, buildings: notHere.size ? buildings.filter( b => ! notHere.has( b ) ) : buildings, roads: standing, lanes, crosswalks, ...( names ? { names } : {} ), ...( el ? { el } : {} ), ...( over ? { over } : {} ), ...( lifted.length ? { viaducts: lifted } : {} ), ...( skyparks ? { skyparks } : {} ), ...( cableways ? { cableways } : {} ), ...( piered.size ? { piers: standing.flatMap( ( road, i ) => piered.has( road ) ? [ i ] : [] ) } : {} ), ...( jetties.length ? { pier_lines: jetties } : {} ), ...( ferries.length ? { ferries } : {} ), rails: rails.filter( ( _, i ) => ! paved[ i ] ), trams, ...crooked.length && { crooked: { lines: crooked, width: part_.crooked.width, deep: part_.crooked.deep } }, landmarks: icons.map( icon => ( { id: icon.id, ...( icon.as ? { as: icon.as } : {} ), ...( icon.kit ? {} : { code: true } ), at: [ + icon.e.toFixed( 1 ), + icon.n.toFixed( 1 ) ], heading: icon.heading, summit: icon.summit, ...icon.foot && { foot: icon.foot }, ...icon.yard && { yard: icon.yard }, ...icon.bare && { bare: icon.bare }, ...icon.works && { works: icon.works }, ...icon.parts && { parts: icon.parts }, ...icon.pits && { pits: icon.pits }, ...icon.deck && { deck: true }, ...icon.floats && { afloat: true }, ...icon.ride && { ride: icon.ride }, ...icon.skaters && { skaters: icon.skaters }, ...icon.ball && { ball: true }, size: icon.size ?? [ icon.reach * 2, icon.reach * 2 ], view: viewOf( icon, icon.e, icon.n ) ?? undefined } ) ).concat( ports.filter( icon => ! icons.includes( icon ) ).map( icon => ( { id: icon.id, off: true, at: [ + icon.e.toFixed( 1 ), + icon.n.toFixed( 1 ) ], heading: icon.heading, works: icon.works, size: icon.size } ) ) ), props, named_roads: {}, bridges: suspended, ...crossings.length && { spans: crossings }, ...parkbridges.length && { parkbridges }, under, passages, entrances, ...trees && { trees, ...! kept && { listed: true } }, ...street && { street }, ...woods && { woods }, ...fair && { fair }, ...hard.length && { hard }, ...tracked && { tracked }, ...pools.length && { pools }, ...stairs.length && { stairs },
+		graded: true, ...( ramparts.length ? { ramparts } : {} ), ...( airfield ? { airport: airfield.record } : {} ), ...parks_, ...golf && { golf }, ...gates && { gates }, ...sports, ...power && { power }, ...( graves.length || station ) && { grounds: groundsRecord() }, ...worship.list.length && { worship }, ...stands.length && { stands: standsRecord() }, ...inclines && { inclines }, ...platforms && { platforms }, ...sheds.length && { sheds: shedsRecord() }, ...services && { services }, ...roofs && { roofs }, ...bulk && { bulk }, ...harbours.industrial.length || harbours.docks.length ? { industrial: harbours.industrial, cranes: harbours.cranes ?? [], docks: harbours.docks } : {}, ...standalone.length && { works: standalone.map( ( [ kind, x, y, r, h, pick ] ) => [ kind, Math.round( x * 10 ), Math.round( y * 10 ), Math.round( r * 10 ) / 10, Math.round( h * 10 ) / 10, pick ] ) }, ...wonder && { wonder: wonder.id, ...wonder.water && { water: wonder.water }, ...wonder.drive && { drive: wonder.drive }, calm: !! wonder.calm && ! town, views: viewsOf( wonder, [ lat, lon ], cos0 ) }, region, styles, buildings: notHere.size ? buildings.filter( b => ! notHere.has( b ) ) : buildings, roads: standing, lanes, crosswalks, ...( names ? { names } : {} ), ...( el ? { el } : {} ), ...( over ? { over } : {} ), ...( lifted.length ? { viaducts: lifted } : {} ), ...( skyparks ? { skyparks } : {} ), ...( cableways ? { cableways } : {} ), ...( piered.size ? { piers: standing.flatMap( ( road, i ) => piered.has( road ) ? [ i ] : [] ) } : {} ), ...( jetties.length ? { pier_lines: jetties } : {} ), ...( ferries.length ? { ferries } : {} ), rails: rails.filter( ( _, i ) => ! paved[ i ] ), trams, ...crooked.length && { crooked: { lines: crooked, width: part_.crooked.width, deep: part_.crooked.deep } }, landmarks: icons.map( icon => ( { id: icon.id, ...( icon.as ? { as: icon.as } : {} ), ...( icon.kit ? {} : { code: true } ), at: [ + icon.e.toFixed( 1 ), + icon.n.toFixed( 1 ) ], heading: icon.heading, summit: icon.summit, ...icon.foot && { foot: icon.foot }, ...icon.yard && { yard: icon.yard }, ...icon.bare && { bare: icon.bare }, ...icon.works && { works: icon.works }, ...icon.parts && { parts: icon.parts }, ...icon.pits && { pits: icon.pits }, ...icon.deck && { deck: true }, ...icon.floats && { afloat: true }, ...icon.ride && { ride: icon.ride }, ...icon.skaters && { skaters: icon.skaters }, ...icon.ball && { ball: true }, size: icon.size ?? [ icon.reach * 2, icon.reach * 2 ], view: viewOf( icon, icon.e, icon.n ) ?? undefined } ) ).concat( ports.filter( icon => ! icons.includes( icon ) ).map( icon => ( { id: icon.id, off: true, at: [ + icon.e.toFixed( 1 ), + icon.n.toFixed( 1 ) ], heading: icon.heading, works: icon.works, size: icon.size } ) ) ), props, named_roads: {}, bridges: suspended, ...crossings.length && { spans: crossings }, ...parkbridges.length && { parkbridges }, under, passages, entrances, ...trees && { trees, ...! kept && { listed: true } }, ...street && { street }, ...woods && { woods }, ...fair && { fair }, ...hard.length && { hard }, ...tracked && { tracked }, ...pools.length && { pools }, ...stairs.length && { stairs },
 	};
 	progress( 0.9, 'Nearly there' );
 	return { city, took: { all: Date.now() - began, fetched }, counts: { ...counts, buildings: buildings.length, roads: roads.length, trees: props.tree.length / 2, bytes: built.bytes + ways.bytes + base.bytes + elevation.bytes + ( land?.bytes ?? 0 ) + ( crops?.bytes ?? 0 ), land: land?.bytes ?? 0, release: version } };
@@ -4147,6 +4157,28 @@ export async function buildPlace( { lat, lon, half: asked, most = Infinity, name
 		return polygons( 'water', p => p.class === 'swimming_pool' && ! /"(location|indoor|covered)\\?":\\?"(indoor|roof|rooftop|underground|yes)/.test( p.source_tags ?? '' ) )
 			.filter( ( [ , ring ] ) => ring.every( ( [ x, y ] ) => Math.abs( x ) < half && Math.abs( y ) < half ) && Math.abs( area2( ring ) ) > 24 )
 			.map( ( [ , ring ] ) => dm( ring ) );
+
+	}
+
+	// The gates and toll booths over the lanes (gates-plan.js), but at a landmark's own model or on the airport's ground.
+	function gatesRecord() {
+
+		const spots = ( base.layers.infrastructure ?? [] ).filter( ( [ type, at, p ] ) => type === 1 && /^(lift_gate|swing_gate|toll_booth)$/.test( p.class ) && inFrame( ...at ) && ! landmarks.some( icon => partOf( icon, at[ 0 ] - icon.e, at[ 1 ] - icon.n ) || inYard( [ { ...icon, at: [ icon.e, icon.n ] } ], ...at ) ) && ! airfield?.test.on( ...at, 9 ) );
+		if ( ! spots.length ) return null;
+		const { onStreet, housed } = streetsAndHouses(), { wet } = groundOf();
+		const list = planGates( spots.map( ( [ , at, p ] ) => [ ...at, p.class ] ), roads, { hand: drivesOn( [ lat, lon ] ), half: half - 4, free: ( x, y ) => ! onStreet( x, y ) && ! housed( x, y ) && ! wet( x, y ) } );
+		counts.gates = list.length;
+		return list.length ? list : null;
+
+	}
+
+	// The golf courses (golf-plan.js), but where a landmark's own model or the airport stands.
+	function golfing() {
+
+		const free = ( x, y ) => ! landmarks.some( icon => partOf( icon, x - icon.e, y - icon.n ) || inYard( [ { ...icon, at: [ icon.e, icon.n ] } ], x, y ) ) && ! airfield?.test.on( x, y, 9 );
+		const golf = planGolf( polygons( 'land_use', p => p.subtype === 'golf' ), { cut: ring => clipRing( ring, - half, - half, half, half ), free, half: half - 4 } );
+		counts.golf = golf?.pins.length ?? 0;
+		return golf;
 
 	}
 

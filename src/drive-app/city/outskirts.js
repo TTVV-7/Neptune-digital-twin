@@ -36,7 +36,7 @@ const NEAR = 250;
 const FURNISH = { small: 200, large: 350 }, UNFURNISH = 250;
 
 // The near things looked through each frame, in turn.
-const NEAR_THINGS = [ [ 'yards', 'models' ], [ 'streetlife', 'shops', 'kerb' ], [ 'gardens', 'rooftops', 'fronts', 'works', 'power', 'worship', 'grounds', 'stands', 'platforms', 'sheds', 'services', 'openRoofs', 'bulk', 'landings' ] ];
+const NEAR_THINGS = [ [ 'yards', 'models' ], [ 'streetlife', 'shops', 'kerb' ], [ 'gardens', 'rooftops', 'fronts', 'works', 'power', 'worship', 'grounds', 'stands', 'platforms', 'sheds', 'services', 'openRoofs', 'gates', 'pins', 'bulk', 'landings' ] ];
 
 // The bytes a group's shapes hold, each array counted once.
 export function weightOf( group ) {

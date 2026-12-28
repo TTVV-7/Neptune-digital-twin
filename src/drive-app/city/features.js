@@ -173,7 +173,7 @@ function kit() {
 		memorial: mergeGeometries( [ box( 1.6, 0.25, 1.0, 0x8f8b84, 0, 0, 0 ), box( 1.1, 1.5, 0.35, 0x6f6d68, 0, 0.25, 0 ), box( 0.7, 0.45, 0.02, 0xb08d57, 0, 1.0, 0.19 ) ] ),
 		// (A billboard: its face toward +z, the instance's colour the poster's.)
 		billboard: mergeGeometries( [ tube( 0.16, 5, 0x4a4f55, - 2, 0, 0 ), tube( 0.16, 5, 0x4a4f55, 2, 0, 0 ), box( 6.4, 3.3, 0.25, 0x2b2e31, 0, 4.6, 0 ), box( 6, 2.9, 0.04, 0xffffff, 0, 4.8, 0.14 ), box( 2.2, 0.5, 0.04, 0xf4f0ea, - 1.5, 6.7, 0.17 ) ] ),
-		pin: mergeGeometries( [ tube( 0.02, 2.1, 0xf4f0ea, 0, 0, 0, 5 ), box( 0.02, 0.32, 0.5, 0xd8343a, 0, 1.76, 0.26 ) ] ),
+		pin: mergeGeometries( pinParts() ),
 		// --- a gas station (its length along z) ---
 		canopy: mergeGeometries( [ box( 1, 0.55, 1, 0xf4f0ea, 0, 4.8, 0 ), box( 1.01, 0.18, 1.01, 0xffffff, 0, 4.98, 0 ) ] ),
 		column: tube( 0.16, 4.8, 0xd9dde0, 0, 0, 0, 8 ),
@@ -202,6 +202,20 @@ function kit() {
 		camperStripe: mergeGeometries( [ box( 2.03, 0.22, 5.2, 0xffffff, 0, 1.0, 0 ) ] ),
 		campTable: mergeGeometries( [ box( 0.8, 0.06, 1.8, 0x9a7a52, 0, 0.74, 0 ), box( 0.28, 0.05, 1.8, 0x9a7a52, - 0.62, 0.44, 0 ), box( 0.28, 0.05, 1.8, 0x9a7a52, 0.62, 0.44, 0 ), box( 1.5, 0.74, 0.08, 0x7a5f3f, 0, 0, - 0.65 ), box( 1.5, 0.74, 0.08, 0x7a5f3f, 0, 0, 0.65 ) ] ),
 	};
+
+}
+
+const pinParts = () => [ drum( 0.02, 2.1, 0xf4f0ea, 0, 0, 0, 5 ), box( 0.02, 0.32, 0.5, 0xd8343a, 0, 1.76, 0.26 ) ];
+
+// A golf course's flags by themselves, out past the first square: [ [ e, n ] ] (dm).
+export function buildPins( pins, at ) {
+
+	const group = new Group(), squares = [], flags = new Copies( mergeGeometries( pinParts() ), paintedMaterial(), 96 );
+	group.name = 'pins';
+	flags.smash = 'pin';
+	for ( const [ e10, n10 ] of pins ) flags.add( e10 / 10, at( e10 / 10, n10 / 10 ), n10 / 10, hash( e10, n10 ) * 6, 0, 1, 1, 1, 0xffffff );
+	flags.build( group, squares, false, NEAR );
+	return { group, count: pins.length, update( camera ) { for ( const cell of squares ) cell.mesh.visible = Math.hypot( cell.x - camera.x, cell.z - camera.z ) < cell.range + cell.half; } };
 
 }
 

@@ -24,6 +24,7 @@ import { mirrored } from './signals.js';
 import { ownStops } from './new-york-plan.js';
 import { european } from './regions.js';
 import { lotTest, postsIn } from './car-parks.js';
+import { mownRings } from './golf-plan.js';
 import { NEWEST } from '../fetch-again.js';
 
 // The city's trees and street things (scripts/blender/city-props.py's models): street trees,
@@ -837,8 +838,8 @@ function parkTrees( city, at, roadsNear, random, put, look, given = null, known 
 	// clump of grass and a boulder on each kind of ground, and whether its trees are a forest's.
 	// How far from a street's edge each thing is planted (m).
 	const CLEAR = { tree: 3.6, shrub: 1.3, grass: 0.6, rock: 1.6 };
-	// (And none of them in a car park; the trees somebody has mapped on its islands stay.)
-	const onLot = lotTest( city.lots ), near = onLot ? ( e, n, by ) => roadsNear( e, n, by ) || onLot( e, n ) : roadsNear;
+	// (And none of them in a car park or on a fairway; the trees somebody has mapped on its islands stay.)
+	const onLot = lotTest( [ ...city.lots ?? [], ...mownRings( city.golf ) ] ), near = onLot ? ( e, n, by ) => roadsNear( e, n, by ) || onLot( e, n ) : roadsNear;
 	const WILD = {
 		forest: { tree: look.each.forest, mix: look.forest, forest: true, shrub: look.each.shrub ?? 260 },
 		frost: { tree: look.each.forest * 1.4, mix: [ [ 'fir', 0.6 ], [ 'spruce', 0.4 ] ], forest: true },

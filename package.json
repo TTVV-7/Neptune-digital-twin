@@ -151,6 +151,8 @@
     "test:city-platforms": "node --test scripts/test-city-platforms.mjs",
     "test:city-services": "node --test scripts/test-city-services.mjs",
     "test:city-roofs": "node --test scripts/test-city-roofs.mjs",
+    "test:city-golf": "node --test scripts/test-city-golf.mjs",
+    "test:city-gates": "node --test scripts/test-city-gates.mjs",
     "test:city-bulk": "node --test scripts/test-city-bulk.mjs",
     "test:city-sheds": "node --test scripts/test-city-sheds.mjs",
     "test:city-worship": "node --test scripts/test-city-worship.mjs",
