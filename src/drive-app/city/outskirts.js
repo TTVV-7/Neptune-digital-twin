@@ -38,6 +38,17 @@ const FURNISH = { small: 200, large: 350 }, UNFURNISH = 250;
 // The near things looked through each frame, in turn.
 const NEAR_THINGS = [ [ 'yards', 'models' ], [ 'streetlife', 'shops', 'kerb' ], [ 'gardens', 'rooftops', 'fronts', 'works', 'power', 'worship', 'grounds', 'stands', 'platforms', 'sheds', 'services', 'bulk', 'landings' ] ];
 
+// How far (m) from the ride a square is asked for. A phone waits till the ride's on its way to one: asked for
+// from the middle of the first square, a ring of them was built as the page opened, some 250 MB of it, and
+// iPhones closed the page. Till then the land out there is the plain land past it (wide-land.js).
+export function reachOf( { small, flying, range, speed } ) {
+
+	if ( flying ) return small ? 1800 : 2600;
+	const fast = Math.abs( speed ) * 25;
+	return Math.min( small ? Math.max( 500, fast ) : Math.max( 1300, range + 150, fast ), 2600 );
+
+}
+
 // The bytes a group's shapes hold, each array counted once.
 export function weightOf( group ) {
 
@@ -395,7 +406,7 @@ export function createOutskirts( { data, scene, look = null, shared = {}, shadow
 			if ( ! driving || now - last < 300 ) return;
 			last = now;
 			// (Past where the haze closes, so a square's there before it could be seen.)
-			const reach = Math.min( flying ? ( small ? 1800 : 2600 ) : Math.max( small ? 1000 : 1300, range + 150, Math.abs( speed ) * 25 ), 2600 );
+			const reach = reachOf( { small, flying, range, speed } );
 			const sides = flying ? 1 : BEHIND, farOf = ( tile, off ) => farAs( off, tile.dx - east, tile.dy - north, heading, sides );
 			const squares = [];
 			for ( const [ key, tile ] of tiles ) if ( tile.state !== 'making' ) { const off = away( tile, east, north ); squares.push( { key, tile, away: off, far: farOf( tile, off ), bytes: tile.bytes ?? 0 } ); }
