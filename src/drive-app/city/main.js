@@ -63,7 +63,7 @@ import { buildPoles } from './poles.js';
 import { buildCatenary } from './catenary.js';
 import { buildOpenRoofs } from './open-roofs.js';
 import { lotsOf, planStations } from './roofs-plan.js';
-import { courseRings } from './golf-plan.js';
+import { courseRings, mownRings } from './golf-plan.js';
 import { buildBulk } from './bulk.js';
 import { buildLandings } from './ferry-landings.js';
 import { buildPower } from './power.js';
@@ -1485,7 +1485,7 @@ async function openCity( id, { hold = false } = {} ) {
 		const onStream = streamTest( streams );
 		// (Nor over a ramp down to a tunnel.)
 		const onCut = openingTest( built.under.openings );
-		const onField = airfieldTest( data.airport ), onPower = powerTest( data.power ), onYard = groundsTest( data.grounds ), onStand = groundsTest( data.stands ), onHillway = groundsTest( data.inclines ), onPlatform = groundsTest( data.platforms ), underShed = groundsTest( data.sheds ), onApron = groundsTest( data.services ), onHeap = groundsTest( data.bulk ), onPlot = groundsTest( data.plots ), underRoof = groundsTest( data.roofs ), onCourse = data.golf ? lotTest( courseRings( data.golf ) ) : null, taken = ( e, n ) => !! onField?.clear( e, n ) || !! onPower?.( e, n ) || !! onYard?.( e, n ) || !! onStand?.( e, n ) || !! onHillway?.( e, n ) || onPlatform?.( e, n ) || underShed?.( e, n ) || onApron?.( e, n ) || onHeap?.( e, n ) || onPlot?.( e, n ) || underRoof?.( e, n ) || onCut( e, n, 0.8 ) || !! built.sports?.on( e, n ) || onFeature( e, n ) || onStream( e, n ),
+		const onField = airfieldTest( data.airport ), onPower = powerTest( data.power ), onYard = groundsTest( data.grounds ), onStand = groundsTest( data.stands ), onHillway = groundsTest( data.inclines ), onPlatform = groundsTest( data.platforms ), underShed = groundsTest( data.sheds ), onApron = groundsTest( data.services ), onHeap = groundsTest( data.bulk ), onPlot = groundsTest( data.plots ), underRoof = groundsTest( data.roofs ), onCourse = data.golf ? lotTest( courseRings( data.golf ) ) : null, onMown = data.golf ? lotTest( mownRings( data.golf ) ) : null, taken = ( e, n ) => !! onMown?.( e, n ) || !! onField?.clear( e, n ) || !! onPower?.( e, n ) || !! onYard?.( e, n ) || !! onStand?.( e, n ) || !! onHillway?.( e, n ) || onPlatform?.( e, n ) || underShed?.( e, n ) || onApron?.( e, n ) || onHeap?.( e, n ) || onPlot?.( e, n ) || underRoof?.( e, n ) || onCut( e, n, 0.8 ) || !! built.sports?.on( e, n ) || onFeature( e, n ) || onStream( e, n ),
 			// (Trees do grow between a golf course's holes.)
 			claimed = ( e, n ) => onCourse?.( e, n ) || taken( e, n );
 		if ( hero ) built.colliders.add( hero.scene );
@@ -1844,7 +1844,7 @@ async function openCity( id, { hold = false } = {} ) {
 				built.wires = buildWires( wirePlan, built.heightAt );
 				built.group.add( built.wires.group );
 				console.info( 'City Drive: wires', JSON.stringify( built.wires.count ) );
-				const fuelled = stations?.fuel.length || data.golf?.pins.length ? { ...features, ...stations?.fuel.length && { fuel: stations.fuel }, ...data.golf?.pins.length && { pins: data.golf.pins } } : features;
+				const fuelled = stations?.fuel.length || data.golf?.pins.length ? { ...features, ...stations?.fuel.length && { fuel: stations.fuel }, ...data.golf?.pins.length && { pins: data.golf.pins, greens: [], tees: [], bunkers: [] } } : features;
 				if ( stations?.fuel.length ) built.pumps = stations.fuel.map( ( [ e10, n10 ] ) => [ e10 / 10, n10 / 10 ] );
 				if ( fuelled ) {
 

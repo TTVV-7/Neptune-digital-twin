@@ -2,16 +2,19 @@
 each on its plinth. python statues.py OUT.glb [preview]
 Metres, on the ground, looking along +z. The figure is white (the game tints it bronze, green bronze or stone); the
 plinth's in its own granite."""
+import json
 import math
 import sys
 import os
 
 sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
 import bpy  # noqa: E402
+import bmesh  # noqa: E402
 import numpy as np  # noqa: E402
 from lib import export, mat, reset  # noqa: E402
 from mason import Kit  # noqa: E402
 from sculpt import cutdown, egg, limb, melt, net, place  # noqa: E402
+from beasts import lion  # noqa: E402
 
 AHEAD = math.pi / 2
 MADE = {}
@@ -170,7 +173,14 @@ def build():
     def one(name, make, floor=0.4):
         k = Kit()
         make(k)
-        out.append(k.node(name, 1.6, floor, 24))
+        o = k.node(name, 1.6, floor, 24)
+        # (Every face looking out: the game lights a figure by its normals as they are, not by the side seen.)
+        bm = bmesh.new()
+        bm.from_mesh(o.data)
+        bmesh.ops.recalc_face_normals(bm, faces=bm.faces)
+        bm.to_mesh(o.data)
+        bm.free()
+        out.append(o)
 
     def standing(pose, tall=2.3, tris=1500, high=1.9, wide=1.05, steps=1):
         def make(k):
@@ -262,6 +272,37 @@ def build():
             k.ball(fig, 1, (x, y + h / 2, z), (r, h / 2 + 0.02, r * 0.88), 16, 10)
             y += h
     one("stones", stones)
+
+    # Animals: the two lions; and the game's own ones ( beasts.json: held still by three.js from cities/kit/wild ).
+    def cast(k, points, faces, at, size):
+        k.add(fig, [(at[0] + x * size, at[1] + y * size, at[2] + z * size) for x, y, z in points], faces, 62)
+
+    def lying(lies, w, d, h, size, tris):
+        def make(k):
+            top = plinth(k, stone, w, d, h, 1)
+            k.box(fig, (w * 0.86, 0.08, d * 0.93), (0, top, 0))
+            cast(k, *cutdown(*net(*lion(lies), 0.0175), tris), (0, top + 0.07, 0), size)
+        return make
+    one("lion", lying(False, 1.35, 3.0, 1.5, 1.28, 4600))
+    one("lionlies", lying(True, 1.45, 3.0, 1.3, 1.36, 4200))
+    with open(os.path.join(os.path.dirname(os.path.abspath(__file__)), "beasts.json")) as f:
+        still = json.load(f)
+
+    def stands(name, w, d, h, size, back=0.0):
+        def make(k):
+            top = plinth(k, stone, w, d, h, 1)
+            k.box(fig, (w * 0.86, 0.07, d * 0.92), (0, top, 0))
+            cast(k, still[name]["points"], still[name]["faces"], (0, top + 0.065, back), size)
+        return make
+    one("bear", stands("bear", 1.35, 2.5, 0.9, 1.0))
+    one("stag", stands("elk", 1.2, 2.5, 1.0, 1.0, -0.12))
+    one("elephant", stands("elephant", 1.5, 3.0, 0.9, 1.4))
+
+    def horse(k):
+        top = plinth(k, stone, 1.3, 2.9, 1.3, 1)
+        k.box(fig, (1.1, 0.08, 2.6), (0, top, 0))
+        place(k, fig, "horse", "walk", (0, top + 0.07, 0.05), 2.7, AHEAD, 2300)
+    one("horse", horse)
     return out
 
 
@@ -284,6 +325,7 @@ if __name__ == "__main__":
             o.location.x = (i % 6) * 3.6 - 9
             o.location.y = (i // 6) * 5.5
         bpy.data.materials["figure"].node_tree.nodes["Principled BSDF"].inputs["Base Color"].default_value = (0.16, 0.22, 0.17, 1)
+        look("/tmp/sf/prev/statuesd", (0, 2.4, -11), 15, [(28, 6), (118, 6)], 1500)
         look("/tmp/sf/prev/statues", (0, 2.4, -1.0), 15, [(0, 9)], 1500)
         look("/tmp/sf/prev/statuesb", (3, 4.0, -5.5), 6.5, [(40, 3), (120, 3)], 800)
         look("/tmp/sf/prev/statuesc", (5.4, 3.1, 0), 3.4, [(20, 4)], 800)

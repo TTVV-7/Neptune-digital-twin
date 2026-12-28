@@ -1666,7 +1666,13 @@ function buildRoads( city, colliders, group, at, close = null ) {
 
 			}
 
-		} else add( colliders, walks.mesh( materialOf( 'deck-walk' ) ), 'sidewalks' );
+		} else {
+
+			add( colliders, walks.mesh( materialOf( 'deck-walk' ) ), 'sidewalks' );
+			// (A ready-made city's golf courses: its car parks are extras.js's.)
+			if ( city.golf ) add( colliders, layGolf( city.golf, { ground: city.ground, at, sheet: new Sheet( [ [ 'pave', 4 ] ] ), rough: ( close.dry ?? 0 ) > 0.3 } ).mesh( materialOf( 'lot' ) ), 'lots' );
+
+		}
 		if ( region && walks.position.length ) add( colliders, walks.mesh( materialOf( 'deck-walk' ) ), 'deck-walks' );
 		if ( cycling.length ) { const over = onWalk && field ? overWalks( field, at, onWalk ) : ( e, n, y ) => y; for ( const [ paint, corners ] of cycling ) lines[ paint ].quad( ...corners.map( ( [ x, y, z ] ) => [ x, over( - x, z, y, paint === 'white' ? 0.065 : 0.05 ), z ] ) ); }
 		add( colliders, roads.mesh( materialOf( 'road' ) ), 'roads' );
