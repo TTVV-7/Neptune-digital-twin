@@ -146,18 +146,8 @@ export function roadProfiles( roads, ground, half ) {
 
 }
 
-// A spot's triangle in the land as it's drawn (build.js's landHeight): its three points and how much of each.
-function cornersAt( { columns, rows, spacing, half }, x, y ) {
-
-	const c = ( x + half ) / spacing, r = ( half - y ) / spacing;
-	if ( c < 0 || r < 0 || c >= columns - 1 || r >= rows - 1 ) return null;
-	const c0 = Math.floor( c ), r0 = Math.floor( r ), fc = c - c0, fr = r - r0, i = r0 * columns + c0;
-	return fc + fr <= 1 ? [ i, i + 1, i + columns, 1 - fc - fr, fc, fr ] : [ i + columns + 1, i + columns, i + 1, fc + fr - 1, 1 - fc, 1 - fr ];
-
-}
-
 const SAMPLE = 2.5;		// m along a road between the spots looked at
-const OFF = 0.1;		// m the land may be off a road before the road keeps heights of its own
+const OFF = 0.18;		// m the land may be off a road before the road keeps heights of its own
 export const BANK = 0.9;	// m down to the metre out: how such a road's side falls to the land
 const SHOULDER = 0.3, REACH = 6;	// m past its edge that are level with it, where it has no sidewalk, and how far out its bank can go
 
@@ -171,20 +161,40 @@ const SHOULDER = 0.3, REACH = 6;	// m past its edge that are level with it, wher
  */
 export function bedsOf( streets, { heights, still, ...grid } ) {
 
-	const { columns, rows } = grid, edge = i => i % columns === 0 || i % columns === columns - 1 || i < columns || i >= columns * ( rows - 1 );
-	const spots = streets.map( ( { line, wide, shelf = SHOULDER, profile } ) => {
+	const { columns, rows, spacing, half, west = - half, north = half } = grid;
+	const fixed = Uint8Array.from( heights, ( _, i ) => still( i ) || i % columns === 0 || i % columns === columns - 1 || i < columns || i >= columns * ( rows - 1 ) ? 1 : 0 );
+	// The spots looked at along the roads, all in a row (there are hundreds of thousands): the land's triangle each is in
+	// (its three points and how much of each), the height wanted, and how far the three have to go between them for that.
+	let most = 0, count = 0;
+	const acrossOf = ( wide, shelf ) => Math.ceil( ( wide + shelf + 0.1 ) / 2.5 ) * 2, stepsOf = long => Math.max( 1, Math.round( long / SAMPLE ) );
+	for ( const { line, wide, shelf = SHOULDER } of streets ) for ( let k = 1; k < line.length; k ++ ) most += ( stepsOf( Math.hypot( line[ k ][ 0 ] - line[ k - 1 ][ 0 ], line[ k ][ 1 ] - line[ k - 1 ][ 1 ] ) ) + 1 ) * ( acrossOf( wide, shelf ) + 1 );
+	const points = new Int32Array( most * 3 ), parts = new Float32Array( most * 3 ), wanted = new Float32Array( most ), shares = new Float32Array( most ), starts = [ 0 ];
+	for ( const { line, wide, shelf = SHOULDER, profile } of streets ) {
 
 		// (Its middle, its edges and between, close enough that no point of the land comes up through it unseen.)
-		const at = [], out = wide + shelf + 0.1, across = Math.ceil( out / 2.5 ) * 2, offs = Array.from( { length: across + 1 }, ( _, i ) => out * ( 2 * i / across - 1 ) );
+		const out = wide + shelf + 0.1, across = acrossOf( wide, shelf );
 		let far = 0;
 		for ( let k = 1; k < line.length; k ++ ) {
 
-			const [ ax, ay ] = line[ k - 1 ], [ bx, by ] = line[ k ], long = Math.hypot( bx - ax, by - ay ), n = Math.max( 1, Math.round( long / SAMPLE ) );
+			const [ ax, ay ] = line[ k - 1 ], [ bx, by ] = line[ k ], long = Math.hypot( bx - ax, by - ay ), n = stepsOf( long );
 			if ( long < 0.05 ) continue;
-			for ( let s = 0; s <= n; s ++ ) for ( const o of offs ) {
+			for ( let s = 0; s <= n; s ++ ) {
 
-				const t = s / n, three = cornersAt( grid, ax + ( bx - ax ) * t - ( by - ay ) / long * o, ay + ( by - ay ) * t + ( bx - ax ) / long * o );
-				if ( three ) at.push( [ ...three, profile( far + long * t ) ] );
+				const t = s / n, high = profile( far + long * t );
+				for ( let q = 0; q <= across; q ++ ) {
+
+					const o = out * ( 2 * q / across - 1 ), c = ( ax + ( bx - ax ) * t - ( by - ay ) / long * o - west ) / spacing, r = ( north - ay - ( by - ay ) * t - ( bx - ax ) / long * o ) / spacing;
+					if ( c < 0 || r < 0 || c >= columns - 1 || r >= rows - 1 ) continue;
+					// (The triangles build.js's landHeight has.)
+					const c0 = Math.floor( c ), r0 = Math.floor( r ), fc = c - c0, fr = r - r0, i = r0 * columns + c0, first = fc + fr <= 1, m = count * 3;
+					points[ m ] = first ? i : i + columns + 1; points[ m + 1 ] = first ? i + 1 : i + columns; points[ m + 2 ] = first ? i + columns : i + 1;
+					parts[ m ] = first ? 1 - fc - fr : fc + fr - 1; parts[ m + 1 ] = first ? fc : 1 - fc; parts[ m + 2 ] = first ? fr : 1 - fr;
+					let all = 0;
+					for ( let e = m; e < m + 3; e ++ ) if ( ! fixed[ points[ e ] ] ) all += parts[ e ] * parts[ e ];
+					shares[ count ] = all < 0.02 ? 0 : 1 / all;
+					wanted[ count ++ ] = high;
+
+				}
 
 			}
 
@@ -192,34 +202,30 @@ export function bedsOf( streets, { heights, still, ...grid } ) {
 
 		}
 
-		return at;
+		starts.push( count );
 
-	} );
-	const fixed = i => still( i ) || edge( i ), land = ( [ a, b, d, u, v, w ] ) => heights[ a ] * u + heights[ b ] * v + heights[ d ] * w;
-	const move = ( [ a, b, d, u, v, w ], by ) => {
+	}
 
-		const p = fixed( a ) ? 0 : u, q = fixed( b ) ? 0 : v, r = fixed( d ) ? 0 : w, all = p * p + q * q + r * r;
-		if ( all < 0.02 ) return;
-		heights[ a ] += by * p / all;
-		heights[ b ] += by * q / all;
-		heights[ d ] += by * r / all;
+	const land = k => heights[ points[ k * 3 ] ] * parts[ k * 3 ] + heights[ points[ k * 3 + 1 ] ] * parts[ k * 3 + 1 ] + heights[ points[ k * 3 + 2 ] ] * parts[ k * 3 + 2 ];
+	const move = ( k, by ) => {
+
+		by *= shares[ k ];
+		if ( by ) for ( let e = k * 3; e < k * 3 + 3; e ++ ) if ( ! fixed[ points[ e ] ] ) heights[ points[ e ] ] += by * parts[ e ];
 
 	};
-	const all = spots.flat();
 	// (Back and forth, so that neither end of a road has the last word.)
-	for ( let pass = 0; pass < 16; pass ++ ) for ( let k = 0; k < all.length; k ++ ) { const one = all[ pass & 1 ? all.length - 1 - k : k ]; move( one, ( one[ 6 ] - land( one ) ) * 0.4 ); }
+	for ( let pass = 0; pass < 16; pass ++ ) for ( let n = 0; n < count; n ++ ) { const k = pass & 1 ? count - 1 - n : n; move( k, ( wanted[ k ] - land( k ) ) * 0.4 ); }
 	// (Lowering the land under one may take it from under the next, which then needs heights of its own too.)
 	const own = streets.map( () => false );
 	for ( let round = 0; round < 6; round ++ ) {
 
 		let more = false;
-		spots.forEach( ( list, k ) => { if ( ! own[ k ] && list.some( one => Math.abs( one[ 6 ] - land( one ) ) > OFF ) ) own[ k ] = more = true; } );
+		own.forEach( ( had, s ) => { if ( ! had ) for ( let k = starts[ s ]; k < starts[ s + 1 ]; k ++ ) if ( Math.abs( wanted[ k ] - land( k ) ) > OFF ) { own[ s ] = more = true; break; } } );
 		if ( ! more ) break;
-		const under = spots.filter( ( _, k ) => own[ k ] ).flat();
 		for ( let pass = 0; pass < 24; pass ++ ) {
 
 			let left = 0;
-			for ( const one of under ) { const over = land( one ) - one[ 6 ]; if ( over > 0.02 ) { move( one, - over ); left ++; } }
+			own.forEach( ( mine, s ) => { if ( mine ) for ( let k = starts[ s ]; k < starts[ s + 1 ]; k ++ ) { const over = land( k ) - wanted[ k ]; if ( over > 0.02 ) { move( k, - over ); left ++; } } } );
 			if ( ! left ) break;
 
 		}
@@ -230,8 +236,8 @@ export function bedsOf( streets, { heights, still, ...grid } ) {
 	streets.forEach( ( { id, line, wide, shelf = SHOULDER, profile }, k ) => {
 
 		if ( ! own[ k ] ) return;
-		let far = 0, last = null;
-		const put = ( x, y, d ) => { const next = [ Math.round( x * 10 ), Math.round( y * 10 ), Math.round( profile( d ) * 100 ) ]; if ( last && ( last[ 0 ] !== next[ 0 ] || last[ 1 ] !== next[ 1 ] ) ) beds.push( id, ...last, ...next, Math.round( wide * 10 ), Math.round( shelf * 10 ) ); last = next; };
+		let far = 0;
+		const pts = [], put = ( x, y, d ) => { const next = [ Math.round( x * 10 ), Math.round( y * 10 ), Math.round( profile( d ) * 100 ) ], last = pts[ pts.length - 1 ]; if ( ! last || last[ 0 ] !== next[ 0 ] || last[ 1 ] !== next[ 1 ] ) pts.push( next ); };
 		line.forEach( ( [ x, y ], i ) => {
 
 			if ( i ) {
@@ -245,68 +251,113 @@ export function bedsOf( streets, { heights, still, ...grid } ) {
 			put( x, y, far );
 
 		} );
+		// (As long as each can be: straight on, and climbing evenly.)
+		for ( let from = 0; from < pts.length - 1; ) {
+
+			let to = from + 1;
+			while ( to + 1 < pts.length && to - from < 12 ) {
+
+				const [ ax, ay, ah ] = pts[ from ], [ bx, by, bh ] = pts[ to + 1 ], ex = bx - ax, ey = by - ay, l2 = ex * ex + ey * ey || 1;
+				let fits = true;
+				for ( let i = from + 1; i <= to && fits; i ++ ) { const [ x, y, h ] = pts[ i ], t = ( ( x - ax ) * ex + ( y - ay ) * ey ) / l2; fits = Math.abs( ah + ( bh - ah ) * t - h ) < 1.6 && Math.abs( ( x - ax ) * ey - ( y - ay ) * ex ) < 1.6 * Math.sqrt( l2 ); }
+				if ( ! fits ) break;
+				to ++;
+
+			}
+
+			beds.push( id, ...pts[ from ], ...pts[ to ], Math.round( wide * 10 ), Math.round( shelf * 10 ) );
+			from = to;
+
+		}
 
 	} );
 	return beds;
 
 }
 
-const CELL = 16, SIZE = 9, indexes = new WeakMap(), ALONG = [];
-// Which stretches are near each square of the place.
+const CELL = 10, SIZE = 9, FACTS = 9, indexes = new WeakMap(), ALONG = new Float64Array( 512 );
+// Which stretches are near each square of the place: the squares' lists one after another, and each stretch's
+// facts in m (its start, which way and how far, its height and climb, its shelf's width, one over its length and that squared).
 function indexOf( beds ) {
 
-	let map = indexes.get( beds );
-	if ( map ) return map;
-	indexes.set( beds, map = new Map() );
-	for ( let i = 0; i < beds.length; i += SIZE ) {
+	let index = indexes.get( beds );
+	if ( index ) return index;
+	const count = beds.length / SIZE, facts = new Float64Array( count * FACTS ), street = new Int32Array( count ), box = new Int32Array( count * 4 );
+	let c0 = Infinity, r0 = Infinity, c1 = - Infinity, r1 = - Infinity;
+	for ( let n = 0; n < count; n ++ ) {
 
-		const reach = ( beds[ i + 7 ] + beds[ i + 8 ] ) / 10 + REACH, x0 = Math.min( beds[ i + 1 ], beds[ i + 4 ] ) / 10 - reach, x1 = Math.max( beds[ i + 1 ], beds[ i + 4 ] ) / 10 + reach, y0 = Math.min( beds[ i + 2 ], beds[ i + 5 ] ) / 10 - reach, y1 = Math.max( beds[ i + 2 ], beds[ i + 5 ] ) / 10 + reach;
-		for ( let c = Math.floor( x0 / CELL ); c <= Math.floor( x1 / CELL ); c ++ ) for ( let r = Math.floor( y0 / CELL ); r <= Math.floor( y1 / CELL ); r ++ ) { const key = c * 65536 + r; if ( ! map.has( key ) ) map.set( key, [] ); map.get( key ).push( i ); }
+		const i = n * SIZE, ax = beds[ i + 1 ] / 10, ay = beds[ i + 2 ] / 10, bx = beds[ i + 4 ] / 10, by = beds[ i + 5 ] / 10, wide = ( beds[ i + 7 ] + beds[ i + 8 ] ) / 10, reach = wide + REACH, l2 = ( bx - ax ) ** 2 + ( by - ay ) ** 2;
+		street[ n ] = beds[ i ];
+		facts.set( [ ax, ay, bx - ax, by - ay, beds[ i + 3 ] / 100, ( beds[ i + 6 ] - beds[ i + 3 ] ) / 100, wide, 1 / Math.sqrt( l2 ), 1 / l2 ], n * FACTS );
+		box.set( [ Math.floor( ( Math.min( ax, bx ) - reach ) / CELL ), Math.floor( ( Math.max( ax, bx ) + reach ) / CELL ), Math.floor( ( Math.min( ay, by ) - reach ) / CELL ), Math.floor( ( Math.max( ay, by ) + reach ) / CELL ) ], n * 4 );
+		c0 = Math.min( c0, box[ n * 4 ] ); c1 = Math.max( c1, box[ n * 4 + 1 ] ); r0 = Math.min( r0, box[ n * 4 + 2 ] ); r1 = Math.max( r1, box[ n * 4 + 3 ] );
 
 	}
 
-	return map;
+	const columns = count ? c1 - c0 + 1 : 0, rows = count ? r1 - r0 + 1 : 0, starts = new Int32Array( columns * rows + 1 );
+	// (Only the squares it does come near: a long one across them leaves out most of its box.)
+	const each = ( n, visit ) => {
+
+		const f = n * FACTS, reach = facts[ f + 6 ] + REACH + CELL * 0.7072;
+		for ( let r = box[ n * 4 + 2 ]; r <= box[ n * 4 + 3 ]; r ++ ) for ( let c = box[ n * 4 ]; c <= box[ n * 4 + 1 ]; c ++ ) {
+
+			const x = ( c + 0.5 ) * CELL - facts[ f ], y = ( r + 0.5 ) * CELL - facts[ f + 1 ], t = Math.max( 0, Math.min( 1, ( x * facts[ f + 2 ] + y * facts[ f + 3 ] ) * facts[ f + 8 ] ) );
+			if ( ( x - facts[ f + 2 ] * t ) ** 2 + ( y - facts[ f + 3 ] * t ) ** 2 < reach * reach ) visit( ( r - r0 ) * columns + c - c0 );
+
+		}
+
+	};
+	for ( let n = 0; n < count; n ++ ) each( n, k => { starts[ k + 1 ] ++; } );
+	for ( let k = 0; k < columns * rows; k ++ ) starts[ k + 1 ] += starts[ k ];
+	const list = new Int32Array( starts[ columns * rows ] ), at = starts.slice();
+	for ( let n = 0; n < count; n ++ ) each( n, k => { list[ at[ k ] ++ ] = n; } );
+	indexes.set( beds, index = { facts, street, starts, list, c0, r0, columns, rows } );
+	return index;
 
 }
 
 /** How high it is at ( x, y ) (m), where the land's at `land`: on a street with heights of its own, that; beside one, the bank it stands on. */
 export function bedHeight( beds, x, y, land ) {
 
-	const near = indexOf( beds ).get( Math.floor( x / CELL ) * 65536 + Math.floor( y / CELL ) );
-	if ( ! near ) return land;
+	const { facts, street, starts, list, c0, r0, columns, rows } = indexOf( beds );
+	const c = Math.floor( x / CELL ) - c0, r = Math.floor( y / CELL ) - r0;
+	if ( c < 0 || r < 0 || c >= columns || r >= rows ) return land;
+	const end = starts[ r * columns + c + 1 ];
 	let sum = 0, weight = 0, bank = land;
-	for ( let k = 0; k < near.length; ) {
+	for ( let k = starts[ r * columns + c ]; k < end; ) {
 
 		// (Each street by the nearest of its stretches. Inside a bend two are as near as each other and not as high, so
 		// there it goes over from one to the other little by little: the further out from the middle, the longer that takes.)
-		const street = beds[ near[ k ] ], from = k;
+		const from = k, id = street[ list[ k ] ], wide = facts[ list[ k ] * FACTS + 6 ];
 		let least = Infinity;
-		for ( ; k < near.length && beds[ near[ k ] ] === street; k ++ ) {
+		for ( ; k < end && street[ list[ k ] ] === id && k - from < 256; k ++ ) {
 
-			const i = near[ k ], ax = beds[ i + 1 ] / 10, ay = beds[ i + 2 ] / 10, ex = beds[ i + 4 ] / 10 - ax, ey = beds[ i + 5 ] / 10 - ay, along = ( ( x - ax ) * ex + ( y - ay ) * ey ) / ( ex * ex + ey * ey ), t = Math.max( 0, Math.min( 1, along ) );
-			const d = ALONG[ ( k - from ) * 2 + 1 ] = Math.sqrt( ( x - ax - ex * t ) ** 2 + ( y - ay - ey * t ) ** 2 );
+			const f = list[ k ] * FACTS, dx = x - facts[ f ], dy = y - facts[ f + 1 ], ex = facts[ f + 2 ], ey = facts[ f + 3 ], along = ( dx * ex + dy * ey ) * facts[ f + 8 ], t = along < 0 ? 0 : along > 1 ? 1 : along;
+			const ox = dx - ex * t, oy = dy - ey * t, d = ox * ox + oy * oy;
 			ALONG[ ( k - from ) * 2 ] = along;
+			ALONG[ ( k - from ) * 2 + 1 ] = d;
 			if ( d < least ) least = d;
 
 		}
 
-		const i0 = near[ from ], wide = ( beds[ i0 + 7 ] + beds[ i0 + 8 ] ) / 10, d = least;
-		if ( d >= wide + REACH ) continue;
+		if ( least >= ( wide + REACH ) * ( wide + REACH ) ) continue;
+		least = Math.sqrt( least );
+		const over = 0.35 * least + 1e-3, most = ( least + over ) * ( least + over );
 		let high = 0, whole = 0;
 		for ( let n = from; n < k; n ++ ) {
 
-			const w = 1 - ( ALONG[ ( n - from ) * 2 + 1 ] - least ) / ( 0.35 * least + 1e-3 );
-			if ( w <= 0 ) continue;
+			const d = ALONG[ ( n - from ) * 2 + 1 ];
+			if ( d >= most ) continue;
 			// (On past its ends as steep as it is, so that a straight road's stretches agree.)
-			const i = near[ n ], past = least / Math.hypot( beds[ i + 4 ] - beds[ i + 1 ], beds[ i + 5 ] - beds[ i + 2 ] ) * 10, t = Math.max( - past, Math.min( 1 + past, ALONG[ ( n - from ) * 2 ] ) );
-			high += ( beds[ i + 3 ] + ( beds[ i + 6 ] - beds[ i + 3 ] ) * t ) / 100 * w;
+			const f = list[ n ] * FACTS, w = 1 - ( Math.sqrt( d ) - least ) / over, past = least * facts[ f + 7 ], t = Math.max( - past, Math.min( 1 + past, ALONG[ ( n - from ) * 2 ] ) );
+			high += ( facts[ f + 4 ] + facts[ f + 5 ] * t ) * w;
 			whole += w;
 
 		}
 
 		high /= whole;
-		if ( d < wide ) { const w = ( 1 - d / wide ) ** 4 + 1e-6; sum += high * w; weight += w; }
-		else bank = Math.max( bank, high - ( d - wide ) * BANK );
+		if ( least < wide ) { const q = 1 - least / wide, w = q * q * q * q + 1e-6; sum += high * w; weight += w; }
+		else { const h = high - ( least - wide ) * BANK; if ( h > bank ) bank = h; }
 
 	}
 
