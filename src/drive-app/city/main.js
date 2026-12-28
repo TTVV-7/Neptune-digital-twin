@@ -42,6 +42,7 @@ import { KERBS } from './new-york-plan.js';
 import { slowly } from './slices.js';
 import { buildWalkers, loadCrowd } from './walkers.js';
 import { buildCyclists } from './cyclists.js';
+import { buildSkiers } from './skiers.js';
 import { landOf, startWildlife, wildCredits } from './wildlife.js';
 import { buildNet } from './roadnet.js';
 import { buildSignals, kerbside, loneSignals, signalSpots } from './signals.js';
@@ -1755,6 +1756,7 @@ async function openCity( id, { hold = false } = {} ) {
 			built.group.add( built.walkers.group );
 			built.cyclists = buildCyclists( data, net, built.heightAt, { built: buildingTest( built.footprints ), onWalk } );
 			built.group.add( built.cyclists.group );
+			if ( data.runs?.length ) { built.skiers = buildSkiers( data.runs, built.heightAt ); built.group.add( built.skiers.group ); }
 			// Trains on the railways, streetcars where a built place has them.
 			built.trains = buildTrains( models, net, built.heightAt, { city: data, rails: extras.rails, trams: data.trams, freight: ! spec.place || spec.place.lon < - 30, built: buildingTest( built.footprints ), skip: block } );
 			built.group.add( built.trains.group );
@@ -3070,6 +3072,7 @@ renderer.setAnimationLoop( time => {
 		city.walkers?.near.push( ...city.cyclists.near );
 
 	} );
+	guard( 'skiers', () => city?.skiers?.update( camera.position, dt, driver ) );
 	guard( 'traffic', () => city?.traffic?.update( camera.position, dt, driver, city.walkers, city.trains, game.walking ? here : null ) );
 	guard( 'others', () => others.update( dt ) );
 	guard( 'signals', () => city?.signals?.update( camera.position, dt, city.traffic?.clock ?? 0 ) );

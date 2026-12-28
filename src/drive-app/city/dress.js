@@ -62,6 +62,7 @@ import { openingTest } from './tunnels.js';
 import { planPlazas } from './plazas.js';
 import { buildWalkers } from './walkers.js';
 import { buildCyclists } from './cyclists.js';
+import { buildSkiers } from './skiers.js';
 import { lotTest } from './car-parks.js';
 
 // (A pitch as grass.js has what's paved: its middle, its turn, how wide and long.)
@@ -245,6 +246,7 @@ export async function furnishSquare( square, planted, { models, crowd, look, sma
 		} ],
 		[ 'walkers', () => { if ( crowd ) put( 'walkers', buildWalkers( crowd, net, at, { region: city.region, past: made.kerb?.past, stands: [ ...planPlazas( city, { built, roadsNear } ).stands, ...skyFolk( city.skyparks, city.size[ 0 ] / 2 ) ], onWalk: raised ?? undefined, built, roadsNear: roadGrid( { roads: city.roads.filter( road => road[ 2 ] !== 'path' ) } ) } ) ); } ],
 		[ 'cyclists', () => { if ( crowd ) put( 'cyclists', buildCyclists( city, net, at, { built, onWalk: raised } ) ); } ],
+		[ 'skiers', () => { if ( crowd && city.runs?.length ) put( 'skiers', buildSkiers( city.runs, at ) ); } ],
 		[ 'grass', () => { made.lawn = grass?.plot( city, { look, town, paving: [ ...yards.paving ?? [], ...made.fronts?.paving ?? [], ...( city.pitches ?? [] ).map( pitchSpot ) ], dx, dy } ) ?? null; } ],
 	];
 	made.dispose = () => {
@@ -258,6 +260,7 @@ export async function furnishSquare( square, planted, { models, crowd, look, sma
 		made.shops?.dispose();
 		made.walkers?.dispose();
 		made.cyclists?.dispose();
+		made.skiers?.dispose();
 		// (Shapes set out many times over are the kits' own, shared: only their lists of places go.)
 		group.traverse( o => o.isInstancedMesh || o.isBatchedMesh ? o.dispose() : o.geometry?.dispose() );
 
