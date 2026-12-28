@@ -2,7 +2,7 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import { cutOff, levelSheds, outlineOf, planShed } from '../src/drive-app/city/sheds-plan.js';
-import { buildSheds } from '../src/drive-app/city/sheds.js';
+import { buildSheds, hallTest, railsBy } from '../src/drive-app/city/sheds.js';
 
 const box = ( x0, y0, x1, y1 ) => [ [ x0, y0 ], [ x1, y0 ], [ x1, y1 ], [ x0, y1 ] ], track = ( y, x0 = - 400, x1 = 400 ) => [ [ x0, y ], [ x1, y ] ];
 const area = ring => { let sum = 0; ring.forEach( ( q, i ) => { const p = ring[ ( i + 1 ) % ring.length ]; sum += q[ 0 ] * p[ 1 ] - p[ 0 ] * q[ 1 ]; } ); return Math.abs( sum / 2 ); };
@@ -68,5 +68,23 @@ test( 'the ground under a station is level, and as it was away from it', () => {
 	assert.equal( levelSheds( [ box( - 80, - 20, 80, 0 ), box( - 80, 2, 80, 25 ) ], { heights, columns, rows: columns, spacing, half } ), 1 );
 	for ( const [ x, y ] of [ [ - 70, - 10 ], [ 0, 10 ], [ 70, 20 ] ] ) assert.equal( heights[ at( x, y ) ], heights[ at( 0, 0 ) ] );
 	assert.equal( heights[ at( 0, 150 ) ], was[ at( 0, 150 ) ] );
+
+} );
+
+test( 'a raised one stands on arches up to its rails, open where a street goes through', () => {
+
+	const plan = planShed( box( - 100, - 20, 100, 20 ), [ - 14, - 2, 2, 14 ].map( y => track( y ) ) ), rails = { tracks: [ { points: Array.from( { length: 60 }, ( _, i ) => ( { e: - 150 + i * 5, n: 2, h: 9.4 } ) ) } ] };
+	const one = { ...plan, style: 'europe', raised: true, open: [ [ 3 ], [ 3 ], [], [] ], y: 2 };
+	assert.equal( railsBy( one, rails ), 9.4 );
+	// (Not up to a line high over a station that's on the ground, nor by a track that dips under the rest.)
+	assert.equal( railsBy( one, { tracks: [ { points: rails.tracks[ 0 ].points.map( p => ( { ...p, h: 19 } ) ) } ] } ), null );
+	assert.equal( railsBy( one, { tracks: [ ...rails.tracks, ...rails.tracks, { points: rails.tracks[ 0 ].points.map( p => ( { ...p, h: 4 } ) ) } ] } ), 9.4 );
+	const spread = ( shed, given ) => { let low = Infinity, high = - Infinity, sum = 0; for ( const { geometry } of buildSheds( { list: [ shed ] }, { rails: given } ).solid.children ) { const p = geometry.attributes.position.array; for ( let i = 1; i < p.length; i += 3 ) { assert.ok( Number.isFinite( p[ i ] ) ); low = Math.min( low, p[ i ] ); high = Math.max( high, p[ i ] ); } sum += p.length; } return { low, high, sum }; };
+	const up = spread( one, rails ), shut = spread( { ...one, open: [ [], [], [], [] ] }, rails ), down = spread( { ...one, raised: false }, rails );
+	assert.ok( up.low < 2 && up.low > - 1 && up.high > 18 );
+	assert.ok( Math.abs( up.high - down.high - 7.4 ) < 0.01 );
+	assert.ok( up.sum < shut.sum );
+	const inHall = hallTest( { list: [ one ] }, rails );
+	assert.ok( inHall( 0, 0 ) && ! inHall( 0, 60 ) && ! inHall( 200, 0 ) );
 
 } );

@@ -34,7 +34,7 @@ import { buildWorks } from './works.js';
 import { buildWorship } from './worship.js';
 import { buildStands } from './stands.js';
 import { buildPlatforms } from './platforms.js';
-import { buildSheds } from './sheds.js';
+import { buildSheds, hallTest } from './sheds.js';
 import { buildServices } from './services.js';
 import { buildBulk } from './bulk.js';
 import { buildLandings } from './ferry-landings.js';
@@ -156,7 +156,7 @@ export async function plantSquare( square, { kinds, look, wild, trees = true, sh
 	const bridges = await slow( 'bridges', bridgeParts( city, at, { under: roadGrid( { ...city, roads: city.roads.filter( road => ! road[ 3 ] && road[ 2 ] !== 'path' ) } ), built: work.built } ) );
 	if ( ! bridges ) return null;
 	settle( bridges.group, parent, shadows );
-	const elevated = aloft && await slow( 'elevated', elevatedParts( aloft, at, { built: work.built, roadsNear: work.roadsNear, nearestRoad: work.nearestRoad } ) );
+	const elevated = aloft && await slow( 'elevated', elevatedParts( aloft, at, { built: work.built, roadsNear: work.roadsNear, nearestRoad: work.nearestRoad, sheltered: hallTest( city.sheds, aloft, work.roadsNear ) } ) );
 	if ( aloft && ! elevated ) return null;
 	if ( elevated ) settle( elevated.group, parent, shadows );
 	const overpasses = overhead && await slow( 'rail bridges', overParts( overhead, at, { built: work.built, roadsNear: work.roadsNear, streetsNear: roadGrid( { roads: city.roads.filter( road => road[ 2 ] !== 'path' ) } ), own: trackTest( city.rails ) } ) );
@@ -215,7 +215,7 @@ export async function furnishSquare( square, planted, { models, crowd, look, sma
 		[ 'services', () => { if ( city.services ) put( 'services', buildServices( city.services ), shadows ); } ],
 		[ 'landings', () => { const made = city.ferries?.length ? buildLandings( city.ferries ) : null; if ( made ) put( 'landings', made, shadows ); } ],
 		[ 'bulk', () => { if ( city.bulk ) put( 'bulk', buildBulk( city.bulk ), shadows ); } ],
-		[ 'sheds', () => { if ( city.sheds ) put( 'sheds', buildSheds( city.sheds ), shadows ); } ],
+		[ 'sheds', () => { if ( city.sheds ) put( 'sheds', buildSheds( city.sheds, { rails: aloft, roadsNear: work.roadsNear } ), shadows ); } ],
 		[ 'platforms', () => { if ( city.platforms ) put( 'platforms', buildPlatforms( city.platforms ), shadows ); } ],
 		[ 'stands', () => { if ( city.stands ) put( 'stands', buildStands( city.stands, at ), shadows ); } ],
 		[ 'worship', () => { if ( city.worship ) put( 'worship', buildWorship( city.worship, at ), shadows ); } ],

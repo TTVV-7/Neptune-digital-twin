@@ -52,7 +52,7 @@ import { buildWorks } from './works.js';
 import { buildWorship } from './worship.js';
 import { buildStands } from './stands.js';
 import { buildPlatforms } from './platforms.js';
-import { buildSheds } from './sheds.js';
+import { buildSheds, hallTest } from './sheds.js';
 import { buildServices } from './services.js';
 import { buildBulk } from './bulk.js';
 import { buildLandings } from './ferry-landings.js';
@@ -1553,7 +1553,8 @@ async function openCity( id, { hold = false } = {} ) {
 			if ( built.stands ) built.group.add( built.stands.group );
 			built.platforms = data.platforms ? buildPlatforms( data.platforms ) : null;
 			if ( built.platforms ) built.group.add( built.platforms.group );
-			built.sheds = data.sheds ? buildSheds( data.sheds ) : null;
+			built.aloft = data.el ? planElevated( data.el, built.heightAt, streetGrid( data ) ) : null;
+			built.sheds = data.sheds ? buildSheds( data.sheds, { rails: built.aloft, roadsNear } ) : null;
 			if ( built.sheds ) built.group.add( built.sheds.group );
 			built.services = data.services ? buildServices( data.services ) : null;
 			if ( built.services ) built.group.add( built.services.group );
@@ -1687,8 +1688,7 @@ async function openCity( id, { hold = false } = {} ) {
 			// (Stones of the country's own rock: wonders.js.)
 			const stone = lookOf( spec ).stone;
 			if ( stone ) kinds.rock?.[ 0 ].material.color.setHex( stone );
-			// (Nothing tall under a railway up on its structure: elevated.js.)
-			built.aloft = data.el ? planElevated( data.el, built.heightAt, streetGrid( data ) ) : null;
+			// (Nothing tall under a railway up on its structure: elevated.js, above.)
 			built.overhead = data.over ? planOver( data.over, built.heightAt ) : null;
 			const props = buildProps( data, kinds, { at: built.heightAt, roadsNear: roadGrid( data ), nearestRoad: roadIndex( data ), nearestStreet: roadIndex( { roads: data.roads.filter( road => road[ 2 ] !== 'path' && ! road[ 7 ] && road[ 1 ] > 5.5 ) } ), onWalk: walkTest( walkData ), trees, streetTrees, clear: claimed, cut: ( e, n ) => onCut( e, n, 0.6 ) || !! built.aloft?.over( e, n ) || !! built.overhead?.over( e, n ), spots: signalSpots( net, { roadsNear, built: buildingTest( built.footprints ), low: kerbside( data ), twin: KERBS[ data.region ]?.twin } ), lone: loneSignals( net ), look: lookOf( spec ), yards: built.district?.yardTrees } );
 			built.group.add( props.group );
@@ -1742,7 +1742,7 @@ async function openCity( id, { hold = false } = {} ) {
 			// The railways over the streets, and the trains on them.
 			if ( built.aloft ) {
 
-				built.elevated = buildElevated( built.aloft, built.heightAt, { built: buildingTest( built.footprints ), roadsNear, nearestRoad: roadIndex( data ) } );
+				built.elevated = buildElevated( built.aloft, built.heightAt, { built: buildingTest( built.footprints ), roadsNear, nearestRoad: roadIndex( data ), sheltered: hallTest( data.sheds, built.aloft, roadsNear ) } );
 				built.group.add( built.elevated.group );
 				built.elevatedTrains = buildMetro( elevatedRails( built.aloft ), elevatedTrains( built.aloft ) );
 				if ( built.elevatedTrains ) built.group.add( built.elevatedTrains.group );
