@@ -64,6 +64,7 @@ import { buildWalkers } from './walkers.js';
 import { buildCyclists } from './cyclists.js';
 import { buildSkiers } from './skiers.js';
 import { buildStatues, loadStatues } from './statues.js';
+import { buildWindmills, loadWindmills } from './windmills.js';
 import { lotTest } from './car-parks.js';
 
 // (A pitch as grass.js has what's paved: its middle, its turn, how wide and long.)
@@ -226,6 +227,7 @@ export async function furnishSquare( square, planted, { models, crowd, look, sma
 		[ 'pins', () => { if ( city.golf?.pins.length ) put( 'pins', buildPins( city.golf.pins, at ), shadows ); } ],
 		[ 'gates', () => { if ( city.gates ) put( 'gates', buildGates( city.gates, at ), shadows ); } ],
 		[ 'plots', () => { if ( city.plots ) put( 'plots', buildPlots( city.plots, at ), shadows ); } ],
+		[ 'windmills', () => { if ( city.windmills ) put( 'windmills', buildWindmills( city.windmills, at ), shadows ); } ],
 		[ 'statues', () => { if ( city.statues ) put( 'statues', buildStatues( city.statues, at ), shadows ); } ],
 		[ 'poles', () => { if ( city.poles ) put( 'poles', buildPoles( city.poles, at ), shadows ); } ],
 		[ 'tracks', () => { const made = city.rails?.length ? buildTracks( city.rails, at, { timber: city.origin[ 1 ] < - 30 && city.origin[ 1 ] > - 170, skip: ( e, n ) => built( e, n ), street: roadsNear } ) : null; if ( made ) put( 'tracks', made, shadows ); } ],
@@ -268,6 +270,7 @@ export async function furnishSquare( square, planted, { models, crowd, look, sma
 
 	};
 	if ( city.statues ) await loadStatues();
+	if ( city.windmills ) await loadWindmills();
 	for ( const [ name, build ] of steps ) {
 
 		// (One that fails is left out, and the rest go on. One that's a generator is worked out a few milliseconds at a time.)

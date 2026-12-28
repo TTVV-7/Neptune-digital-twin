@@ -15,7 +15,7 @@ const hash = ( a, b = 0 ) => { const v = Math.sin( a * 127.1 + b * 311.7 ) * 437
  */
 export function planFair( city ) {
 
-	const { rings = [], coasters = [] } = city.fair, half = city.size[ 0 ] / 2;
+	const { rings = [], coasters = [], wet = [] } = city.fair, half = city.size[ 0 ] / 2;
 	const parks = rings.map( ring => { const out = []; for ( let i = 0; i + 1 < ring.length; i += 2 ) out.push( [ ring[ i ] / 10, ring[ i + 1 ] / 10 ] ); return out; } );
 	const tracks = coasters.map( ( [ name, closed, line ] ) => { const out = []; for ( let i = 0; i + 1 < line.length; i += 2 ) out.push( [ line[ i ] / 10, line[ i + 1 ] / 10 ] ); return { name, closed: !! closed, line: out }; } );
 	const all = [ ...parks.flat(), ...tracks.flatMap( t => t.line ) ];
@@ -24,7 +24,7 @@ export function planFair( city ) {
 	for ( const [ x, y ] of all ) { x0 = Math.min( x0, x ); x1 = Math.max( x1, x ); y0 = Math.min( y0, y ); y1 = Math.max( y1, y ); }
 	x0 = Math.max( x0, - half - 200 ) - 20; y0 = Math.max( y0, - half - 200 ) - 20; x1 = Math.min( x1, half + 200 ) + 20; y1 = Math.min( y1, half + 200 ) + 20;
 	const columns = Math.max( 1, Math.ceil( ( x1 - x0 ) / CELL ) ), rows = Math.max( 1, Math.ceil( ( y1 - y0 ) / CELL ) );
-	// What's on each cell: 0 nothing, 1 a building, 2 a street, 3 a path, 4 a track, 5 a landmark; and which park it's in.
+	// What's on each cell: 0 nothing, 1 a building, 2 a street, 3 a path, 4 a track, 5 a landmark, 6 water; and which park it's in.
 	const on = new Uint8Array( columns * rows ), park = new Uint8Array( columns * rows );
 	const fill = ( ring, into, value ) => {
 
@@ -54,6 +54,7 @@ export function planFair( city ) {
 	for ( const track of tracks ) sweep( track.line, 2.4, 4 );
 	for ( const { at: [ e, n ], size } of city.landmarks ?? [] ) dab( e, n, Math.max( ...size ) / 2 + 2, 5 );
 	const pairs = line => { const out = []; for ( let i = 0; i + 1 < line.length; i += 2 ) out.push( [ line[ i ] / 10, line[ i + 1 ] / 10 ] ); return out; };
+	for ( const ring of wet ) fill( pairs( ring ), on, 6 );
 	for ( const [ line, width, kind, high ] of city.roads ) if ( ! high ) sweep( pairs( line ), kind === 'path' ? width / 2 : width / 2 + ( width >= 6 ? 2.6 : 0.4 ), kind === 'path' ? 3 : 2 );
 	for ( const [ ring ] of city.buildings ) if ( ring[ 0 ] / 10 > x0 - 200 && ring[ 0 ] / 10 < x1 + 200 && ring[ 1 ] / 10 > y0 - 200 && ring[ 1 ] / 10 < y1 + 200 ) fill( pairs( ring ), on, 1 );
 

@@ -90,6 +90,9 @@ test( 'rides and stalls stand on open ground in the park, clear of each other', 
 	assert.equal( clear( 40, 35 ), false );
 	const again = planFair( city );
 	assert.deepEqual( [ again.rides, again.stalls ], [ rides, stalls ], 'the same park every time' );
+	// (Half of it under water: nothing stands in that.)
+	const lake = planFair( { ...city, fair: { ...city.fair, wet: [ [ - 1500, - 1500, 100, - 1500, 100, 1500, - 1500, 1500 ] ] } } );
+	assert.ok( lake.rides.length > 1 && lake.rides.every( r => r.e - RIDES[ r.kind ] > 10 - 2.5 ), 'a ride in the lake' );
 
 } );
 
