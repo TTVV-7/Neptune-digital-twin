@@ -1,11 +1,11 @@
 // The small things of the street where the open map has them, in place of guessed ones: bicycle racks with as many hoops as there are,
 // drinks machines, ticket and parking machines, post boxes in the country's own shape and colour, bins, bottle banks and dumpsters,
-// parcel lockers, public toilets, drinking fountains, power cabinets and rows of parked motor scooters. streetlife.js draws them;
+// parcel lockers, public toilets, drinking fountains, power cabinets, bollards, blocks and rows of parked motor scooters. streetlife.js draws them;
 // where the map has a kind, street-things.js makes up no more of it.
 
 const hash = ( a, b ) => ( Math.sin( a * 12.9898 + b * 78.233 ) * 43758.5453 % 1 + 1 ) % 1;
 const tagsOf = p => { if ( ! p.source_tags ) return p; try { return { ...JSON.parse( p.source_tags ), ...p }; } catch { return p; } };
-const WHITE = 0xffffff, MOST = 2600;
+const WHITE = 0xffffff, MOST = 3200;
 const DRINKS = [ 0xc8281e, 0xf2f2ee, 0x2a5fa8, 0xf2f2ee ], CABINET = [ 0x77806f, 0x8f9491, 0x5f6f62, 0xa8a69a ];
 export const SCOOTERS = [ 0xb5282a, 0x26282b, 0xe4e4df, 0x2f5f94, 0x5a6166, 0x3f6b52 ];
 // Which of street-things.js's own each kind stands in for.
@@ -54,6 +54,9 @@ export function kindOf( p, { americas = false } = {} ) {
 		case 'toilets': return tags.access === 'customers' || tags.building ? null : { kind: 'toilet', n: 1 };
 		case 'drinking_water': return { kind: 'tap', n: 1 };
 		case 'street_cabinet': return { kind: 'cabinet', n: 1 };
+		// (What it's of, and one that folds down or lifts out is painted to be seen.)
+		case 'bollard': return { kind: 'bollard', n: 1, of: /stone|granite|concrete/.test( tags.material ?? '' ) ? 'stonepost' : /foldable|removable|flexible/.test( tags.bollard ?? '' ) || /red/.test( tags.colour ?? '' ) ? 'foldpost' : 'steelpost' };
+		case 'block': return { kind: 'block', n: 1, of: /stone|rock/.test( tags.material ?? '' ) ? 'boulder' : 'roadblock' };
 
 	}
 	return null;
@@ -61,7 +64,7 @@ export function kindOf( p, { americas = false } = {} ) {
 }
 
 // How much room each needs round its middle (m), how far apart a row of them stands, and the most of it a square gets.
-const ROOM = { rack: [ 0.75, 0.95, 900 ], scooter: [ 0.8, 0.9, 320 ], meter: [ 0.3, 0, 200 ], ticket: [ 0.45, 0, 60 ], locker: [ 1.1, 0, 60 ], news: [ 0.35, 0, 80 ], drinks: [ 0.5, 0, 500 ], post: [ 0.4, 0, 160 ], bin: [ 0.35, 0, 500 ], dumpster: [ 0.9, 0, 200 ], bank: [ 0.9, 0, 300 ], toilet: [ 1.6, 0, 40 ], tap: [ 0.35, 0, 80 ], cabinet: [ 0.6, 0, 160 ] };
+const ROOM = { rack: [ 0.75, 0.95, 900 ], scooter: [ 0.8, 0.9, 320 ], meter: [ 0.3, 0, 200 ], ticket: [ 0.45, 0, 60 ], locker: [ 1.1, 0, 60 ], news: [ 0.35, 0, 80 ], drinks: [ 0.5, 0, 500 ], post: [ 0.4, 0, 160 ], bin: [ 0.35, 0, 500 ], dumpster: [ 0.9, 0, 200 ], bank: [ 0.9, 0, 300 ], toilet: [ 1.6, 0, 40 ], tap: [ 0.35, 0, 80 ], cabinet: [ 0.6, 0, 160 ], bollard: [ 0.14, 0, 900 ], block: [ 0.5, 0, 160 ] };
 const NEAR = [ [ 0, 0 ], ...[ 0.6, 1.2, 1.9, 2.7 ].flatMap( r => Array.from( { length: 8 }, ( _, i ) => [ r * Math.sin( i * Math.PI / 4 ), r * Math.cos( i * Math.PI / 4 ) ] ) ) ];
 
 /**
@@ -97,7 +100,7 @@ export function planFinds( things, { half = Infinity, free = () => true, way = (
 	// (More of a kind than a phone can draw, in Amsterdam or Osaka: some of them all over, not the first tiles' alone.)
 	const total = {};
 	for ( const [ , , { kind, n } ] of wanted ) total[ kind ] = ( total[ kind ] ?? 0 ) + n;
-	for ( const [ x0, y0, { kind, n, covered, colour } ] of wanted ) {
+	for ( const [ x0, y0, { kind, n, covered, colour, of } ] of wanted ) {
 
 		const [ room, step, most ] = ROOM[ kind ], share = most / total[ kind ], own = hash( x0, y0 );
 		if ( share < 1 && own > share || all >= MOST ) continue;
@@ -106,7 +109,7 @@ export function planFinds( things, { half = Infinity, free = () => true, way = (
 		let wall = null;
 		if ( /drinks|ticket|locker/.test( kind ) ) for ( const d of [ 0.7, 1.4 ] ) for ( let i = 0; i < 8 && wall === null; i ++ ) if ( housed( x0 + Math.sin( i * Math.PI / 4 ) * d, y0 + Math.cos( i * Math.PI / 4 ) * d ) ) wall = i * Math.PI / 4;
 		// (The map's spot is a metre or two out as often as not: the nearest there's room at. One well inside a building stays there, unseen.)
-		const spot = NEAR.find( ( [ a, b ] ) => free( x0 + a, y0 + b, room ) && clear( x0 + a, y0 + b, room ) );
+		const spot = ( kind === 'bollard' ? NEAR.slice( 0, 9 ) : NEAR ).find( ( [ a, b ] ) => free( x0 + a, y0 + b, room ) && clear( x0 + a, y0 + b, room ) );
 		if ( ! spot ) continue;
 		const x = x0 + spot[ 0 ], y = y0 + spot[ 1 ], out = to + Math.PI, near = road && road.far < 6;
 		kinds[ kind ] = ( kinds[ kind ] ?? 0 ) + 1;
@@ -133,6 +136,7 @@ export function planFinds( things, { half = Infinity, free = () => true, way = (
 		else if ( kind === 'bank' ) stand( 'bottlebank', x, y, near ? out : to, colour ?? [ 0x2f7a4a, 0x2c62a0, 0xe0b52a ][ Math.floor( own * 97 ) % 3 ], room );
 		else if ( kind === 'dumpster' ) stand( 'dumpster', x, y, near ? out : to, [ 0x33553f, 0x4a5056, 0x2f4f7a, 0x33553f ][ Math.floor( own * 97 ) % 4 ], room );
 		else if ( kind === 'news' ) stand( 'newsbox', x, y, near ? out : to, [ 0x2f6f9f, 0xd9483b, 0xe0a030, 0x3a7a55 ][ Math.floor( own * 97 ) % 4 ], room );
+		else if ( of ) stand( of, x, y, to, WHITE, room );
 		else if ( kind === 'locker' ) stand( 'parcels', x, y, wall === null ? ( near ? out : to ) : wall + Math.PI, [ 0xf1f1ec, 0xe6b92a, 0xf1f1ec, 0xd9dde0 ][ Math.floor( own * 97 ) % 4 ], room );
 		else stand( { meter: 'paypost', ticket: 'ticketpost', bin: 'bin', toilet: 'toiletbox', tap: 'watertap' }[ kind ], x, y, wall === null ? ( near ? out : to ) : wall + Math.PI, WHITE, room );
 
