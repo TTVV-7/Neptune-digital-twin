@@ -142,6 +142,7 @@
     "test:city-gravel": "node --test scripts/test-city-gravel.mjs",
     "test:city-rain-night": "node --test scripts/test-city-rain-night.mjs",
     "test:city-works": "node --test scripts/test-city-works.mjs",
+    "test:city-fireworks": "node --test scripts/test-city-fireworks.mjs",
     "test:city-steam": "node --test scripts/test-city-steam.mjs",
     "test:city-docks": "node --test scripts/test-city-docks.mjs",
     "test:city-power": "node --test scripts/test-city-power.mjs",

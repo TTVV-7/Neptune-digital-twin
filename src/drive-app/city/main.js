@@ -50,6 +50,7 @@ import { buildNet } from './roadnet.js';
 import { buildSignals, kerbside, loneSignals, signalSpots } from './signals.js';
 import { buildRooftops } from './rooftops.js';
 import { coldness, STEAM } from './steam.js';
+import { createFireworks } from './fireworks.js';
 import { buildSports } from './sports.js';
 import { buildWorks } from './works.js';
 import { buildWorship } from './worship.js';
@@ -693,6 +694,8 @@ function animals( dt, here, tide ) {
 const daytime = startDaytime( { lights, sky, toward: facadeSun, base: weather.base, fog: fogBase.colour, air: AIR } );
 if ( Number.isFinite( parseFloat( params.get( 'time' ) ) ) ) daytime.hold( parseFloat( params.get( 'time' ) ) );
 const reflections = startReflections( sky.dome.material.uniforms );
+// (New Year's Eve: fireworks over whichever city it is.)
+const fireworks = createFireworks( scene );
 const steamSet = Number.isFinite( parseFloat( params.get( 'steam' ) ) ) ? parseFloat( params.get( 'steam' ) ) : null;
 const moving = movingLights();
 // And their beams in the rain (beams.js).
@@ -3013,6 +3016,7 @@ renderer.setAnimationLoop( time => {
 	const { high, asking } = soaring.state;
 	guard( 'outskirts', () => outskirts?.update( { high, asking, driving: !! here, east: ( here ?? driver ).east, north: ( here ?? driver ).north, heading: ( here ?? driver ).heading, speed: ( here ?? driver ).speed, flying: !! driver.aircraft?.on, camera, range: uncover.range || DRAW_RANGE, driver, dt, from: { east, north }, clock: city?.traffic?.clock ?? 0, reachFar: touch ? DRAW_RANGE * 0.73 : 0 } ) );
 	guard( 'wonder', () => { if ( wonder ) { camera.updateMatrixWorld(); wonder.drive?.update( camera ); wonder.update( camera, viewCone.setFromProjectionMatrix( viewWay.multiplyMatrices( camera.projectionMatrix, camera.matrixWorldInverse ) ) ); } } );
+	guard( 'fireworks', () => fireworks.update( dt, driver.active ? driver.y : camera.position.y - 3, ! city || !! city.data?.wonder ) );
 	guard( 'skyline', () => { if ( ! skyline ) return; if ( ! skylineOff ) closing.y = skyline.reach / DRAW_RANGE; const at = here ?? driver; skyline.update( { east: at.east, north: at.north, heading: at.heading, camera, range: high ? 0 : uncover.range || DRAW_RANGE } ); } );
 	guard( 'far towers', () => {
 
