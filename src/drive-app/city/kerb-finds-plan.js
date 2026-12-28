@@ -118,11 +118,12 @@ const NEAR = [ [ 0, 0 ], ...[ 0.6, 1.2, 1.9, 2.7 ].flatMap( r => Array.from( { l
  * @param housed( x, y ) whether a building's there
  * @param americas whether what's thrown out goes in a dumpster (elsewhere, in a container with a coloured lid)
  * @param trod( x, y ) whether it's on a path; barred( x, y ) whether a wall or fence is there; land( x, y ) how high the ground is; wet( x, y ) whether it's water
+ * @param iron whether its bollards are Britain's, of cast iron
  * @param basins whether its drinking fountains are stone troughs
  * @param skip kinds the city has its own of
  * @returns { put: { model: [ x, y (dm), turn (hundredths), colour, ... ] }, kinds: { kind: how many } }, or null
  */
-export function planFinds( things, { half = Infinity, free = () => true, way = () => null, housed = () => false, americas = false, post = [ 'letterbox', 0xe8b818 ], skip = [], trod = () => false, barred = () => false, basins = false, land = () => 0, wet = () => false } = {} ) {
+export function planFinds( things, { half = Infinity, free = () => true, way = () => null, housed = () => false, americas = false, post = [ 'letterbox', 0xe8b818 ], skip = [], trod = () => false, barred = () => false, basins = false, iron = false, land = () => 0, wet = () => false } = {} ) {
 
 	const r = Math.round, put = {}, kinds = {}, stood = new Map(), key = ( x, y ) => Math.floor( x / 4 ) * 65536 + Math.floor( y / 4 );
 	let all = 0;
@@ -203,6 +204,7 @@ export function planFinds( things, { half = Infinity, free = () => true, way = (
 		else if ( kind === 'dumpster' ) stand( 'dumpster', x, y, near ? out : to, [ 0x33553f, 0x4a5056, 0x2f4f7a, 0x33553f ][ Math.floor( own * 97 ) % 4 ], room );
 		else if ( kind === 'news' ) stand( 'newsbox', x, y, near ? out : to, [ 0x2f6f9f, 0xd9483b, 0xe0a030, 0x3a7a55 ][ Math.floor( own * 97 ) % 4 ], room );
 		else if ( kind === 'tap' && basins && [ - 0.9, 0.9 ].every( s => free( x + Math.cos( to ) * s, y - Math.sin( to ) * s, 0.4 ) ) ) stand( 'trough', x, y, wall === null ? ( near ? out : to ) : wall + Math.PI, WHITE, 1 );
+		else if ( of === 'steelpost' && iron ) stand( hash( Math.floor( x0 / 60 ), Math.floor( y0 / 60 ) ) < 0.2 ? 'ironpostwhite' : 'ironpost', x, y, to, WHITE, room );
 		else if ( of ) stand( of, x, y, to, WHITE, room );
 		else if ( kind === 'ticket' ) stand( 'ticketpost', x, y, wall === null ? ( near ? out : to ) : wall + Math.PI, [ 0xe9a91e, 0x1f5f8f, 0xb9bfc2, 0xb8352a ][ Math.floor( own * 97 ) % 4 ], room );
 		else if ( kind === 'locker' ) stand( 'parcels', x, y, wall === null ? ( near ? out : to ) : wall + Math.PI, [ 0xf1f1ec, 0xe6b92a, 0xf1f1ec, 0xd9dde0 ][ Math.floor( own * 97 ) % 4 ], room );

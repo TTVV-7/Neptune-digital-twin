@@ -411,6 +411,14 @@ export function* propsParts( city, kinds, { at, roadsNear, nearestRoad, nearestS
 		}
 
 		if ( city.listed || ! city.trees && ! streetTrees ) each( props.tree, kerb( ( e, n ) => { if ( known( e, n ) ) return; const kind = pickKind( avenue( e, n ) ?? look.street, random() ); put( kind, ...boulevard( e, n ), random() * 6.28, onStreet( kind ) ); } ) );
+		// Avenues and other rows (tree-rows-plan.js), each of one kind and much of a height.
+		for ( const { kind: said, pick, at: spots } of city.treeRows ?? [] ) {
+
+			yield;
+			const kind = said && ( kinds.foliage || kinds[ said ] ) ? said : pickKind( avenue( spots[ 0 ] / 10, spots[ 1 ] / 10 ) ?? look.street, pick ), size = onStreet( kind ), wide = said === 'cypress' || said === 'cedar' || said === 'spruce' ? 0.6 : 1;
+			each( spots, kerb( ( e, n ) => { if ( ! known( e, n ) ) put( kind, e, n, random() * 6.28, size * wide * ( 0.92 + random() * 0.16 ) ); } ) );
+
+		}
 		// Where the map has few street trees (fewer than one to 60 m of street) and the city
 		// no list of its own, they're made up: along each side of most streets, every `look.gap` m, one
 		// kind to a street as a city plants them, on the sidewalk by the kerb.
@@ -422,6 +430,7 @@ export function* propsParts( city, kinds, { at, roadsNear, nearestRoad, nearestS
 		// their wide streets with them ( `lined`, how wide, m ) each of those, still gets its rows wherever none of the map's own stands near.
 		const own_ = new Set(), cellOf = ( e, n ) => Math.floor( e / 9 ) * 8192 + Math.floor( n / 9 );
 		if ( ! bareMap ) each( props.tree, ( e, n ) => own_.add( cellOf( e, n ) ) );
+		for ( const row of city.treeRows ?? [] ) each( row.at, ( e, n ) => own_.add( cellOf( e, n ) ) );
 		const stands = ( e, n ) => { for ( let i = - 9; i < 10; i += 9 ) for ( let k = - 9; k < 10; k += 9 ) if ( own_.has( cellOf( e + i, n + k ) ) ) return true; return false; };
 		// (`look.fill`: a city whose trees are mapped in some streets only has them made up in the others.)
 		const cells = new Map(), blockOf = ( e, n ) => Math.floor( e / 30 ) * 8192 + Math.floor( n / 30 );

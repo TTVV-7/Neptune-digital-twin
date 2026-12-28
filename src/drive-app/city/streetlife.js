@@ -46,6 +46,16 @@ const COATS = [ 0xffffff, 0xd8d0c0, 0x9fb0c8, 0xc9a9a0, 0xb8c8a8 ];
 
 const hash = ( a, b ) => ( Math.sin( a * 12.9898 + b * 78.233 ) * 43758.5453 % 1 + 1 ) % 1;
 
+/** The sign where a lesser street meets a bigger one: the Americas and southern Africa stop, Japan with a red triangle; the rest give way, but where the map has a stop ( `halts`, [ e, n, ... ] dm ) near. */
+export function signOf( [ lat, lon ] = [ 49, - 123 ], halts = [], e = 0, n = 0 ) {
+
+	if ( lon < - 30 && lat < 72 || lat < - 15 && lon > 10 && lon < 41 ) return 'stopsign';
+	if ( lat > 30 && lat < 46 && lon > 129.5 && lon < 146 ) return 'tomare';
+	for ( let i = 0; i + 1 < halts.length; i += 2 ) if ( Math.hypot( halts[ i ] / 10 - e, halts[ i + 1 ] / 10 - n ) < 25 ) return 'stopsign';
+	return 'giveway';
+
+}
+
 // (Made once: the squares past a built place's first, dress.js, use the same shapes.)
 let kitMade = null;
 const kit = () => kitMade ??= makeKit();
@@ -53,10 +63,14 @@ function makeKit() {
 
 	const DARK = 0x2b2e31, WOOD = 0x8a6a45, POST = 0x8d9296;
 	const octagon = ( r, t, hex, z ) => part( new CylinderGeometry( r, r, t, 8 ).rotateY( Math.PI / 8 ).rotateX( Math.PI / 2 ), hex, 0, 2.2, z );
+	const triangle = ( r, t, hex, z ) => part( new CylinderGeometry( r, r, t, 3 ).rotateX( Math.PI / 2 ), hex, 0, 2.24, z );
 	const leaning = ( sign ) => part( new BoxGeometry( 0.6, 0.95, 0.04 ).translate( 0, 0.475, 0 ).rotateX( sign * 0.3 ), 0xffffff, 0, 0, - sign * 0.15 );
 	const leg = ( x, z, tiltX, tiltZ ) => part( new BoxGeometry( 0.07, 2.4, 0.07 ).translate( 0, 1.2, 0 ).rotateX( tiltX ).rotateZ( tiltZ ), 0x3d6fb0, x, 0, z );
 	return {
 		stopsign: mergeGeometries( [ drum( 0.035, 2.5, POST, 0, 0, 0, 6 ), octagon( 0.4, 0.02, 0xf4f4f0, 0.04 ), octagon( 0.35, 0.03, 0xc0252b, 0.05 ), box( 0.42, 0.1, 0.012, 0xf4f4f0, 0, 2.15, 0.07 ) ] ),
+		// (Give way, as most of the world has it: a red-edged white triangle, point down. Japan's stop sign is a red one.)
+		giveway: mergeGeometries( [ drum( 0.035, 2.5, POST, 0, 0, 0, 6 ), triangle( 0.46, 0.02, 0x9a9fa3, 0.036 ), triangle( 0.46, 0.012, 0xc0252b, 0.052 ), triangle( 0.27, 0.012, 0xf4f4f0, 0.064 ) ] ),
+		tomare: mergeGeometries( [ drum( 0.035, 2.5, POST, 0, 0, 0, 6 ), triangle( 0.47, 0.02, 0xf4f4f0, 0.036 ), triangle( 0.43, 0.012, 0xc0252b, 0.052 ), box( 0.36, 0.09, 0.012, 0xf4f4f0, 0, 2.22, 0.058 ) ] ),
 		bin: mergeGeometries( [ drum( 0.3, 0.9, 0x2f4f3a, 0, 0, 0, 10 ), drum( 0.33, 0.1, 0x1f2a24, 0, 0.9, 0, 10 ), box( 0.3, 0.14, 0.02, 0x0e0f10, 0, 0.66, 0.3 ) ] ),
 		newsbox: mergeGeometries( [ box( 0.12, 0.4, 0.12, DARK, 0, 0, 0 ), box( 0.48, 0.8, 0.42, 0xffffff, 0, 0.4, 0 ), box( 0.38, 0.4, 0.02, 0x20262c, 0, 0.72, 0.21 ) ] ),
 		mailbox: mergeGeometries( [
@@ -142,7 +156,7 @@ function makeKit() {
 }
 
 // How far round some of its things what comes after keeps off (m); 0.6 round the rest.
-const ROOMY = { toiletbox: 2, bottlebank: 1.1, dumpster: 1.1, parcels: 1.3, scooter: 0.7, steelpost: 0.25, stonepost: 0.3, foldpost: 0.25, roadblock: 0.8, boulder: 0.8, lookrail: 2.2, trough: 1.1, spyglass: 0.4, viewboard: 0.7, playtower: 4, swing: 2, roundabout: 1.5, seesaw: 1.8, bikehoops: 1.2, newsstand: 1.6, adcolumn: 1, phonebox: 0.9, recycle: 1.2, cabinet: 0.9, planterbox: 0.9, bench: 1.1, bikes: 1.2, terrace: 0.9, trattoria: 0.9, bistro: 0.9, cafe: 1.1, stall: 1.1 };
+const ROOMY = { toiletbox: 2, bottlebank: 1.1, dumpster: 1.1, parcels: 1.3, scooter: 0.7, steelpost: 0.25, ironpost: 0.25, ironpostwhite: 0.25, stonepost: 0.3, foldpost: 0.25, roadblock: 0.8, boulder: 0.8, lookrail: 2.2, trough: 1.1, spyglass: 0.4, viewboard: 0.7, playtower: 4, swing: 2, roundabout: 1.5, seesaw: 1.8, bikehoops: 1.2, newsstand: 1.6, adcolumn: 1, phonebox: 0.9, recycle: 1.2, cabinet: 0.9, planterbox: 0.9, bench: 1.1, bikes: 1.2, terrace: 0.9, trattoria: 0.9, bistro: 0.9, cafe: 1.1, stall: 1.1 };
 
 /**
  * @param city the city's file (its roads, its props' bus stops, lamps and signals, its ground)
@@ -213,6 +227,15 @@ export function buildStreetLife( city, models, at, { nearestStreet, nearestRoad,
 
 	// --- what the map has at the kerb: kerb-finds-plan.js ----------------------------------------
 	for ( const [ name, list ] of Object.entries( city.finds?.put ?? {} ) ) for ( let i = 0; i + 3 < list.length; i += 4 ) put( name, list[ i ] / 10, list[ i + 1 ] / 10, list[ i + 2 ] / 100, list[ i + 3 ] );
+	// --- down the sides of the ski runs: pistes-plan.js ------------------------------------------
+	// (A pole with an orange top, and every fifth a sign of how hard it is: a green circle, a blue square or black diamonds in North America, and a disc of its colour anywhere else.)
+	const marks = city.runMarks ?? [], ours = ( city.origin?.[ 1 ] ?? 0 ) < - 30;
+	for ( let i = 0; i + 3 < marks.length; i += 4 ) {
+
+		const level = marks[ i + 3 ], [ name, hex ] = i / 4 % 5 ? [ 'runpole', 0xffffff ] : ours ? [ [ 'runcircle', 'runcircle', 'runsquare', 'rundiamond', 'rundiamonds' ][ level ], 0xffffff ] : [ 'rundisc', [ 0x2f8f4a, 0x1f62b0, 0xc8202c, 0x17181a, 0x17181a ][ level ] ];
+		put( name, marks[ i ] / 10, marks[ i + 1 ] / 10, marks[ i + 2 ] / 100, hex );
+
+	}
 	const binned = ( city.finds?.kinds.bin ?? 0 ) > 3, posted = ( city.finds?.kinds.post ?? 0 ) > 3;
 
 	// --- stop signs --------------------------------------------------------------------------
@@ -232,7 +255,7 @@ export function buildStreetLife( city, models, at, { nearestStreet, nearestRoad,
 
 		}
 
-		if ( spot ) put( 'stopsign', spot[ 0 ], spot[ 1 ], heading + Math.PI );
+		if ( spot ) put( signOf( city.origin, city.halts, node.e, node.n ), spot[ 0 ], spot[ 1 ], heading + Math.PI );
 
 	}
 
