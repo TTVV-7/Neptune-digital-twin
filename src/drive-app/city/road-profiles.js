@@ -162,8 +162,9 @@ export function roadProfiles( roads, ground, half, { most = MOST, edge = ( x, y 
 			}
 
 			if ( by ) { by[ 5 ] = Math.abs( raw[ i ] - raw[ by[ 1 ] ] - ( raw[ by[ 2 ] ] - raw[ by[ 1 ] ] ) * by[ 3 ] ); by[ 4 ] *= Math.min( 1, Math.max( 0, ( same ? SPLIT : TERRACE ) - by[ 5 ] ) ); }
-			// (A slip road that stops short of the highway it runs into goes with that; any other end stays.)
-			if ( fixed[ i ] ) { if ( least > 1 ) continue; fixed[ i ] = false; }
+			// (A slip road that stops short of the highway it runs into goes with that; any other end stays, as where both halves
+			// come to a bridge.)
+			if ( fixed[ i ] ) { if ( least > 1 || ends.has( by[ 1 ] ) || ends.has( by[ 2 ] ) ) continue; fixed[ i ] = false; }
 			mine[ k ] = by;
 
 		}
