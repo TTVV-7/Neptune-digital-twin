@@ -31,6 +31,7 @@ function kit() {
 		heightPost: box( 0.12, 1, 0.12, STEEL, 0, 0, 0 ),
 		// (A steel hoop over a board in red and white, open below it. By a level crossing in Germany.)
 		cycleHoop: mergeGeometries( [ ...[ - 0.49, 0.49 ].map( z => drum( 0.027, 1.02, STEEL, 0, 0, z, 7 ) ), ...[ 1.03, 0.68 ].map( y => part( new CylinderGeometry( 0.027, 0.027, 1, 7 ).rotateX( Math.PI / 2 ), STEEL, 0, y, 0 ) ), ...Array.from( { length: 7 }, ( _, i ) => box( 0.02, 0.27, 0.95 / 7, i % 2 ? RED : WHITE, 0, 0.72, ( i - 3 ) * 0.95 / 7 ) ) ] ),
+		cycleRail: mergeGeometries( [ ...[ - 0.49, 0.49 ].map( z => drum( 0.03, 1.02, STEEL, 0, 0, z, 7 ) ), ...[ 1.03, 0.55 ].map( y => part( new CylinderGeometry( 0.03, 0.03, 1, 7 ).rotateX( Math.PI / 2 ), STEEL, 0, y, 0 ) ) ] ),
 		tollBooth: mergeGeometries( [
 			box( 1.5, 0.2, 2.7, 0xb4b0a6, 0, 0, 0 ), box( 1.2, 0.95, 1.9, CREAM, 0, 0.2, 0 ), box( 1.12, 1.0, 1.82, GLASS, 0, 1.15, 0 ), box( 1.55, 0.18, 2.3, WHITE, 0, 2.25, 0 ), box( 1.57, 0.08, 2.32, RED, 0, 2.23, 0 ),
 			...[ - 1, 1 ].flatMap( x => [ - 1, 1 ].map( z => box( 0.1, 1.05, 0.1, CREAM, x * 0.56, 1.12, z * 0.91 ) ) ), ...[ - 1, 1 ].map( x => box( 0.3, 0.05, 0.6, STEEL, x * 0.68, 1.14, 0.3 ) ),
@@ -70,7 +71,7 @@ export function buildGates( gates, at ) {
 
 		}
 
-		if ( what === HOOP ) { put( 'cycleHoop', length / 2, 0, 0, length ); continue; }
+		if ( what === HOOP ) { put( up ? 'cycleRail' : 'cycleHoop', length / 2, 0, 0, length ); continue; }
 
 		if ( what === BOOTH ) put( 'tollBooth', - 1.05, 0 );
 		const ahead = what === BOOTH ? 1.9 : 0, pitch = up ? UP : 0;

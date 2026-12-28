@@ -19,10 +19,10 @@ const PAIR = 9;
 
 /**
  * @param points [ [ x, y, the map's class, how high a bar is ] ] (m); roads the record's: [ line (dm), width (m), class ]
- * @param hand 1 where they drive on the right, -1 on the left; free( x, y ) whether a booth has room at a spot; lane: how wide a service lane is (m)
- * @returns [ [ what, x, y of the post (dm), which way its arm lies (hundredths of a radian, clockwise from north), its length (dm), 1 up or 0 down (a bar: how high, dm) ] ]
+ * @param hand 1 where they drive on the right, -1 on the left; free( x, y ) whether a booth has room at a spot; lane: how wide a service lane is (m); plain: hoops of bare steel, as in the Americas
+ * @returns [ [ what, x, y of the post (dm), which way its arm lies (hundredths of a radian, clockwise from north), its length (dm), 1 up or 0 down (a bar: how high, dm; a hoop: 1 plain) ] ]
  */
-export function planGates( points, roads, { hand = 1, half = Infinity, free = () => true, lane = 5 } = {} ) {
+export function planGates( points, roads, { hand = 1, half = Infinity, free = () => true, lane = 5, plain = false } = {} ) {
 
 	const CELL = 40, near = new Map(), key = ( x, y ) => Math.floor( x / CELL ) * 65536 + Math.floor( y / CELL );
 	for ( const [ line, wide, cls ] of roads ) for ( let i = 0; i + 3 < line.length; i += 2 ) {
@@ -68,7 +68,7 @@ export function planGates( points, roads, { hand = 1, half = Infinity, free = ()
 		// (One from either side, one a bike's length after the other, each a little past the middle. Not over a street.)
 		if ( what === HOOP ) {
 
-			if ( ! street ) for ( const side of [ 1, - 1 ] ) { put( side, Math.min( 2.4, wide / 2 + 0.6 ), false ); const gate = gates.at( - 1 ); gate[ 1 ] += Math.round( ux * side * 9 ); gate[ 2 ] += Math.round( uy * side * 9 ); }
+			if ( ! street ) for ( const side of [ 1, - 1 ] ) { put( side, Math.min( 2.4, wide / 2 + 0.6 ), plain ); const gate = gates.at( - 1 ); gate[ 1 ] += Math.round( ux * side * 9 ); gate[ 2 ] += Math.round( uy * side * 9 ); }
 			continue;
 
 		}

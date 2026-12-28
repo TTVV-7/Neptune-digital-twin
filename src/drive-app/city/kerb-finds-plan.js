@@ -27,6 +27,9 @@ export function postOf( lat, lon ) {
 const LIDS = [ [ /^recycling:glass/, 0x2f7a4a ], [ /^recycling:(paper|cardboard|magazines|newspaper)/, 0x2c62a0 ], [ /^recycling:(PET|plastic|cans|beverage_cartons|scrap_metal)/, 0xe0b52a ], [ /^recycling:(organic|green_waste)/, 0x7a5232 ], [ /^recycling:waste/, 0x565c60 ], [ /^recycling:(clothes|shoes)/, 0xd8d8d2 ] ];
 const lidOf = tags => { const all = Object.keys( tags ).filter( key => tags[ key ] === 'yes' ); return LIDS.find( ( [ test ] ) => all.some( key => test.test( key ) ) )?.[ 1 ] ?? ( tags.waste === 'organic' ? 0x7a5232 : null ); };
 
+/** What colour a country's signposts have their arms: orange in Switzerland, white in Germany (Zermatt's, Freiburg's), yellow round them, brown elsewhere. */
+export const armsOf = ( lat, lon ) => lat > 45.7 && lat < 47.75 && lon > 5.9 && lon < 10.5 && ! ( lat > 47.6 && lon < 8.4 ) ? 0xf2a02c : lat > 47.6 && lat < 55 && lon > 6.2 && lon < ( lat < 50.3 ? 12.3 : 14.7 ) ? 0xf1efe8 : lat > 42 && lat < 55 && lon > - 5 && lon < 24 ? 0xf0cb4e : 0x7d5a3a;
+
 /** What one of the map's spots is: { kind, n (how many), covered, colour (a container's lid) }, or null for none of these. */
 export function kindOf( p, { americas = false } = {} ) {
 
@@ -185,7 +188,7 @@ export function planFinds( things, { half = Infinity, free = () => true, way = (
 			// (The middle of the run of ways that lead to paving.)
 			const face = paths ? Math.atan2( paths.reduce( ( sum, t ) => sum + Math.sin( t ), 0 ), paths.reduce( ( sum, t ) => sum + Math.cos( t ), 0 ) ) : road?.turn ?? own * 6.28;
 			kinds[ kind ] = ( kinds[ kind ] ?? 0 ) + 1;
-			if ( kind === 'guide' ) stand( 'guidepost', x, y, face + ( own - 0.5 ), arms, room );
+			if ( kind === 'guide' ) stand( iron ? 'fingerpost' : 'guidepost', x, y, face + ( own - 0.5 ), arms, room );
 			else if ( town ) stand( of, x, y, of === 'viewboard' ? face + Math.PI : face, WHITE, room );
 			else stand( 'infohut', x, y, face, WHITE, 0.9 );
 			continue;

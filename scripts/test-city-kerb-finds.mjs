@@ -1,7 +1,7 @@
 // The street's small things where the map has them (src/drive-app/city/kerb-finds-plan.js): node --test scripts/test-city-kerb-finds.mjs
 import assert from 'node:assert/strict';
 import { test } from 'node:test';
-import { barredBy, facingOf, kindOf, planFinds, postOf, viewFrom } from '../src/drive-app/city/kerb-finds-plan.js';
+import { armsOf, barredBy, facingOf, kindOf, planFinds, postOf, viewFrom } from '../src/drive-app/city/kerb-finds-plan.js';
 import { wayTo } from '../src/drive-app/city/plots-plan.js';
 import { kerbKit } from '../src/drive-app/city/kerb-kit.js';
 import { SMASH } from '../src/drive-app/city/smash.js';
@@ -99,7 +99,7 @@ test( 'too many are thinned out all over, and every shape can be hit by a name t
 	assert.ok( hoops.length > 600 && hoops.length < 1300, `${ hoops.length }` );
 	assert.ok( hoops.filter( q => q[ 1 ] > 3500 ).length > hoops.length * 0.3 );
 	const kit = kerbKit();
-	for ( const name of [ 'barehoop', 'bikeroof', 'scooter', 'ticketpost', 'parcels', 'bottlebank', 'dumpster', 'toiletbox', 'watertap', 'steelpost', 'runpole', 'runcircle', 'runsquare', 'rundiamond', 'rundiamonds', 'rundisc', 'ironpost', 'ironpostwhite', 'stonepost', 'foldpost', 'roadblock', 'boulder', 'trough', 'lookrail', 'spyglass', 'viewboard', 'mapboard', 'infohut', 'guidepost' ] ) {
+	for ( const name of [ 'barehoop', 'bikeroof', 'scooter', 'ticketpost', 'parcels', 'bottlebank', 'dumpster', 'toiletbox', 'watertap', 'steelpost', 'runpole', 'runcircle', 'runsquare', 'rundiamond', 'rundiamonds', 'rundisc', 'ironpost', 'ironpostwhite', 'stonepost', 'foldpost', 'roadblock', 'boulder', 'trough', 'lookrail', 'spyglass', 'viewboard', 'mapboard', 'infohut', 'guidepost', 'fingerpost' ] ) {
 
 		assert.ok( kit[ name ]?.attributes.color, name );
 		kit[ name ].computeBoundingBox();
@@ -119,6 +119,7 @@ test( "a board or a map is off the path, facing it: under a roof out in the coun
 	assert.equal( listOf( off.guidepost ).length, 1 );
 	assert.ok( listOf( off.infohut ).every( ( [ , y, turn ] ) => ! trod( 0, y / 10 ) && Math.cos( turn / 100 ) < - 0.95 ) );
 	assert.ok( listOf( town.mapboard ).length === 1 && listOf( town.viewboard ).length === 1 && ! town.infohut );
+	assert.equal( new Set( [ [ 46.02, 7.75 ], [ 47.99, 7.85 ], [ 47.268, 11.39 ], [ 49.3, - 123.1 ] ].map( q => armsOf( ...q ) ) ).size, 4 );
 	assert.ok( Math.cos( listOf( town.viewboard )[ 0 ][ 2 ] / 100 ) > 0.95 );
 
 } );

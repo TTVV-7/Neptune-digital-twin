@@ -16,7 +16,7 @@ import { highOf, isGate, planGates } from './gates-plan.js';
 import { onPathOf, pathThrough, planPlots, wayTo } from './plots-plan.js';
 import { planPoles } from './poles-plan.js';
 import { electric as electrified, planCatenary } from './catenary-plan.js';
-import { barredBy, planFinds, postOf } from './kerb-finds-plan.js';
+import { armsOf, barredBy, planFinds, postOf } from './kerb-finds-plan.js';
 import { planStatues } from './statues-plan.js';
 import { apronOf, isCampus, planServices, serviceZone } from './services-plan.js';
 import { planPlatforms, platformZone, ringOf } from './platforms-plan.js';
@@ -4244,7 +4244,7 @@ export async function buildPlace( { lat, lon, half: asked, most = Infinity, name
 		const spots = ( base.layers.infrastructure ?? [] ).filter( ( [ type, at, p ] ) => type === 1 && isGate( p ) && inFrame( ...at ) && ! landmarks.some( icon => partOf( icon, at[ 0 ] - icon.e, at[ 1 ] - icon.n ) || inYard( [ { ...icon, at: [ icon.e, icon.n ] } ], ...at ) ) && ! airfield?.test.on( ...at, 9 ) );
 		if ( ! spots.length ) return null;
 		const { onStreet, housed } = streetsAndHouses(), { wet } = groundOf();
-		const list = planGates( spots.map( ( [ , at, p ] ) => [ ...at, p.class, highOf( p ) ] ), roads, { hand: drivesOn( [ lat, lon ] ), half: half - 4, free: ( x, y ) => ! onStreet( x, y ) && ! housed( x, y ) && ! wet( x, y ) } );
+		const list = planGates( spots.map( ( [ , at, p ] ) => [ ...at, p.class, highOf( p ) ] ), roads, { hand: drivesOn( [ lat, lon ] ), plain: lon < - 30 && lon > - 170, half: half - 4, free: ( x, y ) => ! onStreet( x, y ) && ! housed( x, y ) && ! wet( x, y ) } );
 		counts.gates = list.length;
 		return list.length ? list : null;
 
@@ -4293,7 +4293,7 @@ export async function buildPlace( { lat, lon, half: asked, most = Infinity, name
 
 		if ( wonder || ! region || KERBS[ region ]?.whole ) return null;
 		const { onStreet } = streetsAndHouses(), { wet, lie } = groundOf(), open = openGround(), trod = onPathOf( roads );
-		const plan = planFinds( base.layers.infrastructure ?? [], { half: half - 2, way: wayTo( roads ), land: lie, wet, trod, barred: barredBy( plots?.lines ), housed: ( x, y ) => ! open( x, y, 0 ), post: postOf( lat, lon ), iron: lat > 49.8 && lat < 61 && lon > - 11 && lon < 1.8, basins: lat > 45.7 && lat < 48.3 && lon > 5.9 && lon < 15.5, americas: lon < - 30 && lon > - 170, skip: /^(paris|london|rome)$/.test( KERBS[ region ]?.beside ) ? [ 'post', 'bin', 'tap', 'news', 'bollard' ] : [],
+		const plan = planFinds( base.layers.infrastructure ?? [], { half: half - 2, way: wayTo( roads ), land: lie, wet, trod, barred: barredBy( plots?.lines ), housed: ( x, y ) => ! open( x, y, 0 ), post: postOf( lat, lon ), arms: armsOf( lat, lon ), iron: lat > 49.8 && lat < 61 && lon > - 11 && lon < 1.8, basins: lat > 45.7 && lat < 48.3 && lon > 5.9 && lon < 15.5, americas: lon < - 30 && lon > - 170, skip: /^(paris|london|rome)$/.test( KERBS[ region ]?.beside ) ? [ 'post', 'bin', 'tap', 'news', 'bollard' ] : [],
 			free: ( x, y, by ) => ! onStreet( x, y ) && ! wet( x, y ) && open( x, y, by ) } );
 		counts.finds = plan?.kinds ?? null;
 		return plan;

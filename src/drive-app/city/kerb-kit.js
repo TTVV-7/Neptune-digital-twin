@@ -77,6 +77,19 @@ function makeKerbKit() {
 			...[ - 0.095, 0.095 ].map( x => part( new CylinderGeometry( 0.075, 0.075, 0.03, 12 ).rotateZ( Math.PI / 2 ), WHITE, x, 1.38, 0 ) ),
 			...[ [ 0.092, 0.092, 0.3, WHITE, - 0.02 ], [ 0.062, 0.078, 0.24, WHITE, 0.24 ], [ 0.085, 0.085, 0.14, WHITE, - 0.22 ], [ 0.05, 0.05, 0.012, 0x1b2a33, 0.36 ], [ 0.034, 0.03, 0.07, 0xa8864a, - 0.32 ] ].map( ( [ a, b, long, hex, z ] ) => part( new CylinderGeometry( a, b, long, 12 ).rotateX( Math.PI / 2 ).translate( 0, 0, z ).rotateX( 0.1 ), hex, 0, 1.4, 0 ) ) ] ) ),
 		viewboard: mergeGeometries( [ ...[ - 0.42, 0.42 ].map( x => box( 0.06, 0.84, 0.06, 0x4f4a40, x, 0, 0 ) ), part( new BoxGeometry( 1.16, 0.04, 0.6 ).rotateX( - 0.6 ), 0x4f4a40, 0, 0.92, 0 ), part( new BoxGeometry( 1.06, 0.012, 0.5 ).rotateX( - 0.6 ), 0x9fc0d4, 0, 0.945, - 0.018 ), part( new BoxGeometry( 1.06, 0.014, 0.2 ).rotateX( - 0.6 ), 0x5f7f56, 0, 0.862, - 0.142 ), part( new BoxGeometry( 0.9, 0.014, 0.03 ).rotateX( - 0.6 ), PALE, 0, 1.055, 0.14 ) ] ),
+		// A signpost where trails meet: arms with a pointed end and lines of print, a stack to each way, clamped to a steel pole with a
+		// white plate on top (by Zermatt's church). The arms are the copy's colour.
+		guidepost: ownPaint( mergeGeometries( [ drum( 0.034, 2.62, 0x858c90, 0, 0, 0, 8 ), box( 0.17, 0.2, 0.012, 0xf6f5f0, 0, 2.62, 0.03 ), ...[ [ 0, [ 0, 1, 2 ] ], [ Math.PI + 0.12, [ 0.4, 3 ] ], [ 0.95, [ 1.3, 2.3 ] ] ].flatMap( ( [ turn, rows ] ) => rows.flatMap( row => {
+
+			const y = 2.4 - row * 0.165, at = ( geometry, x, z = 0 ) => geometry.translate( x, y, z ).rotateY( turn );
+			return [ part( at( new BoxGeometry( 0.5, 0.15, 0.012 ), 0.3 ), 0xffffff, 0, 0, 0 ), part( at( new BoxGeometry( 0.1061, 0.1061, 0.012 ).rotateZ( Math.PI / 4 ), 0.55 ), 0xffffff, 0, 0, 0 ),
+				...[ 1, - 1 ].flatMap( s => [ [ 0.035, 0.3 ], [ 0, 0.24 ], [ - 0.035, 0.28 ] ].map( ( [ up, long ] ) => part( at( new BoxGeometry( long, 0.014, 0.004 ), 0.32 - ( 0.3 - long ) / 2, s * 0.007 ).translate( 0, up, 0 ), 0x35291a, 0, 0, 0 ) ) ),
+				...[ 1, - 1 ].map( s => part( at( new BoxGeometry( 0.006, 0.15, 0.004 ), 0.13, s * 0.007 ), 0x5a4520, 0, 0, 0 ) ), part( at( new BoxGeometry( 0.05, 0.05, 0.03 ), 0.05 ), 0x6d7478, 0, 0, 0 ) ];
+
+		} ) ) ] ) ),
+		// Britain's: a post in bands of black and white with a collar and a knob, its arms white with black edges (Millbeck, by the A591).
+		fingerpost: mergeGeometries( [ ...[ 0, 1, 2, 3, 4, 5 ].map( k => drum( 0.066, 0.29, k % 2 ? 0xf1f0ea : 0x1b1d1f, 0, k * 0.29, 0, 12 ) ), drum( 0.082, 0.05, 0x1b1d1f, 0, 1.74, 0, 12 ), drum( 0.072, 0.42, 0xf1f0ea, 0, 1.79, 0, 12 ), drum( 0.076, 0.02, 0xd4d3cc, 0, 1.98, 0, 12 ), part( new CylinderGeometry( 0.045, 0.072, 0.05, 12 ), 0xf1f0ea, 0, 2.235, 0 ), part( new SphereGeometry( 0.045, 10, 6 ), 0xf1f0ea, 0, 2.29, 0 ),
+			...[ [ 0, 1.99 ], [ 2.5, 1.81 ] ].flatMap( ( [ turn, y ] ) => { const at = ( geometry, x, z = 0 ) => geometry.translate( x, y + 0.08, z ).rotateY( turn ); return [ part( at( new BoxGeometry( 0.72, 0.18, 0.02 ), 0.43 ), 0x1b1d1f, 0, 0, 0 ), part( at( new BoxGeometry( 0.7, 0.15, 0.03 ), 0.43 ), 0xf1f0ea, 0, 0, 0 ), ...[ 1, - 1 ].flatMap( s => [ [ 0.33, 0.4 ], [ 0.68, 0.06 ] ].map( ( [ x, w ] ) => part( at( new BoxGeometry( w, 0.06, 0.004 ), x, s * 0.016 ), 0x1b1d1f, 0, 0, 0 ) ) ) ]; } ) ] ),
 		// A board by a trail: two square posts and a shingled roof leaning both ways, sheets of print and pictures on tan wood
 		// between them (by the Rachelsee in the Bavarian Forest). It's read from +z.
 		infohut: mergeGeometries( [ ...[ - 0.86, 0.86 ].map( x => box( 0.13, 2.16, 0.13, 0x6a6259, x, 0, 0 ) ), box( 1.6, 0.06, 0.09, 0x5e564c, 0, 0.92, 0 ), box( 1.6, 0.22, 0.07, 0x7a5f40, 0, 2.0, 0 ), box( 1.58, 1.03, 0.04, 0x5a4a35, 0, 0.98, 0 ),

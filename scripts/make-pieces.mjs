@@ -9,7 +9,8 @@ import { drivesOn } from '../src/drive-app/city/driving-side.js';
 import { heapRings, planBreakwaters } from '../src/drive-app/city/breakwaters-plan.js';
 import { gradePitches, planSports } from '../src/drive-app/city/sports-plan.js';
 import { onPathOf, planPlots, wayTo } from '../src/drive-app/city/plots-plan.js';
-import { barredBy, kindOf, planFinds } from '../src/drive-app/city/kerb-finds-plan.js';
+import { armsOf, barredBy, kindOf, planFinds } from '../src/drive-app/city/kerb-finds-plan.js';
+import { planStatues } from '../src/drive-app/city/statues-plan.js';
 import { OPEN_ROOF, planRoof } from '../src/drive-app/city/roofs-plan.js';
 import { planPower } from '../src/drive-app/city/power-plan.js';
 import { faithOf, planWorship, wallOf, zoneOf } from '../src/drive-app/city/worship-plan.js';
@@ -44,7 +45,7 @@ const [ things, lands, holy ] = await Promise.all( [
 // The gates.
 {
 
-	const list = planGates( things.filter( ( [ type, at, p ] ) => type === 1 && isGate( p ) && free( ...at ) ).map( ( [ , at, p ] ) => [ ...at, p.class, highOf( p ) ] ), city.roads.filter( ( [ , , , deck ] ) => ! Array.isArray( deck ) ), { hand: drivesOn( city.origin ), half, free: ( x, y ) => open( x, y ) } );
+	const list = planGates( things.filter( ( [ type, at, p ] ) => type === 1 && isGate( p ) && free( ...at ) ).map( ( [ , at, p ] ) => [ ...at, p.class, highOf( p ) ] ), city.roads.filter( ( [ , , , deck ] ) => ! Array.isArray( deck ) ), { hand: drivesOn( city.origin ), plain: true, half, free: ( x, y ) => open( x, y ) } );
 	if ( list.length ) city.gates = list; else delete city.gates;
 	console.log( `${ id }: ${ list.length } gates` );
 
@@ -130,10 +131,20 @@ const [ things, lands, holy ] = await Promise.all( [
 // The street's small things the map has: toilets, lockers, dumpsters, machines (its bicycle racks, post boxes and bins it has: features.json).
 {
 
-	const plan = planFinds( await mapped( 'base', 'infrastructure', 13, p => !! kindOf( p ) ), { half, americas: true, skip: [ 'rack', 'post', 'bin', 'news', 'bollard', 'block' ], way: wayTo( city.roads ), land: lie, wet, trod: onPathOf( city.roads ), barred: barredBy( city.plots?.lines ), housed: ( x, y ) => over( x, y ).length > 0,
+	const plan = planFinds( await mapped( 'base', 'infrastructure', 13, p => !! kindOf( p ) ), { half, americas: true, arms: armsOf( lat, lon ), skip: [ 'rack', 'post', 'bin', 'news', 'bollard', 'block' ], way: wayTo( city.roads ), land: lie, wet, trod: onPathOf( city.roads ), barred: barredBy( city.plots?.lines ), housed: ( x, y ) => over( x, y ).length > 0,
 		free: ( x, y, by ) => ! wet( x, y ) && toWay( x, y ) > 0.3 && [ [ 0, 0 ], [ by, 0 ], [ - by, 0 ], [ 0, by ], [ 0, - by ] ].every( ( [ a, b ] ) => ! over( x + a, y + b ).length ) && ! modelled( x, y ) } );
 	if ( plan ) city.finds = plan; else delete city.finds;
 	console.log( `  small things of the street: ${ JSON.stringify( plan?.kinds ?? {} ) }` );
+
+}
+
+// The statues, busts and urns, but where a model of the city's own has them. (Not a sculpture or a statue with a name: they're known here, and none looks like another.)
+{
+
+	const known = p => { try { return /^(sculpture|statue)$/.test( JSON.parse( p.source_tags ).artwork_type ) && !! p.names; } catch { return false; } };
+	const list = planStatues( await mapped( 'base', 'infrastructure', 13, ( p, type ) => type === 1 && p.class === 'artwork' && ! known( p ) ), { half, way: wayTo( city.roads ), free: ( x, y, by ) => open( x, y, 0.3 ) && [ [ by, 0 ], [ - by, 0 ], [ 0, by ], [ 0, - by ] ].every( ( [ a, b ] ) => ! over( x + a, y + b ).length && ! modelled( x + a, y + b ) ) } );
+	if ( list.length ) city.statues = list; else delete city.statues;
+	console.log( `  ${ list.length / 6 } statues` );
 
 }
 
