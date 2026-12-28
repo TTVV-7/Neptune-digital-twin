@@ -79,24 +79,28 @@ export function streetField( roads, at ) {
 
 			const ax = line[ k ] / 10, ay = line[ k + 1 ] / 10, dx = line[ j ] / 10 - ax, dy = line[ j + 1 ] / 10 - ay, whole = Math.hypot( dx, dy );
 			if ( whole < 0.05 || Math.abs( heights[ k / 2 ] / 10 - at( ax, ay ) ) > 1.6 ) continue;
-			bin( { ax, ay, ux: dx / whole, uy: dy / whole, long: Math.min( whole, 12 ), half: width / 2, road, run: 0, kind: 'minor', walks: width >= 6, lift: LIFTS.minor, deck: true } );
+			bin( { ax, ay, ux: dx / whole, uy: dy / whole, long: Math.min( whole, 12 ), half: width / 2, road, run: 0, kind: 'minor', walks: width >= 6, lift: LIFTS.minor, before: null, after: null, deck: true } );
 			if ( whole < 24 && last === 2 ) short.push( [ ax, ay, dx, dy, width / 2 ] );
 
 		}
 
 	};
+	const steep = s => Math.abs( at( s.ax + s.ux * s.long, s.ay + s.uy * s.long ) - at( s.ax, s.ay ) ) > 0.04 * s.long;
 	roads.forEach( ( [ line, width, kind, heights, , , bored, highway ], road ) => {
 
 		// (4: a famous road, drive-build.js: it has its own edges.)
 		if ( kind === 'path' || bored === 4 ) return;
 		if ( heights ) { deck( line, width, heights, road ); return; }
-		let run = ( ( road + 1 ) * 37.7 ) % 600;
+		let run = ( ( road + 1 ) * 37.7 ) % 600, last = null;
 		for ( let k = 0; k + 3 < line.length; k += 2 ) {
 
 			const ax = line[ k ] / 10, ay = line[ k + 1 ] / 10, bx = line[ k + 2 ] / 10, by = line[ k + 3 ] / 10, long = Math.hypot( bx - ax, by - ay );
 			if ( long < 0.05 ) continue;
-			const s = { ax, ay, ux: ( bx - ax ) / long, uy: ( by - ay ) / long, long, half: width / 2, road, run, kind, walks: width >= 6 && ! highway && ! ( kind === 'major' && width >= 13 ), highway, lift: highway === 2 ? LIFTS.slip : LIFTS[ kind ] ?? LIFTS.minor };
+			const s = { ax, ay, ux: ( bx - ax ) / long, uy: ( by - ay ) / long, long, half: width / 2, road, run, kind, walks: width >= 6 && ! highway && ! ( kind === 'major' && width >= 13 ), highway, lift: highway === 2 ? LIFTS.slip : LIFTS[ kind ] ?? LIFTS.minor, before: null, after: null, deck: false };
 			run += long;
+			// (The stretch before it, where the street bends between them on a hill: height().)
+			if ( last && Math.abs( last.ux * s.uy - last.uy * s.ux ) > 0.12 && ( steep( s ) || steep( last ) ) ) { s.before = last; last.after = s; }
+			last = s;
 			segments.push( s );
 			bin( s );
 
@@ -170,7 +174,32 @@ export function streetField( roads, at ) {
 	const height = ( s, x, y ) => {
 
 		const t = Math.min( s.long, Math.max( 0, ( x - s.ax ) * s.ux + ( y - s.ay ) * s.uy ) );
-		return Math.max( at( s.ax + s.ux * t, s.ay + s.uy * t ), at( x, y ) ) + s.lift;
+		let middle = at( s.ax + s.ux * t, s.ay + s.uy * t );
+		// (Inside a bend its two parts are as near as each other and, on a hill, not as high: from one's height to the
+		// other's little by little, or the kerb and the sidewalk have a step there.)
+		if ( s.before || s.after ) {
+
+			const far = o => edgeOf( o, x, y ) + o.half, a = far( s ), b = s.before ? far( s.before ) : Infinity, c = s.after ? far( s.after ) : Infinity, least = Math.min( a, b, c ), reach = 0.35 * least + 1e-3;
+			if ( Math.min( b, c ) < least + reach ) {
+
+				let sum = 0, whole = 0;
+				for ( const [ o, d ] of [ [ s, a ], [ s.before, b ], [ s.after, c ] ] ) {
+
+					const w = 1 - ( d - least ) / reach;
+					if ( ! ( w > 0 ) ) continue;
+					const q = Math.min( o.long, Math.max( 0, ( x - o.ax ) * o.ux + ( y - o.ay ) * o.uy ) );
+					sum += w * ( o === s ? middle : at( o.ax + o.ux * q, o.ay + o.uy * q ) );
+					whole += w;
+
+				}
+
+				middle = sum / whole;
+
+			}
+
+		}
+
+		return Math.max( middle, at( x, y ) ) + s.lift;
 
 	};
 

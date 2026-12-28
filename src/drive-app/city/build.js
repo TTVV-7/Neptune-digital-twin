@@ -23,6 +23,7 @@ import { deckGrid, deckJoints, outline } from './deck-joints.js';
 import { deckGates, gateLining, wallAround, wallOpenings } from './deck-gates.js';
 import { buildTunnels, cutOpenings, tunnelParts } from './tunnels.js';
 import { pondSurfaces, seaDistance, shoreline, toTheWall } from './shore.js';
+import { BANK, bedHeight, shelvesOf } from './road-profiles.js';
 import { moundHeight } from './breakwaters-plan.js';
 import { buildSea, pondMaterial, waterTime } from './water.js';
 import { buildLandmarks, loadLandmarks } from './landmarks.js';
@@ -418,10 +419,10 @@ function quayAt( ground, i ) {
 }
 
 // The ground's height (m above sea level) at (east, north), between its grid's points.
-// (And the breakwaters out in the sea, finer than its grid: breakwaters-plan.js.)
+// (And the streets with heights of their own, road-profiles.js, and the breakwaters out in the sea, both finer than its grid.)
 export function groundHeight( ground, east, north ) {
 
-	const land = landHeight( ground, east, north ), mound = ground.mounds ? moundHeight( ground.mounds, east, north ) : null;
+	const bare = landHeight( ground, east, north ), land = ground.beds ? bedHeight( ground.beds, east, north, bare ) : bare, mound = ground.mounds ? moundHeight( ground.mounds, east, north ) : null;
 	return mound === null ? land : Math.max( land, mound );
 
 }
@@ -814,6 +815,7 @@ function buildRoads( city, colliders, group, at, close = null ) {
 	const graded = !! city.graded;
 
 	// Where the streets' own asphalt is (not the paths'), for the sidewalks to stop at.
+	const shelves = city.ground?.beds ? shelvesOf( city.ground.beds ) : null;
 	const asphaltNear = roadGrid( { roads: city.roads.filter( road => road[ 2 ] !== 'path' ) } );
 
 	const roads = close ? new RoadBuilder() : new Builder( { uv: true } );
@@ -1278,6 +1280,34 @@ function buildRoads( city, colliders, group, at, close = null ) {
 				foot[ planks ].quad( ...corners, [ [ u0, 0.01 ], [ u0, 0.49 ], [ u1, 0.49 ], [ u1, 0.01 ] ] );
 
 			} else target.quad( ...corners, kind === 'path' ? PAVED_WALK : target.uv ? [ [ 0, along / tile ], [ width / tile, along / tile ], [ width / tile, ( along + length ) / tile ], [ 0, ( along + length ) / tile ] ] : null );
+			// (A street with heights of its own, road-profiles.js: the gravel bank it stands on, down to the land each side.)
+			const shelf = shelves?.get( roadNumber - 1 );
+			if ( shelf !== undefined && close && ! heights && kind !== 'path' ) for ( const side of [ 1, - 1 ] ) {
+
+				// (Lying on the ground at each step out, so that one leg of a hairpin's never lies over the other's sidewalk.)
+				const bank = ( v, i, corner ) => {
+
+					const way = sides[ i ].clone().multiplyScalar( side ), long = way.length();
+					let out = shelf;
+					const spot = d => [ v.x + way.x * ( 1 + d / long ), v.y + way.y * ( 1 + d / long ) ], land = d => landHeight( city.ground, ...spot( d ) ), over = level[ i ] - land( shelf );
+					if ( over > 0.05 ) while ( out < shelf + 6 && level[ i ] - ( out - shelf ) * BANK > land( out ) ) out += 0.4;
+					const down = ( d, under ) => { const [ x, y ] = spot( d ); return [ - x, Math.min( level[ i ], at( x, y ) ) - under, y ]; };
+					return { over, at: [ [ corner[ 0 ], corner[ 1 ] - 0.03, corner[ 2 ] ], down( shelf, 0.02 ), down( ( shelf + out ) / 2, 0.02 ), down( out, 0.15 ) ] };
+
+				};
+				const [ c0, c1 ] = side > 0 ? [ corners[ 0 ], corners[ 3 ] ] : [ corners[ 1 ], corners[ 2 ] ], f0 = bank( a, i, c0 ), f1 = bank( b, i + 1, c1 );
+				if ( Math.max( f0.over, f1.over ) < 0.05 ) continue;
+				const wide = 0.5 / tile, v0 = along / tile, v1 = ( along + length ) / tile;
+				for ( let k = 0; k < 3; k ++ ) {
+
+					const [ n0, n1, o0, o1 ] = [ f0.at[ k ], f1.at[ k ], f0.at[ k + 1 ], f1.at[ k + 1 ] ];
+					if ( asphaltNear( - ( o0[ 0 ] + o1[ 0 ] ) / 2, ( o0[ 2 ] + o1[ 2 ] ) / 2, 0 ) ) break;
+					laid[ 3 ].strip( false, side > 0 ? [ o0, n0, n1, o1 ] : [ n0, o0, o1, n1 ], [ [ - wide, v0 ], [ wide, v0 ], [ wide, v1 ], [ - wide, v1 ] ], [ 0, 0, 0, 0 ], [ 0, 0, 0, 0 ], 0 );
+
+				}
+
+			}
+
 			if ( walk ) {
 
 				// A strip down each side, from just under the asphalt's edge out to the ground there:
