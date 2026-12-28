@@ -121,8 +121,8 @@ export function railcars() {
 	const el = { width: 2.85, height: 3.7, floor: 0.85, belt: 1.75, sill: 2.75 };
 	const gather = ( length, width, height, parts ) => ( { geometry: mergeGeometries( parts ), length, width, height } );
 	const pantograph = ( y, z ) => [
-		box( 1.2, 0.1, 0.9, STEEL, 0, y, z ), coloured( new BoxGeometry( 0.05, 1.05, 0.05 ).rotateX( 0.95 ).translate( 0, y + 0.42, z + 0.05 ), DARK ),
-		coloured( new BoxGeometry( 0.05, 1.05, 0.05 ).rotateX( - 0.95 ).translate( 0, y + 0.98, z + 0.05 ), DARK ), box( 1.5, 0.05, 0.1, DARK, 0, y + 1.28, z - 0.38 ),
+		box( 1.2, 0.1, 0.9, STEEL, 0, y, z ), coloured( new BoxGeometry( 0.05, 1.05, 0.05 ).rotateX( 0.62 ).translate( 0, y + 0.47, z + 0.05 ), DARK ),
+		coloured( new BoxGeometry( 0.05, 1.05, 0.05 ).rotateX( - 0.62 ).translate( 0, y + 1.32, z + 0.05 ), DARK ), box( 1.5, 0.05, 0.1, DARK, 0, y + 1.75, z - 0.255 ),
 	];
 	return {
 		tramend: gather( 9.4, tram.width, tram.height, [

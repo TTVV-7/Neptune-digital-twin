@@ -1,7 +1,7 @@
 // The street's small things where the map has them (src/drive-app/city/kerb-finds-plan.js): node --test scripts/test-city-kerb-finds.mjs
 import assert from 'node:assert/strict';
 import { test } from 'node:test';
-import { kindOf, planFinds, postOf } from '../src/drive-app/city/kerb-finds-plan.js';
+import { barredBy, facingOf, kindOf, planFinds, postOf, viewFrom } from '../src/drive-app/city/kerb-finds-plan.js';
 import { wayTo } from '../src/drive-app/city/plots-plan.js';
 import { kerbKit } from '../src/drive-app/city/kerb-kit.js';
 import { SMASH } from '../src/drive-app/city/smash.js';
@@ -72,6 +72,26 @@ test( 'bollards stand where they are, each of what the map says', () => {
 
 } );
 
+test( 'a viewpoint looks down the hill or over the water, or the way the map says, from behind a railing off the path', () => {
+
+	const slope = { land: ( x, y ) => 40 + y * 0.2 }, one = tags => [ spot( 0, 0, 'viewpoint', tags ) ];
+	const south = planFinds( one( {} ), slope ), [ rail ] = listOf( south.put.lookrail ), [ spy ] = listOf( south.put.spyglass );
+	assert.ok( Math.abs( rail[ 2 ] - 314 ) < 2 && rail[ 1 ] < 0 && spy[ 1 ] > rail[ 1 ], `${ rail } ${ spy }` );
+	assert.equal( planFinds( one( {} ), {} ), null );	// (Flat, with nothing said: nowhere to look.)
+	assert.ok( Math.abs( listOf( planFinds( one( { direction: '90-270' } ), {} ).put.lookrail )[ 0 ][ 2 ] - 314 ) < 2 );
+	assert.ok( Math.abs( listOf( planFinds( one( { direction: 'SE' } ), {} ).put.lookrail )[ 0 ][ 2 ] - 236 ) < 2 );
+	assert.equal( planFinds( one( { level: '31', direction: '90' } ), {} ), null );
+	assert.equal( viewFrom( 0, 0, { land: () => 2, wet: x => x > 30 } ) > 0, true );
+	// (A path along the edge: the railing's past it.)
+	const past = listOf( planFinds( one( {} ), { ...slope, trod: ( x, y ) => Math.abs( y ) < 2.4 } ).put.lookrail )[ 0 ];
+	assert.ok( past[ 1 ] < - 24, `${ past }` );
+	// (A wall there already: just the viewer, on this side of it.)
+	const over = planFinds( one( {} ), { ...slope, barred: barredBy( [ 0, 100, 0, - 30, 157, 80 ] ) } );
+	assert.ok( ! over.put.lookrail && over.put.spyglass[ 1 ] < 0 && over.put.spyglass[ 1 ] > - 27, JSON.stringify( over ) );
+	assert.deepEqual( [ facingOf( '350-10' ), facingOf( '0-360' ), facingOf( 'all round' ), facingOf() ], [ 0, null, null, null ] );
+
+} );
+
 test( 'too many are thinned out all over, and every shape can be hit by a name the board knows', () => {
 
 	const many = Array.from( { length: 4000 }, ( _, i ) => spot( ( i % 80 ) * 12.3, Math.floor( i / 80 ) * 13.7, 'bicycle_parking', { capacity: '8' } ) ), plan = planFinds( many, {} );
@@ -79,7 +99,7 @@ test( 'too many are thinned out all over, and every shape can be hit by a name t
 	assert.ok( hoops.length > 600 && hoops.length < 1300, `${ hoops.length }` );
 	assert.ok( hoops.filter( q => q[ 1 ] > 3500 ).length > hoops.length * 0.3 );
 	const kit = kerbKit();
-	for ( const name of [ 'barehoop', 'bikeroof', 'scooter', 'ticketpost', 'parcels', 'bottlebank', 'dumpster', 'toiletbox', 'watertap', 'steelpost', 'stonepost', 'foldpost', 'roadblock', 'boulder' ] ) {
+	for ( const name of [ 'barehoop', 'bikeroof', 'scooter', 'ticketpost', 'parcels', 'bottlebank', 'dumpster', 'toiletbox', 'watertap', 'steelpost', 'stonepost', 'foldpost', 'roadblock', 'boulder', 'trough', 'lookrail', 'spyglass', 'viewboard' ] ) {
 
 		assert.ok( kit[ name ]?.attributes.color, name );
 		kit[ name ].computeBoundingBox();

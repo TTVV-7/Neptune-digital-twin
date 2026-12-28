@@ -1,3 +1,4 @@
+import { buildTracks } from './tracks.js';
 import {
 	BoxGeometry, BufferAttribute, BufferGeometry, Color, Euler, Group, IcosahedronGeometry, InstancedMesh, Matrix4, Mesh,
 	MeshLambertMaterial, Quaternion, Vector2, Vector3,
@@ -334,7 +335,7 @@ function makeBuildingTest( footprints ) {
 export const buildDistrict = ( ...args ) => whole( districtParts( ...args ) );
 
 // The same, a part at a time (slices.js).
-export function* districtParts( extras, at, footprints, { crooked = null, skip = null, laid = skip, roadsNear = () => false, nearestRoad = () => null, nearestStreet = nearestRoad, shop = null, ground = null, modelled = false } = {} ) {
+export function* districtParts( extras, at, footprints, { crooked = null, skip = null, laid = skip, roadsNear = () => false, nearestRoad = () => null, nearestStreet = nearestRoad, shop = null, ground = null, modelled = false, timber = false } = {} ) {
 
 	const colliders = new Group();
 	colliders.name = 'district';
@@ -514,45 +515,9 @@ export function* districtParts( extras, at, footprints, { crooked = null, skip =
 	}
 
 	if ( port.size ) colliders.add( port.mesh( new MeshLambertMaterial( { vertexColors: true } ), 'port' ) );
-	// Railway tracks: ballast, ties and two rails (drawn, not driven on: a strip over the ground).
-	const track = new Solid();
-	for ( const line of extras?.rails ?? [] ) {
-
-		const p = points( line );
-		for ( let i = 0; i < p.length - 1; i ++ ) {
-
-			const a = p[ i ], b = p[ i + 1 ];
-			const length = a.distanceTo( b );
-			if ( length < 0.5 ) continue;
-			const d = b.clone().sub( a ).divideScalar( length );
-			const steps = Math.max( 1, Math.round( length / 12 ) );
-			for ( let s = 0; s < steps; s ++ ) {
-
-				const q0 = a.clone().lerp( b, s / steps ), q1 = a.clone().lerp( b, ( s + 1 ) / steps );
-				const m = q0.clone().lerp( q1, 0.5 );
-				if ( laid?.( m.x, m.y ) || built( m.x, m.y ) ) continue;
-				const g0 = at( q0.x, q0.y ), g1 = at( q1.x, q1.y );
-				if ( Math.abs( g1 - g0 ) > 3 ) continue;
-				const strip = ( off, half, lift, hex ) => {
-
-					const nx = - d.y, ny = d.x;
-					const c = ( q, g, w ) => [ - ( q.x + nx * w ), g + lift, q.y + ny * w ];
-					track.quad( c( q0, g0, off - half ), c( q1, g1, off - half ), c( q1, g1, off + half ), c( q0, g0, off + half ), [ 0, 1, 0 ], hex );
-
-				};
-
-				strip( 0, 1.6, 0.14, 0x6b655c );
-				strip( 0, 1.2, 0.17, 0x4f4538 );
-				strip( - 0.72, 0.06, 0.26, 0x9aa0a4 );
-				strip( 0.72, 0.06, 0.26, 0x9aa0a4 );
-
-			}
-
-		}
-
-	}
-
-	if ( track.size ) group.add( track.mesh( new MeshLambertMaterial( { vertexColors: true } ), 'rails' ) );
+	// Railway tracks: a bed of gravel, ties and two rails (tracks.js; drawn, not driven on).
+	const tracks = extras?.rails?.length ? buildTracks( extras.rails, at, { timber, skip: ( e, n ) => !! laid?.( e, n ) || built( e, n ), street: roadsNear } ) : null;
+	if ( tracks ) group.add( tracks.group );
 
 	// --- the houses' yards ---------------------------------------------------------------
 	const box = new Copies( shapeOf( 'box', () => new BoxGeometry( 1, 1, 1 ).translate( 0, 0.5, 0 ) ), new MeshLambertMaterial() );
@@ -1005,7 +970,7 @@ export function* districtParts( extras, at, footprints, { crooked = null, skip =
 			return { cell, x: cell.x, z: cell.z, half: CELL * 0.7, list };
 
 		} ),
-		count: { containers: boxes, cranes: craneCount, silos, rails: track.size / 8, yards, pieces: box.count + shrub.count + cars.count + plain.count, fences: Object.fromEntries( Object.entries( styled ).map( ( [ k, c ] ) => [ k, c.count ] ) ) },
+		count: { containers: boxes, cranes: craneCount, silos, rails: tracks?.count ?? 0, yards, pieces: box.count + shrub.count + cars.count + plain.count, fences: Object.fromEntries( Object.entries( styled ).map( ( [ k, c ] ) => [ k, c.count ] ) ) },
 		// The yards near the camera only.
 		update( camera ) {
 

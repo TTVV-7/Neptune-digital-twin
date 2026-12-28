@@ -58,6 +58,7 @@ import { buildBreakwaters } from './breakwaters.js';
 import { buildGates } from './gates.js';
 import { buildPlots } from './plots.js';
 import { buildPoles } from './poles.js';
+import { buildCatenary } from './catenary.js';
 import { buildOpenRoofs } from './open-roofs.js';
 import { lotsOf, planStations } from './roofs-plan.js';
 import { courseRings } from './golf-plan.js';
@@ -1550,7 +1551,7 @@ async function openCity( id, { hold = false } = {} ) {
 			// The port's containers, cranes and silos, the railway, and the houses' front yards.
 			// (Tracks run on through works and ports, which are the last of the paved grounds.)
 			const onSquare = squareTest( data.hard ), offTracks = data.tracked ? squareTest( data.hard.slice( 0, - data.tracked ) ) : onSquare;
-			built.district = buildDistrict( extras, built.heightAt, built.footprints, { crooked: data.crooked, skip: ( e, n ) => !! skip?.( e, n ) || onSquare( e, n ), laid: ( e, n ) => !! laid?.( e, n ) || offTracks( e, n ), roadsNear, nearestRoad: roadIndex( data ), nearestStreet: roadIndex( { roads: data.roads.filter( road => road[ 1 ] > 5.5 ) } ), shop: built.shops?.before, ground: data.ground, modelled: !! data.docks } );
+			built.district = buildDistrict( extras, built.heightAt, built.footprints, { crooked: data.crooked, skip: ( e, n ) => !! skip?.( e, n ) || onSquare( e, n ), laid: ( e, n ) => !! laid?.( e, n ) || offTracks( e, n ), roadsNear, nearestRoad: roadIndex( data ), nearestStreet: roadIndex( { roads: data.roads.filter( road => road[ 1 ] > 5.5 ) } ), shop: built.shops?.before, ground: data.ground, modelled: !! data.docks, timber: data.origin[ 1 ] < - 30 && data.origin[ 1 ] > - 170 } );
 			built.colliders.add( built.district.colliders );
 			built.group.add( built.district.group );
 			await breathe();
@@ -1578,6 +1579,8 @@ async function openCity( id, { hold = false } = {} ) {
 			if ( built.plots ) built.group.add( built.plots.group );
 			built.poles = data.poles ? buildPoles( data.poles, built.heightAt ) : null;
 			if ( built.poles ) built.group.add( built.poles.group );
+			built.catenary = data.catenary ? buildCatenary( data.catenary, built.heightAt ) : null;
+			if ( built.catenary ) built.group.add( built.catenary.group );
 			built.breakwaters = data.ground.mounds || data.breakwaters ? buildBreakwaters( data, { ground: ( e, n ) => landHeight( data.ground, e, n ), half: data.size[ 0 ] / 2, share: touch ? 0.45 : 0.8 } ) : null;
 			if ( built.breakwaters ) built.group.add( built.breakwaters.group );
 			built.services = data.services ? buildServices( data.services ) : null;
@@ -2776,7 +2779,7 @@ function countDriving( dt ) {
 // The small things shown only near the camera (yards, parked cars, benches, roof fans...): tens of
 // thousands of little squares of them in a big city, so a part of them is looked through each frame,
 // in turn, and all of them at once when the camera's jumped (or something's been knocked about).
-const NEAR_THINGS = [ [ 'extras', 'district', 'models' ], [ 'streetlife', 'features', 'shops', 'kerb' ], [ 'gardens', 'rooftops', 'fronts', 'works', 'power', 'worship', 'grounds', 'stands', 'platforms', 'sheds', 'services', 'openRoofs', 'gates', 'plots', 'poles', 'bulk', 'landings', 'breakwaters' ], [ 'streams', 'elevated', 'overpasses' ] ];
+const NEAR_THINGS = [ [ 'extras', 'district', 'models' ], [ 'streetlife', 'features', 'shops', 'kerb' ], [ 'gardens', 'rooftops', 'fronts', 'works', 'power', 'worship', 'grounds', 'stands', 'platforms', 'sheds', 'services', 'openRoofs', 'gates', 'plots', 'poles', 'catenary', 'bulk', 'landings', 'breakwaters' ], [ 'streams', 'elevated', 'overpasses' ] ];
 const nearLast = { of: null, turn: 0, at: new Vector3(), knocked: 0 };
 function showNear() {
 

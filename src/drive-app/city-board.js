@@ -30,7 +30,7 @@ export function boardPlace( name ) {
 export const OTHER = 'Smash';
 export const CITY_HITS = new Set( [
 	OTHER, 'Bin', 'News box', 'Post box', 'Mail box', 'Sign board', 'Café table', 'Umbrella', 'Patio rail', 'Planter', 'Stop sign', 'Bench', 'Picnic table', 'Flower bed', 'Bollard',
-	'Dock post', 'Dock locker', 'Life ring', 'Crab pots', 'Fish crates', 'Bike rack', 'Bike shelter', 'Motor scooter', 'Ticket machine', 'Parcel lockers', 'Recycling bin', 'Dumpster', 'Public toilet', 'Water fountain', 'Bike share dock', 'Parking meter', 'Scooters', 'Food cart', 'Power box', 'Lamp', 'Flagpole', 'Golf flag',
+	'Dock post', 'Dock locker', 'Life ring', 'Crab pots', 'Fish crates', 'Bike rack', 'Bike shelter', 'Motor scooter', 'Ticket machine', 'Coin viewer', 'Parcel lockers', 'Recycling bin', 'Dumpster', 'Public toilet', 'Water fountain', 'Bike share dock', 'Parking meter', 'Scooters', 'Food cart', 'Power box', 'Lamp', 'Flagpole', 'Golf flag',
 	'Road barrier', 'Vegetable bed', 'Garden shed', 'Compost bin', 'Water tap', 'Car charger',
 	'Flower tub', 'Seat', 'Gas pump', 'Boom gate', 'Gate post', 'Gate', 'Toll booth', 'Price sign', 'Swing set', 'Slide', 'Sandbox', 'Bush', 'Hedge', 'Picket fence', 'Fence', 'Railings', 'Railing', 'Iron fence', 'Trash cans', 'Canopy', 'Fruit stall', 'Drinks machine', 'Street sign', 'Phone box', 'Poster column', 'Newsstand', 'Steam stack', 'Billboard', 'Power pole', 'Dumpster', 'Forklift',
 	'Bus shelter', 'Parked car', 'Parked truck', 'Motorbike', 'Street lamp', 'Traffic light', 'Bus stop', 'Hydrant', 'Car', 'Bus', 'Tree hit', 'Tree felled', 'Sapling', 'Window smashed',

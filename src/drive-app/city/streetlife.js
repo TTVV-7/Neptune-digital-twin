@@ -142,7 +142,7 @@ function makeKit() {
 }
 
 // How far round some of its things what comes after keeps off (m); 0.6 round the rest.
-const ROOMY = { toiletbox: 2, bottlebank: 1.1, dumpster: 1.1, parcels: 1.3, scooter: 0.7, steelpost: 0.25, stonepost: 0.3, foldpost: 0.25, roadblock: 0.8, boulder: 0.8, playtower: 4, swing: 2, roundabout: 1.5, seesaw: 1.8, bikehoops: 1.2, newsstand: 1.6, adcolumn: 1, phonebox: 0.9, recycle: 1.2, cabinet: 0.9, planterbox: 0.9, bench: 1.1, bikes: 1.2, terrace: 0.9, trattoria: 0.9, bistro: 0.9, cafe: 1.1, stall: 1.1 };
+const ROOMY = { toiletbox: 2, bottlebank: 1.1, dumpster: 1.1, parcels: 1.3, scooter: 0.7, steelpost: 0.25, stonepost: 0.3, foldpost: 0.25, roadblock: 0.8, boulder: 0.8, lookrail: 2.2, trough: 1.1, spyglass: 0.4, viewboard: 0.7, playtower: 4, swing: 2, roundabout: 1.5, seesaw: 1.8, bikehoops: 1.2, newsstand: 1.6, adcolumn: 1, phonebox: 0.9, recycle: 1.2, cabinet: 0.9, planterbox: 0.9, bench: 1.1, bikes: 1.2, terrace: 0.9, trattoria: 0.9, bistro: 0.9, cafe: 1.1, stall: 1.1 };
 
 /**
  * @param city the city's file (its roads, its props' bus stops, lamps and signals, its ground)

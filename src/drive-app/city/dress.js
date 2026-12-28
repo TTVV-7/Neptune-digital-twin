@@ -42,6 +42,8 @@ import { buildBreakwaters } from './breakwaters.js';
 import { buildGates } from './gates.js';
 import { buildPlots } from './plots.js';
 import { buildPoles } from './poles.js';
+import { buildCatenary } from './catenary.js';
+import { buildTracks } from './tracks.js';
 import { buildOpenRoofs } from './open-roofs.js';
 import { buildBulk } from './bulk.js';
 import { buildLandings } from './ferry-landings.js';
@@ -223,6 +225,8 @@ export async function furnishSquare( square, planted, { models, crowd, look, sma
 		[ 'gates', () => { if ( city.gates ) put( 'gates', buildGates( city.gates, at ), shadows ); } ],
 		[ 'plots', () => { if ( city.plots ) put( 'plots', buildPlots( city.plots, at ), shadows ); } ],
 		[ 'poles', () => { if ( city.poles ) put( 'poles', buildPoles( city.poles, at ), shadows ); } ],
+		[ 'tracks', () => { const made = city.rails?.length ? buildTracks( city.rails, at, { timber: city.origin[ 1 ] < - 30 && city.origin[ 1 ] > - 170, skip: ( e, n ) => built( e, n ), street: roadsNear } ) : null; if ( made ) put( 'tracks', made, shadows ); } ],
+		[ 'catenary', () => { if ( city.catenary ) put( 'catenary', buildCatenary( city.catenary, at ), shadows ); } ],
 		[ 'breakwaters', () => { if ( city.ground.mounds || city.breakwaters ) put( 'breakwaters', buildBreakwaters( city, { ground: ( e, n ) => landHeight( city.ground, e, n ), half: city.size[ 0 ] / 2, share: small ? 0.45 : 0.8 } ), shadows ); } ],
 		[ 'openRoofs', () => { if ( city.roofs?.list.length ) put( 'openRoofs', buildOpenRoofs( city.roofs ), shadows ); } ],
 		[ 'services', () => { if ( city.services ) put( 'services', buildServices( city.services ), shadows ); } ],
