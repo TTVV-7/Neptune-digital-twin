@@ -23,6 +23,7 @@ import { deckGrid, deckJoints, outline } from './deck-joints.js';
 import { deckGates, gateLining, wallAround, wallOpenings } from './deck-gates.js';
 import { buildTunnels, cutOpenings, tunnelParts } from './tunnels.js';
 import { pondSurfaces, seaDistance, shoreline, toTheWall } from './shore.js';
+import { BANK, bedHeight } from './road-profiles.js';
 import { moundHeight } from './breakwaters-plan.js';
 import { buildSea, pondMaterial, waterTime } from './water.js';
 import { buildLandmarks, loadLandmarks } from './landmarks.js';
@@ -418,10 +419,10 @@ function quayAt( ground, i ) {
 }
 
 // The ground's height (m above sea level) at (east, north), between its grid's points.
-// (And the breakwaters out in the sea, finer than its grid: breakwaters-plan.js.)
+// (And the streets with heights of their own, road-profiles.js, and the breakwaters out in the sea, both finer than its grid.)
 export function groundHeight( ground, east, north ) {
 
-	const land = landHeight( ground, east, north ), mound = ground.mounds ? moundHeight( ground.mounds, east, north ) : null;
+	const bare = landHeight( ground, east, north ), land = ground.beds ? bedHeight( ground.beds, east, north, bare ) : bare, mound = ground.mounds ? moundHeight( ground.mounds, east, north ) : null;
 	return mound === null ? land : Math.max( land, mound );
 
 }
@@ -1278,6 +1279,25 @@ function buildRoads( city, colliders, group, at, close = null ) {
 				foot[ planks ].quad( ...corners, [ [ u0, 0.01 ], [ u0, 0.49 ], [ u1, 0.49 ], [ u1, 0.01 ] ] );
 
 			} else target.quad( ...corners, kind === 'path' ? PAVED_WALK : target.uv ? [ [ 0, along / tile ], [ width / tile, along / tile ], [ width / tile, ( along + length ) / tile ], [ 0, ( along + length ) / tile ] ] : null );
+			// (A street with heights of its own, road-profiles.js: the gravel bank it stands on, down to the land each side.)
+			if ( city.ground?.beds && close && ! heights && kind !== 'path' ) for ( const side of [ 1, - 1 ] ) {
+
+				const foot = ( v, i, corner ) => {
+
+					const way = sides[ i ].clone().multiplyScalar( side ), long = way.length();
+					let out = 0.3;
+					const land = d => landHeight( city.ground, v.x + way.x * ( 1 + d / long ), v.y + way.y * ( 1 + d / long ) ), over = level[ i ] - land( 0 );
+					if ( over > 0.05 ) while ( out < 6 && level[ i ] - ( out - 0.3 ) * BANK > land( out ) ) out += 0.4;
+					return { over, at: [ corner[ 0 ] - way.x * out / long, Math.min( level[ i ] - ( out - 0.3 ) * BANK, land( out ) ) - 0.15, corner[ 2 ] + way.y * out / long ] };
+
+				};
+				const [ c0, c1 ] = side > 0 ? [ corners[ 0 ], corners[ 3 ] ] : [ corners[ 1 ], corners[ 2 ] ], f0 = foot( a, i, c0 ), f1 = foot( b, i + 1, c1 );
+				if ( Math.max( f0.over, f1.over ) < 0.05 || asphaltNear( - ( f0.at[ 0 ] + f1.at[ 0 ] ) / 2, ( f0.at[ 2 ] + f1.at[ 2 ] ) / 2, 0 ) ) continue;
+				const under = c => [ c[ 0 ], c[ 1 ] - 0.03, c[ 2 ] ], wide = 1 / tile, v0 = along / tile, v1 = ( along + length ) / tile;
+				laid[ 3 ].strip( false, side > 0 ? [ f0.at, under( c0 ), under( c1 ), f1.at ] : [ under( c0 ), f0.at, f1.at, under( c1 ) ], [ [ - wide, v0 ], [ wide, v0 ], [ wide, v1 ], [ - wide, v1 ] ], [ 0, 0, 0, 0 ], [ 0, 0, 0, 0 ], 0 );
+
+			}
+
 			if ( walk ) {
 
 				// A strip down each side, from just under the asphalt's edge out to the ground there:
