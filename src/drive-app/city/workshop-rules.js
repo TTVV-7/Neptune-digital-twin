@@ -25,7 +25,7 @@ give( 'metal', 1, [ 'Water fountain', 'Water tap', 'Velvet rope', 'Bin', 'News b
 give( 'stone', 6, [ 'Through a building' ] );
 give( 'stone', 4, [ 'Wall smashed' ] );
 give( 'stone', 2, [ 'Stone bench' ] );
-give( 'stone', 1, [ 'Road barrier', 'Urn of flowers', 'Priceless vase', 'Blue hippo', 'Planter', 'Bollard', 'Flower tub', 'Stone block', 'Garden wall', 'Flower pots', 'Kerb blocks', 'Water pots', 'Flower bed', 'Cactus bed', 'Potted palm' ] );
+give( 'stone', 1, [ 'Road barrier', 'Urn of flowers', 'Priceless vase', 'Blue hippo', 'Planter', 'Bollard', 'Flower tub', 'Stone block', 'Garden wall', 'Statue', 'Sculpture', 'Stone urn', 'Flower pots', 'Kerb blocks', 'Water pots', 'Flower bed', 'Cactus bed', 'Potted palm' ] );
 
 // (Inside buildings.)
 give( 'wood', 1, [ 'Sofa', 'Armchair', 'Coffee table', 'Bookshelf', 'Dining table', 'Chair', 'Bed', 'Nightstand', 'Wardrobe', 'Kitchen counter', 'Desk', 'Meeting table', 'Checkout', 'Crates' ] );
