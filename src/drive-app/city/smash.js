@@ -59,6 +59,9 @@ export const SMASH = {
 	foldpost: [ 'Bollard', 15, 0.2, 0.02 ],
 	roadblock: [ 'Road barrier', 40, 0.6, 0.22 ],
 	boulder: [ 'Stone block', 40, 0.6, 0.22 ],
+	lookrail: [ 'Railing', 30, 0.5, 0.05 ],
+	spyglass: [ 'Coin viewer', 50, 0.3, 0.05 ],
+	viewboard: [ 'Street map', 30, 0.5, 0.03 ],
 	bikehoops2: [ 'Bike rack', 35, 0.6, 0.03 ],
 	paypost: [ 'Parking meter', 25, 0.3, 0.02 ],
 	recycle: [ 'Bin', 40, 0.8, 0.03 ],
@@ -145,6 +148,7 @@ export const SMASH = {
 	canopypole: [ 'Canopy', 60, 1.1, 0.05 ],
 	billboard: [ 'Billboard', 80, 1, 0.06 ],
 	pole: [ 'Power pole', 60, 0.3, 0.1 ],
+	overheadMast: [ 'Power pole', 60, 0.3, 0.12 ],
 	dumpster: [ 'Dumpster', 60, 1, 0.08 ],
 	forklift: [ 'Forklift', 80, 1.1, 0.1 ],
 	// New York's (new-york-kerb.js), by the sort.

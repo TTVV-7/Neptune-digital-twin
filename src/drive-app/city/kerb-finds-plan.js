@@ -1,6 +1,6 @@
 // The small things of the street where the open map has them, in place of guessed ones: bicycle racks with as many hoops as there are,
 // drinks machines, ticket and parking machines, post boxes in the country's own shape and colour, bins, bottle banks and dumpsters,
-// parcel lockers, public toilets, drinking fountains, power cabinets, bollards, blocks and rows of parked motor scooters. streetlife.js draws them;
+// parcel lockers, public toilets, drinking fountains, power cabinets, bollards, blocks, rows of parked motor scooters, and lookouts with a railing and a viewer. streetlife.js draws them;
 // where the map has a kind, street-things.js makes up no more of it.
 
 const hash = ( a, b ) => ( Math.sin( a * 12.9898 + b * 78.233 ) * 43758.5453 % 1 + 1 ) % 1;
@@ -58,13 +58,57 @@ export function kindOf( p, { americas = false } = {} ) {
 		case 'bollard': return { kind: 'bollard', n: 1, of: /stone|granite|concrete/.test( tags.material ?? '' ) ? 'stonepost' : /foldable|removable|flexible/.test( tags.bollard ?? '' ) || /red/.test( tags.colour ?? '' ) ? 'foldpost' : 'steelpost' };
 		case 'block': return { kind: 'block', n: 1, of: /stone|rock/.test( tags.material ?? '' ) ? 'boulder' : 'roadblock' };
 
+		// (One on a tower or inside a museum isn't a spot to stand at.)
+		case 'viewpoint': return tags.level && tags.level !== '0' || tags.building ? null : { kind: 'lookout', n: 1, faces: facingOf( tags.direction ) };
+
 	}
 	return null;
 
 }
 
+// Which way a viewpoint looks (from north, clockwise), from "135", "SE" or "90-270", or null: all round, or not said.
+const POINTS = [ 'N', 'NNE', 'NE', 'ENE', 'E', 'ESE', 'SE', 'SSE', 'S', 'SSW', 'SW', 'WSW', 'W', 'WNW', 'NW', 'NNW' ];
+export function facingOf( said ) {
+
+	const ends = String( said ?? '' ).trim().split( /\s*[-–]\s*/ ).map( v => POINTS.includes( v.toUpperCase() ) ? POINTS.indexOf( v.toUpperCase() ) * 22.5 : /^\d+(\.\d+)?$/.test( v ) ? + v : NaN );
+	if ( ! ends.length || ends.length > 2 || ends.some( Number.isNaN ) ) return null;
+	const [ a, b = a ] = ends, wide = ( b - a + 720 ) % 360;
+	return ends.length > 1 && ( wide === 0 || wide > 270 ) ? null : ( a + wide / 2 ) % 360 * Math.PI / 180;
+
+}
+
+/** Which way there's something to see from a spot: over the water, or down the hill. Null where it's neither. */
+export function viewFrom( x, y, { land, wet } ) {
+
+	const here = land( x, y );
+	let best = null, most = 2.2;
+	for ( let i = 0; i < 16; i ++ ) {
+
+		const turn = i * Math.PI / 8, a = Math.sin( turn ), b = Math.cos( turn ), sees = d => wet( x + a * d, y + b * d ) ? 6 : 0;
+		const drop = Math.max( - 2, Math.min( 12, here - land( x + a * 14, y + b * 14 ) ) ) + 0.6 * Math.max( - 4, Math.min( 25, here - land( x + a * 38, y + b * 38 ) ) ) + Math.max( sees( 14 ), sees( 38 ) );
+		if ( drop > most + 0.01 ) { most = drop; best = turn; }
+
+	}
+	return best;
+
+}
+
+/** Whether a wall or a fence stands within half a metre of a spot, out of plots-plan.js's lines: ( x, y ) => bool. */
+export function barredBy( lines = [] ) {
+
+	const by = new Set(), key = ( x, y ) => `${ Math.floor( x * 2 ) },${ Math.floor( y * 2 ) }`;
+	for ( let i = 0; i + 5 < lines.length; i += 6 ) {
+
+		const x = lines[ i + 2 ] / 10, y = lines[ i + 3 ] / 10, turn = lines[ i + 4 ] / 100, long = lines[ i + 5 ] / 10;
+		for ( let s = - long / 2; s <= long / 2 + 0.01; s += 0.35 ) by.add( key( x + Math.sin( turn ) * s, y + Math.cos( turn ) * s ) );
+
+	}
+	return ( x, y ) => by.has( key( x, y ) );
+
+}
+
 // How much room each needs round its middle (m), how far apart a row of them stands, and the most of it a square gets.
-const ROOM = { rack: [ 0.75, 0.95, 900 ], scooter: [ 0.8, 0.9, 320 ], meter: [ 0.3, 0, 200 ], ticket: [ 0.45, 0, 60 ], locker: [ 1.1, 0, 60 ], news: [ 0.35, 0, 80 ], drinks: [ 0.5, 0, 500 ], post: [ 0.4, 0, 160 ], bin: [ 0.35, 0, 500 ], dumpster: [ 0.9, 0, 200 ], bank: [ 0.9, 0, 300 ], toilet: [ 1.6, 0, 40 ], tap: [ 0.35, 0, 80 ], cabinet: [ 0.6, 0, 160 ], bollard: [ 0.14, 0, 900 ], block: [ 0.5, 0, 160 ] };
+const ROOM = { rack: [ 0.75, 0.95, 900 ], scooter: [ 0.8, 0.9, 320 ], meter: [ 0.3, 0, 200 ], ticket: [ 0.45, 0, 60 ], locker: [ 1.1, 0, 60 ], news: [ 0.35, 0, 80 ], drinks: [ 0.5, 0, 500 ], post: [ 0.4, 0, 160 ], bin: [ 0.35, 0, 500 ], dumpster: [ 0.9, 0, 200 ], bank: [ 0.9, 0, 300 ], toilet: [ 1.6, 0, 40 ], tap: [ 0.35, 0, 80 ], cabinet: [ 0.6, 0, 160 ], bollard: [ 0.14, 0, 900 ], block: [ 0.5, 0, 160 ], lookout: [ 0.5, 0, 120 ] };
 const NEAR = [ [ 0, 0 ], ...[ 0.6, 1.2, 1.9, 2.7 ].flatMap( r => Array.from( { length: 8 }, ( _, i ) => [ r * Math.sin( i * Math.PI / 4 ), r * Math.cos( i * Math.PI / 4 ) ] ) ) ];
 
 /**
@@ -73,10 +117,11 @@ const NEAR = [ [ 0, 0 ], ...[ 0.6, 1.2, 1.9, 2.7 ].flatMap( r => Array.from( { l
  * @param way( x, y ) the nearest street: { far, turn (toward it, from north, clockwise) }, or null
  * @param housed( x, y ) whether a building's there
  * @param americas whether what's thrown out goes in a dumpster (elsewhere, in a container with a coloured lid)
+ * @param trod( x, y ) whether it's on a path; barred( x, y ) whether a wall or fence is there; land( x, y ) how high the ground is; wet( x, y ) whether it's water
  * @param skip kinds the city has its own of
  * @returns { put: { model: [ x, y (dm), turn (hundredths), colour, ... ] }, kinds: { kind: how many } }, or null
  */
-export function planFinds( things, { half = Infinity, free = () => true, way = () => null, housed = () => false, americas = false, post = [ 'letterbox', 0xe8b818 ], skip = [] } = {} ) {
+export function planFinds( things, { half = Infinity, free = () => true, way = () => null, housed = () => false, americas = false, post = [ 'letterbox', 0xe8b818 ], skip = [], trod = () => false, barred = () => false, land = () => 0, wet = () => false } = {} ) {
 
 	const r = Math.round, put = {}, kinds = {}, stood = new Map(), key = ( x, y ) => Math.floor( x / 4 ) * 65536 + Math.floor( y / 4 );
 	let all = 0;
@@ -100,10 +145,30 @@ export function planFinds( things, { half = Infinity, free = () => true, way = (
 	// (More of a kind than a phone can draw, in Amsterdam or Osaka: some of them all over, not the first tiles' alone.)
 	const total = {};
 	for ( const [ , , { kind, n } ] of wanted ) total[ kind ] = ( total[ kind ] ?? 0 ) + n;
-	for ( const [ x0, y0, { kind, n, covered, colour, of } ] of wanted ) {
+	for ( const [ x0, y0, { kind, n, covered, colour, of, faces } ] of wanted ) {
 
 		const [ room, step, most ] = ROOM[ kind ], share = most / total[ kind ], own = hash( x0, y0 );
 		if ( share < 1 && own > share || all >= MOST ) continue;
+		if ( kind === 'lookout' ) {
+
+			// (A railing across the view, off the path, and what to look through behind it; a board of what's in view by some.)
+			const face = faces ?? viewFrom( x0, y0, { land, wet } );
+			if ( face === null ) continue;
+			const a = Math.sin( face ), b = Math.cos( face ), at = ( out, side ) => [ x0 + a * out + b * side, y0 + b * out - a * side ];
+			// (With a wall there already, that's what's looked over.)
+			const wall = Array.from( { length: 16 }, ( _, i ) => 0.2 + i * 0.4 ).find( d => barred( ...at( d, 0 ) ) );
+			const out = wall ?? [ 1.2, 2, 3, 4.2, 5.5 ].find( d => [ - 2.1, - 1, 0, 1, 2.1 ].every( s => { const q = at( d, s ); return free( ...q, 0.3 ) && ! trod( ...q ) && clear( ...q, 0.3 ) && ! barred( ...q ); } ) );
+			if ( ! out ) continue;
+			if ( wall === undefined ) stand( 'lookrail', ...at( out, 0 ), face, WHITE, 0.3 );
+			kinds.lookout = ( kinds.lookout ?? 0 ) + 1;
+			// (Each as near what's in front as leaves it clear of any wall, whichever way that runs.)
+			const behind = ( side, from, room ) => [ 0, 0.3, 0.6, 1, 1.4 ].map( back => at( out - from - back, side ) ).find( ( [ x, y ] ) => free( x, y, 0.3 ) && NEAR.slice( 0, 9 ).every( ( [ u, v ] ) => ! barred( x + u * room, y + v * room ) ) );
+			const spy = behind( wall === undefined ? - 0.7 : 0, 0.75, 0.6 ), board = spy && own * 7 % 1 < 0.55 && behind( wall === undefined ? 0.95 : 1.5, 0.5, 1.3 );
+			if ( spy ) stand( 'spyglass', ...spy, face, [ 0xaab1b5, 0xaab1b5, 0x3a5a78, 0x2f5a46 ][ Math.floor( own * 97 ) % 4 ], 0.3 );
+			if ( board ) stand( 'viewboard', ...board, face, WHITE, 0.3 );
+			continue;
+
+		}
 		const road = way( x0, y0 ), to = road?.turn ?? own * 6.28;
 		// (Against a wall, its back to it: as near as 1.4 m, on whichever side it is.)
 		let wall = null;
@@ -137,8 +202,9 @@ export function planFinds( things, { half = Infinity, free = () => true, way = (
 		else if ( kind === 'dumpster' ) stand( 'dumpster', x, y, near ? out : to, [ 0x33553f, 0x4a5056, 0x2f4f7a, 0x33553f ][ Math.floor( own * 97 ) % 4 ], room );
 		else if ( kind === 'news' ) stand( 'newsbox', x, y, near ? out : to, [ 0x2f6f9f, 0xd9483b, 0xe0a030, 0x3a7a55 ][ Math.floor( own * 97 ) % 4 ], room );
 		else if ( of ) stand( of, x, y, to, WHITE, room );
+		else if ( kind === 'ticket' ) stand( 'ticketpost', x, y, wall === null ? ( near ? out : to ) : wall + Math.PI, [ 0xe9a91e, 0x1f5f8f, 0xb9bfc2, 0xb8352a ][ Math.floor( own * 97 ) % 4 ], room );
 		else if ( kind === 'locker' ) stand( 'parcels', x, y, wall === null ? ( near ? out : to ) : wall + Math.PI, [ 0xf1f1ec, 0xe6b92a, 0xf1f1ec, 0xd9dde0 ][ Math.floor( own * 97 ) % 4 ], room );
-		else stand( { meter: 'paypost', ticket: 'ticketpost', bin: 'bin', toilet: 'toiletbox', tap: 'watertap' }[ kind ], x, y, wall === null ? ( near ? out : to ) : wall + Math.PI, WHITE, room );
+		else stand( { meter: 'paypost', bin: 'bin', toilet: 'toiletbox', tap: 'watertap' }[ kind ], x, y, wall === null ? ( near ? out : to ) : wall + Math.PI, WHITE, room );
 
 	}
 	return all ? { put, kinds } : null;
