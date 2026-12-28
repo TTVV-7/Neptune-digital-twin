@@ -3,7 +3,7 @@
 // streets, and kept in its plan. Run it again after anything that remakes the city's buildings, streets or ground.
 //   node scripts/make-pieces.mjs [vancouver|losangeles] [--dry]
 import { existsSync, readFileSync, writeFileSync } from 'node:fs';
-import { planGates } from '../src/drive-app/city/gates-plan.js';
+import { highOf, isGate, planGates } from '../src/drive-app/city/gates-plan.js';
 import { planGraves, planSubstations } from '../src/drive-app/city/grounds-plan.js';
 import { drivesOn } from '../src/drive-app/city/driving-side.js';
 import { heapRings, planBreakwaters } from '../src/drive-app/city/breakwaters-plan.js';
@@ -36,7 +36,7 @@ const kept = new URL( `./data/${ id }-churches.json`, import.meta.url );
 const place = openCity( id ), { city, lat, lon, half, over, wet, toWay, toStreet, modelled, here, mapped, lie } = place, d = v => Math.round( v * 10 ), h = v => Math.round( v * 100 );
 const free = ( x, y ) => here( x, y ) && ! modelled( x, y ), open = ( x, y, by = 0 ) => free( x, y ) && ! wet( x, y ) && toWay( x, y ) > by && ! over( x, y ).length;
 const [ things, lands, holy ] = await Promise.all( [
-	mapped( 'base', 'infrastructure', 13, p => /^(lift_gate|swing_gate|toll_booth)$/.test( p.class ) || p.subtype === 'power' ),
+	mapped( 'base', 'infrastructure', 13, p => isGate( p ) || p.subtype === 'power' ),
 	mapped( 'base', 'land_use', 13, ( p, type ) => type === 3 && ( p.subtype === 'cemetery' || p.class === 'cemetery' || p.class === 'grave_yard' ) ),
 	mapped( 'buildings', 'building', 14, ( p, type ) => type === 3 && ( p.subtype === 'religious' || /^(church|chapel|cathedral|mosque|temple|shrine|pagoda)$/.test( p.class ?? '' ) ) ),
 ] );
@@ -44,7 +44,7 @@ const [ things, lands, holy ] = await Promise.all( [
 // The gates.
 {
 
-	const list = planGates( things.filter( ( [ type, at, p ] ) => type === 1 && /^(lift_gate|swing_gate|toll_booth)$/.test( p.class ) && free( ...at ) ).map( ( [ , at, p ] ) => [ ...at, p.class ] ), city.roads.filter( ( [ , , , deck ] ) => ! Array.isArray( deck ) ), { hand: drivesOn( city.origin ), half, free: ( x, y ) => open( x, y ) } );
+	const list = planGates( things.filter( ( [ type, at, p ] ) => type === 1 && isGate( p ) && free( ...at ) ).map( ( [ , at, p ] ) => [ ...at, p.class, highOf( p ) ] ), city.roads.filter( ( [ , , , deck ] ) => ! Array.isArray( deck ) ), { hand: drivesOn( city.origin ), half, free: ( x, y ) => open( x, y ) } );
 	if ( list.length ) city.gates = list; else delete city.gates;
 	console.log( `${ id }: ${ list.length } gates` );
 

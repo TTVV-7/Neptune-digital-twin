@@ -99,7 +99,7 @@ test( 'too many are thinned out all over, and every shape can be hit by a name t
 	assert.ok( hoops.length > 600 && hoops.length < 1300, `${ hoops.length }` );
 	assert.ok( hoops.filter( q => q[ 1 ] > 3500 ).length > hoops.length * 0.3 );
 	const kit = kerbKit();
-	for ( const name of [ 'barehoop', 'bikeroof', 'scooter', 'ticketpost', 'parcels', 'bottlebank', 'dumpster', 'toiletbox', 'watertap', 'steelpost', 'runpole', 'runcircle', 'runsquare', 'rundiamond', 'rundiamonds', 'rundisc', 'ironpost', 'ironpostwhite', 'stonepost', 'foldpost', 'roadblock', 'boulder', 'trough', 'lookrail', 'spyglass', 'viewboard' ] ) {
+	for ( const name of [ 'barehoop', 'bikeroof', 'scooter', 'ticketpost', 'parcels', 'bottlebank', 'dumpster', 'toiletbox', 'watertap', 'steelpost', 'runpole', 'runcircle', 'runsquare', 'rundiamond', 'rundiamonds', 'rundisc', 'ironpost', 'ironpostwhite', 'stonepost', 'foldpost', 'roadblock', 'boulder', 'trough', 'lookrail', 'spyglass', 'viewboard', 'mapboard', 'infohut', 'guidepost' ] ) {
 
 		assert.ok( kit[ name ]?.attributes.color, name );
 		kit[ name ].computeBoundingBox();
@@ -107,5 +107,18 @@ test( 'too many are thinned out all over, and every shape can be hit by a name t
 		assert.ok( CITY_HITS.includes?.( SMASH[ name ][ 0 ] ) ?? CITY_HITS.has( SMASH[ name ][ 0 ] ), name );
 
 	}
+
+} );
+
+test( "a board or a map is off the path, facing it: under a roof out in the country, a plain one in town", () => {
+
+	const things = [ spot( 0, 0, 'information', { information: 'board', board_type: 'nature' } ), spot( 30, 0, 'information', { information: 'guidepost' } ), spot( 60, 0, 'information', { information: 'office' } ), spot( 90, 0, 'information', { information: 'map' } ) ];
+	// (The path runs east, its paving up to 1 m either side of 1.5 m south of them.)
+	const trod = ( x, y ) => Math.abs( y + 1.5 ) < 1, off = planFinds( things, { trod } ).put, town = planFinds( things, { trod, housed: ( x, y ) => y > 10 } ).put;
+	assert.equal( listOf( off.infohut ).length, 2 );
+	assert.equal( listOf( off.guidepost ).length, 1 );
+	assert.ok( listOf( off.infohut ).every( ( [ , y, turn ] ) => ! trod( 0, y / 10 ) && Math.cos( turn / 100 ) < - 0.95 ) );
+	assert.ok( listOf( town.mapboard ).length === 1 && listOf( town.viewboard ).length === 1 && ! town.infohut );
+	assert.ok( Math.cos( listOf( town.viewboard )[ 0 ][ 2 ] / 100 ) > 0.95 );
 
 } );

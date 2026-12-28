@@ -1,6 +1,6 @@
 import assert from 'node:assert/strict';
 import test from 'node:test';
-import { BOOM, BOOTH, SWING, planGates } from '../src/drive-app/city/gates-plan.js';
+import { BAR, BOOM, BOOTH, HOOP, SWING, highOf, planGates } from '../src/drive-app/city/gates-plan.js';
 import { buildGates } from '../src/drive-app/city/gates.js';
 
 const lane = [ [ 0, -500, 0, 500 ], 5, 'service' ], street = [ [ 1000, -500, 1000, 500 ], 9, 'minor' ];
@@ -70,5 +70,27 @@ test( 'they are drawn, each down arm at a bonnet\'s height and each raised one o
 	assert.ok( boxes.length >= 6, `${ boxes.length } sets` );
 	assert.ok( Math.max( ...boxes.map( b => b.max.y ) ) > 15 && Math.min( ...boxes.map( b => b.min.y ) ) > 9 );
 	assert.ok( boxes.some( b => b.min.y > 10.7 && b.max.y < 11.3 && b.max.z - b.min.z > 4.8 ), 'the arm that is down lies level' );
+
+} );
+
+test( "a car park's height bar goes right across its lane, as high as the map says", () => {
+
+	const tags = maxheight => ( { source_tags: JSON.stringify( { maxheight } ) } );
+	assert.equal( highOf( tags( '2.3' ) ), 2.3 );
+	assert.ok( Math.abs( highOf( tags( "6'10\"" ) ) - 2.083 ) < 0.01 );
+	assert.equal( highOf( {} ), 0 );
+	const [ bar, ...more ] = planGates( [ [ 0, 0, 'height_restrictor', 2.3 ] ], roads );
+	assert.equal( more.length, 0 );
+	assert.deepEqual( [ bar[ 0 ], bar[ 5 ], Math.sign( bar[ 1 ] ), Math.sign( armEnd( bar )[ 0 ] ) ], [ BAR, 23, 1, - 1 ] );
+
+} );
+
+test( 'a path has two hoops a bike must weave between, a street none', () => {
+
+	const path = [ [ [ 0, -500, 0, 500 ], 2.4, 'path' ] ], hoops = planGates( [ [ 0, 0, 'cycle_barrier' ] ], path );
+	assert.equal( hoops.length, 2 );
+	assert.ok( hoops.every( h => h[ 0 ] === HOOP ) && Math.abs( hoops[ 0 ][ 2 ] - hoops[ 1 ][ 2 ] ) >= 15 && Math.sign( hoops[ 0 ][ 1 ] ) !== Math.sign( hoops[ 1 ][ 1 ] ) );
+	assert.equal( planGates( [ [ 100, 0, 'cycle_barrier' ] ], roads ).length, 0 );
+	assert.ok( buildGates( [ ...hoops, ...planGates( [ [ 0, 0, 'height_restrictor', 2.3 ] ], roads ) ], () => 0 ).group.children.length > 3 );
 
 } );

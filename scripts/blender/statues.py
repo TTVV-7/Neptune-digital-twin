@@ -164,7 +164,7 @@ def tablet(k, m, w, h, y, z):
 
 
 def build():
-    fig, stone, dark = mat("figure", 0xFFFFFF, 0.6), mat("granite", 0xA39C92, 0.85), mat("dark", 0x5C5651, 0.7)
+    fig, stone, dark = mat("figure", 0xFFFFFF, 0.6), mat("granite", 0xC2BAAE, 0.85), mat("dark", 0x5C5651, 0.7)
     out = []
 
     def one(name, make, floor=0.4):

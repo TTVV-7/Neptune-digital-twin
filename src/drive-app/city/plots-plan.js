@@ -1,12 +1,12 @@
-// What stands round and in the open map's small grounds: its fences, garden walls, hedges and retaining walls along their real lines;
+// What stands round and in the open map's small grounds: its fences, garden walls, hedges and retaining walls and roads' guard rails along their real lines;
 // community gardens (raised beds in the Americas, allotments with a hut each elsewhere); dog parks behind their wire; and the posts
 // electric cars charge at. What each is and where; plots.js draws them.
 import { boxOf } from './roofs-plan.js';
 
 // The kinds of line, each in pieces of about 3 m.
-export const RAILS = 0, WALL = 1, HEDGE = 2, WIRE = 3, WOOD = 4, CONCRETE = 5, BRICK = 6, JERSEY = 7;
-export const LINES = [ 'plotRails', 'plotWall', 'plotHedge', 'plotWire', 'plotWood', 'plotConcrete', 'plotBrick', 'plotJersey' ];
-const HIGH = [ 1.25, 1.25, 1.2, 1.5, 1.7, 1.1, 1.5, 0.82 ];
+export const RAILS = 0, WALL = 1, HEDGE = 2, WIRE = 3, WOOD = 4, CONCRETE = 5, BRICK = 6, JERSEY = 7, GUARD = 8;
+export const LINES = [ 'plotRails', 'plotWall', 'plotHedge', 'plotWire', 'plotWood', 'plotConcrete', 'plotBrick', 'plotJersey', 'plotGuard' ];
+const HIGH = [ 1.25, 1.25, 1.2, 1.5, 1.7, 1.1, 1.5, 0.82, 0.76 ];
 // The kinds of thing in a garden.
 export const BED = 0, HUT = 1, BIN = 2, TAP = 3, SEAT = 4, STRIP = 5, GATE = 6, CHARGER = 7;
 
@@ -25,6 +25,7 @@ export function lineOf( p, { dry = false } = {} ) {
 	if ( p.class === 'fence' ) kind = /chain|wire|mesh|metal_grid/.test( type ) ? WIRE : /wood|split|picket|panel|slat|board/.test( type ) ? WOOD : /concrete/.test( type ) ? CONCRETE : RAILS;
 	else if ( p.class === 'hedge' ) kind = HEDGE;
 	else if ( p.class === 'jersey_barrier' ) kind = JERSEY;
+	else if ( p.class === 'guard_rail' ) kind = GUARD;
 	else if ( p.class === 'retaining_wall' ) kind = /stone|gabion|dry/.test( type ) ? WALL : /brick/.test( type ) ? BRICK : CONCRETE;
 	else if ( p.class === 'wall' ) kind = /brick/.test( type ) ? BRICK : /concrete|block|noise/.test( type ) || dry && ! type ? CONCRETE : WALL;
 	else return null;
@@ -183,13 +184,15 @@ export function planPlots( lands, things, { half = Infinity, free = () => true, 
 	const r = Math.round, dm = ring => ring.flatMap( ( [ x, y ] ) => [ r( x * 10 ), r( y * 10 ) ] ), seen = new Set();
 	const run = ( line, kind, high, but = null ) => { for ( const [ x0, y0, turn, long ] of piecesOf( line ) ) {
 
-		const way = across( x0, y0, turn ), [ x, y ] = way?.length ? way : [ x0, y0 ];
+		const cut = across( x0, y0, turn ), [ x, y ] = cut?.length ? cut : [ x0, y0 ];
 		// (The same one's in two tiles by their edge, and two gardens share a fence.)
-		if ( lines.length / 6 >= MOST.lines || ! here( x, y ) || ! free( x, y, 0.15 ) || way === true || way && across( x, y, turn ) === true || but?.( x, y ) ) continue;
+		if ( lines.length / 6 >= MOST.lines || ! here( x, y ) || ! free( x, y, 0.15 ) || cut === true || cut && across( x, y, turn ) === true || but?.( x, y ) ) continue;
 		const key = `${ r( x / 1.2 ) },${ r( y / 1.2 ) },${ r( turn / Math.PI * 4 + 8 ) % 4 }`;
 		if ( seen.has( key ) ) continue;
 		seen.add( key );
-		lines.push( kind, r( high * 100 ), r( x * 10 ), r( y * 10 ), r( turn * 100 ), r( long * 10 ) );
+		// (A guard rail's beam is on its road's side of the posts.)
+		const road = kind === GUARD ? way( x, y )?.turn : null, faced = road != null && Math.sin( turn - road ) < 0 ? turn + Math.PI : turn;
+		lines.push( kind, r( high * 100 ), r( x * 10 ), r( y * 10 ), r( faced * 100 ), r( long * 10 ) );
 
 	} };
 	if ( mapped ) for ( const [ type, shape, p ] of things ) {

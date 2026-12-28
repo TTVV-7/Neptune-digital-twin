@@ -12,7 +12,7 @@ import { planGolf } from './golf-plan.js';
 import { heapRings, moundHeight, planBreakwaters } from './breakwaters-plan.js';
 import { planRows } from './tree-rows-plan.js';
 import { markersOf, outside, planPistes, skiing } from './pistes-plan.js';
-import { planGates } from './gates-plan.js';
+import { highOf, isGate, planGates } from './gates-plan.js';
 import { onPathOf, pathThrough, planPlots, wayTo } from './plots-plan.js';
 import { planPoles } from './poles-plan.js';
 import { electric as electrified, planCatenary } from './catenary-plan.js';
@@ -4241,10 +4241,10 @@ export async function buildPlace( { lat, lon, half: asked, most = Infinity, name
 	// The gates and toll booths over the lanes (gates-plan.js), but at a landmark's own model or on the airport's ground.
 	function gatesRecord() {
 
-		const spots = ( base.layers.infrastructure ?? [] ).filter( ( [ type, at, p ] ) => type === 1 && /^(lift_gate|swing_gate|toll_booth)$/.test( p.class ) && inFrame( ...at ) && ! landmarks.some( icon => partOf( icon, at[ 0 ] - icon.e, at[ 1 ] - icon.n ) || inYard( [ { ...icon, at: [ icon.e, icon.n ] } ], ...at ) ) && ! airfield?.test.on( ...at, 9 ) );
+		const spots = ( base.layers.infrastructure ?? [] ).filter( ( [ type, at, p ] ) => type === 1 && isGate( p ) && inFrame( ...at ) && ! landmarks.some( icon => partOf( icon, at[ 0 ] - icon.e, at[ 1 ] - icon.n ) || inYard( [ { ...icon, at: [ icon.e, icon.n ] } ], ...at ) ) && ! airfield?.test.on( ...at, 9 ) );
 		if ( ! spots.length ) return null;
 		const { onStreet, housed } = streetsAndHouses(), { wet } = groundOf();
-		const list = planGates( spots.map( ( [ , at, p ] ) => [ ...at, p.class ] ), roads, { hand: drivesOn( [ lat, lon ] ), half: half - 4, free: ( x, y ) => ! onStreet( x, y ) && ! housed( x, y ) && ! wet( x, y ) } );
+		const list = planGates( spots.map( ( [ , at, p ] ) => [ ...at, p.class, highOf( p ) ] ), roads, { hand: drivesOn( [ lat, lon ] ), half: half - 4, free: ( x, y ) => ! onStreet( x, y ) && ! housed( x, y ) && ! wet( x, y ) } );
 		counts.gates = list.length;
 		return list.length ? list : null;
 

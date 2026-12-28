@@ -9,9 +9,9 @@ const MOST = 220;
 export const ROOM = { coat: 1.1, speaks: 1.5, dress: 1.1, saint: 1.1, soldier: 1.2, sits: 1.3, bust: 0.6, rider: 2.3, urn: 0.6, ring: 1, blades: 1.1, stones: 0.8 };
 export const STATUES = Object.keys( ROOM );
 // Bronze as it's kept, as it goes green, and nearly black; stone; and what newer ones are made of.
-const BRONZE = [ 0x6a5238, 0x5d8474, 0x4c4a42, 0x55776a ], STONE = [ 0xd9d3c6, 0xcbc4b4, 0xe4e0d6 ], NEW = [ 0xb4babd, 0x8c4e30, 0xc9c2b4, 0x3b3f42 ];
+const BRONZE = [ 0x6a5238, 0x647f70, 0x4c4a42, 0x5a7466 ], STONE = [ 0xd9d3c6, 0xcbc4b4, 0xe4e0d6 ], NEW = [ 0xb4babd, 0x8c4e30, 0xc9c2b4, 0x3b3f42 ];
 const MATERIAL = [ [ /marble|marmur|marmor/, 0xe8e5de ], [ /stone|granite|concrete/, STONE[ 1 ] ], [ /bronze|copper/, BRONZE[ 0 ] ], [ /wood/, 0x8a6a45 ], [ /corten|iron/, NEW[ 1 ] ], [ /steel|metal|alumin/, NEW[ 0 ] ] ];
-const RIDER = /equest|équest|ecuest|\breiter|\bkonn[ya]|horse|cavall|cheval|騎馬/i, REINS = /\b(king|prince|roi|könig|kaiser|re|rey|król|general|marshal|maréchal|louis x)\b/i;
+const RIDER = /equest|équest|ecuest|\breiter|\bkonn[ya]|horse|cavall|cheval|騎馬|black prince|jeanne d.arc|joan of arc|louis xiv|bol[ií]var|el cid|garibaldi/i, REINS = /\b(king|prince|roi|könig|kaiser|re|rey|król|general|marshal|maréchal|louis x)\b/i;
 const HOLY = /\b(saint|sainte|san|santa|santo|sankt|św\.?|święt\w*|virgin|virgen|vierge|madonna|maria|marie|christ\w*|jes[uú]s|jésus|buddha|kannon|apost\w+|angel|ange|engel|venus|vénus|minerv\w+|mars|apollo\w*|diana|neptun\w*|mercury|hercules|personifi\w+|alleg\w+)\b|観音|地蔵|菩薩|如来/i;
 const WOMAN = /\b(queen|lady|princess|reine|königin|reina|regina|królowa|mrs|madame|mother|woman|frau|mujer|femme|mère|elizabeth|victoria|anna|emmeline|florence|marta|katharina|jeanne)\b/i;
 const ARMS = /\b(soldier|sergeant|colonel|captain|admiral|general|marshal|maréchal|soldat|kapitan|pułkownik|coronel|capitán|oberst|warrior)\b/i;

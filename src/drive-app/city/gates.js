@@ -1,11 +1,11 @@
 // The gates across the lanes, drawn (gates-plan.js says where): boom gates with their red and white arm, steel swing gates, toll booths
-// each with its own arm. All of it can be driven through (smash.js).
-import { Group } from 'three';
+// each with its own arm, height bars over car parks' ways in, hoops across a path. All of it can be driven through (smash.js).
+import { CylinderGeometry, Group } from 'three';
 import { mergeGeometries } from 'three/examples/jsm/utils/BufferGeometryUtils.js';
-import { BOOTH, SWING } from './gates-plan.js';
+import { BAR, BOOTH, HOOP, SWING } from './gates-plan.js';
 import { paintedMaterial } from './bushes.js';
 import { Copies } from './district.js';
-import { box, drum } from './rooftops.js';
+import { box, drum, part } from './rooftops.js';
 
 const TOUCH = typeof navigator !== 'undefined' && navigator.maxTouchPoints > 0;
 const FAR = 320, HIGH = 0.98, UP = 1.36;
@@ -25,6 +25,12 @@ function kit() {
 		boomPost: mergeGeometries( [ box( 0.34, 1.06, 0.3, WHITE, 0, 0.06, 0 ), box( 0.38, 0.08, 0.34, DARK, 0, 1.12, 0 ), box( 0.5, 0.06, 0.46, 0x9c9a93, 0, 0, 0 ), box( 0.36, 0.16, 0.32, RED, 0, 0.72, 0 ), box( 0.1, 0.18, 0.4, DARK, 0.2, 0.89, - 0.3 ) ] ),
 		swingGate: mergeGeometries( [ rail( 0.14 ), rail( 0.42, 0.045 ), rail( 0.72, 0.045 ), rail( 1.02 ), ...[ - 0.485, - 0.25, 0, 0.25, 0.485 ].map( z => bar( z ) ), box( 0.02, 0.3, 0.14, WHITE, 0, 0.5, 0 ), box( 0.024, 0.1, 0.142, RED, 0, 0.6, 0 ) ] ),
 		swingPost: mergeGeometries( [ drum( 0.07, 1.25, GREEN, 0, 0, 0, 8 ), drum( 0.085, 0.05, STEEL, 0, 1.25, 0, 8 ) ] ),
+		// (A beam in red and white over two posts, a sign in its middle; the post's a metre high, to stretch.)
+		heightBar: mergeGeometries( [ ...bands.map( b => b.clone().scale( 1.6, 1.5, 1 ) ) ] ),
+		heightSign: mergeGeometries( [ - 1, 1 ].flatMap( s => [ [ 0.24, 0.012, RED, 0 ], [ 0.185, 0.014, WHITE, 0.001 ] ].map( ( [ r, t, hex, off ] ) => part( new CylinderGeometry( r, r, t, 18 ).rotateZ( Math.PI / 2 ), hex, s * ( 0.055 + off ), 0, 0 ) ).concat( [ - 0.075, 0, 0.075 ].map( z => box( 0.01, 0.09, 0.05, DARK, s * 0.066, - 0.045, z ) ) ) ) ),
+		heightPost: box( 0.12, 1, 0.12, STEEL, 0, 0, 0 ),
+		// (A steel hoop over a board in red and white, open below it. By a level crossing in Germany.)
+		cycleHoop: mergeGeometries( [ ...[ - 0.49, 0.49 ].map( z => drum( 0.027, 1.02, STEEL, 0, 0, z, 7 ) ), ...[ 1.03, 0.68 ].map( y => part( new CylinderGeometry( 0.027, 0.027, 1, 7 ).rotateX( Math.PI / 2 ), STEEL, 0, y, 0 ) ), ...Array.from( { length: 7 }, ( _, i ) => box( 0.02, 0.27, 0.95 / 7, i % 2 ? RED : WHITE, 0, 0.72, ( i - 3 ) * 0.95 / 7 ) ) ] ),
 		tollBooth: mergeGeometries( [
 			box( 1.5, 0.2, 2.7, 0xb4b0a6, 0, 0, 0 ), box( 1.2, 0.95, 1.9, CREAM, 0, 0.2, 0 ), box( 1.12, 1.0, 1.82, GLASS, 0, 1.15, 0 ), box( 1.55, 0.18, 2.3, WHITE, 0, 2.25, 0 ), box( 1.57, 0.08, 2.32, RED, 0, 2.23, 0 ),
 			...[ - 1, 1 ].flatMap( x => [ - 1, 1 ].map( z => box( 0.1, 1.05, 0.1, CREAM, x * 0.56, 1.12, z * 0.91 ) ) ), ...[ - 1, 1 ].map( x => box( 0.3, 0.05, 0.6, STEEL, x * 0.68, 1.14, 0.3 ) ),
@@ -54,6 +60,17 @@ export function buildGates( gates, at ) {
 			continue;
 
 		}
+
+		if ( what === BAR ) {
+
+			const high = up / 10, over = at( e + sn * length, n + cs * length ) - y;
+			for ( const [ along, foot ] of [ [ 0, 0 ], [ length, over ] ] ) copies.heightPost.add( e + sn * along, y + foot, n + cs * along, heading, 0, 1, Math.max( 0.5, high + 0.2 + Math.max( 0, over ) - foot ), 1, 0xffffff );
+			put( 'heightBar', length / 2, high + 0.09 + Math.max( 0, over ), 0, length + 0.1 ); put( 'heightSign', length / 2, high + 0.42 + Math.max( 0, over ) );
+			continue;
+
+		}
+
+		if ( what === HOOP ) { put( 'cycleHoop', length / 2, 0, 0, length ); continue; }
 
 		if ( what === BOOTH ) put( 'tollBooth', - 1.05, 0 );
 		const ahead = what === BOOTH ? 1.9 : 0, pitch = up ? UP : 0;
