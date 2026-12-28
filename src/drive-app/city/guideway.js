@@ -54,7 +54,7 @@ export function longEnough( pieces, least = 260 ) {
  * The structure under the tracks.
  * @param tools elevated.js's: solid() the mesh being filled, move( e, n ) on to another, beam, sheet, floor, ground, side, up, platformBy, crossing, posts, count
  */
-export function* guidewayParts( plan, style, EDGE, { solid, move, sheet, floor, ground, side, up, latOf, platformBy, posts, count, built, roadsNear, nearestRoad } ) {
+export function* guidewayParts( plan, style, EDGE, { solid, move, sheet, floor, ground, side, up, latOf, platformBy, posts, count, built, roadsNear, nearestRoad, sheltered = () => false } ) {
 
 	const { arches } = style;
 	let { steel, dark } = style;
@@ -73,6 +73,8 @@ export function* guidewayParts( plan, style, EDGE, { solid, move, sheet, floor, 
 		count.metres += Math.hypot( b.e - a.e, b.n - a.n );
 		const A = ( lat, y ) => up( a, lat, a.h + y ), B = ( lat, y ) => up( b, lat, b.h + y ), la = a.lo - EDGE, ra = a.hi + EDGE, lb = b.lo - EDGE, rb = b.hi + EDGE;
 		const wall = ( p, q, a0, a1, b0, b1, hex, shade ) => sheet( A( p, 0 ), B( q, 0 ), a.h + a0, a.h + a1, b.h + b0, b.h + b1, hex, shade );
+		// (In a station of its own up there, that carries it: sheds.js.)
+		if ( [ la, ra ].every( lat => sheltered( ...side( a, lat ) ) ) && [ lb, rb ].every( lat => sheltered( ...side( b, lat ) ) ) ) continue;
 		// (Between the arches it crosses a street on iron.)
 		const iron = arches && overStreet( a, b );
 		steel = iron ? style.girder : style.steel;

@@ -304,7 +304,7 @@ export function deckPanel( slab = false ) {
 export const buildElevated = ( ...args ) => whole( elevatedParts( ...args ) );
 
 // The same, a part at a time (slices.js).
-export function* elevatedParts( plan, at, { built = () => false, roadsNear = () => false, nearestRoad = () => null } = {} ) {
+export function* elevatedParts( plan, at, { built = () => false, roadsNear = () => false, nearestRoad = () => null, sheltered = () => false } = {} ) {
 
 	const group = new Group(), cells = [], style = STYLES[ plan.style ] ?? STYLES.newyork, { steel, dark } = style;
 	group.name = 'elevated';
@@ -359,7 +359,7 @@ export function* elevatedParts( plan, at, { built = () => false, roadsNear = () 
 
 	};
 
-	if ( style.guideway ) yield* guidewayParts( plan, style, EDGE, { solid: () => solid, move: at120, sheet, floor, ground, side, up, latOf, platformBy, posts, count, built, roadsNear, nearestRoad } );
+	if ( style.guideway ) yield* guidewayParts( plan, style, EDGE, { solid: () => solid, move: at120, sheet, floor, ground, side, up, latOf, platformBy, posts, count, built, roadsNear, nearestRoad, sheltered } );
 	else for ( const run of plan.runs ) {
 
 		for ( const [ k, b ] of run.entries() ) {
@@ -496,14 +496,17 @@ export function* elevatedParts( plan, at, { built = () => false, roadsNear = () 
 			if ( Math.hypot( a.e - b.e, a.n - b.n ) > STEP * 2.5 ) continue;
 			at120( a.e, a.n );
 			yield;
+			// (Under a station's own great roof it needs none, nor a screen: sheds.js.)
+			const indoors = sheltered( ...side( a, sign * ( near + wide ) / 2 ) );
 			const A = ( lat, h ) => up( a, sign * lat, a.h + h ), B = ( lat, h ) => up( b, sign * lat, b.h + h );
-			// The slab, its yellow edge, and what carries it.
+			// The slab, its yellow edge, and what carries it (in a station the floor does, its sides go down to that).
+			const under = indoors ? - 0.5 : y - 0.32;
 			floor( A( near, y ), A( wide, y ), B( wide, y ), B( near, y ), 0xaeaba1 );
 			for ( const [ p, q ] of island ? [ [ near, near + 0.55 ], [ wide, wide - 0.55 ] ] : [ [ near, near + 0.55 ] ] ) floor( A( p + 0.01, y + 0.015 ), A( q, y + 0.015 ), B( q, y + 0.015 ), B( p + 0.01, y + 0.015 ), 0xd9ab25, 0 );
-			for ( const lat of [ near, wide ] ) sheet( A( lat, 0 ), B( lat, 0 ), a.h + y - 0.32, a.h + y, b.h + y - 0.32, b.h + y, lat === near ? 0x8f8c84 : steel );
-			beam( A( Math.min( near, 1 ), y - 0.6 ), A( wide, y - 0.6 ), 0.2, 0.5, dark );
-			sheet( A( 2.2, 0 ), A( wide, 0 ), a.h - 1.3, a.h + y - 0.6, a.h + y - 0.9, a.h + y - 0.6, steel, 0.9 );
-			if ( ! island ) {
+			for ( const lat of [ near, wide ] ) sheet( A( lat, 0 ), B( lat, 0 ), a.h + under, a.h + y, b.h + under, b.h + y, lat === near ? 0x8f8c84 : steel );
+			if ( ! indoors ) beam( A( Math.min( near, 1 ), y - 0.6 ), A( wide, y - 0.6 ), 0.2, 0.5, dark );
+			if ( ! indoors ) sheet( A( 2.2, 0 ), A( wide, 0 ), a.h - 1.3, a.h + y - 0.6, a.h + y - 0.9, a.h + y - 0.6, steel, 0.9 );
+			if ( ! island && ! indoors ) {
 
 				// Behind it a windscreen, or at its ends a railing.
 				if ( t > 0.12 && t < 0.88 ) {
@@ -526,7 +529,7 @@ export function* elevatedParts( plan, at, { built = () => false, roadsNear = () 
 
 			}
 
-			if ( t < 0.2 || t > 0.8 ) continue;
+			if ( t < 0.2 || t > 0.8 || indoors ) continue;
 			// The roof over its middle, on a post every 5 m.
 			const inner = near + 0.25, outer = wide + ( island ? - 0.25 : 0.35 ), middle = island ? ( near + wide ) / 2 : wide - 0.9;
 			floor( A( inner, y + 3.35 ), A( outer, y + 3.05 ), B( outer, y + 3.05 ), B( inner, y + 3.35 ), style.roof, 0.85 );
@@ -537,12 +540,12 @@ export function* elevatedParts( plan, at, { built = () => false, roadsNear = () 
 
 		}
 
-		if ( ! island ) stairs( { strip, sign, wide } );
+		if ( ! island ) stairs( { strip, sign, near, wide } );
 
 	}
 
 	// Down to the sidewalk from a platform's far side, one or two of them, where there's room.
-	function stairs( { strip, sign, wide } ) {
+	function stairs( { strip, sign, near, wide } ) {
 
 		const made = new Set();
 		for ( const f of [ 0.25, 0.75, 0.4, 0.6, 0.1, 0.9 ] ) for ( const way of f < 0.5 ? [ 1, - 1 ] : [ - 1, 1 ] ) {
@@ -551,7 +554,7 @@ export function* elevatedParts( plan, at, { built = () => false, roadsNear = () 
 			if ( made.has( f < 0.5 ) ) continue;
 			const top = strip[ Math.round( f * ( strip.length - 1 ) ) ], y = top.h + RISE, road = nearestRoad( top.e, top.n, 16 );
 			const kerb = road ? sign * latOf( top, road[ 0 ], road[ 1 ] ) + road[ 2 ] / 2 : 0, lat = Math.max( wide + 1.05, kerb + 1.5 );
-			if ( lat > wide + 5 ) continue;
+			if ( lat > wide + 5 || sheltered( ...side( top, sign * ( near + wide ) / 2 ) ) ) continue;
 			const spot = ( along, out = 0 ) => side( top, sign * ( lat + out ), along * way );
 			const long = ( y - at( ...spot( 13 ) ) ) * 1.62;
 			let clear = true;

@@ -744,11 +744,14 @@ export async function buildPlace( { lat, lon, half: asked, most = Infinity, name
 	// Train sheds (sheds-plan.js): a station's outline with tracks through it is a roof on columns, and only what's round them a building.
 	function overTheTracks() {
 
-		const lines = ( ways.layers.segment ?? [] ).filter( ( [ type, line, p ] ) => type === 2 && p.subtype === 'rail' && ! isIncline( p ) && ! /is_abandoned|is_disused/.test( p.rail_flags ?? '' ) && share( p.rail_flags, 'is_bridge' ) < 0.3 && share( p.rail_flags, 'is_tunnel' ) < 0.3 && line.some( ( [ x, y ] ) => Math.abs( x ) < half + 300 && Math.abs( y ) < half + 300 ) ).map( ( [ , line ] ) => line );
-		if ( ! lines.length ) return [];
+		const tracks = ( ways.layers.segment ?? [] ).filter( ( [ type, line, p ] ) => type === 2 && p.subtype === 'rail' && ! isIncline( p ) && ! /is_abandoned|is_disused/.test( p.rail_flags ?? '' ) && share( p.rail_flags, 'is_tunnel' ) < 0.3 && line.some( ( [ x, y ] ) => Math.abs( x ) < half + 300 && Math.abs( y ) < half + 300 ) );
+		const upOn = p => share( p.rail_flags, 'is_bridge' ) >= 0.3, lines = tracks.filter( t => ! upOn( t[ 2 ] ) ).map( t => t[ 1 ] );
+		// (Those up on a viaduct: their hall stands up there too, over a storey of arches. New York's and Chicago's have their own.)
+		const lofty = elevatedAt( lat, lon ) ? [] : tracks.filter( t => upOn( t[ 2 ] ) && ! /tram|unknown/.test( t[ 2 ].class ?? '' ) ).map( t => t[ 1 ] );
+		if ( ! lines.length && ! lofty.length ) return [];
 		const stations = new Set( ( built.layers.building ?? [] ).filter( ( [ , , p ] ) => p.class === 'train_station' || p.class === 'transportation' || p.class === 'roof' ).map( ( [ , , p ] ) => p.id ) ), out = [], middle = ring => [ 0, 1 ].map( k => ring.reduce( ( sum, q ) => sum + q[ k ], 0 ) / ring.length );
 		const plans = new Map();
-		for ( const f of found ) if ( f.area >= 900 && ( /^(train_station|transportation|roof)$/.test( f.kind ) || stations.has( f.p.building_id ?? f.p.id ) ) && ! known?.replaced( f.p.id ) ) { const plan = planShed( f.ring, lines, { shape: f.p.roof_shape ?? '', high: heightOf( f.p ) } ); if ( plan ) plans.set( f, { ...plan, outline: outlineOf( plan, 1 ) } ); }
+		for ( const f of found ) if ( f.area >= 900 && ( /^(train_station|transportation|roof)$/.test( f.kind ) || stations.has( f.p.building_id ?? f.p.id ) ) && ! known?.replaced( f.p.id ) ) { const shape = f.p.roof_shape ?? '', high = heightOf( f.p ), up = lofty.length ? planShed( f.ring, lofty, { shape, high: high ? Math.max( 7, high - 7 ) : null } ) : null, low = lines.length ? planShed( f.ring, lines, { shape, high } ) : null, plan = up && ( ! low || up.left + up.right > low.left + low.right ) ? { ...up, raised: true } : low; if ( plan ) plans.set( f, { ...plan, outline: outlineOf( plan, 1 ) } ); }
 		const of = f => f.p.building_id ?? f.p.id, wide = plan => Math.abs( area2( plan.outline ) );
 		// (A whole one before its pieces, which it then has under it, unless they're each a hall and between them all of it.)
 		for ( const f of [ ...plans.keys() ].sort( ( a, b ) => a.part - b.part || b.area - a.area ) ) {
@@ -768,7 +771,7 @@ export async function buildPlace( { lat, lon, half: asked, most = Infinity, name
 			for ( let i = found.length - 1; i >= 0; i -- ) { const g = found[ i ]; if ( ( g.part || g.kind === 'roof' || g.kind === 'train_station' && ! solids.includes( g.ring ) ) && under( g ) && g.area < f.area ) found.splice( i, 1 ); }
 			out.push( plan );
 			// (And where its tracks run on through what's left, a lower roof over them.)
-			for ( const g of more ) { const next = planShed( g.ring, lines, { shape: 'flat' } ); if ( ! next ) continue; found.splice( found.indexOf( g ), 1, ...next.solids.map( ring => ( { ...g, ring, area: Math.abs( area2( ring ) ) } ) ) ); out.push( { ...next, outline: outlineOf( next, 1 ) } ); }
+			if ( ! plan.raised ) for ( const g of more ) { const next = planShed( g.ring, lines, { shape: 'flat' } ); if ( ! next ) continue; found.splice( found.indexOf( g ), 1, ...next.solids.map( ring => ( { ...g, ring, area: Math.abs( area2( ring ) ) } ) ) ); out.push( { ...next, outline: outlineOf( next, 1 ) } ); }
 
 		}
 		// (No wall between two halls side by side.)
@@ -1680,6 +1683,16 @@ export async function buildPlace( { lat, lon, half: asked, most = Infinity, name
 		return h !== null && h - Math.max( 0, elevation.at( ...unproject( x, y ) ) ) > 3;
 
 	} );
+	// (Nor does a track come down to the ground in a station that's up there, where the map leaves its bridge out between two others.)
+	const halls = sheds.filter( shed => shed.raised ).map( shed => shed.outline );
+	const upstairs = line => {
+
+		if ( ! halls.length ) return false;
+		let long = 0, within = 0;
+		for ( let i = 1; i < line.length; i ++ ) { const [ ax, ay ] = line[ i - 1 ], [ bx, by ] = line[ i ], d = Math.hypot( bx - ax, by - ay ), n = Math.max( 1, Math.ceil( d / 10 ) ); long += d; for ( let k = 0; k < n; k ++ ) { const t = ( k + 0.5 ) / n; if ( halls.some( ring => inside( ring, ax + ( bx - ax ) * t, ay + ( by - ay ) * t ) ) ) within += d / n; } }
+		return within > long * 0.18;
+
+	};
 	const climbs = [];	// the mapped stairs
 	for ( const [ type, line, p, flags ] of segments ) {
 
@@ -1695,7 +1708,7 @@ export async function buildPlace( { lat, lon, half: asked, most = Infinity, name
 			if ( /is_abandoned|is_disused|is_under_construction/.test( own ) ) continue;
 			// (Underground: underground.js. Not a freight yard's or a mine's nameless sidings.)
 			const pinned = onKnown( line, p );
-			const raised = pinned || ( flags ? flags.bridge && ! flags.tunnel : share( own, 'is_bridge' ) > 0.3 );
+			const raised = pinned || ( flags ? ! flags.tunnel && ( flags.bridge || kind !== 'tram' && upstairs( line ) ) : share( own, 'is_bridge' ) > 0.3 );
 			if ( ! raised ) endings.push( line[ 0 ], line[ line.length - 1 ] );
 			if ( ! pinned && ( flags ? flags.tunnel : share( own, 'is_tunnel' ) > 0.3 ) ) { tunnels.push( { line, kind: 'rail', level: - ( levelOf( p, flags?.mid ?? 0.5 ) ?? - 1 ), name: nameOf( p ), metro: kind === 'subway' || kind === 'light_rail' } ); continue; }
 			// (A railway's bridge that's a landmark carries it, not a guideway's piers.)
@@ -4029,11 +4042,32 @@ export async function buildPlace( { lat, lon, half: asked, most = Infinity, name
 
 	}
 
+	// The ways through under a raised station's tracks: which bays of its two sides, and whether its two ends, a street or a path goes in by.
+	function passagesUnder( { spots, left, right } ) {
+
+		const at = ( i, off ) => [ spots[ i ][ 0 ] - spots[ i ][ 3 ] * off, spots[ i ][ 1 ] + spots[ i ][ 2 ] * off ], last = spots.length - 1, open = [ [], [], [], [] ];
+		const ways = roads.filter( road => ! road[ 3 ] ).map( ( [ line, width ] ) => ( { width: width / 10, line: Array.from( { length: line.length / 2 }, ( _, i ) => [ line[ i * 2 ] / 10, line[ i * 2 + 1 ] / 10 ] ) } ) );
+		const crossed = ( a, b ) => { const dx = b[ 0 ] - a[ 0 ], dy = b[ 1 ] - a[ 1 ], l = Math.hypot( dx, dy ); return ways.some( ( { line, width } ) => line.some( ( q, k ) => {
+
+			if ( ! k ) return false;
+			const p = line[ k - 1 ], ex = q[ 0 ] - p[ 0 ], ey = q[ 1 ] - p[ 1 ], det = dx * ey - dy * ex;
+			if ( Math.abs( det ) < 1e-6 ) return false;
+			const t = ( ( p[ 0 ] - a[ 0 ] ) * ey - ( p[ 1 ] - a[ 1 ] ) * ex ) / det, s = ( ( p[ 0 ] - a[ 0 ] ) * dy - ( p[ 1 ] - a[ 1 ] ) * dx ) / det, room = width / 2 / l;
+			return s >= 0 && s <= 1 && t > - room && t < 1 + room;
+
+		} ) ); };
+		for ( let i = 0; i < last; i ++ ) for ( const [ k, off ] of [ [ 0, left ], [ 1, - right ] ] ) if ( crossed( at( i, off ), at( i + 1, off ) ) ) open[ k ].push( i );
+		const n = Math.max( 1, Math.round( ( left + right ) / 8 ) );
+		for ( const [ k, i ] of [ [ 2, 0 ], [ 3, last ] ] ) for ( let j = 0; j < n; j ++ ) if ( crossed( at( i, - right + ( left + right ) * j / n ), at( i, - right + ( left + right ) * ( j + 1 ) / n ) ) ) open[ k ].push( j );
+		return open;
+
+	}
+
 	function shedsRecord() {
 
 		const cm = v => Math.round( v * 1000 ) / 1000, { lie } = groundOf(), { style } = platformZone( lat, lon );
 		counts.sheds = sheds.length;
-		return { rings: sheds.map( shed => dm( shed.outline ) ), gravel: [ ...trackside ], list: sheds.map( ( { spots, left, right, lines, tracks, vault, high, walls } ) => ( { spots: spots.map( q => q.map( cm ) ), left: cm( left ), right: cm( right ), lines: lines.map( cm ), tracks: tracks.map( t => t.map( cm ) ), vault, high, walls, style, y: cm( spots.reduce( ( sum, q ) => sum + Math.max( 0, lie( q[ 0 ], q[ 1 ] ) ), 0 ) / spots.length ) } ) ) };
+		return { rings: sheds.map( shed => dm( shed.outline ) ), gravel: [ ...trackside ], list: sheds.map( ( { spots, left, right, lines, tracks, vault, high, walls, raised } ) => ( { ...raised && { raised: true, open: passagesUnder( { spots, left, right } ) }, spots: spots.map( q => q.map( cm ) ), left: cm( left ), right: cm( right ), lines: lines.map( cm ), tracks: tracks.map( t => t.map( cm ) ), vault, high, walls, style, y: cm( spots.reduce( ( sum, q ) => sum + Math.max( 0, lie( q[ 0 ], q[ 1 ] ) ), 0 ) / spots.length ) } ) ) };
 
 	}
 
