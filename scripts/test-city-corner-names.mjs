@@ -62,8 +62,12 @@ test( "every light with a street across it has its name on top, whichever way it
 	assert.equal( namesOf( { street: { names: { subway: [ 'Mitte' ] } } } ), null );
 	assert.equal( nameWriter( city )( 2 ), 'Friedrichstraße' );
 	const net = buildNet( city, [] ), junction = net.junctions.find( j => Math.hypot( j.e, j.n ) < 2 ), mesh = { instanceMatrix: { array: new Float32Array( 16 ).fill( 1 ) } };
-	const signals = junction.approaches.map( ( approach, i ) => ( { matrix: new Matrix4(), mesh, i: 0, approach, left: i % 2 === 1 } ) );
+	const signals = junction.approaches.map( ( approach, i ) => ( { matrix: new Matrix4().makeRotationY( - approach.heading ).setPosition( i * 40, 0, 0 ), mesh, i: 0, approach, left: i % 2 === 1 } ) );
 	for ( const perch of Object.keys( PERCHES ) ) assert.equal( buildCornerNames( city, { posts: [], signals, perch } ).count, 4 );
+	// (An avenue's other half has its own light 9 m along, facing the same way: the name's said once there, and again 30 m on.)
+	const twin = away => ( { ...signals[ 0 ], matrix: signals[ 0 ].matrix.clone().setPosition( away, 0, 0 ), approach: { ...signals[ 0 ].approach, edge: { ...signals[ 0 ].approach.edge, road: signals[ 0 ].approach.edge.road ? 0 : 1 } } } );
+	assert.equal( buildCornerNames( city, { posts: [], signals: [ signals[ 0 ], twin( 9 ) ] } ).count, 1 );
+	assert.equal( buildCornerNames( city, { posts: [], signals: [ signals[ 0 ], twin( 30 ) ] } ).count, 2 );
 	// (A light with no way in, mid-street, has none.)
 	assert.equal( buildCornerNames( city, { posts: [], signals: [ { matrix: new Matrix4(), mesh, i: 0, approach: null } ] } ), null );
 

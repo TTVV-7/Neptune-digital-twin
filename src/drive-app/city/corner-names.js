@@ -19,6 +19,8 @@ const CORNER = TOUCH ? 55 : 90, ARM = TOUCH ? 110 : 180, MOST = TOUCH ? 48 : 110
 const WIDE = TOUCH ? 256 : 384, TALL = WIDE / 8, COLUMNS = 2, SLOTS = TOUCH ? 40 : 64;
 // The boards (m): a post's blades stand 2.84 and 3.1 m up (kerb-kit.js), a light has its own on top (PERCHES).
 const BLADE = { wide: 1.1, tall: 0.24, thick: 0.045 }, BOARD = { tall: 0.46, thick: 0.05, least: 1.3, most: 2.5 };
+// (m between lights that would say the same name over each other, from as far as it's read.)
+const TWICE = 16;
 export const GREEN = 0x14603a, BLUE = 0x23508c;
 
 let sheet = null;
@@ -120,12 +122,16 @@ export function buildCornerNames( city, { posts, signals = [], perch = 'arm', he
 
 	}
 
-	const [ edge, foot ] = PERCHES[ perch ];
+	const [ edge, foot ] = PERCHES[ perch ], said = new Map();
 	for ( const { matrix, mesh, i, approach, left } of signals ) {
 
 		const name = approach ? crossingOf( approach, written ) : '';
 		if ( ! name ) continue;
 		const at = new Matrix4().makeTranslation( left ? - edge : edge, foot, 0 ).premultiply( matrix ), { elements: o } = at;
+		// (Two lights close together over one street, an avenue's halves or its two ways: the name's on one, not twice over each other. It reads from both sides.)
+		const facing = said.get( name ) ?? said.set( name, [] ).get( name );
+		if ( facing.some( ( [ p, by ] ) => by !== approach && Math.hypot( p[ 12 ] - o[ 12 ], p[ 14 ] - o[ 14 ] ) < TWICE && Math.abs( p[ 0 ] * o[ 0 ] + p[ 2 ] * o[ 2 ] ) > 0.8 ) ) continue;
+		facing.push( [ o, approach ] );
 		// (Knocked down, its copy's scaled to nothing: impacts.js.)
 		add( name, at, o[ 12 ], o[ 13 ], o[ 14 ], ARM, { hex: painted, side: left ? - 1 : 1, wide: 0, tall: BOARD.tall, thick: BOARD.thick, down: () => { const now = mesh.instanceMatrix.array; return ! now[ i * 16 ] && ! now[ i * 16 + 2 ]; } } );
 
