@@ -660,7 +660,7 @@ export async function buildPlace( { lat, lon, half: asked, most = Infinity, name
 	// (And the allotments: what stands on one is somebody's garden hut, whatever the map calls it or doesn't.)
 	const plotted = region ? ( base.layers.land_use ?? [] ).filter( ( [ type, , p ] ) => type === 3 && p.class === 'allotments' ).map( ( [ , ring ] ) => [ ring, Math.min( ...ring.map( p => p[ 0 ] ) ), Math.max( ...ring.map( p => p[ 0 ] ) ) ] ) : [];
 	const inPlots = plotted.length ? ( x, y ) => plotted.some( ( [ ring, west, east ] ) => x > west && x < east && inside( ring, x, y ) ) : null;
-	const low = TWO_FLOORS( lat, lon );
+	const low = TWO_FLOORS( lat, lon ), zaan = Math.abs( lat - 52.4735 ) < 0.03 && Math.abs( lon - 4.818 ) < 0.05 ? ( la, lo ) => la > 52.4695 && la < 52.4785 && lo > 4.8145 && lo < 4.8245 : null;
 	const push = ( ring, p, part ) => {
 
 		let cx = 0, cy = 0;
@@ -1123,6 +1123,8 @@ export async function buildPlace( { lat, lon, half: asked, most = Infinity, name
 			if ( kind === 'lodge' ) Object.assign( look, { style: 'house_siding', house: true, sheen: null, colour: [ '#6b4d35', '#77573c', '#5f4531' ][ h % 3 ], pitched: [ 'gabled', 0.5, '#46574a' ] } );
 			// (An allotment's hut: boards in the colours people paint them, under felt or tiles.)
 			if ( kind === 'garden_hut' ) Object.assign( look, { style: 'house_siding', house: true, sheen: null, colour: hex( p.facade_color ) ?? [ '#7a5a3c', '#8a6a48', '#4f6a4a', '#8c3f30', '#d8cfb8', '#b9b4a4', '#5d6f7c', '#a98a5e' ][ ( h >>> 3 ) % 8 ], pitched: [ 'gabled', 0.42, [ '#4a4a4c', '#8a4634', '#5b5349', '#3f4a40' ][ ( h >>> 7 ) % 4 ] ] } );
+			// (The Zaan's old villages, workshops under the mills and all: boards painted green, white along the edges, under orange tiles.)
+			if ( zaan && ! part && area < 900 && top < 13 && zaan( ...unproject( ring[ 0 ][ 0 ], ring[ 0 ][ 1 ] ) ) ) Object.assign( look, { style: 'house_siding', house: true, sheen: null, colour: hex( p.facade_color ) ?? [ '#547f70', '#466f60', '#5f8a79', '#3f6156', '#58785f', '#4a4843' ][ ( h >>> 3 ) % 6 ], pitched: [ 'gabled', 0.75, [ '#a4553a', '#b0603f', '#8f4a36' ][ ( h >>> 7 ) % 3 ] ] } );
 			// (The parts of a palace there, its corner tower too, are all of one stone, and none a tower block.)
 			if ( region === 'paris' && part && top < 60 && /^(tower_white|slabs|concrete_office|haussmann|shuttered)$/.test( look.style ) ) { look.style = 'haussmann'; look.colour = hex( p.facade_color ) ?? [ '#e8dcc3', '#e3d5b9', '#e6dac6' ][ hash( String( p.building_id ?? '' ) ) % 3 ]; }
 			// (Tall, thin and on its own, in Paris: a monument's pillar, the Alexandre III bridge's, not a house one room wide.)
