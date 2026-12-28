@@ -61,7 +61,7 @@ export function kindOf( p, { americas = false } = {} ) {
 }
 
 // How much room each needs round its middle (m), how far apart a row of them stands, and the most of it a square gets.
-const ROOM = { rack: [ 0.75, 0.95, 900 ], scooter: [ 0.8, 0.9, 320 ], meter: [ 0.3, 0, 200 ], ticket: [ 0.45, 0, 60 ], locker: [ 0.8, 0, 60 ], news: [ 0.35, 0, 80 ], drinks: [ 0.5, 0, 500 ], post: [ 0.4, 0, 160 ], bin: [ 0.35, 0, 500 ], dumpster: [ 0.9, 0, 200 ], bank: [ 0.9, 0, 300 ], toilet: [ 1.6, 0, 40 ], tap: [ 0.35, 0, 80 ], cabinet: [ 0.6, 0, 160 ] };
+const ROOM = { rack: [ 0.75, 0.95, 900 ], scooter: [ 0.8, 0.9, 320 ], meter: [ 0.3, 0, 200 ], ticket: [ 0.45, 0, 60 ], locker: [ 1.1, 0, 60 ], news: [ 0.35, 0, 80 ], drinks: [ 0.5, 0, 500 ], post: [ 0.4, 0, 160 ], bin: [ 0.35, 0, 500 ], dumpster: [ 0.9, 0, 200 ], bank: [ 0.9, 0, 300 ], toilet: [ 1.6, 0, 40 ], tap: [ 0.35, 0, 80 ], cabinet: [ 0.6, 0, 160 ] };
 const NEAR = [ [ 0, 0 ], ...[ 0.6, 1.2, 1.9, 2.7 ].flatMap( r => Array.from( { length: 8 }, ( _, i ) => [ r * Math.sin( i * Math.PI / 4 ), r * Math.cos( i * Math.PI / 4 ) ] ) ) ];
 
 /**
@@ -133,7 +133,8 @@ export function planFinds( things, { half = Infinity, free = () => true, way = (
 		else if ( kind === 'bank' ) stand( 'bottlebank', x, y, near ? out : to, colour ?? [ 0x2f7a4a, 0x2c62a0, 0xe0b52a ][ Math.floor( own * 97 ) % 3 ], room );
 		else if ( kind === 'dumpster' ) stand( 'dumpster', x, y, near ? out : to, [ 0x33553f, 0x4a5056, 0x2f4f7a, 0x33553f ][ Math.floor( own * 97 ) % 4 ], room );
 		else if ( kind === 'news' ) stand( 'newsbox', x, y, near ? out : to, [ 0x2f6f9f, 0xd9483b, 0xe0a030, 0x3a7a55 ][ Math.floor( own * 97 ) % 4 ], room );
-		else stand( { meter: 'paypost', ticket: 'ticketpost', locker: 'parcels', bin: 'bin', toilet: 'toiletbox', tap: 'watertap' }[ kind ], x, y, wall === null ? ( near ? out : to ) : wall + Math.PI, WHITE, room );
+		else if ( kind === 'locker' ) stand( 'parcels', x, y, wall === null ? ( near ? out : to ) : wall + Math.PI, [ 0xf1f1ec, 0xe6b92a, 0xf1f1ec, 0xd9dde0 ][ Math.floor( own * 97 ) % 4 ], room );
+		else stand( { meter: 'paypost', ticket: 'ticketpost', bin: 'bin', toilet: 'toiletbox', tap: 'watertap' }[ kind ], x, y, wall === null ? ( near ? out : to ) : wall + Math.PI, WHITE, room );
 
 	}
 	return all ? { put, kinds } : null;

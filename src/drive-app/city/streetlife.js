@@ -61,7 +61,7 @@ function makeKit() {
 		newsbox: mergeGeometries( [ box( 0.12, 0.4, 0.12, DARK, 0, 0, 0 ), box( 0.48, 0.8, 0.42, 0xffffff, 0, 0.4, 0 ), box( 0.38, 0.4, 0.02, 0x20262c, 0, 0.72, 0.21 ) ] ),
 		mailbox: mergeGeometries( [
 			...[ [ - 0.22, - 0.18 ], [ 0.22, - 0.18 ], [ 0.22, 0.18 ], [ - 0.22, 0.18 ] ].map( ( [ x, z ] ) => box( 0.06, 0.3, 0.06, DARK, x, 0, z ) ),
-			box( 0.6, 0.8, 0.5, 0xc2252c, 0, 0.3, 0 ), part( new CylinderGeometry( 0.25, 0.25, 0.6, 10, 1, false, 0, Math.PI ).rotateZ( Math.PI / 2 ).rotateX( - Math.PI / 2 ), 0xc2252c, 0, 1.1, 0 ),
+			box( 0.6, 0.8, 0.5, 0xc2252c, 0, 0.3, 0 ), part( new CylinderGeometry( 0.25, 0.25, 0.6, 10, 1, false, 0, Math.PI ).rotateZ( Math.PI / 2 ), 0xc2252c, 0, 1.1, 0 ),
 			box( 0.4, 0.05, 0.02, 0x1a1a1a, 0, 0.95, 0.255 ),
 		] ),
 		board: mergeGeometries( [ leaning( 1 ), leaning( - 1 ), box( 0.5, 0.55, 0.01, 0x24282c, 0, 0.25, 0.16, - 0.3 ) ] ),

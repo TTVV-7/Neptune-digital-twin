@@ -15,7 +15,7 @@ import { SOUTHEAST_SIGNS } from './southeast-signs.js';
 import { NEWEST, fetchAgain } from '../fetch-again.js';
 import { NIGHT } from './lighting.js';
 import { asian, pullIn, REGIONS, southeastern, TIN } from './regions.js';
-import { BAYS, CORNICES, currentKit, facadeMaterial, FLOORS, HOMES, layoutOf, openKit, PLAIN, ROOFING, roofMaterial, SHEER } from './walls.js';
+import { BAYS, CORNICES, currentKit, facadeMaterial, FLOORS, HOMES, layoutOf, openKit, PLAIN, PLAIN_CELL, ROOFING, roofMaterial, SHEER } from './walls.js';
 import { FRONTS, frontPlan } from './front-walls.js';
 import { SMALL_THINGS } from './front-tools.js';
 import { basinWaters, raiseBasins } from './basins.js';
@@ -1915,10 +1915,13 @@ const pick = ( list, i ) => list[ Math.floor( ( Math.sin( i * 12.9898 ) * 43758.
 
 // Grows the walls' arrays: position, normal, cell (bay, floor), facade (row, seed, column or -1),
 // tint.
+// (`bare`: all plain so far, so a corner's cell and facade are left out, and the material's own say them: walls.js. A phone's
+// parapets and mouldings were a third heavier for it.)
 class Walls {
 
-	constructor() {
+	constructor( bare = false ) {
 
+		this.bare = bare;
 		this.position = new Numbers(); this.normal = new Numbers(); this.cell = new Numbers(); this.facade = new Numbers(); this.tint = new Numbers();
 
 	}
@@ -1962,14 +1965,21 @@ class Walls {
 		let nx = uy * vz - uz * vy, ny = uz * vx - ux * vz, nz = ux * vy - uy * vx;
 		const length = Math.hypot( nx, ny, nz ) || 1;
 		nx /= length; ny /= length; nz /= length;
+		if ( this.bare && facade !== PLAIN ) {
+
+			this.bare = false;
+			for ( let i = 0; i < this.position.length; i += 3 ) { this.cell.two( ...PLAIN_CELL ); this.facade.three( ...PLAIN ); }
+
+		}
 		for ( let i = 0; i < 3; i ++ ) {
 
 			const p = i ? i === 1 ? b : c : a;
 			this.position.three( p[ 0 ], p[ 1 ], p[ 2 ] );
 			this.normal.three( nx, ny, nz );
+			this.tint.three( tint.r, tint.g, tint.b );
+			if ( this.bare ) continue;
 			this.cell.two( cells[ i ][ 0 ], cells[ i ][ 1 ] );
 			this.facade.three( facade[ 0 ], facade[ 1 ], facade[ 2 ] );
-			this.tint.three( tint.r, tint.g, tint.b );
 
 		}
 
@@ -1980,8 +1990,7 @@ class Walls {
 		const geometry = new BufferGeometry();
 		geometry.setAttribute( 'position', new BufferAttribute( taken( this, 'position' ), 3 ) );
 		geometry.setAttribute( 'normal', new BufferAttribute( taken( this, 'normal' ), 3 ) );
-		geometry.setAttribute( 'cell', new BufferAttribute( taken( this, 'cell' ), 2 ) );
-		geometry.setAttribute( 'facade', new BufferAttribute( taken( this, 'facade' ), 3 ) );
+		if ( ! this.bare ) geometry.setAttribute( 'cell', new BufferAttribute( taken( this, 'cell' ), 2 ) ).setAttribute( 'facade', new BufferAttribute( taken( this, 'facade' ), 3 ) );
 		geometry.setAttribute( 'tint', new BufferAttribute( taken( this, 'tint' ), 3 ) );
 		geometry.computeBoundingBox();
 		geometry.computeBoundingSphere();
@@ -2314,7 +2323,7 @@ function buildBuildings( city, colliders, at, exclude, { parkades = [], wet = nu
 	const flats = part?.zinc ? ZINC_ROOFS : part?.dusty ? DUSTY_ROOFS : part?.terraces ? TERRACE_ROOFS : part?.setback ? TAR_ROOFS : FLAT_ROOFS;
 	const walls = new Walls();
 	const roofs = new Roofs();
-	const plain = new Walls(), iron = new Builder( { uv: true, colour: true } ), signs = new Builder( { uv: true, colour: true } );
+	const plain = new Walls( true ), iron = new Builder( { uv: true, colour: true } ), signs = new Builder( { uv: true, colour: true } );
 	const tint = new Color(), roofTint = new Color(), edge = new Color();
 	let seed = 0;
 	// Each building's footprint (east, north, inset as drawn), lowest ground and top, for shops.js.
