@@ -1,5 +1,6 @@
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
+import { readFileSync } from 'node:fs';
 import { FAIRWAY, GREEN, LIP, ROUGH, SAND, eased, mownRings, planGolf } from '../src/drive-app/city/golf-plan.js';
 import { layGolf } from '../src/drive-app/city/car-park-shapes.js';
 import { lotTest } from '../src/drive-app/city/car-parks.js';
@@ -47,5 +48,17 @@ test( 'the flags stand on the greens out past the first square too', async () =>
 	const { group, count } = buildPins( [ [ 100, 200 ], [ 3000, 200 ] ], () => 5 );
 	assert.equal( count, 2 );
 	assert.equal( group.children.length, 2 );
+
+} );
+
+test( 'Vancouver and Los Angeles have theirs, a flag on each green', () => {
+
+	for ( const id of [ 'vancouver', 'losangeles' ] ) {
+
+		const { golf, size } = JSON.parse( readFileSync( new URL( `../drive/public/cities/${ id }.json`, import.meta.url ) ) ), on = lotTest( mownRings( golf ) );
+		assert.ok( golf.pins.length > 8, id );
+		for ( const [ e, n ] of golf.pins ) assert.ok( on( e / 10, n / 10 ) && Math.abs( e / 5 ) < size[ 0 ] && Math.abs( n / 5 ) < size[ 1 ], `${ id } ${ e } ${ n }` );
+
+	}
 
 } );

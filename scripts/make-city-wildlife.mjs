@@ -290,4 +290,4 @@ await Promise.all( ( picked.length ? picked : Object.keys( KINDS ) ).map( async 
 
 } ) );
 
-await writeFile( join( OUT, 'wild.json' ), JSON.stringify( { licence: 'CC BY 4.0, https://creativecommons.org/licenses/by/4.0/', changes: 'thinned, their pictures made smaller, and only some movements kept', models: Object.entries( KINDS ).filter( ( [ , kind ] ) => ! kind.ours ).map( ( [ id, { uid, by, name } ] ) => ( { id, name, author: by, url: `https://sketchfab.com/3d-models/${ uid }` } ) ), ours: Object.keys( KINDS ).filter( id => KINDS[ id ].ours ) }, null, '\t' ) + '\n' );
+await writeFile( join( OUT, 'wild.json' ), JSON.stringify( { licence: 'CC BY 4.0, https://creativecommons.org/licenses/by/4.0/', changes: 'thinned, their pictures made smaller, and only some movements kept; the bear, the elk and the elephant also stand still as statues', models: Object.entries( KINDS ).filter( ( [ , kind ] ) => ! kind.ours ).map( ( [ id, { uid, by, name } ] ) => ( { id, name, author: by, url: `https://sketchfab.com/3d-models/${ uid }` } ) ), ours: Object.keys( KINDS ).filter( id => KINDS[ id ].ours ) }, null, '\t' ) + '\n' );

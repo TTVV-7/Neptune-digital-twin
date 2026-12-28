@@ -17,6 +17,7 @@ test( 'what the map calls it says which figure it is', () => {
 	assert.equal( figureOf( { artwork_type: 'statue', name: 'Saint Someone' }, 0.9 ), 'saint' );
 	assert.equal( figureOf( { artwork_type: 'bust' }, 0.9 ), 'bust' );
 	assert.equal( figureOf( { artwork_type: 'sculpture', name: 'Waza' }, 0.9 ), 'urn' );
+	for ( const [ name, ...ones ] of [ [ 'Lew II', 'lion', 'lionlies' ], [ 'Bayerischer Löwe', 'lion', 'lionlies' ], [ 'Hirsch', 'stag' ], [ 'Koń', 'horse' ], [ 'Éléphant', 'elephant' ], [ 'Bär', 'bear' ], [ 'Aufsteigendes Pferd mit Reiter', 'rider' ], [ 'Good News Bear Man', null ], [ 'Elch', null ], [ 'Buddy Bear', null ], [ 'Amazone zu Pferde', 'rider' ] ] ) for ( const roll of [ 0.2, 0.8 ] ) assert.ok( ones.includes( figureOf( { artwork_type: 'statue', name }, roll ) ), `${ name } ${ figureOf( { artwork_type: 'statue', name }, roll ) }` );
 	for ( const tags of [ { artwork_type: 'mural' }, { artwork_type: 'installation' }, {}, { artwork_type: 'statue', indoor: 'yes' }, { artwork_type: 'statue', level: '1' } ] ) assert.equal( figureOf( tags, 0.5 ), null );
 	for ( let roll = 0; roll < 1; roll += 0.05 ) for ( const kind of [ 'statue', 'sculpture' ] ) for ( const name of [ '', 'Someone' ] ) assert.ok( STATUES.includes( figureOf( { artwork_type: kind, name }, roll ) ) );
 
@@ -27,6 +28,11 @@ test( 'each stands clear of what is there and of the others, looking the way the
 	assert.equal( list.length, 12 );
 	assert.equal( list[ 3 ], 157 );
 	assert.ok( Math.hypot( list[ 7 ] - list[ 1 ], list[ 8 ] - list[ 2 ] ) > 15 );
+
+	// (Two lions at a gate are a pair.)
+	const pair = planStatues( [ 0, 8, 300, 308, 600, 608 ].map( x => art( x, 0, { artwork_type: 'statue' }, 'Lion' ) ) );
+	assert.equal( pair.length, 36 );
+	for ( let i = 0; i < 36; i += 12 ) assert.deepEqual( [ pair[ i ], pair[ i + 4 ] ], [ pair[ i + 6 ], pair[ i + 10 ] ] );
 
 } );
 test( 'every figure has its shape, stands on the ground and can be run into', async () => {

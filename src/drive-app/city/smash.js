@@ -168,7 +168,7 @@ export const SMASH = {
 	canopypole: [ 'Canopy', 60, 1.1, 0.05 ],
 	billboard: [ 'Billboard', 80, 1, 0.06 ],
 	pole: [ 'Power pole', 60, 0.3, 0.1 ],
-	...Object.fromEntries( [ [ 'coat', 1 ], [ 'speaks', 1.2 ], [ 'dress', 1 ], [ 'saint', 1 ], [ 'soldier', 1 ], [ 'sits', 1.1 ], [ 'rider', 1.8 ] ].map( ( [ name, r ] ) => [ `statue-${ name }`, [ 'Statue', 150, r, 0.5 ] ] ) ),
+	...Object.fromEntries( [ [ 'coat', 1 ], [ 'speaks', 1.2 ], [ 'dress', 1 ], [ 'saint', 1 ], [ 'soldier', 1 ], [ 'sits', 1.1 ], [ 'rider', 1.8 ], [ 'lion', 1.5 ], [ 'lionlies', 1.5 ], [ 'bear', 1.3 ], [ 'stag', 1.3 ], [ 'elephant', 1.5 ], [ 'horse', 1.5 ] ].map( ( [ name, r ] ) => [ `statue-${ name }`, [ 'Statue', 150, r, 0.5 ] ] ) ),
 	'statue-bust': [ 'Statue', 80, 0.4, 0.25 ],
 	'statue-urn': [ 'Stone urn', 60, 0.5, 0.2 ],
 	'statue-ring': [ 'Sculpture', 100, 0.8, 0.35 ],

@@ -10,6 +10,7 @@ import { heapRings, planBreakwaters } from '../src/drive-app/city/breakwaters-pl
 import { gradePitches, planSports } from '../src/drive-app/city/sports-plan.js';
 import { onPathOf, planPlots, wayTo } from '../src/drive-app/city/plots-plan.js';
 import { armsOf, barredBy, kindOf, planFinds } from '../src/drive-app/city/kerb-finds-plan.js';
+import { planGolf } from '../src/drive-app/city/golf-plan.js';
 import { planStatues } from '../src/drive-app/city/statues-plan.js';
 import { OPEN_ROOF, planRoof } from '../src/drive-app/city/roofs-plan.js';
 import { planPower } from '../src/drive-app/city/power-plan.js';
@@ -135,6 +136,18 @@ const [ things, lands, holy ] = await Promise.all( [
 		free: ( x, y, by ) => ! wet( x, y ) && toWay( x, y ) > 0.3 && [ [ 0, 0 ], [ by, 0 ], [ - by, 0 ], [ 0, by ], [ 0, - by ] ].every( ( [ a, b ] ) => ! over( x + a, y + b ).length ) && ! modelled( x, y ) } );
 	if ( plan ) city.finds = plan; else delete city.finds;
 	console.log( `  small things of the street: ${ JSON.stringify( plan?.kinds ?? {} ) }` );
+
+}
+
+// The golf courses: greens, tees, fairways and bunkers, and a flag to each hole (in place of features.json's flat ones).
+{
+
+	const own = JSON.parse( readFileSync( new URL( `../drive/public/cities/${ id }.features.json`, import.meta.url ) ) ), middle = ring => [ 0, 1 ].map( k => ring.reduce( ( sum, q ) => sum + q[ k ], 0 ) / ring.length );
+	const had = Object.entries( { greens: 'green', tees: 'tee', bunkers: 'bunker', fairways: 'fairway' } ).flatMap( ( [ list, kind ] ) => ( own[ list ] ?? [] ).map( flat => [ 3, Array.from( { length: flat.length / 2 }, ( _, i ) => [ flat[ i * 2 ] / 10, flat[ i * 2 + 1 ] / 10 ] ), { class: kind } ] ) ), at = had.map( ( [ , ring, p ] ) => [ ...middle( ring ), p.class ] );
+	const more = ( await mapped( 'base', 'land_use', 13, ( p, type ) => type === 3 && p.subtype === 'golf' ) ).filter( ( [ , ring, p ] ) => { const [ x, y ] = middle( ring ); return ! at.some( q => q[ 2 ] === p.class && Math.hypot( q[ 0 ] - x, q[ 1 ] - y ) < ( p.class === 'fairway' ? 40 : 9 ) ); } );
+	const golf = planGolf( [ ...had, ...more ], { free: ( x, y ) => here( x, y ) && ! modelled( x, y ), half } );
+	if ( golf ) city.golf = golf; else delete city.golf;
+	console.log( `  ${ golf?.rings?.length ?? 0 } golf courses, ${ golf?.pins.length ?? 0 } holes, ${ golf?.laid.length ?? 0 } bits of mown grass and sand` );
 
 }
 
