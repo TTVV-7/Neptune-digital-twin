@@ -101,6 +101,7 @@ export function whyFailed( err, online = true ) {
 // countries such as 'latin'), never nearer than that.
 const REGION = /^[a-z]{2,16}$/, inRegion = key => typeof key === 'string' && REGION.test( key );
 const PART = /^[a-z][a-z ]{1,23}$/;
+export const CITY_PARTS = [ 'code', 'map', 'shaping', 'building', 'starting' ];
 export const CITY_LEFT = [ 'loading', 'menu', 'driving', 'walking', 'idle', 'back' ];
 export const PROBLEMS = [ 'no_ground', 'ride_failed', ...OFF_EARTH.map( world => `${ world }_failed` ), 'map_failed', 'map_session_ended', 'drop_abandoned' ];
 // How long since this browser last played, for the `seen` count: 'new' when it hasn't (or was
@@ -204,6 +205,13 @@ export const METRICS = {
 	// open map on the spot, or one of its own listed cities.
 	city_load: { key: oneOf( DEVICES.flatMap( device => names( DROPIN_BUCKETS ).map( name => `${ device } ${ name }` ) ) ), most: 4 },
 	city_from: { key: oneOf( [ 'ready', 'built', 'listed' ] ), most: 10 },
+	// The same opening without the time a player took to finish their loading game (city_load has that in it, since
+	// the cover stays up till their game's over): until the city was ready, and, where they were playing on, how much
+	// longer it stayed up. And how long each step of the way took on the player's own device ('phone shaping 5-10 s':
+	// CITY_PARTS, in load_time's buckets).
+	city_ready: { key: oneOf( DEVICES.flatMap( device => names( DROPIN_BUCKETS ).map( name => `${ device } ${ name }` ) ) ), most: 4 },
+	city_waited: { key: oneOf( DEVICES.flatMap( device => names( DROPIN_BUCKETS ).map( name => `${ device } ${ name }` ) ) ), most: 4 },
+	city_step: { key: oneOf( DEVICES.flatMap( device => CITY_PARTS.flatMap( part => names( LOAD_BUCKETS ).map( name => `${ device } ${ part } ${ name }` ) ) ) ), most: 2 * CITY_PARTS.length },
 	// What went wrong there, and what its page was doing as it went out of sight (as `left` is).
 	city_problem: { key: oneOf( CITY_PROBLEMS ), most: 10 },
 	// The same again by what it was on ('phone page_killed') and by the part of the world ('page_killed

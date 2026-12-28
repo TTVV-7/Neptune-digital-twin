@@ -138,7 +138,7 @@ import { buildStunts } from './stunts.js';
 import { setLaid } from './laid-streets.js';
 import { characterOf, loadCharacter } from './street-character.js';
 import { createStats } from '../stats.js';
-import { CITY_DROVE, LEFT_IDLE, deviceOf, dropinBucket, droveSteps, leftDrove, whyFailed, livedBucket, systemOf } from '../stats-protocol.js';
+import { CITY_DROVE, CITY_PARTS, LEFT_IDLE, deviceOf, dropinBucket, loadBucket, droveSteps, leftDrove, whyFailed, livedBucket, systemOf } from '../stats-protocol.js';
 import { DEFAULT_RIDE } from '../catalog.js';
 import { CITY_VISIT, readStored, startTabOf } from '../orrery-first.js';
 import { countedHere } from '../visit-counted.js';
@@ -364,10 +364,20 @@ const stats = createStats( { visit: cityVisit(), later: true, inCity, startTest:
 // How long opening the page took, once its cover's lifted (not a wait spent in another tab).
 let hiddenWhile = document.hidden;
 document.addEventListener( 'visibilitychange', () => { hiddenWhile ||= document.hidden; } );
+// When the first opening reached each step (performance.now()): its map asked for ('code' is all before that), the map
+// here, its shapes here, the city up, and ready to drive.
+const reached = {};
+const reach = step => { reached[ step ] ??= performance.now(); };
 function countLoad() {
 
 	if ( hiddenWhile ) return;
-	stats.once( 'city_load', `${ onWhat() } ${ dropinBucket( performance.now() ) }` );
+	const now = performance.now(), device = onWhat(), ready = reached.ready ?? now;
+	stats.once( 'city_load', `${ device } ${ dropinBucket( now ) }` );
+	stats.once( 'city_ready', `${ device } ${ dropinBucket( ready ) }` );
+	if ( now - ready > 1000 ) stats.once( 'city_waited', `${ device } ${ dropinBucket( now - ready ) }` );
+	// (Only where every step was passed: a listed city has no map of its own to wait for.)
+	const marks = [ 0, reached.asked, reached.map, reached.shaped, reached.built, ready ];
+	if ( marks.every( at => at !== undefined ) ) CITY_PARTS.forEach( ( part, i ) => stats.once( 'city_step', `${ device } ${ part } ${ loadBucket( marks[ i + 1 ] - marks[ i ] ) }` ) );
 
 }
 
@@ -1225,6 +1235,7 @@ async function openCity( id, { hold = false } = {} ) {
 	view.drawn = 0;
 	try {
 
+		reach( 'asked' );
 		await stage( 0.04, 'Fetching the map' );
 
 		// Everything that's fetched, asked for at once and side by side with the map, not one after
@@ -1327,6 +1338,7 @@ async function openCity( id, { hold = false } = {} ) {
 			// Its trees and greens by where in the world it is (looks.js).
 			spec.lookMade = placeLook( spec.place.lat, spec.place.lon, made.city.raised, made.city.dry );
 			console.info( 'City Drive: place', JSON.stringify( { took: made.took, ...made.counts } ) );
+			reach( 'map' );
 
 		} else {
 
@@ -1480,6 +1492,7 @@ async function openCity( id, { hold = false } = {} ) {
 		// (A listed city's a lot to hold twice over: not on a phone.)
 		if ( ! spec.place && ! touch ) shapes = orHere( shapeCity( { city: data, look: lookOf( spec ), exclude, extras } ) );
 		const shaped = await shapes;
+		reach( 'shaped' );
 		// (A phone hasn't the memory to keep the worker's: the next square starts another.)
 		if ( touch ) stopMaking();
 		const built = shaped ? raiseSquare( data, shaped, { look: lookOf( spec ), sea: true } ) : buildCity( data, { exclude, extras, look: lookOf( spec ) } );
@@ -1933,6 +1946,7 @@ async function openCity( id, { hold = false } = {} ) {
 		built.signs = buildSigns( data, { footprints: built.footprints, built: buildingTest( built.footprints ), road: roadsNear, small: touch, shops: built.shops } );
 		if ( built.signs ) built.group.add( built.signs.group );
 
+		reach( 'built' );
 		stats.add( 'city_from', from );
 		if ( partOf( spec ) ) stats.add( 'city_in', partOf( spec ) );
 		city = { spec, data, ...built, glowing: hero?.glowing ?? [] };
@@ -3279,6 +3293,7 @@ if ( straightIn && city?.data?.id === 'place' ) {
 }
 
 // (In the middle of a run of the loading game, the run's finished first; a tap goes in at once.)
+reach( 'ready' );
 if ( straightIn ) await window.cityLoad?.finish?.();
 if ( city ) countLoad();
 readyRest();

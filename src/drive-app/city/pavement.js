@@ -374,7 +374,7 @@ function verges( paving, { columns, rows, spacing, west, north }, roads, landmar
 			const r0 = Math.max( 0, Math.floor( ( north - Math.max( ay, ay + dy ) - far ) / spacing ) ), r1 = Math.min( rows - 1, Math.ceil( ( north - Math.min( ay, ay + dy ) + far ) / spacing ) );
 			for ( let r = r0; r <= r1; r ++ ) for ( let c = c0; c <= c1; c ++ ) {
 
-				const x = west + c * spacing - ax, y = north - r * spacing - ay, t = Math.min( 1, Math.max( 0, ( x * dx + y * dy ) / l2 ) ), d = Math.hypot( x - dx * t, y - dy * t ), i = r * columns + c;
+				const x = west + c * spacing - ax, y = north - r * spacing - ay, t = Math.min( 1, Math.max( 0, ( x * dx + y * dy ) / l2 ) ), d = Math.sqrt( ( x - dx * t ) ** 2 + ( y - dy * t ) ** 2 ), i = r * columns + c;
 				if ( d < far && ! ( yards.length && inYard( yards, x + ax, y + ay ) ) ) out[ i ] = Math.min( out[ i ], paving[ i ] * Math.max( 0, ( d - near ) / 14 ) );
 
 			}
@@ -488,7 +488,7 @@ export function groundLook( ground, names, roads, built, gravel = false ) {
 			const r0 = Math.max( 0, Math.floor( ( north - Math.max( ay, ay + dy ) - 60 ) / spacing ) ), r1 = Math.min( rows - 1, Math.ceil( ( north - Math.min( ay, ay + dy ) + 60 ) / spacing ) );
 			for ( let r = r0; r <= r1; r ++ ) for ( let c = c0; c <= c1; c ++ ) {
 
-				const x = west + c * spacing - ax, y = north - r * spacing - ay, t = Math.min( 1, Math.max( 0, ( x * dx + y * dy ) / l2 ) ), d = Math.hypot( x - dx * t, y - dy * t ), i = r * columns + c;
+				const x = west + c * spacing - ax, y = north - r * spacing - ay, t = Math.min( 1, Math.max( 0, ( x * dx + y * dy ) / l2 ) ), d = Math.sqrt( ( x - dx * t ) ** 2 + ( y - dy * t ) ** 2 ), i = r * columns + c;
 				if ( d >= least[ i ] || d > 60 ) continue;
 				least[ i ] = d;
 				lay[ i * 3 ] = - dx / long;
@@ -800,7 +800,8 @@ export function keep( ring, value, cut = null ) {
 		if ( va >= 0 ) out.push( a );
 		if ( va >= 0 !== vb >= 0 ) {
 
-			const t = va / ( va - vb ), p = a.map( ( v, k ) => v + ( b[ k ] - v ) * t );
+			const t = va / ( va - vb ), p = new Array( a.length );
+			for ( let k = 0; k < a.length; k ++ ) p[ k ] = a[ k ] + ( b[ k ] - a[ k ] ) * t;
 			out.push( p );
 			if ( cut ) if ( first ) cut.push( first, p ); else first = p;
 
