@@ -12,10 +12,11 @@ const PASSES = 90;	// each evens over about 3.5 m more: all of them, over some 3
 const MOST = 12;		// m a road's moved from its ground at most
 const TIE = 2.5;	// m: how near another street a dead end counts as on it
 const LANE = 2.95;	// m: half the width of the narrowest street that isn't a lane or a driveway
+const HALVES = 6, STRIP = 15, TERRACE = 2.5, SPLIT = 4;	// m between the edges of two streets that run side by side, less than which they're one road's halves, or with one name (a strip of trees or tram tracks between); and m up or down between two that are not, or with one name
 const EASY = 1.2, ROUGH = 5;	// m/s2 up and down at 20 m/s: smooth enough as it is, and wanting all of it
 
 /**
- * @param roads [ { id, line: [ [ x, y ], ... ] (m), wide (half its width, if known) } ]
+ * @param roads [ { id, line: [ [ x, y ], ... ] (m), wide (half its width, if known), was( d ) (how high it is so far, `d` m along: a highway, cut into the land), name (what it's called, or anything a road's two halves share) } ]
  * @param ground( x, y ) the land's height
  * @param half half the square's side (m): what's by its edge keeps its height, so that the next square's road meets it
  * (Or by another edge, `edge( x, y )`; and no street moved more than `most` m.)
@@ -24,15 +25,16 @@ const EASY = 1.2, ROUGH = 5;	// m/s2 up and down at 20 m/s: smooth enough as it 
 export function roadProfiles( roads, ground, half, { most = MOST, edge = ( x, y ) => Math.abs( x ) > half - 12 || Math.abs( y ) > half - 12 } = {} ) {
 
 	const nodes = new Map(), xs = [], ys = [], raw = [], fixed = [], links = [], runs = [];
-	const add = ( x, y ) => { xs.push( x ); ys.push( y ); raw.push( ground( x, y ) ); fixed.push( edge( x, y ) ); links.push( [] ); return xs.length - 1; };
-	const shared = ( x, y ) => { const key = `${ Math.round( x * 10 ) },${ Math.round( y * 10 ) }`; if ( ! nodes.has( key ) ) nodes.set( key, add( x, y ) ); return nodes.get( key ); };
+	const add = ( x, y, high ) => { xs.push( x ); ys.push( y ); raw.push( high ?? ground( x, y ) ); fixed.push( edge( x, y ) ); links.push( [] ); return xs.length - 1; };
+	const shared = ( [ x, y ], high ) => { const key = `${ Math.round( x * 10 ) },${ Math.round( y * 10 ) }`; if ( ! nodes.has( key ) ) nodes.set( key, add( x, y, high ) ); return nodes.get( key ); };
 	// The points where streets meet or end; between them, points evenly spaced (the map's own corners come as they like,
 	// and uneven ones even out unevenly).
 	const uses = new Map(), keyOf = ( [ x, y ] ) => `${ Math.round( x * 10 ) },${ Math.round( y * 10 ) }`;
 	for ( const { line } of roads ) line.forEach( ( p, i ) => uses.set( keyOf( p ), ( uses.get( keyOf( p ) ) ?? 0 ) + ( i && i < line.length - 1 ? 1 : 2 ) ) );
-	for ( const { id, line, wide = 0 } of roads ) {
+	// (The highways first: a street that meets one is as high as it is.)
+	for ( const { id, line, wide = 0, was, name } of [ ...roads.filter( r => r.was ), ...roads.filter( r => ! r.was ) ] ) {
 
-		const at = [ shared( ...line[ 0 ] ) ], along = [ 0 ];
+		const at = [ shared( line[ 0 ], was?.( 0 ) ) ], along = [ 0 ];
 		let far = 0, from = 0;
 		for ( let i = 1; i < line.length; i ++ ) {
 
@@ -43,25 +45,25 @@ export function roadProfiles( roads, ground, half, { most = MOST, edge = ( x, y 
 			for ( let j = from + 1; j <= i; j ++ ) {
 
 				const [ ax, ay ] = line[ j - 1 ], [ bx, by ] = line[ j ], long = Math.hypot( bx - ax, by - ay );
-				for ( ; k < n && start + ( far - start ) * k / n <= d + long; k ++ ) { const t = ( start + ( far - start ) * k / n - d ) / ( long || 1 ); at.push( add( ax + ( bx - ax ) * t, ay + ( by - ay ) * t ) ); along.push( start + ( far - start ) * k / n ); }
+				for ( ; k < n && start + ( far - start ) * k / n <= d + long; k ++ ) { const t = ( start + ( far - start ) * k / n - d ) / ( long || 1 ); const on = start + ( far - start ) * k / n; at.push( add( ax + ( bx - ax ) * t, ay + ( by - ay ) * t, was?.( on ) ) ); along.push( on ); }
 				d += long;
 
 			}
 
-			at.push( shared( ...line[ i ] ) );
+			at.push( shared( line[ i ], was?.( far ) ) );
 			along.push( far );
 			from = i;
 
 		}
 
 		for ( let i = 1; i < at.length; i ++ ) if ( at[ i ] !== at[ i - 1 ] ) { const gap = Math.max( 0.5, along[ i ] - along[ i - 1 ] ); links[ at[ i ] ].push( at[ i - 1 ], gap ); links[ at[ i - 1 ] ].push( at[ i ], gap ); }
-		runs.push( { id, at, along, wide } );
+		runs.push( { id, at, along, wide, name, strip: name && ! was ? STRIP : HALVES } );
 
 	}
 
 	// A dead end stays as it is: it may be where a bridge or a tunnel begins. But one that stops on another street, where
 	// the map has no shared point, is as high as that is there.
-	const count = xs.length, tied = [], on = new Map(), cells = new Map(), cellOf = ( x, y ) => Math.floor( x / 10 ) * 65536 + Math.floor( y / 10 );
+	const count = xs.length, ends = new Set(), tied = [], on = new Map(), cells = new Map(), cellOf = ( x, y ) => Math.floor( x / 10 ) * 65536 + Math.floor( y / 10 );
 	runs.forEach( ( { at }, run ) => { for ( let i = 1; i < at.length; i ++ ) { const key = cellOf( ( xs[ at[ i ] ] + xs[ at[ i - 1 ] ] ) / 2, ( ys[ at[ i ] ] + ys[ at[ i - 1 ] ] ) / 2 ); if ( ! cells.has( key ) ) cells.set( key, [] ); cells.get( key ).push( run, at[ i - 1 ], at[ i ] ); } } );
 	runs.forEach( ( { at }, run ) => {
 
@@ -69,6 +71,7 @@ export function roadProfiles( roads, ground, half, { most = MOST, edge = ( x, y 
 
 			if ( links[ i ].length > 2 || fixed[ i ] ) continue;
 			fixed[ i ] = true;
+			ends.add( i );
 			let least = TIE, by = null;
 			for ( let dx = - 10; dx <= 10; dx += 10 ) for ( let dy = - 10; dy <= 10; dy += 10 ) {
 
@@ -84,7 +87,7 @@ export function roadProfiles( roads, ground, half, { most = MOST, edge = ( x, y 
 
 			}
 
-			if ( by ) tied.push( by );
+			if ( by ) { tied.push( by ); ends.delete( i ); }
 
 		}
 
@@ -129,6 +132,52 @@ export function roadProfiles( roads, ground, half, { most = MOST, edge = ( x, y 
 
 	} );
 
+	// The two halves of one wide road, the map's two lines, are as high as each other beside each other: the height map has
+	// them up to a metre and more apart, and where they all but touch that was a wall between them.
+	const halves = [];
+	runs.forEach( ( { at, along, wide, name, strip }, run ) => {
+
+		if ( wide < 3.4 ) return;
+		const mine = at.map( () => null );
+		for ( let k = 0; k < at.length; k ++ ) {
+
+			const i = at[ k ], p = at[ Math.max( 0, k - 1 ) ], q = at[ Math.min( at.length - 1, k + 1 ) ], ux = xs[ q ] - xs[ p ], uy = ys[ q ] - ys[ p ], long = Math.hypot( ux, uy ) || 1;
+			if ( fixed[ i ] && ! ends.has( i ) ) continue;
+			let least = Infinity, by = null, same = false;
+			for ( let dx = - 20; dx <= 20; dx += 10 ) for ( let dy = - 20; dy <= 20; dy += 10 ) {
+
+				const list = cells.get( cellOf( xs[ i ] + dx, ys[ i ] + dy ) );
+				if ( list ) for ( let n = 0; n < list.length; n += 3 ) {
+
+					const other = runs[ list[ n ] ].wide, a = list[ n + 1 ], b = list[ n + 2 ];
+					if ( list[ n ] === run || other < 3.4 || a === i || b === i ) continue;
+					const ex = xs[ b ] - xs[ a ], ey = ys[ b ] - ys[ a ], l2 = ex * ex + ey * ey || 1, t = ( ( xs[ i ] - xs[ a ] ) * ex + ( ys[ i ] - ys[ a ] ) * ey ) / l2;
+					if ( t < - 0.05 || t > 1.05 ) continue;
+					const d = Math.abs( ( xs[ i ] - xs[ a ] ) * ey - ( ys[ i ] - ys[ a ] ) * ex ) / Math.sqrt( l2 ), gap = d - wide - other;
+					const one = !! name && name === runs[ list[ n ] ].name, room = one ? Math.min( strip, runs[ list[ n ] ].strip ) : HALVES;
+					if ( gap < room && gap < least && Math.abs( ux * ex + uy * ey ) > 0.94 * long * Math.sqrt( l2 ) ) { least = gap; same = one; by = [ i, a, b, Math.max( 0, Math.min( 1, t ) ), Math.min( 1, ( room - gap ) / 3 ) ]; }
+
+				}
+
+			}
+
+			if ( by ) { by[ 5 ] = Math.abs( raw[ i ] - raw[ by[ 1 ] ] - ( raw[ by[ 2 ] ] - raw[ by[ 1 ] ] ) * by[ 3 ] ); by[ 4 ] *= Math.min( 1, Math.max( 0, ( same ? SPLIT : TERRACE ) - by[ 5 ] ) ); }
+			// (A slip road that stops short of the highway it runs into goes with that; any other end stays.)
+			if ( fixed[ i ] ) { if ( least > 1 ) continue; fixed[ i ] = false; }
+			mine[ k ] = by;
+
+		}
+
+		// (It comes and goes little by little, the further they are apart the longer; but where the two meet they're one already.)
+		const much = mine.map( ( by, k ) => by ? by[ 4 ] : ( k === 0 || k === at.length - 1 ) && links[ at[ k ] ].length > 2 ? 1 : 0 ), over = k => 20 + 50 * ( mine[ k ]?.[ 5 ] ?? 0 );
+		// (Between a slip road above it and the other half below it, say, a road lets go of the one before it takes to the other.)
+		for ( let k = 1; k < at.length; k ++ ) if ( mine[ k ] && mine[ k - 1 ] && Math.abs( raw[ mine[ k ][ 1 ] ] - raw[ mine[ k - 1 ][ 1 ] ] ) > 1 ) much[ k ] = much[ k - 1 ] = 0;
+		for ( let k = 1; k < at.length; k ++ ) much[ k ] = Math.min( much[ k ], much[ k - 1 ] + ( along[ k ] - along[ k - 1 ] ) / over( k ) );
+		for ( let k = at.length - 2; k >= 0; k -- ) much[ k ] = Math.min( much[ k ], much[ k + 1 ] + ( along[ k + 1 ] - along[ k ] ) / over( k ) );
+		mine.forEach( ( by, k ) => { if ( by && much[ k ] > 0 ) halves.push( [ by[ 0 ], by[ 1 ], by[ 2 ], by[ 3 ], much[ k ] ] ); } );
+
+	} );
+
 	// How much each spot wants evening: how its height bends, the worst of what's near it along the road.
 	const bend = new Float64Array( count );
 	for ( const { at, along } of runs ) for ( let i = 1; i + 1 < at.length; i ++ ) {
@@ -164,6 +213,7 @@ export function roadProfiles( roads, ground, half, { most = MOST, edge = ( x, y 
 
 		}
 
+		for ( const [ i, a, b, t, much ] of halves ) next[ i ] += ( level[ a ] + ( level[ b ] - level[ a ] ) * t - next[ i ] ) * 0.4 * much;
 		for ( const [ i, a, b, t ] of tied ) next[ i ] = next[ a ] + ( next[ b ] - next[ a ] ) * t;
 		level = next;
 

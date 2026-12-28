@@ -2,7 +2,7 @@
 // load (level-file.js): <id>.level.gz, named in the city's JSON. The plain ground file stays as it was made.
 // Run it last, and again after anything that changes the city's roads or ground.
 //   node scripts/patch-level.mjs vancouver
-import { readFileSync, writeFileSync } from 'node:fs';
+import { existsSync, readFileSync, writeFileSync } from 'node:fs';
 import { gzipSync } from 'node:zlib';
 import { packLevel } from '../src/drive-app/city/level-file.js';
 import { bedHeight, bedsOf, roadProfiles } from '../src/drive-app/city/road-profiles.js';
@@ -28,13 +28,14 @@ const heightAt = heights => ( x, y ) => {
 // Where a bridge or a tunnel begins, the street keeps the height it meets it at.
 const ends = new Set(), key = ( x, y ) => `${ Math.round( x * 10 ) },${ Math.round( y * 10 ) }`;
 for ( const [ line, , , deck, , , tunnel ] of roads ) if ( deck || tunnel ) for ( const k of [ 0, line.length - 2 ] ) ends.add( key( line[ k ] / 10, line[ k + 1 ] / 10 ) );
+const said = at( `${ id }.names.json` ), names = existsSync( said ) ? JSON.parse( readFileSync( said ) ) : null;
 const streets = roads.flatMap( ( [ flat, width, kind, deck, , , tunnel, highway ], id ) => {
 
 	if ( kind === 'path' || deck || tunnel || flat.length < 4 ) return [];
 	const line = [];
 	for ( let i = 0; i < flat.length; i += 2 ) line.push( [ flat[ i ] / 10, flat[ i + 1 ] / 10 ] );
 	// (Its sidewalks level with it, as place.js has them.)
-	return [ { id, line, wide: width / 2, highway, ...( width >= 6 && ! highway ? { shelf: WALK } : {} ) } ];
+	return [ { id, line, wide: width / 2, highway, name: highway === 1 ? 'highway' : names?.of[ id ], ...( width >= 6 && ! highway ? { shelf: WALK } : {} ) } ];
 
 } );
 const edge = ( x, y ) => ends.has( key( x, y ) ) || x < west + 12 || y > north - 12 || x > west + ( columns - 1 ) * spacing - 12 || y < north - ( rows - 1 ) * spacing + 12;

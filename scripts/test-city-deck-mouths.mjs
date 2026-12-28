@@ -1,0 +1,70 @@
+// Where a raised road joins a wider one (src/drive-app/city/deck-mouths.js), and the sidewalks' ends and scraps at the
+// same kind of junction (pavement.js).   node scripts/test-city-deck-mouths.mjs
+import assert from 'node:assert/strict';
+import { levelEnds, levelMouths } from '../src/drive-app/city/deck-mouths.js';
+
+const dm = pts => pts.flatMap( p => p.map( v => Math.round( v * 10 ) ) );
+const at = ( road, d ) => { const [ line, , , heights ] = road; for ( let i = 1, from = 0; i < heights.length; i ++ ) { const long = Math.hypot( line[ i * 2 ] - line[ i * 2 - 2 ], line[ i * 2 + 1 ] - line[ i * 2 - 1 ] ) / 10; if ( d <= from + long ) return ( heights[ i - 1 ] + ( heights[ i ] - heights[ i - 1 ] ) * ( d - from ) / long ) / 10; from += long; } return heights.at( - 1 ) / 10; };
+const highway = () => [ dm( [ [ - 200, 0 ], [ 200, 0 ] ] ), 16, 'major', [ 100, 100 ], [], 0, 0, 1 ];
+
+// A slip road that leaves a level highway at a slant and falls 1 in 12 from its middle line: level till it's clear of it.
+{
+
+	const slip = [ dm( [ [ 0, 0 ], [ 90, 30 ], [ 180, 60 ] ] ), 7, 'minor', [ 100, 20, 20 ], [], 0, 0, 2 ], roads = [ highway(), slip ];
+	assert.equal( levelMouths( roads, { ground: () => 0 } ), 1 );
+	assert.deepEqual( roads[ 0 ], highway(), 'the wider one stays' );
+	for ( let d = 0; d <= 25; d += 2 ) assert.ok( Math.abs( at( slip, d ) - 10 ) < 0.11, `level at ${ d }: ${ at( slip, d ) }` );
+	for ( let d = 0; d < 180; d ++ ) assert.ok( Math.abs( at( slip, d + 1 ) - at( slip, d ) ) < 0.2, `no step at ${ d }` );
+	assert.equal( slip[ 3 ].at( - 1 ), 20 );
+	assert.equal( slip[ 0 ].length, slip[ 3 ].length * 2 );
+
+}
+
+// Mapped in two pieces, the first all within the highway: the second eases off.
+{
+
+	const a = [ dm( [ [ 0, 0 ], [ 15, 5 ] ] ), 7, 'minor', [ 100, 88 ], [], 0, 0, 2 ], b = [ dm( [ [ 15, 5 ], [ 90, 30 ] ] ), 7, 'minor', [ 88, 20 ], [], 0, 0, 2 ];
+	levelMouths( [ highway(), a, b ], { ground: () => 0 } );
+	assert.equal( a[ 3 ].at( - 1 ), 100 );
+	assert.equal( b[ 3 ][ 0 ], 100, 'both pieces as high where they meet' );
+	assert.equal( b[ 3 ].at( - 1 ), 20 );
+
+}
+
+// A street on the ground that meets the end of a bridge: raised as far as it needs, the rest of it on its own.
+{
+
+	const street = [ dm( [ [ 0, 0 ], [ 0, 120 ] ] ), 9, 'minor', null ], roads = [ [ dm( [ [ - 200, 0 ], [ 200, 0 ] ] ), 16, 'major', [ 10, 10 ], [], 0, 0, 1 ], street ], begun = [];
+	levelMouths( roads, { ground: () => 0, split: ( id, line ) => roads.push( [ line, ...roads[ id ].slice( 1 ) ] ), follow: ( from, line ) => begun.push( line ) } );
+	assert.equal( roads.length, 3 );
+	assert.equal( roads[ 1 ][ 3 ][ 0 ], 10 );
+	assert.equal( roads[ 1 ][ 3 ].at( - 1 ), 0 );
+	assert.equal( roads[ 2 ][ 3 ], null );
+	assert.deepEqual( roads[ 2 ][ 0 ].slice( 0, 2 ), roads[ 1 ][ 0 ].slice( - 2 ) );
+	assert.deepEqual( roads[ 2 ][ 0 ].slice( - 2 ), [ 0, 1200 ] );
+	assert.equal( begun.length, 2, 'its lanes are told of both parts' );
+
+}
+
+// One that passes over the other, a named bridge, and two that agree already are left alone.
+for ( const [ heights, still ] of [ [ [ 160, 160 ], [] ], [ [ 100, 20 ], [ 1 ] ], [ [ 100, 100 ], [] ] ] ) {
+
+	const roads = [ highway(), [ dm( [ [ 0, 0 ], [ 90, 30 ] ] ), 7, 'minor', heights, [], 0, 0, 2 ] ], was = JSON.stringify( roads );
+	assert.equal( levelMouths( roads, { ground: () => 0, still: new Set( still ) } ), 0 );
+	assert.equal( JSON.stringify( roads ), was );
+
+}
+
+console.log( 'ok   raised roads are level with the wider ones they join' );
+
+// A bridge that comes down to a street whose ground has been evened out since.
+{
+
+	const bridge = [ dm( [ [ 0, 0 ], [ 100, 0 ] ] ), 9, 'minor', [ 50, 50 ], [], 0, 0 ], roads = [ bridge, [ dm( [ [ 100, 0 ], [ 200, 0 ] ] ), 9, 'minor', null ] ];
+	assert.equal( levelEnds( roads, { ground: () => 4.2 } ), 1 );
+	assert.deepEqual( [ bridge[ 3 ][ 0 ], bridge[ 3 ].at( - 1 ) ], [ 50, 42 ] );
+	assert.equal( levelEnds( roads, { ground: () => 4.2 } ), 0 );
+
+}
+
+console.log( 'ok   and with the streets they come down to' );
