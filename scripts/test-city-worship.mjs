@@ -69,3 +69,11 @@ test( 'the shapes are a metre each way, and light', () => {
 	for ( const name of SHAPES ) { const g = modelOf( name ); g.computeBoundingBox(); const { min, max } = g.boundingBox; assert.ok( max.y < 1.2 && max.y > 0.85 && min.y > - 0.1 && max.x < 1.05, name ); assert.ok( g.attributes.position.count / 3 < 900, name ); }
 
 } );
+
+test( "another faith's house isn't made a church where most are churches", () => {
+
+	const zone = zoneOf( 49.28, - 123.1 );
+	for ( const [ name, kind ] of [ [ 'PTT Buddhist Temple' ], [ '', 'temple' ], [ 'Khalsa Diwan Gurdwara' ] ] ) assert.notEqual( faithOf( { subtype: 'religious', class: kind, '@name': name }, zone ), 'church', name || kind );
+	assert.equal( faithOf( { subtype: 'religious', '@name': 'Strathcona Community' }, zone ), 'church' );
+
+} );

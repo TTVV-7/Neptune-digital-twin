@@ -54,6 +54,7 @@ import { buildStands } from './stands.js';
 import { buildPlatforms } from './platforms.js';
 import { buildSheds, hallTest } from './sheds.js';
 import { buildServices } from './services.js';
+import { buildBreakwaters } from './breakwaters.js';
 import { buildGates } from './gates.js';
 import { buildOpenRoofs } from './open-roofs.js';
 import { lotsOf, planStations } from './roofs-plan.js';
@@ -124,7 +125,7 @@ import { drawnBeyond, floodLies, seaMoves } from './water.js';
 import { createFlood, wading } from './flood.js';
 import { createFarms } from './farms.js';
 import { FARMS } from './farm-plan.js';
-import { groundHeight as farmHeight } from './build.js';
+import { groundHeight as farmHeight, landHeight } from './build.js';
 import { carShadows } from './car-shadows.js';
 import { startShine } from './ride-shine.js';
 import { buildStunts } from './stunts.js';
@@ -1568,6 +1569,8 @@ async function openCity( id, { hold = false } = {} ) {
 			if ( built.openRoofs ) built.group.add( built.openRoofs.group );
 			built.gates = data.gates ? buildGates( data.gates, built.heightAt ) : null;
 			if ( built.gates ) built.group.add( built.gates.group );
+			built.breakwaters = data.ground.mounds || data.breakwaters ? buildBreakwaters( data, { ground: ( e, n ) => landHeight( data.ground, e, n ), half: data.size[ 0 ] / 2, share: touch ? 0.45 : 0.8 } ) : null;
+			if ( built.breakwaters ) built.group.add( built.breakwaters.group );
 			built.services = data.services ? buildServices( data.services ) : null;
 			if ( built.services ) built.group.add( built.services.group );
 			built.bulk = data.bulk ? buildBulk( data.bulk ) : null;
@@ -1686,7 +1689,7 @@ async function openCity( id, { hold = false } = {} ) {
 		useFastRaycast( built.colliders );
 		// (After the cut, or it'd be cut and shown: it's only there to run into.)
 		if ( built.fronts?.solid ) { built.colliders.add( built.fronts.solid ); useFastRaycast( built.fronts.solid ); }
-		for ( const { solid } of [ built.stands, built.platforms, built.sheds, built.openRoofs, built.services, built.bulk, built.landings ].filter( Boolean ) ) if ( solid ) { built.colliders.add( solid ); useFastRaycast( solid ); }
+		for ( const { solid } of [ built.stands, built.platforms, built.sheds, built.openRoofs, built.services, built.bulk, built.landings, built.breakwaters ].filter( Boolean ) ) if ( solid ) { built.colliders.add( solid ); useFastRaycast( solid ); }
 		if ( built.streetlife?.solid ) { built.colliders.add( built.streetlife.solid ); useFastRaycast( built.streetlife.solid ); }
 		built.group.add( flung );
 		scene.add( built.group );
@@ -2764,7 +2767,7 @@ function countDriving( dt ) {
 // The small things shown only near the camera (yards, parked cars, benches, roof fans...): tens of
 // thousands of little squares of them in a big city, so a part of them is looked through each frame,
 // in turn, and all of them at once when the camera's jumped (or something's been knocked about).
-const NEAR_THINGS = [ [ 'extras', 'district', 'models' ], [ 'streetlife', 'features', 'shops', 'kerb' ], [ 'gardens', 'rooftops', 'fronts', 'works', 'power', 'worship', 'grounds', 'stands', 'platforms', 'sheds', 'services', 'openRoofs', 'gates', 'bulk', 'landings' ], [ 'streams', 'elevated', 'overpasses' ] ];
+const NEAR_THINGS = [ [ 'extras', 'district', 'models' ], [ 'streetlife', 'features', 'shops', 'kerb' ], [ 'gardens', 'rooftops', 'fronts', 'works', 'power', 'worship', 'grounds', 'stands', 'platforms', 'sheds', 'services', 'openRoofs', 'gates', 'bulk', 'landings', 'breakwaters' ], [ 'streams', 'elevated', 'overpasses' ] ];
 const nearLast = { of: null, turn: 0, at: new Vector3(), knocked: 0 };
 function showNear() {
 

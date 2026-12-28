@@ -23,6 +23,7 @@ import { deckGrid, deckJoints, outline } from './deck-joints.js';
 import { deckGates, gateLining, wallAround, wallOpenings } from './deck-gates.js';
 import { buildTunnels, cutOpenings, tunnelParts } from './tunnels.js';
 import { pondSurfaces, seaDistance, shoreline, toTheWall } from './shore.js';
+import { moundHeight } from './breakwaters-plan.js';
 import { buildSea, pondMaterial, waterTime } from './water.js';
 import { buildLandmarks, loadLandmarks } from './landmarks.js';
 import { airfieldMaterial, GROUND, laidMaterial, landMaterial, lotMaterial, paintMaterial, pathMaterial, roadMaterial, plazaMaterial, walkMaterial, wonderMaterial } from './ground-materials.js';
@@ -417,7 +418,16 @@ function quayAt( ground, i ) {
 }
 
 // The ground's height (m above sea level) at (east, north), between its grid's points.
+// (And the breakwaters out in the sea, finer than its grid: breakwaters-plan.js.)
 export function groundHeight( ground, east, north ) {
+
+	const land = landHeight( ground, east, north ), mound = ground.mounds ? moundHeight( ground.mounds, east, north ) : null;
+	return mound === null ? land : Math.max( land, mound );
+
+}
+
+/** The land by itself, with no breakwaters on it. */
+export function landHeight( ground, east, north ) {
 
 	const { columns, rows, spacing, west, north: top, heights } = ground;
 	const c = Math.min( Math.max( ( east - west ) / spacing, 0 ), columns - 1.001 );

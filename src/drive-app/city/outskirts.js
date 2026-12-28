@@ -36,7 +36,7 @@ const NEAR = 250;
 const FURNISH = { small: 200, large: 350 }, UNFURNISH = 250;
 
 // The near things looked through each frame, in turn.
-const NEAR_THINGS = [ [ 'yards', 'models' ], [ 'streetlife', 'shops', 'kerb' ], [ 'gardens', 'rooftops', 'fronts', 'works', 'power', 'worship', 'grounds', 'stands', 'platforms', 'sheds', 'services', 'openRoofs', 'gates', 'pins', 'bulk', 'landings' ] ];
+const NEAR_THINGS = [ [ 'yards', 'models' ], [ 'streetlife', 'shops', 'kerb' ], [ 'gardens', 'rooftops', 'fronts', 'works', 'power', 'worship', 'grounds', 'stands', 'platforms', 'sheds', 'services', 'openRoofs', 'gates', 'pins', 'bulk', 'landings', 'breakwaters' ] ];
 
 // The bytes a group's shapes hold, each array counted once.
 export function weightOf( group ) {
@@ -266,7 +266,7 @@ export function createOutskirts( { data, scene, look = null, shared = {}, shadow
 			if ( ! made ) return;
 			tile.near = made;
 			// (What a car runs into, the steps up to the doors, and what it goes down: a street's stairs.)
-			for ( const solid of [ made.fronts?.solid, made.streetlife?.solid, made.stands?.solid, made.platforms?.solid, made.sheds?.solid, made.openRoofs?.solid, made.services?.solid, made.bulk?.solid, made.landings?.solid ] ) if ( solid ) { tile.colliders.add( solid ); solid.updateWorldMatrix( true, false ); useFastRaycast( solid ); }
+			for ( const solid of [ made.fronts?.solid, made.streetlife?.solid, made.stands?.solid, made.platforms?.solid, made.sheds?.solid, made.openRoofs?.solid, made.services?.solid, made.bulk?.solid, made.landings?.solid, made.breakwaters?.solid ] ) if ( solid ) { tile.colliders.add( solid ); solid.updateWorldMatrix( true, false ); useFastRaycast( solid ); }
 			tile.shopLit = kit.lights?.join( { shops: made.shops?.lights ?? [], at: tile.heightAt, dx: tile.dx, dy: tile.dy } ) ?? null;
 			tile.dressed = { bytes: weightOf( made.group ) + ( made.lawn?.bytes ?? 0 ) + ( made.shops?.bytes ?? 0 ), took: made.took };
 			tile.bytes += tile.dressed.bytes;

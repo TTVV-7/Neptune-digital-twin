@@ -118,10 +118,10 @@ export function planSports( uses, half ) {
  * The ground under each pitch made even, as it's graded: level where it's near enough so, else a plain slight slope (a hillside it's not),
  * easing off round it.
  * @param heights the ground's (m), by row from the north; changed in place
- * @param wet( i ) whether a spot is water
+ * @param wet( i ) whether a spot is water; north: how far it goes north and south of its middle, if that's not as far as east and west
  * @return how many spots were moved
  */
-export function gradePitches( pitches, { heights, columns, rows, spacing, half, wet = () => false } ) {
+export function gradePitches( pitches, { heights, columns, rows, spacing, half, north = half, wet = () => false } ) {
 
 	let cells = 0;
 	for ( const [ x10, y10, long, wide, turn, sport ] of pitches ) {
@@ -129,16 +129,16 @@ export function gradePitches( pitches, { heights, columns, rows, spacing, half, 
 		// (The field in a running track is the track's own ground.)
 		if ( sport !== 'track' && pitches.some( t => t[ 5 ] === 'track' && Math.hypot( t[ 0 ] - x10, t[ 1 ] - y10 ) < t[ 3 ] * 6 ) ) continue;
 		const x = x10 / 10, y = y10 / 10, dx = Math.sin( turn / 100 ), dy = Math.cos( turn / 100 ), room = spacing * 1.1, ease = spacing * 1.6, far = Math.hypot( long, wide ) + room + ease;
-		const c0 = Math.max( 0, Math.floor( ( x - far + half ) / spacing ) ), c1 = Math.min( columns - 1, Math.ceil( ( x + far + half ) / spacing ) ), r0 = Math.max( 0, Math.floor( ( half - y - far ) / spacing ) ), r1 = Math.min( rows - 1, Math.ceil( ( half - y + far ) / spacing ) );
+		const c0 = Math.max( 0, Math.floor( ( x - far + half ) / spacing ) ), c1 = Math.min( columns - 1, Math.ceil( ( x + far + half ) / spacing ) ), r0 = Math.max( 0, Math.floor( ( north - y - far ) / spacing ) ), r1 = Math.min( rows - 1, Math.ceil( ( north - y + far ) / spacing ) );
 		const near = [];
 		let n = 0, sum = 0, xs = 0, ys = 0, xx = 0, yy = 0, xy = 0, xz = 0, yz = 0;
 		for ( let r = r0; r <= r1; r ++ ) for ( let c = c0; c <= c1; c ++ ) {
 
-			const i = r * columns + c, ex = - half + c * spacing - x, ey = half - r * spacing - y;
+			const i = r * columns + c, ex = - half + c * spacing - x, ey = north - r * spacing - y;
 			const off = Math.hypot( Math.max( 0, Math.abs( ex * dx + ey * dy ) - long ), Math.max( 0, Math.abs( ex * dy - ey * dx ) - wide ) );
 			if ( off > room + ease || wet( i ) ) continue;
 			// (At the square's own edge it stays as it was, so it meets the next one.)
-			const rim = Math.min( 1, ( half - Math.max( Math.abs( ex + x ), Math.abs( ey + y ) ) ) / spacing / 2 );
+			const rim = Math.min( 1, ( Math.min( half - Math.abs( ex + x ), north - Math.abs( ey + y ) ) ) / spacing / 2 );
 			near.push( [ i, ( off <= room ? 1 : 1 - ( off - room ) / ease ) * Math.max( 0, rim ), ex, ey ] );
 			if ( off > spacing * 0.6 ) continue;
 			const h = heights[ i ];

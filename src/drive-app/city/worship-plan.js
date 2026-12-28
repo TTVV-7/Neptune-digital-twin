@@ -12,15 +12,19 @@ const CHURCH = /church|chapel|cathedral|basilica|abbey|minster|église|eglise|ch
 // (Not the church itself: its hall, its office, the priest's house, or the kind that looks like any other hall.)
 const BESIDE = /kingdom hall|salle du royaume|\bhall\b|\bcent(re|er)\b|rectory|vicarage|parsonage|office|school|ministr|convent|monaster|presbyt|\bhouse\b|gemeindehaus|pfarrhaus|toilet|parking|garage|museum|youth|seminar|cemetery|fellowship|salvation army/i;
 
+// (Names of other faiths' houses, which are no churches where most are: there's no kind of ours for them there.)
+const OTHER = /buddh|taois|hindu|sikh|gurd?wara|gurudwara|mandir|synagogue|shul\b|jewish|jain\b|baha'?i|jamatkhana|kehill|tephil|\bbeth\b|b'?nai|chabad|zen (cent|temple)|vihara|scientolog|masonic|chùa|寺|宮|廟/i;
+
 /** What a building is for worship, from the map's word for it and its name: 'church', 'mosque', 'temple', or null. */
 export function faithOf( p, zone ) {
 
 	const name = p[ '@name' ] ?? '', kind = p.class ?? '';
 	if ( p.subtype && p.subtype !== 'religious' && ! /^(church|chapel|cathedral|mosque|temple|shrine)$/.test( kind ) ) return null;
 	if ( /^(synagogue|monastery|presbytery|convent|library|shelter|school)$/.test( kind ) || BESIDE.test( name ) ) return null;
+	if ( ! zone.temple && OTHER.test( name ) && ! CHURCH.test( name ) ) return null;
 	if ( kind === 'mosque' || MOSQUE.test( name ) && p.subtype === 'religious' ) return 'mosque';
 	if ( /^(church|chapel|cathedral)$/.test( kind ) ) return 'church';
-	if ( /^(temple|shrine|pagoda)$/.test( kind ) ) return zone.temple && ! CHURCH.test( name ) ? 'temple' : /templo|church|iglesia/i.test( name ) || ! zone.temple && zone.faith === 'church' && name === '' ? 'church' : zone.temple ? 'temple' : null;
+	if ( /^(temple|shrine|pagoda)$/.test( kind ) ) return zone.temple && ! CHURCH.test( name ) ? 'temple' : /templo|church|iglesia/i.test( name ) || ! zone.temple && zone.faith === 'church' && name === '' && ! /^(steeple|quebec)$/.test( zone.church ) ? 'church' : zone.temple ? 'temple' : null;
 	if ( p.subtype !== 'religious' ) return null;
 	return CHURCH.test( name ) ? 'church' : name && zone.faith !== 'church' && zone.faith !== 'temple' ? null : zone.faith ?? null;
 
@@ -65,6 +69,8 @@ export function zoneOf( lat, lon ) {
 	if ( at( 44.9, 50, - 76, - 66.8 ) ) return { church: 'quebec', mosque: 'plain', temple: null, faith: 'church' };
 	const border = lon < - 114.7 ? 32.54 : lon < - 106.5 ? 31.4 : 31.7 - ( lon + 106.5 ) * 0.617;
 	if ( lon < - 34 && lon > - 118 && lat < Math.max( 24.4, border ) ) return { church: 'mission', mosque: 'plain', temple: null, faith: 'church' };
+	// (The old Spanish south-west: California's missions to El Paso.)
+	if ( at( 29, 35.6, - 121.5, - 103.5 ) ) return { church: 'mission', mosque: 'plain', temple: null, faith: 'church' };
 	if ( lon < - 30 && lat > 18 ) return { church: 'steeple', mosque: 'plain', temple: null, faith: 'church' };
 	if ( at( - 48, - 10, 112, 180 ) || at( - 35, - 22, 16, 33 ) ) return { church: 'parish', mosque: 'plain', temple: null, faith: 'church', young: true };
 	return { church: 'simple', mosque: 'plain', temple: null, faith: null };
