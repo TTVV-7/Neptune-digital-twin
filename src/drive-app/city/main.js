@@ -19,7 +19,7 @@ import { phoneModels } from '../phone-models.js';
 import { loadVehicle, loadVehicles, plainGlass, rideLocked, specOf } from '../vehicles.js';
 import { loadHero, replacedBy } from './hero.js';
 import { weatherHero } from './surface.js';
-import { gravelRide, onGravel, ROUGH_GROUND } from './gravel.js';
+import { gravelRide, onGravel, roughness } from './gravel.js';
 import { createInsides } from './insides.js';
 import { createDoors } from './doors.js';
 import { insideRing } from './inside-plan.js';
@@ -811,7 +811,8 @@ function light( dt ) {
 
 // What the tyres find: the weather's road, and off the streets the ground itself (sand, grass,
 // fields, a forest floor, marsh, snow: each holds less than asphalt and lets the tail go more).
-// Plain town land is left as it is: the map doesn't say a yard from a paved square.
+// Plain town land keeps the road's grip (the map doesn't say a yard from a paved square), but like
+// all ground off the road it's bumpy (gravel.js).
 const GROUNDS = {
 	sand: { grip: 0.55, oversteer: 0.7 }, bare: { grip: 0.65, oversteer: 0.6 }, green: { grip: 0.78, oversteer: 0.4 }, meadow: { grip: 0.75, oversteer: 0.45 },
 	scrub: { grip: 0.72, oversteer: 0.5 }, crop: { grip: 0.68, oversteer: 0.55 }, forest: { grip: 0.72, oversteer: 0.5 }, marsh: { grip: 0.5, oversteer: 0.7 },
@@ -819,7 +820,7 @@ const GROUNDS = {
 };
 let underTyres = null;
 // Gravel holds less than asphalt and lets the tail step out, and it's rocky to drive (gravel.js).
-const GRAVEL = { grip: 0.82, oversteer: 0.45, kind: 'gravel', rough: 1 };
+const GRAVEL = { grip: 0.82, oversteer: 0.45, kind: 'gravel', rough: 1, grit: 1 };
 const gravelStep = gravelRide();
 function feelGround() {
 
@@ -835,7 +836,9 @@ function feelGround() {
 	if ( out ? outskirts.roadsNear( driver.east, driver.north, 2.5 ) : city.roadsNear?.( driver.east, driver.north, 2.5 ) ) return;
 	const { columns, rows, spacing, west, north, kinds, kinds_names: names } = ground;
 	const kind = names[ kinds[ Math.min( rows - 1, Math.max( 0, Math.round( ( north - at ) / spacing ) ) ) * columns + Math.min( columns - 1, Math.max( 0, Math.round( ( east - west ) / spacing ) ) ) ] ];
-	underTyres = GROUNDS[ kind ] ? { ...GROUNDS[ kind ], kind, rough: ROUGH_GROUND[ kind ] } : null;
+	// (Not on a bridge, a pier or a roof.)
+	const up = driver.y - ( outskirts?.heightAt( driver.east, driver.north ) ?? city.heightAt( driver.east, driver.north ) ) >= 1.5;
+	underTyres = GROUNDS[ kind ] ? { ...GROUNDS[ kind ], kind, ...up ? {} : roughness( kind ) } : up ? null : roughness( kind );
 
 }
 
@@ -844,7 +847,7 @@ driver.gripOf = () => {
 	const wet = weather.surface();
 	// (Wading, the tyres hardly bite.)
 	if ( flooding.depth > 0.25 && ! float.on ) return { grip: 0.45, oversteer: 0.6 };
-	if ( ! underTyres ) return wet;
+	if ( ! underTyres?.grip ) return wet;
 	return wet ? { grip: wet.grip * underTyres.grip, oversteer: Math.max( wet.oversteer, underTyres.oversteer ) } : underTyres;
 
 };
@@ -3061,6 +3064,7 @@ renderer.setAnimationLoop( time => {
 		tilt.roll += felt.roll;
 		tilt.lift = felt.lift;
 		driver.rocky = felt.rocky;
+		driver.crunch = felt.rocky * ( underTyres?.grit ?? 0 );
 
 	} );
 	guard( 'walkers', () => city?.walkers?.update( camera.position, dt, driver, city.traffic, city.trains ) );
