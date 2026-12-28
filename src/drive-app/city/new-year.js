@@ -43,7 +43,7 @@ export function bulbsFor( said ) {
 
 }
 
-const HUE = 'vec3 hue( float h ) { return clamp( abs( mod( h * 6.0 + vec3( 0.0, 4.0, 2.0 ), 6.0 ) - 3.0 ) - 1.0, 0.0, 1.0 ); }\n';
+export const HUE = 'vec3 hue( float h ) { return clamp( abs( mod( h * 6.0 + vec3( 0.0, 4.0, 2.0 ), 6.0 ) - 3.0 ) - 1.0, 0.0, 1.0 ); }\n';
 
 // Its crystals: five hundred flat panes, each lit in its own colour, four ways of changing them one after another.
 function crystals( clock ) {
@@ -81,7 +81,7 @@ function crystals( clock ) {
 }
 
 // (`added`: light on top of the picture; else paint over it. Neither touches its alpha, which says where the water mirrors: water.js.)
-const points = ( name, attributes, uniforms, vertexShader, fragmentShader, added, count ) => {
+export const points = ( name, attributes, uniforms, vertexShader, fragmentShader, added, count ) => {
 
 	const geometry = new BufferGeometry();
 	geometry.setAttribute( 'position', new BufferAttribute( new Float32Array( count * 3 ), 3 ) );
@@ -94,7 +94,7 @@ const points = ( name, attributes, uniforms, vertexShader, fragmentShader, added
 
 };
 
-const RANDOM = 'float dice( float a, float b ) { return fract( sin( a * 127.1 + b * 311.7 ) * 43758.5453 ); }\n';
+export const RANDOM = 'float dice( float a, float b ) { return fract( sin( a * 127.1 + b * 311.7 ) * 43758.5453 ); }\n';
 
 // Fireworks from the roofs round it: each shell climbs, bursts and falls, over and over from another place, all by the clock.
 function fireworks( clock, power, tall ) {
@@ -172,7 +172,7 @@ void main() {
 // (Asked for in the address, for a look at it on any day: how far this clock is ahead of the player's own.)
 const asked = typeof location === 'undefined' ? NaN : parseFloat( new URLSearchParams( location.search ).get( 'newyear' ) );
 let ahead = null;
-function clockOf() {
+export function clockOf() {
 
 	if ( ! Number.isFinite( asked ) ) return new Date();
 	ahead ??= new Date( new Date().getFullYear(), 11, 31, 23, 59, 0 ).getTime() - asked * 1000 - Date.now();
