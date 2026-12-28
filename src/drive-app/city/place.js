@@ -3563,6 +3563,15 @@ export async function buildPlace( { lat, lon, half: asked, most = Infinity, name
 
 			}
 
+			// (And over the open ground they run through, 60 m out from each: a run's drawn thinner than it's cut.)
+			if ( snowed ) for ( let step = 0; step * spacing < 60; step ++ ) {
+
+				const next = [];
+				for ( let i = columns; i < run.length - columns; i ++ ) if ( ! run[ i ] && ( kinds[ i ] === BARE || kinds[ i ] === MEADOW || kinds[ i ] === SCRUB ) && ( run[ i - 1 ] || run[ i + 1 ] || run[ i - columns ] || run[ i + columns ] ) ) next.push( i );
+				for ( const i of next ) kinds[ i ] = SNOW, run[ i ] = 1;
+
+			}
+
 		}
 		// (What the US's and Canada's own maps say is sown: crop-map.js.)
 		if ( crops ) sow( farm, farmTurn, crops.farm, i => kinds[ i ] === CROP || kinds[ i ] === BARE ? 2 : kinds[ i ] === MEADOW ? 1 : 0 );
@@ -3777,21 +3786,24 @@ export async function buildPlace( { lat, lon, half: asked, most = Infinity, name
 		free: ( x, y ) => inFrame( x, y ) && ! ( airfield && ! airfield.test.clear( x, y, 4 ) ) && ! landmarks.some( icon => partOf( icon, x - icon.e, y - icon.n ) || inYard( [ { ...icon, at: [ icon.e, icon.n ] } ], x, y ) ),
 	} );
 	counts.treeRows = treeRows.length;
-	const { wet: onWater } = groundOf(), runMarks = pistes ? markersOf( pistes.runs, ( x, y ) => inFrame( x, y ) && ! onWater( x, y ) && ! roads.some( ( [ line, width, cls ] ) => { if ( snowed && /^(path|track)$/.test( cls ) ) return false; for ( let i = 0; i + 3 < line.length; i += 2 ) { const ax = line[ i ] / 10, ay = line[ i + 1 ] / 10, dx = line[ i + 2 ] / 10 - ax, dy = line[ i + 3 ] / 10 - ay, t = Math.max( 0, Math.min( 1, ( ( x - ax ) * dx + ( y - ay ) * dy ) / ( dx * dx + dy * dy || 1 ) ) ); if ( Math.hypot( ax + dx * t - x, ay + dy * t - y ) < width / 2 + 0.6 ) return true; } return false; } ) ) : [];
+	// (A path, or a dirt road: a lane's first figure is what it's laid with, 3 gravel.)
+	const summery = ( [ line, , cls ] ) => cls === 'path' || lanes[ line.slice( 0, 4 ).join() ]?.[ 0 ] === 3;
+	const { wet: onWater } = groundOf(), runMarks = pistes ? markersOf( pistes.runs, ( x, y ) => inFrame( x, y ) && ! onWater( x, y ) && ! roads.some( ( [ line, width, cls ] ) => { if ( snowed && summery( [ line, width, cls ] ) ) return false; for ( let i = 0; i + 3 < line.length; i += 2 ) { const ax = line[ i ] / 10, ay = line[ i + 1 ] / 10, dx = line[ i + 2 ] / 10 - ax, dy = line[ i + 3 ] / 10 - ay, t = Math.max( 0, Math.min( 1, ( ( x - ax ) * dx + ( y - ay ) * dy ) / ( dx * dx + dy * dy || 1 ) ) ); if ( Math.hypot( ax + dx * t - x, ay + dy * t - y ) < width / 2 + 0.6 ) return true; } return false; } ) ) : [];
 	const skied = snowed ? pistes.runs.flatMap( ( { line, wide, level } ) => clipLine( line, - half, - half, half, half ).filter( piece => piece.length > 1 ).map( piece => [ dm( piece ), wide, level ] ) ) : [];
 	counts.runMarks = runMarks.length / 4;
 	// Asked for an airport: out on the runway, lined up to go.
 	const lined = airfield?.wanted && ! shift && ! stand ? runwayStart( airfield.record, [ 0, 0 ], half ) : null;
 	const start = lined ?? openStart( stand ? [ stand, ...startSpots ] : startSpots, buildings ) ?? { at: [ 0, 0 ], heading: 0 };
-	// (In winter a ski run's summer tracks and bike trails are under its snow: they start again at its edge.)
+	// (In winter a ski run's dirt roads and bike trails are under its snow: they start again at its edge.)
 	if ( snowed ) for ( let k = 0, many = roads.length; k < many; k ++ ) {
 
 		const [ line, width, cls, deck ] = roads[ k ];
-		if ( deck || ! /^(path|track)$/.test( cls ) || gone.has( roads[ k ] ) ) continue;
+		if ( deck || ! summery( roads[ k ] ) || gone.has( roads[ k ] ) ) continue;
 		const { kept, cut } = outside( line, ( x, y ) => inFrame( x, y ) && snowed[ Math.round( ( half - y ) / spacing ) * columns + Math.round( ( x + half ) / spacing ) ] === 1 );
 		if ( ! cut ) continue;
 		gone.add( roads[ k ] );
-		for ( const part of kept ) roads.push( [ part, width, cls, ...roads[ k ].slice( 3 ) ] );
+		const laid = lanes[ line.slice( 0, 4 ).join() ];
+		for ( const part of kept ) { roads.push( [ part, width, cls, ...roads[ k ].slice( 3 ) ] ); if ( laid ) lanes[ part.slice( 0, 4 ).join() ] = laid; }
 
 	}
 	strays( roads, half ).forEach( road => gone.add( road ) );
