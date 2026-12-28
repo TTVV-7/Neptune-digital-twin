@@ -15,6 +15,9 @@ export function openCity( id ) {
 	const bytes = readFileSync( new URL( `../drive/public/cities/${ city.ground.file }`, import.meta.url ) ), raw = new Int16Array( bytes.buffer.slice( bytes.byteOffset, bytes.byteOffset + columns * rows * 2 ) ), kinds = new Uint8Array( bytes.buffer.slice( bytes.byteOffset + columns * rows * 2, bytes.byteOffset + columns * rows * 3 ) );
 	const wet = ( x, y ) => { const k = city.ground.kinds[ kinds[ Math.max( 0, Math.min( rows - 1, Math.round( ( north - y ) / spacing ) ) ) * columns + Math.max( 0, Math.min( columns - 1, Math.round( ( x - west ) / spacing ) ) ) ] ]; return k === 'sea' || k === 'lake'; };
 
+	// How high its ground lies (m), never under the sea.
+	const lie = ( x, y ) => { const u = Math.max( 0, Math.min( columns - 1.001, ( x - west ) / spacing ) ), v = Math.max( 0, Math.min( rows - 1.001, ( north - y ) / spacing ) ), i = Math.floor( u ), j = Math.floor( v ), h = ( a, b ) => raw[ b * columns + a ] / 10, s = u - i, t = v - j; return Math.max( 0, ( h( i, j ) * ( 1 - s ) + h( i + 1, j ) * s ) * ( 1 - t ) + ( h( i, j + 1 ) * ( 1 - s ) + h( i + 1, j + 1 ) * s ) * t ); };
+
 	// Its buildings and its streets, by squares.
 	const C = 50, cells = new Map(), key = ( x, y ) => Math.floor( x / C ) * 65536 + Math.floor( y / C ), buildings = city.buildings.map( ( [ flat, floor, top ], index ) => {
 
@@ -72,6 +75,6 @@ export function openCity( id ) {
 
 	}
 
-	return { city, lat, lon, buildings, over, wet, toWay, toStreet, modelled, here, mapped, half: Math.max( ...city.size ) / 2, save: () => writeFileSync( file, JSON.stringify( city ) ) };
+	return { city, lat, lon, buildings, over, wet, toWay, toStreet, modelled, here, mapped, lie, half: Math.max( ...city.size ) / 2, save: () => writeFileSync( file, JSON.stringify( city ) ) };
 
 }

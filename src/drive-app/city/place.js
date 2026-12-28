@@ -11,6 +11,8 @@ import { OPEN_ROOF, planRoof } from './roofs-plan.js';
 import { planGolf } from './golf-plan.js';
 import { heapRings, moundHeight, planBreakwaters } from './breakwaters-plan.js';
 import { planGates } from './gates-plan.js';
+import { onPathOf, pathThrough, planPlots, wayTo } from './plots-plan.js';
+import { planFinds, postOf } from './kerb-finds-plan.js';
 import { apronOf, isCampus, planServices, serviceZone } from './services-plan.js';
 import { planPlatforms, platformZone, ringOf } from './platforms-plan.js';
 import { faithOf, planPart, planWorship, wallOf, zoneOf } from './worship-plan.js';
@@ -641,6 +643,9 @@ export async function buildPlace( { lat, lon, half: asked, most = Infinity, name
 	// (Its sports fields first: the hut in the middle of a running track, or a dugout on a pitch, isn't somebody's house.)
 	const sports = playing(), onPlay = pitchTest( sports.pitches );
 	const inWorks = grounds.length ? ( x, y ) => grounds.some( ( [ ring, west, east ] ) => x > west && x < east && inside( ring, x, y ) ) : null;
+	// (And the allotments: what stands on one is somebody's garden hut, whatever the map calls it or doesn't.)
+	const plotted = region ? ( base.layers.land_use ?? [] ).filter( ( [ type, , p ] ) => type === 3 && p.class === 'allotments' ).map( ( [ , ring ] ) => [ ring, Math.min( ...ring.map( p => p[ 0 ] ) ), Math.max( ...ring.map( p => p[ 0 ] ) ) ] ) : [];
+	const inPlots = plotted.length ? ( x, y ) => plotted.some( ( [ ring, west, east ] ) => x > west && x < east && inside( ring, x, y ) ) : null;
 	const push = ( ring, p, part ) => {
 
 		let cx = 0, cy = 0;
@@ -661,6 +666,7 @@ export async function buildPlace( { lat, lon, half: asked, most = Infinity, name
 		let top = heightOf( p ) ?? ( part_?.houses && area > 60 && /^(house|terrace|semidetached_house|detached|residential)$/.test( kind ) ? part_.houses * ( 0.85 + ( h >>> 9 ) % 7 * 0.05 ) : null ) ?? common ?? usual ?? TYPICAL[ kind ] ?? ( area < 60 ? 4 : area < 260 ? 7 : 10 );
 		// (One the size of a kiosk, whatever it's called: a ticket booth or a carousel, not flats one room wide.)
 		if ( ! part && area < 30 && heightOf( p ) === null ) top = Math.min( top, 4 );
+		if ( ! part && area < 130 && ! OPEN_ROOF.test( kind ) && inPlots?.( cx, cy ) ) { kind = 'garden_hut'; top = Math.min( heightOf( p ) ?? 9, 2.3 + ( h >>> 9 ) % 5 * 0.12 + ( area > 40 ? 0.3 : 0 ) ); }
 		// (Heights a computer guessed from above, which come with many decimals, make a city of terraces a storey or two too low: `short`.)
 		if ( part_?.short && ! part && usual && top > 5.5 && top < usual && area > 60 && Math.abs( top * 20 - Math.round( top * 20 ) ) > 1e-3 ) top = usual;
 		const floor = Number.isFinite( p.min_height ) ? p.min_height : Number.isFinite( p.min_floor ) ? p.min_floor * FLOOR : 0;
@@ -1071,6 +1077,8 @@ export async function buildPlace( { lat, lon, half: asked, most = Infinity, name
 			if ( ! record && ! mine ) Object.assign( look, airside( ring, area, h ) );
 			// (A canyon park's shops and cafés: dark boards under a green roof.)
 			if ( kind === 'lodge' ) Object.assign( look, { style: 'house_siding', house: true, sheen: null, colour: [ '#6b4d35', '#77573c', '#5f4531' ][ h % 3 ], pitched: [ 'gabled', 0.5, '#46574a' ] } );
+			// (An allotment's hut: boards in the colours people paint them, under felt or tiles.)
+			if ( kind === 'garden_hut' ) Object.assign( look, { style: 'house_siding', house: true, sheen: null, colour: hex( p.facade_color ) ?? [ '#7a5a3c', '#8a6a48', '#4f6a4a', '#8c3f30', '#d8cfb8', '#b9b4a4', '#5d6f7c', '#a98a5e' ][ ( h >>> 3 ) % 8 ], pitched: [ 'gabled', 0.42, [ '#4a4a4c', '#8a4634', '#5b5349', '#3f4a40' ][ ( h >>> 7 ) % 4 ] ] } );
 			// (The parts of a palace there, its corner tower too, are all of one stone, and none a tower block.)
 			if ( region === 'paris' && part && top < 60 && /^(tower_white|slabs|concrete_office|haussmann|shuttered)$/.test( look.style ) ) { look.style = 'haussmann'; look.colour = hex( p.facade_color ) ?? [ '#e8dcc3', '#e3d5b9', '#e6dac6' ][ hash( String( p.building_id ?? '' ) ) % 3 ]; }
 			// (Tall, thin and on its own, in Paris: a monument's pillar, the Alexandre III bridge's, not a house one room wide.)
@@ -1946,7 +1954,7 @@ export async function buildPlace( { lat, lon, half: asked, most = Infinity, name
 	const polygons = ( layer, test ) => ( base.layers[ layer ] ?? [] ).filter( ( [ type, , p ] ) => type === 3 && test( p ) );
 	for ( const [ , ring ] of polygons( 'land_use', p => GREEN_USE.has( p.subtype ) && p.class !== 'beach_resort' || p.class === 'grass' || p.class === 'meadow' || p.class === 'garden' ) ) if ( ! parks.some( park => onPark( park, ring, 0.6, 3 ) ) ) paint( ring, GREEN );
 	for ( const [ , ring ] of polygons( 'land', p => GREEN_LAND.has( p.subtype ) ) ) paint( ring, GREEN );
-	for ( const [ , ring ] of polygons( 'land_use', p => TENDED.has( p.subtype ) && p.class !== 'beach_resort' || p.class === 'garden' ) ) if ( Math.abs( area2( ring ) ) < WILD_PARK ) paint( ring, 1, tended );
+	for ( const [ , ring ] of polygons( 'land_use', p => TENDED.has( p.subtype ) && p.class !== 'beach_resort' || p.class === 'garden' || p.class === 'allotments' ) ) if ( Math.abs( area2( ring ) ) < WILD_PARK ) paint( ring, 1, tended );
 	for ( const ring of courses ) paint( ring, 1, linksAt );
 	for ( const [ , ring ] of polygons( 'land_use', p => /^(fairway|green|tee|bunker|driving_range)$/.test( p.class ) ) ) paint( ring, 2, linksAt );
 	for ( const [ , ring ] of polygons( 'land', p => p.subtype === 'sand' ) ) paint( ring, SAND );
@@ -3766,7 +3774,7 @@ export async function buildPlace( { lat, lon, half: asked, most = Infinity, name
 	let roofs = null;
 	const parks_ = parkingLots(), golf = golfing(), fair = fairground(), cableways = await cablesOver(), inclines = hillways.length ? upTheHills() : null, platforms = region && ( rails.length || trams.length ) ? alongTheTracks() : null, ferries = sailed(), { hard, works: tracked } = paving(), pools = swimming(), over = overs.length ? railsOver() : null;
 	roofs = roofsRecord( platforms );
-	const gates = gatesRecord();
+	const gates = gatesRecord(), plots = plotsRecord(), finds = findsRecord();
 	if ( airfield ) {
 
 		airfield.record.planes = parkPlanes( airfield.record, airfield.gates, buildings, half );
@@ -3782,7 +3790,7 @@ export async function buildPlace( { lat, lon, half: asked, most = Infinity, name
 		id: 'place', name, credit: PLACE_CREDIT + ( recorded?.length ? RECORDS_CREDIT[ region ] ?? '' : '' ) + ( photographed?.facts?.length ? LOOKS_CREDIT[ region ] ?? '' : '' ) + ( kept ? STREETS_CREDIT[ region ] ?? '' : trees ? listed.credit : '' ) + ( woods ? TREES_CREDIT[ region ] ?? '' : '' ) + ( land ? SPACE.LAND_CREDIT : '' ) + ( crops && counts.farms ? crops.credit : '' ) + groundCredit( region, lat, lon ), origin: [ lat, lon ], size: [ 2 * half, 2 * half ], raised: Math.round( raised ), dry: counts.dry ?? 0, cos: cos0,
 		starts: [ { name, at: start.at, heading: start.heading } ],
 		ground: { columns, rows, spacing, west: - half, north: half, kinds_names: KINDS, heights, kinds, moved, ...( breakwaters?.mounds.length ? { mounds: breakwaters.mounds } : {} ), ...( basins.length ? { basins: basins.map( b => [ ...b ] ) } : {} ), ...( land?.canopy ? { canopy: land.canopy } : {} ), ...( counts.farms ? { farm, farmTurn } : {} ), shores: narrows ? withNarrows( shoreFromRings( outlines, { columns, rows, spacing, half } ), narrows, i => kinds[ i ] === SEA || kinds[ i ] === LAKE, dug ) : shoreFromRings( outlines, { columns, rows, spacing, half } ), ...part_?.bank ? { walled: true } : {} },
-		graded: true, ...( breakwaters?.fences.length || breakwaters?.floats.length ? { breakwaters: { fences: breakwaters.fences, floats: breakwaters.floats } } : {} ), ...( ramparts.length ? { ramparts } : {} ), ...( airfield ? { airport: airfield.record } : {} ), ...parks_, ...golf && { golf }, ...gates && { gates }, ...sports, ...power && { power }, ...( graves.length || station ) && { grounds: groundsRecord() }, ...worship.list.length && { worship }, ...stands.length && { stands: standsRecord() }, ...inclines && { inclines }, ...platforms && { platforms }, ...sheds.length && { sheds: shedsRecord() }, ...services && { services }, ...roofs && { roofs }, ...bulk && { bulk }, ...harbours.industrial.length || harbours.docks.length ? { industrial: harbours.industrial, cranes: harbours.cranes ?? [], docks: harbours.docks } : {}, ...standalone.length && { works: standalone.map( ( [ kind, x, y, r, h, pick ] ) => [ kind, Math.round( x * 10 ), Math.round( y * 10 ), Math.round( r * 10 ) / 10, Math.round( h * 10 ) / 10, pick ] ) }, ...wonder && { wonder: wonder.id, ...wonder.water && { water: wonder.water }, ...wonder.drive && { drive: wonder.drive }, calm: !! wonder.calm && ! town, views: viewsOf( wonder, [ lat, lon ], cos0 ) }, region, styles, buildings: notHere.size ? buildings.filter( b => ! notHere.has( b ) ) : buildings, roads: standing, lanes, crosswalks, ...( names ? { names } : {} ), ...( el ? { el } : {} ), ...( over ? { over } : {} ), ...( lifted.length ? { viaducts: lifted } : {} ), ...( skyparks ? { skyparks } : {} ), ...( cableways ? { cableways } : {} ), ...( piered.size ? { piers: standing.flatMap( ( road, i ) => piered.has( road ) ? [ i ] : [] ) } : {} ), ...( jetties.length ? { pier_lines: jetties } : {} ), ...( ferries.length ? { ferries } : {} ), rails: rails.filter( ( _, i ) => ! paved[ i ] ), trams, ...crooked.length && { crooked: { lines: crooked, width: part_.crooked.width, deep: part_.crooked.deep } }, landmarks: icons.map( icon => ( { id: icon.id, ...( icon.as ? { as: icon.as } : {} ), ...( icon.kit ? {} : { code: true } ), at: [ + icon.e.toFixed( 1 ), + icon.n.toFixed( 1 ) ], heading: icon.heading, summit: icon.summit, ...icon.foot && { foot: icon.foot }, ...icon.yard && { yard: icon.yard }, ...icon.bare && { bare: icon.bare }, ...icon.works && { works: icon.works }, ...icon.parts && { parts: icon.parts }, ...icon.pits && { pits: icon.pits }, ...icon.deck && { deck: true }, ...icon.floats && { afloat: true }, ...icon.ride && { ride: icon.ride }, ...icon.skaters && { skaters: icon.skaters }, ...icon.ball && { ball: true }, size: icon.size ?? [ icon.reach * 2, icon.reach * 2 ], view: viewOf( icon, icon.e, icon.n ) ?? undefined } ) ).concat( ports.filter( icon => ! icons.includes( icon ) ).map( icon => ( { id: icon.id, off: true, at: [ + icon.e.toFixed( 1 ), + icon.n.toFixed( 1 ) ], heading: icon.heading, works: icon.works, size: icon.size } ) ) ), props, named_roads: {}, bridges: suspended, ...crossings.length && { spans: crossings }, ...parkbridges.length && { parkbridges }, under, passages, entrances, ...trees && { trees, ...! kept && { listed: true } }, ...street && { street }, ...woods && { woods }, ...fair && { fair }, ...hard.length && { hard }, ...tracked && { tracked }, ...pools.length && { pools }, ...stairs.length && { stairs },
+		graded: true, ...( breakwaters?.fences.length || breakwaters?.floats.length ? { breakwaters: { fences: breakwaters.fences, floats: breakwaters.floats } } : {} ), ...( ramparts.length ? { ramparts } : {} ), ...( airfield ? { airport: airfield.record } : {} ), ...parks_, ...golf && { golf }, ...gates && { gates }, ...plots && { plots }, ...finds && { finds }, ...sports, ...power && { power }, ...( graves.length || station ) && { grounds: groundsRecord() }, ...worship.list.length && { worship }, ...stands.length && { stands: standsRecord() }, ...inclines && { inclines }, ...platforms && { platforms }, ...sheds.length && { sheds: shedsRecord() }, ...services && { services }, ...roofs && { roofs }, ...bulk && { bulk }, ...harbours.industrial.length || harbours.docks.length ? { industrial: harbours.industrial, cranes: harbours.cranes ?? [], docks: harbours.docks } : {}, ...standalone.length && { works: standalone.map( ( [ kind, x, y, r, h, pick ] ) => [ kind, Math.round( x * 10 ), Math.round( y * 10 ), Math.round( r * 10 ) / 10, Math.round( h * 10 ) / 10, pick ] ) }, ...wonder && { wonder: wonder.id, ...wonder.water && { water: wonder.water }, ...wonder.drive && { drive: wonder.drive }, calm: !! wonder.calm && ! town, views: viewsOf( wonder, [ lat, lon ], cos0 ) }, region, styles, buildings: notHere.size ? buildings.filter( b => ! notHere.has( b ) ) : buildings, roads: standing, lanes, crosswalks, ...( names ? { names } : {} ), ...( el ? { el } : {} ), ...( over ? { over } : {} ), ...( lifted.length ? { viaducts: lifted } : {} ), ...( skyparks ? { skyparks } : {} ), ...( cableways ? { cableways } : {} ), ...( piered.size ? { piers: standing.flatMap( ( road, i ) => piered.has( road ) ? [ i ] : [] ) } : {} ), ...( jetties.length ? { pier_lines: jetties } : {} ), ...( ferries.length ? { ferries } : {} ), rails: rails.filter( ( _, i ) => ! paved[ i ] ), trams, ...crooked.length && { crooked: { lines: crooked, width: part_.crooked.width, deep: part_.crooked.deep } }, landmarks: icons.map( icon => ( { id: icon.id, ...( icon.as ? { as: icon.as } : {} ), ...( icon.kit ? {} : { code: true } ), at: [ + icon.e.toFixed( 1 ), + icon.n.toFixed( 1 ) ], heading: icon.heading, summit: icon.summit, ...icon.foot && { foot: icon.foot }, ...icon.yard && { yard: icon.yard }, ...icon.bare && { bare: icon.bare }, ...icon.works && { works: icon.works }, ...icon.parts && { parts: icon.parts }, ...icon.pits && { pits: icon.pits }, ...icon.deck && { deck: true }, ...icon.floats && { afloat: true }, ...icon.ride && { ride: icon.ride }, ...icon.skaters && { skaters: icon.skaters }, ...icon.ball && { ball: true }, size: icon.size ?? [ icon.reach * 2, icon.reach * 2 ], view: viewOf( icon, icon.e, icon.n ) ?? undefined } ) ).concat( ports.filter( icon => ! icons.includes( icon ) ).map( icon => ( { id: icon.id, off: true, at: [ + icon.e.toFixed( 1 ), + icon.n.toFixed( 1 ) ], heading: icon.heading, works: icon.works, size: icon.size } ) ) ), props, named_roads: {}, bridges: suspended, ...crossings.length && { spans: crossings }, ...parkbridges.length && { parkbridges }, under, passages, entrances, ...trees && { trees, ...! kept && { listed: true } }, ...street && { street }, ...woods && { woods }, ...fair && { fair }, ...hard.length && { hard }, ...tracked && { tracked }, ...pools.length && { pools }, ...stairs.length && { stairs },
 	};
 	progress( 0.9, 'Nearly there' );
 	return { city, took: { all: Date.now() - began, fetched }, counts: { ...counts, buildings: buildings.length, roads: roads.length, trees: props.tree.length / 2, bytes: built.bytes + ways.bytes + base.bytes + elevation.bytes + ( land?.bytes ?? 0 ) + ( crops?.bytes ?? 0 ), land: land?.bytes ?? 0, release: version } };
@@ -4178,6 +4186,31 @@ export async function buildPlace( { lat, lon, half: asked, most = Infinity, name
 		const list = planGates( spots.map( ( [ , at, p ] ) => [ ...at, p.class ] ), roads, { hand: drivesOn( [ lat, lon ] ), half: half - 4, free: ( x, y ) => ! onStreet( x, y ) && ! housed( x, y ) && ! wet( x, y ) } );
 		counts.gates = list.length;
 		return list.length ? list : null;
+
+	}
+
+	// The fences, garden walls and hedges, community gardens, dog parks and car chargers (plots-plan.js), but on a landmark's own ground.
+	function plotsRecord() {
+
+		if ( wonder || ! region ) return null;
+		const { onStreet } = streetsAndHouses(), { wet } = groundOf(), open = openGround();
+		const plan = planPlots( base.layers.land_use ?? [], base.layers.infrastructure ?? [], { half: half - 2, lon, dry: counts.dry > 0.3, way: wayTo( roads ), across: pathThrough( roads ), onPath: onPathOf( roads ), free: ( x, y, by ) => ! onStreet( x, y ) && ! wet( x, y ) && open( x, y, by ) } );
+		counts.plots = plan ? plan.things.length / 6 : 0;
+		counts.fences = plan ? plan.lines.length / 6 : 0;
+		return plan;
+
+	}
+
+	// Bicycle racks, drinks machines, post boxes and the rest of the street's small things, where the map has them (kerb-finds-plan.js).
+	// (Paris, London and Rome have boxes, bins and fountains of their own shape there already; New York has all of it.)
+	function findsRecord() {
+
+		if ( wonder || ! region || KERBS[ region ]?.whole ) return null;
+		const { onStreet } = streetsAndHouses(), { wet } = groundOf(), open = openGround();
+		const plan = planFinds( base.layers.infrastructure ?? [], { half: half - 2, way: wayTo( roads ), housed: ( x, y ) => ! open( x, y, 0 ), post: postOf( lat, lon ), americas: lon < - 30 && lon > - 170, skip: /^(paris|london|rome)$/.test( KERBS[ region ]?.beside ) ? [ 'post', 'bin', 'tap', 'news' ] : [],
+			free: ( x, y, by ) => ! onStreet( x, y ) && ! wet( x, y ) && open( x, y, by ) } );
+		counts.finds = plan?.kinds ?? null;
+		return plan;
 
 	}
 

@@ -26,12 +26,12 @@ const LIMITS = {
 /**
  * @param lives wild-kinds.js's livesAt()
  * @param land the place: { waterAt( e, n ) 'sea', 'lake' or null, kindAt( e, n ) its ground's name, heightAt( e, n ),
- *   blocked( e, n, room ) a building there, roadAt( e, n, room ) }
+ *   blocked( e, n, room ) a building there, roadAt( e, n, room ), pens( e, n, reach ) the middles of the dog parks near }
  */
 export function createWild( { lives, land, small = false, random = Math.random } ) {
 
 	const limits = small ? LIMITS.small : LIMITS.full, groups = [], events = [];
-	const { waterAt, kindAt, heightAt, blocked, roadAt } = land;
+	const { waterAt, kindAt, heightAt, blocked, roadAt, pens = null } = land, PEN = [ 'dogpark' ];
 	const between = ( a, b ) => a + ( b - a ) * random();
 	let asked = 0, first = 8, skeinIn = 12, clock = 0;
 
@@ -672,6 +672,15 @@ export function createWild( { lives, land, small = false, random = Math.random }
 			skeinIn -= dt;
 			if ( asked > 0 ) return;
 			asked = first > 0 ? 0.05 : 0.3;
+			// (Behind the wire of a dog park, anywhere: dogs, and nothing else.)
+			for ( const [ e, n ] of pens?.( player.east, player.north, limits.town.reach ) ?? [] ) {
+
+				if ( groups.some( group => group.pen && Math.hypot( group.e - e, group.n - n ) < 30 ) || groups.filter( group => group.pen ).length > 1 || ! stands( PEN, e, n, 0.6 ) ) continue;
+				herdOf( { id: 'dog', on: PEN }, e, n ).pen = true;
+				break;
+
+			}
+
 			for ( const does of Object.keys( make ) ) {
 
 				const limit = limits[ does ];

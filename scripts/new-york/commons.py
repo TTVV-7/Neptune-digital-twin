@@ -124,6 +124,7 @@ if __name__ == '__main__':
 	if what == 'fetch':
 		fetch_all( open( more[ 0 ] ).read().splitlines(), more[ 1 ] )
 	else:
-		given = dict( generator = 'search', gsrsearch = more[ 0 ] + ' filetype:bitmap', gsrnamespace = 6, gsrlimit = more[ 1 ] if len( more ) > 1 else 20 ) if what == 'search' else dict( generator = 'geosearch', ggscoord = more[ 0 ].replace( ',', '|' ), ggsradius = more[ 1 ] if len( more ) > 1 else 100, ggslimit = 50, ggsnamespace = 6 )
+		# (A category's own photos: that list isn't the search, which is often shut when Commons is busy.)
+		given = dict( generator = 'categorymembers', gcmtitle = 'Category:' + more[ 0 ], gcmtype = 'file', gcmlimit = 40 ) if what == 'category' else dict( generator = 'search', gsrsearch = more[ 0 ] + ' filetype:bitmap', gsrnamespace = 6, gsrlimit = more[ 1 ] if len( more ) > 1 else 20 ) if what == 'search' else dict( generator = 'geosearch', ggscoord = more[ 0 ].replace( ',', '|' ), ggsradius = more[ 1 ] if len( more ) > 1 else 100, ggslimit = 50, ggsnamespace = 6 )
 		for p in ask( **given ):
 			print( p[ 'title' ], '|', *p[ 'size' ], '|', p[ 'licence' ], '|', p[ 'date' ], '|', p[ 'about' ][ :90 ] )

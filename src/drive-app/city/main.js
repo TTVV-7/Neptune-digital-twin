@@ -56,6 +56,7 @@ import { buildSheds, hallTest } from './sheds.js';
 import { buildServices } from './services.js';
 import { buildBreakwaters } from './breakwaters.js';
 import { buildGates } from './gates.js';
+import { buildPlots } from './plots.js';
 import { buildOpenRoofs } from './open-roofs.js';
 import { lotsOf, planStations } from './roofs-plan.js';
 import { courseRings } from './golf-plan.js';
@@ -1477,7 +1478,7 @@ async function openCity( id, { hold = false } = {} ) {
 		const onStream = streamTest( streams );
 		// (Nor over a ramp down to a tunnel.)
 		const onCut = openingTest( built.under.openings );
-		const onField = airfieldTest( data.airport ), onPower = powerTest( data.power ), onYard = groundsTest( data.grounds ), onStand = groundsTest( data.stands ), onHillway = groundsTest( data.inclines ), onPlatform = groundsTest( data.platforms ), underShed = groundsTest( data.sheds ), onApron = groundsTest( data.services ), onHeap = groundsTest( data.bulk ), underRoof = groundsTest( data.roofs ), onCourse = data.golf ? lotTest( courseRings( data.golf ) ) : null, taken = ( e, n ) => !! onField?.clear( e, n ) || !! onPower?.( e, n ) || !! onYard?.( e, n ) || !! onStand?.( e, n ) || !! onHillway?.( e, n ) || onPlatform?.( e, n ) || underShed?.( e, n ) || onApron?.( e, n ) || onHeap?.( e, n ) || underRoof?.( e, n ) || onCut( e, n, 0.8 ) || !! built.sports?.on( e, n ) || onFeature( e, n ) || onStream( e, n ),
+		const onField = airfieldTest( data.airport ), onPower = powerTest( data.power ), onYard = groundsTest( data.grounds ), onStand = groundsTest( data.stands ), onHillway = groundsTest( data.inclines ), onPlatform = groundsTest( data.platforms ), underShed = groundsTest( data.sheds ), onApron = groundsTest( data.services ), onHeap = groundsTest( data.bulk ), onPlot = groundsTest( data.plots ), underRoof = groundsTest( data.roofs ), onCourse = data.golf ? lotTest( courseRings( data.golf ) ) : null, taken = ( e, n ) => !! onField?.clear( e, n ) || !! onPower?.( e, n ) || !! onYard?.( e, n ) || !! onStand?.( e, n ) || !! onHillway?.( e, n ) || onPlatform?.( e, n ) || underShed?.( e, n ) || onApron?.( e, n ) || onHeap?.( e, n ) || onPlot?.( e, n ) || underRoof?.( e, n ) || onCut( e, n, 0.8 ) || !! built.sports?.on( e, n ) || onFeature( e, n ) || onStream( e, n ),
 			// (Trees do grow between a golf course's holes.)
 			claimed = ( e, n ) => onCourse?.( e, n ) || taken( e, n );
 		if ( hero ) built.colliders.add( hero.scene );
@@ -1569,6 +1570,8 @@ async function openCity( id, { hold = false } = {} ) {
 			if ( built.openRoofs ) built.group.add( built.openRoofs.group );
 			built.gates = data.gates ? buildGates( data.gates, built.heightAt ) : null;
 			if ( built.gates ) built.group.add( built.gates.group );
+			built.plots = data.plots ? buildPlots( data.plots, built.heightAt ) : null;
+			if ( built.plots ) built.group.add( built.plots.group );
 			built.breakwaters = data.ground.mounds || data.breakwaters ? buildBreakwaters( data, { ground: ( e, n ) => landHeight( data.ground, e, n ), half: data.size[ 0 ] / 2, share: touch ? 0.45 : 0.8 } ) : null;
 			if ( built.breakwaters ) built.group.add( built.breakwaters.group );
 			built.services = data.services ? buildServices( data.services ) : null;
@@ -2767,7 +2770,7 @@ function countDriving( dt ) {
 // The small things shown only near the camera (yards, parked cars, benches, roof fans...): tens of
 // thousands of little squares of them in a big city, so a part of them is looked through each frame,
 // in turn, and all of them at once when the camera's jumped (or something's been knocked about).
-const NEAR_THINGS = [ [ 'extras', 'district', 'models' ], [ 'streetlife', 'features', 'shops', 'kerb' ], [ 'gardens', 'rooftops', 'fronts', 'works', 'power', 'worship', 'grounds', 'stands', 'platforms', 'sheds', 'services', 'openRoofs', 'gates', 'bulk', 'landings', 'breakwaters' ], [ 'streams', 'elevated', 'overpasses' ] ];
+const NEAR_THINGS = [ [ 'extras', 'district', 'models' ], [ 'streetlife', 'features', 'shops', 'kerb' ], [ 'gardens', 'rooftops', 'fronts', 'works', 'power', 'worship', 'grounds', 'stands', 'platforms', 'sheds', 'services', 'openRoofs', 'gates', 'plots', 'bulk', 'landings', 'breakwaters' ], [ 'streams', 'elevated', 'overpasses' ] ];
 const nearLast = { of: null, turn: 0, at: new Vector3(), knocked: 0 };
 function showNear() {
 

@@ -6,6 +6,7 @@ import test from 'node:test';
 import { KINDS, livesAt, NAMES } from '../src/drive-app/city/wild-kinds.js';
 import { WILD_CITIES } from '../src/drive-app/city/wild-places.js';
 import { createWild } from '../src/drive-app/city/wild-sim.js';
+import { landOf } from '../src/drive-app/city/wildlife.js';
 
 // The same numbers every run.
 function dice( seed ) { return () => { seed = seed + 0x6D2B79F5 | 0; let t = Math.imul( seed ^ seed >>> 15, 1 | seed ); t = t + Math.imul( t ^ t >>> 7, 61 | t ) ^ t; return ( ( t ^ t >>> 14 ) >>> 0 ) / 4294967296; }; }
@@ -196,5 +197,24 @@ test( 'a drive leaves animals behind and finds new ones, and the count stays dow
 	const each = ( performance.now() - start ) / 600;
 	console.log( `# ${ wild.groups.reduce( ( sum, group ) => sum + group.folk.length, 0 ) } animals, ${ each.toFixed( 3 ) } ms a frame` );
 	assert.ok( each < 2 );
+
+} );
+
+test( 'a dog park has dogs in it anywhere, behind its wire, and no deer', () => {
+
+	// (A made-up city: lawn all over, its dog park 60 by 40 m.)
+	const ring = [ 400, - 200, 1000, - 200, 1000, 200, 400, 200 ], ground = { columns: 41, rows: 41, spacing: 10, west: - 200, north: 200, heights: new Array( 41 * 41 ).fill( 3 ), kinds: new Array( 41 * 41 ).fill( 1 ), kinds_names: [ 'land', 'green' ] };
+	const own = landOf( { data: { ground, plots: { runs: [ ring ] } }, footprints: [], heightAt: () => 3, roadsNear: () => false } );
+	assert.equal( own.kindAt( 70, 0 ), 'dogpark' );
+	assert.equal( own.kindAt( 20, 0 ), 'green' );
+	assert.deepEqual( own.pens( 0, 0, 130 ).map( q => q.map( Math.round ) ), [ [ 70, 0 ] ] );
+	const wild = createWild( { lives: livesAt( ...PLACES.vancouver ), land: { ...own, waterAt: () => null, heightAt: () => 3, blocked: () => false }, random: dice( 4 ) } );
+	let dogs = 0;
+	run( wild, parked( 0, 0 ), 60, () => { for ( const { id, folk } of wild.groups ) for ( const one of folk ) {
+
+		if ( id === 'dog' ) { dogs ++; assert.ok( one.e > 38 && one.e < 102 && Math.abs( one.n ) < 22, `${ one.e },${ one.n }` ); }
+
+	} } );
+	assert.ok( dogs > 100, `${ dogs }` );
 
 } );

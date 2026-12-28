@@ -142,7 +142,7 @@ function makeKit() {
 }
 
 // How far round some of its things what comes after keeps off (m); 0.6 round the rest.
-const ROOMY = { playtower: 4, swing: 2, roundabout: 1.5, seesaw: 1.8, bikehoops: 1.2, newsstand: 1.6, adcolumn: 1, phonebox: 0.9, recycle: 1.2, cabinet: 0.9, planterbox: 0.9, bench: 1.1, bikes: 1.2, terrace: 0.9, trattoria: 0.9, bistro: 0.9, cafe: 1.1, stall: 1.1 };
+const ROOMY = { toiletbox: 2, bottlebank: 1.1, dumpster: 1.1, parcels: 1.3, scooter: 0.7, playtower: 4, swing: 2, roundabout: 1.5, seesaw: 1.8, bikehoops: 1.2, newsstand: 1.6, adcolumn: 1, phonebox: 0.9, recycle: 1.2, cabinet: 0.9, planterbox: 0.9, bench: 1.1, bikes: 1.2, terrace: 0.9, trattoria: 0.9, bistro: 0.9, cafe: 1.1, stall: 1.1 };
 
 /**
  * @param city the city's file (its roads, its props' bus stops, lamps and signals, its ground)
@@ -163,7 +163,7 @@ export function buildStreetLife( city, models, at, { nearestStreet, nearestRoad,
 	group.name = 'streetlife';
 	const material = paintedMaterial();
 	// (New York's shops have goods of their own to set out.)
-	const parts = fronts?.count ? { ...kit(), ...kerbKit(), ...streetKit(), ...( fronts.fronts[ 0 ].type ? goodsKit() : null ) } : { ...kit(), ...kerbKit() };
+	const parts = fronts?.count || city.finds ? { ...kit(), ...kerbKit(), ...streetKit(), ...( fronts?.fronts[ 0 ]?.type ? goodsKit() : null ) } : { ...kit(), ...kerbKit() };
 	if ( city.street?.plazas?.length ) Object.assign( parts, plazaKit() );
 	const copies = Object.fromEntries( Object.keys( parts ).map( name => [ name, new Copies( parts[ name ], material, fronts ? CELL * 2 : CELL ) ] ) );
 	const kinds = models?.kinds ?? {};
@@ -211,6 +211,10 @@ export function buildStreetLife( city, models, at, { nearestStreet, nearestRoad,
 
 	};
 
+	// --- what the map has at the kerb: kerb-finds-plan.js ----------------------------------------
+	for ( const [ name, list ] of Object.entries( city.finds?.put ?? {} ) ) for ( let i = 0; i + 3 < list.length; i += 4 ) put( name, list[ i ] / 10, list[ i + 1 ] / 10, list[ i + 2 ] / 100, list[ i + 3 ] );
+	const binned = ( city.finds?.kinds.bin ?? 0 ) > 3, posted = ( city.finds?.kinds.post ?? 0 ) > 3;
+
 	// --- stop signs --------------------------------------------------------------------------
 	// At every way into a junction that has to stop (roadnet.js's), so they're where the traffic does.
 	for ( const junction of net?.junctions ?? [] ) for ( const { edge, node, way, heading, rule } of junction.approaches ) {
@@ -244,7 +248,7 @@ export function buildStreetLife( city, models, at, { nearestStreet, nearestRoad,
 	if ( ! things ) each( city.props?.stop, ( e, n, i ) => {
 
 		const bin = kerbside( e, n, 0.8, 3.2, 16 );
-		if ( bin ) put( 'bin', bin[ 0 ], bin[ 1 ], bin[ 3 ] + Math.PI );
+		if ( bin && ! binned ) put( 'bin', bin[ 0 ], bin[ 1 ], bin[ 3 ] + Math.PI );
 		if ( hash( i, 1 ) < 0.4 ) for ( let b = 0, boxes = 1 + Math.floor( hash( i, 2 ) * 3 ); b < boxes; b ++ ) {
 
 			const spot = kerbside( e, n, 0.75, - 3 - b * 0.6, 16 );
@@ -257,7 +261,7 @@ export function buildStreetLife( city, models, at, { nearestStreet, nearestRoad,
 
 		const roll = hash( i, 11 );
 		const spot = roll < 0.5 ? kerbside( e, n, 0.8, 1.4, 14 ) : null;
-		if ( spot ) put( roll < 0.07 ? 'mailbox' : 'bin', spot[ 0 ], spot[ 1 ], spot[ 3 ] + Math.PI );
+		if ( spot && ! ( roll < 0.07 ? posted : binned ) ) put( roll < 0.07 ? 'mailbox' : 'bin', spot[ 0 ], spot[ 1 ], spot[ 3 ] + Math.PI );
 		// (On the lamp's other side. A built place's own are street-things.js's.)
 		if ( fronts || roll < 0.4 ) return;
 		const other = kerbside( e, n, 1.05, - 3, 14 );
