@@ -9,6 +9,7 @@ import os
 
 sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
 import bpy  # noqa: E402
+import bmesh  # noqa: E402
 import numpy as np  # noqa: E402
 from lib import export, mat, reset  # noqa: E402
 from mason import Kit  # noqa: E402
@@ -172,7 +173,14 @@ def build():
     def one(name, make, floor=0.4):
         k = Kit()
         make(k)
-        out.append(k.node(name, 1.6, floor, 24))
+        o = k.node(name, 1.6, floor, 24)
+        # (Every face looking out: the game lights a figure by its normals as they are, not by the side seen.)
+        bm = bmesh.new()
+        bm.from_mesh(o.data)
+        bmesh.ops.recalc_face_normals(bm, faces=bm.faces)
+        bm.to_mesh(o.data)
+        bm.free()
+        out.append(o)
 
     def standing(pose, tall=2.3, tris=1500, high=1.9, wide=1.05, steps=1):
         def make(k):

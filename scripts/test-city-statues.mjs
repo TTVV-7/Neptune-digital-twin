@@ -2,6 +2,7 @@
 import assert from 'node:assert/strict';
 import { readFileSync } from 'node:fs';
 import test from 'node:test';
+import { Vector3 } from 'three';
 import { GLTFLoader } from 'three/examples/jsm/loaders/GLTFLoader.js';
 import { MeshoptDecoder } from 'three/examples/jsm/libs/meshopt_decoder.module.js';
 import { figureOf, planStatues, ROOM, STATUES } from '../src/drive-app/city/statues-plan.js';
@@ -49,6 +50,18 @@ test( 'every figure has its shape, stands on the ground and can be run into', as
 		assert.ok( min.y > - 0.4 && min.y < 0, `${ name } ${ min.y }` );
 		assert.ok( max.y > 1.5 && max.y < 7.5 && Math.max( max.x, - min.x, max.z, - min.z ) < ROOM[ name ] + 0.7, name );
 		assert.ok( SMASH[ `statue-${ name }` ], name );
+		// (Its big flat tops are lit from above.)
+		const p = g.attributes.position, n = g.attributes.normal, [ a, b, c, up ] = Array.from( { length: 4 }, () => new Vector3() );
+		let tops = 0;
+		for ( let i = 0; i < g.index.count; i += 3 ) {
+
+			const [ x, y, z ] = [ 0, 1, 2 ].map( j => g.index.getX( i + j ) );
+			a.fromBufferAttribute( p, x ), b.fromBufferAttribute( p, y ).sub( a ), c.fromBufferAttribute( p, z ).sub( a );
+			b.cross( c );
+			if ( Math.abs( b.y ) > 0.1 && Math.abs( b.y ) > 0.98 * b.length() && a.y > 0.05 && up.fromBufferAttribute( n, x ).y > 0.9 ) tops ++;
+
+		}
+		assert.ok( tops > 1, `${ name } ${ tops } tops` );
 		const leaf = g.attributes.leaf.array;
 		assert.ok( leaf.includes( 128 ) && leaf.some( ( v, i ) => i % 4 === 3 && ! v ), `${ name }: a figure to stain and a plinth not to` );
 
