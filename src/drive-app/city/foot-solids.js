@@ -110,6 +110,6 @@ export function createFootSolids( { city, outskirts = () => null, insides = () =
 
 // Walked through: what's soft or lies flat, a second part of something else, and the long thin ones
 // (fences and the like), which a round would block a gateway with.
-const SOFT = new Set( [ 'flowerbed', 'shrub', 'shrubs', 'sandbox', 'pin', 'blooms', 'crown', 'flag', 'priceBand', 'wall', 'hedge', 'picket', 'boards', 'slats', 'railing', 'areafence', 'rail', 'patiorail', 'canopypole', 'swing', 'slide', 'umbrella', 'parasol', 'ny-shed', 'ny-shedcorner', 'ny-shedend', 'ny-basketball' ] );
+const SOFT = new Set( [ 'flowerbed', 'shrub', 'shrubs', 'sandbox', 'pin', 'blooms', 'crown', 'flag', 'priceBand', 'pumpBand', 'wall', 'hedge', 'picket', 'boards', 'slats', 'railing', 'areafence', 'rail', 'patiorail', 'canopypole', 'swing', 'slide', 'umbrella', 'parasol', 'ny-shed', 'ny-shedcorner', 'ny-shedend', 'ny-basketball' ] );
 // The widest round (m) any of them is felt as.
 const THICKEST = 0.7;

@@ -177,7 +177,11 @@ function kit() {
 		// --- a gas station (its length along z) ---
 		canopy: mergeGeometries( [ box( 1, 0.55, 1, 0xf4f0ea, 0, 4.8, 0 ), box( 1.01, 0.18, 1.01, 0xffffff, 0, 4.98, 0 ) ] ),
 		column: tube( 0.16, 4.8, 0xd9dde0, 0, 0, 0, 8 ),
-		pump: mergeGeometries( [ box( 1.1, 0.16, 3.2, 0xb9b5ac, 0, 0, 0 ), box( 0.55, 1.5, 0.75, 0xe9e6df, 0, 0.16, - 0.75 ), box( 0.57, 0.4, 0.77, 0xffffff, 0, 1.2, - 0.75 ), box( 0.55, 1.5, 0.75, 0xe9e6df, 0, 0.16, 0.75 ), box( 0.57, 0.4, 0.77, 0xffffff, 0, 1.2, 0.75 ), drum( 0.08, 0.9, 0xf0b429, 0, 0.16, - 1.5, 6 ), drum( 0.08, 0.9, 0xf0b429, 0, 0.16, 1.5, 6 ) ] ),
+		// (Two machines on an island: a screen, keys and a hose to each side. The caps and skirts, `pumpBand`, take the station's colour.)
+		pump: mergeGeometries( [ box( 1.1, 0.16, 3.2, 0xb9b5ac, 0, 0, 0 ), ...[ - 0.75, 0.75 ].flatMap( z => [ box( 0.5, 1.55, 0.8, 0xf0eee8, 0, 0.16, z ), ...[ - 1, 1 ].flatMap( x => [
+			box( 0.02, 0.3, 0.46, 0x1c2024, x * 0.255, 1.22, z - 0.08 ), box( 0.02, 0.2, 0.3, 0x3a4046, x * 0.255, 0.95, z - 0.08 ), box( 0.1, 0.34, 0.12, 0x202428, x * 0.29, 0.85, z + 0.28 ), box( 0.04, 0.05, 0.05, 0x202428, x * 0.33, 0.45, z + 0.34 ), box( 0.035, 0.75, 0.035, 0x202428, x * 0.36, 0.42, z + 0.36 ),
+		] ) ] ), drum( 0.08, 0.9, 0xf0b429, 0, 0.16, - 1.5, 6 ), drum( 0.08, 0.9, 0xf0b429, 0, 0.16, 1.5, 6 ) ] ),
+		pumpBand: mergeGeometries( [ - 0.75, 0.75 ].flatMap( z => [ box( 0.56, 0.3, 0.86, 0xffffff, 0, 1.71, z ), box( 0.52, 0.26, 0.82, 0xffffff, 0, 0.17, z ) ] ) ),
 		// (The canopy's coloured band, the kiosk's and the price sign's take the station's colour.)
 		canopyBand: mergeGeometries( [ box( 1.012, 0.3, 1.012, 0xffffff, 0, 4.92, 0 ) ] ),
 		priceSign: mergeGeometries( [ box( 0.3, 6.4, 0.3, 0xd9dde0, 0, 0, 0 ), box( 0.4, 3, 2, 0xf4f2ec, 0, 3.6, 0 ), box( 0.42, 0.5, 1.7, 0x202428, 0, 3.8, 0 ), box( 0.42, 0.5, 1.7, 0x202428, 0, 4.5, 0 ), box( 0.42, 0.5, 1.7, 0x202428, 0, 5.2, 0 ) ] ),
@@ -472,12 +476,12 @@ export function buildFeatures( features, at, { built = () => false, walled = bui
 			for ( let i = 0; i < bays; i ++ ) {
 
 				const [ pe, pn ] = spot( ( ( i + 0.5 ) / bays - 0.5 ) * ( length - 1.6 ), across );
-				if ( ! roadsNear( pe, pn, - 1.2 ) ) { put( 'pump', pe, pn, heading, colour ); continue; }
+				if ( ! roadsNear( pe, pn, - 1.2 ) ) { put( 'pump', pe, pn, heading ); put( 'pumpBand', pe, pn, heading, colour ); continue; }
 				// (On a lane that runs under the canopy: the island's to one side of it.)
 				for ( const shift of [ 1.4, - 1.4, 2.8, - 2.8 ] ) {
 
 					const [ qe, qn ] = spot( ( ( i + 0.5 ) / bays - 0.5 ) * ( length - 1.6 ), across + shift );
-					if ( Math.abs( across + shift ) < width / 2 - 0.6 && ! roadsNear( qe, qn, - 1.2 ) ) { put( 'pump', qe, qn, heading, colour ); break; }
+					if ( Math.abs( across + shift ) < width / 2 - 0.6 && ! roadsNear( qe, qn, - 1.2 ) ) { put( 'pump', qe, qn, heading ); put( 'pumpBand', qe, qn, heading, colour ); break; }
 
 				}
 
@@ -507,8 +511,17 @@ export function buildFeatures( features, at, { built = () => false, walled = bui
 		if ( road ) {
 
 			const d = Math.hypot( road[ 0 ] - e, road[ 1 ] - n ) || 1, reach = Math.max( 0, d - 10.5 );
-			const se = e + ( road[ 0 ] - e ) / d * reach, sn2 = n + ( road[ 1 ] - n ) / d * reach;
-			if ( ! built( se, sn2 ) && ! roadsNear( se, sn2, 0.2 ) ) { put( 'priceSign', se, sn2, Math.atan2( road[ 3 ], road[ 4 ] ), 0xffffff ); put( 'priceBand', se, sn2, Math.atan2( road[ 3 ], road[ 4 ] ), colour ); }
+			let se = e + ( road[ 0 ] - e ) / d * reach, sn2 = n + ( road[ 1 ] - n ) / d * reach;
+			// (Never up through the canopy: past whichever end of it is nearer the street.)
+			if ( Math.abs( ( se - e ) * sn + ( sn2 - n ) * cs ) < length / 2 + 1.2 && Math.abs( ( se - e ) * cs - ( sn2 - n ) * sn ) < width / 2 + 1.2 ) {
+
+				const ends = [ 1, - 1 ].flatMap( end => [ 0, 1, - 1 ].map( side => spot( end * ( length / 2 + 2 ), side * width / 2 ) ) ).filter( ( [ x, y ] ) => ! roadsNear( x, y, 0.4 ) && ! built( x, y ) );
+				const by = ends.sort( ( p, q ) => Math.hypot( p[ 0 ] - road[ 0 ], p[ 1 ] - road[ 1 ] ) - Math.hypot( q[ 0 ] - road[ 0 ], q[ 1 ] - road[ 1 ] ) )[ 0 ];
+				if ( by ) [ se, sn2 ] = by;
+				else se = NaN;
+
+			}
+			if ( ! Number.isNaN( se ) &&  ! built( se, sn2 ) && ! roadsNear( se, sn2, 0.2 ) ) { put( 'priceSign', se, sn2, Math.atan2( road[ 3 ], road[ 4 ] ), 0xffffff ); put( 'priceBand', se, sn2, Math.atan2( road[ 3 ], road[ 4 ] ), colour ); }
 
 		}
 

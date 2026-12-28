@@ -150,6 +150,7 @@
     "test:city-inclines": "node --test scripts/test-city-inclines.mjs",
     "test:city-platforms": "node --test scripts/test-city-platforms.mjs",
     "test:city-services": "node --test scripts/test-city-services.mjs",
+    "test:city-roofs": "node --test scripts/test-city-roofs.mjs",
     "test:city-bulk": "node --test scripts/test-city-bulk.mjs",
     "test:city-sheds": "node --test scripts/test-city-sheds.mjs",
     "test:city-worship": "node --test scripts/test-city-worship.mjs",

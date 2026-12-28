@@ -99,3 +99,13 @@ test( 'Its lamps stand between the stalls, at their far ends, well apart, and no
 	assert.deepEqual( postsIn( null ), [] );
 
 } );
+
+test( 'Stalls under a roof on posts fill first, but not where a post stands', () => {
+
+	const rows = layStalls( [ [ 0, flat( box( 0, 0, 200, 150 ) ) ] ], [] ), on = ( e, n ) => e > 20 && e < 60, bare = carsIn( rows ).filter( ( [ e, n ] ) => on( e, n ) ).length;
+	const cool = carsIn( rows, 150, { on, posts: [] } ).filter( ( [ e, n ] ) => on( e, n ) );
+	assert.ok( cool.length > bare && cool.length <= 60, `${ cool.length } against ${ bare }` );
+	const [ e, n ] = cool[ 0 ];
+	assert.ok( ! carsIn( rows, 150, { on, posts: [ [ e, n, 0 ] ] } ).some( car => Math.hypot( car[ 0 ] - e, car[ 1 ] - n ) < 0.1 ) );
+
+} );

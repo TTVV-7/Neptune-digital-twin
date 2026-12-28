@@ -1,12 +1,13 @@
 // Finds a built place's shops (place-shops.js) off the page's own thread: asked { lat, lon, ... },
-// answers { shops } or { error }.
+// answers { shops, fuel } or { error }.
 import { findShops } from './place-shops.js';
 
 self.onmessage = async ( { data } ) => {
 
 	try {
 
-		self.postMessage( { shops: await findShops( data ) } );
+		const shops = await findShops( data );
+		self.postMessage( { shops, fuel: shops?.fuel } );
 
 	} catch ( err ) {
 

@@ -179,7 +179,7 @@ function makeCarGeometry() {
  * @param footprints build.js's footprints (their `wet` ones get a deck; `decks`: parkades' tops)
  * @param skip (east, north) => true where nothing should be laid (the hand-made block)
  */
-export function buildExtras( extras, at, footprints, { skip = null, bays = null, few = false } = {} ) {
+export function buildExtras( extras, at, footprints, { skip = null, bays = null, few = false, shade = null } = {} ) {
 
 	const colliders = new Group();
 	colliders.name = 'extras';
@@ -279,7 +279,7 @@ export function buildExtras( extras, at, footprints, { skip = null, bays = null,
 
 	for ( const ring of extras?.lots ?? [] ) lay( points( ring ), ( e, n ) => at( e, n ) + LOT_LIFT );
 	// (A built place's car parks, whose tarmac and lines are the ground's own: car-park-shapes.js.)
-	for ( const [ e, n, turn, k ] of carsIn( bays, few ? 70 : 150 ) ) {
+	for ( const [ e, n, turn, k ] of carsIn( bays, few ? 70 : 150, shade ) ) {
 
 		const key = `${ Math.floor( e / LOT ) },${ Math.floor( n / LOT ) }`;
 		if ( ! parked.has( key ) ) parked.set( key, [] );

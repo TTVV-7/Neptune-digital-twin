@@ -82,6 +82,7 @@ export const SMASH = {
 	crown: [ '', 0, 0.6, 0 ],
 	seat: [ 'Seat', 25, 0.7, 0.02 ],
 	pump: [ 'Gas pump', 60, 0.5, 0.05 ],
+	pumpBand: [ '', 0, 0.5, 0 ],
 	priceSign: [ 'Price sign', 50, 0.6, 0.05 ],
 	priceBand: [ '', 0, 0.6, 0 ],
 	swing: [ 'Swing set', 40, 1.2, 0.03 ],

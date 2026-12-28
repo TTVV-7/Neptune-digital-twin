@@ -35,6 +35,7 @@ const NOT_HERE = /\b(sex|adult|xxx|strip ?club|gentlem[ae]n|escort|erotic|linger
 // Upstairs or down, by the address: not on the street.
 const UPSTAIRS = /\b(suite|ste|unit|apt|rm|room|floor|fl|flr|etage|étage|piso|office)\b\.?|#\s*\w|\b\d+(st|nd|rd|th) (fl|floor)|(?:^|[^0-9])(?:[2-9]|1\d|B\d)\s?[FＦ]|[2-9２-９]階|地下/i;
 
+const FUEL = /^(gas_station|fuel_station|petrol_station)$/;
 const sortOf = category => category && SORTS.find( ( [ test ] ) => test.test( category ) );
 
 // A name as a sign would have it: no branch, no "Ltd", no web address; '' if that leaves nothing fit.
@@ -137,7 +138,7 @@ export async function findShops( { lat, lon, reach = 800, most = 900, megabytes 
 	// (A tile's size is known from the archive's directory before its bytes are asked for.)
 	const whole = archive.source;
 	archive.source = { getKey: () => whole.getKey(), getBytes: ( offset, length, ...rest ) => length > megabytes * 1e6 ? Promise.reject( new Error( `a tile of ${ ( length / 1e6 ).toFixed( 1 ) } MB` ) ) : whole.getBytes( offset, length, ...rest ) };
-	const found = [];
+	const found = [], fuel = [];
 	let got = 0;
 	try {
 
@@ -158,6 +159,8 @@ export async function findShops( { lat, lon, reach = 800, most = 900, megabytes 
 				if ( sure < 0.62 ) return;
 				if ( /closed/.test( get( 'operating_status' ) ?? '' ) ) return;
 				const category = get( 'basic_category' ) ?? /"primary":"([^"]+)"/.exec( get( 'taxonomy' ) ?? get( 'categories' ) ?? '' )?.[ 1 ];
+				// (Gas stations: roofs-plan.js finds each its canopy.)
+				if ( FUEL.test( category ?? '' ) && sure > 0.74 ) fuel.push( [ Math.round( east * 10 ) / 10, Math.round( north * 10 ) / 10, Math.round( sure * 100 ) / 100 ] );
 				const sort = sortOf( category );
 				if ( ! sort ) return;
 				const raw = get( '@name' );
@@ -189,7 +192,7 @@ export async function findShops( { lat, lon, reach = 800, most = 900, megabytes 
 	}
 
 	const near = new Set( [ ...kept ].sort( ( a, b ) => a.far - b.far ).slice( 0, most ) );
-	return kept.filter( p => near.has( p ) ).map( ( { east, north, name, sort: [ , kind, room ] } ) => [ Math.round( east * 10 ), Math.round( north * 10 ), name, kind === 'food_shop' ? 'shop' : kind, room ] );
+	return Object.assign( kept.filter( p => near.has( p ) ).map( ( { east, north, name, sort: [ , kind, room ] } ) => [ Math.round( east * 10 ), Math.round( north * 10 ), name, kind === 'food_shop' ? 'shop' : kind, room ] ), { fuel } );
 
 }
 
@@ -208,7 +211,7 @@ export async function placeShops( { lat, lon }, { small = false } = {} ) {
 		return await new Promise( ( done, fail ) => {
 
 			const worker = new Worker( new URL( './place-shops-worker.js', import.meta.url ), { type: 'module' } );
-			worker.onmessage = ( { data } ) => { worker.terminate(); if ( data.error ) fail( new Error( data.error ) ); else done( data.shops ); };
+			worker.onmessage = ( { data } ) => { worker.terminate(); if ( data.error ) fail( new Error( data.error ) ); else done( data.shops && Object.assign( data.shops, { fuel: data.fuel ?? [] } ) ); };
 			worker.onerror = event => { worker.terminate(); fail( new Error( event.message || 'no worker' ) ); };
 			worker.postMessage( ask );
 
