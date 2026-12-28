@@ -159,23 +159,23 @@ function cornersAt( { columns, rows, spacing, half }, x, y ) {
 const SAMPLE = 2.5;		// m along a road between the spots looked at
 const OFF = 0.1;		// m the land may be off a road before the road keeps heights of its own
 export const BANK = 0.9;	// m down to the metre out: how such a road's side falls to the land
-const SHOULDER = 0.3, REACH = 6;	// m past its edge that are level with it, and how far out its bank can go
+const SHOULDER = 0.3, REACH = 6;	// m past its edge that are level with it, where it has no sidewalk, and how far out its bank can go
 
 /**
  * The land under the streets, a height every 10 m, brought to them as near as it goes (its points round each
  * moved little by little till the land drawn between them lies along the road and level across it), and the
  * streets it still can't follow, each a few stretches with their own heights, the land lowered under them.
- * @param streets [ { id, line (m), wide (half its width), profile( d ) } ]
+ * @param streets [ { id, line (m), wide (half its width), shelf (m past its edge that's level with it: a sidewalk's), profile( d ) } ]
  * @param grid { heights (changed), columns, rows, spacing, half, still( i ) (a point not to be moved) }
- * @returns those, flat: [ street, x, y (dm), height (cm), x, y, height, half its width (dm), ... ]
+ * @returns those, flat: [ street, x, y (dm), height (cm), x, y, height, half its width, its shelf (dm), ... ]
  */
 export function bedsOf( streets, { heights, still, ...grid } ) {
 
 	const { columns, rows } = grid, edge = i => i % columns === 0 || i % columns === columns - 1 || i < columns || i >= columns * ( rows - 1 );
-	const spots = streets.map( ( { line, wide, profile } ) => {
+	const spots = streets.map( ( { line, wide, shelf = SHOULDER, profile } ) => {
 
 		// (Its middle, its edges and between, close enough that no point of the land comes up through it unseen.)
-		const at = [], out = wide + 0.4, across = Math.ceil( out / 2.5 ) * 2, offs = Array.from( { length: across + 1 }, ( _, i ) => out * ( 2 * i / across - 1 ) );
+		const at = [], out = wide + shelf + 0.1, across = Math.ceil( out / 2.5 ) * 2, offs = Array.from( { length: across + 1 }, ( _, i ) => out * ( 2 * i / across - 1 ) );
 		let far = 0;
 		for ( let k = 1; k < line.length; k ++ ) {
 
@@ -227,11 +227,11 @@ export function bedsOf( streets, { heights, still, ...grid } ) {
 	}
 
 	const beds = [];
-	streets.forEach( ( { id, line, wide, profile }, k ) => {
+	streets.forEach( ( { id, line, wide, shelf = SHOULDER, profile }, k ) => {
 
 		if ( ! own[ k ] ) return;
 		let far = 0, last = null;
-		const put = ( x, y, d ) => { const next = [ Math.round( x * 10 ), Math.round( y * 10 ), Math.round( profile( d ) * 100 ) ]; if ( last && ( last[ 0 ] !== next[ 0 ] || last[ 1 ] !== next[ 1 ] ) ) beds.push( id, ...last, ...next, Math.round( wide * 10 ) ); last = next; };
+		const put = ( x, y, d ) => { const next = [ Math.round( x * 10 ), Math.round( y * 10 ), Math.round( profile( d ) * 100 ) ]; if ( last && ( last[ 0 ] !== next[ 0 ] || last[ 1 ] !== next[ 1 ] ) ) beds.push( id, ...last, ...next, Math.round( wide * 10 ), Math.round( shelf * 10 ) ); last = next; };
 		line.forEach( ( [ x, y ], i ) => {
 
 			if ( i ) {
@@ -251,7 +251,7 @@ export function bedsOf( streets, { heights, still, ...grid } ) {
 
 }
 
-const CELL = 16, SIZE = 8, indexes = new WeakMap();
+const CELL = 16, SIZE = 9, indexes = new WeakMap(), ALONG = [];
 // Which stretches are near each square of the place.
 function indexOf( beds ) {
 
@@ -260,7 +260,7 @@ function indexOf( beds ) {
 	indexes.set( beds, map = new Map() );
 	for ( let i = 0; i < beds.length; i += SIZE ) {
 
-		const reach = beds[ i + 7 ] / 10 + REACH, x0 = Math.min( beds[ i + 1 ], beds[ i + 4 ] ) / 10 - reach, x1 = Math.max( beds[ i + 1 ], beds[ i + 4 ] ) / 10 + reach, y0 = Math.min( beds[ i + 2 ], beds[ i + 5 ] ) / 10 - reach, y1 = Math.max( beds[ i + 2 ], beds[ i + 5 ] ) / 10 + reach;
+		const reach = ( beds[ i + 7 ] + beds[ i + 8 ] ) / 10 + REACH, x0 = Math.min( beds[ i + 1 ], beds[ i + 4 ] ) / 10 - reach, x1 = Math.max( beds[ i + 1 ], beds[ i + 4 ] ) / 10 + reach, y0 = Math.min( beds[ i + 2 ], beds[ i + 5 ] ) / 10 - reach, y1 = Math.max( beds[ i + 2 ], beds[ i + 5 ] ) / 10 + reach;
 		for ( let c = Math.floor( x0 / CELL ); c <= Math.floor( x1 / CELL ); c ++ ) for ( let r = Math.floor( y0 / CELL ); r <= Math.floor( y1 / CELL ); r ++ ) { const key = c * 65536 + r; if ( ! map.has( key ) ) map.set( key, [] ); map.get( key ).push( i ); }
 
 	}
@@ -277,23 +277,48 @@ export function bedHeight( beds, x, y, land ) {
 	let sum = 0, weight = 0, bank = land;
 	for ( let k = 0; k < near.length; ) {
 
-		// (Each street by the nearest of its stretches.)
-		const street = beds[ near[ k ] ];
-		let least = Infinity, high = 0, wide = 0;
+		// (Each street by the nearest of its stretches. Inside a bend two are as near as each other and not as high, so
+		// there it goes over from one to the other little by little: the further out from the middle, the longer that takes.)
+		const street = beds[ near[ k ] ], from = k;
+		let least = Infinity;
 		for ( ; k < near.length && beds[ near[ k ] ] === street; k ++ ) {
 
-			const i = near[ k ], ax = beds[ i + 1 ] / 10, ay = beds[ i + 2 ] / 10, ex = beds[ i + 4 ] / 10 - ax, ey = beds[ i + 5 ] / 10 - ay, t = Math.max( 0, Math.min( 1, ( ( x - ax ) * ex + ( y - ay ) * ey ) / ( ex * ex + ey * ey ) ) );
-			const d = ( x - ax - ex * t ) ** 2 + ( y - ay - ey * t ) ** 2;
-			if ( d < least ) { least = d; high = ( beds[ i + 3 ] + ( beds[ i + 6 ] - beds[ i + 3 ] ) * t ) / 100; wide = beds[ i + 7 ] / 10 + SHOULDER; }
+			const i = near[ k ], ax = beds[ i + 1 ] / 10, ay = beds[ i + 2 ] / 10, ex = beds[ i + 4 ] / 10 - ax, ey = beds[ i + 5 ] / 10 - ay, along = ( ( x - ax ) * ex + ( y - ay ) * ey ) / ( ex * ex + ey * ey ), t = Math.max( 0, Math.min( 1, along ) );
+			const d = ALONG[ ( k - from ) * 2 + 1 ] = Math.sqrt( ( x - ax - ex * t ) ** 2 + ( y - ay - ey * t ) ** 2 );
+			ALONG[ ( k - from ) * 2 ] = along;
+			if ( d < least ) least = d;
 
 		}
 
-		const d = Math.sqrt( least );
-		if ( d < wide ) { const w = ( 1 - d / wide ) ** 2 + 1e-6; sum += high * w; weight += w; }
-		else if ( d < wide + REACH - SHOULDER ) bank = Math.max( bank, high - ( d - wide ) * BANK );
+		const i0 = near[ from ], wide = ( beds[ i0 + 7 ] + beds[ i0 + 8 ] ) / 10, d = least;
+		if ( d >= wide + REACH ) continue;
+		let high = 0, whole = 0;
+		for ( let n = from; n < k; n ++ ) {
+
+			const w = 1 - ( ALONG[ ( n - from ) * 2 + 1 ] - least ) / ( 0.35 * least + 1e-3 );
+			if ( w <= 0 ) continue;
+			// (On past its ends as steep as it is, so that a straight road's stretches agree.)
+			const i = near[ n ], past = least / Math.hypot( beds[ i + 4 ] - beds[ i + 1 ], beds[ i + 5 ] - beds[ i + 2 ] ) * 10, t = Math.max( - past, Math.min( 1 + past, ALONG[ ( n - from ) * 2 ] ) );
+			high += ( beds[ i + 3 ] + ( beds[ i + 6 ] - beds[ i + 3 ] ) * t ) / 100 * w;
+			whole += w;
+
+		}
+
+		high /= whole;
+		if ( d < wide ) { const w = ( 1 - d / wide ) ** 4 + 1e-6; sum += high * w; weight += w; }
+		else bank = Math.max( bank, high - ( d - wide ) * BANK );
 
 	}
 
 	return weight ? sum / weight : bank;
+
+}
+
+/** The streets with heights of their own: how far (m) past its edge each is level. */
+export function shelvesOf( beds ) {
+
+	const shelves = new Map();
+	for ( let i = 0; i < beds.length; i += SIZE ) shelves.set( beds[ i ], beds[ i + 8 ] / 10 );
+	return shelves;
 
 }

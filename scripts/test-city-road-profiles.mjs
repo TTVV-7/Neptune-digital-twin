@@ -22,11 +22,11 @@ const jolt = ( line, at ) => {
 	return most;
 
 };
-const lay = ( lines, high, wide = 3 ) => {
+const lay = ( lines, high, wide = 3, shelf = 0.3 ) => {
 
 	const heights = landOf( high ), grid = { heights, columns, rows, spacing, west: - half, north: half, kinds: new Uint8Array( columns * rows ) };
 	const was = heights.slice(), before = ( x, y ) => landHeight( { ...grid, heights: was }, x, y );
-	const streets = lines.map( ( line, id ) => ( { id, line, wide } ) ), profiles = roadProfiles( streets, before, half );
+	const streets = lines.map( ( line, id ) => ( { id, line, wide, shelf } ) ), profiles = roadProfiles( streets, before, half );
 	const beds = bedsOf( streets.map( one => ( { ...one, profile: profiles.get( one.id ) } ) ), { heights, columns, rows, spacing, half, still: () => false } );
 	return { ground: { ...grid, ...( beds.length ? { beds } : {} ) }, before, beds, profiles };
 
@@ -86,4 +86,22 @@ test( 'by the edge of the square it keeps the land\'s height, so the next one\'s
 
 } );
 
-test( 'no beds, no change', () => assert.equal( bedHeight( [ 0, 0, 0, 500, 100, 0, 500, 30 ], 400, 400, 7 ), 7 ) );
+test( 'a street with sidewalks has them level with it', () => {
+
+	const { ground } = lay( [ [ [ 20, - 270 ], [ 60, 0 ], [ 20, 270 ] ] ], rough, 4, 2.8 );
+	for ( let y = - 240; y <= 240; y += 7 ) for ( const o of [ - 6.4, 6.4 ] ) { const x = 60 - Math.abs( y ) * 40 / 270; assert.ok( Math.abs( groundHeight( ground, x + o, y ) - groundHeight( ground, x, y ) ) < 0.25 ); }
+
+} );
+
+test( 'inside a steep bend there is no step', () => {
+
+	// A hairpin climbing 1 in 7, the ground asked for on the sidewalk inside it, every 0.2 m along.
+	const beds = [], at = a => [ Math.round( 90 * Math.cos( a ) ), Math.round( 90 * Math.sin( a ) ) ];
+	for ( let k = 0; k < 4; k ++ ) beds.push( 0, ...at( k * Math.PI / 4 ), 1000 + k * 100, ...at( ( k + 1 ) * Math.PI / 4 ), 1100 + k * 100, 40, 28 );
+	let last = null;
+	for ( let a = 0.2; a < 2.9; a += 0.05 ) { const h = bedHeight( beds, 4 * Math.cos( a ), 4 * Math.sin( a ), 0 ); if ( last !== null ) assert.ok( Math.abs( h - last ) < 0.16, `${ a }: ${ h - last }` ); last = h; }
+	for ( const k of [ 0.5, 1.5, 2.5 ] ) { const [ x, y ] = [ 0, 1 ].map( i => ( at( ( k - 0.5 ) * Math.PI / 4 )[ i ] + at( ( k + 0.5 ) * Math.PI / 4 )[ i ] ) / 20 ); assert.ok( Math.abs( bedHeight( beds, x, y, 0 ) - 10 - k ) < 0.02 ); }
+
+} );
+
+test( 'no beds, no change', () => assert.equal( bedHeight( [ 0, 0, 0, 500, 100, 0, 500, 30, 3 ], 400, 400, 7 ), 7 ) );

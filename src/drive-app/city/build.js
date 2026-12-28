@@ -23,7 +23,7 @@ import { deckGrid, deckJoints, outline } from './deck-joints.js';
 import { deckGates, gateLining, wallAround, wallOpenings } from './deck-gates.js';
 import { buildTunnels, cutOpenings, tunnelParts } from './tunnels.js';
 import { pondSurfaces, seaDistance, shoreline, toTheWall } from './shore.js';
-import { BANK, bedHeight } from './road-profiles.js';
+import { BANK, bedHeight, shelvesOf } from './road-profiles.js';
 import { moundHeight } from './breakwaters-plan.js';
 import { buildSea, pondMaterial, waterTime } from './water.js';
 import { buildLandmarks, loadLandmarks } from './landmarks.js';
@@ -815,6 +815,7 @@ function buildRoads( city, colliders, group, at, close = null ) {
 	const graded = !! city.graded;
 
 	// Where the streets' own asphalt is (not the paths'), for the sidewalks to stop at.
+	const shelves = city.ground?.beds ? shelvesOf( city.ground.beds ) : null;
 	const asphaltNear = roadGrid( { roads: city.roads.filter( road => road[ 2 ] !== 'path' ) } );
 
 	const roads = close ? new RoadBuilder() : new Builder( { uv: true } );
@@ -1280,21 +1281,30 @@ function buildRoads( city, colliders, group, at, close = null ) {
 
 			} else target.quad( ...corners, kind === 'path' ? PAVED_WALK : target.uv ? [ [ 0, along / tile ], [ width / tile, along / tile ], [ width / tile, ( along + length ) / tile ], [ 0, ( along + length ) / tile ] ] : null );
 			// (A street with heights of its own, road-profiles.js: the gravel bank it stands on, down to the land each side.)
-			if ( city.ground?.beds && close && ! heights && kind !== 'path' ) for ( const side of [ 1, - 1 ] ) {
+			const shelf = shelves?.get( roadNumber - 1 );
+			if ( shelf !== undefined && close && ! heights && kind !== 'path' ) for ( const side of [ 1, - 1 ] ) {
 
-				const foot = ( v, i, corner ) => {
+				// (Lying on the ground at each step out, so that one leg of a hairpin's never lies over the other's sidewalk.)
+				const bank = ( v, i, corner ) => {
 
 					const way = sides[ i ].clone().multiplyScalar( side ), long = way.length();
-					let out = 0.3;
-					const land = d => landHeight( city.ground, v.x + way.x * ( 1 + d / long ), v.y + way.y * ( 1 + d / long ) ), over = level[ i ] - land( 0 );
-					if ( over > 0.05 ) while ( out < 6 && level[ i ] - ( out - 0.3 ) * BANK > land( out ) ) out += 0.4;
-					return { over, at: [ corner[ 0 ] - way.x * out / long, Math.min( level[ i ] - ( out - 0.3 ) * BANK, land( out ) ) - 0.15, corner[ 2 ] + way.y * out / long ] };
+					let out = shelf;
+					const spot = d => [ v.x + way.x * ( 1 + d / long ), v.y + way.y * ( 1 + d / long ) ], land = d => landHeight( city.ground, ...spot( d ) ), over = level[ i ] - land( shelf );
+					if ( over > 0.05 ) while ( out < shelf + 6 && level[ i ] - ( out - shelf ) * BANK > land( out ) ) out += 0.4;
+					const down = ( d, under ) => { const [ x, y ] = spot( d ); return [ - x, Math.min( level[ i ], at( x, y ) ) - under, y ]; };
+					return { over, at: [ [ corner[ 0 ], corner[ 1 ] - 0.03, corner[ 2 ] ], down( shelf, 0.02 ), down( ( shelf + out ) / 2, 0.02 ), down( out, 0.15 ) ] };
 
 				};
-				const [ c0, c1 ] = side > 0 ? [ corners[ 0 ], corners[ 3 ] ] : [ corners[ 1 ], corners[ 2 ] ], f0 = foot( a, i, c0 ), f1 = foot( b, i + 1, c1 );
-				if ( Math.max( f0.over, f1.over ) < 0.05 || asphaltNear( - ( f0.at[ 0 ] + f1.at[ 0 ] ) / 2, ( f0.at[ 2 ] + f1.at[ 2 ] ) / 2, 0 ) ) continue;
-				const under = c => [ c[ 0 ], c[ 1 ] - 0.03, c[ 2 ] ], wide = 1 / tile, v0 = along / tile, v1 = ( along + length ) / tile;
-				laid[ 3 ].strip( false, side > 0 ? [ f0.at, under( c0 ), under( c1 ), f1.at ] : [ under( c0 ), f0.at, f1.at, under( c1 ) ], [ [ - wide, v0 ], [ wide, v0 ], [ wide, v1 ], [ - wide, v1 ] ], [ 0, 0, 0, 0 ], [ 0, 0, 0, 0 ], 0 );
+				const [ c0, c1 ] = side > 0 ? [ corners[ 0 ], corners[ 3 ] ] : [ corners[ 1 ], corners[ 2 ] ], f0 = bank( a, i, c0 ), f1 = bank( b, i + 1, c1 );
+				if ( Math.max( f0.over, f1.over ) < 0.05 ) continue;
+				const wide = 0.5 / tile, v0 = along / tile, v1 = ( along + length ) / tile;
+				for ( let k = 0; k < 3; k ++ ) {
+
+					const [ n0, n1, o0, o1 ] = [ f0.at[ k ], f1.at[ k ], f0.at[ k + 1 ], f1.at[ k + 1 ] ];
+					if ( asphaltNear( - ( o0[ 0 ] + o1[ 0 ] ) / 2, ( o0[ 2 ] + o1[ 2 ] ) / 2, 0 ) ) break;
+					laid[ 3 ].strip( false, side > 0 ? [ o0, n0, n1, o1 ] : [ n0, o0, o1, n1 ], [ [ - wide, v0 ], [ wide, v0 ], [ wide, v1 ], [ - wide, v1 ] ], [ 0, 0, 0, 0 ], [ 0, 0, 0, 0 ], 0 );
+
+				}
 
 			}
 

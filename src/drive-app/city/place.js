@@ -2326,7 +2326,7 @@ export async function buildPlace( { lat, lon, half: asked, most = Infinity, name
 	for ( let i = 0; i < heights.length; i ++ ) heights[ i ] = kinds[ i ] === SEA ? SEA_BED : Math.max( heights[ i ], 0.4 );
 	let beds = [];	// (The streets with heights of their own: road-profiles.js.)
 	counts.graded = grade();
-	counts.beds = beds.length / 8;
+	counts.beds = beds.length / 9;
 	if ( drive ) setLand( drive, heights, { columns, rows, spacing, half } );
 	raiseBridges();
 	counts.bridges = deckBridges();
@@ -2584,7 +2584,8 @@ export async function buildPlace( { lat, lon, half: asked, most = Infinity, name
 			if ( cls === 'path' || skip.has( id ) || flat.length < 4 ) return [];
 			const line = [];
 			for ( let i = 0; i < flat.length; i += 2 ) line.push( [ flat[ i ] / 10, flat[ i + 1 ] / 10 ] );
-			return [ { id, line, wide: width / 2 } ];
+			// (A town's street has its sidewalks on the same shelf: pavement.js.)
+			return [ { id, line, wide: width / 2, ...( width >= 6 && ! roads[ id ][ 7 ] && countryside( line ) < 1 ? { shelf: 2.8 } : {} ) } ];
 
 		} );
 		for ( const [ id, profile ] of roadProfiles( streets.filter( one => ! profiles.has( one.id ) ), shored, half ) ) profiles.set( id, profile );
