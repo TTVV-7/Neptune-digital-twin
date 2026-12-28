@@ -9,7 +9,7 @@ import { carryOn } from '../src/drive-app/city/graphics-lost.js';
 import { livedBucket, systemOf } from '../src/drive-app/stats-protocol.js';
 import { createGuard, keepSpot, lastSpot, watchWait } from '../src/drive-app/city/hold-up.js';
 import { fetchAgain } from '../src/drive-app/fetch-again.js';
-import { farAs, hasRoom, letGo } from '../src/drive-app/city/outskirts.js';
+import { farAs, hasRoom, letGo, reachOf } from '../src/drive-app/city/outskirts.js';
 import { steadily } from '../src/drive-app/city/place.js';
 import { pack } from '../src/drive-app/city/tiles.js';
 import { REGIONS } from '../src/drive-app/city/regions.js';
@@ -227,5 +227,16 @@ test( 'a crash is counted by the kind of phone and how long the page had been op
 	assert.deepEqual( [ 4, 30, 119, 600 ].map( livedBucket ), [ 'under 30 s', '30-120 s', '30-120 s', 'over 10 min' ] );
 	assert.equal( METRICS.city_crash_after.key( 'iphone closed 30-120 s' ), 'iphone closed 30-120 s' );
 	assert.equal( METRICS.city_crash_after.key( 'iphone closed 3 s' ), null );
+
+} );
+
+test( 'a phone builds no squares past the first till the ride is on its way to them', () => {
+
+	const still = { flying: false, range: 1100, speed: 0 };
+	// (The first square is 2,200 m at most on a phone: its edges 1,100 m from the middle.)
+	assert.equal( reachOf( { ...still, small: true } ), 500 );
+	assert.equal( reachOf( { ...still, small: true, speed: 60 } ), 1500 );
+	assert.equal( reachOf( { ...still, small: false } ), 1300 );
+	assert.equal( reachOf( { ...still, small: true, flying: true } ), 1800 );
 
 } );
