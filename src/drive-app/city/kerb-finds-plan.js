@@ -1,6 +1,6 @@
 // The small things of the street where the open map has them, in place of guessed ones: bicycle racks with as many hoops as there are,
 // drinks machines, ticket and parking machines, post boxes in the country's own shape and colour, bins, bottle banks and dumpsters,
-// parcel lockers, public toilets, drinking fountains, power cabinets, bollards, blocks, rows of parked motor scooters, and lookouts with a railing and a viewer. streetlife.js draws them;
+// parcel lockers, public toilets, drinking fountains, power cabinets, bollards, blocks, rows of parked motor scooters, boards and maps to read, signposts, and lookouts with a railing and a viewer. streetlife.js draws them;
 // where the map has a kind, street-things.js makes up no more of it.
 
 const hash = ( a, b ) => ( Math.sin( a * 12.9898 + b * 78.233 ) * 43758.5453 % 1 + 1 ) % 1;
@@ -26,6 +26,9 @@ export function postOf( lat, lon ) {
 // What goes in a street container, by its lid: green for glass, blue for paper, brown for scraps, yellow for cartons and cans, grey for the rest.
 const LIDS = [ [ /^recycling:glass/, 0x2f7a4a ], [ /^recycling:(paper|cardboard|magazines|newspaper)/, 0x2c62a0 ], [ /^recycling:(PET|plastic|cans|beverage_cartons|scrap_metal)/, 0xe0b52a ], [ /^recycling:(organic|green_waste)/, 0x7a5232 ], [ /^recycling:waste/, 0x565c60 ], [ /^recycling:(clothes|shoes)/, 0xd8d8d2 ] ];
 const lidOf = tags => { const all = Object.keys( tags ).filter( key => tags[ key ] === 'yes' ); return LIDS.find( ( [ test ] ) => all.some( key => test.test( key ) ) )?.[ 1 ] ?? ( tags.waste === 'organic' ? 0x7a5232 : null ); };
+
+/** What colour a country's signposts have their arms: orange in Switzerland, white in Germany (Zermatt's, Freiburg's), yellow round them, brown elsewhere. */
+export const armsOf = ( lat, lon ) => lat > 45.7 && lat < 47.75 && lon > 5.9 && lon < 10.5 && ! ( lat > 47.6 && lon < 8.4 ) ? 0xf2a02c : lat > 47.6 && lat < 55 && lon > 6.2 && lon < ( lat < 50.3 ? 12.3 : 14.7 ) ? 0xf1efe8 : lat > 42 && lat < 55 && lon > - 5 && lon < 24 ? 0xf0cb4e : 0x7d5a3a;
 
 /** What one of the map's spots is: { kind, n (how many), covered, colour (a container's lid) }, or null for none of these. */
 export function kindOf( p, { americas = false } = {} ) {
@@ -57,6 +60,9 @@ export function kindOf( p, { americas = false } = {} ) {
 		// (What it's of, and one that folds down or lifts out is painted to be seen.)
 		case 'bollard': return { kind: 'bollard', n: 1, of: /stone|granite|concrete/.test( tags.material ?? '' ) ? 'stonepost' : /foldable|removable|flexible/.test( tags.bollard ?? '' ) || /red/.test( tags.colour ?? '' ) ? 'foldpost' : 'steelpost' };
 		case 'block': return { kind: 'block', n: 1, of: /stone|rock/.test( tags.material ?? '' ) ? 'boulder' : 'roadblock' };
+
+		// (A map or a board to read; a signpost where trails meet. Not an office, nor a mark painted on a rock.)
+		case 'information': return /guidepost/.test( tags.information ?? '' ) ? { kind: 'guide', n: 1 } : /board|map/.test( tags.information ?? '' ) && ! /tactile/.test( tags.information ) ? { kind: 'board', n: 1, of: /map/.test( tags.information ) || /transport|notice|sport|ad$/.test( tags.board_type ?? '' ) ? 'mapboard' : 'viewboard' } : null;
 
 		// (One on a tower or inside a museum isn't a spot to stand at.)
 		case 'viewpoint': return tags.level && tags.level !== '0' || tags.building ? null : { kind: 'lookout', n: 1, faces: facingOf( tags.direction ) };
@@ -108,7 +114,7 @@ export function barredBy( lines = [] ) {
 }
 
 // How much room each needs round its middle (m), how far apart a row of them stands, and the most of it a square gets.
-const ROOM = { rack: [ 0.75, 0.95, 900 ], scooter: [ 0.8, 0.9, 320 ], meter: [ 0.3, 0, 200 ], ticket: [ 0.45, 0, 60 ], locker: [ 1.1, 0, 60 ], news: [ 0.35, 0, 80 ], drinks: [ 0.5, 0, 500 ], post: [ 0.4, 0, 160 ], bin: [ 0.35, 0, 500 ], dumpster: [ 0.9, 0, 200 ], bank: [ 0.9, 0, 300 ], toilet: [ 1.6, 0, 40 ], tap: [ 0.35, 0, 80 ], cabinet: [ 0.6, 0, 160 ], bollard: [ 0.14, 0, 900 ], block: [ 0.5, 0, 160 ], lookout: [ 0.5, 0, 120 ] };
+const ROOM = { rack: [ 0.75, 0.95, 900 ], scooter: [ 0.8, 0.9, 320 ], meter: [ 0.3, 0, 200 ], ticket: [ 0.45, 0, 60 ], locker: [ 1.1, 0, 60 ], news: [ 0.35, 0, 80 ], drinks: [ 0.5, 0, 500 ], post: [ 0.4, 0, 160 ], bin: [ 0.35, 0, 500 ], dumpster: [ 0.9, 0, 200 ], bank: [ 0.9, 0, 300 ], toilet: [ 1.6, 0, 40 ], tap: [ 0.35, 0, 80 ], cabinet: [ 0.6, 0, 160 ], bollard: [ 0.14, 0, 900 ], block: [ 0.5, 0, 160 ], lookout: [ 0.5, 0, 120 ], board: [ 0.6, 0, 260 ], guide: [ 0.2, 0, 260 ] };
 const NEAR = [ [ 0, 0 ], ...[ 0.6, 1.2, 1.9, 2.7 ].flatMap( r => Array.from( { length: 8 }, ( _, i ) => [ r * Math.sin( i * Math.PI / 4 ), r * Math.cos( i * Math.PI / 4 ) ] ) ) ];
 
 /**
@@ -119,11 +125,12 @@ const NEAR = [ [ 0, 0 ], ...[ 0.6, 1.2, 1.9, 2.7 ].flatMap( r => Array.from( { l
  * @param americas whether what's thrown out goes in a dumpster (elsewhere, in a container with a coloured lid)
  * @param trod( x, y ) whether it's on a path; barred( x, y ) whether a wall or fence is there; land( x, y ) how high the ground is; wet( x, y ) whether it's water
  * @param iron whether its bollards are Britain's, of cast iron
+ * @param arms what colour its signposts' arms are
  * @param basins whether its drinking fountains are stone troughs
  * @param skip kinds the city has its own of
  * @returns { put: { model: [ x, y (dm), turn (hundredths), colour, ... ] }, kinds: { kind: how many } }, or null
  */
-export function planFinds( things, { half = Infinity, free = () => true, way = () => null, housed = () => false, americas = false, post = [ 'letterbox', 0xe8b818 ], skip = [], trod = () => false, barred = () => false, basins = false, iron = false, land = () => 0, wet = () => false } = {} ) {
+export function planFinds( things, { half = Infinity, free = () => true, way = () => null, housed = () => false, americas = false, post = [ 'letterbox', 0xe8b818 ], skip = [], trod = () => false, barred = () => false, basins = false, iron = false, arms = WHITE, land = () => 0, wet = () => false } = {} ) {
 
 	const r = Math.round, put = {}, kinds = {}, stood = new Map(), key = ( x, y ) => Math.floor( x / 4 ) * 65536 + Math.floor( y / 4 );
 	let all = 0;
@@ -168,6 +175,22 @@ export function planFinds( things, { half = Infinity, free = () => true, way = (
 			const spy = behind( wall === undefined ? - 0.7 : 0, 0.75, 0.32 ), board = spy && own * 7 % 1 < 0.55 && behind( wall === undefined ? 0.95 : 1.5, 0.5, 0.65 );
 			if ( spy ) stand( 'spyglass', ...spy, face, [ 0xaab1b5, 0xaab1b5, 0x3a5a78, 0x2f5a46 ][ Math.floor( own * 97 ) % 4 ], 0.3 );
 			if ( board ) stand( 'viewboard', ...board, face, WHITE, 0.3 );
+			continue;
+
+		}
+		if ( kind === 'board' || kind === 'guide' ) {
+
+			// (By the path or the street it's read from, off the paving and facing it. Out of town it's a board under a little roof.)
+			const spot = NEAR.find( ( [ a, b ] ) => free( x0 + a, y0 + b, room ) && clear( x0 + a, y0 + b, room ) && ! trod( x0 + a, y0 + b ) && ! barred( x0 + a, y0 + b ) );
+			if ( ! spot ) continue;
+			const x = x0 + spot[ 0 ], y = y0 + spot[ 1 ], round = d => Array.from( { length: 16 }, ( _, i ) => i * Math.PI / 8 ).filter( t => trod( x + Math.sin( t ) * d, y + Math.cos( t ) * d ) );
+			const paths = [ 0.8, 1.6, 2.6, 4 ].map( round ).find( all => all.length ), road = way( x, y ), town = [ 12, 28 ].some( d => [ 0, 1, 2, 3, 4, 5, 6, 7 ].some( i => housed( x + Math.sin( i * Math.PI / 4 ) * d, y + Math.cos( i * Math.PI / 4 ) * d ) ) );
+			// (The middle of the run of ways that lead to paving.)
+			const face = paths ? Math.atan2( paths.reduce( ( sum, t ) => sum + Math.sin( t ), 0 ), paths.reduce( ( sum, t ) => sum + Math.cos( t ), 0 ) ) : road?.turn ?? own * 6.28;
+			kinds[ kind ] = ( kinds[ kind ] ?? 0 ) + 1;
+			if ( kind === 'guide' ) stand( iron ? 'fingerpost' : 'guidepost', x, y, face + ( own - 0.5 ), arms, room );
+			else if ( town ) stand( of, x, y, of === 'viewboard' ? face + Math.PI : face, WHITE, room );
+			else stand( 'infohut', x, y, face, WHITE, 0.9 );
 			continue;
 
 		}

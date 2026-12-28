@@ -1,18 +1,28 @@
-// Gates across the lanes, off the open map's points: car parks' and yards' boom gates, parks' and works' swing gates, and toll booths.
+// Gates across the lanes, off the open map's points: car parks' and yards' boom gates, parks' and works' swing gates, toll booths,
+// car parks' height bars, and the pairs of hoops that slow bicycles on a path.
 // Which way each one's arm lies, on which side its post stands, and whether it's up.
-export const BOOM = 0, SWING = 1, BOOTH = 2;
-const KIND = { lift_gate: BOOM, swing_gate: SWING, toll_booth: BOOTH };
+export const BOOM = 0, SWING = 1, BOOTH = 2, BAR = 3, HOOP = 4;
+const KIND = { lift_gate: BOOM, swing_gate: SWING, toll_booth: BOOTH, height_restrictor: BAR, cycle_barrier: HOOP };
+/** Whether one of the map's things is any of these, and how high a height bar of its is (m; feet where it says so). */
+export const isGate = p => KIND[ p.class ] !== undefined;
+export function highOf( p ) {
+
+	const said = `${ p.source_tags ?? '' }`.match( /"maxheight(?::physical|:signed)?\\?":\s*\\?"([^"\\]*)/ )?.[ 1 ] ?? '', feet = said.match( /^(\d+)\s*'\s*(\d*)/ );
+	return feet ? feet[ 1 ] * 0.3048 + ( + feet[ 2 ] || 0 ) * 0.0254 : parseFloat( said ) || 0;
+
+}
+
 // How far off its lane the map may have a gate (m), how near another one's the same gate, and the longest an arm is.
 const OFF = 5, SAME = 3, LONG = 6.5;
 // How far apart along a lane the way in's gate and the way out's may be (m).
 const PAIR = 9;
 
 /**
- * @param points [ [ x, y, the map's class ] ] (m); roads the record's: [ line (dm), width (m), class ]
- * @param hand 1 where they drive on the right, -1 on the left; free( x, y ) whether a booth has room at a spot; lane: how wide a service lane is (m)
- * @returns [ [ what, x, y of the post (dm), which way its arm lies (hundredths of a radian, clockwise from north), its length (dm), 1 up or 0 down ] ]
+ * @param points [ [ x, y, the map's class, how high a bar is ] ] (m); roads the record's: [ line (dm), width (m), class ]
+ * @param hand 1 where they drive on the right, -1 on the left; free( x, y ) whether a booth has room at a spot; lane: how wide a service lane is (m); plain: hoops of bare steel, as in the Americas
+ * @returns [ [ what, x, y of the post (dm), which way its arm lies (hundredths of a radian, clockwise from north), its length (dm), 1 up or 0 down (a bar: how high, dm; a hoop: 1 plain) ] ]
  */
-export function planGates( points, roads, { hand = 1, half = Infinity, free = () => true, lane = 5 } = {} ) {
+export function planGates( points, roads, { hand = 1, half = Infinity, free = () => true, lane = 5, plain = false } = {} ) {
 
 	const CELL = 40, near = new Map(), key = ( x, y ) => Math.floor( x / CELL ) * 65536 + Math.floor( y / CELL );
 	for ( const [ line, wide, cls ] of roads ) for ( let i = 0; i + 3 < line.length; i += 2 ) {
@@ -25,7 +35,7 @@ export function planGates( points, roads, { hand = 1, half = Infinity, free = ()
 	}
 
 	const gates = [], kept = [], single = [];
-	for ( const [ x, y, cls ] of points ) {
+	for ( const [ x, y, cls, high ] of points ) {
 
 		const what = KIND[ cls ];
 		if ( what === undefined || Math.abs( x ) > half || Math.abs( y ) > half || kept.some( q => q[ 2 ] === what && Math.hypot( q[ 0 ] - x, q[ 1 ] - y ) < SAME ) ) continue;
@@ -49,6 +59,16 @@ export function planGates( points, roads, { hand = 1, half = Infinity, free = ()
 			// (By the driver's window, or the other side where there's no room for it.)
 			const room = side => free( px + rx * side * ( wide / 2 + 1.1 ), py + ry * side * ( wide / 2 + 1.1 ) ), side = [ - hand, hand ].find( room );
 			if ( side ) put( side, Math.min( LONG, wide ), true );
+			continue;
+
+		}
+
+		// (On a post either side.)
+		if ( what === BAR ) { put( 1, Math.min( 14, wide + 0.9 ), true ); gates.at( - 1 )[ 5 ] = Math.round( Math.max( 1.8, Math.min( 4.5, high || 2.1 ) ) * 10 ); continue; }
+		// (One from either side, one a bike's length after the other, each a little past the middle. Not over a street.)
+		if ( what === HOOP ) {
+
+			if ( ! street ) for ( const side of [ 1, - 1 ] ) { put( side, Math.min( 2.4, wide / 2 + 0.6 ), plain ); const gate = gates.at( - 1 ); gate[ 1 ] += Math.round( ux * side * 9 ); gate[ 2 ] += Math.round( uy * side * 9 ); }
 			continue;
 
 		}

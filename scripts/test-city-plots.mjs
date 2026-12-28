@@ -1,6 +1,6 @@
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
-import { BED, BRICK, CHARGER, CONCRETE, GATE, HEDGE, HUT, JERSEY, LINES, RAILS, SEAT, STRIP, WALL, WIRE, WOOD, layGarden, lineOf, pathThrough, piecesOf, planPlots, wayTo } from '../src/drive-app/city/plots-plan.js';
+import { BED, BRICK, CHARGER, CONCRETE, GATE, GUARD, HEDGE, HUT, JERSEY, LINES, RAILS, SEAT, STRIP, WALL, WIRE, WOOD, layGarden, lineOf, pathThrough, piecesOf, planPlots, wayTo } from '../src/drive-app/city/plots-plan.js';
 import { SMASH } from '../src/drive-app/city/smash.js';
 import { CITY_HITS } from '../src/drive-app/city-board.js';
 
@@ -18,6 +18,7 @@ test( 'A barrier is what the map says it is made of, as high as it says', () => 
 	assert.equal( lineOf( { class: 'retaining_wall' } )[ 0 ], CONCRETE );
 	assert.equal( lineOf( { class: 'hedge' } )[ 0 ], HEDGE );
 	assert.equal( lineOf( { class: 'jersey_barrier' } )[ 0 ], JERSEY );
+	assert.deepEqual( lineOf( { class: 'guard_rail' } ), [ GUARD, 0.76 ] );
 	assert.equal( lineOf( { class: 'kerb' } ), null );
 	// (A wall of forty metres is a slip of the pen.)
 	assert.equal( lineOf( { class: 'wall', ...tags( { height: '40' } ) } )[ 1 ], 1.25 );
@@ -97,7 +98,7 @@ test( 'all of it is drawn, on a slope too, and what can be hit has a name the bo
 	const { buildPlots } = await import( '../src/drive-app/city/plots.js' );
 	const lines = LINES.flatMap( ( _, k ) => [ k, 150, k * 50, 0, 0, 30 ] ), things = [ BED, HUT, 2, 3, SEAT, STRIP, GATE, CHARGER ].flatMap( ( k, i ) => [ k, i * 60, 100, 30, 38, 6 ] );
 	const { group, count } = buildPlots( { lines, things, rings: [] }, ( e, n ) => 5 + n * 0.1 );
-	assert.equal( count, 16 );
+	assert.equal( count, 17 );
 	assert.ok( group.children.length >= 15 );
 	assert.equal( buildPlots( { lines, things: [], rings: [] }, ( e, n ) => n > 0 ? 9 : 0 ).count, 0 );
 	for ( const name of [ ...LINES, 'bedLeaves', 'bedMixed', 'bedTall', 'bedFlowers', 'bedBare', 'gardenHut', 'compost', 'gardenTap', 'plotSeat', 'plotGate', 'charger' ] ) assert.ok( CITY_HITS.has( SMASH[ name ]?.[ 0 ] ), name );

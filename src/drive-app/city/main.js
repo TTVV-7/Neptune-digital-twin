@@ -43,6 +43,7 @@ import { slowly } from './slices.js';
 import { buildWalkers, loadCrowd } from './walkers.js';
 import { buildCyclists } from './cyclists.js';
 import { buildSkiers } from './skiers.js';
+import { buildStatues, loadStatues } from './statues.js';
 import { landOf, startWildlife, wildCredits } from './wildlife.js';
 import { buildNet } from './roadnet.js';
 import { buildSignals, kerbside, loneSignals, signalSpots } from './signals.js';
@@ -1749,7 +1750,9 @@ async function openCity( id, { hold = false } = {} ) {
 		// machines, trains.
 		try {
 
-			const models = outskirtModels = await loadModels( { place: !! spec.place } );
+			const [ models ] = await Promise.all( [ loadModels( { place: !! spec.place } ), data.statues && loadStatues() ] );
+			outskirtModels = models;
+			if ( data.statues ) { built.statues = buildStatues( data.statues, built.heightAt ); built.group.add( built.statues.group ); }
 			built.models = buildModels( models, extras, built.heightAt, built.footprints, { skip, roadsNear, nearestRoad: roadIndex( data ), onWalk: walkTest( walkData ), postsBy: built.props?.postsBy, roads: data.roads, stops: data.props?.stop, carCells: [ ...built.extras.carCells, ...built.district.carCells ], lanes: built.district.lanes, claimed, packed: !! spec.place, city: data } );
 			built.group.add( built.models.group );
 			built.traffic = buildTraffic( models.fleet, net, built.heightAt, { region: data.region, standing: built.models.buses } );
@@ -2781,7 +2784,7 @@ function countDriving( dt ) {
 // The small things shown only near the camera (yards, parked cars, benches, roof fans...): tens of
 // thousands of little squares of them in a big city, so a part of them is looked through each frame,
 // in turn, and all of them at once when the camera's jumped (or something's been knocked about).
-const NEAR_THINGS = [ [ 'extras', 'district', 'models' ], [ 'streetlife', 'features', 'shops', 'kerb' ], [ 'gardens', 'rooftops', 'fronts', 'works', 'power', 'worship', 'grounds', 'stands', 'platforms', 'sheds', 'services', 'openRoofs', 'gates', 'plots', 'poles', 'catenary', 'bulk', 'landings', 'breakwaters' ], [ 'streams', 'elevated', 'overpasses' ] ];
+const NEAR_THINGS = [ [ 'extras', 'district', 'models' ], [ 'streetlife', 'features', 'shops', 'kerb' ], [ 'gardens', 'rooftops', 'fronts', 'works', 'power', 'worship', 'grounds', 'stands', 'platforms', 'sheds', 'services', 'openRoofs', 'gates', 'plots', 'poles', 'catenary', 'statues', 'bulk', 'landings', 'breakwaters' ], [ 'streams', 'elevated', 'overpasses' ] ];
 const nearLast = { of: null, turn: 0, at: new Vector3(), knocked: 0 };
 function showNear() {
 

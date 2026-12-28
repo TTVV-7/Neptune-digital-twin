@@ -12,7 +12,7 @@ const TOUCH = typeof navigator !== 'undefined' && navigator.maxTouchPoints > 0;
 const FAR = { lines: 260, things: 220, plants: 150 };
 const STEEL = 0x9aa2a4, IRON = 0x33383b, SOIL = 0x43311f, TIMBER = 0x9c7f5a, OLD = 0x857866, LEAF = 0x5f8f3c;
 // How high each kind of line is as it's made here (m): the map's own height stretches it.
-const MADE = [ 1.25, 1.25, 1.2, 1.5, 1.7, 1.1, 1.5, 0.82 ];
+const MADE = [ 1.25, 1.25, 1.2, 1.5, 1.7, 1.1, 1.5, 0.82, 0.76 ];
 const hash = ( a, b ) => ( Math.sin( a * 12.9898 + b * 78.233 ) * 43758.5453 % 1 + 1 ) % 1;
 let models = null;
 
@@ -33,6 +33,8 @@ function pieces() {
 		plotBrick: [ box( 0.22, 1.82, 3, 0x9b5a43, 0, - 0.4, 0 ), ...[ 0.2, 0.5, 0.8, 1.1 ].map( y => box( 0.226, 0.012, 3, 0xb9a392, 0, y, 0 ) ), box( 0.34, 1.9, 0.34, 0x8f503b, 0, - 0.4, - 1.5 ), box( 0.42, 0.07, 0.42, 0xb9b3a7, 0, 1.5, - 1.5 ), box( 0.3, 0.08, 3, 0xb9b3a7, 0, 1.42, 0 ) ],
 		// (A road's concrete barrier: a broad foot, a slope, a narrow top.)
 		plotJersey: [ [ 0.6, 0, 0.1 ], [ 0.52, 0.1, 0.1 ], [ 0.4, 0.2, 0.1 ], [ 0.28, 0.3, 0.12 ], [ 0.2, 0.42, 0.4 ] ].map( ( [ w, y, h ] ) => box( w, h, 2.96, 0xb9b6ad, 0, y, 0 ) ),
+		// (A road's steel rail: two ridges and the hollow between, held off a post.)
+		plotGuard: [ box( 0.1, 1.02, 0.14, 0x8f9698, - 0.12, - 0.3, - 1.5 ), box( 0.12, 0.2, 0.1, 0x7d8486, - 0.02, 0.5, - 1.5 ), ...[ [ 0.045, 0.44, 0.03 ], [ 0.085, 0.47, 0.07 ], [ 0.045, 0.54, 0.03 ], [ 0.02, 0.57, 0.06 ], [ 0.045, 0.63, 0.03 ], [ 0.085, 0.66, 0.07 ], [ 0.045, 0.73, 0.03 ] ].map( ( [ x, y, h ] ) => box( 0.03, h, 3.01, x > 0.03 ? STEEL : 0x8a9194, x, y, 0 ) ) ],
 	};
 
 }
