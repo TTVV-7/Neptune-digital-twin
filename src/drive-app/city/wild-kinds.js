@@ -59,7 +59,7 @@ export const KINDS = {
 	macaw: { name: 'Macaws', does: 'flock', length: 0.85, faces: 0, many: 4, pace: 11, wary: 14, both: true },
 	kite: { name: 'Birds of prey', does: 'soar', length: 0.58, faces: 0, many: 4, pace: 8, high: [ 20, 46 ], glide: 0.27 },
 	// --- in town
-	dog: { name: 'Street dogs', does: 'herd', town: true, length: 1.05, faces: - PI / 2, many: 3, walk: 1.2, run: 7, wary: 6 },
+	dog: { name: 'Dogs', does: 'herd', town: true, length: 1.05, faces: - PI / 2, many: 3, walk: 1.2, run: 7, wary: 6 },
 	cat: { name: 'Cats', does: 'herd', town: true, length: 0.72, faces: 0, many: 2, walk: 0.6, run: 7, wary: 6 },
 	fox: { name: 'Foxes', does: 'herd', town: true, length: 1.05, faces: 0, many: 1, walk: 0.9, run: 9, wary: 11 },
 	raccoon: { name: 'Raccoons', does: 'herd', town: true, length: 0.85, faces: 0, many: 2, walk: 0.8, run: 6, wary: 8 },

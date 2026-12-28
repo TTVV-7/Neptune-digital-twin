@@ -8,6 +8,9 @@ import { planGraves, planSubstations } from '../src/drive-app/city/grounds-plan.
 import { drivesOn } from '../src/drive-app/city/driving-side.js';
 import { heapRings, planBreakwaters } from '../src/drive-app/city/breakwaters-plan.js';
 import { gradePitches, planSports } from '../src/drive-app/city/sports-plan.js';
+import { onPathOf, planPlots, wayTo } from '../src/drive-app/city/plots-plan.js';
+import { kindOf, planFinds } from '../src/drive-app/city/kerb-finds-plan.js';
+import { OPEN_ROOF, planRoof } from '../src/drive-app/city/roofs-plan.js';
 import { planPower } from '../src/drive-app/city/power-plan.js';
 import { faithOf, planWorship, wallOf, zoneOf } from '../src/drive-app/city/worship-plan.js';
 import { areaOf, dm, inside, openCity } from './ready-map.mjs';
@@ -30,7 +33,7 @@ const kept = new URL( `./data/${ id }-churches.json`, import.meta.url );
 
 }
 
-const place = openCity( id ), { city, lat, lon, half, over, wet, toWay, toStreet, modelled, here, mapped } = place, d = v => Math.round( v * 10 ), h = v => Math.round( v * 100 );
+const place = openCity( id ), { city, lat, lon, half, over, wet, toWay, toStreet, modelled, here, mapped, lie } = place, d = v => Math.round( v * 10 ), h = v => Math.round( v * 100 );
 const free = ( x, y ) => here( x, y ) && ! modelled( x, y ), open = ( x, y, by = 0 ) => free( x, y ) && ! wet( x, y ) && toWay( x, y ) > by && ! over( x, y ).length;
 const [ things, lands, holy ] = await Promise.all( [
 	mapped( 'base', 'infrastructure', 13, p => /^(lift_gate|swing_gate|toll_booth)$/.test( p.class ) || p.subtype === 'power' ),
@@ -80,13 +83,15 @@ const [ things, lands, holy ] = await Promise.all( [
 
 	const file = new URL( `../drive/public/cities/${ id }.extras.json`, import.meta.url ), extras = JSON.parse( readFileSync( file ) ), { pitches } = planSports( await mapped( 'base', 'land_use', 13, ( p, type ) => type === 3 ), half );
 	const tracks = pitches.filter( p => p[ 5 ] === 'track' && free( p[ 0 ] / 10, p[ 1 ] / 10 ) );
+	// (The ground under one that was there last time is even already.)
+	const fresh = tracks.filter( p => ! extras.pitches.some( q => q[ 5 ] === 'track' && Math.hypot( q[ 0 ] - p[ 0 ], q[ 1 ] - p[ 1 ] ) < 20 ) );
 	extras.pitches = [ ...tracks, ...extras.pitches.filter( p => p[ 5 ] !== 'track' ).map( p => { const own = p.length < 7 && pitches.find( q => q[ 5 ] === p[ 5 ] && q[ 6 ] && Math.hypot( q[ 0 ] - p[ 0 ], q[ 1 ] - p[ 1 ] ) < 150 ); return own ? [ ...p, own[ 6 ] ] : p; } ) ];
 	// (A track's flat: the ground under it is made even, as in a place built on the spot.)
 	const { columns, rows, spacing, west, north, file: under } = city.ground, where = new URL( `../drive/public/cities/${ under }`, import.meta.url ), bytes = readFileSync( where ), raw = new Int16Array( bytes.buffer.slice( bytes.byteOffset, bytes.byteOffset + columns * rows * 2 ) );
 	const heights = Float32Array.from( raw, v => v / 10 ), across = ( columns - 1 ) * spacing / 2, up = ( rows - 1 ) * spacing / 2, middle = [ west + across, north - up ];
-	gradePitches( tracks.map( ( [ x, y, ...more ] ) => [ x - middle[ 0 ] * 10, y - middle[ 1 ] * 10, ...more ] ), { heights, columns, rows, spacing, half: across, north: up, wet: i => wet( west + i % columns * spacing, north - Math.floor( i / columns ) * spacing ) } );
+	if ( fresh.length ) gradePitches( fresh.map( ( [ x, y, ...more ] ) => [ x - middle[ 0 ] * 10, y - middle[ 1 ] * 10, ...more ] ), { heights, columns, rows, spacing, half: across, north: up, wet: i => wet( west + i % columns * spacing, north - Math.floor( i / columns ) * spacing ) } );
 	let moved = 0;
-	heights.forEach( ( v, i ) => { const to = Math.round( v * 10 ); if ( to !== raw[ i ] ) { raw[ i ] = to; moved ++; } } );
+	if ( fresh.length ) heights.forEach( ( v, i ) => { const to = Math.round( v * 10 ); if ( to !== raw[ i ] ) { raw[ i ] = to; moved ++; } } );
 	if ( ! dry && moved ) writeFileSync( where, Buffer.concat( [ Buffer.from( raw.buffer ), bytes.subarray( columns * rows * 2 ) ] ) );
 	console.log( `  ${ moved } spots of ground made even under them` );
 	if ( ! dry ) writeFileSync( file, JSON.stringify( extras ) );
@@ -107,6 +112,48 @@ const [ things, lands, holy ] = await Promise.all( [
 	if ( plan.mounds.length ) city.ground.mounds = plan.mounds;
 	if ( plan.fences.length || plan.floats.length ) city.breakwaters = { fences: plan.fences, floats: plan.floats };
 	console.log( `  ${ plan.mounds.length } breakwaters and groynes of rock or concrete, ${ plan.fences.length } of timber, ${ plan.floats.length } afloat; ${ dug } spots of land made sea under them` );
+
+}
+
+// The community gardens, the dog parks and the car chargers (its fences, walls and hedges it has: features.json).
+{
+
+	const own = JSON.parse( readFileSync( new URL( `../drive/public/cities/${ id }.features.json`, import.meta.url ) ) ).barriers ?? [];
+	const plan = planPlots( await mapped( 'base', 'land_use', 13, ( p, type ) => type === 3 && /^(allotments|dog_park)$/.test( p.class ) ), await mapped( 'base', 'infrastructure', 13, p => p.class === 'charging_station' ), { half, lon, mapped: false, known: own.map( q => q[ 0 ] ), way: wayTo( city.roads ), onPath: onPathOf( city.roads ), free: ( x, y ) => open( x, y, 0.4 ) } );
+	if ( plan ) city.plots = plan; else delete city.plots;
+	const n = {};
+	for ( let i = 0; i < ( plan?.things.length ?? 0 ); i += 6 ) n[ plan.things[ i ] ] = ( n[ plan.things[ i ] ] ?? 0 ) + 1;
+	console.log( `  ${ plan?.rings.length ?? 0 } community gardens; things by kind ${ JSON.stringify( n ) }, ${ ( plan?.lines.length ?? 0 ) / 6 } pieces of fence` );
+
+}
+
+// The street's small things the map has: toilets, lockers, dumpsters, machines (its bicycle racks, post boxes and bins it has: features.json).
+{
+
+	const plan = planFinds( await mapped( 'base', 'infrastructure', 13, p => !! kindOf( p ) ), { half, americas: true, skip: [ 'rack', 'post', 'bin', 'news' ], way: wayTo( city.roads ), housed: ( x, y ) => over( x, y ).length > 0,
+		free: ( x, y, by ) => ! wet( x, y ) && toWay( x, y ) > 0.3 && [ [ 0, 0 ], [ by, 0 ], [ - by, 0 ], [ 0, by ], [ 0, - by ] ].every( ( [ a, b ] ) => ! over( x + a, y + b ).length ) && ! modelled( x, y ) } );
+	if ( plan ) city.finds = plan; else delete city.finds;
+	console.log( `  small things of the street: ${ JSON.stringify( plan?.kinds ?? {} ) }` );
+
+}
+
+// The roofs on posts it hasn't a building for (one it has stays the building it is).
+{
+
+	const cm = v => Math.round( v * 100 ) / 100, list = [], fuel = ( JSON.parse( readFileSync( new URL( `../drive/public/cities/${ id }.features.json`, import.meta.url ) ) ).fuel ?? [] );
+	for ( const [ , ring, p ] of await mapped( 'buildings', 'building', 14, ( p, type ) => type === 3 && OPEN_ROOF.test( p.class ?? '' ) ) ) {
+
+		const one = planRoof( ring, { high: p.height ?? null, free: ( x, y ) => toStreet( x, y ) > 3.5 && ! over( x, y ).length && ! wet( x, y ) } );
+		if ( ! one ) continue;
+		const { at: [ x, y ], ux, uy, halfL, halfS, full } = one.box;
+		// (A gas station's is features.js's, a bridge's or a station's its own.)
+		if ( ! free( x, y ) || wet( x, y ) || [ [ x, y ], ...ring ].some( q => over( ...q ).length ) || fuel.some( f => Math.hypot( f[ 0 ] / 10 - x, f[ 1 ] / 10 - y ) < 30 ) ) continue;
+		list.push( { ring: dm( ring ), y: cm( Math.max( ...ring.map( q => lie( ...q ) ), ...one.posts.map( q => lie( ...q ) ) ) + one.up ), thick: one.thick, pick: Math.abs( Math.round( x + y * 7 ) ) % 64, posts: one.posts.map( q => [ ...q, lie( ...q ) ].map( cm ) ), box: { at: [ cm( x ), cm( y ) ], ux: cm( ux ), uy: cm( uy ), halfL: cm( halfL ), halfS: cm( halfS ), full: cm( full ) } } );
+
+	}
+	list.forEach( ( one, i ) => { const near = list.slice( 0, i ).find( other => Math.hypot( other.box.at[ 0 ] - one.box.at[ 0 ], other.box.at[ 1 ] - one.box.at[ 1 ] ) < 25 ); if ( near ) one.pick = near.pick; } );
+	if ( list.length ) city.roofs = { rings: list.map( one => one.ring ), list }; else delete city.roofs;
+	console.log( `  ${ list.length } roofs on posts` );
 
 }
 

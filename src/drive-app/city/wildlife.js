@@ -155,7 +155,25 @@ export function landOf( city, outskirtsNow = () => null ) {
 
 	};
 
-	const nameAt = ( { ground, e, n } ) => {
+	// (The dog parks' own rings, dm: plots-plan.js.)
+	const runs = new Map();
+	const penned = ( list, e, n ) => {
+
+		if ( ! list?.length ) return false;
+		if ( ! runs.has( list ) ) runs.set( list, list.map( ring => Array.from( { length: ring.length / 2 }, ( _, i ) => [ ring[ i * 2 ] / 10, ring[ i * 2 + 1 ] / 10 ] ) ) );
+		return runs.get( list ).some( ring => {
+
+			let within = false;
+			for ( let i = 0, j = ring.length - 1; i < ring.length; j = i ++ ) if ( ring[ i ][ 1 ] > n !== ring[ j ][ 1 ] > n && e < ( ring[ j ][ 0 ] - ring[ i ][ 0 ] ) * ( n - ring[ i ][ 1 ] ) / ( ring[ j ][ 1 ] - ring[ i ][ 1 ] ) + ring[ i ][ 0 ] ) within = ! within;
+			return within;
+
+		} );
+
+	};
+
+	const nameAt = ( { out, ground, e, n } ) => {
+
+		if ( penned( out ? out.tile.dogRuns : city.data.plots?.runs, e, n ) ) return 'dogpark';
 
 		const { columns, rows, spacing, west, north, kinds, kinds_names: names } = ground;
 		const column = Math.round( ( e - west ) / spacing ), row = Math.round( ( north - n ) / spacing );
@@ -163,7 +181,31 @@ export function landOf( city, outskirtsNow = () => null ) {
 
 	};
 
+	// (A spot well inside each: the middle of it, or of a corner of it where it's bent round something.)
+	const middles = new Map();
+	const middleOf = ring => {
+
+		if ( ! middles.has( ring ) ) {
+
+			const n = ring.length / 2, x = i => ring[ ( i % n ) * 2 ] / 10, y = i => ring[ ( i % n ) * 2 + 1 ] / 10;
+			let sum = [ 0, 0 ];
+			for ( let i = 0; i < n; i ++ ) sum = [ sum[ 0 ] + x( i ) / n, sum[ 1 ] + y( i ) / n ];
+			for ( let i = 0; i < n && ! penned( [ ring ], ...sum ); i ++ ) sum = [ ( x( i ) + x( i + 1 ) + x( i + 2 ) ) / 3, ( y( i ) + y( i + 1 ) + y( i + 2 ) ) / 3 ];
+			middles.set( ring, sum );
+
+		}
+
+		return middles.get( ring );
+
+	};
+
 	return {
+		pens( e, n, reach ) {
+
+			const here = at( e, n ), list = here.out ? here.out.tile.dogRuns : city.data.plots?.runs;
+			return list ? list.map( middleOf ).map( ( [ x, y ] ) => [ x + e - here.e, y + n - here.n ] ).filter( ( [ x, y ] ) => Math.hypot( x - e, y - n ) < reach ) : [];
+
+		},
 		kindAt: ( e, n ) => nameAt( at( e, n ) ),
 		waterAt( e, n ) {
 
@@ -195,7 +237,7 @@ export function startWildlife( { place, land, small = false, onSpot = null, read
 	let gone = false, look = 0, still = 0;
 	let found = [];
 	try { found = JSON.parse( localStorage.getItem( KEPT ) ) ?? []; } catch { /* none kept */ }
-	if ( ! Array.isArray( found ) ) found = [];
+	found = Array.isArray( found ) ? [ ...new Set( found.map( name => name === 'Street dogs' ? 'Dogs' : name ) ) ] : [];
 
 	// A kind's model, fetched the first time there's one to draw.
 	const herdOf = id => {

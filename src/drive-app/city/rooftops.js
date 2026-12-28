@@ -47,6 +47,15 @@ export function part( geometry, hex, x, y, z, tilt = 0 ) {
 
 }
 
+// A thing whose copies each have a colour, on its white parts only: the rest keeps its own paint (bushes.js's material reads it).
+export function ownPaint( geometry ) {
+
+	const { color, leaf } = geometry.attributes;
+	for ( let i = 0; i < color.count; i ++ ) if ( Math.min( color.array[ i * 3 ], color.array[ i * 3 + 1 ], color.array[ i * 3 + 2 ] ) < 255 ) leaf.array[ i * 4 + 3 ] = 128;
+	return geometry;
+
+}
+
 export const box = ( w, h, d, hex, x, y, z, tilt ) => part( new BoxGeometry( w, h, d ), hex, x, y + h / 2, z, tilt );
 export const drum = ( r, h, hex, x, y, z, sides = 12 ) => part( new CylinderGeometry( r, r, h, sides ), hex, x, y + h / 2, z );
 

@@ -36,7 +36,7 @@ const NEAR = 250;
 const FURNISH = { small: 200, large: 350 }, UNFURNISH = 250;
 
 // The near things looked through each frame, in turn.
-const NEAR_THINGS = [ [ 'yards', 'models' ], [ 'streetlife', 'shops', 'kerb' ], [ 'gardens', 'rooftops', 'fronts', 'works', 'power', 'worship', 'grounds', 'stands', 'platforms', 'sheds', 'services', 'openRoofs', 'gates', 'pins', 'bulk', 'landings', 'breakwaters' ] ];
+const NEAR_THINGS = [ [ 'yards', 'models' ], [ 'streetlife', 'shops', 'kerb' ], [ 'gardens', 'rooftops', 'fronts', 'works', 'power', 'worship', 'grounds', 'stands', 'platforms', 'sheds', 'services', 'openRoofs', 'gates', 'plots', 'pins', 'bulk', 'landings', 'breakwaters' ] ];
 
 // How far (m) from the ride a square is asked for. A phone waits till the ride's on its way to one: asked for
 // from the middle of the first square, a ring of them was built as the page opened, some 250 MB of it, and
@@ -212,7 +212,7 @@ export function createOutskirts( { data, scene, look = null, shared = {}, shadow
 			await arrivals?.ready( group, still( tile ) );
 			if ( gone || tile.dropped ) { scene.remove( group ); group.traverse( o => o.geometry?.dispose() ); return; }
 			// (Driven on from here: what's planted comes up along the streets a moment later.)
-			Object.assign( tile, { state: 'ready', group, airport: city.airport ?? null, roads: city.roads, stairs: city.stairs, lanes: city.lanes ?? null, names: city.names ?? city.street?.names ?? null, roadsNear, onLot: lotTest( city.lots ), footprints: built.footprints, bytes: weightOf( group ), colliders: built.colliders, heightAt: built.heightAt, under: built.under, ground: city.ground, counts: { buildings: city.buildings.length, roads: city.roads.length }, since: performance.now() } );
+			Object.assign( tile, { state: 'ready', group, airport: city.airport ?? null, dogRuns: city.plots?.runs ?? null, roads: city.roads, stairs: city.stairs, lanes: city.lanes ?? null, names: city.names ?? city.street?.names ?? null, roadsNear, onLot: lotTest( city.lots ), footprints: built.footprints, bytes: weightOf( group ), colliders: built.colliders, heightAt: built.heightAt, under: built.under, ground: city.ground, counts: { buildings: city.buildings.length, roads: city.roads.length }, since: performance.now() } );
 			known.set( tile.key, tile.bytes );
 			list();
 			const kit = dress?.();

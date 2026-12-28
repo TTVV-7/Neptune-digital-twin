@@ -149,10 +149,13 @@ export function paintedMaterial() {
 
 		Object.assign( shader.uniforms, { leafPicture: picture, leafReady: ready } );
 		shader.vertexShader = shader.vertexShader
-			.replace( '#include <common>', '#include <common>\nattribute vec4 leaf;\nvarying vec3 vLeaf;' )
-			.replace( '#include <begin_vertex>', '#include <begin_vertex>\nvLeaf = leaf.xyz;' );
+			.replace( '#include <common>', '#include <common>\nattribute vec4 leaf;\nvarying vec3 vLeaf;\nvarying float vOwn;' )
+			// (Paint that's its own, whatever colour the copy is: rooftops.js's ownPaint. A half: a shape without a `leaf` reads as 1.)
+			.replace( '#include <color_vertex>', '#include <color_vertex>\n#ifdef USE_COLOR\nif ( abs( leaf.w - 0.5 ) < 0.1 ) vColor.rgb = color;\n#endif' )
+			.replace( '#include <begin_vertex>', '#include <begin_vertex>\nvLeaf = leaf.xyz;\nvOwn = abs( leaf.w - 0.5 ) < 0.1 ? 1.0 : 0.0;' );
 		shader.fragmentShader = shader.fragmentShader
-			.replace( '#include <common>', '#include <common>\nvarying vec3 vLeaf;\nuniform sampler2D leafPicture;\nuniform float leafReady;' )
+			.replace( '#include <common>', '#include <common>\nvarying vec3 vLeaf;\nvarying float vOwn;\nuniform sampler2D leafPicture;\nuniform float leafReady;' )
+			.replace( 'vec4 diffuseColor = vec4( diffuse, opacity );', 'vec4 diffuseColor = vec4( mix( diffuse, vec3( 1.0 ), vOwn ), opacity );' )
 			.replace( '#include <map_fragment>', `#include <map_fragment>
 // (The picture looked up whether it's a leaf or not, so its small copies are chosen right on every card.)
 vec2 leafAt = vec2( vLeaf.x * 0.25, ( 3.0 + vLeaf.y ) * 0.2 );
@@ -174,7 +177,7 @@ if ( vLeaf.z > 0.25 ) {
 
 		const own = new MeshLambertMaterial( { vertexColors: true, side: 2 } );
 		own.onBeforeCompile = patch;
-		own.customProgramCacheKey = () => 'painted-leaves';
+		own.customProgramCacheKey = () => 'painted-leaves-own';
 		// (A copy for one that's knocked loose, smash.js.)
 		own.loose = hex => { const copy = make(); copy.color.set( hex ); return copy; };
 		return own;

@@ -2,10 +2,11 @@ import { BoxGeometry, ConeGeometry, CylinderGeometry, IcosahedronGeometry } from
 import { mergeGeometries } from 'three/examples/jsm/utils/BufferGeometryUtils.js';
 import { roadGrid } from './build.js';
 import { CABINETS, NAME_SIGNS, bladesFit, nameSpot } from './kerb-kit.js';
+import { INSTEAD } from './kerb-finds-plan.js';
 import { carless } from './regions.js';
 import { KERBS, hasKerb } from './new-york-plan.js';
 import { hash } from './shop-fronts.js';
-import { box, bush, drum, part } from './rooftops.js';
+import { box, bush, drum, part, ownPaint } from './rooftops.js';
 import { setGoods } from './york-goods.js';
 
 // What stands along the streets of a built place, where the map says little: by the rules of the kerb
@@ -34,13 +35,14 @@ function makeStreetKit() {
 		firehydrant: mergeGeometries( [ drum( 0.17, 0.08, 0xffffff, 0, 0, 0, 10 ), drum( 0.12, 0.52, WHITE, 0, 0.05, 0, 10 ), part( new IcosahedronGeometry( 0.135, 1 ), WHITE, 0, 0.58, 0 ), drum( 0.045, 0.1, 0xd8d8d4, 0, 0.66, 0, 6 ),
 			part( new CylinderGeometry( 0.065, 0.065, 0.4, 8 ).rotateZ( Math.PI / 2 ), 0xd8d8d4, 0, 0.42, 0 ), part( new CylinderGeometry( 0.085, 0.085, 0.16, 8 ).rotateX( Math.PI / 2 ), 0xd8d8d4, 0, 0.4, 0.13 ) ] ),
 		kerbpost: mergeGeometries( [ drum( 0.075, 0.92, IRON, 0, 0, 0, 8 ), drum( 0.1, 0.1, IRON, 0, 0, 0, 8 ), drum( 0.09, 0.05, IRON, 0, 0.8, 0, 8 ), part( new IcosahedronGeometry( 0.085, 1 ), IRON, 0, 0.96, 0 ), drum( 0.079, 0.07, 0xc9ccc8, 0, 0.66, 0, 8 ) ] ),
-		pillarbox: mergeGeometries( [ drum( 0.24, 0.12, 0x17181a, 0, 0, 0, 14 ), drum( 0.22, 1.32, WHITE, 0, 0.1, 0, 14 ), drum( 0.26, 0.07, WHITE, 0, 1.4, 0, 14 ), part( new ConeGeometry( 0.25, 0.1, 14 ), WHITE, 0, 1.52, 0 ), box( 0.24, 0.045, 0.02, 0x101010, 0, 1.2, 0.215 ), box( 0.18, 0.13, 0.012, 0xf0eee6, 0, 0.96, 0.217 ) ] ),
-		letterbox: mergeGeometries( [ box( 0.1, 0.75, 0.1, DARK, 0, 0, 0 ), box( 0.46, 0.62, 0.36, WHITE, 0, 0.72, 0 ), box( 0.5, 0.05, 0.4, WHITE, 0, 1.33, 0 ), box( 0.32, 0.045, 0.02, 0x15161a, 0, 1.18, 0.18 ), box( 0.2, 0.14, 0.012, 0xf0eee6, 0, 0.92, 0.182 ) ] ),
+		pillarbox: ownPaint( mergeGeometries( [ drum( 0.24, 0.12, 0x17181a, 0, 0, 0, 14 ), drum( 0.22, 1.32, WHITE, 0, 0.1, 0, 14 ), drum( 0.26, 0.07, WHITE, 0, 1.4, 0, 14 ), part( new ConeGeometry( 0.25, 0.1, 14 ), WHITE, 0, 1.52, 0 ), box( 0.24, 0.045, 0.02, 0x101010, 0, 1.2, 0.215 ), box( 0.18, 0.13, 0.012, 0xf0eee6, 0, 0.96, 0.217 ) ] ) ),
+		letterbox: ownPaint( mergeGeometries( [ box( 0.1, 0.75, 0.1, DARK, 0, 0, 0 ), box( 0.46, 0.62, 0.36, WHITE, 0, 0.72, 0 ), box( 0.5, 0.05, 0.4, WHITE, 0, 1.33, 0 ), box( 0.32, 0.045, 0.02, 0x15161a, 0, 1.18, 0.18 ), box( 0.2, 0.14, 0.012, 0xf0eee6, 0, 0.92, 0.182 ) ] ) ),
 		usmail: mergeGeometries( [ ...[ [ - 0.24, - 0.2 ], [ 0.24, - 0.2 ], [ 0.24, 0.2 ], [ - 0.24, 0.2 ] ].map( ( [ x, z ] ) => box( 0.06, 0.16, 0.06, 0x20355a, x, 0, z ) ), box( 0.62, 0.86, 0.54, 0x25447c, 0, 0.14, 0 ),
 			part( new CylinderGeometry( 0.27, 0.27, 0.62, 12, 1, false, 0, Math.PI ).rotateZ( Math.PI / 2 ).rotateX( - Math.PI / 2 ), 0x25447c, 0, 1, 0 ), box( 0.44, 0.05, 0.02, 0x121a2a, 0, 0.98, 0.268 ) ] ),
-		drinks: mergeGeometries( [ box( 1.02, 1.83, 0.7, WHITE, 0, 0, 0 ), box( 0.9, 0.86, 0.015, 0xe8f2f4, 0, 0.86, 0.35 ),
-			...[ 0, 1, 2 ].flatMap( r => [ 0, 1, 2, 3, 4, 5 ].map( i => box( 0.085, 0.17, 0.02, [ 0xc8301e, 0x2f6f9f, 0x4f8f3f, 0xe8a030, 0x30343c, 0xd8d4c8 ][ ( i * 5 + r * 2 ) % 6 ], - 0.35 + i * 0.14, 0.92 + r * 0.265, 0.362 ) ) ),
-			box( 0.62, 0.18, 0.02, 0x1c1d20, - 0.08, 0.2, 0.35 ), box( 0.14, 0.3, 0.02, 0x30343c, 0.36, 0.45, 0.35 ) ] ),
+		// (A dark frame round a lit window of three rows of bottles and cans, a button under each, the coins at the right, the hatch at the foot.)
+		drinks: ownPaint( mergeGeometries( [ box( 1.02, 0.09, 0.62, 0x1c1d20, 0, 0, - 0.02 ), box( 1.02, 1.74, 0.7, WHITE, 0, 0.09, 0 ), box( 0.94, 0.98, 0.012, 0x23262a, 0, 0.76, 0.35 ), box( 0.9, 0.94, 0.014, 0xf4f8f8, 0, 0.78, 0.352 ),
+			...[ 0, 1, 2 ].flatMap( r => [ box( 0.9, 0.05, 0.02, 0x9aa3a8, 0, 0.82 + r * 0.31, 0.355 ), ...[ 0, 1, 2, 3, 4, 5, 6, 7 ].flatMap( i => { const tall = r === 2 || ( i + r ) % 3 === 0, hex = [ 0xc8301e, 0x2f6f9f, 0x4f8f3f, 0xe8a030, 0x3a2a20, 0xd8d4c8, 0x7ab0d0, 0x8a5a2a ][ ( i * 5 + r * 3 ) % 8 ]; return [ box( 0.07, tall ? 0.17 : 0.12, 0.02, hex, - 0.385 + i * 0.11, 0.87 + r * 0.31, 0.362 ), ...tall ? [ box( 0.03, 0.045, 0.02, 0xf0f0ec, - 0.385 + i * 0.11, 1.04 + r * 0.31, 0.362 ) ] : [], box( 0.06, 0.022, 0.012, ( i + r ) % 4 ? 0x2c6fb4 : 0xc83a2a, - 0.385 + i * 0.11, 0.832 + r * 0.31, 0.364 ) ]; } ) ] ),
+			box( 0.6, 0.2, 0.02, 0x1c1d20, - 0.12, 0.2, 0.35 ), box( 0.56, 0.1, 0.02, 0x4a4f54, - 0.12, 0.29, 0.356 ), box( 0.15, 0.4, 0.02, 0xb4babd, 0.37, 0.3, 0.35 ), box( 0.09, 0.05, 0.02, 0x14161a, 0.37, 0.6, 0.358 ), box( 0.08, 0.08, 0.02, 0x14161a, 0.37, 0.34, 0.358 ) ] ) ),
 		rail: mergeGeometries( [ ...[ - 0.95, 0.95 ].map( z => box( 0.05, 0.85, 0.05, 0xd4d6d4, 0, 0, z ) ), ...[ 0.3, 0.56, 0.8 ].map( y => box( 0.04, 0.05, 1.98, 0xe2e4e2, 0, y, 0 ) ) ] ),
 		// A café's own: a little round table with a chair either side, both looking at the street.
 		terrace: mergeGeometries( [ drum( 0.3, 0.03, 0x9a2a2a, 0, 0.72, 0.12, 12 ), drum( 0.03, 0.72, IRON, 0, 0, 0.12, 6 ), drum( 0.18, 0.03, IRON, 0, 0, 0.12, 8 ), drum( 0.03, 0.09, 0xf4f2ea, 0.1, 0.75, 0.15, 6 ), ...chair( - 0.5 ), ...chair( 0.5 ) ] ),
@@ -104,6 +106,8 @@ export function furnish( { city, put, fronts, net, built, coats, sign = ( kind, 
 	const { region } = fronts;
 	const europe = [ 'fr', 'it', 'es', 'de', 'eu' ].includes( region );
 	const york = hasKerb( city ), paris = KERBS[ city.region ]?.beside === 'paris', rome = city.region === 'rome', rules = york ? KERB.york : carless( city.region ) ? KERB.carless : KERB[ KERBS[ city.region ]?.beside ] ?? KERB[ region ] ?? ( region === 'cn' || region === 'kr' ? KERB.jp : europe ? KERB.fr : KERB.any );
+	// (What the map has here is where it is, and no more of it is made up: kerb-finds-plan.js.)
+	const mapped = new Set( Object.entries( city.finds?.kinds ?? {} ).flatMap( ( [ kind, n ] ) => n > 3 ? INSTEAD[ kind ] ?? [] : [] ) ), guessed = Object.entries( rules ).filter( ( [ name ] ) => ! mapped.has( name ) );
 	// (Australia and New Zealand go by Britain's rules, but for its phone boxes.)
 	const south = ( city.origin?.[ 0 ] ?? 0 ) < 0;
 	const streets = city.roads.filter( road => road[ 2 ] !== 'path' );
@@ -155,7 +159,7 @@ export function furnish( { city, put, fronts, net, built, coats, sign = ( kind, 
 
 				}
 
-				for ( const [ name, share ] of Object.entries( rules ) ) {
+				for ( const [ name, share ] of guessed ) {
 
 					if ( ( roll -= share ) >= 0 ) continue;
 					if ( name === 'phonebox' && south ) break;
@@ -173,7 +177,7 @@ export function furnish( { city, put, fronts, net, built, coats, sign = ( kind, 
 					else if ( name === 'mapboard' ) set( name, ...spot( 0, 0.7 ), way + Math.PI / 2 );
 					else if ( name === 'newsbox' ) for ( let k = 0, boxes = 2 + Math.floor( hash( seed + 1 ) * 3 ); k < boxes; k ++ ) set( name, ...spot( k * 0.56, 0.6 ), away, [ 0x2f6f9f, 0xd9483b, 0xe0a030, 0x3a7a55, 0xf0f0ea ][ Math.floor( hash( seed + 2 + k ) * 5 ) ] );
 					// (Its back to the traffic; its seat's to its own +x.)
-					else if ( name === 'bench' ) { if ( set( name, ...spot( 0, 0.95 ), away + Math.PI / 2 ) && hash( seed + 3 ) < 0.6 ) set( 'bin', ...spot( 1.5, 0.75 ), away ); }
+					else if ( name === 'bench' ) { if ( set( name, ...spot( 0, 0.95 ), away + Math.PI / 2 ) && hash( seed + 3 ) < 0.6 && ! mapped.has( 'bin' ) ) set( 'bin', ...spot( 1.5, 0.75 ), away ); }
 					else if ( name === 'planterbox' ) for ( let k = 0; k < 2; k ++ ) set( name, ...spot( k * 1.9, 0.6 ), way + Math.PI / 2 );
 					else set( name, e, n, away + ( name === 'firehydrant' ? Math.PI : 0 ), region === 'jp' && name === 'letterbox' ? 0xc8281e : TINT[ name ] ?? WHITE );
 					break;
@@ -227,7 +231,7 @@ export function furnish( { city, put, fronts, net, built, coats, sign = ( kind, 
 
 			for ( const along of [ 0.95, width - 0.95 ] ) if ( Math.abs( along - door ) > 1.5 ) set( 'stall', ...spot( along, 0.62 ), street );
 
-		} else if ( ( region === 'jp' || region === 'kr' ) && roll < 0.16 && deep > 1.4 ) {
+		} else if ( ( region === 'jp' || region === 'kr' ) && ! mapped.has( 'drinks' ) && roll < 0.16 && deep > 1.4 ) {
 
 			const from = door < width / 2 ? width - 0.62 : 0.62;
 			for ( let k = 0; k < ( roll < 0.09 ? 2 : 1 ); k ++ ) set( 'drinks', ...spot( from + ( door < width / 2 ? - 1.06 : 1.06 ) * k, 0.52 ), street, [ 0xc8281e, 0xf2f2ee, 0x2a5fa8, 0xf2f2ee ][ Math.floor( hash( i + 9 + k ) * 4 ) ] );

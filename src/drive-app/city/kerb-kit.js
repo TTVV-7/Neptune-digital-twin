@@ -1,6 +1,6 @@
 import { BoxGeometry, ConeGeometry, CylinderGeometry, SphereGeometry, TorusGeometry } from 'three';
 import { mergeGeometries } from 'three/examples/jsm/utils/BufferGeometryUtils.js';
-import { box, drum, part } from './rooftops.js';
+import { box, drum, part, ownPaint } from './rooftops.js';
 
 // The bigger things of the kerb, and those a country's known by: street name signs at the corners,
 // parked bikes, pay stations, recycling bins, power cabinets and maps of the neighbourhood nearly
@@ -8,7 +8,7 @@ import { box, drum, part } from './rooftops.js';
 // in the big cities, a steam stack in New York. Nobody's brand and no real words on any of them but the streets' names.
 // Where each goes is street-things.js's (a built place) and streetlife.js's (the listed Vancouver).
 
-const DARK = 0x2b2e31, STEEL = 0xa9aeb2, GREEN = 0x24503a, RED = 0xb3161b, PALE = 0xf0eee6;
+const DARK = 0x2b2e31, STEEL = 0xa9aeb2, GREEN = 0x24503a, RED = 0xb3161b, PALE = 0xf0eee6, WHITE = 0xffffff;
 const POSTERS = [ 0xd9483b, 0x2f6f9f, 0xe8b830, 0x7a4a9a, 0x3a8a6a, 0xe8742c ];
 
 // A tube from a to b.
@@ -46,6 +46,32 @@ function makeKerbKit() {
 		nameblades: signpost( 0x14603a ), nameblue: signpost( 0x23508c ),
 		bikehoops: mergeGeometries( [ ...hoop( - 0.1 ), ...bike( 0.17, 0xc8322a ), ...bike( - 0.2, 0x3f7fb8 ) ] ),
 		bikehoops2: mergeGeometries( [ ...hoop( - 0.1 ), ...bike( 0.17, 0xe8b02a ), ...bike( - 0.2, 0xdededa ) ] ),
+		// (A hoop with nothing locked to it.)
+		barehoop: mergeGeometries( hoop( - 0.1 ) ),
+		// A bay of a bicycle shelter: two steel posts at the back, a curved clear roof out over the bikes, a glazed back.
+		bikeroof: mergeGeometries( [ ...[ - 1.15, 1.15 ].flatMap( x => [ tube( [ x, 0, - 1.05 ], [ x, 2.1, - 1.05 ], 0.04, 0x6d7478 ), tube( [ x, 2.1, - 1.05 ], [ x, 2.42, - 0.3 ], 0.035, 0x6d7478 ), tube( [ x, 2.42, - 0.3 ], [ x, 2.4, 1.05 ], 0.035, 0x6d7478 ) ] ),
+			part( new BoxGeometry( 2.4, 0.025, 0.84 ).rotateX( - 0.4 ), 0xa9bcc2, 0, 2.27, - 0.68 ), box( 2.4, 0.025, 1.4, 0xb4c6cb, 0, 2.42, 0.37 ), box( 2.4, 0.07, 0.05, 0x6d7478, 0, 2.38, 1.06 ), box( 2.24, 1.3, 0.02, 0xb4c6cb, 0, 0.5, - 1.05 ), box( 2.3, 0.05, 0.05, 0x6d7478, 0, 0.45, - 1.05 ), box( 2.3, 0.05, 0.05, 0x6d7478, 0, 1.8, - 1.05 ) ] ),
+		// A motor scooter on its stand, its nose toward +z, the copy's colour on its panels.
+		scooter: ownPaint( mergeGeometries( [ ...[ - 0.62, 0.62 ].flatMap( z => [ part( new TorusGeometry( 0.18, 0.062, 6, 14 ).rotateY( Math.PI / 2 ), 0x17181a, 0, 0.24, z ), part( new CylinderGeometry( 0.12, 0.12, 0.07, 8 ).rotateZ( Math.PI / 2 ), 0x9ba1a5, 0, 0.24, z ) ] ),
+			box( 0.3, 0.09, 0.62, 0x26292c, 0, 0.26, 0.08 ), box( 0.32, 0.34, 0.62, 0xffffff, 0, 0.36, - 0.46 ), box( 0.26, 0.12, 0.3, 0xffffff, 0, 0.44, - 0.84 ), box( 0.29, 0.11, 0.72, 0x1b1c1e, 0, 0.71, - 0.42 ), box( 0.12, 0.07, 0.03, 0xb3261e, 0, 0.58, - 1 ),
+			part( new BoxGeometry( 0.4, 0.62, 0.07 ).rotateX( - 0.22 ), 0xffffff, 0, 0.62, 0.42 ), part( new BoxGeometry( 0.17, 0.09, 0.4 ), 0xffffff, 0, 0.47, 0.64 ), tube( [ 0, 0.24, 0.62 ], [ 0, 0.98, 0.36 ], 0.035, 0x35393c ),
+			box( 0.24, 0.14, 0.16, 0xffffff, 0, 0.92, 0.37 ), box( 0.14, 0.09, 0.03, 0xf4f0dc, 0, 0.94, 0.455 ), tube( [ - 0.33, 1.03, 0.28 ], [ 0.33, 1.03, 0.28 ], 0.018, 0x17181a ), ...[ - 0.28, 0.28 ].flatMap( x => [ tube( [ x, 1.03, 0.29 ], [ x * 1.15, 1.22, 0.31 ], 0.008, 0x17181a ), box( 0.12, 0.08, 0.02, 0x2a2d30, x * 1.15, 1.2, 0.31 ) ] ) ] ) ),
+		// A ticket machine: a tall steel cabinet with a screen, a slot, a tray and a blue head.
+		ticketpost: mergeGeometries( [ box( 0.82, 0.08, 0.62, 0x6f7377, 0, 0, 0 ), box( 0.76, 1.72, 0.54, 0xc9cdcf, 0, 0.08, 0 ), box( 0.8, 0.22, 0.58, 0x1f4e8c, 0, 1.8, 0 ), box( 0.44, 0.34, 0.02, 0x15202a, - 0.08, 1.2, 0.272 ), box( 0.38, 0.28, 0.01, 0x8fc4dc, - 0.08, 1.23, 0.284 ), box( 0.12, 0.28, 0.02, 0x2b2f33, 0.27, 1.22, 0.272 ), box( 0.4, 0.17, 0.03, 0x22262a, - 0.08, 0.7, 0.272 ), box( 0.6, 0.05, 0.02, 0xe0b030, 0, 1.68, 0.272 ) ] ),
+		// Parcel lockers: a wall of steel doors of three sizes round a screen, under a little roof.
+		parcels: mergeGeometries( [ box( 2.3, 2.05, 0.6, 0x4a4f54, 0, 0, 0 ), box( 2.45, 0.07, 0.95, 0x33373b, 0, 2.08, 0.12 ), ...[ - 0.92, - 0.46, 0.46, 0.92 ].flatMap( ( x, i ) => [ [ 0.12, 0.5 ], [ 0.65, 0.3 ], [ 0.98, 0.3 ], [ 1.31, i % 2 ? 0.66 : 0.3 ], ...i % 2 ? [] : [ [ 1.64, 0.33 ] ] ].map( ( [ y, h ] ) => box( 0.43, h, 0.02, 0xe3b21f, x, y, 0.305 ) ) ),
+			box( 0.43, 1.85, 0.02, 0x2b2f33, 0, 0.12, 0.305 ), box( 0.28, 0.22, 0.01, 0x9fcadb, 0, 1.3, 0.32 ), box( 0.2, 0.12, 0.01, 0x777c80, 0, 1.05, 0.32 ) ] ),
+		// A street recycling container: a rounded steel box with a lid of its own colour (the copy's) and a hatch.
+		bottlebank: ownPaint( mergeGeometries( [ box( 1.5, 0.12, 1.2, 0x33373a, 0, 0, 0 ), box( 1.62, 1.08, 1.3, 0x8d9396, 0, 0.12, 0 ), box( 1.66, 0.42, 1.34, WHITE, 0, 1.2, 0 ), part( new CylinderGeometry( 0.67, 0.67, 1.66, 14, 1, false, 0, Math.PI ).rotateZ( Math.PI / 2 ).rotateX( - Math.PI / 2 ).scale( 1, 0.42, 1 ), WHITE, 0, 1.62, 0 ),
+			box( 0.86, 0.26, 0.03, 0x1b1d1f, 0, 1.28, 0.67 ), box( 1.1, 0.46, 0.012, 0xf0f0ea, 0, 0.52, 0.654 ), box( 0.5, 0.05, 0.05, 0x2b2f33, 0, 1.14, 0.69 ), ...[ - 0.86, 0.86 ].map( x => box( 0.08, 0.1, 0.5, 0x33373a, x, 0.98, 0 ) ) ] ) ),
+		// A dumpster: a ribbed steel box on wheels, its front lower than its back, two black lids, sleeves for the truck's forks.
+		dumpster: ownPaint( mergeGeometries( [ box( 1.84, 0.95, 1.16, WHITE, 0, 0.18, 0 ), part( new BoxGeometry( 1.84, 0.34, 0.6 ), WHITE, 0, 1.27, - 0.28 ), ...[ - 0.6, - 0.2, 0.2, 0.6 ].map( x => box( 0.06, 0.86, 0.04, WHITE, x, 0.22, 0.59 ) ), ...[ - 0.46, 0.46 ].map( x => part( new BoxGeometry( 0.88, 0.05, 1.24 ).rotateX( 0.27 ), 0x1d1f21, x, 1.32, 0.02 ) ),
+			...[ - 0.97, 0.97 ].map( x => box( 0.1, 0.16, 0.9, WHITE, x, 0.74, 0 ) ), ...[ [ - 0.78, 0.45 ], [ 0.78, 0.45 ], [ - 0.78, - 0.45 ], [ 0.78, - 0.45 ] ].map( ( [ x, z ] ) => part( new CylinderGeometry( 0.09, 0.09, 0.06, 8 ).rotateZ( Math.PI / 2 ), 0x1d1f21, x, 0.09, z ) ) ] ) ),
+		// A public toilet: a cabin with rounded ends, a sliding door, a lit sign over it, a flat overhanging roof.
+		toiletbox: mergeGeometries( [ box( 2.1, 0.1, 2.05, 0x77797a, 0, 0, 0 ), box( 1.9, 2.4, 1.9, 0x5d6a66, 0, 0.1, 0 ), ...[ - 0.95, 0.95 ].map( x => part( new CylinderGeometry( 0.95, 0.95, 2.4, 14 ), 0x5d6a66, x, 1.3, 0 ) ), box( 2.5, 0.12, 2.15, 0x3c4543, 0, 2.5, 0 ), ...[ - 1.25, 1.25 ].map( x => part( new CylinderGeometry( 1.075, 1.075, 0.12, 14 ), 0x3c4543, x * 0.8, 2.56, 0 ) ),
+			box( 0.95, 2.02, 0.03, 0xb9c0c0, - 0.2, 0.12, 0.955 ), box( 0.05, 2.02, 0.04, 0x39403e, 0.29, 0.12, 0.957 ), box( 0.24, 0.5, 0.05, 0x2b3032, 0.6, 1, 0.955 ), box( 0.1, 0.06, 0.02, 0x6fd07a, 0.6, 1.36, 0.985 ), box( 1.2, 0.2, 0.04, 0x2f6fa8, - 0.05, 2.22, 0.955 ), ...[ - 0.35, 0, 0.35 ].map( x => box( 0.12, 0.12, 0.012, 0xf4f4ee, x - 0.05, 2.26, 0.98 ) ) ] ),
+		// A drinking fountain: a cast post with a bowl and a spout.
+		watertap: mergeGeometries( [ drum( 0.2, 0.06, 0x2f3a36, 0, 0, 0, 10 ), drum( 0.11, 0.84, 0x2f5a4a, 0, 0.06, 0, 10 ), drum( 0.21, 0.1, 0x2f5a4a, 0, 0.9, 0.04, 12 ), drum( 0.17, 0.012, 0x9fb4b8, 0, 1, 0.04, 12 ), tube( [ 0, 0.98, - 0.13 ], [ 0, 1.12, - 0.1 ], 0.018, 0xb9bfc2 ), tube( [ 0, 1.12, - 0.1 ], [ 0, 1.13, 0 ], 0.018, 0xb9bfc2 ) ] ),
 		paypost: mergeGeometries( [ box( 0.34, 0.06, 0.3, DARK, 0, 0, 0 ), box( 0.28, 1.45, 0.24, 0x4b545c, 0, 0.06, 0 ), box( 0.3, 0.2, 0.26, 0x2f6f9f, 0, 1.5, 0 ), box( 0.18, 0.12, 0.01, 0xbfd6cf, 0, 1.24, 0.122 ), box( 0.16, 0.05, 0.02, 0x15171a, 0, 1.06, 0.122 ), box( 0.12, 0.16, 0.01, 0x9aa1a6, 0, 0.84, 0.122 ),
 			part( new BoxGeometry( 0.34, 0.02, 0.3 ), 0x1d2f55, 0, 1.76, 0, 0 ) ] ),
 		recycle: mergeGeometries( [ [ - 0.52, 0x3c4146 ], [ 0, 0x2c62a0 ], [ 0.52, 0x3a7a4a ] ].flatMap( ( [ x, hex ] ) => [ box( 0.48, 1.03, 0.5, 0x54595d, x, 0, 0 ), box( 0.5, 0.16, 0.52, hex, x, 1.03, 0 ), box( 0.28, 0.12, 0.012, 0x0e0f10, x, 0.82, 0.252 ), box( 0.3, 0.3, 0.008, hex, x, 0.36, 0.252 ) ] ) ),
