@@ -10,7 +10,7 @@ import { buildWires } from './wires.js';
 
 const TOUCH = typeof navigator !== 'undefined' && navigator.maxTouchPoints > 0;
 const FAR = 420, WIRES = 340, CELL = 200;
-const CREOSOTE = 0x6a5644, ARM = 0x75624e, GLASS = 0xb9c2c6, CAN = 0x8f979b, PALE = 0xb7b3a8, ZINC = 0x98a0a4, DARK = 0x33373a;
+const CREOSOTE = 0x6a5644, ARM = 0x75624e, GLASS = 0xb9c2c6, CAN = 0x8f979b, PALE = 0xada390, ZINC = 0x98a0a4, DARK = 0x33373a;
 // Where the wires sit: [ m across its arm, m up ].
 const ARMS = [ [ - 1, 9.05 ], [ - 0.5, 9.05 ], [ 0.5, 9.05 ], [ 1, 9.05 ], [ 0, 7.05 ] ], CABLE = [ [ 0.16, 7.75 ], [ 0.17, 7.72 ], [ 0.15, 7.73 ], [ - 0.14, 6.7 ] ];
 const taper = ( r0, r1, h, hex, sides = 7 ) => part( new CylinderGeometry( r1, r0, h, sides, 1, false ), hex, 0, h / 2 - 0.4, 0 );
@@ -24,8 +24,9 @@ function kit() {
 	return models = [
 		mergeGeometries( [ taper( 0.17, 0.115, 10.1, CREOSOTE ), box( 2.3, 0.12, 0.1, ARM, 0, 8.76, 0.12 ), ...[ - 1, - 0.5, 0.5, 1 ].map( x => drum( 0.045, 0.17, GLASS, x, 8.88, 0.12, 5 ) ), ...[ - 1, 1 ].map( s => part( new BoxGeometry( 0.03, 0.86, 0.03 ).rotateZ( s * 0.96 ), DARK, s * 0.36, 8.5, 0.16 ) ), box( 0.07, 0.12, 0.3, DARK, 0, 7, 0 ) ] ),
 		mergeGeometries( [ taper( 0.13, 0.09, 8.7, 0x7a6750 ), ...hook( 0.16 ), ...hook( - 0.14 ) ] ),
-		// (The square kind, thinner toward its top.)
-		mergeGeometries( [ part( new CylinderGeometry( 0.12, 0.2, 9, 4, 1 ).rotateY( Math.PI / 4 ), PALE, 0, 4.1, 0 ), ...hook( 0.16 ), ...hook( - 0.14 ) ] ),
+		// (The square kind, thinner toward its top, with a row of hollows cast in two of its sides.)
+		mergeGeometries( [ part( new CylinderGeometry( 0.115, 0.24, 9, 4, 1 ).rotateY( Math.PI / 4 ).scale( 1, 1, 0.72 ), PALE, 0, 4.1, 0 ),
+			...Array.from( { length: 9 }, ( _, i ) => { const y = 0.75 + i * 0.78, w = 0.24 + ( 0.115 - 0.24 ) * ( y + 0.4 ) / 9; return box( w * 1.43, 0.44, w * 0.42, 0x6f695c, 0, y - 0.22, 0 ); } ), ...hook( 0.16 ), ...hook( - 0.14 ) ] ),
 		mergeGeometries( [ taper( 0.105, 0.065, 8.7, ZINC, 8 ), drum( 0.17, 0.04, 0x8d9498, 0, 0, 0, 8 ), ...hook( 0.16 ), ...hook( - 0.14 ) ] ),
 		// A transformer, on the pole's side away from its arms.
 		mergeGeometries( [ drum( 0.25, 0.82, CAN, 0, 7.35, - 0.42, 10 ), drum( 0.27, 0.05, 0x7e868a, 0, 8.17, - 0.42, 10 ), box( 0.1, 0.5, 0.14, DARK, 0, 7.5, - 0.18 ), ...[ - 0.12, 0.12 ].map( x => drum( 0.03, 0.2, GLASS, x, 8.2, - 0.42, 5 ) ) ] ),
