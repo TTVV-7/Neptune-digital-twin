@@ -56,7 +56,7 @@ export function raiseAmericas( ctx, a, b, street ) {
 	};
 	const sheet = ( u0, u1, y0, y1, out, [ s0, t0, s1, t1 ] ) => signs.quad( spot( u0, out, y0 ), spot( u1, out, y0 ), spot( u1, out, y1 ), spot( u0, out, y1 ), [ [ s0, t0 ], [ s1, t0 ], [ s1, t1 ], [ s0, t1 ] ], LIT );
 
-	const flats = name === 'latin_flats', old = name === 'casona', brick = name === 'bay_gable', tin = name === 'conventillo';
+	const flats = name === 'latin_flats', old = name === 'casona', brick = name === 'bay_gable', tin = name === 'conventillo', pots = tin && ctx.sheet === 'buenosaires-signs';
 	const n = Math.max( 1, Math.round( L / WIDE[ name ] ) ), W = L / n;
 	const shops = W > 2 && ! brick && ( street.shop || street.busy || chance( index, 2 ) < ( flats ? 0.16 : old ? 0.2 : 0.3 ) ), store = brick && street.shop && W > 2;
 	const door = n > 1 || ! ( shops || store ) ? Math.floor( chance( index, 1 ) * n ) : - 1;
@@ -78,12 +78,12 @@ export function raiseAmericas( ctx, a, b, street ) {
 		shade.copy( tint ).lerp( STEP, 0.6 );
 		plain.slab( spot( u0, 0, Math.min( g0, g1 ) - 1.5 ), spot( u1, 0, Math.min( g0, g1 ) - 1.5 ), spot( u1, 0, g ), spot( u0, 0, g ), shade );
 		if ( brick ) { terrace( k, u0, u1, g, first, up, whose ); continue; }
-		const coat = tin ? SHIP[ Math.floor( chance( index * 5 + k, 4 ) * SHIP.length ) ] : tint;
+		const coat = pots ? SHIP[ Math.floor( chance( index * 5 + k, 4 ) * SHIP.length ) ] : tint;
 		const wears = kind === 'door' ? tile( up, WAY_IN, whose ) : kind === 'wall' ? tile( up, GROUND, whose ) : tile( up, kind === 'goods' ? GOODS : kind === 'cafe' ? CAFE : SHUTTER, whose, dressing );
 		face( u0, u1, g, first, box( 0, 1, k ), wears, coat );
 		if ( eave <= first + 0.02 ) continue;
-		// (La Boca's: a new pot of paint to every sheet or two.)
-		if ( tin ) for ( let v = 1; v < up; v ++ ) { const y0 = first + ( v - 1 ) * storey, y1 = v === up - 1 ? eave : y0 + storey; face( u0, u1, y0, y1, box( 0, 1, k ), tile( up, chance( index * 7 + k, v + 5 ) < 0.6 ? UPPER : BLANK, whose + v * 17 ), SHIP[ Math.floor( chance( index * 9 + k * 3, v + 40 ) * SHIP.length ) ] ); }
+		// (La Boca's: a new pot of paint to every sheet or two. Valparaiso's are one colour each, all over.)
+		if ( tin ) for ( let v = 1; v < up; v ++ ) { const y0 = first + ( v - 1 ) * storey, y1 = v === up - 1 ? eave : y0 + storey; face( u0, u1, y0, y1, box( 0, 1, k ), tile( up, chance( index * 7 + k, v + 5 ) < 0.6 ? UPPER : BLANK, whose + v * 17 ), pots ? SHIP[ Math.floor( chance( index * 9 + k * 3, v + 40 ) * SHIP.length ) ] : tint ); }
 		else face( u0, u1, first, eave, [ [ k, 1 ], [ k + 1, 1 ], [ k + 1, up ], [ k, up ] ], facade( up ) );
 
 	}
@@ -259,11 +259,11 @@ export function raiseAmericas( ctx, a, b, street ) {
 	// La Boca: a gallery of planks across the upper floor, washing on it, its rail another colour again.
 	function galleries() {
 
-		block( 0, L, 0, 0.14, eave - 0.05, eave + 0.16, SHIP[ Math.floor( chance( index, 40 ) * SHIP.length ) ] );
-		if ( out < 0.4 || up < 1 ) return;
+		block( 0, L, 0, 0.14, eave - 0.05, eave + 0.16, pots ? SHIP[ Math.floor( chance( index, 40 ) * SHIP.length ) ] : WHITE );
+		if ( out < 0.4 || up < 1 || ! pots && chance( index, 46 ) < 0.65 ) return;
 		for ( let f = 0; f < Math.min( up, 2 ); f ++ ) {
 
-			const y = highest + f * storey, whole = chance( index + f, 41 ) < 0.5, first = whole ? 0 : Math.floor( chance( index + f, 42 ) * n ), u0 = first * W + 0.1, u1 = ( whole ? L : ( first + 1 ) * W ) - 0.1, rail = SHIP[ Math.floor( chance( index + f, 43 ) * SHIP.length ) ];
+			const y = highest + f * storey, whole = chance( index + f, 41 ) < 0.5, first = whole ? 0 : Math.floor( chance( index + f, 42 ) * n ), u0 = first * W + 0.1, u1 = ( whole ? L : ( first + 1 ) * W ) - 0.1, rail = ! pots ? WHITE : SHIP[ Math.floor( chance( index + f, 43 ) * SHIP.length ) ];
 			block( u0, u1, 0, out, y - 0.12, y + 0.02, DARK );
 			strip( iron, spot( u0, out - 0.04, y ), spot( u1, out - 0.04, y ), 1, u1 - u0, BARS, rail );
 			for ( const u of [ u0, u1 ] ) strip( iron, spot( u, 0, y ), spot( u, out - 0.04, y ), 1, out, BARS, rail );
