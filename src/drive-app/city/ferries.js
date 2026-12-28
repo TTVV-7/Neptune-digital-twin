@@ -9,6 +9,7 @@ export const BOATS = {
 	star: { long: 34, beam: 8.8, speed: 5.5, both: true },
 	cat: { long: 27, beam: 8.4, speed: 9.5 },
 	small: { long: 18, beam: 4.6, speed: 5 },
+	car: { long: 78, beam: 17, speed: 7, both: true },
 };
 // Ones known by their route's name.
 const KNOWN = [ { name: /staten island ferry/i, boat: 'orange' }, { name: /\bseabus\b/i, boat: 'seabus' }, { name: /(central|wan chai) - tsim sha tsui/i, boat: 'star' } ];
@@ -39,9 +40,11 @@ function spots( line ) {
  * The routes sailed in a square.
  * @param pieces { name, line: [ [ x, y ] ... ] }: a line can be cut where a tile of the map ends
  * @param half the square's half side; wet( x, y ): whether there's open water there, in the square
- * @returns [ { boat, name, line: [ [ x, y ] ... ], gone: which ends go on out of sight (1 its start, 2 its end) } ], the known ones first
+ * @param driven( x, y ): whether a road that cars drive on ends there: the route takes them
+ * @param theirs( x, y ): whether a landmark's own berth is there, with its own ships in it: no other car ferry comes in
+ * @returns [ { boat, name, line: [ [ x, y ] ... ], gone: which ends go on out of sight (1 its start, 2 its end), landings: where it comes in: [ { shore: [ x, y ], bow: [ x, y ] (as near as the boat's bow comes), piles } ] } ], the known ones first
  */
-export function planFerries( pieces, { half, wet } ) {
+export function planFerries( pieces, { half, wet, driven = () => false, theirs = () => false } ) {
 
 	const made = [], inBox = ( [ x, y ], more = 0 ) => Math.abs( x ) <= half + more && Math.abs( y ) <= half + more;
 	const sea = ( x, y ) => ! inBox( [ x, y ] ) || wet( x, y );
@@ -57,17 +60,30 @@ export function planFerries( pieces, { half, wet } ) {
 		const known = KNOWN.find( k => k.name.test( name ) );
 		// (On a canal or a narrow river, a small one.)
 		const across = run.filter( ( _, i ) => i % 4 === 2 ).map( p => { const i = run.indexOf( p ), q = run[ Math.min( run.length - 1, i + 1 ) ], b = run[ i - 1 ], l = Math.hypot( q[ 0 ] - b[ 0 ], q[ 1 ] - b[ 1 ] ) || 1, [ nx, ny ] = [ - ( q[ 1 ] - b[ 1 ] ) / l, ( q[ 0 ] - b[ 0 ] ) / l ]; return [ - 45, - 30, - 15, 0, 15, 30, 45 ].filter( s => sea( p[ 0 ] + nx * s, p[ 1 ] + ny * s ) ).length; } ).sort( ( a, b ) => a - b );
-		const boat = known?.boat ?? ( ( across[ across.length >> 1 ] ?? 7 ) < 6 ? 'small' : 'cat' ), room = BOATS[ boat ].long / 2 + 2;
+		const takes = ( inBox( run[ 0 ] ) && driven( ...run[ 0 ] ) || inBox( run.at( - 1 ) ) && driven( ...run.at( - 1 ) ) ) && ( across[ across.length >> 1 ] ?? 7 ) >= 5;
+		if ( takes && ( theirs( ...run[ 0 ] ) || theirs( ...run.at( - 1 ) ) ) ) continue;
+		const boat = known?.boat ?? ( takes ? 'car' : ( across[ across.length >> 1 ] ?? 7 ) < 6 ? 'small' : 'cat' ), room = BOATS[ boat ].long / 2 + 2;
 		// Each end: out of sight past the edge, or as near its landing as the boat has water under all of it.
-		const gone = ( inBox( run[ 0 ] ) ? 0 : 1 ) + ( inBox( run.at( - 1 ) ) ? 0 : 2 ), n = Math.ceil( room / STEP );
+		// (Or where the map's line just stops, out on the water: a car ferry has only the ends with a road.)
+		const stops = p => boat === 'car' && ! driven( ...p ), gone = ( inBox( run[ 0 ] ) && ! stops( run[ 0 ] ) ? 0 : 1 ) + ( inBox( run.at( - 1 ) ) && ! stops( run.at( - 1 ) ) ? 0 : 2 ), n = Math.ceil( room / STEP );
 		const afloat = i => { for ( let k = - n; k <= n; k ++ ) { const p = run[ i + k ]; if ( p && ! sea( ...p ) ) return false; if ( ! p && ( i + k < 0 ? ! ( gone & 1 ) : ! ( gone & 2 ) ) ) return false; } return true; };
 		let a = 0, b = run.length - 1;
 		if ( ! ( gone & 1 ) ) while ( a < run.length && ! afloat( a ) ) a ++;
 		if ( ! ( gone & 2 ) ) while ( b > a && ! afloat( b ) ) b --;
 		if ( a > 30 || run.length - 1 - b > 30 ) continue;
+		const ends = [ run[ 0 ], run.at( - 1 ) ];
 		run = run.slice( a, b + 1 );
 		if ( run.length * STEP < 180 || run.filter( p => ! sea( ...p ) ).length > run.length * 0.08 ) continue;
-		made.push( { boat, name, line: run, gone, first: known ? 1 : 0 } );
+		const landings = [ 0, 1 ].filter( k => ! ( gone & ( k ? 2 : 1 ) ) ).map( k => { const shore = ends[ k ], [ x, y ] = k ? run.at( - 1 ) : run[ 0 ], l = Math.hypot( shore[ 0 ] - x, shore[ 1 ] - y ), off = BOATS[ boat ].long / 2; return { shore, bow: [ x + ( shore[ 0 ] - x ) / ( l || 1 ) * off, y + ( shore[ 1 ] - y ) / ( l || 1 ) * off ], gap: l - off }; } );
+		// (The piles a car ferry comes in between, wider farther out: [ m past its bow, across ]; none on a quay beside it.)
+		if ( boat === 'car' ) for ( const one of landings ) {
+
+			const l = Math.hypot( one.bow[ 0 ] - one.shore[ 0 ], one.bow[ 1 ] - one.shore[ 1 ] ) || 1, c = ( one.bow[ 0 ] - one.shore[ 0 ] ) / l, s = ( one.bow[ 1 ] - one.shore[ 1 ] ) / l;
+			one.piles = [ 1, - 1 ].flatMap( side => [ [ 3, 2.4 ], [ 24, 3 ], [ 46, 4.2 ] ].map( ( [ d, more ] ) => [ d, side * ( BOATS.car.beam / 2 + more ) ] ) ).filter( ( [ d, z ] ) => [ [ 0, 0 ], [ 3, 0 ], [ - 3, 0 ], [ 0, 3 ], [ 0, - 3 ] ].every( ( [ u, v ] ) => sea( one.bow[ 0 ] + c * ( d + u ) - s * ( z + v ), one.bow[ 1 ] + s * ( d + u ) + c * ( z + v ) ) ) ).map( q => q.map( v => Math.round( v * 10 ) / 10 ) );
+
+		}
+
+		made.push( { boat, name, line: run, gone, landings, first: known ? 1 : 0 } );
 
 	}
 
@@ -107,7 +123,8 @@ export function sailing( { boat, line, gone } ) {
 	};
 
 	const along = t => { let i = Math.min( n, Math.max( 1, Math.floor( t / trip * n ) ) ); while ( i > 1 && when[ i - 1 ] > t ) i --; while ( i < n && when[ i ] < t ) i ++; return all / n * ( i - 1 + ( t - when[ i - 1 ] ) / ( when[ i ] - when[ i - 1 ] ) ); };
-	return { round, at( time ) {
+	return { round, // (When it has just come in, at an end that isn't out of sight.)
+		docked: gone & 2 ? gone & 1 ? null : round - REST + 1 : trip + 1, at( time ) {
 
 		const t = ( time % round + round ) % round, half = round / 2, out = t < half, gone_ = ( t % half ), under = gone_ < trip, s = under ? along( gone_ ) : all, d = out ? s : all - s;
 		// (By where its two ends would be on the line, so that it comes round a bend as it goes.)

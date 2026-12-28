@@ -20,7 +20,14 @@ export function buildFerries( routes ) {
 	for ( const [ i, [ route, later ] ] of list.entries() ) {
 
 		const mesh = new Mesh( shape( route.boat ), steelPaint() ), wake = new Mesh( square, foam ), { long, beam } = BOATS[ route.boat ];
-		if ( ! times.has( route ) ) times.set( route, { table: sailing( route ), start: 0.17 + times.size * 0.29 } );
+		if ( ! times.has( route ) ) {
+
+			// (One that takes cars is in at its ramp to begin with: it's far the most of the time.)
+			const table = sailing( route ), start = route.boat === 'car' && route.landings?.length && table.docked != null ? table.docked / table.round : 0.17 + times.size * 0.29;
+			times.set( route, { table, start } );
+
+		}
+
 		const { table, start } = times.get( route );
 		mesh.name = `ferry-${ route.boat }`;
 		mesh.castShadow = ! TOUCH;
@@ -200,6 +207,37 @@ const DRAW = {
 		p.beam( [ 2, 7.2, 0 ], [ 1.4, 10, 0 ], 0.14, 0.14, WHITE );
 		rail( p, - 9, 1.4, 4.95, () => 3.7, GREY, 7 );
 		for ( let x = - 8; x < 0.5; x += 1.6 ) for ( const s of [ - 1, 1 ] ) p.box( x - 0.3, x + 0.3, 4.95, 5.7, s * 1.9 - 1, s * 1.9 + 1, 0x2a78b8 );
+
+	},
+
+	// One that takes cars: the same at both ends, its long car deck open there, a cabin the length of it above, a bridge at each end.
+	car( p ) {
+
+		const w = 8.3, d = plan( 39, w, 0.7, 0.62 ), c = plan( 39, w - 0.5, 0.75, 0.8 );
+		hull( p, 39, 2.4, w, 0x1f3f63, WHITE, 0.7, 0.6, 0x5d6468 );
+		// The car deck's sides, with openings along them; its ends open.
+		for ( const s of [ - 1, 1 ] ) for ( let x = - 31; x < 30.9; x += 6.2 ) { const e = x + 6.2; p.quad( [ x, 2.4, s * d( x ) ], [ e, 2.4, s * d( e ) ], [ e, 3.9, s * d( e ) ], [ x, 3.9, s * d( x ) ], [ 0, 0, s ], WHITE ); p.quad( [ x, 3.9, s * d( x ) ], [ x + 1.1, 3.9, s * d( x + 1.1 ) ], [ x + 1.1, 5.9, s * d( x + 1.1 ) ], [ x, 5.9, s * d( x ) ], [ 0, 0, s ], WHITE ); p.quad( [ x, 5.9, s * d( x ) ], [ e, 5.9, s * d( e ) ], [ e, 7.2, s * d( e ) ], [ x, 7.2, s * d( x ) ], [ 0, 0, s ], WHITE ); p.quad( [ x, 2.4, s * ( d( x ) - 1.4 ) ], [ e, 2.4, s * ( d( e ) - 1.4 ) ], [ e, 7, s * ( d( e ) - 1.4 ) ], [ x, 7, s * ( d( x ) - 1.4 ) ], [ 0, 0, s ], DARK ); }
+		storey( p, - 33, 33, 7.2, 7.5, d, d, 0x1f3f63, { steps: 14, roof: 0x7f8a86 } );
+		// (Cars on it, seen from its ends.)
+		for ( const s of [ - 1, 1 ] ) for ( const [ k, z ] of [ - 4, 0, 4 ].entries() ) { const hex = [ 0xa03028, 0xdadcdd, 0x35506e, 0x3a3d40, 0xb8bcbe, 0x6d7a55 ][ ( k + ( s > 0 ? 3 : 0 ) ) % 6 ]; p.box( s * 29 - 2.2, s * 29 + 2.2, 2.7, 3.5, z - 0.9, z + 0.9, hex ); p.box( s * 29 - 1.2, s * 29 + 1.2, 3.5, 4.1, z - 0.75, z + 0.75, GLASS ); }
+		storey( p, - 25, 25, 7.5, 10.4, c, c, WHITE, { windows: { y0: 8.4, y1: 9.6, every: 2.7, wide: 2.1 }, steps: 14 } );
+		storey( p, - 27, 27, 10.4, 10.65, c, c, WHITE, { steps: 14 } );
+		for ( const s of [ - 1, 1 ] ) {
+
+			p.box( s * 20 - 3, s * 20 + 3, 10.65, 11.6, - 5, 5, WHITE );
+			p.box( s * 20 - 2.6, s * 20 + 2.6, 11.6, 14, - 4.6, 4.6, WHITE );
+			p.box( s * 20 - 2.66, s * 20 + 2.66, 12.3, 13.5, - 4.66, 4.66, GLASS );
+			p.box( s * 20 - 3.1, s * 20 + 3.1, 14, 14.25, - 5.6, 5.6, 0x1f3f63 );
+			p.beam( [ s * 18.5, 14.2, 0 ], [ s * 18.5, 19.5, 0 ], 0.22, 0.22, WHITE );
+			p.box( s * 9 - 2, s * 9 + 2, 10.65, 11.8, s * 5.9 - 0.8, s * 5.9 + 0.8, ORANGE );
+			// (Its ramp, up.)
+			p.box( s * 38.4 - 0.2, s * 38.4 + 0.2, 2.5, 4.4, - 3.4, 3.4, GREY );
+
+		}
+
+		p.box( - 2.6, 2.6, 10.65, 16.4, - 1.6, 1.6, 0x1f3f63 );
+		p.box( - 2.65, 2.65, 14.2, 15.4, - 1.65, 1.65, WHITE );
+		rail( p, - 26, 26, 10.65, c, WHITE, 14 );
 
 	},
 

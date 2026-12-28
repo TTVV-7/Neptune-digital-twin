@@ -54,6 +54,8 @@ import { buildStands } from './stands.js';
 import { buildPlatforms } from './platforms.js';
 import { buildSheds } from './sheds.js';
 import { buildServices } from './services.js';
+import { buildBulk } from './bulk.js';
+import { buildLandings } from './ferry-landings.js';
 import { buildPower } from './power.js';
 import { powerTest } from './power-plan.js';
 import { buildGrounds } from './grounds.js';
@@ -1470,7 +1472,7 @@ async function openCity( id, { hold = false } = {} ) {
 		const onStream = streamTest( streams );
 		// (Nor over a ramp down to a tunnel.)
 		const onCut = openingTest( built.under.openings );
-		const onField = airfieldTest( data.airport ), onPower = powerTest( data.power ), onYard = groundsTest( data.grounds ), onStand = groundsTest( data.stands ), onHillway = groundsTest( data.inclines ), onPlatform = groundsTest( data.platforms ), underShed = groundsTest( data.sheds ), onApron = groundsTest( data.services ), claimed = ( e, n ) => !! onField?.clear( e, n ) || !! onPower?.( e, n ) || !! onYard?.( e, n ) || !! onStand?.( e, n ) || !! onHillway?.( e, n ) || onPlatform?.( e, n ) || underShed?.( e, n ) || onApron?.( e, n ) || onCut( e, n, 0.8 ) || !! built.sports?.on( e, n ) || onFeature( e, n ) || onStream( e, n );
+		const onField = airfieldTest( data.airport ), onPower = powerTest( data.power ), onYard = groundsTest( data.grounds ), onStand = groundsTest( data.stands ), onHillway = groundsTest( data.inclines ), onPlatform = groundsTest( data.platforms ), underShed = groundsTest( data.sheds ), onApron = groundsTest( data.services ), onHeap = groundsTest( data.bulk ), claimed = ( e, n ) => !! onField?.clear( e, n ) || !! onPower?.( e, n ) || !! onYard?.( e, n ) || !! onStand?.( e, n ) || !! onHillway?.( e, n ) || onPlatform?.( e, n ) || underShed?.( e, n ) || onApron?.( e, n ) || onHeap?.( e, n ) || onCut( e, n, 0.8 ) || !! built.sports?.on( e, n ) || onFeature( e, n ) || onStream( e, n );
 		if ( hero ) built.colliders.add( hero.scene );
 		if ( hero ) weatherHero( hero.scene, built.heightAt );
 		// What's knocked flying when it's driven into, and scores (smash.js): the files below hand
@@ -1555,6 +1557,8 @@ async function openCity( id, { hold = false } = {} ) {
 			if ( built.sheds ) built.group.add( built.sheds.group );
 			built.services = data.services ? buildServices( data.services ) : null;
 			if ( built.services ) built.group.add( built.services.group );
+			built.bulk = data.bulk ? buildBulk( data.bulk ) : null;
+			if ( built.bulk ) built.group.add( built.bulk.group );
 			built.worship = data.worship ? buildWorship( data.worship, built.heightAt ) : null;
 			if ( built.worship ) built.group.add( built.worship.group );
 			// (Wind turbines, pylons and their wires, solar farms.)
@@ -1569,6 +1573,8 @@ async function openCity( id, { hold = false } = {} ) {
 
 				built.ferries = buildFerries( data.ferries );
 				built.group.add( built.ferries.group );
+				built.landings = buildLandings( data.ferries );
+				if ( built.landings ) built.group.add( built.landings.group );
 
 			} catch ( error ) { console.warn( 'City Drive: no ferries', error ); }
 
@@ -1663,11 +1669,11 @@ async function openCity( id, { hold = false } = {} ) {
 		// Cut into squares, so only what's in view and near is drawn.
 		await stage( 0.72, 'Planting the trees' );
 		openUp( built.group, built.under.openings );
-		built.tiles = tileCity( built.group, { skip: new Set( [ 'far', 'water', 'stand', 'platform', 'shed', 'shed-glass', 'service', 'service-name' ] ), purse: arrivals.purse } );
+		built.tiles = tileCity( built.group, { skip: new Set( [ 'far', 'water', 'stand', 'platform', 'shed', 'shed-glass', 'service', 'service-name', 'bulk', 'landing' ] ), purse: arrivals.purse } );
 		useFastRaycast( built.colliders );
 		// (After the cut, or it'd be cut and shown: it's only there to run into.)
 		if ( built.fronts?.solid ) { built.colliders.add( built.fronts.solid ); useFastRaycast( built.fronts.solid ); }
-		for ( const { solid } of [ built.stands, built.platforms, built.sheds, built.services ].filter( Boolean ) ) if ( solid ) { built.colliders.add( solid ); useFastRaycast( solid ); }
+		for ( const { solid } of [ built.stands, built.platforms, built.sheds, built.services, built.bulk, built.landings ].filter( Boolean ) ) if ( solid ) { built.colliders.add( solid ); useFastRaycast( solid ); }
 		if ( built.streetlife?.solid ) { built.colliders.add( built.streetlife.solid ); useFastRaycast( built.streetlife.solid ); }
 		built.group.add( flung );
 		scene.add( built.group );
@@ -1855,7 +1861,7 @@ async function openCity( id, { hold = false } = {} ) {
 
 		// What's been added since the first cut (squares' paving, car parks, bridges, wires) in squares too.
 		openUp( built.group, built.under.openings );
-		built.lateTiles = tileCity( built.group, { skip: new Set( [ 'far', 'water', 'grass', 'stand', 'platform', 'shed', 'shed-glass', 'service', 'service-name' ] ), purse: arrivals.purse } );
+		built.lateTiles = tileCity( built.group, { skip: new Set( [ 'far', 'water', 'grass', 'stand', 'platform', 'shed', 'shed-glass', 'service', 'service-name', 'bulk', 'landing' ] ), purse: arrivals.purse } );
 		await stage( 0.92, 'Placing the landmarks' );
 		// The landmarks (Blender's models), solid like the buildings.
 		try {
@@ -2744,7 +2750,7 @@ function countDriving( dt ) {
 // The small things shown only near the camera (yards, parked cars, benches, roof fans...): tens of
 // thousands of little squares of them in a big city, so a part of them is looked through each frame,
 // in turn, and all of them at once when the camera's jumped (or something's been knocked about).
-const NEAR_THINGS = [ [ 'extras', 'district', 'models' ], [ 'streetlife', 'features', 'shops', 'kerb' ], [ 'gardens', 'rooftops', 'fronts', 'works', 'power', 'worship', 'grounds', 'stands', 'platforms', 'sheds', 'services' ], [ 'streams', 'elevated', 'overpasses' ] ];
+const NEAR_THINGS = [ [ 'extras', 'district', 'models' ], [ 'streetlife', 'features', 'shops', 'kerb' ], [ 'gardens', 'rooftops', 'fronts', 'works', 'power', 'worship', 'grounds', 'stands', 'platforms', 'sheds', 'services', 'bulk', 'landings' ], [ 'streams', 'elevated', 'overpasses' ] ];
 const nearLast = { of: null, turn: 0, at: new Vector3(), knocked: 0 };
 function showNear() {
 

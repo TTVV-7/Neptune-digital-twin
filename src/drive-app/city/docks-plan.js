@@ -25,7 +25,7 @@ const LIVERY = [ [ 'port-crane', 'port-crane-up' ], [ 'port-crane-white', 'port-
 const SHIPS = [ 'port-ship-pale', 'port-ship-black', 'port-ship-blue' ];
 
 // The straight quays round some ground: { x, y (one end), dir, long }, the water on the left of `dir`.
-function quaysOf( pieces, { wet, half } ) {
+export function quaysOf( pieces, { wet, half } ) {
 
 	const shore = [];
 	for ( const ring of pieces ) {
