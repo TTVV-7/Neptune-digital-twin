@@ -747,14 +747,15 @@ export const airfieldMaterial = over => dressed( 'airfield', { polygonOffset: tr
 		${ WET }`,
 } );
 
-// A car park (car-park-shapes.js). pave.x: what it's made of, as an airport's pavement: 0 asphalt, 1 concrete, 2 grass, 3 gravel.
+// A car park (car-park-shapes.js). pave.x: what it's made of, as an airport's pavement: 0 asphalt, 1 concrete, 2 grass, 3 gravel; or a
+// golf course's (golf-plan.js): 4 fairway, 5 tee, 6 green, 7 sand, 8 the turf round a bunker, 9 rough, with pave.y the way it's mown.
 export const lotMaterial = () => dressed( 'lot', { polygonOffset: true, polygonOffsetFactor: - 0.5, polygonOffsetUnits: - 2 }, {
-	attributes: 'attribute vec4 pave;\nvarying float vMade;',
-	vertex: 'vMade = pave.x;',
-	pars: 'varying float vMade;',
+	attributes: 'attribute vec4 pave;\nvarying vec2 vMade;',
+	vertex: 'vMade = pave.xy;',
+	pars: 'varying vec2 vMade;',
 	colour: /* glsl */`
-		float made = floor( vMade + 0.5 ), broad = gNoise( at * 0.021 + 2.0 ), blot = gNoise( at * 0.31 + 5.0 ), fine = gNoise( at * 1.7 );
-		vec4 tile = G_TILE( at, 1.2, made < 0.5 ? 0.0 : made < 1.5 ? 1.0 : made < 2.5 ? 2.0 : 5.0 );
+		float made = floor( vMade.x + 0.5 ), broad = gNoise( at * 0.021 + 2.0 ), blot = gNoise( at * 0.31 + 5.0 ), fine = gNoise( at * 1.7 );
+		vec4 tile = G_TILE( at, 1.2, made < 0.5 ? 0.0 : made < 1.5 ? 1.0 : made < 2.5 ? 2.0 : made < 3.5 ? 5.0 : made > 6.5 && made < 7.5 ? 5.0 : 2.0 );
 		vec3 c;
 		bump = tile.gb - 0.5;
 		if ( made < 0.5 ) {
@@ -774,7 +775,19 @@ export const lotMaterial = () => dressed( 'lot', { polygonOffset: true, polygonO
 			c *= 1.0 - 0.25 * smoothstep( 0.62, 0.9, gNoise( at * 0.62 + 21.0 ) * 0.7 + fine * 0.3 );
 			bump *= 0.7;
 		} else if ( made < 2.5 ) c = gLit( mix( vec3( 0.120, 0.165, 0.058 ), vec3( 0.215, 0.190, 0.100 ), smoothstep( 0.4, 0.8, blot * 0.5 + fine * 0.5 ) ), tile, 0.8, 1.0 );
-		else c = gLit( mix( vec3( 0.27, 0.245, 0.205 ), vec3( 0.37, 0.345, 0.30 ), blot * 0.6 + fine * 0.4 ), tile, 0.95, 1.0 );
+		else if ( made > 3.5 ) {
+			// (at.x is west: the mower's way on the map, turned to it.)
+			vec2 along = vec2( - sin( vMade.y ), cos( vMade.y ) ), way = vec2( dot( at, along ), dot( at, vec2( along.y, - along.x ) ) );
+			#define G_STRIPES( across, wide ) smoothstep( - 0.12, 0.12, sin( ( across ) * 3.14159 / wide ) )
+			if ( made < 4.5 ) c = mix( vec3( 0.082, 0.150, 0.036 ), vec3( 0.112, 0.188, 0.048 ), G_STRIPES( way.y + 0.8 * broad, 4.5 ) ) * ( 0.85 + 0.3 * blot );
+			else if ( made < 5.5 ) c = mix( vec3( 0.090, 0.165, 0.040 ), vec3( 0.118, 0.205, 0.052 ), G_STRIPES( way.x, 1.3 ) ) * ( 0.9 + 0.2 * blot );
+			else if ( made < 6.5 ) c = mix( vec3( 0.125, 0.235, 0.060 ), vec3( 0.155, 0.275, 0.074 ), 0.5 * G_STRIPES( way.x, 1.0 ) + 0.5 * G_STRIPES( way.y, 1.0 ) ) * ( 0.93 + 0.14 * blot );
+			else if ( made < 7.5 ) c = vec3( 0.66, 0.575, 0.425 ) * ( 0.88 + 0.16 * blot + 0.10 * gBand( ( fract( ( way.y + 0.4 * blot ) / 0.3 ) - 0.5 ) * 0.3, 0.05, px ) );
+			else if ( made < 8.5 ) c = mix( vec3( 0.070, 0.118, 0.032 ), vec3( 0.120, 0.150, 0.050 ), blot * 0.6 + fine * 0.4 );
+			else c = mix( vec3( 0.072, 0.122, 0.034 ), vec3( 0.108, 0.150, 0.046 ), broad * 0.4 + blot * 0.4 + fine * 0.2 );
+			c = gLit( c, tile, made > 6.5 && made < 7.5 ? 0.35 : made > 7.5 ? 1.0 : 0.5, 0.6 );
+			bump *= made > 7.5 ? 1.0 : 0.3;
+		} else c = gLit( mix( vec3( 0.27, 0.245, 0.205 ), vec3( 0.37, 0.345, 0.30 ), blot * 0.6 + fine * 0.4 ), tile, 0.95, 1.0 );
 		diffuseColor.rgb *= max( c, vec3( 0.012 ) );
 		${ WET }`,
 } );

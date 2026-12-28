@@ -199,3 +199,13 @@ test( "Rio's rocks have their real summits, and nothing else is moved", () => {
 	assert.equal( peaked( - 22.94945, - 43.15655, 500 ), 500 );
 
 } );
+
+test( "Chile's port hills wear painted iron, and only the city itself", () => {
+
+	assert.equal( regionAt( -33.0425, -71.627 ), 'valparaiso' );
+	assert.equal( regionAt( -53.163, -70.911 ), 'chilesouth' );
+	assert.equal( regionAt( -42.48, -73.764 ), 'chilesouth' );
+	assert.equal( regionAt( -33.45, -70.66 ), 'plata' );
+	for ( const name of [ 'valparaiso', 'chilesouth' ] ) { assert.ok( regionStyles( name ).includes( 'conventillo' ) && regionStyles( name ).includes( 'americas_trim' ) ); assert.ok( REGIONS[ name ].paint.conventillo.length > 8 ); }
+
+} );

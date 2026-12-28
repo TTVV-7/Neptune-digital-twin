@@ -185,10 +185,10 @@ const dice = ( a, b, c = 0 ) => { const v = Math.sin( a * 12.9898 + b * 78.233 +
  * A few, the same ones each time: a fifth of a small place's stalls, and no more than about `most` in all, which in a big
  * empty lot stand together here and there as people leave them, not one by one all over it.
  */
-export function carsIn( rows, most = 150 ) {
+export function carsIn( rows, most = 150, shade = null ) {
 
 	const cars = [];
-	let all = 0;
+	let all = 0, shaded = 0;
 	for ( let k = 3; k < ( rows?.length ?? 0 ); k += 4 ) all += rows[ k ];
 	if ( ! all ) return cars;
 	const share = Math.min( 0.2, most / all ), thick = Math.min( 0.4, Math.max( 0.2, share * 4 ) ), some = share / thick;
@@ -198,7 +198,10 @@ export function carsIn( rows, most = 150 ) {
 		for ( let i = 0; i < rows[ k + 3 ]; i ++ ) {
 
 			const along = ( i + 0.5 ) * STALL, e = x + iy * along + ix * DEEP / 2, n = y - ix * along + iy * DEEP / 2;
-			if ( dice( Math.floor( e / 34 ), Math.floor( n / 34 ) ) > some || dice( rows[ k ], rows[ k + 1 ], i ) > thick ) continue;
+			// (The shaded stalls, under a roof on posts, fill first; none where a post stands.)
+			const cool = !! shade?.on( e, n );
+			if ( cool ? shaded >= most * 0.4 || dice( rows[ k ], rows[ k + 1 ], i ) > 0.55 || shade.posts.some( ( [ px, py ] ) => Math.abs( ( px - e ) * ix + ( py - n ) * iy ) < 2.7 && Math.abs( ( px - e ) * iy - ( py - n ) * ix ) < 1.15 ) : dice( Math.floor( e / 34 ), Math.floor( n / 34 ) ) > some || dice( rows[ k ], rows[ k + 1 ], i ) > thick ) continue;
+			if ( cool ) shaded ++;
 			cars.push( [ e, n, turn, k * 31 + i ] );
 
 		}

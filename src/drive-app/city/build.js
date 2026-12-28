@@ -23,6 +23,7 @@ import { deckGrid, deckJoints, outline } from './deck-joints.js';
 import { deckGates, gateLining, wallAround, wallOpenings } from './deck-gates.js';
 import { buildTunnels, cutOpenings, tunnelParts } from './tunnels.js';
 import { pondSurfaces, seaDistance, shoreline, toTheWall } from './shore.js';
+import { moundHeight } from './breakwaters-plan.js';
 import { buildSea, pondMaterial, waterTime } from './water.js';
 import { buildLandmarks, loadLandmarks } from './landmarks.js';
 import { airfieldMaterial, GROUND, laidMaterial, landMaterial, lotMaterial, paintMaterial, pathMaterial, roadMaterial, plazaMaterial, walkMaterial, wonderMaterial } from './ground-materials.js';
@@ -33,7 +34,7 @@ import { drivesOn } from './driving-side.js';
 import { Sheet, buildPavement, builtUp, groundLook, keep, pavementTest, planCrossings, regionOf, streetField, overWalks, LIFTS } from './pavement.js';
 import { HIGHWAY, SLIP, besideHighway, highwayGrid, layout } from './highways.js';
 import { layAirfield } from './airfield-shapes.js';
-import { layLots } from './car-park-shapes.js';
+import { layGolf, layLots } from './car-park-shapes.js';
 import { lotTest } from './car-parks.js';
 import { airfieldTest } from './airfields.js';
 import { layPlazas, plazaTest } from './plazas.js';
@@ -417,7 +418,16 @@ function quayAt( ground, i ) {
 }
 
 // The ground's height (m above sea level) at (east, north), between its grid's points.
+// (And the breakwaters out in the sea, finer than its grid: breakwaters-plan.js.)
 export function groundHeight( ground, east, north ) {
+
+	const land = landHeight( ground, east, north ), mound = ground.mounds ? moundHeight( ground.mounds, east, north ) : null;
+	return mound === null ? land : Math.max( land, mound );
+
+}
+
+/** The land by itself, with no breakwaters on it. */
+export function landHeight( ground, east, north ) {
 
 	const { columns, rows, spacing, west, north: top, heights } = ground;
 	const c = Math.min( Math.max( ( east - west ) / spacing, 0 ), columns - 1.001 );
@@ -710,6 +720,7 @@ function buildGround( ground, city = null, look = null, close = null ) {
 		// (What it's made of close up: ground-materials.js.)
 		close.land = { colour, ...groundLook( ground, names, city?.roads ?? [], close.built, look?.ground?.gravel ) };
 		close.material = materialOf( 'land', look );
+		close.dry = look?.ground?.dry;
 		// (The shore's own points, shore.js, after the grid's, look as the nearest of the grid's do.)
 		const { splat, lay } = close.land, own = columns * rows, extra = shore.position.length / 3;
 		const allSplat = new Uint8Array( ( own + extra ) * 4 ), allLay = new Float32Array( ( own + extra ) * 3 );
@@ -1639,7 +1650,13 @@ function buildRoads( city, colliders, group, at, close = null ) {
 			onWalk = walksOf( city, made.test );
 			if ( city.street?.plazas?.length ) add( colliders, layPlazas( city.street.plazas, { field, at, keep, sheet: new Sheet( [ [ 'uv', 2 ], [ 'laid', 1 ] ] ) } ).mesh( materialOf( 'plaza' ) ), 'plazas' );
 			// The car parks (car-parks.js), and their stalls' lines.
-			if ( city.lots?.length ) add( colliders, layLots( city.lots, city.bays, { ground: city.ground, at, sheet: new Sheet( [ [ 'pave', 4 ] ] ), white: ( ...corners ) => lines.white.quad( ...corners ) } ).mesh( materialOf( 'lot' ) ), 'lots' );
+			if ( city.lots?.length || city.golf ) {
+
+				const sheet = new Sheet( [ [ 'pave', 4 ] ] );
+				if ( city.golf ) layGolf( city.golf, { ground: city.ground, at, sheet, rough: ( close.dry ?? 0 ) > 0.3 } );
+				add( colliders, layLots( city.lots ?? [], city.bays, { ground: city.ground, at, sheet, white: ( ...corners ) => lines.white.quad( ...corners ) } ).mesh( materialOf( 'lot' ) ), 'lots' );
+
+			}
 			if ( city.airport ) {
 
 				const { apron, taxi, runway, white, yellow } = layAirfield( city.airport, { at, half: city.size[ 0 ] / 2 } );

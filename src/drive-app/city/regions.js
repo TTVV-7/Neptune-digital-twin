@@ -50,6 +50,9 @@ const CLAY_DARK = [ '#8d4b3a', '#7e4538', '#9c5542', '#6d4038' ];
 const ASPHALT = [ '#6a635b', '#5a5651', '#7a6d60', '#524d48', '#756d66', '#63564b', '#6d6964' ];
 // (Sheet metal, painted or bare: build.js lays these as standing seams, not tiles.)
 export const TIN = [ '#9aa3a6', '#8c9698', '#7d6a5c', '#a4543f', '#5f7f86', '#b0b4b2' ];
+// (Chile's port houses: iron painted whatever was left over from the ships, weathered a little; and their roofs, mostly bare or rusting.)
+const PORT_TIN = [ '#e1b95b', '#729eb8', '#c46d61', '#8cb5a1', '#e1996e', '#a5c5d0', '#d48d95', '#ede8d9', '#7b997d', '#e9d188', '#957fa1', '#d07965', '#bac6b6', '#60889e' ];
+const PORT_ROOFS = [ '#9aa3a6', '#8c9698', '#8a6a55', '#a4604a', '#b0b4b2', '#7d6a5c', '#8a7f74' ];
 const GLASS = [ 'glass_fins', 'glass_fins', 'glass_blue', 'glass_dark', 'glass_banded', 'metal_panel' ];
 const SHUTTERS = [ '#3f6b57', '#4c7a86', '#6f7f6a', '#7a5a42', '#8ba3a0', '#3d5a72', '#93a58a', '#5b4436' ];
 const DOORS = [ '#1f3a5a', '#7c1f24', '#1d1e20', '#2f5641', '#c9a23a', '#5a6f7a', '#e6e3da', '#4a2f52' ];
@@ -809,6 +812,14 @@ for ( const [ name, like, own ] of [
 	[ 'reykjavik', 'nordic', { bank: 1, even: 60, typical: 9, mid: [ 'stucco_apartments', 'stucco_apartments', 'concrete_office', 'glass_banded' ], low: [ 'stucco_apartments', 'house_timber', 'stucco_apartments', 'house_timber', 'stucco_apartments' ], shop: [ 'house_timber', 'stucco_apartments', 'shopfront' ], house: [ 'house_timber', 'house_timber', 'house_stucco' ],
 		paint: { ...REGIONS.nordic.paint, house_timber: [ '#f1efe8', '#a8443a', '#4d7396', '#e6c766', '#f1efe8', '#7fa08a', '#dfe3e2', '#5b6f7c', '#c9d2d4', '#8b3a30' ], stucco_apartments: [ '#eeece4', '#dcd9cf', '#f2efe6', '#d3d6d4', '#e9dfc6', '#c9cdca' ], house_stucco: [ '#f1efe8', '#e2dfd4', '#d6dad8', '#eadfc2' ] },
 		roof: { ...REGIONS.nordic.roof, house: [ 10, 'gabled', 0.8, [ '#a5382f', '#8f342c', '#3f6b52', '#3d5a78', '#44494c', '#b9bcb9', '#7c332c' ] ], low: [ 9, 'gabled', 0.6, [ '#a5382f', '#44494c', '#3f6b52', '#3d5a78', '#6b6f70' ] ] } } ],
+	// Valparaiso, its hills over the port: houses of corrugated iron on timber, each its own colour, under flat-pitched iron roofs, stepped up one over the other; plastered
+	// merchants' blocks down on the flat. And the painted iron and shingle houses of Chile's south, steep-roofed for the rain (Chiloe, Puerto Montt, Punta Arenas).
+	[ 'valparaiso', 'plata', { typical: 7, towers: [ 'latin_flats', 'tower_white', 'latin_flats' ], mid: [ 'casona', 'latin_flats', 'conventillo', 'latin_flats' ], low: [ 'conventillo', 'conventillo', 'casona', 'conventillo' ], shop: [ 'casona', 'conventillo' ], house: [ 'conventillo', 'conventillo', 'house_stucco', 'conventillo' ],
+		paint: { conventillo: PORT_TIN, casona: [ '#e8d6b0', '#d9a878', '#c9b48e', '#e6dfd0', '#b9c4bc', '#d8b46a', '#c98a72' ], latin_flats: [ '#e6dfd0', '#d8cbb4', '#cfd4d0', '#e3c9a6', '#d9b9a4' ], house_stucco: [ '#ead9b4', '#d99a78', '#a9c2c4', '#e6c25e', '#c7d2b4', '#efe9dc' ], '*': [ '#e8d6b0', '#d9b48e', '#cfd6d2', '#e9dcc2', '#c9d3bc' ] },
+		roof: { house: [ 7, 'gabled', 0.3, PORT_ROOFS ], low: [ 9, 'gabled', 0.25, PORT_ROOFS ] }, also: [ 'americas_trim' ], fronts: [ 'casona', 'conventillo', 'latin_flats' ], ownPaint: true } ],
+	[ 'chilesouth', 'plata', { typical: 6, towers: [ 'concrete_office', 'latin_flats' ], mid: [ 'latin_flats', 'concrete_office', 'conventillo' ], low: [ 'house_timber', 'conventillo', 'house_timber' ], shop: [ 'conventillo', 'house_timber' ], house: [ 'house_timber', 'conventillo', 'house_timber' ],
+		paint: { conventillo: PORT_TIN, house_timber: PORT_TIN, latin_flats: [ '#e6dfd0', '#d8cbb4', '#cfd4d0', '#d9b9a4' ], '*': [ '#e8d6b0', '#cfd6d2', '#d9b48e', '#e9e4d8' ] },
+		roof: { house: [ 9, 'gabled', 0.7, [ '#8f342c', '#5f7f86', '#9aa3a6', '#3f6b52', '#7d6a5c', '#a4543f' ] ], low: [ 9, 'gabled', 0.55, [ '#8f342c', '#9aa3a6', '#5f7f86', '#3f6b52' ] ] }, also: [ 'americas_trim' ], fronts: [ 'conventillo' ], ownPaint: true } ],
 	// Moscow: wide streets of heavy cream and brick-red blocks. St Petersburg: long level fronts in yellow, rose and sea green, granite along every river.
 	[ 'moscow', 'east', { square: 1500, bank: 4, even: 60, clearance: 8, towers: [ 'slabs', 'glass_fins', 'slabs', 'glass_blue', 'tower_white' ], mid: [ 'wien', 'slabs', 'wien', 'wien', 'glass_banded' ], low: [ 'wien', 'wien', 'stucco_apartments', 'wien' ], typical: 19, paint: { ...REGIONS.east.paint, wien: [ '#e6cf9e', '#e9dcbc', '#d9b27e', '#dcc3a4', '#efe6d0', '#cfae8a', '#d8d2c0', '#c9d0c0', '#b98a70' ] } } ],
 	[ 'petersburg', 'east', { square: 1500, bank: 2.6, even: 60, clearance: 4, hump: 0.5, footway: 2.2, towers: [ 'slabs', 'slabs', 'glass_fins' ], mid: [ 'wien', 'wien', 'wien', 'wien', 'slabs' ], low: [ 'wien', 'wien', 'wien', 'wien', 'stucco_apartments' ], shop: [ 'wien' ], typical: 18, paint: { ...REGIONS.east.paint, wien: [ '#e6c47a', '#e0b06a', '#d9a890', '#c9d3c0', '#a9c4b6', '#efe2c0', '#dcb68e', '#e9d3a6', '#c98a78', '#d6d9d0' ] } } ],
@@ -840,6 +851,8 @@ const CITIES = [
 	[ 'mexico', [ [ 19.4, - 99.17, 17 ] ] ],
 	[ 'buenosaires', [ [ - 34.603, - 58.43, 12 ] ] ],
 	[ 'saopaulo', [ [ - 23.565, - 46.655, 13 ] ] ],
+	// (Valparaiso itself, not Viña's towers along the beach.)
+	[ 'valparaiso', [ [ - 33.05, - 71.625, 5.2 ] ] ],
 	// (Chicago to its edge, along the lake from Evanston to the South Side. Los Angeles from the river to the sea. Las Vegas and its suburbs.)
 	[ 'chicago', [ [ 41.88, - 87.69, 18 ] ] ],
 	[ 'losangeles', [ [ 34.05, - 118.355, 18 ] ] ],
@@ -956,6 +969,7 @@ const BOXES = [
 	[ 'sunbelt', [ 18.5, 22.6, - 161, - 154 ] ],
 	[ 'latin', [ 7, 32.6, - 118, - 80 ], [ [ - 118, 32.53 ], [ - 114.8, 32.5 ], [ - 111, 31.33 ], [ - 108.2, 31.4 ], [ - 106.5, 31.76 ], [ - 104.5, 29.6 ], [ - 102.7, 29.7 ], [ - 101, 29.4 ], [ - 99.5, 27.5 ], [ - 97.1, 25.9 ], [ - 82, 24.2 ], [ - 80, 24.2 ] ] ],
 	[ 'latin', [ 7, 24, - 90, - 59 ] ],
+	[ 'chilesouth', [ - 56, - 39.5, - 76, - 71.6 ] ], [ 'chilesouth', [ - 55.2, - 52.4, - 71.6, - 67 ] ],
 	[ 'plata', [ - 56, - 29.5, - 76, - 53 ] ],
 	[ 'latin', [ - 34, 13, - 93, - 34 ] ],
 	[ 'sunbelt', [ 24, 30.6, - 88, - 79.8 ] ],

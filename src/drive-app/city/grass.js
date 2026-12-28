@@ -1,4 +1,5 @@
 import { CanvasTexture, Color, DataTexture, DoubleSide, FloatType, InstancedBufferGeometry, LinearFilter, Mesh, MeshLambertMaterial, NearestFilter, RedFormat, Vector2, Vector4, Float32BufferAttribute } from 'three';
+import { mownRings } from './golf-plan.js';
 import { WIND } from './wind.js';
 
 // Grass near the camera: tufts of blades over the parks, meadows, marshes and scrub, swaying in the
@@ -110,6 +111,10 @@ function growthMap( city, { look = null, lots = [], paving = [], town = null } )
 	for ( const [ points ] of city.buildings ?? [] ) ring( points );
 	for ( const points of lots ?? [] ) ring( points );
 	for ( const [ made, points ] of city.lots ?? [] ) if ( made !== 2 ) ring( points );
+	// (Nor on the rough close round a fairway.)
+	g.lineWidth = ( look?.ground?.dry ?? 0 ) > 0.3 ? 9 / per : 0.8 / per;
+	for ( const [ , points ] of mownRings( city.golf ) ) ring( points );
+	g.lineWidth = 0.8 / per;
 	for ( const [ e, n, heading, wide, long ] of paving ?? [] ) {
 
 		g.save();

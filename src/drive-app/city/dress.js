@@ -12,7 +12,7 @@
 // (a few MB a square to fetch: the names are made up here).
 import { Group } from 'three';
 import { bridgeParts } from './bridges.js';
-import { roadGrid, roadIndex, streetGrid } from './build.js';
+import { landHeight, roadGrid, roadIndex, streetGrid } from './build.js';
 import { buildingTest, districtParts, squareTest } from './district.js';
 import { elevatedParts, planElevated } from './elevated.js';
 import { overParts, planOver, trackTest } from './rail-bridge-parts.js';
@@ -36,6 +36,11 @@ import { buildStands } from './stands.js';
 import { buildPlatforms } from './platforms.js';
 import { buildSheds, hallTest } from './sheds.js';
 import { buildServices } from './services.js';
+import { courseRings } from './golf-plan.js';
+import { buildPins } from './features.js';
+import { buildBreakwaters } from './breakwaters.js';
+import { buildGates } from './gates.js';
+import { buildOpenRoofs } from './open-roofs.js';
 import { buildBulk } from './bulk.js';
 import { buildLandings } from './ferry-landings.js';
 import { buildPower } from './power.js';
@@ -124,7 +129,7 @@ export async function plantSquare( square, { kinds, look, wild, trees = true, sh
 	const listed = work => smashWith( smash, work );
 	if ( ! await pause() ) return null;
 	// (Its sports pitches first: nothing else is put down on one.)
-	for ( const onYard of [ groundsTest( city.grounds ), groundsTest( city.stands ), groundsTest( city.inclines ), groundsTest( city.platforms ), groundsTest( city.sheds ), groundsTest( city.services ), groundsTest( city.bulk ) ] ) if ( onYard ) { const others = work.skip; work.skip = ( e, n ) => onYard( e, n ) || !! others?.( e, n ); }
+	for ( const onYard of [ groundsTest( city.grounds ), groundsTest( city.stands ), groundsTest( city.inclines ), groundsTest( city.platforms ), groundsTest( city.sheds ), groundsTest( city.services ), groundsTest( city.bulk ), groundsTest( city.roofs ), city.golf ? lotTest( courseRings( city.golf ) ) : null ] ) if ( onYard ) { const others = work.skip; work.skip = ( e, n ) => onYard( e, n ) || !! others?.( e, n ); }
 	const onPower = powerTest( city.power );
 	if ( onPower ) { const others = work.skip; work.skip = ( e, n ) => onPower( e, n ) || !! others?.( e, n ); }
 	const sports = city.pitches ? step( 'sports', () => buildSports( city.pitches, at, { built: work.built, roadsNear: work.roadsNear, graded: true } ) ) : null;
@@ -212,6 +217,10 @@ export async function furnishSquare( square, planted, { models, crowd, look, sma
 		[ 'power', () => { if ( city.power ) put( 'power', buildPower( city.power, at ), shadows ); } ],
 		[ 'works', () => { if ( city.works ) put( 'works', buildWorks( city.works, at ), shadows ); } ],
 		[ 'grounds', () => { if ( city.grounds ) put( 'grounds', buildGrounds( city.grounds, at ), shadows ); } ],
+		[ 'pins', () => { if ( city.golf?.pins.length ) put( 'pins', buildPins( city.golf.pins, at ), shadows ); } ],
+		[ 'gates', () => { if ( city.gates ) put( 'gates', buildGates( city.gates, at ), shadows ); } ],
+		[ 'breakwaters', () => { if ( city.ground.mounds || city.breakwaters ) put( 'breakwaters', buildBreakwaters( city, { ground: ( e, n ) => landHeight( city.ground, e, n ), half: city.size[ 0 ] / 2, share: small ? 0.45 : 0.8 } ), shadows ); } ],
+		[ 'openRoofs', () => { if ( city.roofs?.list.length ) put( 'openRoofs', buildOpenRoofs( city.roofs ), shadows ); } ],
 		[ 'services', () => { if ( city.services ) put( 'services', buildServices( city.services ), shadows ); } ],
 		[ 'landings', () => { const made = city.ferries?.length ? buildLandings( city.ferries ) : null; if ( made ) put( 'landings', made, shadows ); } ],
 		[ 'bulk', () => { if ( city.bulk ) put( 'bulk', buildBulk( city.bulk ), shadows ); } ],
