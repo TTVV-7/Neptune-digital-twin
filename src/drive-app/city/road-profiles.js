@@ -11,10 +11,11 @@ const STEP = 5;		// m between the points a height's worked out at
 const PASSES = 90;	// each evens over about 3.5 m more: all of them, over some 35 m either way
 const MOST = 12;		// m a road's moved from its ground at most
 const TIE = 2.5;	// m: how near another street a dead end counts as on it
+const LANE = 2.95;	// m: half the width of the narrowest street that isn't a lane or a driveway
 const EASY = 1.2, ROUGH = 5;	// m/s2 up and down at 20 m/s: smooth enough as it is, and wanting all of it
 
 /**
- * @param roads [ { id, line: [ [ x, y ], ... ] (m), held (its ends stay where they are) } ]
+ * @param roads [ { id, line: [ [ x, y ], ... ] (m), wide (half its width, if known) } ]
  * @param ground( x, y ) the land's height
  * @param half half the square's side (m): what's by its edge keeps its height, so that the next square's road meets it
  * (Or by another edge, `edge( x, y )`; and no street moved more than `most` m.)
@@ -29,7 +30,7 @@ export function roadProfiles( roads, ground, half, { most = MOST, edge = ( x, y 
 	// and uneven ones even out unevenly).
 	const uses = new Map(), keyOf = ( [ x, y ] ) => `${ Math.round( x * 10 ) },${ Math.round( y * 10 ) }`;
 	for ( const { line } of roads ) line.forEach( ( p, i ) => uses.set( keyOf( p ), ( uses.get( keyOf( p ) ) ?? 0 ) + ( i && i < line.length - 1 ? 1 : 2 ) ) );
-	for ( const { id, line } of roads ) {
+	for ( const { id, line, wide = 0 } of roads ) {
 
 		const at = [ shared( ...line[ 0 ] ) ], along = [ 0 ];
 		let far = 0, from = 0;
@@ -54,13 +55,13 @@ export function roadProfiles( roads, ground, half, { most = MOST, edge = ( x, y 
 		}
 
 		for ( let i = 1; i < at.length; i ++ ) if ( at[ i ] !== at[ i - 1 ] ) { const gap = Math.max( 0.5, along[ i ] - along[ i - 1 ] ); links[ at[ i ] ].push( at[ i - 1 ], gap ); links[ at[ i - 1 ] ].push( at[ i ], gap ); }
-		runs.push( { id, at, along } );
+		runs.push( { id, at, along, wide } );
 
 	}
 
 	// A dead end stays as it is: it may be where a bridge or a tunnel begins. But one that stops on another street, where
 	// the map has no shared point, is as high as that is there.
-	const count = xs.length, tied = [], cells = new Map(), cellOf = ( x, y ) => Math.floor( x / 10 ) * 65536 + Math.floor( y / 10 );
+	const count = xs.length, tied = [], on = new Map(), cells = new Map(), cellOf = ( x, y ) => Math.floor( x / 10 ) * 65536 + Math.floor( y / 10 );
 	runs.forEach( ( { at }, run ) => { for ( let i = 1; i < at.length; i ++ ) { const key = cellOf( ( xs[ at[ i ] ] + xs[ at[ i - 1 ] ] ) / 2, ( ys[ at[ i ] ] + ys[ at[ i - 1 ] ] ) / 2 ); if ( ! cells.has( key ) ) cells.set( key, [] ); cells.get( key ).push( run, at[ i - 1 ], at[ i ] ); } } );
 	runs.forEach( ( { at }, run ) => {
 
@@ -77,13 +78,52 @@ export function roadProfiles( roads, ground, half, { most = MOST, edge = ( x, y 
 					const [ other, a, b ] = [ list[ k ], list[ k + 1 ], list[ k + 2 ] ];
 					if ( other === run || a === i || b === i ) continue;
 					const ex = xs[ b ] - xs[ a ], ey = ys[ b ] - ys[ a ], t = Math.max( 0, Math.min( 1, ( ( xs[ i ] - xs[ a ] ) * ex + ( ys[ i ] - ys[ a ] ) * ey ) / ( ex * ex + ey * ey || 1 ) ) ), d = Math.hypot( xs[ a ] + ex * t - xs[ i ], ys[ a ] + ey * t - ys[ i ] );
-					if ( d < least ) { least = d; by = [ i, a, b, t ]; }
+					if ( d < least ) { least = d; by = [ i, a, b, t ]; on.set( i, other ); }
 
 				}
 
 			}
 
 			if ( by ) tied.push( by );
+
+		}
+
+	} );
+
+	// Where a narrower street or a driveway comes out of a wider one, its first few metres are as high as that is beside
+	// them: climbing from its middle, it stood up out of a street along a hillside like a wedge. (Not a street proper:
+	// it's driven fast enough to feel the edge of that.)
+	const through = new Map(), mouths = [];
+	runs.forEach( ( { at }, run ) => at.forEach( ( i, k ) => { if ( links[ i ].length > 2 ) { if ( ! through.has( i ) ) through.set( i, [] ); through.get( i ).push( run, k ); } } ) );
+	runs.forEach( ( { at, wide }, run ) => {
+
+		for ( const [ end, i ] of [ [ at[ 0 ], at[ 1 ] ], [ at[ at.length - 1 ], at[ at.length - 2 ] ] ] ) {
+
+			if ( at.length < 3 || wide >= LANE || fixed[ i ] ) continue;
+			const by = through.get( end ) ?? ( on.has( end ) ? runs[ on.get( end ) ].at.flatMap( ( _, k ) => [ on.get( end ), k ] ) : [] );
+			let least = Infinity, tie = null;
+			for ( let n = 0; n < by.length; n += 2 ) {
+
+				const other = runs[ by[ n ] ], k = by[ n + 1 ];
+				if ( by[ n ] === run || other.wide < wide + 0.2 ) continue;
+				for ( const [ a, b ] of [ [ other.at[ k - 1 ], other.at[ k ] ], [ other.at[ k ], other.at[ k + 1 ] ] ] ) {
+
+					if ( a === undefined || b === undefined || a === i || b === i ) continue;
+					const ex = xs[ b ] - xs[ a ], ey = ys[ b ] - ys[ a ], t = ( ( xs[ i ] - xs[ a ] ) * ex + ( ys[ i ] - ys[ a ] ) * ey ) / ( ex * ex + ey * ey || 1 ), d = Math.hypot( xs[ a ] + ex * t - xs[ i ], ys[ a ] + ey * t - ys[ i ] );
+					// (Beside it, not where it carries on past that one's end.)
+					if ( t >= 0 && t <= 1 && d < least && d < other.wide + wide ) { least = d; tie = [ i, a, b, t ]; }
+
+				}
+
+			}
+
+			if ( ! tie ) continue;
+			tied.push( tie );
+			fixed[ i ] = true;
+			mouths.push( i );
+			// (And it doesn't pull at the wider one's own height.)
+			const from = links[ end ], k = from.indexOf( i );
+			if ( from.length > 2 && k >= 0 && ! ( k & 1 ) ) from.splice( k, 2 );
 
 		}
 
@@ -98,6 +138,7 @@ export function roadProfiles( roads, ground, half, { most = MOST, edge = ( x, y 
 
 	}
 
+	for ( const i of mouths ) bend[ i ] = ROUGH;
 	let want = Float64Array.from( bend, b => Math.min( 1, Math.max( 0, ( b - EASY ) / ( ROUGH - EASY ) ) ) );
 	for ( let pass = 0; pass < 12; pass ++ ) {
 
@@ -370,9 +411,10 @@ export function bedHeight( beds, x, y, land ) {
 
 		high /= whole;
 		// (Where streets meet, a corner's as high as each at that one's edge, and between them by how near each is: ended at its
-		// own shelf's edge, one uphill had a step there of a metre and more. On a street, the others by it hardly count.)
-		const half = facts[ list[ from ] * FACTS + 9 ], e = least - half, q = 1 - Math.min( least, half ) / wide, edge = 1 - half / wide, fade = 1 - e / ( wide - half + REACH );
-		const w = e > 0 ? fade * fade / ( ( e + 0.1 ) * ( e + 0.1 ) ) : 100 * ( q * q * q * q + 1e-6 ) / ( edge * edge * edge * edge + 1e-6 );
+		// own shelf's edge, one uphill had a step there of a metre and more. On a street, the others by it hardly count,
+		// least of all a narrow one with no sidewalk: along the top of a wall, it would lift the edge of the street below.)
+		const half = facts[ list[ from ] * FACTS + 9 ], e = least - half, q = Math.max( 0, 1 - least / wide ), edge = 1 - half / wide, fade = 1 - e / ( wide - half + REACH );
+		const w = Math.max( q * q * q * q, e > 0 ? ( edge * edge * edge * edge + 1e-6 ) * fade * fade / ( ( 1 + 10 * e ) * ( 1 + 10 * e ) ) : 1e-6 );
 		sum += high * w;
 		weight += w;
 		if ( least - wide < past ) past = least - wide;

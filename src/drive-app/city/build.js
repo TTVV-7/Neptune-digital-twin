@@ -33,7 +33,7 @@ import { linesOf, sectionOf } from './street-section.js';
 import { cycleway, lanePaint, layMarks } from './lane-marks.js';
 import { parkingSides } from './kerbside.js';
 import { drivesOn } from './driving-side.js';
-import { Sheet, buildPavement, builtUp, groundLook, keep, pavementTest, planCrossings, regionOf, streetField, overWalks, LIFTS } from './pavement.js';
+import { DRAPE, LEDGE, Sheet, buildPavement, builtUp, groundLook, keep, pavementTest, planCrossings, regionOf, streetField, overWalks, LIFTS } from './pavement.js';
 import { HIGHWAY, SLIP, besideHighway, highwayGrid, layout } from './highways.js';
 import { layAirfield } from './airfield-shapes.js';
 import { layGolf, layLots } from './car-park-shapes.js';
@@ -83,8 +83,6 @@ const PAVED_WALK = [ [ 1, 0 ], [ 1, 0 ], [ 1, 0 ], [ 1, 0 ] ];
 const LIFT = { path: 0.12, walk: 0.15, minor: 0.18, major: 0.24 };
 // How far sidewalks reach past a street's edge (m).
 const SIDEWALK = 2.5;
-// Streets are draped over the ground at least this often (m).
-const DRAPE = 2.5;
 // The lowest anything stands (m above sea level): a quay's or a pier's deck.
 const SHORE = 0.8;
 const KIND_COLOURS = {
@@ -1218,6 +1216,23 @@ function buildRoads( city, colliders, group, at, close = null ) {
 
 		}
 
+		// Where a side street or a driveway runs into a wider street: on that one's surface (level at its own middle's
+		// height, its end stuck up out of a street on a slope like a wedge).
+		const onto = ( q, own ) => {
+
+			if ( ! close || heights ) return own;
+			let high = null;
+			for ( const o of field.listAt( q.x, q.y ) ) {
+
+				if ( o.deck || o.road === roadNumber - 1 || o.half <= half + 0.2 ) continue;
+				const dx = q.x - o.ax, dy = q.y - o.ay, t = dx * o.ux + dy * o.uy;
+				if ( t > 0 && t < o.long && Math.abs( dx * o.uy - dy * o.ux ) < o.half ) { const y = field.height( o, q.x, q.y ) - 0.01; if ( Math.abs( y - own ) < LEDGE ) high = Math.max( high ?? y, y ); }
+
+			}
+
+			return high ?? own;
+
+		};
 		let travelled = 0;
 		const target = kind === 'path' ? paths : isRed( roadNumber - 1 ) ? laid[ 4 ] : laid[ surfaceKind ] ?? roads;
 		// For its asphalt's wear: its lanes (each's width, and how far they reach from its middle).
@@ -1257,7 +1272,7 @@ function buildRoads( city, colliders, group, at, close = null ) {
 			// A street in a place built from the open map lies level across (place.js cut its shelf in
 			// the hill), unless what's left of the hill still rises over an edge (the ground's a height
 			// every 10 m); a footpath, and a city's streets, follow the ground at each edge.
-			const edge = ( q, i ) => heights ? ( ramp ? Math.max( h( i ), at( q.x, q.y ) + lift ) : h( i ) ) : graded && kind !== 'path' ? Math.max( h( i ), at( q.x, q.y ) + lift ) : Math.max( at( q.x, q.y ), level[ i ] - 0.6 ) + crown[ i ] + lift;
+			const edge = ( q, i ) => heights ? ( ramp ? Math.max( h( i ), at( q.x, q.y ) + lift ) : h( i ) ) : graded && kind !== 'path' ? onto( q, Math.max( h( i ), at( q.x, q.y ) + lift ) ) : Math.max( at( q.x, q.y ), level[ i ] - 0.6 ) + crown[ i ] + lift;
 			const corners = [ [ - la.x, edge( la, i ), la.y ], [ - ra.x, edge( ra, i ), ra.y ], [ - rb.x, edge( rb, i + 1 ), rb.y ], [ - lb.x, edge( lb, i + 1 ), lb.y ] ];
 			// (What it ends in at a joint: any gap left between the pieces there is filled in, below.)
 			for ( const [ end, from ] of [ [ i === 0 && joined[ 0 ], 0 ], [ i === p.length - 2 && joined[ 1 ], 2 ] ] ) if ( end ) {

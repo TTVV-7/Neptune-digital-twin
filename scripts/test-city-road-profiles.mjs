@@ -3,6 +3,7 @@ import test from 'node:test';
 import assert from 'node:assert/strict';
 import { bedHeight, bedsOf, roadProfiles } from '../src/drive-app/city/road-profiles.js';
 import { groundHeight, landHeight } from '../src/drive-app/city/build.js';
+import { streetField } from '../src/drive-app/city/pavement.js';
 
 const half = 300, spacing = 10, columns = 61, rows = 61;
 // A steep hillside, as rough as an open height map has it: some metres up or down every 30 m or so.
@@ -105,3 +106,32 @@ test( 'inside a steep bend there is no step', () => {
 } );
 
 test( 'no beds, no change', () => assert.equal( bedHeight( [ 0, 0, 0, 500, 100, 0, 500, 30, 3 ], 400, 400, 7 ), 7 ) );
+
+test( 'a street at the foot of a wall is level up to its edge, whatever runs along the top', () => {
+
+	// 8 m wide with sidewalks at 10 m; its neighbour 5.5 m wide with none, 6 m higher, their edges a hand over each other.
+	const beds = [ 0, 0, 0, 1000, 1000, 0, 1000, 40, 28, 1, 0, 66, 1600, 1000, 66, 1600, 28, 3 ];
+	for ( const y of [ 0, 2, 3.5, 3.95 ] ) assert.ok( Math.abs( bedHeight( beds, 50, y, 0 ) - 10 ) < 0.1, `${ y }: ${ bedHeight( beds, 50, y, 0 ) }` );
+
+} );
+
+test( 'a driveway leaves a street along a hillside level with it', () => {
+
+	const slope = x => 100 + x * 0.25, heights = landOf( slope ), grid = { heights, columns, rows, spacing, west: - half, north: half };
+	const profiles = roadProfiles( [ { id: 0, line: [ [ 0, - 270 ], [ 0, 270 ] ], wide: 4 }, { id: 1, line: [ [ 0, 5 ], [ 60, 5 ] ], wide: 2.5 } ], ( x, y ) => landHeight( grid, x, y ), half );
+	assert.ok( Math.abs( profiles.get( 1 )( 4 ) - profiles.get( 0 )( 275 ) ) < 0.05 );
+	assert.ok( profiles.get( 1 )( 60 ) > 114 );
+	assert.ok( Math.abs( profiles.get( 0 )( 275 ) - 100 ) < 0.05 );
+
+} );
+
+test( 'round a steep bend the curb is as high as the road is there', () => {
+
+	// 1 in 5 up to the north, a street round a corner of 40 degrees; build.js lays the road to the line that halves it.
+	const at = ( x, y ) => y * 0.2, field = streetField( [ [ [ 0, - 200, 0, 0, - 129, 153 ], 8, 'minor', null ] ], at ), [ a, b ] = field.segments;
+	assert.ok( a.after === b && b.before === a );
+	const t = Math.tan( 20 * Math.PI / 180 ), inner = [ - 4, - 4 * t ];
+	for ( const s of [ a, b ] ) assert.ok( Math.abs( field.laid( s, ...inner ) - Math.max( 0, at( ...inner ) ) - s.lift ) < 0.03, `${ field.laid( s, ...inner ) }` );
+	for ( let d = 0; d < 6; d += 0.5 ) assert.ok( Math.abs( field.laid( a, - 3.8, - 4 * t - d ) - field.height( a, - 3.8, - 4 * t - d ) ) < 0.12 );
+
+} );
