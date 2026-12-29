@@ -54,3 +54,14 @@ test( 'London, Vienna and Montreal have their own listed street trees, whole fil
 	assert.equal( await listedTrees( 48.8566, 2.3522, [ [ 14, 8298, 5636 ] ], site ), null, 'Paris\'s list isn\'t ours to use' );
 
 } );
+
+test( 'a banyan by a road is a fig with no roots hanging down into the lanes', async () => {
+
+	const { Planting } = await import( '../src/drive-app/city/foliage.js' );
+	const planting = new Planting( { kinds: {} } );
+	planting.byRoad = ( x, z, r ) => Math.abs( x ) < 4 + r;
+	const kind = x => planting.list[ planting.add( 'banyan', x, 0, 0, 0, 1 ) ].name;
+	assert.equal( kind( 6 ), 'laurel' );
+	assert.equal( kind( 12 ), 'banyan' );
+
+} );

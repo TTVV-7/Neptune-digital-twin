@@ -340,6 +340,8 @@ float leafy = 1.0, leafShade = 0.7, vSunlit = 1.0;` )
 const part = x => x - Math.floor( x );
 const toward = ( x, to, step ) => x < to ? Math.min( to, x + step ) : Math.max( to, x - step );
 
+const ROOTS = 5;
+
 // The trees of one part of the map (the city's own square, or one joined on: outskirts.js): add each,
 // build them, then update as the camera moves.
 export class Planting {
@@ -354,6 +356,8 @@ export class Planting {
 		this.lists = {};
 		// (Those drawn near or mid just now.)
 		this.close = new Set();
+		// Whether there's a roadway within r m of (x, z): props.js says.
+		this.byRoad = null;
 
 	}
 
@@ -367,6 +371,8 @@ export class Planting {
 		const a = part( Math.sin( x * 12.9898 + z * 78.233 ) * 43758.5453 ), b = part( Math.sin( x * 39.346 + z * 11.135 ) * 24634.6345 );
 		let name = kind, as = 1, own = null;
 		if ( SORTS[ kind ] ) { let r = b; for ( const [ sort, share, high = 1, colour = null ] of SORTS[ kind ] ) { name = sort; as = high; own = colour; if ( ( r -= share ) < 0 ) break; } }
+		// (A banyan lets roots down from its boughs, up to 5 m out: by a road they stood in the lanes. There it's a fig kept trimmed.)
+		if ( name === 'banyan' && this.byRoad?.( x, z, ROOTS * scale * as ) ) { name = 'laurel'; as *= 1.4; own = [ 0.9, 0.92, 0.9 ]; }
 		// No two quite the same green: each a little lighter or darker, warmer or cooler.
 		const light = 0.78 + a * 0.44, warm = ( part( b * 7.3 ) - 0.5 ) * 0.24;
 		this.list.push( { name, x, y, z, turn, scale: scale * as, tint: [ light * ( 1 + warm ), light, light * ( 1 - warm ) ].map( ( c, k ) => own ? c * own[ k ] : c ), hidden: false, near: 0, mid: 0, nearTo: 0, midTo: 0 } );

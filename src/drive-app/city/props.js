@@ -559,6 +559,7 @@ export function* propsParts( city, kinds, { at, roadsNear, nearestRoad, nearestS
 	// The trees and shrubs: foliage.js's, a tree of a kind at each spot. (Every tree can be hit, in a park or a
 	// forest too: how hard by how tall it stands.)
 	const planting = kinds.foliage && trees ? new Planting( kinds.foliage ) : null;
+	if ( planting ) planting.byRoad = ( x, z, r ) => { const road = nearestStreet( - x, z, r + 16, true ); return !! road && Math.abs( ( - x - road[ 0 ] ) * road[ 4 ] - ( z - road[ 1 ] ) * road[ 3 ] ) < road[ 2 ] / 2 + r; };
 	for ( const [ kind, e, y, n, tall ] of raised ) if ( Planting.has( kinds.foliage, kind ) ) planting.add( kind, - e, y, n, random() * 6.28, tall / ( TALL[ kind ] ?? 9 ) );
 	for ( const [ kind, spots ] of Object.entries( placed ) ) {
 
