@@ -433,7 +433,7 @@ export function bedsOf( streets, { heights, still, off = OFF, lift = Infinity, .
 
 }
 
-const CELL = 10, SIZE = 9, FACTS = 10, indexes = new WeakMap(), ALONG = new Float64Array( 512 ), NEAR = 16, SEEN = new Float64Array( 5 * 64 );
+const CELL = 10, SIZE = 9, FACTS = 10, indexes = new WeakMap(), ALONG = new Float64Array( 512 ), NEAR = 16, SEEN = new Float64Array( 5 * 64 ), OUT = new Float64Array( 64 );
 // Which stretches are near each square of the place: the squares' lists one after another, and each stretch's
 // facts in m (its start, which way and how far, its height and climb, its shelf's width, one over its length and that squared, half its own width).
 function indexOf( beds ) {
@@ -518,20 +518,20 @@ export function bedHeight( beds, x, y, land ) {
 	const c = Math.floor( x / CELL ) - c0, r = Math.floor( y / CELL ) - r0;
 	if ( c < 0 || r < 0 || c >= columns || r >= rows ) return land;
 	const end = starts[ r * columns + c + 1 ];
-	let past = Infinity, seen = 0, first = 0;
+	let past = Infinity, seen = 0, first = 0, under = 0;
 	for ( let k = starts[ r * columns + c ]; k < end; ) {
 
 		// (Each street by the nearest of its stretches. Inside a bend two are as near as each other and not as high, so
 		// there it goes over from one to the other little by little: the further out from the middle, the longer that takes.)
 		const from = k, id = street[ list[ k ] ], wide = facts[ list[ k ] * FACTS + 6 ];
-		let least = Infinity, best = 0;
+		let least = Infinity, best = 0, by = 0;
 		for ( ; k < end && street[ list[ k ] ] === id && k - from < 256; k ++ ) {
 
 			const f = list[ k ] * FACTS, dx = x - facts[ f ], dy = y - facts[ f + 1 ], ex = facts[ f + 2 ], ey = facts[ f + 3 ], along = ( dx * ex + dy * ey ) * facts[ f + 8 ], t = along < 0 ? 0 : along > 1 ? 1 : along;
 			const ox = dx - ex * t, oy = dy - ey * t, d = ox * ox + oy * oy;
 			ALONG[ ( k - from ) * 2 ] = along;
 			ALONG[ ( k - from ) * 2 + 1 ] = d;
-			if ( d < least ) { least = d; best = list[ k ]; }
+			if ( d < least ) { least = d; best = list[ k ]; by = along; }
 
 		}
 
@@ -559,6 +559,9 @@ export function bedHeight( beds, x, y, land ) {
 		SEEN[ m + 4 ] = best;
 		if ( least - half < SEEN[ first * 5 + 1 ] - SEEN[ first * 5 + 2 ] ) first = seen - 1;
 		if ( least - wide < past ) past = least - wide;
+		// (How far off it is, counting on past its end as off it: a street that ends at a bridge doesn't go on under that.)
+		OUT[ seen - 1 ] = Math.max( least - half, ( by < 0 ? - by : by > 1 ? by - 1 : 0 ) / facts[ best * FACTS + 7 ] );
+		if ( OUT[ seen - 1 ] < OUT[ under ] ) under = seen - 1;
 
 	}
 
@@ -592,6 +595,7 @@ export function bedHeight( beds, x, y, land ) {
 	// least of all a narrow one with no sidewalk: along the top of a wall, it would lift the edge of the street below.
 	// But by the junction where the two do meet they go over into each other little by little: across a corner of two steep
 	// ones it was a step of a metre in the roadway.)
+	if ( Math.abs( SEEN[ first * 5 ] - SEEN[ under * 5 ] ) > 3 ) first = under;
 	const on = SEEN[ first * 5 + 4 ] * 2, spotA = meets[ on ], spotB = meets[ on + 1 ];
 	const sharpBy = spot => {
 
@@ -600,6 +604,7 @@ export function bedHeight( beds, x, y, land ) {
 
 	};
 	const sharpA = spotA ? sharpBy( spotA ) : 10, sharpB = spotB ? sharpBy( spotB ) : 10, soft = sharpA < 10 || sharpB < 10;
+	const beyond = Math.max( 0, OUT[ under ] );
 	let sum = 0, weight = 0;
 	for ( let m = 0; m < seen * 5; m += 5 ) {
 
@@ -613,7 +618,10 @@ export function bedHeight( beds, x, y, land ) {
 
 		}
 
-		const w = Math.max( q * q * q * q, e > 0 ? ( edge * edge * edge * edge + 1e-6 ) * fade * fade / ( ( 1 + sharp * e ) * ( 1 + sharp * e ) ) : 1e-6 );
+		let w = Math.max( q * q * q * q, e > 0 ? ( edge * edge * edge * edge + 1e-6 ) * fade * fade / ( ( 1 + sharp * e ) * ( 1 + sharp * e ) ) : 1e-6 );
+		// (One it doesn't meet, metres over it or under it, stands on a wall: the wall's between them, a metre clear of either.)
+		const off = OUT[ m / 5 ];
+		if ( off > beyond && sharp === 10 ) w *= 1 - ( 1 - Math.max( 0, beyond - Math.min( 1, off / 2 ) ) / off ) * Math.max( 0, Math.min( 1, ( Math.abs( SEEN[ m ] - SEEN[ under * 5 ] ) - 1 ) / 2 ) );
 		sum += SEEN[ m ] * w;
 		weight += w;
 
