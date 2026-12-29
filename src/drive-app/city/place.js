@@ -2982,12 +2982,43 @@ export async function buildPlace( { lat, lon, half: asked, most = Infinity, name
 		Object.assign( lanes, made.lanes );
 		// (No room for a tunnel there. A short road's stays as a street across; a long one, or a
 		// footpath's, isn't drawn.)
+		// (Whether a spot's well out on a street that lies on the ground there, not on the one that ends at the mouth.)
+		const beside = ( [ x, y ] ) => net.some( way => {
+
+			if ( way.path || way.rail || way.deck ) return false;
+			for ( let i = 1; i < way.line.length; i ++ ) {
+
+				const [ ax, ay ] = way.line[ i - 1 ], [ bx, by ] = way.line[ i ], ex = bx - ax, ey = by - ay, t = Math.max( 0, Math.min( 1, ( ( x - ax ) * ex + ( y - ay ) * ey ) / ( ex * ex + ey * ey || 1 ) ) );
+				if ( Math.hypot( ax + ex * t - x, ay + ey * t - y ) < way.width / 2 - 1 && ! way.raised?.line.some( ( [ u, v ], k ) => Math.hypot( u - x, v - y ) < 8 && way.raised.y[ k ] > lie( u, v ) + 0.5 ) ) return true;
+
+			}
+
+			return false;
+
+		} );
 		for ( const id of made.shut ) {
 
 			const { line, kind, width, cls } = tunnels[ id ];
 			let length = 0;
 			for ( let i = 1; i < line.length; i ++ ) length += Math.hypot( line[ i ][ 0 ] - line[ i - 1 ][ 0 ], line[ i ][ 1 ] - line[ i - 1 ][ 1 ] );
 			if ( length <= 90 && kind === 'road' ) for ( const piece of clipLine( line, - half, - half, half, half ) ) if ( piece.length > 1 ) roads.push( [ dm( piece ), width, cls ] );
+			// (The street that led down to a long one stops short at its mouth, with a scrap of grass between it and the road that
+			// passes there, as by the Pont d'Iéna: it goes on till it's on that road.)
+			if ( length > 90 && kind === 'road' ) for ( const way of [ line, line.slice().reverse() ] ) {
+
+				const stub = [];
+				for ( const p of dense( way, 2 ) ) {
+
+					stub.push( p );
+					const far = 2 * ( stub.length - 1 );
+					if ( far > 20 ) { stub.length = 0; break; }
+					if ( far > 4 && beside( p ) ) break;
+
+				}
+
+				if ( stub.length > 2 ) for ( const piece of clipLine( stub, - half, - half, half, half ) ) if ( piece.length > 1 ) { roads.push( [ dm( piece ), width, cls ] ); counts.stubs = ( counts.stubs ?? 0 ) + 1; }
+
+			}
 
 		}
 

@@ -880,7 +880,7 @@ function buildRoads( city, colliders, group, at, close = null ) {
 	const lines = { yellow: new Builder(), white: new Builder(), red: new Builder(), green: new Builder(), blue: new Builder(), brick: new Builder(), tar: new Builder() };
 	const marked = { ...lanePaint( city.origin ), hand };
 	// (A cycleway's, till the sidewalks are laid: it runs over them.)
-	const cycling = [];
+	const cycling = [], fills = [];	// (fills: the bus and bike lanes' paint on the ground's streets, laid at the end by layFills().)
 	// Bridges' points: an end only one of them has is where the bridge meets the street. (All their
 	// points, not only their ends: a slip road leaves a bridge part way along it.)
 	const joins = new Map();
@@ -1607,7 +1607,8 @@ function buildRoads( city, colliders, group, at, close = null ) {
 
 							const q = ( o, s ) => { const v = a.clone().addScaledVector( dir, s ).addScaledVector( normal, o ); return [ - v.x, surface( 0.5 - o / width, s / length ) - 0.012, v.y ]; };
 							const s0 = length * from / pieces, s1 = length * k / pieces;
-							if ( ! cycles ) lines[ paint ].quad( q( l, s0 ), q( r, s0 ), q( r, s1 ), q( l, s1 ) );
+							if ( ! cycles && close && field && ! heights ) fills.push( [ lines[ paint ], [ q( l, s0 ), q( r, s0 ), q( r, s1 ), q( l, s1 ) ] ] );
+							else if ( ! cycles ) lines[ paint ].quad( q( l, s0 ), q( r, s0 ), q( r, s1 ), q( l, s1 ) );
 							// (In narrow pieces near a street, to lie on its sidewalk's slope.)
 							else for ( let c = 0, many = field && field.near( a.x + dir.x * s0, a.y + dir.y * s0 )?.edge < width + 5 ? Math.max( 1, Math.round( width / 0.8 ) ) : 1; c < many; c ++ ) { const [ o0, o1 ] = [ c, c + 1 ].map( i => l + ( r - l ) * i / many ); cycling.push( [ paint, [ q( o0, s0 ), q( o1, s0 ), q( o1, s1 ), q( o0, s1 ) ] ] ); }
 
@@ -1781,6 +1782,7 @@ function buildRoads( city, colliders, group, at, close = null ) {
 
 		}
 		if ( region && walks.position.length ) add( colliders, walks.mesh( materialOf( 'deck-walk' ) ), 'deck-walks' );
+		if ( fills.length ) layFills( fills, onWalk?.top ?? ( () => null ) );
 		if ( cycling.length ) { const over = onWalk && field ? overWalks( field, at, onWalk ) : ( e, n, y ) => y; for ( const [ paint, corners ] of cycling ) lines[ paint ].quad( ...corners.map( ( [ x, y, z ] ) => [ x, over( - x, z, y, paint === 'white' ? 0.065 : 0.05 ), z ] ) ); }
 		add( colliders, roads.mesh( materialOf( 'road' ) ), 'roads' );
 		for ( const kind of [ 1, 2, 3, 4 ] ) if ( laid[ kind ].flush(), laid[ kind ].position.length ) add( colliders, laid[ kind ].mesh( materialOf( `laid-${ kind }` ) ), 'roads' );
@@ -1968,6 +1970,24 @@ function arrowShapes( letters ) {
 	}
 
 	return shapes;
+
+}
+
+// A bus or a bike lane's paint, in pieces of up to 3 m by 8: where another street lies over its own, as where two run
+// into each other, that one's asphalt came up through it in rags, so there it's laid in small ones on whichever is on top.
+export function layFills( fills, top ) {
+
+	for ( const [ sheet, [ a, b, c, d ] ] of fills ) {
+
+		const at = ( u, t ) => [ 0, 1, 2 ].map( k => ( a[ k ] * ( 1 - u ) + b[ k ] * u ) * ( 1 - t ) + ( d[ k ] * ( 1 - u ) + c[ k ] * u ) * t );
+		const over = p => { const h = top( - p[ 0 ], p[ 2 ] ); return h === null ? p : [ p[ 0 ], Math.max( p[ 1 ], h + 0.023 ), p[ 2 ] ]; };
+		const long = Math.hypot( d[ 0 ] - a[ 0 ], d[ 2 ] - a[ 2 ] ), wide = Math.hypot( b[ 0 ] - a[ 0 ], b[ 2 ] - a[ 2 ] ), n = Math.max( 1, Math.ceil( long / 1.2 ) ), m = Math.max( 1, Math.ceil( wide / 1.2 ) );
+		let under = false;
+		for ( let i = 0; i <= n && ! under; i ++ ) for ( const u of [ 0.02, 0.5, 0.98 ] ) { const p = at( u, i / n ); if ( over( p )[ 1 ] > p[ 1 ] + 0.012 ) { under = true; break; } }
+		if ( ! under ) { sheet.quad( a, b, c, d ); continue; }
+		for ( let i = 0; i < n; i ++ ) for ( let j = 0; j < m; j ++ ) sheet.quad( ...[ [ j, i ], [ j + 1, i ], [ j + 1, i + 1 ], [ j, i + 1 ] ].map( ( [ u, t ] ) => over( at( u / m, t / n ) ) ) );
+
+	}
 
 }
 

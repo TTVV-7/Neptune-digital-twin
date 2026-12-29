@@ -113,8 +113,8 @@ const BEDS = [ 'bedLeaves', 'bedMixed', 'bedTall', 'bedLeaves', 'bedFlowers', 'b
 // (Greens of what's grown: some darker, some yellower.)
 const LEAVES = [ 0xffffff, 0xe8f0d8, 0xd8e4c8, 0xf4f0d8 ];
 
-/** @param plots plots-plan.js's; at( e, n ) the ground's height; crossed( e, n ) whether a street or a building of the city's own is there */
-export function buildPlots( plots, at, { crossed = null } = {} ) {
+/** @param plots plots-plan.js's; at( e, n ) the ground's height; crossed( e, n ) whether a street or a building of the city's own is there; laid( e, n ) whether there's asphalt */
+export function buildPlots( plots, at, { crossed = null, laid = null } = {} ) {
 
 	const group = new Group(), cells = [], material = paintedMaterial(), parts = kit(), copies = {}, tall = new Set( [ ...LINES, 'plotMesh' ] );
 	group.name = 'plots';
@@ -126,6 +126,8 @@ export function buildPlots( plots, at, { crossed = null } = {} ) {
 		const [ kind, high, e10, n10, turn100, long10 ] = lines.slice( i, i + 6 ), e = e10 / 10, n = n10 / 10, turn = turn100 / 100, long = long10 / 10;
 		if ( crossed?.( e, n ) ) continue;
 		const de = Math.sin( turn ) * long / 2, dn = Math.cos( turn ) * long / 2;
+		// (Nor out in the roadway, as round an island that's laid as road, or with an end in it.)
+		if ( kind !== ROADSIDE && laid && [ - 0.9, 0, 0.9 ].some( t => laid( e + de * t, n + dn * t ) ) ) continue;
 		// (A road's as high at its edge as in its middle, however the ground falls away there.)
 		const foot = ( x, y ) => kind === ROADSIDE ? Math.max( at( x, y ), at( x - Math.cos( turn ) * high / 100, y + Math.sin( turn ) * high / 100 ) ) : at( x, y ), y0 = foot( e - de, n - dn ), y1 = foot( e + de, n + dn );
 		// (Not up a cliff or a building's side of the ground.)

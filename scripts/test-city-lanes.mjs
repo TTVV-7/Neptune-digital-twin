@@ -140,3 +140,16 @@ test( 'a railway that comes down stays clear of the streets it crosses, and stil
 	assert.ok( along.at( - 1 ).h < 5.6 );
 
 } );
+
+test( 'a bus lane\'s paint lies on top where another street runs over its own, and stays one piece where none does', async () => {
+
+	const { layFills } = await import( '../src/drive-app/city/build.js' );
+	const lay = top => { const made = []; layFills( [ [ { quad: ( ...c ) => made.push( c ) }, [ [ 0, 5, 0 ], [ - 3, 5, 0 ], [ - 3, 5, 8 ], [ 0, 5, 8 ] ] ] ], top ); return made; };
+	assert.equal( lay( () => 4.98 ).length, 1 );
+	assert.equal( lay( () => null ).length, 1 );
+	// (The other one's 10 cm over it from 4 m on.)
+	const over = ( e, n ) => n > 4 ? 5.1 : 4.98, made = lay( over );
+	assert.ok( made.length > 10 );
+	for ( const [ x, y, z ] of made.flat() ) assert.ok( y > over( - x, z ) + 0.015, `${ x },${ y },${ z }` );
+
+} );
