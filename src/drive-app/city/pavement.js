@@ -47,6 +47,9 @@ export function regionOf( [ lat, lon ] = [ 49, - 123 ] ) {
 
 }
 
+/** How high a street's edge is at ( x, y ), its middle there at `line` and the ground at `spot`: level across, or as the ground is where that's higher, and by a junction of two steep ones wherever it is (road-profiles.js's meetingAt). */
+export const acrossAt = ( at, x, y, line, spot ) => line <= spot ? spot : at.meeting && line - spot > 0.02 ? line - ( line - spot ) * at.meeting( x, y ) : line;
+
 /**
  * The streets as places to be near: near( e, n, ways ) and so on.
  * @param roads the city's; at the ground's height
@@ -197,7 +200,7 @@ export function streetField( roads, at ) {
 	const height = ( s, x, y ) => {
 
 		const dx = x - s.ax, dy = y - s.ay, t = Math.min( s.long, Math.max( 0, reached( s, dx * s.ux + dy * s.uy, dy * s.ux - dx * s.uy ) ) );
-		return Math.max( at( s.ax + s.ux * t, s.ay + s.uy * t ), at( x, y ) ) + s.lift;
+		return acrossAt( at, x, y, at( s.ax + s.ux * t, s.ay + s.uy * t ), at( x, y ) ) + s.lift;
 
 	};
 
@@ -212,7 +215,8 @@ export function streetField( roads, at ) {
 		const corner = ( k, o ) => {
 
 			const d = s.long * k / n, t = k === 0 && s.before ? o * halfTurn( s.before, s ) : k === n && s.after ? s.long - o * halfTurn( s, s.after ) : d;
-			return [ t, o, Math.max( at( s.ax + s.ux * d, s.ay + s.uy * d ), at( s.ax + s.ux * t - s.uy * o, s.ay + s.uy * t + s.ux * o ) ) ];
+			const x = s.ax + s.ux * t - s.uy * o, y = s.ay + s.uy * t + s.ux * o;
+			return [ t, o, acrossAt( at, x, y, at( s.ax + s.ux * d, s.ay + s.uy * d ), at( x, y ) ) ];
 
 		};
 		const a = corner( k, s.half ), c = corner( k + 1, - s.half );

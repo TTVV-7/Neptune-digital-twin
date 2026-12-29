@@ -582,6 +582,30 @@ export function bedHeight( beds, x, y, land ) {
 
 }
 
+/** How near ( x, y ) is to where two streets with heights of their own meet: 1 by it, 0 from NEAR m off. There a street isn't level across: it's as high as bedHeight has it, on its way into the other's slope. */
+export function meetingAt( beds, x, y ) {
+
+	const index = indexOf( beds );
+	if ( ! index.about ) {
+
+		index.about = new Map();
+		for ( let i = 0; i < index.spots.length; i += 2 ) for ( let c = - 1; c <= 1; c ++ ) for ( let r = - 1; r <= 1; r ++ ) {
+
+			const key = ( Math.floor( index.spots[ i ] / NEAR ) + c ) * 65536 + Math.floor( index.spots[ i + 1 ] / NEAR ) + r;
+			if ( ! index.about.has( key ) ) index.about.set( key, [] );
+			index.about.get( key ).push( index.spots[ i ], index.spots[ i + 1 ] );
+
+		}
+
+	}
+
+	const list = index.about.get( Math.floor( x / NEAR ) * 65536 + Math.floor( y / NEAR ) );
+	let most = 0;
+	if ( list ) for ( let i = 0; i < list.length; i += 2 ) most = Math.max( most, Math.min( 1, 2 - 2 * Math.hypot( list[ i ] - x, list[ i + 1 ] - y ) / NEAR ) );
+	return most;
+
+}
+
 /** The streets with heights of their own: how far (m) past its edge each is level. */
 export function shelvesOf( beds ) {
 
