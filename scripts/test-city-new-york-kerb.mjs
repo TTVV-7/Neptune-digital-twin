@@ -12,7 +12,7 @@ import { BAY, CORNER, DEPTHS, KIT, SIGNAL, WELL, shapeOf } from '../src/drive-ap
 import { KERBS, cornersOf, hasKerb, planKerb, signName, streetNames } from '../src/drive-app/city/new-york-plan.js';
 import { streetField } from '../src/drive-app/city/pavement.js';
 import { buildNet } from '../src/drive-app/city/roadnet.js';
-import { kerbside, signalSpots, strandedTest } from '../src/drive-app/city/signals.js';
+import { kerbside, signalSpots } from '../src/drive-app/city/signals.js';
 import { whole } from '../src/drive-app/city/slices.js';
 import { MARKETS, RUNS, TERRACES, marketSpots, planMarkets, runSpots, terraceSpots } from '../src/drive-app/city/season-plan.js';
 import { bulbsOf } from '../src/drive-app/city/yuletide.js';
@@ -288,17 +288,6 @@ test( 'Europe has its lights on low posts at the kerb, where the traffic stops',
 	let before = 0;
 	for ( const { e, n, approach } of spots ) { const { node, heading } = approach; before += ( e - node.e ) * Math.sin( heading ) + ( n - node.n ) * Math.cos( heading ) < 0; assert.ok( ! road( e, n, 0 ) ); }
 	assert.ok( before > spots.length * 0.9, `${ before } of ${ spots.length } before the junction` );
-
-} );
-
-test( 'nothing stands on a strip between two streets that\'s laid as roadway', () => {
-
-	// (Two streets 8 m wide, 1 m apart: between them, beside them, and where the strip's wide enough for a sidewalk.)
-	const road = ( e, n, margin = 0.3 ) => Math.abs( e ) < 4 + margin || Math.abs( e - ( n > 50 ? 12 : 9 ) ) < 4 + margin, walk = ( e, n ) => ! road( e, n, 0 ) && ( n > 50 || e < 0 || e > 9 );
-	const stranded = strandedTest( road, walk );
-	assert.ok( stranded( 4.5, 0 ) );
-	for ( const [ e, n ] of [ [ - 5, 0 ], [ 14, 0 ], [ 6, 80 ], [ - 40, 0 ] ] ) assert.ok( ! stranded( e, n ), `${ e }, ${ n }` );
-	assert.ok( ! strandedTest( road, null )( 4.5, 0 ) );
 
 } );
 

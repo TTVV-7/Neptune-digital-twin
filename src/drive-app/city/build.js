@@ -487,7 +487,7 @@ for ( const k of [ 0, 1, 2 ] ) MATERIALS[ `walk-${ k }` ] = () => walkMaterial( 
 function walksOf( city, onWalk ) {
 
 	const onPlaza = plazaTest( city );
-	return onPlaza ? ( e, n ) => onWalk( e, n ) || onPlaza( e, n ) : onWalk;
+	return onPlaza ? Object.assign( ( e, n ) => onWalk( e, n ) || onPlaza( e, n ), { scraps: onWalk.scraps } ) : onWalk;
 
 }
 
@@ -1346,8 +1346,19 @@ function buildRoads( city, colliders, group, at, close = null ) {
 				for ( let k = 0; k + 1 < steps.length; k ++ ) {
 
 					const [ n0, n1, o0, o1 ] = [ f0.at[ steps[ k ] ], f1.at[ steps[ k ] ], f0.at[ steps[ k + 1 ] ], f1.at[ steps[ k + 1 ] ] ];
-					if ( asphaltNear( - ( o0[ 0 ] + o1[ 0 ] ) / 2, ( o0[ 2 ] + o1[ 2 ] ) / 2, 0 ) ) break;
-					laid[ 3 ].strip( false, side > 0 ? [ o0, n0, n1, o1 ] : [ n0, o0, o1, n1 ], [ [ - wide, v0 ], [ wide, v0 ], [ wide, v1 ], [ - wide, v1 ] ], [ 0, 0, 0, 0 ], [ 0, 0, 0, 0 ], 0 );
+					// (None of it over another street, its rounded corner or its sidewalk: by one it's laid in short lengths, up to there.)
+					const mix = ( q, r, t ) => q.map( ( v, e ) => v + ( r[ e ] - v ) * t ), over = t => { const [ x, , y ] = mix( o0, o1, t ); return asphaltNear( - x, y, 0.05 ) || ( field?.near( - x, y )?.edge ?? 9 ) < shelf - 0.25; };
+					const hit = ( length > 4 ? [ 0, 0.25, 0.5, 0.75, 1 ] : [ 0, 0.5, 1 ] ).map( over );
+					if ( ! hit.includes( false ) ) break;
+					const pieces = hit.includes( true ) ? Math.max( 4, Math.ceil( length ) ) : 1;
+					for ( let p = 0; p < pieces; p ++ ) {
+
+						const t0 = p / pieces, t1 = ( p + 1 ) / pieces;
+						if ( pieces > 1 && ( over( t0 ) || over( t1 ) ) ) continue;
+						const [ a0, a1, b0, b1 ] = [ mix( n0, n1, t0 ), mix( n0, n1, t1 ), mix( o0, o1, t0 ), mix( o0, o1, t1 ) ], w0 = v0 + ( v1 - v0 ) * t0, w1 = v0 + ( v1 - v0 ) * t1;
+						laid[ 3 ].strip( false, side > 0 ? [ b0, a0, a1, b1 ] : [ a0, b0, b1, a1 ], [ [ - wide, w0 ], [ wide, w0 ], [ wide, w1 ], [ - wide, w1 ] ], [ 0, 0, 0, 0 ], [ 0, 0, 0, 0 ], 0 );
+
+					}
 
 				}
 

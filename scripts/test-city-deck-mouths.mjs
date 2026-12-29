@@ -2,7 +2,7 @@
 // same kind of junction (pavement.js).   node scripts/test-city-deck-mouths.mjs
 import assert from 'node:assert/strict';
 import { levelEnds, levelMouths } from '../src/drive-app/city/deck-mouths.js';
-import { islandHalves } from '../src/drive-app/city/pavement.js';
+import { islandHalves, strandedTest } from '../src/drive-app/city/pavement.js';
 
 const dm = pts => pts.flatMap( p => p.map( v => Math.round( v * 10 ) ) );
 const at = ( road, d ) => { const [ line, , , heights ] = road; for ( let i = 1, from = 0; i < heights.length; i ++ ) { const long = Math.hypot( line[ i * 2 ] - line[ i * 2 - 2 ], line[ i * 2 + 1 ] - line[ i * 2 - 1 ] ) / 10; if ( d <= from + long ) return ( heights[ i - 1 ] + ( heights[ i ] - heights[ i - 1 ] ) * ( d - from ) / long ) / 10; from += long; } return heights.at( - 1 ) / 10; };
@@ -87,3 +87,15 @@ console.log( 'ok   and with the streets they come down to' );
 }
 
 console.log( "ok   an island's paving is laid from both its kerbs" );
+
+{
+
+	// (The grid's corner at 3, -2, in a square's own numbers: 10 past its edge each way, 22 a row.)
+	const stranded = strandedTest( Object.assign( () => false, { scraps: { cell: 1, over: 10, wide: 22, spots: new Set( [ 13 * 22 + 8 ] ) } } ) );
+	assert.ok( stranded( 3, - 2 ) && stranded( 3.8, - 2.6 ) );
+	assert.ok( ! stranded( 5, - 2 ) && ! stranded( 3, 0 ) );
+	for ( const none of [ null, () => true, Object.assign( () => true, { scraps: null } ) ] ) assert.equal( strandedTest( none )( 3, - 2 ), false );
+
+}
+
+console.log( 'ok   nothing is stood on a strip between streets that\'s laid as roadway' );

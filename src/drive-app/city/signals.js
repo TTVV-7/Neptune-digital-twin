@@ -27,27 +27,10 @@ export const NOW = { clock: 0 };
 export const kerbside = city => !! city?.origin && regionOf( city.origin ).laid === 1;
 const GLOW = { red: 0xff2a14, amber: 0xffa000, green: 0x1dff7a };
 
-// Whether a spot's on what was a strip between two streets, too narrow for a sidewalk and so laid as roadway (scrapsOf,
-// pavement.js): a tree or a light there stood in the middle of the road.
-const STRIP = 1.4;
-export const strandedTest = ( roadsNear, onWalk ) => ( e, n ) => {
-
-	if ( ! onWalk || onWalk( e, n ) || ! roadsNear( e, n, STRIP ) ) return false;
-	for ( let k = 0; k < 4; k ++ ) {
-
-		const x = Math.cos( k * Math.PI / 4 ) * STRIP, y = Math.sin( k * Math.PI / 4 ) * STRIP;
-		if ( roadsNear( e + x, n + y, 0 ) && roadsNear( e - x, n - y, 0 ) ) return true;
-
-	}
-
-	return false;
-
-};
-
 /**
  * Where the signals stand: [ { e, n, heading (props.js's), approach, left (on the street's left, its arm the other way) } ].
  * @param roadsNear whether a road comes within a margin of a spot; built whether it's in a building
- * @param stranded whether it's on a strip that's laid as roadway (strandedTest)
+ * @param stranded whether it's on a strip that's laid as roadway (pavement.js's strandedTest)
  * @param twin how wide (m) a one-way street has to be to have another on its left, as New York's avenues do
  * @param low whether they're kerbside( city )
  */

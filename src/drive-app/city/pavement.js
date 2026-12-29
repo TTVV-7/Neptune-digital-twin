@@ -1269,7 +1269,7 @@ export function buildPavement( { roads, size, crossings, field, built, land, at,
 	const tiles = [ walks, verges ].map( sheet => sheet.index.length / 3 );
 	return {
 		walks: walks.mesh( walkMaterial, 'sidewalks' ), verges: verges.mesh( landMaterial, 'land' ),
-		test: onPavement( field, paved, scraps.size ? ( x, y ) => scraps.has( ( Math.round( x / CELL ) + over ) * wide + Math.round( y / CELL ) + over ) : null ),
+		test: onPavement( field, paved, scraps.size ? { cell: CELL, over, wide, spots: scraps } : null ),
 		count: { squares: squares.length / 2, walks: tiles[ 0 ], verges: tiles[ 1 ] },
 	};
 
@@ -1384,23 +1384,35 @@ function scrapsOf( squares, corner, edges, over, wide ) {
 }
 
 /** That test for a square shaped in the background (square-shapes.js), made when it's first asked. */
-export function pavementTest( roads, at, ground, { town, lived } ) {
+export function pavementTest( roads, at, ground, { town, lived, scraps = null } ) {
 
 	let test = null;
-	return ( e, n ) => {
+	return Object.assign( ( e, n ) => {
 
-		if ( ! test ) { const field = streetField( roads, at ); test = onPavement( field, pavedBy( { town, lived, ...samplerOf( ground ) }, field ) ); }
+		if ( ! test ) { const field = streetField( roads, at ); test = onPavement( field, pavedBy( { town, lived, ...samplerOf( ground ) }, field ), scraps ); }
 		return test( e, n );
 
-	};
+	}, { scraps } );
 
 }
 
-// Whether a spot's on a sidewalk. (Made out here because it's kept as long as the city is: made in
-// buildPavement() it kept everything that was worked out there with it, 4 MB a square.)
-const onPavement = ( field, paved, scrap = null ) => ( e, n ) => {
+// Whether a spot's on one of those scraps (scrapsOf's, by the grid's corners: within `by` cells of one).
+const onScrap = ( { cell, over, wide, spots }, e, n, by ) => {
 
-	const q = field.near( e, n );
-	return !! q && q.edge > 0 && q.edge < WALK && paved( q.s, e, n ) && ! scrap?.( e, n );
+	const x = e / cell + over, y = n / cell + over;
+	for ( let i = Math.ceil( x - by ); i <= x + by; i ++ ) for ( let j = Math.ceil( y - by ); j <= y + by; j ++ ) if ( spots.has( i * wide + j ) ) return true;
+	return false;
 
 };
+
+/** Whether a spot's on a strip between streets that's laid as roadway: a tree or a light put there stood in the middle of the road. `onWalk` is a built square's. */
+export const strandedTest = onWalk => onWalk?.scraps ? ( e, n ) => onScrap( onWalk.scraps, e, n, 1 ) : () => false;
+
+// Whether a spot's on a sidewalk. (Made out here because it's kept as long as the city is: made in
+// buildPavement() it kept everything that was worked out there with it, 4 MB a square.)
+const onPavement = ( field, paved, scraps = null ) => Object.assign( ( e, n ) => {
+
+	const q = field.near( e, n );
+	return !! q && q.edge > 0 && q.edge < WALK && paved( q.s, e, n ) && ! ( scraps && onScrap( scraps, e, n, 0.5 ) );
+
+}, { scraps } );
