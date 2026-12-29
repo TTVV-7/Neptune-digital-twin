@@ -532,7 +532,7 @@ varying vec3 vSlope;`,
 		vec2 rise = vec2( dFdx( vGroundAt.y ), dFdy( vGroundAt.y ) );
 		// (A wall's as steep as its own faces are: where a big one ran down to level ground, grass came halfway up it.)
 		float level = mix( abs( up.y ), min( abs( up.y ), abs( normalize( cross( dFdx( vGroundAt ), dFdy( vGroundAt ) ) ).y ) ), walled );
-		float steep = smoothstep( mix( 0.24, 0.20 - 0.10 * paved, walled ), mix( 0.42, 0.23 - 0.10 * paved, walled ), 1.0 - level + ( n2 - 0.5 ) * 0.16 * ( 1.0 - walled ) ) * ( 1.0 - paved * ( 1.0 - walled ) );
+		float steep = smoothstep( mix( 0.24, 0.35 - 0.25 * paved, walled ), mix( 0.42, 0.38 - 0.25 * paved, walled ), 1.0 - level + ( n2 - 0.5 ) * 0.16 * ( 1.0 - walled ) ) * ( 1.0 - paved * ( 1.0 - walled ) );
 		w = mix( w, vec4( 0.0, 0.0, 1.0, 0.0 ), steep );
 		paved *= 1.0 - steep;
 		// Ragged edges between them.

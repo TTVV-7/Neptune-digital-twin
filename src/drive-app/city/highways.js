@@ -93,6 +93,47 @@ export function highwayGrid( roads, heightAt ) {
 }
 
 /**
+ * Whether a line between lanes, `off` m left of its own carriageway's middle, is painted where other highways lie over it
+ * (highwayGrid.at's): each is painted by the carriageway whose middle's nearer, or two that run together cross each other's;
+ * and where a line of each would lie side by side, less than half a lane apart, only the first road's.
+ */
+export function laneKept( off, ux, uy, others, road = - 1, hand = 1 ) {
+
+	for ( const o of others ) {
+
+		const dot = o.ux * ux + o.uy * uy, far = Math.abs( o.off );
+		if ( o.kind !== HIGHWAY || far > o.half - 0.15 || Math.abs( dot ) < 0.8 ) continue;
+		if ( far < Math.abs( off ) - 0.3 ) return false;
+		if ( o.road < road && layout( o.half * 2 ).dashes.some( dash => { const d = - dash * hand - o.off; return Math.abs( d ) < 1.8 && Math.abs( off + d * Math.sign( dot ) ) >= Math.abs( dash ) - 0.3; } ) ) return false;
+
+	}
+
+	return true;
+
+}
+
+/**
+ * Of an edge line `lost` in other roads here and there (one for each metre, true where it is), what's left between that's too
+ * short to be a line: [ [ from, to ] ], m. (Left alone where it's lost nowhere, or all of a road that short.)
+ */
+export function edgeScraps( lost, least = 12 ) {
+
+	const found = [];
+	if ( lost.length < least + 2 || ! lost.includes( true ) ) return found;
+	for ( let i = 0; i < lost.length; i ++ ) {
+
+		if ( lost[ i ] ) continue;
+		const from = i;
+		while ( i < lost.length && ! lost[ i ] ) i ++;
+		if ( i - from < least ) found.push( [ from, i ] );
+
+	}
+
+	return found;
+
+}
+
+/**
  * The barriers down the middle and the rails at the edges of one carriageway.
  * @param points its line, [ x, y, surface height ], `half` its half width; `kind` its road[ 7 ], `road` its index
  * @param grid highwayGrid()'s; ground( x, y ); street( x, y, m ) whether any road's within m; sea( x, y )

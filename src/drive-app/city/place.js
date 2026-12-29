@@ -1,4 +1,5 @@
 import { CLEAR, deckHeights, dense } from './decks.js';
+import { pathsOnBridges } from './bridge-paths.js';
 import { coveredStreets } from './covered-streets.js';
 import { levelJoints, levelMouths } from './deck-mouths.js';
 import { boxRound, gradePitches, pitchTest, planSports } from './sports-plan.js';
@@ -1775,6 +1776,7 @@ export async function buildPlace( { lat, lon, half: asked, most = Infinity, name
 
 	throughTowers();
 	stayUp();
+	alongBridges();
 	if ( drive ) giveWay();
 	// The bridges near here that are drawn in shapes of their own, and the ways the map has on those laid where they have them.
 	const ours = OWN_BRIDGES.map( entry => layBridge( entry, project ) ).filter( b => { const [ from, to ] = b.within( half + 400 ); return to > from; } ), onOurs = new Map(), byOurs = new Map();
@@ -2768,6 +2770,41 @@ export async function buildPlace( { lat, lon, half: asked, most = Infinity, name
 		}
 
 		if ( short.length ) for ( const i of coveredStreets( short.map( s => s[ 1 ] ), ground, rest, ( x, y ) => elevation.at( ...unproject( x, y ) ), { low: i => lower( short[ i ] ) < 0, paths } ) ) short[ i ][ 3 ] = { bridge: false, mid: 0.5, ...short[ i ][ 3 ], tunnel: false };
+
+	}
+
+	// A bike lane or a footway along a bridge is on it, also where the map doesn't say so (bridge-paths.js).
+	function alongBridges() {
+
+		const paths = [], bridges = [], below = [];
+		for ( const s of segments ) {
+
+			const [ type, line, p, flags ] = s, rail = p.subtype === 'rail';
+			if ( type !== 2 || line.length < 2 || p.subtype !== 'road' && ! rail ) continue;
+			const said = rail ? p.rail_flags : p.road_flags, up = flags ? flags.bridge && ! flags.tunnel : share( said, 'is_bridge' ) > 0.3;
+			if ( flags ? flags.tunnel : share( said, 'is_tunnel' ) > 0.3 ) continue;
+			if ( PATHS[ p.class ] ) { if ( ! up && p.class !== 'steps' && ! /crosswalk|crossing|sidewalk/.test( p.subclass ?? '' ) && ! ( levelOf( p, flags?.mid ?? 0.5 ) < 0 ) ) paths.push( s ); continue; }
+			// (Nobody walks along a motorway's.)
+			if ( ! up ) below.push( line ); else if ( ! rail && p.class !== 'motorway' ) bridges.push( { line, half: ( ROADS[ p.class ] ?? 6 ) / 2 } );
+
+		}
+
+		const found = new Map();
+		for ( const one of pathsOnBridges( paths.map( s => s[ 1 ] ), bridges, ( x, y ) => elevation.at( ...unproject( x, y ) ), below ) ) { const s = paths[ one.path ]; if ( ! found.has( s ) ) found.set( s, [] ); found.get( s ).push( one ); }
+		if ( ! found.size ) return;
+		for ( const s of segments.splice( 0 ) ) {
+
+			if ( ! found.has( s ) ) { segments.push( s ); continue; }
+			const [ type, line, p, flags ] = s, along = [ 0 ];
+			for ( let i = 1; i < line.length; i ++ ) along.push( along[ i - 1 ] + Math.hypot( line[ i ][ 0 ] - line[ i - 1 ][ 0 ], line[ i ][ 1 ] - line[ i - 1 ][ 1 ] ) );
+			const total = along[ along.length - 1 ], at = d => { let i = 1; while ( i < along.length - 1 && along[ i ] < d ) i ++; const t = along[ i ] > along[ i - 1 ] ? ( d - along[ i - 1 ] ) / ( along[ i ] - along[ i - 1 ] ) : 0; return line[ i ].map( ( v, k ) => line[ i - 1 ][ k ] + ( v - line[ i - 1 ][ k ] ) * t ); };
+			const cut = ( from, to, as ) => { if ( to - from > 0.5 ) segments.push( [ type, [ at( from ), ...line.filter( ( _, i ) => along[ i ] > from + 0.1 && along[ i ] < to - 0.1 ), at( to ) ], p, as ] ); };
+			let last = 0;
+			// (One that's in the bridge's own street has its bike lane there: none of its own.)
+			for ( const { from, to, on } of found.get( s ) ) { cut( last, from, flags ); if ( ! on ) cut( from, to, { mid: 0.5, ...flags, tunnel: false, bridge: true } ); last = to; }
+			cut( last, total, flags );
+
+		}
 
 	}
 
