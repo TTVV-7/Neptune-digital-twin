@@ -6,7 +6,7 @@ import { CLEAR, deckHeights } from '../src/drive-app/city/decks.js';
 import { fits } from '../src/drive-app/city/place.js';
 import { readFileSync } from 'node:fs';
 import { buildNet } from '../src/drive-app/city/roadnet.js';
-import { streetField } from '../src/drive-app/city/pavement.js';
+import { groundLook, streetField } from '../src/drive-app/city/pavement.js';
 
 const dm = line => line.flatMap( p => p.map( v => Math.round( v * 10 ) ) );
 const way = ( line, more = {} ) => ( { line, deck: false, level: 0, path: false, rail: false, width: 11, rise: 0, ...more } );
@@ -137,6 +137,17 @@ test( 'no scrap of an edge line is left between two joins', () => {
 	assert.deepEqual( edgeScraps( line( [ 20, true ], [ 40, false ], [ 5, true ] ) ), [] );
 	assert.deepEqual( edgeScraps( line( [ 60, false ] ) ), [] );
 	assert.deepEqual( edgeScraps( line( [ 8, false ] ) ), [], 'a short piece of a longer road' );
+
+} );
+
+test( 'a bank by a town street is grass all along, or a wall all along if it is steeper than soil stands', () => {
+
+	// A street along y = 0, and north of it land that climbs `up` m for each metre over 30 m.
+	const columns = 21, rows = 21, spacing = 10, n = columns * rows, road = [ dm( [ [ - 100, 0 ], [ 100, 0 ] ] ), 8, 'major' ];
+	const look = up => groundLook( { columns, rows, spacing, west: - 100, north: 100, kinds: new Uint8Array( n ), heights: Float32Array.from( { length: n }, ( _, i ) => Math.min( 30, Math.max( 0, 100 - Math.floor( i / columns ) * spacing ) ) * up ) }, [ 'land', 'rock' ], [ road ], { paving: new Float32Array( n ).fill( 1 ) } ).lay;
+	const along = lay => new Set( [ 6, 7, 8, 9, 10, 11, 12, 13, 14 ].map( c => lay[ ( 9 * columns + c ) * 3 + 2 ] ) );
+	assert.deepEqual( [ ...along( look( 0.8 ) ) ], [ - 2 ] );
+	assert.deepEqual( [ ...along( look( 1.5 ) ) ], [ - 1 ] );
 
 } );
 
