@@ -135,3 +135,22 @@ test( 'round a steep bend the curb is as high as the road is there', () => {
 	for ( let d = 0; d < 6; d += 0.5 ) assert.ok( Math.abs( field.laid( a, - 3.8, - 4 * t - d ) - field.height( a, - 3.8, - 4 * t - d ) ) < 0.12 );
 
 } );
+
+test( 'the two halves of one wide road are as high as each other; a terrace above another street stays up there', () => {
+
+	const run = ( tilt, names, apart = 10 ) => {
+
+		const heights = landOf( x => 100 + x * tilt ), grid = { heights, columns, rows, spacing, west: - half, north: half };
+		const p = roadProfiles( [ { id: 0, line: [ [ - apart / 2, - 295 ], [ - apart / 2, 295 ] ], wide: 4, name: names[ 0 ] }, { id: 1, line: [ [ apart / 2, 295 ], [ apart / 2, - 295 ] ], wide: 4, name: names[ 1 ] } ], ( x, y ) => landHeight( grid, x, y ), half );
+		return Math.abs( p.get( 0 )( 295 ) - p.get( 1 )( 295 ) );
+
+	};
+
+	assert.ok( run( 0.1, [ 'King Street', 'King Street' ] ) < 0.05, `${ run( 0.1, [ 'King Street', 'King Street' ] ) }` );
+	assert.ok( run( 0.25, [ 'King Street', 'King Street' ] ) < 0.1 );
+	assert.ok( run( 0.3, [ 'Upper Road', 'Lower Road' ] ) > 2.5 );
+	assert.ok( run( 0.1, [ 'King Street', 'King Street' ], 20 ) < 0.1 );	// (tram tracks between)
+	assert.ok( run( 0.1, [ 'King Street', 'Queen Street' ], 20 ) > 1.8 );
+	assert.ok( run( 0.05, [ 'King Street', 'King Street' ], 30 ) > 1.4 );	// (a wide strip of grass)
+
+} );
