@@ -563,7 +563,7 @@ export function groundLook( ground, names, roads, built, gravel = false ) {
 /**
  * The painted crossings of a built place: where the map has a crosswalk's own line over a street, else on
  * the arms of the junctions with lights, and of a town's others: [ e, n (dm), heading (tenths of a degree),
- * width (dm), 0, style, road, m along it ], as the traffic and the walkers take them (roadnet.js).
+ * width (dm), how far left of there its street's middle is (dm, where it goes on over others beside it: acrossAll), style, road, m along it ], as the traffic and the walkers take them (roadnet.js).
  * Style: 1 at lights, 0 at none; where they're Britain's (`studs`), 2 a zebra and 3 nothing painted, only the give way line.
  * clearOf( road, k ): how far short of the junction at that point of its line the street's paint stops,
  * [ before it, after it ] (0: as it was).
@@ -701,8 +701,66 @@ export function planCrossings( city, field, built ) {
 
 	}
 
+	acrossAll( crossings, field );
 	crossings.painted = true;
 	return { crossings, clearOf: ( road, k ) => clears.get( `${ road },${ k }` ) ?? [ 0, 0 ], on: road => taken.get( road ) ?? [], arrows, litAt: ( x, y ) => lit.has( `${ Math.floor( x / 22 ) },${ Math.floor( y / 22 ) }` ) };
+
+}
+
+// Where streets run side by side as one roadway (the halves of an avenue that come together, a slip road alongside), a
+// crossing goes right over it from kerb to kerb, not to the end of its own street's part in the middle; the
+// other part's own, a few metres on, isn't painted as well.
+const SIDE_BY_SIDE = 12;	// m along, that far apart they're one crossing
+function acrossAll( crossings, field ) {
+
+	const plain = crossings.map( ( [ x, y, turn, width ] ) => ( { x: x / 10, y: y / 10, ux: Math.sin( turn * Math.PI / 1800 ), uy: Math.cos( turn * Math.PI / 1800 ), half: width / 20 } ) );
+	const bins = new Map(), bin = ( x, y ) => `${ Math.floor( x / 32 ) },${ Math.floor( y / 32 ) }`;
+	plain.forEach( ( c, i ) => { const key = bin( c.x, c.y ); if ( ! bins.has( key ) ) bins.set( key, [] ); bins.get( key ).push( i ); } );
+	// (Whether there's roadway going its way at a spot, and none across it.)
+	const open = ( c, x, y ) => {
+
+		let on = false;
+		for ( const s of field.listAt( x, y ) ) {
+
+			const d = field.edgeOf( s, x, y ), same = Math.abs( s.ux * c.ux + s.uy * c.uy ) > 0.85;
+			if ( ! same && d < 0.5 ) return null;
+			if ( same && d < 0.3 && s.half >= 2.9 && ! s.deck && s.highway !== 1 ) on = true;
+
+		}
+
+		return on;
+
+	};
+	const reach = ( c, side ) => {
+
+		for ( let o = c.half + 0.5; o < c.half + 26; o += 0.5 ) for ( const a of [ - 1.6, 0, 1.6 ] ) {
+
+			const on = open( c, c.x + c.uy * o * side + c.ux * a, c.y - c.ux * o * side + c.uy * a );
+			if ( on === null ) return c.half;
+			if ( ! on ) return o - 0.5 > c.half + 1 ? o - 0.5 : c.half;
+
+		}
+
+		return c.half;
+
+	};
+	crossings.forEach( ( made, i ) => {
+
+		if ( made[ 5 ] === 3 ) return;
+		const c = plain[ i ], right = reach( c, 1 ), left = reach( c, - 1 );
+		if ( right === c.half && left === c.half ) return;
+		const off = ( right - left ) / 2, half = ( right + left ) / 2, x = c.x + c.uy * off, y = c.y - c.ux * off;
+		for ( let dx = - 1; dx <= 1; dx ++ ) for ( let dy = - 1; dy <= 1; dy ++ ) for ( const j of bins.get( bin( x + dx * 32, y + dy * 32 ) ) ?? [] ) {
+
+			const o = plain[ j ], ex = o.x - x, ey = o.y - y;
+			if ( j !== i && Math.abs( o.ux * c.ux + o.uy * c.uy ) > 0.85 && Math.abs( ex * c.ux + ey * c.uy ) < SIDE_BY_SIDE && Math.abs( ex * c.uy - ey * c.ux ) < half - 1 ) crossings[ j ][ 5 ] = 3;
+
+		}
+
+		made[ 0 ] = Math.round( x * 10 ); made[ 1 ] = Math.round( y * 10 ); made[ 3 ] = Math.round( half * 20 );
+		made[ 4 ] = Math.round( off * 10 );
+
+	} );
 
 }
 
@@ -906,8 +964,8 @@ export function buildPavement( { roads, size, crossings, field, built, land, at,
 	for ( const c of crossings ) { if ( ! across.has( c[ 6 ] ) ) across.set( c[ 6 ], [] ); across.get( c[ 6 ] ).push( c ); }
 	for ( const [ x, y, turn, width ] of crossings ) {
 
-		const h = turn / 1800 * Math.PI, dip = { x: x / 10, y: y / 10, ux: Math.sin( h ), uy: Math.cos( h ), half: width / 20 };
-		for ( let dx = - 1; dx <= 1; dx ++ ) for ( let dy = - 1; dy <= 1; dy ++ ) {
+		const h = turn / 1800 * Math.PI, dip = { x: x / 10, y: y / 10, ux: Math.sin( h ), uy: Math.cos( h ), half: width / 20 }, far = Math.ceil( ( width / 20 + 3.2 ) / 16 );
+		for ( let dx = - far; dx <= far; dx ++ ) for ( let dy = - far; dy <= far; dy ++ ) {
 
 			const k = dipKey( Math.floor( x / 160 ) + dx, Math.floor( y / 160 ) + dy );
 			if ( ! dips.has( k ) ) dips.set( k, [] );
@@ -1065,10 +1123,10 @@ export function buildPavement( { roads, size, crossings, field, built, land, at,
 			const next = list[ i + 1 ], before = list[ i - 1 ];
 			const steps = Math.max( 1, Math.ceil( s.long / DRAPE ) ), at_ = [];
 			for ( let k = i ? 1 : 0; k <= steps; k ++ ) at_.push( s.long * k / steps );
-			for ( const [ x, y ] of across.get( s.road ) ?? [] ) {
+			for ( const [ x, y, , , off ] of across.get( s.road ) ?? [] ) {
 
 				const d = ( x / 10 - s.ax ) * s.ux + ( y / 10 - s.ay ) * s.uy;
-				if ( Math.abs( ( x / 10 - s.ax ) * s.uy - ( y / 10 - s.ay ) * s.ux ) < 0.5 ) for ( const o of [ - 2.4, - 1.5, 1.5, 2.4 ] ) if ( d + o > 0.05 && d + o < s.long - 0.05 ) at_.push( d + o );
+				if ( Math.abs( ( x / 10 - s.ax ) * s.uy - ( y / 10 - s.ay ) * s.ux ) < 0.5 + Math.abs( off ) / 10 ) for ( const o of [ - 2.4, - 1.5, 1.5, 2.4 ] ) if ( d + o > 0.05 && d + o < s.long - 0.05 ) at_.push( d + o );
 
 			}
 
