@@ -59,7 +59,9 @@ export function placeLook( lat, lon, raised = 0, dry = 0 ) {
 	if ( wonder ) return wonderLook( wonder );
 	// (A region's beaches in their own colour, where they aren't golden: regions.js's `sand`.)
 	const look = planted( regionLook( lat, lon, raised, dry ), lat, lon ), sand = REGIONS[ regionAt( lat, lon ) ]?.sand;
-	return sand ? { ...look, ground: { ...look.ground, sand } } : look;
+	// (A village's trees stand in its gardens, not in rows down its streets.)
+	const own = REGIONS[ regionAt( lat, lon ) ]?.fenced ? { ...look, gap: 26, bare: 0.8, fill: true, small: 0.6 } : look;
+	return sand ? { ...own, ground: { ...own.ground, sand } } : own;
 
 }
 

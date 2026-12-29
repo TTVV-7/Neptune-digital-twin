@@ -6,6 +6,7 @@ import {
 import { PAINTS, carGeometry } from './extras.js';
 import { register } from './smash.js';
 import { FENCE_STYLES } from './fences.js';
+import { STYLES } from './village-plan.js';
 import { bush, paintedMaterial } from './bushes.js';
 import { LEAVES } from './foliage.js';
 import { taken } from './lists.js';
@@ -325,6 +326,7 @@ function makeBuildingTest( footprints ) {
  * @param at the ground's height at (east, north)
  * @param footprints build.js's footprints (`house` ones get a yard)
  * @param crooked place.js's (flowerbeds.js)
+ * @param fences place.js's yardFences (village-plan.js): then no house has one of its own at the street
  * @param skip (east, north) => true where nothing should be put (the hand-made block)
  * @param laid the same for railway tracks, which run on through a port's own ground
  * @param roadsNear (east, north) => true on or by a road (build.js's roadGrid)
@@ -335,7 +337,7 @@ function makeBuildingTest( footprints ) {
 export const buildDistrict = ( ...args ) => whole( districtParts( ...args ) );
 
 // The same, a part at a time (slices.js).
-export function* districtParts( extras, at, footprints, { crooked = null, skip = null, laid = skip, roadsNear = () => false, nearestRoad = () => null, nearestStreet = nearestRoad, shop = null, ground = null, modelled = false, timber = false } = {} ) {
+export function* districtParts( extras, at, footprints, { crooked = null, fences = null, skip = null, laid = skip, roadsNear = () => false, nearestRoad = () => null, nearestStreet = nearestRoad, shop = null, ground = null, modelled = false, timber = false } = {} ) {
 
 	const colliders = new Group();
 	colliders.name = 'district';
@@ -559,6 +561,17 @@ export function* districtParts( extras, at, footprints, { crooked = null, skip =
 
 	}
 
+	// A village's fences, all along its streets.
+	for ( let i = 0; i + 6 < ( fences?.length ?? 0 ); i += 7 ) {
+
+		if ( i % 280 === 0 ) yield;
+		const [ kind, high, e10, n10, turn100, long10, hex ] = fences.slice( i, i + 7 ), x = e10 / 10, y = n10 / 10, a = turn100 / 100, style = STYLES[ kind ];
+		if ( skip?.( x, y ) || roadsNear( x, y ) ) continue;
+		const de = Math.sin( a ) * long10 / 20, dn = Math.cos( a ) * long10 / 20, ga = at( x - de, y - dn ), gb = at( x + de, y + dn ), tall = high / 100;
+		if ( Math.abs( gb - ga ) < 1.5 ) panel( style, x, Math.min( ga, gb ) - 0.15, y, a, style === 'wall' ? 0.28 : 0.07, tall + 0.15 + Math.abs( gb - ga ), long10 / 10, hex );
+
+	}
+
 	let turn = 0;
 	for ( const f of footprints ?? [] ) {
 
@@ -675,7 +688,7 @@ export function* districtParts( extras, at, footprints, { crooked = null, skip =
 		// Along the front of the lot: a hedge, a fence or a low wall (or nothing), open at the path
 		// and the driveway.
 		const kind = hash( Math.floor( id / 3 ), 16 ) < 0.22 ? hash( Math.floor( id / 3 ), 17 ) : hash( id, 17 );
-		if ( plainFront && kind > 0.3 && depth > 2.5 ) {
+		if ( plainFront && ! fences && kind > 0.3 && depth > 2.5 ) {
 
 			const width = Math.min( half + 2.6, 9.5 );
 			const pieces = Math.max( 2, Math.round( width * 2 / 2.4 ) );
@@ -761,10 +774,11 @@ export function* districtParts( extras, at, footprints, { crooked = null, skip =
 				if ( hash( id, 89 + n ) < 0.5 ) shrub.add( x + 0.5, g + tall * 0.82, y - 0.3, hash( id, 90 + n ) * 6, 0, r * 0.62, tall * 0.34, r * 0.62, leaf );
 
 			};
-			const trees = hash( id, 91 ) < 0.3 ? 0 : hash( id, 91 ) < 0.78 ? 1 : 2;
+			// (A village garden's an orchard, and as long as it's wide.)
+			const trees = fences ? 2 + Math.floor( hash( id, 91 ) * 4 ) : hash( id, 91 ) < 0.3 ? 0 : hash( id, 91 ) < 0.78 ? 1 : 2, deep = fences ? 22 : 5, across = half + ( fences ? 5 : 1 );
 			for ( let n = 0; n < trees; n ++ ) {
 
-				const [ x, y ] = behind( 3.5 + hash( id, 92 + n ) * 5, ( hash( id, 94 + n ) - 0.5 ) * 2 * ( half + 1 ) );
+				const [ x, y ] = behind( 3.5 + hash( id, 92 + n * ( fences ? 7 : 1 ) ) * deep, ( hash( id, 94 + n * ( fences ? 7 : 1 ) ) - 0.5 ) * 2 * across );
 				if ( open( x, y, 1.6 ) ) tree( x, y, n * 11 );
 
 			}
