@@ -39,6 +39,16 @@ test( 'a tunnel on flat ground goes under what crosses it, with ramps no steeper
 
 } );
 
+test( "a ramp begins at the edge of the street it leaves, not out in its lanes", () => {
+
+	const { tunnels, streets, ground } = flatCity(), wide = 14;
+	const plan = planUnderground( { tunnels, ground, streets: [ { line: [ [ - 110, 0 ], [ - 60, 0 ] ], width: 10 }, streets[ 1 ], streets[ 2 ], { line: [ [ - 110, - 200 ], [ - 110, 0 ], [ - 110, 200 ] ], width: wide } ] } );
+	assert.equal( plan.ramps.length, 2 );
+	const ends = plan.ramps.map( ramp => ramp.line.at( - 1 )[ 0 ] ), left = Math.min( ...ends );
+	assert.ok( left < - 60 && left > - 110 + wide / 2, `it starts at ${ left }` );
+
+} );
+
 test( 'a tunnel through a hill goes straight through', () => {
 
 	const plan = planUnderground( { ...flatCity(), ground: x => 20 + 60 * Math.max( 0, 1 - Math.abs( x ) / 58 ) } );

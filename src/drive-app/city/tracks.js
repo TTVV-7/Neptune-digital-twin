@@ -1,6 +1,7 @@
 // The railways' tracks on the ground: a bed of gravel with sloping shoulders, ties in it (concrete, or timber in North America) and two
 // rails, rusty down the sides and bright on top. The gravel and ties are painted here once, a strip 1.2 m long that repeats along the line.
 import { BufferAttribute, BufferGeometry, Color, DataTexture, Group, LinearFilter, LinearMipmapLinearFilter, Mesh, MeshLambertMaterial, RepeatWrapping, SRGBColorSpace } from 'three';
+import { laidTest } from './pavement.js';
 
 const TOUCH = typeof navigator !== 'undefined' && navigator.maxTouchPoints > 0;
 // The bed: half its flat top and half its foot (m), how high its top and its foot are over the ground; how long the painted strip is; the longest straight piece.
@@ -49,12 +50,14 @@ const steel = new MeshLambertMaterial( { vertexColors: true } ), [ BRIGHT, RUST 
  * @param lines the tracks: [ [ east, north, … ] in dm, … ]
  * @param at( e, n ) the ground's height
  * @param skip( e, n ) where none's laid: on a square, in a building; street( e, n ) where the rails lie in a road, with no gravel
+ * @param walk( e, n ) where there's a sidewalk, with no gravel over it; its `lay( e, n )` is how high what's laid there is, or null (pavement.js)
  * @returns a group of two meshes, or null
  */
-export function buildTracks( lines, at, { skip = () => false, street = () => false, timber = false } = {} ) {
+export function buildTracks( lines, at, { skip = () => false, street = () => false, walk = null, timber = false } = {} ) {
 
 	const place = [], face = [], uv = [], rails = [], shine = [], tint = [];
 	const quad = ( to, normals, a, b, c, d, n ) => { for ( const q of [ a, b, c, a, c, d ] ) { to.push( ...q ); normals.push( ...n ); } };
+	const laid = laidTest( walk ), road = ( e, n ) => street( e, n ) || laid( e, n );
 	for ( const [ which, line ] of lines.entries() ) {
 
 		// (Two tracks run into one at a switch: one bed a little over the other, so neither flickers through.)
@@ -64,10 +67,10 @@ export function buildTracks( lines, at, { skip = () => false, street = () => fal
 		const nodes = [];
 		for ( let i = 1; i < spots.length; i ++ ) {
 
-			const [ ax, ay ] = spots[ i - 1 ], [ bx, by ] = spots[ i ], long = Math.hypot( bx - ax, by - ay ), whole = Math.max( 1, Math.round( long / PIECE ) );
+			const [ ax, ay ] = spots[ i - 1 ], [ bx, by ] = spots[ i ], long = Math.hypot( bx - ax, by - ay ), whole = Math.max( 1, Math.round( long / PIECE ) ), beside = t => road( ...t ) || !! walk?.( ...t );
 			for ( let s = 0; s < whole; s ++ ) {
 
-				const on = t => [ ax + ( bx - ax ) * ( s + t ) / whole, ay + ( by - ay ) * ( s + t ) / whole ], crosses = [ 0.1, 0.3, 0.5, 0.7, 0.9 ].some( t => street( ...on( t ) ) ), parts = crosses ? Math.max( 1, Math.round( long / whole / 2 ) ) : 1;
+				const on = t => [ ax + ( bx - ax ) * ( s + t ) / whole, ay + ( by - ay ) * ( s + t ) / whole ], crosses = [ 0.1, 0.3, 0.5, 0.7, 0.9 ].some( t => beside( on( t ) ) ), parts = crosses ? Math.max( 1, Math.round( long / whole / 2 ) ) : 1;
 				for ( let k = 0; k < parts; k ++ ) nodes.push( [ ...on( k / parts ), ( bx - ax ) / long, ( by - ay ) / long ] );
 
 			}
@@ -80,18 +83,20 @@ export function buildTracks( lines, at, { skip = () => false, street = () => fal
 
 			// (Square to the line, between the pieces either side of a bend.)
 			const p = nodes[ i - 1 ] ?? nodes[ i ], a = p[ 2 ] + u, b = p[ 3 ] + v, l = Math.hypot( a, b ) || 1, out = Math.min( 1.4, 2 / l );
-			return { x, y, nx: b / l * out, ny: - a / l * out, z: at( x, y ) + lift };
+			return { x, y, nx: b / l * out, ny: - a / l * out, z: at( x, y ) + lift, paved: !! walk?.( x, y ) };
 
 		} );
+		// (Each rail let into what's laid under it: a street's asphalt, a sidewalk, the slope beside that.)
+		if ( walk?.lay ) for ( const q of sides ) q.rails = [ - RAIL.off, RAIL.off ].map( off => { const lay = walk.lay( q.x + q.nx * off, q.y + q.ny * off ); return lay === null ? 0 : road( q.x, q.y ) ? lay + 0.02 - RAIL.high - q.z : Math.max( 0, lay + 0.02 - RAIL.high - q.z ); } );
 		for ( let i = 1; i < sides.length; i ++ ) {
 
 			const a = sides[ i - 1 ], b = sides[ i ], long = Math.hypot( b.x - a.x, b.y - a.y ), mx = ( a.x + b.x ) / 2, my = ( a.y + b.y ) / 2, v0 = run / STRIP, v1 = ( run += long ) / STRIP;
 			if ( Math.abs( a.z - b.z ) > 3 || skip( mx, my ) ) continue;
-			const spot = ( q, off, up ) => [ - ( q.x + q.nx * off ), q.z + up, q.y + q.ny * off ];
+			const spot = ( q, off, up, rail = null ) => [ - ( q.x + q.nx * off ), q.z + up + ( rail === null ? 0 : q.rails?.[ rail ] ?? 0 ), q.y + q.ny * off ];
 			// (East is -x in the scene: going round the other way faces up.)
-			const strip = ( to, normals, o0, up0, o1, up1, n ) => quad( to, normals, spot( a, o0, up0 ), spot( a, o1, up1 ), spot( b, o1, up1 ), spot( b, o0, up0 ), n );
+			const strip = ( to, normals, o0, up0, o1, up1, n, rail ) => quad( to, normals, spot( a, o0, up0, rail ), spot( a, o1, up1, rail ), spot( b, o1, up1, rail ), spot( b, o0, up0, rail ), n );
 			const nx = - ( a.nx + b.nx ) / 2, ny = ( a.ny + b.ny ) / 2, slope = s => [ nx * s * 0.4, 0.9, ny * s * 0.4 ];
-			if ( ! street( mx, my ) ) for ( const [ o0, up0, o1, up1, n ] of [ [ - BED.foot, BED.low, - BED.top, BED.high, slope( - 1 ) ], [ - BED.top, BED.high, BED.top, BED.high, [ 0, 1, 0 ] ], [ BED.top, BED.high, BED.foot, BED.low, slope( 1 ) ] ] ) {
+			if ( ! road( mx, my ) && ! a.paved && ! b.paved ) for ( const [ o0, up0, o1, up1, n ] of [ [ - BED.foot, BED.low, - BED.top, BED.high, slope( - 1 ) ], [ - BED.top, BED.high, BED.top, BED.high, [ 0, 1, 0 ] ], [ BED.top, BED.high, BED.foot, BED.low, slope( 1 ) ] ] ) {
 
 				strip( place, face, o0, up0, o1, up1, n );
 				const u0 = o0 / BED.foot / 2 + 0.5, u1 = o1 / BED.foot / 2 + 0.5, w = v0 % 64, z = w + v1 - v0;
@@ -102,7 +107,7 @@ export function buildTracks( lines, at, { skip = () => false, street = () => fal
 
 				const parts = [ [ off - RAIL.half, RAIL.high, off + RAIL.half, RAIL.high, [ 0, 1, 0 ], BRIGHT ] ];
 				if ( ! TOUCH ) parts.push( [ off - RAIL.foot, 0.14, off - RAIL.half, RAIL.high, [ - nx * 0.8, 0.6, - ny * 0.8 ], RUST ], [ off + RAIL.half, RAIL.high, off + RAIL.foot, 0.14, [ nx * 0.8, 0.6, ny * 0.8 ], RUST ] );
-				for ( const [ o0, up0, o1, up1, n, hex ] of parts ) { strip( rails, shine, o0, up0, o1, up1, n ); for ( let k = 0; k < 6; k ++ ) tint.push( ...hex ); }
+				for ( const [ o0, up0, o1, up1, n, hex ] of parts ) { strip( rails, shine, o0, up0, o1, up1, n, off < 0 ? 0 : 1 ); for ( let k = 0; k < 6; k ++ ) tint.push( ...hex ); }
 
 			}
 

@@ -348,6 +348,16 @@ export function planUnderground( { tunnels, streets = [], stations = [], buildin
 
 		}
 
+		// (Not out on the street it ends at: the map joins the two at that one's middle line, and the cut's walls would
+		// stand in its lanes. The two halves of one street run along with each other for longer than that, and stay.)
+		if ( kind !== 'rail' ) {
+
+			let keep = points.length, off = 0;
+			while ( keep > 1 && off < 16 && find.street( points[ keep - 1 ].x, points[ keep - 1 ].y, used ).edge < 0.4 ) { keep --; off += Math.hypot( points[ keep ].x - points[ keep - 1 ].x, points[ keep ].y - points[ keep - 1 ].y ); }
+			if ( off < 16 && keep >= 6 ) points.length = keep;
+
+		}
+
 		return { points, blocked, used };
 
 	};

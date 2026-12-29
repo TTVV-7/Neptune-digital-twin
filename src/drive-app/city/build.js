@@ -490,7 +490,7 @@ for ( const k of [ 0, 1, 2 ] ) MATERIALS[ `walk-${ k }` ] = () => walkMaterial( 
 function walksOf( city, onWalk ) {
 
 	const onPlaza = plazaTest( city );
-	return onPlaza ? Object.assign( ( e, n ) => onWalk( e, n ) || onPlaza( e, n ), { scraps: onWalk.scraps } ) : onWalk;
+	return onPlaza ? Object.assign( ( e, n ) => onWalk( e, n ) || onPlaza( e, n ), { scraps: onWalk.scraps, top: onWalk.top, lay: onWalk.lay } ) : onWalk;
 
 }
 
@@ -825,7 +825,13 @@ function buildRoads( city, colliders, group, at, close = null ) {
 	// Whether a stop line belongs at none of these spots of a street running (ux, uy): most of them are out in the middle of a
 	// junction of three streets or more, on another's road, or on the bars of another's crossing.
 	const crossingsBy = new Map();
-	for ( const c of plan?.crossings ?? [] ) { const cell = `${ Math.floor( c[ 0 ] / 160 ) },${ Math.floor( c[ 1 ] / 160 ) }`; if ( c[ 5 ] === 3 ) continue; if ( ! crossingsBy.has( cell ) ) crossingsBy.set( cell, [] ); crossingsBy.get( cell ).push( c ); }
+	for ( const c of plan?.crossings ?? [] ) if ( c[ 5 ] !== 3 ) {
+
+		// (One over a whole wide avenue reaches past the squares next to its middle's.)
+		const half = c[ 3 ] / 20, h = c[ 2 ] / 1800 * Math.PI;
+		for ( const cell of new Set( ( half < 15 ? [ 0 ] : [ 15 - half, 0, half - 15 ] ).map( o => `${ Math.floor( ( c[ 0 ] / 10 + Math.cos( h ) * o ) / 16 ) },${ Math.floor( ( c[ 1 ] / 10 - Math.sin( h ) * o ) / 16 ) }` ) ) ) { if ( ! crossingsBy.has( cell ) ) crossingsBy.set( cell, [] ); crossingsBy.get( cell ).push( c ); }
+
+	}
 	const onBars = ( x, y, road ) => { const cx = Math.floor( x / 16 ), cy = Math.floor( y / 16 ); for ( let i = - 1; i <= 1; i ++ ) for ( let j = - 1; j <= 1; j ++ ) for ( const c of crossingsBy.get( `${ cx + i },${ cy + j }` ) ?? [] ) { if ( c[ 6 ] === road ) continue; const h = c[ 2 ] / 1800 * Math.PI, dx = x - c[ 0 ] / 10, dy = y - c[ 1 ] / 10; if ( Math.abs( dx * Math.sin( h ) + dy * Math.cos( h ) ) < region.long / 2 + 0.3 && Math.abs( dx * Math.cos( h ) - dy * Math.sin( h ) ) < c[ 3 ] / 20 ) return true; } return false; };
 	const outOnAnother = ( x, y, ux, uy, road ) => field.listAt( x, y ).some( o => o.road !== road && ! o.deck && Math.abs( o.ux * uy - o.uy * ux ) > 0.4 && field.edgeOf( o, x, y ) < - 0.4 );
 	const noStop = ( spots, ux, uy, road ) => plan && spots.filter( ( [ x, y ] ) => outOnAnother( x, y, ux, uy, road ) || onBars( x, y, road ) || throughStop( x, y, road + 1 ) ).length * 2 >= spots.length;
@@ -1893,17 +1899,19 @@ function paintCrossings( crossings, region, field, white ) {
 	// (Two streets that run together have a crossing each, side by side at a slant: no bar of one goes through the other's.)
 	const painted = new Map(), cellOf = ( e, n ) => Math.floor( e / 2 ) * 65536 + Math.floor( n / 2 );
 	const across = ( e, n, by ) => { for ( let dx = - 2; dx <= 2; dx += 2 ) for ( let dy = - 2; dy <= 2; dy += 2 ) for ( const o of painted.get( cellOf( e + dx, n + dy ) ) ?? [] ) if ( o.by !== by && Math.hypot( o.e - e, o.n - n ) < bar ) return true; return false; };
-	for ( const [ by, [ x10, y10, turn, width10, , style, road ] ] of crossings.entries() ) {
+	for ( const [ by, [ x10, y10, turn, width10, off10, style, road ] ] of crossings.entries() ) {
 
 		// (3: only the give way line, drawn with the street's own.)
 		if ( style === 3 ) continue;
 		const busy = style === 1;
 
 		const h = turn / 1800 * Math.PI, x = x10 / 10, y = y10 / 10, ux = Math.sin( h ), uy = Math.cos( h ), half = width10 / 20 - 0.45;
-		const s = field.listAt( x, y ).filter( o => o.road === road ).sort( ( a, b ) => field.edgeOf( a, x, y ) - field.edgeOf( b, x, y ) )[ 0 ];
+		// (Its own street's middle is off10 to the left of it, where it goes over others beside that too.)
+		const mx = x - uy * off10 / 10, my = y + ux * off10 / 10;
+		const s = field.listAt( mx, my ).filter( o => o.road === road ).sort( ( a, b ) => field.edgeOf( a, mx, my ) - field.edgeOf( b, mx, my ) )[ 0 ];
 		if ( ! s ) continue;
 		// (o m to its left, a m on along the street; over any other street that lies higher there.)
-		const q = ( o, a ) => { const e = x + ux * a - uy * o, n = y + uy * a + ux * o; let up = field.surface( s, e, n ); for ( const other of field.listAt( e, n ) ) if ( other !== s && field.edgeOf( other, e, n ) < 0 ) up = Math.max( up, field.surface( other, e, n ) ); return [ - e, up + 0.034, n ]; };
+		const q = ( o, a ) => { const e = x + ux * a - uy * o, n = y + uy * a + ux * o; let up = - Infinity; for ( const other of field.listAt( e, n ) ) if ( other !== s && field.edgeOf( other, e, n ) < 0 ) up = Math.max( up, field.surface( other, e, n ) ); if ( up === - Infinity || field.edgeOf( s, e, n ) < 0.1 ) up = Math.max( up, field.surface( s, e, n ) ); return [ - e, up + 0.034, n ]; };
 		const piece = ( o0, o1, a0, a1 ) => { const steps = Math.ceil( ( a1 - a0 ) / 1.7 ); for ( let k = 0; k < steps; k ++ ) { const b0 = a0 + ( a1 - a0 ) * k / steps, b1 = a0 + ( a1 - a0 ) * ( k + 1 ) / steps; white.quad( q( o0, b0 ), q( o1, b0 ), q( o1, b1 ), q( o0, b1 ) ); } };
 		if ( region.studs ) {
 

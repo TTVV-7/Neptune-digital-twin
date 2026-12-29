@@ -2,7 +2,7 @@
 // same kind of junction (pavement.js).   node scripts/test-city-deck-mouths.mjs
 import assert from 'node:assert/strict';
 import { levelEnds, levelJoints, levelMouths } from '../src/drive-app/city/deck-mouths.js';
-import { islandHalves, strandedTest } from '../src/drive-app/city/pavement.js';
+import { islandHalves, planCrossings, strandedTest, streetField } from '../src/drive-app/city/pavement.js';
 
 const dm = pts => pts.flatMap( p => p.map( v => Math.round( v * 10 ) ) );
 const at = ( road, d ) => { const [ line, , , heights ] = road; for ( let i = 1, from = 0; i < heights.length; i ++ ) { const long = Math.hypot( line[ i * 2 ] - line[ i * 2 - 2 ], line[ i * 2 + 1 ] - line[ i * 2 - 1 ] ) / 10; if ( d <= from + long ) return ( heights[ i - 1 ] + ( heights[ i ] - heights[ i - 1 ] ) * ( d - from ) / long ) / 10; from += long; } return heights.at( - 1 ) / 10; };
@@ -113,3 +113,23 @@ console.log( "ok   an island's paving is laid from both its kerbs" );
 }
 
 console.log( 'ok   nothing is stood on a strip between streets that\'s laid as roadway' );
+
+{
+
+	// (The two halves of an avenue, 11 m wide each and 9 m apart: one roadway, 20 m from kerb to kerb. Each has a crosswalk of the map's own, 6 m apart.)
+	const roads = apart => [ [ [ 0, -1000, 0, 1000 ], 11, 'minor' ], [ [ apart, -1000, apart, 1000 ], 11, 'minor' ] ];
+	const crosswalks = apart => [ [ -60, 0, 60, 0 ], [ apart - 60, 60, apart + 60, 60 ] ];
+	const plan = apart => { const list = roads( apart ); return planCrossings( { origin: [ 50, 8 ], roads: list, crosswalks: crosswalks( apart ) }, streetField( list, () => 0 ), { town: null, sample: () => 0 } ).crossings.filter( c => c[ 5 ] !== 3 ); };
+	const one = plan( 90 );
+	// (The other half's lane lines stop for it.)
+	const list = roads( 90 ), { on, crossings } = planCrossings( { origin: [ 50, 8 ], roads: list, crosswalks: [ [ -60, 0, 60, 0 ] ] }, streetField( list, () => 0 ), { town: null, sample: () => 0 } );
+	assert.ok( crossings.length === 1 && on( 1 ).length === 1 && Math.abs( on( 1 )[ 0 ] - 100 ) < 0.5 );
+	assert.equal( one.length, 1 );
+	assert.ok( Math.abs( one[ 0 ][ 3 ] - 200 ) <= 10 && Math.abs( one[ 0 ][ 0 ] - 45 ) <= 5, 'from kerb to kerb' );
+	// (With an island between them, each its own.)
+	const two = plan( 180 );
+	assert.deepEqual( two.map( c => [ c[ 0 ], c[ 3 ], c[ 4 ] ] ), [ [ 0, 110, 0 ], [ 180, 110, 0 ] ] );
+
+}
+
+console.log( 'ok   a crosswalk goes over the whole of a wide avenue' );

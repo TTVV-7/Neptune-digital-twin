@@ -41,8 +41,8 @@ function kit() {
 
 }
 
-/** @param plan catenary-plan.js's; at( e, n ) the ground's height */
-export function buildCatenary( { supports, wires }, at ) {
+/** @param plan catenary-plan.js's; at( e, n ) the ground's height; laid( e, n ) whether asphalt's laid there, for no mast to stand in (a corner's, a strip's between two streets) */
+export function buildCatenary( { supports, wires }, at, laid = () => false ) {
 
 	const group = new Group(), cells = [], material = paintedMaterial(), parts = kit(), copies = Object.fromEntries( Object.keys( parts ).map( name => [ name, new Copies( parts[ name ], material, 60 ) ] ) ), lines = new Map();
 	group.name = 'overhead wires';
@@ -61,6 +61,7 @@ export function buildCatenary( { supports, wires }, at ) {
 		const ux = Math.cos( turn ), uy = - Math.sin( turn ), spot = s => [ x + ux * s, y + uy * s ], z = at( x, y ), across = turn + Math.PI / 2, kind = rail ? 'rail' : 'tram', mast = rail ? 'railMast' : 'tramMast';
 		const put = ( name, s, up, way, long = 1, pitch = 0 ) => copies[ name ].add( ...( ( [ e, n ] ) => [ e, up, n ] )( spot( s ) ), way, pitch, 1, 1, long, 0xffffff );
 		const point = ( s, up ) => { const [ e, n ] = spot( s ); return [ e, up, n ]; }, foot = s => at( ...spot( s ) );
+		if ( ! rail && ( ! ( flags & 2 ) && laid( ...spot( left ) ) || ! ( flags & 4 ) && laid( ...spot( right ) ) ) ) continue;
 		if ( supports[ i ] === FRAME ) {
 
 			for ( const s of [ left, right ] ) put( mast, s, foot( s ), across );

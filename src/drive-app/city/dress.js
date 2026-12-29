@@ -53,7 +53,7 @@ import { buildGrounds } from './grounds.js';
 import { groundsTest } from './grounds-plan.js';
 import { shopParts } from './shops.js';
 import { buildSignals, kerbside, loneSignals, signalSpots } from './signals.js';
-import { strandedTest } from './pavement.js';
+import { laidTest, strandedTest } from './pavement.js';
 import { slowly } from './slices.js';
 import { smashWith, startSmash } from './smash.js';
 import { frontParts } from './street-fronts.js';
@@ -231,8 +231,8 @@ export async function furnishSquare( square, planted, { models, crowd, look, sma
 		[ 'windmills', () => { if ( city.windmills ) put( 'windmills', buildWindmills( city.windmills, at ), shadows ); } ],
 		[ 'statues', () => { if ( city.statues ) put( 'statues', buildStatues( city.statues, at ), shadows ); } ],
 		[ 'poles', () => { if ( city.poles ) put( 'poles', buildPoles( city.poles, at ), shadows ); } ],
-		[ 'tracks', () => { const made = city.rails?.length ? buildTracks( city.rails, at, { timber: city.origin[ 1 ] < - 30 && city.origin[ 1 ] > - 170, skip: ( e, n ) => built( e, n ), street: roadsNear } ) : null; if ( made ) put( 'tracks', made, shadows ); } ],
-		[ 'catenary', () => { if ( city.catenary ) put( 'catenary', buildCatenary( city.catenary, at ), shadows ); } ],
+		[ 'tracks', () => { const made = city.rails?.length ? buildTracks( city.rails, at, { timber: city.origin[ 1 ] < - 30 && city.origin[ 1 ] > - 170, skip: ( e, n ) => built( e, n ), street: roadsNear, walk: onWalk } ) : null; if ( made ) put( 'tracks', made, shadows ); } ],
+		[ 'catenary', () => { if ( city.catenary ) put( 'catenary', buildCatenary( city.catenary, at, laidTest( onWalk ) ), shadows ); } ],
 		[ 'breakwaters', () => { if ( city.ground.mounds || city.breakwaters ) put( 'breakwaters', buildBreakwaters( city, { ground: ( e, n ) => landHeight( city.ground, e, n ), half: city.size[ 0 ] / 2, share: small ? 0.45 : 0.8 } ), shadows ); } ],
 		[ 'openRoofs', () => { if ( city.roofs?.list.length ) put( 'openRoofs', buildOpenRoofs( city.roofs ), shadows ); } ],
 		[ 'services', () => { if ( city.services ) put( 'services', buildServices( city.services ), shadows ); } ],

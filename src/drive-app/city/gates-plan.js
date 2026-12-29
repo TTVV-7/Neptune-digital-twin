@@ -29,11 +29,20 @@ export function planGates( points, roads, { hand = 1, half = Infinity, free = ()
 
 		const a = [ line[ i ] / 10, line[ i + 1 ] / 10 ], b = [ line[ i + 2 ] / 10, line[ i + 3 ] / 10 ], piece = [ a, b, wide, cls ], seen = new Set();
 		const n = Math.max( 1, Math.ceil( Math.hypot( b[ 0 ] - a[ 0 ], b[ 1 ] - a[ 1 ] ) / 15 ) );
-		for ( let k = 0; k <= n; k ++ ) for ( const dx of [ - OFF, OFF ] ) for ( const dy of [ - OFF, OFF ] ) seen.add( key( a[ 0 ] + ( b[ 0 ] - a[ 0 ] ) * k / n + dx, a[ 1 ] + ( b[ 1 ] - a[ 1 ] ) * k / n + dy ) );
+		const pad = Math.max( OFF, wide / 2 );
+		for ( let k = 0; k <= n; k ++ ) for ( const dx of [ - pad, pad ] ) for ( const dy of [ - pad, pad ] ) seen.add( key( a[ 0 ] + ( b[ 0 ] - a[ 0 ] ) * k / n + dx, a[ 1 ] + ( b[ 1 ] - a[ 1 ] ) * k / n + dy ) );
 		for ( const at of seen ) { const list = near.get( at ); if ( list ) list.push( piece ); else near.set( at, [ piece ] ); }
 
 	}
 
+	// Whether a spot is out on a street: no post stands there.
+	const driven = ( x, y ) => ( near.get( key( x, y ) ) ?? [] ).some( ( [ a, b, wide, kind ] ) => {
+
+		if ( kind === 'path' || wide <= lane + 0.5 ) return false;
+		const dx = b[ 0 ] - a[ 0 ], dy = b[ 1 ] - a[ 1 ], t = Math.max( 0, Math.min( 1, ( ( x - a[ 0 ] ) * dx + ( y - a[ 1 ] ) * dy ) / ( dx * dx + dy * dy || 1 ) ) );
+		return Math.hypot( a[ 0 ] + dx * t - x, a[ 1 ] + dy * t - y ) < wide / 2 - 0.1;
+
+	} );
 	const gates = [], kept = [], single = [];
 	for ( const [ x, y, cls, high ] of points ) {
 
@@ -74,14 +83,18 @@ export function planGates( points, roads, { hand = 1, half = Infinity, free = ()
 		}
 
 		// (A street's is up for the traffic, and too wide for one arm: one from either side.)
-		if ( wide + 0.6 > LONG ) for ( const side of [ 1, - 1 ] ) put( side, Math.min( LONG, wide / 2 + 0.2 ), street );
+		// (No post out on a street beside it, as where two of a tunnel's mouths or of an avenue's halves run into each other.)
+		const clear = side => ! driven( px + rx * side * ( wide / 2 + 0.45 ), py + ry * side * ( wide / 2 + 0.45 ) );
+		if ( wide + 0.6 > LONG ) for ( const side of [ 1, - 1 ].filter( clear ) ) put( side, Math.min( LONG, wide / 2 + 0.2 ), street );
 		else {
 
 			// (Two of them a car's length apart: the way in's and the way out's, each over its own half.)
 			const other = what === BOOM && single.find( q => ! q.pair && Math.hypot( q.px - px, q.py - py ) < PAIR && Math.abs( q.ux * uy - q.uy * ux ) < 0.35 );
 			if ( other ) { other.pair = true; other.gate[ 4 ] = Math.round( other.wide * 5 + 1 ); }
 			// (On the side the first's isn't, whichever way this bit of the lane's drawn.)
-			const across = other ? Math.sign( ( other.gate[ 1 ] / 10 - other.px ) * rx + ( other.gate[ 2 ] / 10 - other.py ) * ry ) || hand : - hand;
+			let across = other ? Math.sign( ( other.gate[ 1 ] / 10 - other.px ) * rx + ( other.gate[ 2 ] / 10 - other.py ) * ry ) || hand : - hand;
+			if ( ! clear( - across ) ) across = - across;
+			if ( ! clear( - across ) ) continue;
 			put( - across, other ? wide / 2 + 0.1 : wide + 0.5, street );
 			if ( what === BOOM && ! other ) single.push( { px, py, ux, uy, wide, gate: gates.at( - 1 ) } );
 

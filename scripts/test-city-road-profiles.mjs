@@ -115,6 +115,15 @@ test( 'a street at the foot of a wall is level up to its edge, whatever runs alo
 
 } );
 
+test( 'a slip road beside the end of a bridge lies level, clear of the bank under that', () => {
+
+	// 7 m wide with no sidewalk; past its edge a street with sidewalks ends, 10 m higher.
+	const beds = [ 0, -1000, 0, 5000, 1000, 0, 5000, 35, 3, 1, 30, 120, 6000, 30, 800, 6000, 60, 28 ];
+	for ( const y of [ - 3.5, 0, 2, 3.5 ] ) assert.ok( Math.abs( bedHeight( beds, 3, y, 50 ) - 50 ) < 0.3, `${ y }: ${ bedHeight( beds, 3, y, 50 ) }` );
+	assert.ok( bedHeight( beds, 3, 13, 50 ) > 59.5 );
+
+} );
+
 test( 'a driveway leaves a street along a hillside level with it', () => {
 
 	const slope = x => 100 + x * 0.25, heights = landOf( slope ), grid = { heights, columns, rows, spacing, west: - half, north: half };

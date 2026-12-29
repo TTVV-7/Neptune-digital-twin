@@ -48,7 +48,7 @@ import { buildWindmills, loadWindmills } from './windmills.js';
 import { landOf, startWildlife, wildCredits } from './wildlife.js';
 import { buildNet } from './roadnet.js';
 import { buildSignals, kerbside, loneSignals, signalSpots } from './signals.js';
-import { asphaltTop, strandedTest } from './pavement.js';
+import { asphaltTop, laidTest, strandedTest } from './pavement.js';
 import { buildRooftops } from './rooftops.js';
 import { coldness, STEAM } from './steam.js';
 import { createFireworks } from './fireworks.js';
@@ -1562,7 +1562,7 @@ async function openCity( id, { hold = false } = {} ) {
 			// The port's containers, cranes and silos, the railway, and the houses' front yards.
 			// (Tracks run on through works and ports, which are the last of the paved grounds.)
 			const onSquare = squareTest( data.hard ), offTracks = data.tracked ? squareTest( data.hard.slice( 0, - data.tracked ) ) : onSquare;
-			built.district = buildDistrict( extras, built.heightAt, built.footprints, { crooked: data.crooked, fences: data.yardFences, skip: ( e, n ) => !! skip?.( e, n ) || onSquare( e, n ), laid: ( e, n ) => !! laid?.( e, n ) || offTracks( e, n ), roadsNear, nearestRoad: roadIndex( data ), nearestStreet: roadIndex( { roads: data.roads.filter( road => road[ 1 ] > 5.5 ) } ), shop: built.shops?.before, ground: data.ground, modelled: !! data.docks, timber: data.origin[ 1 ] < - 30 && data.origin[ 1 ] > - 170 } );
+			built.district = buildDistrict( extras, built.heightAt, built.footprints, { crooked: data.crooked, fences: data.yardFences, skip: ( e, n ) => !! skip?.( e, n ) || onSquare( e, n ), laid: ( e, n ) => !! laid?.( e, n ) || offTracks( e, n ), roadsNear, nearestRoad: roadIndex( data ), nearestStreet: roadIndex( { roads: data.roads.filter( road => road[ 1 ] > 5.5 ) } ), shop: built.shops?.before, ground: data.ground, modelled: !! data.docks, timber: data.origin[ 1 ] < - 30 && data.origin[ 1 ] > - 170, onWalk: built.onWalk } );
 			built.colliders.add( built.district.colliders );
 			built.group.add( built.district.group );
 			await breathe();
@@ -1590,7 +1590,7 @@ async function openCity( id, { hold = false } = {} ) {
 			if ( built.plots ) built.group.add( built.plots.group );
 			built.poles = data.poles ? buildPoles( data.poles, built.heightAt ) : null;
 			if ( built.poles ) built.group.add( built.poles.group );
-			built.catenary = data.catenary ? buildCatenary( data.catenary, built.heightAt ) : null;
+			built.catenary = data.catenary ? buildCatenary( data.catenary, built.heightAt, laidTest( built.onWalk ) ) : null;
 			if ( built.catenary ) built.group.add( built.catenary.group );
 			built.breakwaters = data.ground.mounds || data.breakwaters ? buildBreakwaters( data, { ground: ( e, n ) => landHeight( data.ground, e, n ), half: data.size[ 0 ] / 2, share: touch ? 0.45 : 0.8 } ) : null;
 			if ( built.breakwaters ) built.group.add( built.breakwaters.group );
@@ -1774,7 +1774,7 @@ async function openCity( id, { hold = false } = {} ) {
 			built.group.add( built.cyclists.group );
 			if ( data.runs?.length ) { built.skiers = buildSkiers( data.runs, built.heightAt ); built.group.add( built.skiers.group ); }
 			// Trains on the railways, streetcars where a built place has them.
-			built.trains = buildTrains( models, net, built.heightAt, { city: data, rails: extras.rails, trams: data.trams, freight: ! spec.place || spec.place.lon < - 30, built: buildingTest( built.footprints ), skip: block, asphalt: spec.place && data.trams?.length ? asphaltTop( data.roads, built.heightAt ) : null } );
+			built.trains = buildTrains( models, net, built.heightAt, { city: data, rails: extras.rails, trams: data.trams, freight: ! spec.place || spec.place.lon < - 30, built: buildingTest( built.footprints ), skip: block, asphalt: spec.place && data.trams?.length ? built.onWalk?.lay ?? asphaltTop( data.roads, built.heightAt ) : null } );
 			built.group.add( built.trains.group );
 			// (And the cars that only stand there, in a port's yard.)
 			built.yardCars = buildYardCars( data, extras.rails, built.heightAt, { busy: built.trains.rails.lines.filter( line => line.kind === 'rail' && built.trains.rails.trains.some( t => t.line === line ) ), free: ( ( walled ) => ( e, n ) => ! roadsNear( e, n, 3.5 ) && ! walled( e, n ) )( buildingTest( built.footprints ) ) } );
