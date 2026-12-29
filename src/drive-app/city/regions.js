@@ -831,10 +831,13 @@ for ( const [ name, like, own ] of [
 // brought down to their streets (town-ground.js).
 for ( const name of [ 'turkey', 'desert', 'africa', 'india', 'tropics', 'china', 'korea', 'japan', 'latin', 'plata', 'austral', 'iberia', 'med', 'aegean' ] ) REGIONS[ name ].roofs = true;
 // So are these, in place of their own `even`: each one's streets were measured both ways, and came out smoother. (Those that aren't here
-// came out no better, or worse: Hong Kong, Shanghai, Jakarta, Kyoto, Prague, Siena, Valletta.)
-for ( const name of [ 'seoul', 'mumbai', 'sanaa', 'rome', 'milan', 'turin', 'bologna', 'verona', 'pisa', 'valencia', 'seville', 'granada', 'segovia', 'porto', 'marseille', 'avignon', 'zagreb', 'sofia', 'bucharest', 'moscow',
+// came out no better, or worse: Shanghai, Jakarta, Kyoto, Prague, Siena, Valletta.)
+for ( const name of [ 'mumbai', 'sanaa', 'rome', 'milan', 'turin', 'bologna', 'verona', 'pisa', 'valencia', 'seville', 'granada', 'segovia', 'porto', 'marseille', 'avignon', 'zagreb', 'sofia', 'bucharest', 'moscow',
 	'petersburg', 'krakow', 'warsaw', 'riga', 'tallinn', 'helsinki', 'stockholm', 'oslo', 'berlin', 'dresden', 'frankfurt', 'nuremberg', 'munich', 'cologne', 'hamburg', 'trier', 'strasbourg', 'vienna', 'zurich', 'geneva', 'lucerne',
 	'brussels', 'antwerp', 'rotterdam', 'edinburgh', 'dublin', 'liverpool', 'york', 'oxford' ] ) REGIONS[ name ].roofs = true;
+
+// Flat cities by the sea with towers all over: the lowest parts of a wide stretch round each spot, and the hills over them as they came.
+for ( const name of [ 'seoul', 'tokyo', 'hongkong', 'dubai', 'buenosaires', 'melbourne', 'sydney', 'capetown' ] ) Object.assign( REGIONS[ name ], { even: 200, lows: 0.12, smooth: 12, hills: [ 45, 75 ] } );
 
 // Every style a part's buildings can come out as: what walls.js loads for it.
 export function regionStyles( name ) {

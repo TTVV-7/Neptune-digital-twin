@@ -4,9 +4,9 @@
 // longer than a block of roofs does, and out of town, it's as it came.
 
 // m round a spot its low parts are looked for in, how far up them from the lowest, times it's smoothed.
-export const TOWN = { even: 120, lows: 0.25, smooth: 12 };
+export const TOWN = { even: 160, lows: 0.18, smooth: 12 };
 // m either side of a spot the lie of the land's told from; m round it its houses are counted in.
-const LIE = 130, ROUND = 110;
+const LIE = 170, ROUND = 110;
 // How steep that is where it begins to be a hill, and where it's all one.
 const LEVEL = 0.045, HILL = 0.11;
 // How much of the ground houses stand on where a town begins, and where it's all one.
