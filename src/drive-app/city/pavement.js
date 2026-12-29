@@ -1422,7 +1422,10 @@ function scrapsOf( squares, corner, edges, over, wide ) {
 
 		}
 
-		if ( most < SCRAP.sliver || most < SCRAP.wide && Math.hypot( x1 - x0, y1 - y0 ) * CELL < SCRAP.long ) for ( const k of group ) scraps.add( k );
+		if ( ! ( most < SCRAP.sliver || most < SCRAP.wide && Math.hypot( x1 - x0, y1 - y0 ) * CELL < SCRAP.long ) ) continue;
+		// (One that runs on past the squares isn't closed in: the edge of a verge laid in strips, whose last corner was a loose piece of asphalt on the grass.)
+		if ( group.some( k => [ k - wide, k + wide, k - 1, k + 1 ].some( o => ! inside[ o ] && edges.list[ corner( Math.floor( o / wide ) - over, o % wide - over ) ] > 0 ) ) ) continue;
+		for ( const k of group ) scraps.add( k );
 
 	}
 
