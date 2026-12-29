@@ -16,6 +16,7 @@ const LANE = 2.95;	// m: half the width of the narrowest street that isn't a lan
 const HALVES = 6, STRIP = 15, TERRACE = 2.5, SPLIT = 4;	// m between the edges of two streets that run side by side, less than which they're one road's halves, or with one name (a strip of trees or tram tracks between); and m up or down between two that are not, or with one name
 const MOUTH = 5;	// m past a street's sidewalk over which a driveway goes over from its slope to its own
 const NARROW = 2.6;	// m between two streets' edges, less than which there's no room for a sidewalk to climb from one to the other
+const FORK = 0.75;	// two streets whose directions are closer than this (a cosine: some 40 degrees) leave a junction side by side
 const STEEPEST = 0.3;	// how steep a street gets: San Francisco's and Pittsburgh's worst are about that, and past it it's a cliff the height map has, or a tower on one
 const EASY = 1.2, ROUGH = 5;	// m/s2 up and down at 20 m/s: smooth enough as it is, and wanting all of it
 
@@ -102,7 +103,7 @@ export function roadProfiles( roads, ground, half, { most = MOST, steepest = STE
 	// Where a narrower street or a driveway comes out of a wider one, its first few metres are as high as that is beside
 	// them: climbing from its middle, it stood up out of a street along a hillside like a wedge. (Not a street proper:
 	// it's driven fast enough to feel the edge of that.)
-	const through = new Map(), mouths = [];
+	const through = new Map(), mouths = [], joins = links.map( by => by.length );
 	runs.forEach( ( { at }, run ) => at.forEach( ( i, k ) => { if ( links[ i ].length > 2 ) { if ( ! through.has( i ) ) through.set( i, [] ); through.get( i ).push( run, k ); } } ) );
 	runs.forEach( ( { at, wide }, run ) => {
 
@@ -143,22 +144,39 @@ export function roadProfiles( roads, ground, half, { most = MOST, steepest = STE
 	// tied to another street goes with that.)
 	const still = fixed.slice(), over = [];
 	for ( const { at, was } of runs ) if ( was ) for ( const i of at ) still[ i ] = true;
-	for ( let i = 0; i < count; i ++ ) for ( let k = 0; k < links[ i ].length; k += 2 ) if ( links[ i ][ k ] > i && ! ( still[ i ] && still[ links[ i ][ k ] ] ) ) over.push( i, links[ i ][ k ], links[ i ][ k + 1 ] * steepest );
-	for ( let pass = 0, off = 1; pass < CUTS && off > 0.05; pass ++ ) {
+	for ( const { at, along, was } of runs ) if ( ! was ) for ( let k = 1, from = 0; k < at.length; k ++ ) {
 
-		off = 0;
-		for ( const [ i, a, b, t ] of tied ) raw[ i ] = raw[ a ] + ( raw[ b ] - raw[ a ] ) * t;
+		// (From one junction to a next close by, as between an avenue's two halves, it's less steep: the streets it crosses are level across,
+		// and all of its climb came in the few metres between them.)
+		if ( joins[ at[ k ] ] <= 4 && k < at.length - 1 ) continue;
+		const short = joins[ at[ from ] ] > 4 && joins[ at[ k ] ] > 4 ? Math.max( 0.35, Math.min( 1, ( along[ k ] - along[ from ] - 8 ) / 24 ) ) : 1;
+		for ( let n = from + 1; n <= k; n ++ ) if ( ! ( still[ at[ n - 1 ] ] && still[ at[ n ] ] ) && at[ n ] !== at[ n - 1 ] ) over.push( at[ n - 1 ], at[ n ], Math.max( 0.5, along[ n ] - along[ n - 1 ] ) * steepest * short );
+		from = k;
+
+	}
+
+	const cut = ( high, pass, hard ) => {
+
+		let off = 0;
 		for ( let n = 0; n < over.length; n += 3 ) {
 
 			// (There and back in turn: it spreads along a street both ways at once.)
-			const k = pass & 1 ? over.length - 3 - n : n, a = over[ k ], b = over[ k + 1 ], climb = raw[ b ] - raw[ a ], much = Math.abs( climb ) - over[ k + 2 ];
+			const k = pass & 1 ? over.length - 3 - n : n, a = over[ k ], b = over[ k + 1 ], climb = high[ b ] - high[ a ], much = Math.abs( climb ) - over[ k + 2 ];
 			if ( much <= 0 ) continue;
-			const by = Math.sign( climb ) * much * 1.7;
-			raw[ a ] += still[ a ] ? 0 : still[ b ] ? by : by / 2;
-			raw[ b ] -= still[ b ] ? 0 : still[ a ] ? by : by / 2;
+			const by = Math.sign( climb ) * much * hard;
+			high[ a ] += still[ a ] ? 0 : still[ b ] ? by : by / 2;
+			high[ b ] -= still[ b ] ? 0 : still[ a ] ? by : by / 2;
 			off = Math.max( off, much );
 
 		}
+
+		return off;
+
+	};
+	for ( let pass = 0, off = 1; pass < CUTS && off > 0.05; pass ++ ) {
+
+		for ( const [ i, a, b, t ] of tied ) raw[ i ] = raw[ a ] + ( raw[ b ] - raw[ a ] ) * t;
+		off = cut( raw, pass, 1.7 );
 
 	}
 
@@ -215,10 +233,12 @@ export function roadProfiles( roads, ground, half, { most = MOST, steepest = STE
 
 	// Where the map has one street's edge over another's, or all but, with no point the two share (one that turns round beside a street it
 	// doesn't meet, say), the narrower is as high as the wider there: it was a ragged step across the road.
+	// So are two that leave a junction side by side, until there's room between them: one of them climbed off at once, out of the other. (Not one that carries on where the other ends.)
 	const lapped = [];
-	runs.forEach( ( { at, wide }, run ) => at.forEach( i => {
+	runs.forEach( ( { at, wide, was }, run ) => at.forEach( ( i, k ) => {
 
 		if ( ! wide || fixed[ i ] || links[ i ].length > 4 ) return;
+		const p = at[ Math.max( 0, k - 1 ) ], q = at[ Math.min( at.length - 1, k + 1 ) ], ux = xs[ q ] - xs[ p ], uy = ys[ q ] - ys[ p ], long = Math.hypot( ux, uy ) || 1;
 		let least = NARROW, by = null;
 		for ( let dx = - 10; dx <= 10; dx += 10 ) for ( let dy = - 10; dy <= 10; dy += 10 ) {
 
@@ -229,7 +249,7 @@ export function roadProfiles( roads, ground, half, { most = MOST, steepest = STE
 				if ( list[ n ] === run || other < wide || other === wide && list[ n ] > run || other < LANE || a === i || b === i ) continue;
 				const ex = xs[ b ] - xs[ a ], ey = ys[ b ] - ys[ a ], t = Math.max( 0, Math.min( 1, ( ( xs[ i ] - xs[ a ] ) * ex + ( ys[ i ] - ys[ a ] ) * ey ) / ( ex * ex + ey * ey || 1 ) ) );
 				const gap = Math.hypot( xs[ a ] + ex * t - xs[ i ], ys[ a ] + ey * t - ys[ i ] ) - wide - other;
-				if ( gap >= least || Math.abs( raw[ i ] - raw[ a ] - ( raw[ b ] - raw[ a ] ) * t ) > TERRACE || meet( run, list[ n ], xs[ i ], ys[ i ] ) ) continue;
+				if ( gap >= least || ( meet( run, list[ n ], xs[ i ], ys[ i ] ) ? was || ! ( t > 0 && t < 1 ) || Math.abs( ux * ex + uy * ey ) < FORK * long * Math.hypot( ex, ey ) : Math.abs( raw[ i ] - raw[ a ] - ( raw[ b ] - raw[ a ] ) * t ) > TERRACE ) ) continue;
 				least = gap;
 				by = [ i, a, b, t, Math.min( 1, ( NARROW - gap ) / 1.5 ) ];
 
@@ -279,6 +299,7 @@ export function roadProfiles( roads, ground, half, { most = MOST, steepest = STE
 		}
 
 		for ( const [ i, a, b, t, much ] of halves ) next[ i ] += ( level[ a ] + ( level[ b ] - level[ a ] ) * t - next[ i ] ) * 0.4 * much;
+		cut( next, pass, 1 );
 		for ( const [ i, a, b, t ] of tied ) next[ i ] = next[ a ] + ( next[ b ] - next[ a ] ) * t;
 		level = next;
 
