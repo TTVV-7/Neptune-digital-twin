@@ -51,6 +51,9 @@ export const DEVICES = [ 'phone', 'tablet', 'computer' ];
 export const SYSTEMS = [ 'iphone', 'ipad', 'android', 'other' ];
 export const LIVED = [ [ 'under 30 s', 30 ], [ '30-120 s', 120 ], [ '2-10 min', 600 ], [ 'over 10 min', Infinity ] ];
 export const livedBucket = seconds => LIVED.find( ( [ , most ] ) => seconds < most )[ 0 ];
+// How far opening its place a page had got: the loading bar's steps, then the first seconds of its picture
+// ('first look'), then anything after.
+export const OPEN_STAGES = [ 'map', 'streets', 'buildings', 'shops', 'sidewalks', 'mountains', 'trees', 'cars', 'landmarks', 'light', 'first look', 'later' ];
 // (An iPad's Safari calls itself a Mac: its touch screen tells.)
 export const systemOf = ( { agent = '', touches = 0 } ) => /iPhone|iPod/.test( agent ) ? 'iphone' : /iPad/.test( agent ) || /Macintosh/.test( agent ) && touches > 1 ? 'ipad' : /Android/.test( agent ) ? 'android' : 'other';
 // The start test's halves (orrery-first.js's ARMS).
@@ -219,6 +222,8 @@ export const METRICS = {
 	// What kind of phone or tablet the page was on when the browser closed it or took its 3D, and about how
 	// long it had been open: 'iphone closed 30-120 s'. (Nothing that says whose it is.)
 	city_crash_after: { key: oneOf( SYSTEMS.flatMap( system => [ 'closed', 'graphics' ].flatMap( what => LIVED.map( ( [ name ] ) => `${ system } ${ what } ${ name }` ) ) ) ), most: 2 },
+	// The same for a page the browser closed, by how far it had got: 'iphone buildings'.
+	city_killed_at: { key: oneOf( SYSTEMS.flatMap( system => OPEN_STAGES.map( stage => `${ system } ${ stage }` ) ) ), most: 2 },
 	// Whether the 3D was lost with the page out of sight (or just back), opening its place, or driving; and the
 	// part of the frame that failed in the script, by the name hold-up.js's guard has for it.
 	city_lost_while: { key: oneOf( [ 'away', 'opening', 'driving' ] ), most: 2 },
