@@ -199,6 +199,8 @@
 			#warmup .loading-name .status:empty { display: none; }
 			#warmup .loading-name input { flex: 1; min-width: 0; padding: 10px 12px; border: 1px solid rgba( 255, 255, 255, 0.25 ); border-radius: 10px; background: rgba( 255, 255, 255, 0.1 ); font: 16px system-ui, sans-serif; color: #fff; }
 			#warmup .loading-name button { padding: 10px 16px; border-radius: 10px; font-size: 15px; box-shadow: none; animation: none; }
+			#warmup .race { position: absolute; left: 50%; bottom: calc( 158px + env( safe-area-inset-bottom ) ); translate: -50% 0; white-space: nowrap; padding: 11px 20px; font: 700 15px system-ui, sans-serif; color: #fff; background: #e0551a; border: 0; border-radius: 999px; cursor: pointer; box-shadow: 0 6px 20px rgba( 0, 0, 0, 0.45 ); }
+			#courier { position: fixed; inset: 0; width: 100%; height: 100%; border: 0; z-index: 70; background: #0b1322; }
 			@keyframes warmup-pop { from { scale: 0.6; opacity: 0; } to { scale: 1; opacity: 1; } }
 			/* The credits: a small chip at the bottom, opened into a card by a click and closed again (main.js). */
 			#credit { position: fixed; left: 0; right: 0; bottom: 5px; margin: 0 auto; width: fit-content; max-width: min( 94vw, 560px ); z-index: 6; font: 11px system-ui, sans-serif; }
@@ -933,12 +935,47 @@
 						addEventListener( 'resize', onSize );
 						onKey = e => { if ( e.key === 'Enter' && ! e.target.closest?.( 'form' ) && overlay?.querySelector( '.enter' ) ) leave(); };
 						addEventListener( 'keydown', onKey );
+						// Today's courier race (/courier/), a few blocks that load at once, in a frame of its own over
+						// everything while the city goes on loading underneath. It's the loading screen until today's has
+						// been ridden or skipped; after that, a button.
+						const race = document.createElement( 'button' );
+						race.type = 'button'; race.className = 'race'; race.textContent = 'Today\'s courier race';
+						const openRace = () => {
+
+							if ( document.getElementById( 'courier' ) ) return;
+							const frame = Object.assign( document.createElement( 'iframe' ), { id: 'courier', src: '/courier/?embed=1', title: 'Today\'s courier race' } );
+							const heardRace = e => {
+
+								if ( e.source !== frame.contentWindow ) return;
+								// (It's up: is the city ready yet?)
+								if ( e.data?.courier === 'here' && overlay?.querySelector( '.enter' ) ) window.cityLoad.tellRace();
+								if ( e.data?.courier !== 'close' ) return;
+								removeEventListener( 'message', heardRace ); frame.remove(); tapAt = performance.now();
+								try { localStorage.setItem( 'world-drive.courier-seen', new Date().toISOString().slice( 0, 10 ) ); } catch ( e ) { /* private mode */ }
+								// (The city's been ready a while: straight in.)
+								if ( overlay?.querySelector( '.enter' ) ) leave();
+
+							};
+							addEventListener( 'message', heardRace );
+							frame.addEventListener( 'load', () => frame.contentWindow.focus() );
+							document.body.append( frame );
+							race.blur();
+
+						};
+						race.addEventListener( 'click', openRace );
+						overlay.append( race );
+						let seen = null;
+						try { seen = localStorage.getItem( 'world-drive.courier-seen' ); } catch ( e ) { /* private mode */ }
+						// (Not under tests or other automation, or with a game asked for by name; ?race=1 and ?race=0 say.)
+						const raceAsked = new URLSearchParams( location.search ).get( 'race' );
+						if ( raceAsked === '1' || ( raceAsked !== '0' && ! navigator.webdriver && ! asked && seen !== new Date().toISOString().slice( 0, 10 ) ) ) openRace();
 						if ( boards ) send( { boards } );
 						return true;
 
 					},
 					// The all-time boards, for the game to draw.
 					boards( next ) { boards = next; send?.( { boards } ); },
+					tellRace() { document.getElementById( 'courier' )?.contentWindow?.postMessage( { courier: 'ready' }, location.origin ); },
 					// Leaves at once with no one playing; else once their game's over and its score's been seen (or
 					// Enter's pressed, or they've gone). With a name being asked for it, it waits for that or Enter.
 					async finish() {
@@ -948,6 +985,15 @@
 						// (A tap made while this page was busy is still on its way here from the game.)
 						await new Promise( resolve => setTimeout( resolve, 50 ) );
 						if ( ! overlay ) return;
+						// (On the courier race: the drive waits till they shut it, with its button saying the city's ready.)
+						if ( document.getElementById( 'courier' ) ) {
+
+							const shut = new Promise( resolve => { finished = resolve; } );
+							this.ready();
+							return shut;
+
+						}
+
 						const since = performance.now() - overAt;
 						if ( performance.now() - tapAt > ( playing ? GONE : BETWEEN ) ) return void leave();
 						const over = new Promise( resolve => { finished = resolve; } );
@@ -981,6 +1027,7 @@
 						// It comes up where the game's being played: for its first second a tap goes through it to the game.
 						if ( playing ) { box.style.pointerEvents = 'none'; setTimeout( () => { box.style.pointerEvents = ''; }, 1000 ); }
 						overlay.append( box );
+						this.tellRace();
 						this.readied?.();
 
 					},

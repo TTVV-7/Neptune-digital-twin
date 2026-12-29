@@ -6,6 +6,7 @@ import { leaderboard, postScore } from './scores.js';
 import { arenaBoard, postArena } from './arenas.js';
 import { deedsBoard, postDeeds } from './deeds.js';
 import { loadingBoard, postLoadingBest } from './loading-bests.js';
+import { courierBoard, postCourierRun } from './courier.js';
 import { getHeistSave, postHeistSave } from './heist-saves.js';
 import { miniBoard, postMini } from './mini-boards.js';
 import { postProgress, progressPlaces, setTitle } from './progress.js';
@@ -90,6 +91,7 @@ export { DriveRoom } from './live.js';
 //   DEEDS_PER_VISITOR_DAILY   City Drive's tasks and landmarks: posts a day per visitor (1000 if unset; deeds.js)
 //   FRIENDS_PER_VISITOR_DAILY Friends asked, answered or let go: a day per visitor (60 if unset; friends.js)
 //   STREETS_PER_VISITOR_DAILY City Drive's streets driven: posts a day per visitor (3000 if unset; streets.js)
+//   COURIER_PER_VISITOR_DAILY   the daily courier race's times a day per visitor (100 if unset; courier.js)
 //   LOADING_PER_VISITOR_DAILY   the loading games' scores a day per visitor (300 if unset; loading-bests.js)
 //   PLACES_KEY_PER_VISITOR_DAILY   askings for the place search's key a day per visitor (50 if unset)
 //   PER_VISITOR_DAILY_SUPPORTER   a supporter's visits a day (30 if unset), counted by account,
@@ -242,6 +244,8 @@ const ROUTES = [
 	{ method: 'GET', path: '/api/loading-best', handler: loadingBoard },
 	{ method: 'POST', path: '/api/mini-board', handler: postMini },
 	{ method: 'GET', path: '/api/mini-board', handler: miniBoard },
+	{ method: 'POST', path: '/api/courier', handler: postCourierRun },
+	{ method: 'GET', path: '/api/courier', handler: courierBoard },
 	{ method: 'GET', path: '/api/heist-save', handler: getHeistSave },
 	{ method: 'POST', path: '/api/heist-save', handler: postHeistSave },
 	{ method: 'POST', path: '/api/session', handler: signIn },
@@ -566,7 +570,7 @@ async function visit( { request, env, url, ctx, limits, now } ) {
 	if ( body.globe === true ) {
 
 		// (One opened straight at City Drive or a 2D heist, which have no globe: counted as that.)
-		ctx?.waitUntil?.( countVisit( env, now, body.start === 'city' || body.start === 'heist' ? body.start : 'globe', { country } ) );
+		ctx?.waitUntil?.( countVisit( env, now, body.start === 'city' || body.start === 'heist' || body.start === 'courier' ? body.start : 'globe', { country } ) );
 		const { admin } = await whoIsVisiting( { request, env, url, now }, { supporter: false } );
 		return json( { free: true, globe: true, world: EARTH, visit: await makeVisit( env, now, admin ? 'owner' : 'free' ) } );
 

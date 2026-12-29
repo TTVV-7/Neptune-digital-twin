@@ -291,6 +291,18 @@ export function getArena( { course = null, id = null } = {} ) {
 // As the leaderboard's: none of these throw.
 
 // A run: { id, secret, visit, game, score, seconds }. body { game, best, rank, total, isNewBest }.
+export function postCourierRun( run ) {
+
+	return send( 'POST', '/api/courier', run );
+
+}
+
+export function getCourierBoard( day, id = null ) {
+
+	return send( 'GET', `/api/courier?${ new URLSearchParams( { day, ...( id ? { id } : {} ) } ) }` );
+
+}
+
 export function postLoadingBest( run ) {
 
 	return send( 'POST', '/api/loading-best', run );

@@ -72,7 +72,7 @@ export default defineConfig( ( { command, mode } ) => {
 		// driveSite: the places' pages, /drive/, the Moon's and Mars's pages (/moon/, /mars/: each world
 		// in worlds.js's OFF_EARTH, beside its files from drive/public/<world>/) and /sitemap.xml, for
 		// search engines (drive/site/).
-		plugins: [ publishFromLibrary(), driveSite(), keyStaysOut( envKey ), ...command === 'build' ? [ heightPacks(), preloads(), cityDrive(), heist(), buildApp() ] : [] ],
+		plugins: [ publishFromLibrary(), driveSite(), keyStaysOut( envKey ), ...command === 'build' ? [ heightPacks(), preloads(), cityDrive(), heist(), courier(), buildApp() ] : [] ],
 	};
 
 } );
@@ -329,6 +329,30 @@ function heist() {
 				resolve: { alias: [ { find: /^\/src\//, replacement: `${ join( ROOT, 'src' ) }/` } ] },
 				worker: { format: 'es' },
 				build: { outDir: join( ROOT, 'dist-drive', 'heist' ), emptyOutDir: true, chunkSizeWarningLimit: 1500, rollupOptions: { input: { home: join( ROOT, 'drive', 'heist', 'index.html' ), highway: join( ROOT, 'drive', 'heist', 'highway', 'index.html' ) } } },
+			} );
+
+		},
+	};
+
+}
+
+// The daily courier race (/courier/, drive/courier/index.html, src/drive-app/courier/), in a build of its own into
+// dist-drive/courier/, beside its courses (drive/public/courier/).
+function courier() {
+
+	return {
+		name: 'world-drive-courier',
+		apply: 'build',
+		async closeBundle() {
+
+			await viteBuild( {
+				configFile: false,
+				root: join( ROOT, 'drive', 'courier' ),
+				base: '/courier/',
+				publicDir: false,
+				logLevel: 'warn',
+				resolve: { alias: [ { find: /^\/src\//, replacement: `${ join( ROOT, 'src' ) }/` } ] },
+				build: { outDir: join( ROOT, 'dist-drive', 'courier' ), emptyOutDir: false },
 			} );
 
 		},
