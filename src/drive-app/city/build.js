@@ -1343,7 +1343,8 @@ function buildRoads( city, colliders, group, at, close = null ) {
 				const [ c0, c1 ] = side > 0 ? [ corners[ 0 ], corners[ 3 ] ] : [ corners[ 1 ], corners[ 2 ] ], f0 = bank( a, i, c0 ), f1 = bank( b, i + 1, c1 );
 				const high = Math.max( f0.over, f1.over );
 				if ( high < ( shelf > 0.5 ? 0.12 : 0.05 ) ) continue;
-				const wide = 0.5 / tile, v0 = along / tile, v1 = ( along + length ) / tile;
+				// (Of concrete in the middle of a town, where a strip of gravel by the sidewalk was out of place.)
+				const wide = 0.5 / tile, v0 = along / tile, v1 = ( along + length ) / tile, bed = laid[ townAt( ( a.x + b.x ) / 2, ( a.y + b.y ) / 2 ) > 0.5 ? 1 : 3 ];
 				// (A low one's a strip or two, a town has tens of thousands: none under a sidewalk.)
 				const steps = high > 0.8 ? [ 0, 1, 2, 3 ] : shelf > 0.5 ? high > 0.35 ? [ 0, 1, 3 ] : [ 1, 3 ] : [ 0, 3 ];
 				for ( let k = 0; k + 1 < steps.length; k ++ ) {
@@ -1359,7 +1360,7 @@ function buildRoads( city, colliders, group, at, close = null ) {
 						const t0 = p / pieces, t1 = ( p + 1 ) / pieces;
 						if ( pieces > 1 && ( over( t0 ) || over( t1 ) ) ) continue;
 						const [ a0, a1, b0, b1 ] = [ mix( n0, n1, t0 ), mix( n0, n1, t1 ), mix( o0, o1, t0 ), mix( o0, o1, t1 ) ], w0 = v0 + ( v1 - v0 ) * t0, w1 = v0 + ( v1 - v0 ) * t1;
-						laid[ 3 ].strip( false, side > 0 ? [ b0, a0, a1, b1 ] : [ a0, b0, b1, a1 ], [ [ - wide, w0 ], [ wide, w0 ], [ wide, w1 ], [ - wide, w1 ] ], [ 0, 0, 0, 0 ], [ 0, 0, 0, 0 ], 0 );
+						bed.strip( false, side > 0 ? [ b0, a0, a1, b1 ] : [ a0, b0, b1, a1 ], [ [ - wide, w0 ], [ wide, w0 ], [ wide, w1 ], [ - wide, w1 ] ], [ 0, 0, 0, 0 ], [ 0, 0, 0, 0 ], 0 );
 
 					}
 

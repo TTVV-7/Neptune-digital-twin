@@ -190,3 +190,26 @@ test( 'where two steep streets meet, both are laid at one height round the corne
 	assert.ok( Math.abs( bedHeight( beds, - 11, 14, 20 ) - 38 ) < 0.05 );
 
 } );
+
+test( 'a driveway out onto a steep street lies on that one\'s slope across the sidewalk, and on its own past it', () => {
+
+	// (The street climbs north, 1 in 5; the driveway leaves it to the east, level.)
+	const beds = [ 1, 0, - 400, 2200, 0, 0, 3000, 40, 28, 1, 0, 0, 3000, 0, 400, 3800, 40, 28, 2, 0, 0, 3000, 200, 0, 3000, 25, 3, 2, 200, 0, 3000, 400, 0, 3000, 25, 3 ];
+	const high = ( x, y ) => bedHeight( beds, x, y, 10 );
+	for ( const y of [ - 2, 0, 2 ] ) {
+
+		assert.ok( Math.abs( high( 6, y ) - ( 30 + y * 0.2 ) ) < 0.05, `${ high( 6, y ) } at ${ y }` );
+		assert.ok( Math.abs( high( 14, y ) - 30 ) < 0.05, `${ high( 14, y ) } at ${ y }` );
+
+	}
+
+} );
+
+test( 'a lane goes by a land of its own if it has one, but for where it meets a street', () => {
+
+	const profiles = roadProfiles( [ { id: 0, line: [ [ - 250, 0 ], [ 0, 0 ], [ 250, 0 ] ], wide: 4 }, { id: 1, line: [ [ 0, 0 ], [ 0, 120 ] ], wide: 2.5, land: () => 21 } ], () => 20, half );
+	assert.ok( Math.abs( profiles.get( 0 )( 100 ) - 20 ) < 0.1 );
+	assert.ok( Math.abs( profiles.get( 1 )( 90 ) - 21 ) < 0.1 );
+	assert.ok( Math.abs( profiles.get( 1 )( 0 ) - profiles.get( 0 )( 250 ) ) < 0.01 );
+
+} );
