@@ -452,7 +452,7 @@ function indexOf( beds ) {
 	const list = new Int32Array( starts[ columns * rows ] ), at = starts.slice();
 	for ( let n = 0; n < count; n ++ ) each( n, k => { list[ at[ k ] ++ ] = n; } );
 	// Where one street ends on another: the stretches of both within a junction's reach, each with up to two such spots (1 and up).
-	const meets = new Int32Array( count * 2 ), spots = [];
+	const meets = new Int32Array( count * 2 ), spots = [], ofSpot = [];
 	const joinAt = ( x, y, own ) => {
 
 		const k = ( Math.floor( y / CELL ) - r0 ) * columns + Math.floor( x / CELL ) - c0;
@@ -462,6 +462,7 @@ function indexOf( beds ) {
 		if ( ! with_.size || spots.some( ( v, i ) => i % 2 === 0 && Math.hypot( v - x, spots[ i + 1 ] - y ) < 0.3 ) ) return;
 		with_.add( own );
 		spots.push( x, y );
+		ofSpot.push( with_ );
 		const id = spots.length / 2, seen = new Set();
 		for ( let dr = - 2; dr <= 2; dr ++ ) for ( let dc = - 2; dc <= 2; dc ++ ) {
 
@@ -487,7 +488,7 @@ function indexOf( beds ) {
 
 	}
 
-	indexes.set( beds, index = { facts, street, starts, list, c0, r0, columns, rows, meets, spots } );
+	indexes.set( beds, index = { facts, street, starts, list, c0, r0, columns, rows, meets, spots, ofSpot } );
 	return index;
 
 }
@@ -582,8 +583,8 @@ export function bedHeight( beds, x, y, land ) {
 
 }
 
-/** How near ( x, y ) is to where two streets with heights of their own meet: 1 by it, 0 from NEAR m off. There a street isn't level across: it's as high as bedHeight has it, on its way into the other's slope. */
-export function meetingAt( beds, x, y ) {
+/** How near ( x, y ) is to where a street and another, both with heights of their own, meet: 1 by it, 0 from NEAR m off. There a street isn't level across: it's as high as bedHeight has it, on its way into the other's slope. */
+export function meetingAt( beds, x, y, street ) {
 
 	const index = indexOf( beds );
 	if ( ! index.about ) {
@@ -593,7 +594,7 @@ export function meetingAt( beds, x, y ) {
 
 			const key = ( Math.floor( index.spots[ i ] / NEAR ) + c ) * 65536 + Math.floor( index.spots[ i + 1 ] / NEAR ) + r;
 			if ( ! index.about.has( key ) ) index.about.set( key, [] );
-			index.about.get( key ).push( index.spots[ i ], index.spots[ i + 1 ] );
+			index.about.get( key ).push( i );
 
 		}
 
@@ -601,7 +602,7 @@ export function meetingAt( beds, x, y ) {
 
 	const list = index.about.get( Math.floor( x / NEAR ) * 65536 + Math.floor( y / NEAR ) );
 	let most = 0;
-	if ( list ) for ( let i = 0; i < list.length; i += 2 ) most = Math.max( most, Math.min( 1, 2 - 2 * Math.hypot( list[ i ] - x, list[ i + 1 ] - y ) / NEAR ) );
+	if ( list ) for ( const i of list ) if ( index.ofSpot[ i / 2 ].has( street ) ) most = Math.max( most, Math.min( 1, 2 - 2 * Math.hypot( index.spots[ i ] - x, index.spots[ i + 1 ] - y ) / NEAR ) );
 	return most;
 
 }

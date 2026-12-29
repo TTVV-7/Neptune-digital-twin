@@ -431,7 +431,7 @@ function quayAt( ground, i ) {
 }
 
 // A place's heights, as all that's laid on it asks them.
-const heightsOf = ground => Object.assign( ( east, north ) => Math.max( groundHeight( ground, east, north ), SHORE ), { meeting: ground?.beds ? ( east, north ) => meetingAt( ground.beds, east, north ) : null } );
+const heightsOf = ground => Object.assign( ( east, north ) => Math.max( groundHeight( ground, east, north ), SHORE ), { meeting: ground?.beds ? ( east, north, street ) => meetingAt( ground.beds, east, north, street ) : null } );
 
 // The ground's height (m above sea level) at (east, north), between its grid's points.
 // (And the streets with heights of their own, road-profiles.js, and the breakwaters out in the sea, both finer than its grid.)
@@ -1287,7 +1287,7 @@ function buildRoads( city, colliders, group, at, close = null ) {
 			// A street in a place built from the open map lies level across (place.js cut its shelf in
 			// the hill), unless what's left of the hill still rises over an edge (the ground's a height
 			// every 10 m); a footpath, and a city's streets, follow the ground at each edge.
-			const edge = ( q, i ) => heights ? ( ramp ? Math.max( h( i ), at( q.x, q.y ) + lift ) : h( i ) ) : graded && kind !== 'path' ? onto( q, acrossAt( at, q.x, q.y, h( i ) - lift, at( q.x, q.y ) ) + lift ) : Math.max( at( q.x, q.y ), level[ i ] - 0.6 ) + crown[ i ] + lift;
+			const edge = ( q, i ) => heights ? ( ramp ? Math.max( h( i ), at( q.x, q.y ) + lift ) : h( i ) ) : graded && kind !== 'path' ? onto( q, acrossAt( at, roadNumber - 1, q.x, q.y, h( i ) - lift, at( q.x, q.y ) ) + lift ) : Math.max( at( q.x, q.y ), level[ i ] - 0.6 ) + crown[ i ] + lift;
 			const corners = [ [ - la.x, edge( la, i ), la.y ], [ - ra.x, edge( ra, i ), ra.y ], [ - rb.x, edge( rb, i + 1 ), rb.y ], [ - lb.x, edge( lb, i + 1 ), lb.y ] ];
 			// (What it ends in at a joint: any gap left between the pieces there is filled in, below.)
 			for ( const [ end, from ] of [ [ i === 0 && joined[ 0 ], 0 ], [ i === p.length - 2 && joined[ 1 ], 2 ] ] ) if ( end ) {
