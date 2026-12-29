@@ -1,6 +1,6 @@
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
-import { evened } from '../src/drive-app/city/place.js';
+import { evened, sunk } from '../src/drive-app/city/place.js';
 import { townGround } from '../src/drive-app/city/town-ground.js';
 
 const half = 500, spacing = 10, columns = 101, rows = 101;
@@ -52,5 +52,18 @@ test( 'Two squares side by side agree along the edge they share', () => {
 	const land = ( x, y ) => 5 + roofs( x, y ), all = blocks();
 	const west = ground( land, all ), east = ground( ( x, y ) => land( x + 1000, y ), all.map( ring => ring.map( ( [ x, y ] ) => [ x - 1000, y ] ) ), { known: [ - 1900, - 900, - 100, 900 ] } );
 	for ( let y = - 400; y <= 400; y += 50 ) assert.ok( Math.abs( at( west, 500, y ) - at( east, - 500, y ) ) < 0.6, `${ y }` );
+
+} );
+
+test( 'a stream between towers comes down to its banks, and the sea and low water stay', () => {
+
+	const n = 21, i = ( c, r ) => r * n + c, h = new Float32Array( n * n ).fill( 5 ), lake = new Set(), sea = new Set();
+	for ( let c = 0; c < n; c ++ ) { lake.add( i( c, 10 ) ); h[ i( c, 10 ) ] = 30; }
+	lake.add( i( 5, 3 ) ); h[ i( 5, 3 ) ] = 2;
+	sea.add( i( 15, 3 ) ); h[ i( 15, 3 ) ] = 9;
+	sunk( h, { columns: n, rows: n, water: k => lake.has( k ), wet: k => lake.has( k ) || sea.has( k ) } );
+	for ( let c = 0; c < n; c ++ ) assert.equal( h[ i( c, 10 ) ], 5 );
+	assert.equal( h[ i( 5, 3 ) ], 2 );
+	assert.equal( h[ i( 15, 3 ) ], 9 );
 
 } );

@@ -2174,7 +2174,7 @@ export async function buildPlace( { lat, lon, half: asked, most = Infinity, name
 				heights[ i ] = v + ( heights[ i ] - v ) * hill;
 
 			}
-
+			sunk( heights, { columns, rows, water: i => kinds[ i ] === LAKE, wet } );
 
 		}
 
@@ -2188,7 +2188,7 @@ export async function buildPlace( { lat, lon, half: asked, most = Infinity, name
 			heightAt: ( c, r ) => c >= 0 && r >= 0 && c < columns && r < rows ? heights[ r * columns + c ] : elevation.at( ...unproject( c * spacing - half, half - r * spacing ) ),
 			wet: i => kinds[ i ] === SEA || kinds[ i ] === LAKE,
 		} );
-		if ( made ) { heights.set( made ); counts.townGround = 1; }
+		if ( made ) { heights.set( sunk( made, { columns, rows, water: i => kinds[ i ] === LAKE, wet: i => kinds[ i ] === SEA || kinds[ i ] === LAKE } ) ); counts.townGround = 1; }
 
 	}
 	settleShore();
@@ -4774,6 +4774,32 @@ export async function buildPlace( { lat, lon, half: asked, most = Infinity, name
 		};
 
 	}
+
+}
+
+/** Water in among evened ground, no higher than the lowest of its banks: a stream between towers has their roofs' heights otherwise. In place. */
+export function sunk( heights, { columns, rows, water, wet, reach = 8 } ) {
+
+	const down = [];
+	for ( let r = 0; r < rows; r ++ ) for ( let c = 0; c < columns; c ++ ) {
+
+		const i = r * columns + c;
+		if ( ! water( i ) ) continue;
+		let bank = Infinity;
+		// (The nearest ring with any land in it.)
+		for ( let by = 1; by <= reach && bank === Infinity; by ++ ) for ( let y = - by; y <= by; y ++ ) for ( let x = - by; x <= by; x += Math.abs( y ) === by ? 1 : 2 * by ) {
+
+			if ( c + x < 0 || r + y < 0 || c + x >= columns || r + y >= rows ) continue;
+			const k = i + y * columns + x;
+			if ( ! wet( k ) ) bank = Math.min( bank, heights[ k ] );
+
+		}
+		if ( bank < heights[ i ] ) down.push( i, bank );
+
+	}
+
+	for ( let k = 0; k < down.length; k += 2 ) heights[ down[ k ] ] = down[ k + 1 ];
+	return heights;
 
 }
 
