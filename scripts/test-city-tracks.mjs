@@ -41,3 +41,18 @@ test( 'no gravel where a street crosses, and nothing on a square', () => {
 	assert.equal( buildTracks( [], () => 0 ), null );
 
 } );
+
+test( 'rails are let into what is laid under them, a sidewalk or a street, each by its own height, with no gravel', () => {
+
+	const by = ( n, spot, reach ) => Math.abs( n - spot ) < reach, lay = ( e, n ) => ( by( n, 100, 6 ) ? 0.33 : by( n, 50, 6 ) ? 0.1 + e * 0.02 : null );
+	const made = buildTracks( [ [ 0, 0, 0, 2000 ] ], () => 0, { street: ( e, n ) => by( n, 50, 6 ), walk: Object.assign( ( e, n ) => by( n, 100, 6 ), { lay } ) } );
+	assert.ok( trianglesOf( mesh( made, 'track beds' ) ).every( ( { mid } ) => ! by( mid.z, 100, 5 ) && ! by( mid.z, 50, 5 ) ) );
+	const p = mesh( made, 'rails' ).geometry.attributes.position, top = ( spot, side ) => { let high = - 1; for ( let i = 0; i < p.count; i ++ ) if ( by( p.getZ( i ), spot, 3 ) && - p.getX( i ) * side > 0 ) high = Math.max( high, p.getY( i ) ); return high; };
+	for ( const side of [ - 1, 1 ] ) {
+
+		assert.ok( Math.abs( top( 100, side ) - 0.35 ) < 0.005 );
+		assert.ok( Math.abs( top( 50, side ) - 0.12 - side * 0.0144 ) < 0.005, `${ top( 50, side ) }` );
+
+	}
+
+} );

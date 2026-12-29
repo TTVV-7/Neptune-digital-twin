@@ -490,7 +490,7 @@ for ( const k of [ 0, 1, 2 ] ) MATERIALS[ `walk-${ k }` ] = () => walkMaterial( 
 function walksOf( city, onWalk ) {
 
 	const onPlaza = plazaTest( city );
-	return onPlaza ? Object.assign( ( e, n ) => onWalk( e, n ) || onPlaza( e, n ), { scraps: onWalk.scraps } ) : onWalk;
+	return onPlaza ? Object.assign( ( e, n ) => onWalk( e, n ) || onPlaza( e, n ), { scraps: onWalk.scraps, top: onWalk.top, lay: onWalk.lay } ) : onWalk;
 
 }
 

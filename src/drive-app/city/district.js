@@ -337,7 +337,7 @@ function makeBuildingTest( footprints ) {
 export const buildDistrict = ( ...args ) => whole( districtParts( ...args ) );
 
 // The same, a part at a time (slices.js).
-export function* districtParts( extras, at, footprints, { crooked = null, fences = null, skip = null, laid = skip, roadsNear = () => false, nearestRoad = () => null, nearestStreet = nearestRoad, shop = null, ground = null, modelled = false, timber = false } = {} ) {
+export function* districtParts( extras, at, footprints, { crooked = null, fences = null, skip = null, laid = skip, roadsNear = () => false, nearestRoad = () => null, nearestStreet = nearestRoad, shop = null, ground = null, modelled = false, timber = false, onWalk = null } = {} ) {
 
 	const colliders = new Group();
 	colliders.name = 'district';
@@ -518,7 +518,7 @@ export function* districtParts( extras, at, footprints, { crooked = null, fences
 
 	if ( port.size ) colliders.add( port.mesh( new MeshLambertMaterial( { vertexColors: true } ), 'port' ) );
 	// Railway tracks: a bed of gravel, ties and two rails (tracks.js; drawn, not driven on).
-	const tracks = extras?.rails?.length ? buildTracks( extras.rails, at, { timber, skip: ( e, n ) => !! laid?.( e, n ) || built( e, n ), street: roadsNear } ) : null;
+	const tracks = extras?.rails?.length ? buildTracks( extras.rails, at, { timber, skip: ( e, n ) => !! laid?.( e, n ) || built( e, n ), street: roadsNear, walk: onWalk } ) : null;
 	if ( tracks ) group.add( tracks.group );
 
 	// --- the houses' yards ---------------------------------------------------------------
