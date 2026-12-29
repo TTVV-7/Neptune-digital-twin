@@ -40,6 +40,8 @@ import { courseRings } from './golf-plan.js';
 import { buildPins } from './features.js';
 import { buildBreakwaters } from './breakwaters.js';
 import { buildGates } from './gates.js';
+import { buildExitSigns } from './exit-signs.js';
+import { drivesOn as handOf } from './driving-side.js';
 import { buildPlots } from './plots.js';
 import { buildPoles } from './poles.js';
 import { buildCatenary } from './catenary.js';
@@ -227,6 +229,7 @@ export async function furnishSquare( square, planted, { models, crowd, look, sma
 		[ 'grounds', () => { if ( city.grounds ) put( 'grounds', buildGrounds( city.grounds, at ), shadows ); } ],
 		[ 'pins', () => { if ( city.golf?.pins.length ) put( 'pins', buildPins( city.golf.pins, at ), shadows ); } ],
 		[ 'gates', () => { if ( city.gates ) put( 'gates', buildGates( city.gates, at ), shadows ); } ],
+		[ 'exitSigns', () => { if ( city.exits ) put( 'exitSigns', buildExitSigns( city.exits, at, { origin: city.origin, hand: handOf( city.origin ) } ), shadows ); } ],
 		[ 'plots', () => { if ( city.plots ) put( 'plots', buildPlots( city.plots, at, { laid: laidTest( onWalk ) } ), shadows ); } ],
 		[ 'windmills', () => { if ( city.windmills ) put( 'windmills', buildWindmills( city.windmills, at ), shadows ); } ],
 		[ 'statues', () => { if ( city.statues ) put( 'statues', buildStatues( city.statues, at ), shadows ); } ],
