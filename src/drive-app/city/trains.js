@@ -86,7 +86,7 @@ export function buildTrains( models, net, at, { rails = [], trams = [], freight 
 
 			for ( const [ p, s ] of [ [ a, - 1 ], [ b, 1 ], [ b, - 1 ], [ a, - 1 ], [ a, 1 ], [ b, 1 ] ] ) {
 
-				position.push( - ( p.e + p.un * ( off + s * half ) ), p.y0 + lift, p.n - p.ue * ( off + s * half ) );
+				position.push( - ( p.e + p.un * ( off + s * half ) ), ( off < 0 ? p.yLeft : off > 0 ? p.yRight : ( p.yLeft + p.yRight ) / 2 ) + lift, p.n - p.ue * ( off + s * half ) );
 				color.push( hex >> 16, hex >> 8 & 255, hex & 255 );
 
 			}
@@ -101,7 +101,7 @@ export function buildTrains( models, net, at, { rails = [], trams = [], freight 
 			const top = p => {
 
 				const laid = asphalt?.( p.e, p.n ) ?? null;
-				if ( laid !== null ) return laid - 0.19;
+				if ( laid !== null ) return laid - 0.185;
 				const spot = net.nearest( p.e, p.n, 14 ), here = at( p.e, p.n ), half = spot?.edge.width / 2;
 				if ( ! spot || Math.abs( spot.off ) > half + 0.5 ) return here;
 				along( spot.edge.middle, spot.d, c );
@@ -110,17 +110,20 @@ export function buildTrains( models, net, at, { rails = [], trams = [], freight 
 
 			};
 
-			const steps = Math.ceil( way.length / ( asphalt ? 2 : 3 ) );
+			let done = - 2;
+			const steps = Math.ceil( way.length / ( asphalt ? 1.5 : 3 ) );
 			for ( let i = 0; i < steps; i ++ ) {
 
 				along( way, way.length * i / steps, a );
 				along( way, way.length * ( i + 1 ) / steps, b );
 				if ( skip?.( a.e, a.n ) ) continue;
-				a.y0 = top( a );
-				b.y0 = top( b );
+				// (Each rail by the road under it: that isn't always level across.)
+				const half = ( RUN[ make ]?.gauge ?? 1.44 ) / 2;
+				if ( done === i - 1 ) { a.yLeft = b.yLeft; a.yRight = b.yRight; }
+				for ( const p of done === i - 1 ? [ b ] : [ a, b ] ) if ( asphalt ) [ p.yLeft, p.yRight ] = [ - half, half ].map( off => top( { e: p.e + p.un * off, n: p.n - p.ue * off } ) ); else p.yLeft = p.yRight = top( p );
+				done = i;
 				// (A cable car's slot, between its rails.)
 				if ( RUN[ make ]?.slot ) { strip( 0, 0.075, 0.224, 0x2b2d2f ); strip( 0, 0.018, 0.235, 0x020202 ); }
-				const half = ( RUN[ make ]?.gauge ?? 1.44 ) / 2;
 				for ( const side of [ - half, half ] ) {
 
 					strip( side, 0.07, 0.225, 0x060607 );
@@ -136,7 +139,7 @@ export function buildTrains( models, net, at, { rails = [], trams = [], freight 
 		g.setAttribute( 'position', new BufferAttribute( new Float32Array( position ), 3 ) );
 		g.setAttribute( 'normal', new BufferAttribute( new Float32Array( position.length ).map( ( _, i ) => ( i % 3 === 1 ? 1 : 0 ) ), 3 ) );
 		g.setAttribute( 'color', new BufferAttribute( new Uint8Array( color ), 3, true ) );
-		const tracks = new Mesh( g, new MeshLambertMaterial( { vertexColors: true, polygonOffset: true, polygonOffsetFactor: - 2, polygonOffsetUnits: - 2 } ) );
+		const tracks = new Mesh( g, new MeshLambertMaterial( { vertexColors: true, polygonOffset: true, polygonOffsetFactor: asphalt ? - 6 : - 2, polygonOffsetUnits: asphalt ? - 6 : - 2 } ) );
 		tracks.name = 'tramrails';
 		tracks.receiveShadow = true;
 		group.add( tracks );

@@ -1216,13 +1216,31 @@ export function buildPavement( { roads, size, crossings, field, built, land, at,
 	const scraps = scrapsOf( squares, corner, edges, over, wide );
 	const worths = new Float32Array( edges.length ).fill( NaN );
 	const worthAt = ( c, cx, cy ) => { let v = worths[ c ]; if ( v !== v ) worths[ c ] = v = paved.worth( cx * CELL, cy * CELL ); return v; };
+	// How high the asphalt is at a spot by a stretch: where two streets' strips lie over each other, at a bend between them or a corner, the upper one's; but not from the foot of a wall to the street along its top.
+	const footOf = ( s, x, y ) => {
+
+		const own = field.laid( s, x, y );
+		let high = own;
+		for ( const o of field.listAt( x, y ) ) {
+
+			if ( o === s || o.deck ) continue;
+			const dx = x - o.ax, dy = y - o.ay, t = dx * o.ux + dy * o.uy;
+			if ( t > - 0.02 && t < o.long + 0.02 && Math.abs( dx * o.uy - dy * o.ux ) < o.half + 0.01 ) { const h = field.laid( o, x, y ); if ( h > high && h < own + LEDGE ) high = h; }
+
+		}
+
+		return high;
+
+	};
+	const levels = new Float64Array( edges.length ).fill( NaN );
+	const levelAt = ( c, cx, cy ) => { let v = levels[ c ]; if ( v !== v ) levels[ c ] = v = nearest[ c ] ? footOf( nearest[ c ], cx * CELL, cy * CELL ) : Infinity; return v; };
 	for ( let n = 0; n < squares.length; n += 2 ) {
 
 		const cx = squares.list[ n ], cy = squares.list[ n + 1 ];
 		const c0 = corner( cx, cy ), c1 = corner( cx + 1, cy ), c2 = corner( cx + 1, cy + 1 ), c3 = corner( cx, cy + 1 );
 		const e0 = edges.list[ c0 ], e1 = edges.list[ c1 ], e2 = edges.list[ c2 ], e3 = edges.list[ c3 ], far = Math.max( e0, e1, e2, e3 ), least = Math.min( e0, e1, e2, e3 );
 		if ( far === Infinity || least > WALK + VERGE ) continue;
-		if ( far < - 1.2 && FOUR.every( ( [ i, j ] ) => inStrip( ( cx + i ) * CELL, ( cy + j ) * CELL ) ) ) continue;
+		if ( far < - 1.2 && FOUR.every( ( [ i, j ] ) => inStrip( ( cx + i ) * CELL, ( cy + j ) * CELL ) ) && ! holed( FOUR.map( ( [ i, j ] ) => [ ( cx + i ) * CELL, ( cy + j ) * CELL ] ) ) ) continue;
 		// (One stretch's measure for all four, so the slabs' lines run straight through the square.)
 		const s = nearest[ e0 === least ? c0 : e1 === least ? c1 : e2 === least ? c2 : c3 ];
 		const mx = ( cx + 0.5 ) * CELL, my = ( cy + 0.5 ) * CELL;
@@ -1232,20 +1250,15 @@ export function buildPavement( { roads, size, crossings, field, built, land, at,
 		let some = false, none = false;
 		const four = [ c0, c1, c2, c3 ];
 		FOUR.forEach( ( [ i, j ], k ) => { const v = ring[ k ][ 4 ] = worthAt( four[ k ], cx + i, cy + j ); if ( v >= 0 ) some = true; else if ( ring[ k ][ 2 ] < WALK + VERGE ) none = true; } );
-		// (Where two streets' strips lie over each other, at a bend between them or a corner, the upper one's; but not from the foot of a wall to the street along its top.)
+		// (Each corner's own height, the same for every square it's in, and between them in the squares: by the square, two beside each other met
+		// a few centimetres apart, and the grass showed in the crack. But where a square has a wall in it, by its own street.)
+		const l0 = levelAt( c0, cx, cy ), l1 = levelAt( c1, cx + 1, cy ), l2 = levelAt( c2, cx + 1, cy + 1 ), l3 = levelAt( c3, cx, cy + 1 );
+		const even = Math.max( l0, l1, l2, l3 ) - Math.min( l0, l1, l2, l3 ) < 0.5;
 		const foot = ( x, y ) => {
 
-			const own = field.laid( s, x, y );
-			let high = own;
-			for ( const o of field.listAt( x, y ) ) {
-
-				if ( o === s || o.deck ) continue;
-				const dx = x - o.ax, dy = y - o.ay, t = dx * o.ux + dy * o.uy;
-				if ( t > - 0.02 && t < o.long + 0.02 && Math.abs( dx * o.uy - dy * o.ux ) < o.half + 0.01 ) { const h = field.laid( o, x, y ); if ( h > high && h < own + LEDGE ) high = h; }
-
-			}
-
-			return high;
+			if ( ! even ) return footOf( s, x, y );
+			const fx = x / CELL - cx, fy = y / CELL - cy;
+			return ( l0 + ( l1 - l0 ) * fx ) * ( 1 - fy ) + ( l3 + ( l2 - l3 ) * fx ) * fy;
 
 		};
 		// The roadway the streets' own strips leave out.
@@ -1418,6 +1431,19 @@ function scrapsOf( squares, corner, edges, over, wide ) {
 	}
 
 	for ( const k of scraps ) set( k, - 0.6 );
+	// (Nor a gutter where two streets' asphalt only just meets, with no kerb anywhere by it: pale patches down the middle of a wide junction.)
+	for ( let n = 0; n < squares.length; n += 2 ) for ( const [ i, j ] of FOUR ) {
+
+		const k = ( squares.list[ n ] + i + over ) * wide + squares.list[ n + 1 ] + j + over;
+		if ( inside[ k ] !== 2 ) continue;
+		inside[ k ] = 4;
+		if ( edges.list[ corner( squares.list[ n ] + i, squares.list[ n + 1 ] + j ) ] < - GUTTER ) continue;
+		let kerb = false;
+		for ( let a = - 1; a <= 1 && ! kerb; a ++ ) for ( let b = - 1; b <= 1 && ! kerb; b ++ ) kerb = inside[ k + a * wide + b ] ? open( k + a * wide + b ) : true;
+		if ( ! kerb ) set( k, - 0.6 );
+
+	}
+
 	return scraps;
 
 }
@@ -1438,7 +1464,10 @@ export function asphaltTop( roads, at ) {
 
 		}
 
-		return high;
+		// (On a corner's own asphalt, between their strips.)
+		if ( high !== null ) return high;
+		const near = field.near( e, n );
+		return near && near.edge < 0 && ! near.s.deck ? field.laid( near.s, e, n ) : null;
 
 	};
 
