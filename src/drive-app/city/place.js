@@ -2848,6 +2848,14 @@ export async function buildPlace( { lat, lon, half: asked, most = Infinity, name
 		counts.tight = made.tight;
 		counts.ramps = 0;
 		const overpass = new Set( decked );
+		// (A part of a road put in as a road of its own.)
+		const apart = ( index, road ) => {
+
+			pieceOf[ roads.length ] = pieceOf[ index ];
+			roads.push( road );
+			for ( const about of [ streetNames, ownRoads ] ) if ( about.has( roads[ index ] ) ) about.set( road, about.get( roads[ index ] ) );
+
+		};
 		roads.forEach( ( road, index ) => {
 
 			const whole = made.heights[ pieceOf[ index ] ];
@@ -2871,8 +2879,30 @@ export async function buildPlace( { lat, lon, half: asked, most = Infinity, name
 			const points = dense( line, 8 ), y = points.map( p => heightAt( ...p ) );
 			if ( ! overpass.has( index ) && ! points.some( ( p, i ) => y[ i ] > Math.max( 0, lie( ...p ) ) + 0.3 ) ) return;
 			const was = road[ 0 ].slice( 0, 4 ).join();
-			road[ 0 ] = dm( points );
-			road[ 3 ] = y.map( v => Math.round( v * 10 ) );
+			// (A long street that climbs to a bridge only at its end is a street on the ground till then, with the
+			// sidewalks, kerbs and lines of one: as a raised road it'd have none.)
+			let from = 0, to = points.length - 1;
+			if ( ! overpass.has( index ) ) {
+
+				const flat = i => y[ i ] < Math.max( 0, lie( ...points[ i ] ) ) + 0.12;
+				const far = ( i, j ) => { let d = 0; for ( let k = i; k < j; k ++ ) d += Math.hypot( points[ k + 1 ][ 0 ] - points[ k ][ 0 ], points[ k + 1 ][ 1 ] - points[ k ][ 1 ] ); return d; };
+				while ( from < to && flat( from + 1 ) ) from ++;
+				while ( to > from && flat( to - 1 ) ) to --;
+				if ( ! flat( 0 ) || far( 0, from ) < 24 ) from = 0;
+				if ( ! flat( points.length - 1 ) || far( to, points.length - 1 ) < 24 ) to = points.length - 1;
+				if ( to <= from ) { from = 0; to = points.length - 1; }
+
+			}
+			const kept = road.slice();
+			for ( const [ i, j ] of [ [ 0, from ], [ to, points.length - 1 ] ] ) if ( j > i ) {
+
+				const line = dm( points.slice( i, j + 1 ) );
+				apart( index, [ line, ...kept.slice( 1 ) ] );
+				if ( lanes[ was ] ) lanes[ line.slice( 0, 4 ).join() ] = lanes[ was ];
+
+			}
+			road[ 0 ] = dm( points.slice( from, to + 1 ) );
+			road[ 3 ] = y.slice( from, to + 1 ).map( v => Math.round( v * 10 ) );
 			if ( lanes[ was ] ) lanes[ road[ 0 ].slice( 0, 4 ).join() ] = lanes[ was ];
 			if ( ! overpass.has( index ) ) { road[ 4 ] = 0; road[ 5 ] = 1; counts.ramps ++; }
 
@@ -2881,13 +2911,7 @@ export async function buildPlace( { lat, lon, half: asked, most = Infinity, name
 		const follow = ( from, line ) => { const said = lanes[ from.slice( 0, 4 ).join() ]; if ( said ) lanes[ line.slice( 0, 4 ).join() ] = said; };
 		counts.mouths = levelMouths( roads, {
 			ground: ( x, y ) => Math.max( 0, lie( x, y ) ), half,
-			split( index, line ) {
-
-				pieceOf[ roads.length ] = pieceOf[ index ];
-				roads.push( [ line, ...roads[ index ].slice( 1 ) ] );
-				for ( const about of [ streetNames, ownRoads ] ) if ( about.has( roads[ index ] ) ) about.set( roads[ roads.length - 1 ], about.get( roads[ index ] ) );
-
-			},
+			split: ( index, line ) => apart( index, [ line, ...roads[ index ].slice( 1 ) ] ),
 			follow,
 		} );
 		counts.joints = levelJoints( roads, { half, follow } );

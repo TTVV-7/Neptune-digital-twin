@@ -94,3 +94,12 @@ test( 'a path has two hoops a bike must weave between, a street none', () => {
 	assert.ok( buildGates( [ ...hoops, ...planGates( [ [ 0, 0, 'height_restrictor', 2.3 ] ], roads ) ], () => 0 ).group.children.length > 3 );
 
 } );
+
+test( 'no gate post stands out on the street next to its own', () => {
+
+	// (Two mouths of one tunnel, half over each other: a post on the outside only.)
+	const halves = [ [ [ 0, -500, 0, 500 ], 9, 'minor' ], [ [ 60, -500, 60, 500 ], 9, 'minor' ] ], posts = planGates( [ [ 0, 0, 'lift_gate' ], [ 6, 0.5, 'lift_gate' ] ], halves );
+	assert.equal( posts.length, 2 );
+	assert.deepEqual( posts.map( p => Math.round( p[ 1 ] / 10 ) ).sort( ( a, b ) => a - b ), [ -5, 11 ] );
+
+} );
