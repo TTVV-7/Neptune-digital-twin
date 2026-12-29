@@ -16,6 +16,7 @@ import { planRows } from './tree-rows-plan.js';
 import { markersOf, outside, planPistes, skiing } from './pistes-plan.js';
 import { highOf, isGate, planGates } from './gates-plan.js';
 import { bedHeight, bedsOf, roadProfiles } from './road-profiles.js';
+import { MARGIN as TOWN_MARGIN, townGround } from './town-ground.js';
 import { planDropRails } from './drop-rails-plan.js';
 import { HEDGE, onPathOf, pathThrough, planPlots, wayTo } from './plots-plan.js';
 import { planPoles } from './poles-plan.js';
@@ -461,6 +462,8 @@ export async function buildPlace( { lat, lon, half: asked, most = Infinity, name
 	// (A famous natural place's own country round it: wonders.js.)
 	const wonder = shift && shift.wonder !== undefined ? wonderOf( shift.wonder ) : wonderAt( lat, lon, shift ? 3 : 1 ), town = inTown( wonder, lat, lon );
 	const project = ( la, lo ) => [ ( lo - lon ) * Math.PI / 180 * R * cos0, ( la - lat ) * Math.PI / 180 * R ];
+	// (Its streets are brought down out of the roofs the height map has: town-ground.js.)
+	const radar = !! REGIONS[ region ]?.roofs && ! REGIONS[ region ].even && ! asItLies && ! wonder;
 	const unproject = ( x, y ) => [ lat + y / R * 180 / Math.PI, lon + x / ( R * cos0 ) * 180 / Math.PI ];
 	const parks = SKY_PARKS.filter( ( { from } ) => { const [ x, y ] = project( ...from ); return Math.hypot( x, y ) < ( asked ?? 1100 ) * 1.42 + 2600; } ).map( entry => layPark( entry, project ) );
 	// The square's half side: as asked, or (below) by how built-up the place is.
@@ -477,10 +480,11 @@ export async function buildPlace( { lat, lon, half: asked, most = Infinity, name
 	const tileY = ( la, z ) => ( 1 - Math.asinh( Math.tan( la * Math.PI / 180 ) ) / Math.PI ) / 2 * 2 ** z;
 	const lonOf = ( x, z ) => x / 2 ** z * 360 - 180;
 	const latOf = ( y, z ) => Math.atan( Math.sinh( Math.PI * ( 1 - 2 * y / 2 ** z ) ) ) * 180 / Math.PI;
-	const tilesOver = z => {
+	// (`more`: so many metres further out on every side.)
+	const tilesOver = ( z, more = 0 ) => {
 
-		const list = [];
-		for ( let x = Math.floor( tileX( west, z ) ); x <= Math.floor( tileX( east, z ) ); x ++ ) for ( let y = Math.floor( tileY( north, z ) ); y <= Math.floor( tileY( south, z ) ); y ++ ) list.push( [ z, x, y ] );
+		const list = [], dy = more / R * 180 / Math.PI, dx = dy / cos0;
+		for ( let x = Math.floor( tileX( west - dx, z ) ); x <= Math.floor( tileX( east + dx, z ) ); x ++ ) for ( let y = Math.floor( tileY( north + dy, z ) ); y <= Math.floor( tileY( south - dy, z ) ); y ++ ) list.push( [ z, x, y ] );
 		return list;
 
 	};
@@ -2173,6 +2177,18 @@ export async function buildPlace( { lat, lon, half: asked, most = Infinity, name
 
 
 		}
+
+	}
+	if ( radar ) {
+
+		const seen = tilesOver( 14 ), xs = seen.map( t => t[ 1 ] ), ys = seen.map( t => t[ 2 ] );
+		const made = townGround( {
+			columns, rows, spacing, half, evened, built: ( built.layers.building ?? [] ).map( ( [ , ring ] ) => ring ),
+			known: [ ...project( latOf( Math.max( ...ys ) + 1, 14 ), lonOf( Math.min( ...xs ), 14 ) ), ...project( latOf( Math.min( ...ys ), 14 ), lonOf( Math.max( ...xs ) + 1, 14 ) ) ],
+			heightAt: ( c, r ) => c >= 0 && r >= 0 && c < columns && r < rows ? heights[ r * columns + c ] : elevation.at( ...unproject( c * spacing - half, half - r * spacing ) ),
+			wet: i => kinds[ i ] === SEA || kinds[ i ] === LAKE,
+		} );
+		if ( made ) { heights.set( made ); counts.townGround = 1; }
 
 	}
 	settleShore();
@@ -4712,7 +4728,7 @@ export async function buildPlace( { lat, lon, half: asked, most = Infinity, name
 		const z = 14;
 		const tiles = new Map();
 		let bytes = 0;
-		await Promise.all( tilesOver( z ).map( async ( [ , x, y ] ) => {
+		await Promise.all( tilesOver( z, radar ? TOWN_MARGIN : 0 ).map( async ( [ , x, y ] ) => {
 
 			try {
 

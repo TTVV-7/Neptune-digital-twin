@@ -28,7 +28,7 @@ import { openLevel } from './level-file.js';
 import { moundHeight } from './breakwaters-plan.js';
 import { buildSea, pondMaterial, waterTime } from './water.js';
 import { buildLandmarks, loadLandmarks } from './landmarks.js';
-import { airfieldMaterial, GROUND, laidMaterial, landMaterial, lotMaterial, paintMaterial, pathMaterial, roadMaterial, plazaMaterial, walkMaterial, wonderMaterial } from './ground-materials.js';
+import { airfieldMaterial, GROUND, laidMaterial, landMaterial, lotMaterial, PAINT_ORDER, paintMaterial, pathMaterial, roadMaterial, plazaMaterial, walkMaterial, wonderMaterial } from './ground-materials.js';
 import { linesOf, sectionOf } from './street-section.js';
 import { cycleway, lanePaint, layMarks } from './lane-marks.js';
 import { parkingSides } from './kerbside.js';
@@ -501,6 +501,9 @@ export function materialOf( part, look = null ) {
 	return material;
 
 }
+
+// When it's drawn: the street's paint after the streets it lies on, the lines after the lanes' own colours.
+export const orderOf = material => { const part = material?.userData?.part ?? ''; return /^(paint|air)-(white|yellow)$/.test( part ) ? PAINT_ORDER + 0.5 : part.startsWith( 'paint-' ) ? PAINT_ORDER : 0; };
 
 // The walls' styles for a city about to be built.
 export const openCityKit = city => openKit( city.region ? city.styles : [ ...city.styles ?? [], ...KIT_VARIANTS ], city.region, city.origin );
@@ -1747,7 +1750,7 @@ function buildRoads( city, colliders, group, at, close = null ) {
 
 	if ( close ) {
 
-		const add = ( to, mesh, name ) => mesh && to.add( Object.assign( mesh, { name } ) );
+		const add = ( to, mesh, name ) => mesh && to.add( Object.assign( mesh, { name, renderOrder: orderOf( mesh.material ) } ) );
 		let onWalk = null;
 		if ( region ) {
 

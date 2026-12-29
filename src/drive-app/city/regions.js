@@ -414,7 +414,7 @@ export const REGIONS = {
 		brick: [ 'latin_flats' ], stone: [ 'heritage_stone' ], glass: [ 'glass_banded', 'glass_fins' ],
 		paint: { latin_flats: [ '#f4f1e8', '#efe7d6', '#e6e2da', '#f2e4cc', '#dfd6c6', '#e9d3bb', '#d6dcd8', '#f6f3ec' ], casona: [ '#e9c46f', '#d98f72', '#8fb8b4', '#f0e2c2', '#c96f5a', '#a9bf8e', '#e8b48c', '#8aa6c4', '#f2ede0' ], rough_brick: [ '#b5694a', '#a85c42', '#c07a58', '#9f5a44', '#b98a70' ],
 			tower_rails: [ '#eeeae0', '#e2ddd2', '#d9dcda' ], industrial: [ '#d9d3c6', '#cfcac0', '#e2d6c0' ], '*': [ '#f0e4c8', '#e8cda0', '#dcb89a', '#cfdad2', '#f3eee2', '#e3a98c' ] },
-		accents: [ '#2f6a8a', '#efece2', '#2f6f4f', '#8a3a2a', '#c98a2e', '#3a4a56', '#5a4030', '#e6dfd0' ], roof: { house: [ 8, 'hipped', 0.42, [ ...CLAY, ...CLAY_OLD ] ], low: [ 3, 'skirt', 0.4, CLAY ] }, typical: 13, even: 130, lows: 0.25, smooth: 12, hills: [ 20, 45 ], pools: 900, rows: true, ownPaint: true, inTown: true,
+		accents: [ '#2f6a8a', '#efece2', '#2f6f4f', '#8a3a2a', '#c98a2e', '#3a4a56', '#5a4030', '#e6dfd0' ], roof: { house: [ 8, 'hipped', 0.42, [ ...CLAY, ...CLAY_OLD ] ], low: [ 3, 'skirt', 0.4, CLAY ] }, typical: 13, even: 200, lows: 0.12, smooth: 12, hills: [ 45, 75 ], pools: 900, rows: true, ownPaint: true, inTown: true,
 		signs: true, sheet: 'rio-signs', without: [ 'metal_panel' ], also: [ 'americas_trim', 'rough_brick' ], fronts: [ 'latin_flats', 'casona' ],
 	},
 	// Toronto: glass flats with a balcony all round every floor downtown, red brick warehouses, and streets of tall brick houses, a bay under each gable.
@@ -826,6 +826,10 @@ for ( const [ name, like, own ] of [
 	[ 'moscow', 'east', { square: 1500, bank: 4, even: 60, clearance: 8, towers: [ 'slabs', 'glass_fins', 'slabs', 'glass_blue', 'tower_white' ], mid: [ 'wien', 'slabs', 'wien', 'wien', 'glass_banded' ], low: [ 'wien', 'wien', 'stucco_apartments', 'wien' ], typical: 19, paint: { ...REGIONS.east.paint, wien: [ '#e6cf9e', '#e9dcbc', '#d9b27e', '#dcc3a4', '#efe6d0', '#cfae8a', '#d8d2c0', '#c9d0c0', '#b98a70' ] } } ],
 	[ 'petersburg', 'east', { square: 1500, bank: 2.6, even: 60, clearance: 4, hump: 0.5, footway: 2.2, towers: [ 'slabs', 'slabs', 'glass_fins' ], mid: [ 'wien', 'wien', 'wien', 'wien', 'slabs' ], low: [ 'wien', 'wien', 'wien', 'wien', 'stucco_apartments' ], shop: [ 'wien' ], typical: 18, paint: { ...REGIONS.east.paint, wien: [ '#e6c47a', '#e0b06a', '#d9a890', '#c9d3c0', '#a9c4b6', '#efe2c0', '#dcb68e', '#e9d3a6', '#c98a78', '#d6d9d0' ] } } ],
 ] ) REGIONS[ name ] = { ...REGIONS[ like ], ...own };
+
+// Where the free height map is a radar's from orbit, roofs and all (elsewhere it's measured on the ground): the towns there are
+// brought down to their streets (town-ground.js). Not those on the list above, which were each looked at as they are.
+for ( const name of [ 'turkey', 'desert', 'africa', 'india', 'tropics', 'china', 'korea', 'japan', 'latin', 'plata', 'austral', 'iberia', 'med', 'aegean' ] ) REGIONS[ name ].roofs = true;
 
 // Every style a part's buildings can come out as: what walls.js loads for it.
 export function regionStyles( name ) {
