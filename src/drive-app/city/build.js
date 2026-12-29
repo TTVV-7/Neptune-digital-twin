@@ -819,6 +819,18 @@ function buildRoads( city, colliders, group, at, close = null ) {
 	const field = close?.field ?? null;
 	const region = close && city.graded ? regionOf( city.origin ) : null;
 	const plan = region ? planCrossings( city, field, close.built ) : null;
+	// Whether a stop line belongs at none of these spots of a street running (ux, uy): most of them are out in the middle of a
+	// junction of three streets or more, on another's road, or on the bars of another's crossing.
+	const crossingsBy = new Map();
+	for ( const c of plan?.crossings ?? [] ) { const cell = `${ Math.floor( c[ 0 ] / 160 ) },${ Math.floor( c[ 1 ] / 160 ) }`; if ( c[ 5 ] === 3 ) continue; if ( ! crossingsBy.has( cell ) ) crossingsBy.set( cell, [] ); crossingsBy.get( cell ).push( c ); }
+	const onBars = ( x, y, road ) => { const cx = Math.floor( x / 16 ), cy = Math.floor( y / 16 ); for ( let i = - 1; i <= 1; i ++ ) for ( let j = - 1; j <= 1; j ++ ) for ( const c of crossingsBy.get( `${ cx + i },${ cy + j }` ) ?? [] ) { if ( c[ 6 ] === road ) continue; const h = c[ 2 ] / 1800 * Math.PI, dx = x - c[ 0 ] / 10, dy = y - c[ 1 ] / 10; if ( Math.abs( dx * Math.sin( h ) + dy * Math.cos( h ) ) < region.long / 2 + 0.3 && Math.abs( dx * Math.cos( h ) - dy * Math.sin( h ) ) < c[ 3 ] / 20 ) return true; } return false; };
+	const outOnAnother = ( x, y, ux, uy, road ) => field.listAt( x, y ).some( o => o.road !== road && ! o.deck && Math.abs( o.ux * uy - o.uy * ux ) > 0.4 && field.edgeOf( o, x, y ) < - 0.4 );
+	const noStop = ( spots, ux, uy, road ) => plan && spots.filter( ( [ x, y ] ) => outOnAnother( x, y, ux, uy, road ) || onBars( x, y, road ) || throughStop( x, y, road + 1 ) ).length * 2 >= spots.length;
+	// (Where two streets run into each other at a slant each has its stop line: the second leaves out what would go through the first.)
+	const stopped = new Map();
+	const throughStop = ( x, y, road ) => { const cx = Math.floor( x / 2 ), cy = Math.floor( y / 2 ); for ( let i = - 1; i <= 1; i ++ ) for ( let j = - 1; j <= 1; j ++ ) for ( const o of stopped.get( `${ cx + i },${ cy + j }` ) ?? [] ) if ( o[ 2 ] !== road && Math.hypot( o[ 0 ] - x, o[ 1 ] - y ) < 1.6 ) return true; return false; };
+	// (And one middle line there, the wider street's.)
+	const inWider = ( x, y, ux, uy, road ) => plan && field.listAt( x, y ).some( o => o.road !== road && ! o.deck && ! o.highway && Math.abs( o.ux * uy - o.uy * ux ) > 0.1 && ( o.half * 2 - city.roads[ road ][ 1 ] || road - o.road ) > 0 && field.edgeOf( o, x, y ) < - 1.5 );
 	const between = region && ! region.yellow ? 'white' : 'yellow';
 	// (1 where they drive on the right, -1 on the left.)
 	const hand = drivesOn( city.origin );
@@ -1482,7 +1494,7 @@ function buildRoads( city, colliders, group, at, close = null ) {
 						const mid = ( from + to ) / 2;
 						if ( near.some( j => mid > j.s - j.before && mid < j.s + j.after ) ) continue;
 						const off0 = offAt( spec, travelled + from ), off1 = offAt( spec, travelled + to ), off = ( off0 + off1 ) / 2;
-						if ( crossed( a.x + dir.x * mid + normal.x * off, a.y + dir.y * mid + normal.y * off, dir.x, dir.y, roadNumber, heights ? 1 : 0 ) ) continue;
+						if ( crossed( a.x + dir.x * mid + normal.x * off, a.y + dir.y * mid + normal.y * off, dir.x, dir.y, roadNumber, heights ? 1 : 0 ) || ! heights && ! highway && inWider( a.x + dir.x * mid + normal.x * off, a.y + dir.y * mid + normal.y * off, dir.x, dir.y, roadNumber - 1 ) ) continue;
 						const p0 = a.clone().addScaledVector( dir, from ).addScaledVector( normal, off0 ), p1 = a.clone().addScaledVector( dir, to ).addScaledVector( normal, off1 );
 						if ( highway ) {
 
@@ -1529,11 +1541,22 @@ function buildRoads( city, colliders, group, at, close = null ) {
 				// A stop line across the lanes coming up to each junction.
 				const bar = ( s, off0, off1, lit = true ) => {
 
+					if ( ! heights && noStop( [ 0.1, 0.3, 0.5, 0.7, 0.9 ].map( t => { const o = off0 + ( off1 - off0 ) * t; return [ a.x + dir.x * s + normal.x * o, a.y + dir.y * s + normal.y * o ]; } ), dir.x, dir.y, roadNumber - 1 ) ) return;
 					if ( ! lit ) return giveWay( s, off0, off1 );
-					const pieces = Math.max( 1, Math.ceil( Math.abs( off1 - off0 ) / 2 ) );
+					const pieces = Math.max( 1, Math.ceil( Math.abs( off1 - off0 ) / ( plan ? 1 : 2 ) ) );
 					for ( let k = 0; k < pieces; k ++ ) {
 
 						const o0 = off0 + ( off1 - off0 ) * k / pieces, o1 = off0 + ( off1 - off0 ) * ( k + 1 ) / pieces;
+						const o = ( o0 + o1 ) / 2, x = a.x + dir.x * s + normal.x * o, y = a.y + dir.y * s + normal.y * o;
+						if ( plan && ! heights ) {
+
+							if ( onBars( x, y, roadNumber - 1 ) || throughStop( x, y, roadNumber ) ) continue;
+							const cell = `${ Math.floor( x / 2 ) },${ Math.floor( y / 2 ) }`;
+							if ( ! stopped.has( cell ) ) stopped.set( cell, [] );
+							stopped.get( cell ).push( [ x, y, roadNumber ] );
+
+						}
+
 						const q = ( o, t ) => {
 
 							const v = a.clone().addScaledVector( dir, s + t ).addScaledVector( normal, o );
@@ -1852,7 +1875,10 @@ class RoadBuilder extends Builder {
 function paintCrossings( crossings, region, field, white ) {
 
 	const { bar, gap, long } = region;
-	for ( const [ x10, y10, turn, width10, , style, road ] of crossings ) {
+	// (Two streets that run together have a crossing each, side by side at a slant: no bar of one goes through the other's.)
+	const painted = new Map(), cellOf = ( e, n ) => Math.floor( e / 2 ) * 65536 + Math.floor( n / 2 );
+	const across = ( e, n, by ) => { for ( let dx = - 2; dx <= 2; dx += 2 ) for ( let dy = - 2; dy <= 2; dy += 2 ) for ( const o of painted.get( cellOf( e + dx, n + dy ) ) ?? [] ) if ( o.by !== by && Math.hypot( o.e - e, o.n - n ) < bar ) return true; return false; };
+	for ( const [ by, [ x10, y10, turn, width10, , style, road ] ] of crossings.entries() ) {
 
 		// (3: only the give way line, drawn with the street's own.)
 		if ( style === 3 ) continue;
@@ -1885,7 +1911,15 @@ function paintCrossings( crossings, region, field, white ) {
 		if ( ! lined ) {
 
 			const bars = Math.max( 2, Math.floor( ( half * 2 + gap ) / ( bar + gap ) ) ), from = - ( bars * ( bar + gap ) - gap ) / 2;
-			for ( let k = 0; k < bars; k ++ ) piece( from + k * ( bar + gap ), from + k * ( bar + gap ) + bar, - long / 2, long / 2 );
+			for ( let k = 0; k < bars; k ++ ) {
+
+				const o = from + k * ( bar + gap ), spots = [];
+				for ( let a = - long / 2 + bar / 2; a < long / 2; a += bar * 0.8 ) spots.push( [ x + ux * a - uy * ( o + bar / 2 ), y + uy * a + ux * ( o + bar / 2 ) ] );
+				if ( spots.some( ( [ e, n ] ) => across( e, n, by ) ) ) continue;
+				for ( const [ e, n ] of spots ) { const cell = cellOf( e, n ); if ( ! painted.has( cell ) ) painted.set( cell, [] ); painted.get( cell ).push( { e, n, by } ); }
+				piece( o, o + bar, - long / 2, long / 2 );
+
+			}
 
 		}
 		if ( lined || busy && region.plain ) for ( const a of [ - long / 2, long / 2 ] ) piece( - half, half, a - 0.15, a + 0.15 );

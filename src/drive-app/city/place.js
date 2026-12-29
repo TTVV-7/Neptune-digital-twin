@@ -2590,10 +2590,13 @@ export async function buildPlace( { lat, lon, half: asked, most = Infinity, name
 
 		} );
 		for ( const [ id, profile ] of roadProfiles( streets.map( one => profiles.has( one.id ) ? { ...one, was: profiles.get( one.id ) } : one ), shored, half ) ) profiles.set( id, profile );
+		// In a town the height map has its houses and trees in it, a metre or three up and down between streets that are flat:
+		// the land leaves a street's height over a longer way there. What's further off than that is a hill, and stays one.
+		const EASY_LAND = 24, town = new Set( streets.filter( one => one.shelf ).map( one => one.id ) ), slow = new Uint8Array( heights.length );
 		roads.forEach( ( [ line, width, cls ], index ) => {
 
 			if ( cls === 'path' || skip.has( index ) ) return;
-			const flat = width / 2 + 3, reach = flat + 8, profile = profiles.get( index );
+			const flat = width / 2 + 3, reach = flat + ( town.has( index ) ? 8 + EASY_LAND : 8 ), profile = profiles.get( index );
 			let along = 0, last = 0;
 			for ( let k = 0; k + 3 < line.length; k += 2 ) {
 
@@ -2611,7 +2614,7 @@ export async function buildPlace( { lat, lon, half: asked, most = Infinity, name
 					const t = Math.max( 0, Math.min( 1, ( ( x - x0 ) * ex + ( y - y0 ) * ey ) / l2 ) );
 					const d = Math.hypot( x - x0 - ex * t, y - y0 - ey * t );
 					if ( d > reach || d >= near[ i ] ) continue;
-					near[ i ] = d; wide[ i ] = flat; target[ i ] = profile ? profile( along + last * t ) : ground( x0 + ex * t, y0 + ey * t );
+					near[ i ] = d; wide[ i ] = flat; slow[ i ] = town.has( index ) ? 1 : 0; target[ i ] = profile ? profile( along + last * t ) : ground( x0 + ex * t, y0 + ey * t );
 
 				}
 
@@ -2622,7 +2625,8 @@ export async function buildPlace( { lat, lon, half: asked, most = Infinity, name
 		for ( let i = 0; i < heights.length; i ++ ) {
 
 			if ( near[ i ] === Infinity ) continue;
-			const k = Math.max( 0, Math.min( 1, ( near[ i ] - wide[ i ] ) / 8 ) ), ease = k * k * ( 3 - 2 * k );
+			const hill = Math.min( 1, Math.max( 0, ( Math.abs( before[ i ] - target[ i ] ) - 2 ) / 3 ) ), over = 8 + slow[ i ] * EASY_LAND * ( 1 - hill );
+			const k = Math.max( 0, Math.min( 1, ( near[ i ] - wide[ i ] ) / over ) ), ease = k * k * ( 3 - 2 * k );
 			heights[ i ] = Math.max( 0.4, target[ i ] + ( before[ i ] - target[ i ] ) * ease );
 			count ++;
 
