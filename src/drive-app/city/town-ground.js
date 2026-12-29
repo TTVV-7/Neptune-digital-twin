@@ -27,7 +27,7 @@ export const MARGIN = TOWN.even + TOWN.smooth * 10 + LIE;
  */
 export function townGround( { columns, rows, spacing, half, heightAt, evened, built, known, wet } ) {
 
-	const cells = m => Math.round( m / spacing ), pad = cells( MARGIN ), across = columns + 2 * pad, down = rows + 2 * pad;
+	const cells = m => Math.round( m / spacing ), pad = 2 * Math.ceil( cells( MARGIN ) / 2 ), across = columns + 2 * pad, down = rows + 2 * pad;
 	const x0 = - half - pad * spacing, y0 = half + pad * spacing;
 	// The houses' share of the ground round each spot. (By their boxes: turned ones count for a little more than they are.)
 	const share = new Float32Array( across * down );
@@ -72,7 +72,18 @@ export function townGround( { columns, rows, spacing, half, heightAt, evened, bu
 	const inner = i => { const c = i % across - pad, r = Math.floor( i / across ) - pad; return c >= 0 && r >= 0 && c < columns && r < rows ? r * columns + c : - 1; };
 	const around = new Float32Array( across * down );
 	for ( let i = 0; i < around.length; i ++ ) { const h = heightAt( i % across - pad, Math.floor( i / across ) - pad ); around[ i ] = Number.isFinite( h ) ? h : 0; }
-	const level = evened( around, { columns: across, rows: down, reach: cells( TOWN.even ), low: TOWN.lows, passes: TOWN.smooth, wet: i => { const k = inner( i ); return k >= 0 && wet( k ); } } );
+	// (Every other spot is enough for something so smooth, at a tenth of the time.)
+	const wide = Math.ceil( across / 2 ), deep = Math.ceil( down / 2 ), some = new Float32Array( wide * deep ), from = i => ( Math.floor( i / wide ) * across + i % wide ) * 2;
+	for ( let i = 0; i < some.length; i ++ ) some[ i ] = around[ from( i ) ];
+	const low = evened( some, { columns: wide, rows: deep, reach: Math.round( cells( TOWN.even ) / 2 ), low: TOWN.lows, passes: Math.round( TOWN.smooth / 4 ), wet: i => { const k = inner( from( i ) ); return k >= 0 && wet( k ); } } );
+	const level = new Float32Array( across * down );
+	for ( let r = 0; r < down; r ++ ) for ( let c = 0; c < across; c ++ ) {
+
+		const c0 = c >> 1, r0 = r >> 1, c1 = Math.min( wide - 1, c0 + c % 2 ), r1 = Math.min( deep - 1, r0 + r % 2 );
+		level[ r * across + c ] = ( low[ r0 * wide + c0 ] + low[ r0 * wide + c1 ] + low[ r1 * wide + c0 ] + low[ r1 * wide + c1 ] ) / 4;
+
+	}
+
 	const out = new Float32Array( columns * rows ), lie = cells( LIE ), by = cells( KNOLL );
 	for ( let r = 0; r < rows; r ++ ) for ( let c = 0; c < columns; c ++ ) {
 
