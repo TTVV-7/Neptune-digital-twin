@@ -10,27 +10,31 @@ import { makeVisit } from '../worker/drive/visits.js';
 import { COURSES } from '../src/drive-app/courier/courses.js';
 import { FINE, STEP, courseOf, packLine, runOk, unpackLine } from '../src/drive-app/courier/rules.js';
 import { createRide } from '../src/drive-app/courier/sim.js';
-import { pilot, route } from './courier-autopilot.mjs';
+import { pilot } from './courier-autopilot.mjs';
 
 const load = id => JSON.parse( readFileSync( new URL( `../drive/public/courier/${ id }.json`, import.meta.url ) ) );
 
-function ridden( spec ) {
+function ridden( spec, steer = pilot ) {
 
-	const course = { ...load( spec.id ), ...spec }, path = route( course, spec );
-	assert.ok( path, `${ spec.id }: no way through` );
-	const ride = createRide( course, '2026-12-29' ), steer = pilot( course, path ), events = [];
-	while ( ! ride.done && ride.steps < 300 / STEP ) events.push( ...ride.step( steer( ride.bike, ride.next ) ) );
+	const course = { ...load( spec.id ), ...spec };
+	const ride = createRide( course, '2026-12-29' ), hands = steer( ride ), events = [];
+	while ( ! ride.done && ride.steps < 300 / STEP ) events.push( ...ride.step( hands() ) );
 	const run = { ms: Math.round( ( ride.steps * STEP + ride.reds * FINE ) * 1000 ), reds: ride.reds, line: packLine( ride.line ) };
 	return { ride, run, events };
 
 }
 
+const count = ( events, what ) => events.filter( e => e === what ).length;
+
 for ( const spec of COURSES ) test( `${ spec.name }: ridden to the end, and the Worker takes it`, () => {
 
-	const { ride, run, events } = ridden( spec );
-	assert.ok( ride.done, `stuck at ${ ride.bike.x.toFixed( 0 ) }, ${ ride.bike.y.toFixed( 0 ) } after ${ ride.next } drops` );
+	const { ride, run, events } = ridden( spec ), sitting = ridden( spec, () => () => ( {} ) );
+	assert.ok( ride.done, `stuck at ${ ride.s.toFixed( 0 ) } m` );
 	assert.ok( runOk( spec, run ) );
-	console.log( `  ${ spec.id }: ${ ( run.ms / 1000 ).toFixed( 1 ) } s, ${ run.reds } reds, ${ events.filter( e => e === 'crash' ).length } knocks, ${ ride.cars.length } cars, line ${ run.line.length } chars` );
+	assert.ok( sitting.ride.done && runOk( spec, sitting.run ), 'a rider who never steers gets there too' );
+	// (Steering's worth it.)
+	assert.ok( run.ms < sitting.run.ms );
+	console.log( `  ${ spec.id }: ${ ( run.ms / 1000 ).toFixed( 1 ) } s (${ count( events, 'crash' ) } knocks, ${ count( events, 'shave' ) } close ones, ${ run.reds } reds), hands off ${ ( sitting.run.ms / 1000 ).toFixed( 1 ) } s (${ count( sitting.events, 'crash' ) } knocks), ${ ride.things.length } things` );
 
 } );
 

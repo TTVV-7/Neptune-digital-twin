@@ -1,5 +1,5 @@
 // The daily courier race's courses (/courier/, docs/world-drive.md): a few blocks each, cut out of City Drive's own
-// Vancouver, into drive/public/courier/<id>.json (streets, buildings, the lanes cars keep to and the lights), and
+// Vancouver, into drive/public/courier/<id>.json (streets, buildings, the route ridden and its lights), and
 // the list of them (start and drop-offs, which the Worker checks runs against) into src/drive-app/courier/courses.js.
 // Run again after anything that remakes Vancouver: node scripts/make-courier.mjs
 import { readFileSync, writeFileSync } from 'node:fs';
@@ -61,47 +61,139 @@ for ( const [ id, name, lat, lon ] of AREAS ) {
 
 	}
 
-	// The cars' streets: the net's stretches, by the nodes at their ends.
-	const nodes = [], numbered = new Map(), lights = [];
-	const lit = new Map();
-	const nodeAt = node => {
-
-		let i = numbered.get( node );
-		if ( i === undefined ) { numbered.set( node, i = nodes.length ); nodes.push( at( node.e, node.n ) ); }
-		return i;
-
-	};
-	const lanes = [];
+	// The route: along the cars' streets from one corner through each drop-off, far apart, the shortest way (and not
+	// straight back the way it came). The rider keeps to it: the game is the traffic on it, not finding the way.
+	const reach = new Map();
 	for ( const edge of net.edges ) {
 
-		if ( edge.highway || ! inside( edge.a.e, edge.a.n ) || ! inside( edge.b.e, edge.b.n ) ) continue;
-		const flat = [], { p } = edge.middle;
-		for ( let i = 0; i < p.length; i += 2 ) flat.push( ...at( p[ i ], p[ i + 1 ] ) );
-		// (ahead, back: whether cars drive it from a to b, and b to a.)
-		lanes.push( { a: nodeAt( edge.a ), b: nodeAt( edge.b ), w: r1( edge.width ), ahead: edge.lanes[ 0 ].length ? 1 : 0, back: edge.lanes[ 1 ].length ? 1 : 0, p: flat } );
+		if ( edge.highway || ! inside( edge.a.e, edge.a.n ) || ! inside( edge.b.e, edge.b.n ) || edge.width < 7 ) continue;
+		const { p } = edge.middle, points = [];
+		for ( let i = 0; i < p.length; i += 2 ) points.push( [ p[ i ] - cx, p[ i + 1 ] - cy ] );
+		const long = points.reduce( ( sum, q, i ) => sum + ( i ? Math.hypot( q[ 0 ] - points[ i - 1 ][ 0 ], q[ 1 ] - points[ i - 1 ][ 1 ] ) : 0 ), 0 );
+		for ( const [ from, to, line ] of [ [ edge.a, edge.b, points ], [ edge.b, edge.a, [ ...points ].reverse() ] ] ) {
+
+			if ( ! reach.has( from ) ) reach.set( from, [] );
+			reach.get( from ).push( { from, to, edge, line, long, half: Math.min( 6, Math.max( 3.6, edge.width / 2 ) ) } );
+
+		}
 
 	}
 
-	for ( const junction of net.junctions ) {
+	const spot = node => [ node.e - cx, node.n - cy ], apart = ( a, b ) => Math.hypot( a[ 0 ] - b[ 0 ], a[ 1 ] - b[ 1 ] );
+	const heading = ( a, b ) => Math.atan2( b[ 0 ] - a[ 0 ], b[ 1 ] - a[ 1 ] );
+	const turnOf = ( x, y ) => Math.abs( Math.atan2( Math.sin( y - x ), Math.cos( y - x ) ) );
+	// Shortest ways from a node (arriving by `came`), over ways in rather than nodes, so a turn can be weighed.
+	const ways = ( node, came ) => {
 
-		if ( junction.control !== 'signal' || ! inside( junction.e, junction.n, - 6 ) ) continue;
-		if ( lights.some( o => Math.hypot( o.at[ 0 ] + cx - junction.e, o.at[ 1 ] + cy - junction.n ) < 25 ) ) continue;
-		lit.set( junction, lights.length );
-		// (axis: the heading, degrees clockwise from north, of the street in the first light group.)
-		lights.push( { at: at( junction.e, junction.n ), r: r1( Math.min( 13, Math.max( 6, junction.width / 2 + 2 ) ) ), axis: Math.round( junction.axis * 180 / Math.PI ) } );
+		const best = new Map(), open = [ { cost: 0, way: came, node, path: [] } ], out = new Map();
+		while ( open.length ) {
+
+			open.sort( ( a, b ) => b.cost - a.cost );
+			const at = open.pop();
+			if ( ! out.has( at.node ) && at.path.length ) out.set( at.node, at );
+			for ( const way of reach.get( at.node ) ?? [] ) {
+
+				const turn = at.way ? turnOf( heading( at.way.line.at( - 2 ), at.way.line.at( - 1 ) ), heading( way.line[ 0 ], way.line[ 1 ] ) ) : 0;
+				// (No going back, nor anything near it; a corner costs a little, so it runs down streets.)
+				if ( ( at.way && way.edge === at.way.edge ) || turn > 2.1 ) continue;
+				const cost = at.cost + way.long + turn * 25;
+				if ( cost >= ( best.get( way ) ?? Infinity ) ) continue;
+				best.set( way, cost );
+				open.push( { cost, way, node: way.to, path: [ ...at.path, way ] } );
+
+			}
+
+		}
+
+		return out;
+
+	};
+	const corners = [ ...reach.keys() ].filter( n => reach.get( n ).length >= 3 && Math.abs( n.e - cx ) < WIDE - 30 && Math.abs( n.n - cy ) < TALL - 30 ).sort( ( a, b ) => a.e + a.n - b.e - b.n || a.e - b.e );
+	let chosen = null;
+	for ( const first of corners.slice( 0, 12 ) ) {
+
+		let node = first, came = null;
+		const legs = [], seen = [ spot( first ) ], used = new Set();
+		while ( legs.length < 3 && legs.reduce( ( sum, l ) => sum + l.long, 0 ) < 520 ) {
+
+			const found = ways( node, came );
+			const options = corners.filter( c => found.has( c ) ).map( c => {
+
+				const way = found.get( c ), long = way.path.reduce( ( sum, w ) => sum + w.long, 0 );
+				const again = way.path.reduce( ( sum, w ) => sum + ( used.has( w.edge ) ? w.long : 0 ), 0 );
+				return { c, way, long, score: Math.min( ...seen.map( p => apart( p, spot( c ) ) ) ) - again * 2 - Math.abs( long - 270 ) };
+
+			} ).filter( o => o.long > 150 && o.long < 420 ).sort( ( a, b ) => b.score - a.score );
+			if ( ! options.length ) break;
+			const { c, way, long } = options[ 0 ];
+			legs.push( { path: way.path, long } );
+			way.path.forEach( w => used.add( w.edge ) );
+			seen.push( spot( c ) );
+			node = c; came = way.way;
+
+		}
+
+		const long = legs.reduce( ( sum, l ) => sum + l.long, 0 );
+		if ( legs.length >= 2 && ( ! chosen || Math.abs( long - 600 ) < Math.abs( chosen.long - 600 ) ) ) chosen = { legs, long };
 
 	}
 
-	// Drop-offs: street corners far apart, each with both its streets' names, in the biggest connected piece.
-	const corners = net.junctions.filter( j => j.approaches.length >= 3 && inside( j.e, j.n ) ).map( j => at( j.e, j.n ) ).filter( ( [ x, y ] ) => Math.abs( x ) < WIDE - 30 && Math.abs( y ) < TALL - 30 );
-	const far = ( from, not ) => corners.filter( c => ! not.includes( c ) ).map( c => [ c, Math.min( ...not.map( o => Math.hypot( o[ 0 ] - c[ 0 ], o[ 1 ] - c[ 1 ] ) ) ), Math.hypot( from[ 0 ] - c[ 0 ], from[ 1 ] - c[ 1 ] ) ] ).sort( ( a, b ) => Math.min( b[ 2 ], 330 ) + b[ 1 ] - Math.min( a[ 2 ], 330 ) - a[ 1 ] )[ 0 ][ 0 ];
-	const start = corners.reduce( ( best, c ) => ( c[ 0 ] + c[ 1 ] < best[ 0 ] + best[ 1 ] ? c : best ) );
-	const route = [ start ];
-	while ( route.length < 3 ) route.push( far( route[ route.length - 1 ], route ) );
+	if ( ! chosen ) throw new Error( `${ id }: no route` );
 
-	list.push( { id, name, size: [ WIDE, TALL ], start: route[ 0 ], drops: route.slice( 1 ) } );
-	writeFileSync( new URL( `../drive/public/courier/${ id }.json`, import.meta.url ), JSON.stringify( { id, streets, buildings, lanes, nodes, lights } ) );
-	console.log( id, streets.length, 'streets', buildings.length, 'buildings', lanes.length, 'lanes', lights.length, 'lights', Math.round( route.reduce( ( s, p, i ) => s + ( i ? Math.hypot( p[ 0 ] - route[ i - 1 ][ 0 ], p[ 1 ] - route[ i - 1 ][ 1 ] ) : 0 ), 0 ) ), 'm' );
+	// The legs' lines joined, a point every 2 m, their corners rounded.
+	const STEP = 2, rough = [], ends = [], nodesPassed = [];
+	let walked = 0, over = 0;
+	for ( const leg of chosen.legs ) {
+
+		for ( const way of leg.path ) {
+
+			for ( let i = 1; i < way.line.length; i ++ ) {
+
+				const a = way.line[ i - 1 ], b = way.line[ i ], long = apart( a, b );
+				for ( ; over < long; over += STEP ) rough.push( [ a[ 0 ] + ( b[ 0 ] - a[ 0 ] ) * over / long, a[ 1 ] + ( b[ 1 ] - a[ 1 ] ) * over / long, way.half ] );
+				over -= long;
+
+			}
+
+			walked += way.long;
+			nodesPassed.push( { s: walked, node: way.to } );
+
+		}
+
+		ends.push( walked );
+
+	}
+
+	const smooth = rough.map( ( p, i ) => {
+
+		const k = Math.min( 5, i, rough.length - 1 - i ), near = rough.slice( i - k, i + k + 1 );
+		return [ 0, 1, 2 ].map( j => near.reduce( ( sum, q ) => sum + q[ j ], 0 ) / near.length );
+
+	} );
+	// (Measured along the rounded line, which cuts the corners.)
+	const run = [ 0 ];
+	for ( let i = 1; i < smooth.length; i ++ ) run.push( run[ i - 1 ] + apart( smooth[ i - 1 ], smooth[ i ] ) );
+	const onSmooth = s => run[ Math.min( smooth.length - 1, Math.round( s / STEP ) ) ];
+	const total = run.at( - 1 );
+	const dropAt = ends.map( ( s, i ) => ( i === ends.length - 1 ? total : onSmooth( s ) ) );
+	const pointAt = s => smooth[ Math.max( 0, run.findIndex( r => r >= s - 1e-6 ) ) ];
+
+	// The route's lights: where to stop for each, before the junction.
+	const stops = [];
+	for ( const passed of nodesPassed ) {
+
+		const { s } = passed, node = net.junctions.find( j => j.control === 'signal' && Math.hypot( j.e - passed.node.e, j.n - passed.node.n ) < 14 );
+		if ( ! node ) continue;
+		const r = Math.min( 13, Math.max( 6, node.width / 2 + 2 ) ), at = onSmooth( s ) - r;
+		if ( at < 30 || at > total - 25 || ( stops.length && at - stops.at( - 1 ).s < 30 ) ) continue;
+		stops.push( { s: r1( at ), r: r1( r ) } );
+
+	}
+
+	const [ start, ...drops ] = [ 0, ...dropAt ].map( s => pointAt( s ).slice( 0, 2 ).map( r1 ) );
+	list.push( { id, name, size: [ WIDE, TALL ], start, drops } );
+	writeFileSync( new URL( `../drive/public/courier/${ id }.json`, import.meta.url ), JSON.stringify( { id, streets, buildings, route: smooth.flat().map( r1 ), marks: dropAt.map( r1 ), stops } ) );
+	console.log( id, streets.length, 'streets', buildings.length, 'buildings', stops.length, 'lights', drops.length, 'drops', Math.round( total ), 'm' );
 
 }
 

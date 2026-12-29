@@ -5,10 +5,10 @@ import { COURSES } from './courses.js';
 
 export const STEP = 1 / 60;	// s: the ride's own clock
 export const SAMPLE = 15;	// steps between the spots of a ride's line (4 a second)
-export const TOP_SPEED = 9.5;	// m/s: about 34 km/h
-export const BOOST_SPEED = 13;	// m/s, for a moment after a close shave with a car
-export const FINE = 5;	// s added for each red light ran
-export const REACH = 7;	// m: near enough to a drop to hand it over
+export const TOP_SPEED = 11;	// m/s: about 40 km/h
+export const BOOST_SPEED = 16;	// m/s, for a moment after a close shave
+export const FINE = 3;	// s added for each red light ran
+export const REACH = 8;	// m: near enough to a drop to hand it over (the whole width of its street)
 export const LONGEST = 300;	// s: a ride longer than this isn't kept
 
 export const dayOf = now => new Date( now ).toISOString().slice( 0, 10 );
@@ -52,8 +52,8 @@ export function runOk( course, { ms, reds, line } ) {
 	let next = 0;
 	for ( let i = 1; i < spots.length; i ++ ) {
 
-		// (A knock or a kerb may move a rider a metre or so more.)
-		if ( apart( spots[ i - 1 ], spots[ i ] ) > BOOST_SPEED * every + 1.5 ) return false;
+		// (Out wide round a corner covers more ground than the street does.)
+		if ( apart( spots[ i - 1 ], spots[ i ] ) > BOOST_SPEED * every + 3 ) return false;
 		if ( next < course.drops.length && apart( spots[ i ], course.drops[ next ] ) <= REACH + BOOST_SPEED * every ) next ++;
 
 	}

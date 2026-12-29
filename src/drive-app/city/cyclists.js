@@ -141,7 +141,7 @@ vec3 wears( float tint, float own ) {
 }`;
 
 let paint = null;
-function paints() {
+export function paints() {
 
 	if ( paint ) return paint;
 	const turned = shader => {

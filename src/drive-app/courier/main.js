@@ -6,7 +6,7 @@ import { createPlayer, getConfig, getCourierBoard, postCourierRun, postVisit, ro
 import { CITY_VISIT, readStored, writeStored } from '../orrery-first.js';
 import { FINE, SAMPLE, STEP, courseOf, dayOf, packLine, runOk, unpackLine } from './rules.js';
 import { createScene } from './scene.js';
-import { createRide } from './sim.js';
+import { createRide, createRoute } from './sim.js';
 
 const $ = id => document.getElementById( id );
 const embed = new URLSearchParams( location.search ).has( 'embed' );
@@ -19,7 +19,7 @@ const readPlayer = () => { const p = read( PLAYER ); return typeof p?.id === 'st
 const el = ( tag, props = {}, ...kids ) => { const e = Object.assign( document.createElement( tag ), props ); e.append( ...kids ); return e; };
 const secs = ms => ( ms / 1000 ).toFixed( 1 ) + ' s';
 
-let course, view = null, lean = 0, cityReady = false, ride = null, state = 'loading', board = { rows: [], total: 0, me: null }, ghosts = [], replayFrom = performance.now();
+let course, route = null, view = null, carsIn = false, lean = 0, cityReady = false, ride = null, state = 'loading', board = { rows: [], total: 0, me: null }, ghosts = [], replayFrom = performance.now();
 let W = 0, H = 0, ratio = 1, last = 0, owed = 0, countdown = 0;
 
 // This browser's own best today: { day, ms, reds, line, posted: the player it's gone up for }.
@@ -67,7 +67,7 @@ function list( rows, mine ) {
 
 const close = () => ( embed && parent !== window ? parent.postMessage( { courier: 'close' }, location.origin ) : location.assign( '/city/' ) );
 const leaveButton = () => el( 'button', { type: 'button', id: 'leave', textContent: ! embed ? 'City Drive' : cityReady ? 'Enter the city' : 'Skip, just load', onclick: close } );
-const goButton = words => el( 'button', { type: 'button', className: 'go', id: 'go', textContent: words, onclick: start } );
+const goButton = words => el( 'button', { type: 'button', className: 'go', id: 'go', textContent: carsIn ? words : 'Loading…', disabled: ! carsIn, onclick: start } );
 
 function menu() {
 
@@ -76,7 +76,7 @@ function menu() {
 	const top = board.rows.slice( 0, 5 );
 	card.replaceChildren(
 		el( 'h1', { textContent: `Today's courier run: ${ meta.name }` } ),
-		el( 'p', { textContent: `${ meta.drops.length } drops. You pedal, just steer. Shave past a car for a boost. A red light ran costs ${ FINE } s.` } ),
+		el( 'p', { textContent: `Race ${ meta.drops.length } drops through traffic. Just steer: miss doors, cars and cones. Cut it close for a boost. A red light costs ${ FINE } s.` } ),
 		top.length ? list( top, row => board.me?.rank === row.rank ) : el( 'p', { textContent: 'No one has ridden it yet today. Set the time to beat.' } ),
 		el( 'div', { className: 'row' }, goButton( 'Ride' ), leaveButton() ),
 	);
@@ -194,7 +194,7 @@ addEventListener( 'keydown', e => {
 
 	if ( e.target.closest?.( 'input' ) ) return;
 	if ( KEYS[ e.code ] && state === 'ride' ) { held.add( e.code ); e.preventDefault(); }
-	if ( e.key === 'Enter' && state === 'menu' && ! e.target.closest?.( 'button' ) ) { e.preventDefault(); start(); }
+	if ( e.key === 'Enter' && state === 'menu' && carsIn && ! e.target.closest?.( 'button' ) ) { e.preventDefault(); start(); }
 
 } );
 addEventListener( 'keyup', e => held.delete( e.code ) );
@@ -224,12 +224,27 @@ function size() {
 }
 addEventListener( 'resize', size );
 
+// How far along the route a ridden line is at each of its spots, worked out once: the nearest point of the route,
+// looking on from where it last was.
+function alongOf( line ) {
+
+	let at = 0;
+	return line.map( ( [ x, y ] ) => {
+
+		let best = Infinity, found = at;
+		for ( let i = at; i < Math.min( route.points.length, at + 14 ); i ++ ) { const far = Math.hypot( x - route.points[ i ][ 0 ], y - route.points[ i ][ 1 ] ); if ( far < best ) { best = far; found = i; } }
+		at = found;
+		return route.run[ found ];
+
+	} );
+
+}
+
 // Who's where, the furthest along first.
 function standings( t ) {
 
-	const progress = ( line, at ) => { let next = 0; for ( let i = 0; i <= Math.min( line.length - 1, at / ( SAMPLE * STEP ) ); i ++ ) if ( next < meta.drops.length && Math.hypot( line[ i ][ 0 ] - meta.drops[ next ][ 0 ], line[ i ][ 1 ] - meta.drops[ next ][ 1 ] ) < 12 ) next ++; return next; };
-	const score = ( next, x, y, ms ) => next >= meta.drops.length ? 1e7 - ms : next * 1e4 - Math.hypot( x - meta.drops[ next ][ 0 ], y - meta.drops[ next ][ 1 ] );
-	const riders = [ { name: 'You', colour: '#ffffff', me: true, score: score( ride.next, ride.bike.x, ride.bike.y, total() ) }, ...ghosts.map( g => { const at = spotAt( g.line, t ); return { name: g.name, colour: g.colour, score: score( progress( g.line, t ), at.x, at.y, g.ms ) }; } ) ].sort( ( a, b ) => b.score - a.score );
+	const score = g => { g.along ??= alongOf( g.line ); const i = Math.floor( t / ( SAMPLE * STEP ) ); return i >= g.line.length - 1 ? 1e7 - g.ms : g.along[ i ]; };
+	const riders = [ { name: 'You', colour: '#ffffff', me: true, score: ride.done ? 1e7 - total() : ride.s }, ...ghosts.map( g => ( { name: g.name, colour: g.colour, score: score( g ) } ) ) ].sort( ( a, b ) => b.score - a.score );
 	if ( riders.length < 2 ) return;
 	const place = riders.findIndex( r => r.me ), rows = riders.slice( 0, 4 );
 	if ( place >= 4 ) rows[ 3 ] = riders[ place ];
@@ -267,12 +282,15 @@ function minimap( t ) {
 			g.stroke();
 
 		}
+		g.strokeStyle = '#ffd60a'; g.lineWidth = 7; g.beginPath();
+		for ( const [ x, y ] of route.points ) g.lineTo( x, - y );
+		g.stroke();
 
 	}
 	const left = W - w - 10, top = 66;
 	ctx.drawImage( chart, left, top, w, h );
 	const dot = ( x, y, colour, r ) => { ctx.fillStyle = colour; ctx.beginPath(); ctx.arc( left + ( x + wide ) * scale, top + ( tall - y ) * scale, r, 0, 7 ); ctx.fill(); };
-	meta.drops.forEach( ( d, i ) => { if ( i >= ride.next ) dot( d[ 0 ], d[ 1 ], i === ride.next ? '#ffd60a' : '#8fa0b8', 5 ); } );
+	meta.drops.forEach( ( d, i ) => { if ( i >= ride.next ) dot( d[ 0 ], d[ 1 ], i === ride.next ? '#ffd60a' : '#c9d3e3', 5 ); } );
 	for ( const g of ghosts ) { const at = spotAt( g.line, t ); dot( at.x, at.y, g.colour, 3 ); }
 	dot( ride.bike.x, ride.bike.y, '#ffffff', 4 );
 
@@ -294,7 +312,6 @@ function frame( time ) {
 		const longest = Math.max( 30, ...ghosts.map( g => g.line.length * SAMPLE * STEP ) );
 		const t = ( ( time - replayFrom ) / 1000 * 3 ) % ( longest + 6 );
 		view.set( { clock: t, next: 0, riders: ridersAt( t ), time } );
-		view.cars( [] );
 		view.overview( time, W > 760 || card.hidden ? 1 : Math.max( 0.4, ( H - card.offsetHeight - 16 ) / H ) );
 		view.draw();
 		return;
@@ -311,8 +328,8 @@ function frame( time ) {
 		for ( owed += dt; owed >= STEP && ! ride.done; owed -= STEP ) for ( const event of ride.step( input ) ) {
 
 			if ( event === 'red' ) say( `Red light! +${ FINE } s`, '#ff5d5d' );
-			if ( event === 'crash' ) { say( 'Clipped by a car!', '#ff5d5d' ); navigator.vibrate?.( 200 ); }
-			if ( event === 'shave' ) say( 'Close one! Boost', '#2ee6d6', 0.9 );
+			if ( event === 'crash' ) { say( 'Ouch!', '#ff5d5d' ); navigator.vibrate?.( 200 ); }
+			if ( event === 'shave' ) say( 'Close one!', '#2ee6d6', 0.6 );
 			if ( event === 'drop' ) say( 'Delivered. Next one!', '#7be08a' );
 
 		}
@@ -321,8 +338,8 @@ function frame( time ) {
 	lean += ( input.turn - lean ) * Math.min( 1, dt * 8 );
 	const t = ride.steps * STEP;
 	view.set( { clock: ride.clock(), next: ride.next, riders: ridersAt( t ), time } );
-	view.cars( ride.cars );
-	view.follow( ride.bike, lean, ride.stun > 0, dt, meta.drops[ ride.next ] );
+	view.traffic( ride.cars, ride.s );
+	view.follow( ride.bike, ride.s, ride.d, lean, ride.stun > 0, dt );
 	view.draw();
 	standings( t );
 	minimap( t );
@@ -362,6 +379,7 @@ addEventListener( 'message', e => {
 
 	try {
 
+		route = createRoute( course.route );
 		view = createScene( canvas, { ...course, ...meta } );
 
 	} catch {
@@ -378,6 +396,16 @@ addEventListener( 'message', e => {
 	// (For the tests.)
 	window.courier = { get state() { return state; }, get ride() { return ride; }, course: meta, day };
 	fetchBoard();
+	// (No riding till the cars can be seen.)
+	try { await view.ready; } catch {
+
+		card.replaceChildren( el( 'p', { textContent: 'The cars didn\'t load. Check your connection.' } ), el( 'div', { className: 'row' }, el( 'button', { type: 'button', textContent: 'Try again', onclick: () => location.reload() } ), leaveButton() ) );
+		return;
+
+	}
+	carsIn = true;
+	const go = $( 'go' );
+	if ( go ) { go.disabled = false; go.textContent = 'Ride'; }
 
 } )();
 requestAnimationFrame( frame );

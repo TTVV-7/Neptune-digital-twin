@@ -8741,18 +8741,21 @@ best run waits in the browser (`world-drive.heist-bests`). Test: `npm run test:h
 
 ## The daily courier race
 
-A tiny bike courier race (`/courier/`, `drive/courier/`), one course a day, played mainly on City Drive's loading
-screen. You pedal by yourself; hold the left or right half of the screen to steer and both to brake (arrows, A/D,
-S or Space on a keyboard). Running a red light adds 5 s, hitting a car knocks you down, and shaving past a moving
-one gives a short boost. The riders who have posted today ride along as see-through ghosts, and their lines are
-played back behind the menu.
+A short bike courier race (`/courier/`, `drive/courier/`), one course a day, played mainly on City Drive's loading
+screen. About 600 m along a fixed route through two drops; a good ride takes 45 to 60 s. You pedal and take the
+corners by yourself; hold the left or right half of the screen to move across the street and both to brake (arrows,
+A/D, S or Space on a keyboard). In the way: parked cars whose doors swing open, cones, slower cars going your way,
+cars coming the other way, and cars crossing at red lights. A knock stops you for a moment; a close shave gives a
+short boost; running a red adds 3 s. The riders who have posted today ride along as see-through ghosts.
 
 - **Courses.** Eight pieces of Vancouver (`src/drive-app/courier/courses.js`), in turn by UTC day. Each is cut out
   of `cities/vancouver.json` by `node scripts/make-courier.mjs` into `drive/public/courier/<id>.json` (streets,
-  buildings, lanes and lights, about 50 KB). Run it again if Vancouver's map is remade.
-- **Fairness.** The ride runs in fixed steps and the cars are seeded by course and day, so everyone meets the same
-  traffic (`sim.js`; cars wait behind a rider, so what they do near you depends on where you are). The race has
-  traffic of its own, whatever City Drive's traffic switch says.
+  buildings, the route and its lights, about 40 KB). Run it again if Vancouver's map is remade.
+- **Looks.** City Drive's own cars (`city/fleet.js`), trees (`city/foliage.js`) and cyclist (`city/cyclists.js`),
+  with a few wall, shop-front and road pictures of its own (`courier/scene.js`).
+- **Fairness.** The ride runs in fixed steps and everything in the street is seeded by course and day, so everyone
+  meets the same things (`sim.js`; moving cars wait behind a rider, so those depend a little on where you are).
+  The race has traffic of its own, whatever City Drive's traffic switch says.
 - **On the loading screen.** It opens over the loading screen the first time each day, until it's ridden or
   skipped; after that a "Today's courier race" button opens it (`?race=1` and `?race=0` force either). Its way
   out says "Enter the city" once the city is ready.
