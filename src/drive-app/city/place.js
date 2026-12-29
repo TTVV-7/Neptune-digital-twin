@@ -1,4 +1,5 @@
 import { CLEAR, deckHeights, dense } from './decks.js';
+import { coveredStreets } from './covered-streets.js';
 import { levelJoints, levelMouths } from './deck-mouths.js';
 import { boxRound, gradePitches, pitchTest, planSports } from './sports-plan.js';
 import { bulkGrounds, bulkRings, conveyorsOf, planHeaps, planQuays } from './bulk-plan.js';
@@ -1768,6 +1769,7 @@ export async function buildPlace( { lat, lon, half: asked, most = Infinity, name
 	};
 
 	throughTowers();
+	stayUp();
 	if ( drive ) giveWay();
 	// The bridges near here that are drawn in shapes of their own, and the ways the map has on those laid where they have them.
 	const ours = OWN_BRIDGES.map( entry => layBridge( entry, project ) ).filter( b => { const [ from, to ] = b.within( half + 400 ); return to > from; } ), onOurs = new Map(), byOurs = new Map();
@@ -2729,6 +2731,26 @@ export async function buildPlace( { lat, lon, half: asked, most = Infinity, name
 			if ( at ) s[ 3 ] = { tunnel: false, bridge: at === 2, mid: s[ 3 ]?.mid ?? 0.5 };
 
 		}
+
+	}
+
+	// Nor is a street dug under what's only built over it (covered-streets.js). (One through a building is goUnder's to leave open.)
+	function stayUp() {
+
+		const short = [], ground = [], paths = [], rest = [], { built } = finder( [], buildings ), lower = ( [ , , p, flags ] ) => levelOf( p, flags?.mid ?? 0.5 ) ?? 0;
+		for ( const s of segments ) {
+
+			const [ type, line, p, flags ] = s, rail = p.subtype === 'rail';
+			if ( type !== 2 || line.length < 2 || p.subtype !== 'road' && ! rail ) continue;
+			const said = rail ? p.rail_flags : p.road_flags, tunnel = flags ? flags.tunnel : share( said, 'is_tunnel' ) > ( rail ? 0.3 : 0.5 );
+			if ( ! tunnel ) { if ( ! ( flags ? flags.bridge : share( said, 'is_bridge' ) > 0.3 ) && ! /crosswalk|crossing|sidewalk/.test( p.subclass ?? '' ) ) ( PATHS[ p.class ] ? paths : ground ).push( line ); continue; }
+			if ( PATHS[ p.class ] ) continue;
+			if ( rail || flags?.dug || lower( s ) < - 1 || dense( line, 3 ).some( q => built( ...q ) ) ) { if ( ! rail ) rest.push( line ); continue; }
+			short.push( s );
+
+		}
+
+		if ( short.length ) for ( const i of coveredStreets( short.map( s => s[ 1 ] ), ground, rest, ( x, y ) => elevation.at( ...unproject( x, y ) ), { low: i => lower( short[ i ] ) < 0, paths } ) ) short[ i ][ 3 ] = { bridge: false, mid: 0.5, ...short[ i ][ 3 ], tunnel: false };
 
 	}
 
