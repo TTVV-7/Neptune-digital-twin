@@ -1561,7 +1561,7 @@ async function openCity( id, { hold = false } = {} ) {
 			// The port's containers, cranes and silos, the railway, and the houses' front yards.
 			// (Tracks run on through works and ports, which are the last of the paved grounds.)
 			const onSquare = squareTest( data.hard ), offTracks = data.tracked ? squareTest( data.hard.slice( 0, - data.tracked ) ) : onSquare;
-			built.district = buildDistrict( extras, built.heightAt, built.footprints, { crooked: data.crooked, skip: ( e, n ) => !! skip?.( e, n ) || onSquare( e, n ), laid: ( e, n ) => !! laid?.( e, n ) || offTracks( e, n ), roadsNear, nearestRoad: roadIndex( data ), nearestStreet: roadIndex( { roads: data.roads.filter( road => road[ 1 ] > 5.5 ) } ), shop: built.shops?.before, ground: data.ground, modelled: !! data.docks, timber: data.origin[ 1 ] < - 30 && data.origin[ 1 ] > - 170 } );
+			built.district = buildDistrict( extras, built.heightAt, built.footprints, { crooked: data.crooked, fences: data.yardFences, skip: ( e, n ) => !! skip?.( e, n ) || onSquare( e, n ), laid: ( e, n ) => !! laid?.( e, n ) || offTracks( e, n ), roadsNear, nearestRoad: roadIndex( data ), nearestStreet: roadIndex( { roads: data.roads.filter( road => road[ 1 ] > 5.5 ) } ), shop: built.shops?.before, ground: data.ground, modelled: !! data.docks, timber: data.origin[ 1 ] < - 30 && data.origin[ 1 ] > - 170 } );
 			built.colliders.add( built.district.colliders );
 			built.group.add( built.district.group );
 			await breathe();

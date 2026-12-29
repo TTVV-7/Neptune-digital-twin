@@ -158,6 +158,7 @@
     "test:city-road-profiles": "node --test scripts/test-city-road-profiles.mjs",
     "test:city-level-file": "node --test scripts/test-city-level-file.mjs",
     "test:city-plots": "node --test scripts/test-city-plots.mjs",
+    "test:city-village": "node --test scripts/test-city-village.mjs",
     "test:city-kerb-finds": "node --test scripts/test-city-kerb-finds.mjs",
     "test:city-breakwaters": "node --test scripts/test-city-breakwaters.mjs",
     "test:city-pieces": "node --test scripts/test-city-pieces.mjs",
