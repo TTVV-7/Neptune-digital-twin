@@ -523,8 +523,8 @@ varying vec3 vSlope;`,
 		float wild = clamp( vWild, 0.0, 1.0 );
 		// (By a town's streets, less than nothing: what's too steep there is held up by concrete, not left as rock.)
 		float walled = 1.0 - smoothstep( -0.4, -0.05, vWild );
-		// (Less than -1: a bank of grass, but for what's steeper than any grass.)
-		float banked = 0.45 * smoothstep( 1.2, 1.8, - vWild );
+		// (But for a wall's, -2, it's a bank of grass: only what's steeper than any grass is concrete.)
+		float banked = 0.45 * ( 1.0 - smoothstep( 1.2, 1.8, - vWild ) );
 		vec3 tint = vColor.rgb;
 		float n1 = gNoise( at / 23.0 + 3.0 ), n2 = gNoise( at / 5.3 + 11.0 ), n3 = gNoise( at / 1.1 );
 		vec4 w = vSplat;

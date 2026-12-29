@@ -146,8 +146,8 @@ test( 'a bank by a town street is grass all along, or a wall all along if it is 
 	const columns = 21, rows = 21, spacing = 10, n = columns * rows, road = [ dm( [ [ - 100, 0 ], [ 100, 0 ] ] ), 8, 'major' ];
 	const look = up => groundLook( { columns, rows, spacing, west: - 100, north: 100, kinds: new Uint8Array( n ), heights: Float32Array.from( { length: n }, ( _, i ) => Math.min( 30, Math.max( 0, 100 - Math.floor( i / columns ) * spacing ) ) * up ) }, [ 'land', 'rock' ], [ road ], { paving: new Float32Array( n ).fill( 1 ) } ).lay;
 	const along = lay => new Set( [ 6, 7, 8, 9, 10, 11, 12, 13, 14 ].map( c => lay[ ( 9 * columns + c ) * 3 + 2 ] ) );
-	assert.deepEqual( [ ...along( look( 0.8 ) ) ], [ - 2 ] );
-	assert.deepEqual( [ ...along( look( 1.5 ) ) ], [ - 1 ] );
+	assert.deepEqual( [ ...along( look( 0.8 ) ) ], [ - 1 ] );
+	assert.deepEqual( [ ...along( look( 1.5 ) ) ], [ - 2 ] );
 
 } );
 

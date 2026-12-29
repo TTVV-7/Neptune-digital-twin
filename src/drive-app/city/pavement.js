@@ -580,7 +580,7 @@ export function groundLook( ground, names, roads, built, gravel = false ) {
 		if ( run ) run --;
 
 	}
-	// (Each bank all of one kind, a wall or grass, by how steep its steep parts are about there: face by face it was a row of teeth. -2: grass.)
+	// (Each bank all of one kind, a wall or grass, by how steep its steep parts are about there: face by face it was a row of teeth. -1 grass, -2 a wall: what's between a bank and level land is never one.)
 	const { heights } = ground, slopeAt = ( c, r ) => { const i = r * columns + c; return Math.hypot( heights[ c + 1 < columns ? i + 1 : i ] - heights[ i ], heights[ r + 1 < rows ? i + columns : i ] - heights[ i ] ) / spacing; };
 	const wall = ( c, r ) => {
 
@@ -598,7 +598,7 @@ export function groundLook( ground, names, roads, built, gravel = false ) {
 		while ( next < rows && next <= r + AROUND && ! near[ next * columns + c ] ) next ++;
 		const i = r * columns + c, kind = kinds[ i ];
 		if ( least[ i ] > 26 || kind === rock || kind === sea || kind === lake || lay[ i * 3 + 2 ] > 1 ) continue;
-		if ( r - last <= AROUND || next <= r + AROUND && next < rows ) lay[ i * 3 + 2 ] = wall( c, r ) ? - 1 : - 2;
+		if ( r - last <= AROUND || next <= r + AROUND && next < rows ) lay[ i * 3 + 2 ] = wall( c, r ) ? - 2 : - 1;
 
 	}
 
