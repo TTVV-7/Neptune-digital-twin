@@ -207,6 +207,10 @@ ${ WAVES }` )
 		vec2 shoreIn = smoothstep( vec2( 0.0 ), vec2( 0.08 ), shoreUv ) * smoothstep( vec2( 0.0 ), vec2( 0.08 ), 1.0 - shoreUv );
 		float offShore = mix( ${ ( REACH - SHALLOW ).toFixed( 1 ) }, shoreAt.r * ${ REACH.toFixed( 1 ) } - ${ SHALLOW.toFixed( 1 ) }, shoreIn.x * shoreIn.y );
 		float inland = smoothstep( 0.35, 0.65, shoreAt.g );
+		#ifndef WATER_FLOOD
+			// (It lies under the whole city: in a tunnel's ramp that goes down lower than the sea, well in from the shore, there's none.)
+			if ( offShore < ${ ( 2 - SHALLOW ).toFixed( 1 ) } ) discard;
+		#endif
 	#endif
 	// Its own colour: the bed through the first metres, the shallows, then the deep; a wave's thin top is paler.
 	float web = texture2D( waterSurface, waterP / 9.1 + waves.xy * 0.35 + waterTime * vec2( 0.011, 0.006 ) ).a;

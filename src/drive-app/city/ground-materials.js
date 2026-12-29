@@ -1,4 +1,4 @@
-import { DataArrayTexture, DoubleSide, LinearFilter, LinearMipmapLinearFilter, MeshLambertMaterial, MeshStandardMaterial, RepeatWrapping, RGBAFormat, UnsignedByteType } from 'three';
+import { CustomBlending, DataArrayTexture, DoubleSide, LinearFilter, LinearMipmapLinearFilter, MeshLambertMaterial, MeshStandardMaterial, OneFactor, OneMinusSrcAlphaFactor, RepeatWrapping, RGBAFormat, SrcAlphaFactor, UnsignedByteType, ZeroFactor } from 'three';
 import { fetchAgain } from '../fetch-again.js';
 import { LAID, laidUniforms } from './laid-streets.js';
 import { LIT_COLOUR, LIT_GLOW, LIT_PARS, litUniforms } from './lit-road.js';
@@ -810,22 +810,27 @@ export const lotMaterial = () => dressed( 'lot', { polygonOffset: true, polygonO
 		${ WET }`,
 } );
 
-// The street's paint, worn off the tops of the stones where the wheels go (and by its own patches).
+// The street's paint, worn thin where the wheels go, and there the street itself shows through, whatever it's
+// made of: so it's drawn over the finished street (PAINT_ORDER), which keeps its own say in the picture's alpha
+// (how much it mirrors, MIRRORED).
+export const PAINT_ORDER = 1;
+const OVER = { blending: CustomBlending, blendSrc: SrcAlphaFactor, blendDst: OneMinusSrcAlphaFactor, blendSrcAlpha: ZeroFactor, blendDstAlpha: OneFactor };
 const PAINTS = { yellow: 'vec3( 0.58, 0.36, 0.035 )', white: 'vec3( 0.60, 0.60, 0.575 )', red: 'vec3( 0.31, 0.062, 0.045 )', green: 'vec3( 0.075, 0.24, 0.115 )', blue: 'vec3( 0.05, 0.16, 0.36 )', brick: 'vec3( 0.30, 0.095, 0.065 )', tar: 'vec3( 0.085, 0.085, 0.09 )' };
 const LANES = new Set( [ 'red', 'green', 'blue', 'brick' ] );
-export const paintMaterial = ( colour, over = 2 ) => dressed( `paint-${ colour }${ over === 2 ? '' : '-kept' }`, { polygonOffset: true, polygonOffsetFactor: - over, polygonOffsetUnits: - over }, {
+export const paintMaterial = ( colour, over = 2 ) => dressed( `paint-${ colour }${ over === 2 ? '' : '-kept' }`, { ...OVER, polygonOffset: true, polygonOffsetFactor: - over, polygonOffsetUnits: - over }, {
+	pars: 'float painted = 1.0;',
 	colour: /* glsl */`
 		vec4 tile = G_TILE( at, 1.1, 0.0 );
-		${ LANES.has( colour ) ? `// (A lane's own colour is a thick coat: it wears thin to the stones' tops, not off in patches.)
-		float old = gNoise( at * 0.09 ) * 0.42 + gNoise( at * 0.7 ) * 0.2 + tile.r * 0.38 + ( gNoise( at * 9.0 ) - 0.5 ) * 0.1;
-		float gone = 0.62 * smoothstep( 0.52, 0.80, old );` : `float old = gNoise( at * 0.09 ) * 0.5 + gNoise( at * 1.3 ) * 0.32 + ( 1.0 - tile.r ) * 0.18 + ( gNoise( at * 9.0 ) - 0.5 ) * 0.12;
-		float gone = smoothstep( ${ over === 2 ? '0.60, 0.72' : '0.68, 0.82' }, old );` }
+		// (Broad reaches of older paint, and in them it goes first from the stones' tops, in specks.)
+		float old = gNoise( at * 0.09 ) * 0.42 + gNoise( at * 0.7 ) * 0.2 + tile.r * 0.38 + ( gNoise( at * 9.0 ) - 0.5 ) * ${ LANES.has( colour ) ? '0.1' : '0.2' };
+		float gone = ${ LANES.has( colour ) ? '0.55 * smoothstep( 0.52, 0.80, old )' : `${ over === 2 ? '0.68' : '0.45' } * smoothstep( 0.50, 0.74, old )` };
+		painted = 1.0 - gone;
 		vec3 c = ${ PAINTS[ colour ] } * ( 0.55 + 0.9 * tile.r ) * ( 0.80 + 0.26 * gNoise( at * 0.5 + 3.0 ) );
-		c = mix( c, vec3( 0.10, 0.10, 0.10 ) * ( 0.4 + 1.2 * tile.r ), gone * 0.88 );
 		bump = ( tile.gb - 0.5 ) * 0.6;
-		shine = mix( 0.72, 1.0, gone );
+		shine = 0.72;
 		diffuseColor.rgb *= c;
 		${ WET }`,
+	after: shader => { shader.fragmentShader = shader.fragmentShader.replace( /}\s*$/, '\tgl_FragColor.a = painted;\n}' ); },
 } );
 
 

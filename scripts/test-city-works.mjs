@@ -32,6 +32,9 @@ test( 'water towers are each part of the world\'s own, and heights in feet are r
 	assert.match( kind, /^water(ball|legs)$/ );
 	assert.ok( Math.abs( h - 36.6 ) < 0.1 );
 	assert.equal( plan( tower )[ 0 ][ 0 ], 'waterbowl' );
+	// (Beside a famous sight, one the map knows nothing else of isn't a modern one.)
+	assert.equal( plan( [ thing( 'water_tower', [ 5, 5 ], {} ) ], { bySight: () => true } ).length, 0 );
+	assert.equal( plan( tower, { bySight: () => true } ).length, 1 );
 
 } );
 
