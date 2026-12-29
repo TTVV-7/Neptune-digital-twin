@@ -518,7 +518,9 @@ varying float vWild;
 flat varying vec2 vLay;
 varying vec3 vSlope;`,
 	colour: /* glsl */`
-		float wild = min( vWild, 1.0 );
+		float wild = clamp( vWild, 0.0, 1.0 );
+		// (By a town's streets, less than nothing: what's too steep there is held up by concrete, not left as rock.)
+		float walled = 1.0 - smoothstep( -0.4, -0.05, vWild );
 		vec3 tint = vColor.rgb;
 		float n1 = gNoise( at / 23.0 + 3.0 ), n2 = gNoise( at / 5.3 + 11.0 ), n3 = gNoise( at / 1.1 );
 		vec4 w = vSplat;
@@ -526,8 +528,11 @@ varying vec3 vSlope;`,
 		// Too steep for soil: rock.
 		vec3 up = normalize( vSlope );
 		vec2 rise = vec2( dFdx( vGroundAt.y ), dFdy( vGroundAt.y ) );
-		float steep = smoothstep( 0.24, 0.42, 1.0 - abs( up.y ) + ( n2 - 0.5 ) * 0.16 ) * ( 1.0 - paved );
+		// (A wall's as steep as its own faces are: where a big one ran down to level ground, grass came halfway up it.)
+		float level = mix( abs( up.y ), min( abs( up.y ), abs( normalize( cross( dFdx( vGroundAt ), dFdy( vGroundAt ) ) ).y ) ), walled );
+		float steep = smoothstep( mix( 0.24, 0.20 - 0.10 * paved, walled ), mix( 0.42, 0.23 - 0.10 * paved, walled ), 1.0 - level + ( n2 - 0.5 ) * 0.16 * ( 1.0 - walled ) ) * ( 1.0 - paved * ( 1.0 - walled ) );
 		w = mix( w, vec4( 0.0, 0.0, 1.0, 0.0 ), steep );
+		paved *= 1.0 - steep;
 		// Ragged edges between them.
 		vec4 ragged = w + ( vec4( n3, 1.0 - n3, n2, 1.0 - n2 ) - 0.5 ) * 0.55 * min( w, 1.0 - w ) * 2.0;
 		float ragPaved = paved + ( n2 * 0.5 + n3 * 0.5 - 0.5 ) * 0.5 * min( paved, 1.0 - paved ) * 2.0;
@@ -579,6 +584,17 @@ varying vec3 vSlope;`,
 			stone = mix( stone, tint * 0.8, 0.25 );
 			stone = mix( stone, vec3( 0.13, 0.135, 0.075 ), 0.5 * smoothstep( 0.55, 0.8, n2 ) * smoothstep( 0.6, 0.85, up.y ) );
 			stone = gLit( stone, tile, 1.0, 1.0 );
+			if ( walled > 0.0 ) {
+				// Cast in panels, stained down from the top by the rain.
+				float y = vGroundAt.y, along = dot( at, normalize( vec2( - up.z, up.x ) + 0.0001 ) ), wpx = max( length( rise ), px * 0.5 );
+				vec4 poured = G_TILE( vec2( along, y ), 1.5, 1.0 );
+				vec2 panel = vec2( along / 3.6, y / 1.8 ), joint = vec2( abs( fract( panel.x ) - 0.5 ) * 3.6 - 1.8, abs( fract( panel.y ) - 0.5 ) * 1.8 - 0.9 );
+				vec3 wall = vec3( 0.30, 0.291, 0.272 ) * ( 0.90 + 0.14 * gHash( floor( panel ) ) ) * 2.0 * poured.r;
+				wall *= 1.0 - 0.45 * smoothstep( 0.2, 0.4, 1.0 - abs( up.y ) ) * max( gBand( joint.x, 0.014, wpx ), gBand( joint.y, 0.010, wpx ) );
+				wall *= mix( 0.96, 0.80 + 0.28 * gNoise( vec2( along * 1.3, y * 0.22 ) ), smoothstep( 0.2, 0.4, 1.0 - level ) ) + 0.08 * ( n3 - 0.5 ) + 0.04;
+				stone = mix( stone, wall, walled );
+				tile = mix( tile, poured, walled );
+			}
 			float s = max( w.z + tile.r * 0.4 - best, 0.0 );
 			c += stone * s; lean += ( tile.gb - 0.5 ) * 1.8 * s; total += s;
 		}
@@ -794,11 +810,14 @@ export const lotMaterial = () => dressed( 'lot', { polygonOffset: true, polygonO
 
 // The street's paint, worn off the tops of the stones where the wheels go (and by its own patches).
 const PAINTS = { yellow: 'vec3( 0.58, 0.36, 0.035 )', white: 'vec3( 0.60, 0.60, 0.575 )', red: 'vec3( 0.31, 0.062, 0.045 )', green: 'vec3( 0.075, 0.24, 0.115 )', blue: 'vec3( 0.05, 0.16, 0.36 )', brick: 'vec3( 0.30, 0.095, 0.065 )', tar: 'vec3( 0.085, 0.085, 0.09 )' };
+const LANES = new Set( [ 'red', 'green', 'blue', 'brick' ] );
 export const paintMaterial = ( colour, over = 2 ) => dressed( `paint-${ colour }${ over === 2 ? '' : '-kept' }`, { polygonOffset: true, polygonOffsetFactor: - over, polygonOffsetUnits: - over }, {
 	colour: /* glsl */`
 		vec4 tile = G_TILE( at, 1.1, 0.0 );
-		float old = gNoise( at * 0.09 ) * 0.5 + gNoise( at * 1.3 ) * 0.32 + ( 1.0 - tile.r ) * 0.18 + ( gNoise( at * 9.0 ) - 0.5 ) * 0.12;
-		float gone = smoothstep( ${ over === 2 ? '0.60, 0.72' : '0.68, 0.82' }, old );
+		${ LANES.has( colour ) ? `// (A lane's own colour is a thick coat: it wears thin to the stones' tops, not off in patches.)
+		float old = gNoise( at * 0.09 ) * 0.42 + gNoise( at * 0.7 ) * 0.2 + tile.r * 0.38 + ( gNoise( at * 9.0 ) - 0.5 ) * 0.1;
+		float gone = 0.62 * smoothstep( 0.52, 0.80, old );` : `float old = gNoise( at * 0.09 ) * 0.5 + gNoise( at * 1.3 ) * 0.32 + ( 1.0 - tile.r ) * 0.18 + ( gNoise( at * 9.0 ) - 0.5 ) * 0.12;
+		float gone = smoothstep( ${ over === 2 ? '0.60, 0.72' : '0.68, 0.82' }, old );` }
 		vec3 c = ${ PAINTS[ colour ] } * ( 0.55 + 0.9 * tile.r ) * ( 0.80 + 0.26 * gNoise( at * 0.5 + 3.0 ) );
 		c = mix( c, vec3( 0.10, 0.10, 0.10 ) * ( 0.4 + 1.2 * tile.r ), gone * 0.88 );
 		bump = ( tile.gb - 0.5 ) * 0.6;

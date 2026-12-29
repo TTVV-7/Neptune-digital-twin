@@ -559,6 +559,28 @@ export function groundLook( ground, names, roads, built, gravel = false ) {
 
 	}
 
+	// By a town's streets a bank too steep for soil is held up with a wall: less than 0 (ground-materials.js). Not the rock the map has, nor a farm.
+	const town = built.town ?? built.paving, AROUND = 5, near = new Uint8Array( n );
+	if ( town ) for ( let r = 0; r < rows; r ++ ) for ( let c = 0, run = 0; c < columns; c ++ ) {
+
+		// (Within 50 m of the town's buildings, each way.)
+		if ( town[ r * columns + c ] > 0.35 ) run = AROUND * 2 + 1;
+		if ( run && c >= AROUND ) near[ r * columns + c - AROUND ] = 1;
+		if ( run ) run --;
+
+	}
+	const rock = names.indexOf( 'rock' ), sea = names.indexOf( 'sea' ), lake = names.indexOf( 'lake' );
+	for ( let c = 0; c < columns; c ++ ) for ( let r = 0, last = - 99, next = 0; r < rows; r ++ ) {
+
+		if ( near[ r * columns + c ] ) last = r;
+		next = Math.max( next, r );
+		while ( next < rows && next <= r + AROUND && ! near[ next * columns + c ] ) next ++;
+		const i = r * columns + c, kind = kinds[ i ];
+		if ( least[ i ] > 26 || kind === rock || kind === sea || kind === lake || lay[ i * 3 + 2 ] > 1 ) continue;
+		if ( r - last <= AROUND || next <= r + AROUND && next < rows ) lay[ i * 3 + 2 ] = - 1;
+
+	}
+
 	return { splat, lay };
 
 }
