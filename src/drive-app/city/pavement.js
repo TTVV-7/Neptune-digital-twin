@@ -50,7 +50,15 @@ export function regionOf( [ lat, lon ] = [ 49, - 123 ] ) {
 }
 
 /** How high a street's edge is at ( x, y ), its middle there at `line` and the ground at `spot`: level across, or as the ground is where that's higher, and by a junction of two steep ones wherever it is (road-profiles.js's meetingAt). */
-export const acrossAt = ( at, street, x, y, line, spot ) => line <= spot ? spot : at.meeting && line - spot > 0.02 ? line - ( line - spot ) * at.meeting( x, y, street ) : line;
+// (Ground metres over its edge, or under it, is another street's on the other side of a wall: this one's level still, not pulled up or down that.)
+export const acrossAt = ( at, street, x, y, line, spot ) => {
+
+	const drop = line - spot;
+	if ( drop <= 0 ) return drop > - 1.5 || drop > - WALL && at.meeting?.( x, y, street ) ? spot : line;
+	return at.meeting && drop > 0.02 && drop < WALL ? line - drop * at.meeting( x, y, street ) : line;
+
+};
+const WALL = 2.5;
 
 // (Where along the wear and the paving's joints a street starts, so no two are alike: m.)
 const runFrom = road => ( ( road + 1 ) * 37.7 ) % 600;

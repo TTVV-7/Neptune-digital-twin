@@ -198,6 +198,8 @@ function dressed( name, options, { attributes = '', vertex = '', pars = '', colo
 		// (A pixel's size on the ground, m, and its longer side at a graze.)
 		float px = min( length( gdx ), length( gdy ) ) + 0.25 * max( length( gdx ), length( gdy ) );
 		${ colour }${ street ? LIT_COLOUR : '' }
+		// (A street out over a drop, from under it: a slab of concrete in the shade, not a black sheet.)
+		if ( normalize( cross( dFdx( vGroundAt ), dFdy( vGroundAt ) ) ).y < -0.1 ) diffuseColor.rgb = vec3( 0.42, 0.41, 0.39 );
 	}` )
 			.replace( '#include <emissivemap_fragment>', street ? LIT_GLOW : '#include <emissivemap_fragment>' )
 			.replace( '#include <roughnessmap_fragment>', '#include <roughnessmap_fragment>\n\troughnessFactor = clamp( roughnessFactor * shine, 0.05, 1.0 );' )

@@ -559,8 +559,10 @@ export function bedHeight( beds, x, y, land ) {
 		SEEN[ m + 4 ] = best;
 		if ( least - half < SEEN[ first * 5 + 1 ] - SEEN[ first * 5 + 2 ] ) first = seen - 1;
 		if ( least - wide < past ) past = least - wide;
-		// (How far off it is, counting on past its end as off it: a street that ends at a bridge doesn't go on under that.)
-		OUT[ seen - 1 ] = Math.max( least - half, ( by < 0 ? - by : by > 1 ? by - 1 : 0 ) / facts[ best * FACTS + 7 ] );
+		// (How far off it is, its sidewalk half its own and its roadway all; and on past its end is off it: a street that ends at
+		// a bridge doesn't go on under that.)
+		const own = 0.6 * ( wide - half ) + 3 * Math.max( 0, Math.min( 1, 2 * ( half - least ) + 1 ) );
+		OUT[ seen - 1 ] = Math.max( least - half - own, ( by < 0 && street[ best - 1 ] !== id ? - by : by > 1 && street[ best + 1 ] !== id ? by - 1 : - Infinity ) / facts[ best * FACTS + 7 ] );
 		if ( OUT[ seen - 1 ] < OUT[ under ] ) under = seen - 1;
 
 	}
@@ -595,6 +597,9 @@ export function bedHeight( beds, x, y, land ) {
 	// least of all a narrow one with no sidewalk: along the top of a wall, it would lift the edge of the street below.
 	// But by the junction where the two do meet they go over into each other little by little: across a corner of two steep
 	// ones it was a step of a metre in the roadway.)
+	// (Between two with a wall between them it stands a metre nearer the upper one's: clear of the edge of the lower.)
+	const top = under;
+	if ( OUT[ top ] > - 2.5 ) for ( let m = 0; m < seen; m ++ ) if ( SEEN[ m * 5 ] < SEEN[ top * 5 ] - 3 && OUT[ m ] < OUT[ top ] + 1 && ( under === top || OUT[ m ] < OUT[ under ] ) ) under = m;
 	if ( Math.abs( SEEN[ first * 5 ] - SEEN[ under * 5 ] ) > 3 ) first = under;
 	const on = SEEN[ first * 5 + 4 ] * 2, spotA = meets[ on ], spotB = meets[ on + 1 ];
 	const sharpBy = spot => {
@@ -604,7 +609,7 @@ export function bedHeight( beds, x, y, land ) {
 
 	};
 	const sharpA = spotA ? sharpBy( spotA ) : 10, sharpB = spotB ? sharpBy( spotB ) : 10, soft = sharpA < 10 || sharpB < 10;
-	const beyond = Math.max( 0, OUT[ under ] );
+	const beyond = Math.max( 0, OUT[ under ] - ( under === top ? 0 : 1 ) );
 	let sum = 0, weight = 0;
 	for ( let m = 0; m < seen * 5; m += 5 ) {
 
@@ -621,7 +626,7 @@ export function bedHeight( beds, x, y, land ) {
 		let w = Math.max( q * q * q * q, e > 0 ? ( edge * edge * edge * edge + 1e-6 ) * fade * fade / ( ( 1 + sharp * e ) * ( 1 + sharp * e ) ) : 1e-6 );
 		// (One it doesn't meet, metres over it or under it, stands on a wall: the wall's between them, a metre clear of either.)
 		const off = OUT[ m / 5 ];
-		if ( off > beyond && sharp === 10 ) w *= 1 - ( 1 - Math.max( 0, beyond - Math.min( 1, off / 2 ) ) / off ) * Math.max( 0, Math.min( 1, ( Math.abs( SEEN[ m ] - SEEN[ under * 5 ] ) - 1 ) / 2 ) );
+		if ( m !== under * 5 && sharp === 10 ) w *= 1 - ( 1 - ( off > 0 && beyond ? Math.min( 1, Math.max( 0, beyond - Math.min( 1, off / 2 ) ) / off ) : 0 ) ) * Math.max( 0, Math.min( 1, ( Math.abs( SEEN[ m ] - SEEN[ under * 5 ] ) - 1 ) / 2 ) );
 		sum += SEEN[ m ] * w;
 		weight += w;
 
