@@ -222,3 +222,23 @@ test( 'a lane goes by a land of its own if it has one, but for where it meets a 
 	assert.ok( Math.abs( profiles.get( 1 )( 0 ) - profiles.get( 0 )( 250 ) ) < 0.01 );
 
 } );
+
+test( 'no street climbs a cliff the height map has, but a steep one stays as steep as it is', () => {
+
+	const worst = high => {
+
+		const line = [ [ 0, - 200 ], [ 0, 200 ] ], profile = roadProfiles( [ { id: 0, line, wide: 4 } ], ( x, y ) => high( y ), 300 ).get( 0 );
+		let most = 0;
+		for ( let d = 5; d <= 400; d += 5 ) most = Math.max( most, Math.abs( profile( d ) - profile( d - 5 ) ) / 5 );
+		return { most, climb: profile( 400 ) - profile( 0 ), middle: profile( 200 ) };
+
+	};
+	// 60 m up over 60 m, flat either side.
+	const cliff = worst( y => 100 + Math.max( - 30, Math.min( 30, y ) ) );
+	assert.ok( cliff.most < 0.33, `${ cliff.most }` );
+	assert.ok( Math.abs( cliff.climb - 60 ) < 0.5 && Math.abs( cliff.middle - 100 ) < 1, JSON.stringify( cliff ) );
+	// A quarter up all the way.
+	const steep = worst( y => 100 + y * 0.25 );
+	assert.ok( Math.abs( steep.most - 0.25 ) < 0.005, `${ steep.most }` );
+
+} );

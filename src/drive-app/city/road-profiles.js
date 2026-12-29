@@ -8,6 +8,7 @@
 // groundHeight answers with them, so what's laid, painted, stood or driven on the road is all at one height.
 
 const STEP = 5;		// m between the points a height's worked out at
+const CUTS = 300;	// passes at most over the streets that are too steep
 const PASSES = 90;	// each evens over about 3.5 m more: all of them, over some 35 m either way
 const MOST = 12;		// m a road's moved from its ground at most
 const TIE = 2.5;	// m: how near another street a dead end counts as on it
@@ -15,6 +16,7 @@ const LANE = 2.95;	// m: half the width of the narrowest street that isn't a lan
 const HALVES = 6, STRIP = 15, TERRACE = 2.5, SPLIT = 4;	// m between the edges of two streets that run side by side, less than which they're one road's halves, or with one name (a strip of trees or tram tracks between); and m up or down between two that are not, or with one name
 const MOUTH = 5;	// m past a street's sidewalk over which a driveway goes over from its slope to its own
 const NARROW = 2.6;	// m between two streets' edges, less than which there's no room for a sidewalk to climb from one to the other
+const STEEPEST = 0.3;	// how steep a street gets: San Francisco's and Pittsburgh's worst are about that, and past it it's a cliff the height map has, or a tower on one
 const EASY = 1.2, ROUGH = 5;	// m/s2 up and down at 20 m/s: smooth enough as it is, and wanting all of it
 
 /**
@@ -24,7 +26,7 @@ const EASY = 1.2, ROUGH = 5;	// m/s2 up and down at 20 m/s: smooth enough as it 
  * (Or by another edge, `edge( x, y )`; and no street moved more than `most` m.)
  * @returns Map of id -> how high it is, `d` m along
  */
-export function roadProfiles( roads, ground, half, { most = MOST, edge = ( x, y ) => Math.abs( x ) > half - 12 || Math.abs( y ) > half - 12 } = {} ) {
+export function roadProfiles( roads, ground, half, { most = MOST, steepest = STEEPEST, edge = ( x, y ) => Math.abs( x ) > half - 12 || Math.abs( y ) > half - 12 } = {} ) {
 
 	const nodes = new Map(), xs = [], ys = [], raw = [], fixed = [], links = [], runs = [];
 	let land = ground;
@@ -61,7 +63,7 @@ export function roadProfiles( roads, ground, half, { most = MOST, edge = ( x, y 
 		}
 
 		for ( let i = 1; i < at.length; i ++ ) if ( at[ i ] !== at[ i - 1 ] ) { const gap = Math.max( 0.5, along[ i ] - along[ i - 1 ] ); links[ at[ i ] ].push( at[ i - 1 ], gap ); links[ at[ i - 1 ] ].push( at[ i ], gap ); }
-		runs.push( { id, at, along, wide, name, strip: name && ! was ? STRIP : HALVES } );
+		runs.push( { id, at, along, wide, name, was, strip: name && ! was ? STRIP : HALVES } );
 
 	}
 
@@ -135,6 +137,30 @@ export function roadProfiles( roads, ground, half, { most = MOST, edge = ( x, y 
 		}
 
 	} );
+
+	// No street climbs a cliff: where the height map has one, it's cut into it above and stands out from it below. (By little and little, so
+	// that both share it, and a bit past it each time, which gets there sooner. The highways are done already, and what's fixed stays; what's
+	// tied to another street goes with that.)
+	const still = fixed.slice(), over = [];
+	for ( const { at, was } of runs ) if ( was ) for ( const i of at ) still[ i ] = true;
+	for ( let i = 0; i < count; i ++ ) for ( let k = 0; k < links[ i ].length; k += 2 ) if ( links[ i ][ k ] > i && ! ( still[ i ] && still[ links[ i ][ k ] ] ) ) over.push( i, links[ i ][ k ], links[ i ][ k + 1 ] * steepest );
+	for ( let pass = 0, off = 1; pass < CUTS && off > 0.05; pass ++ ) {
+
+		off = 0;
+		for ( const [ i, a, b, t ] of tied ) raw[ i ] = raw[ a ] + ( raw[ b ] - raw[ a ] ) * t;
+		for ( let n = 0; n < over.length; n += 3 ) {
+
+			// (There and back in turn: it spreads along a street both ways at once.)
+			const k = pass & 1 ? over.length - 3 - n : n, a = over[ k ], b = over[ k + 1 ], climb = raw[ b ] - raw[ a ], much = Math.abs( climb ) - over[ k + 2 ];
+			if ( much <= 0 ) continue;
+			const by = Math.sign( climb ) * much * 1.7;
+			raw[ a ] += still[ a ] ? 0 : still[ b ] ? by : by / 2;
+			raw[ b ] -= still[ b ] ? 0 : still[ a ] ? by : by / 2;
+			off = Math.max( off, much );
+
+		}
+
+	}
 
 	// Whether two streets share a point of the map near there.
 	const points = runs.map( ( { at } ) => new Set( at ) );
