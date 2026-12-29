@@ -828,8 +828,13 @@ for ( const [ name, like, own ] of [
 ] ) REGIONS[ name ] = { ...REGIONS[ like ], ...own };
 
 // Where the free height map is a radar's from orbit, roofs and all (elsewhere it's measured on the ground): the towns there are
-// brought down to their streets (town-ground.js). Not those on the list above, which were each looked at as they are.
+// brought down to their streets (town-ground.js).
 for ( const name of [ 'turkey', 'desert', 'africa', 'india', 'tropics', 'china', 'korea', 'japan', 'latin', 'plata', 'austral', 'iberia', 'med', 'aegean' ] ) REGIONS[ name ].roofs = true;
+// So are these, in place of their own `even`: each one's streets were measured both ways, and came out smoother. (Those that aren't here
+// came out no better, or worse: Hong Kong, Shanghai, Jakarta, Kyoto, Prague, Siena, Valletta.)
+for ( const name of [ 'seoul', 'mumbai', 'sanaa', 'rome', 'milan', 'turin', 'bologna', 'verona', 'pisa', 'valencia', 'seville', 'granada', 'segovia', 'porto', 'marseille', 'avignon', 'zagreb', 'sofia', 'bucharest', 'moscow',
+	'petersburg', 'krakow', 'warsaw', 'riga', 'tallinn', 'helsinki', 'stockholm', 'oslo', 'berlin', 'dresden', 'frankfurt', 'nuremberg', 'munich', 'cologne', 'hamburg', 'trier', 'strasbourg', 'vienna', 'zurich', 'geneva', 'lucerne',
+	'brussels', 'antwerp', 'rotterdam', 'edinburgh', 'dublin', 'liverpool', 'york', 'oxford' ] ) REGIONS[ name ].roofs = true;
 
 // Every style a part's buildings can come out as: what walls.js loads for it.
 export function regionStyles( name ) {

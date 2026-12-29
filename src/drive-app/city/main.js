@@ -1806,7 +1806,7 @@ async function openCity( id, { hold = false } = {} ) {
 
 			}
 
-			built.streetlife = buildStreetLife( data, models, built.heightAt, { nearestStreet: roadIndex( { roads: data.roads.filter( road => road[ 2 ] !== 'path' && ! road[ 7 ] && road[ 1 ] > 5.5 ) } ), nearestRoad: roadIndex( data ), roadsNear, onWalk, built: buildingTest( built.footprints ), shops: shopList ?? [], fronts: spec.place || characterOf( data )?.fill ? built.shops : null, canopies: built.shops.canopies, net, signals: built.props?.signals, skip: ( e, n ) => skip?.( e, n ) || claimed( e, n ) || built.models?.stands( e, n ) } );
+			built.streetlife = buildStreetLife( data, models, built.heightAt, { nearestStreet: roadIndex( { roads: data.roads.filter( road => road[ 2 ] !== 'path' && ! road[ 7 ] && road[ 1 ] > 5.5 ) } ), nearestRoad: roadIndex( data ), roadsNear, onWalk, stranded: strandedTest( walked ), built: buildingTest( built.footprints ), shops: shopList ?? [], fronts: spec.place || characterOf( data )?.fill ? built.shops : null, canopies: built.shops.canopies, net, signals: built.props?.signals, skip: ( e, n ) => skip?.( e, n ) || claimed( e, n ) || built.models?.stands( e, n ) } );
 			built.group.add( built.streetlife.group );
 			await breathe();
 			// What's New York's own on its sidewalks (new-york-kerb.js), a part at a time; ?kerb=0 for none.

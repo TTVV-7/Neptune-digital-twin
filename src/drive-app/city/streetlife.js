@@ -163,7 +163,7 @@ const ROOMY = { toiletbox: 2, bottlebank: 1.1, dumpster: 1.1, parcels: 1.3, scoo
  * @param models loadModels()'s (the people, the picnic table), or null
  * @param at the ground's height at (east, north)
  * @param nearestStreet, nearestRoad build.js's roadIndex()s; roadsNear its roadGrid()
- * @param onWalk whether a spot's on a raised sidewalk; built whether it's in a building
+ * @param onWalk whether a spot's on a raised sidewalk; built whether it's in a building; stranded whether it's on a strip that's laid as roadway (pavement.js's strandedTest)
  * @param shops make-shops.py's list
  * @param fronts the shopfronts (shops.js) of a built place, or of a city whose shopping streets are filled: what stands before them and along the kerb is
  *   street-things.js's, in place of the patios and boards here
@@ -171,7 +171,7 @@ const ROOMY = { toiletbox: 2, bottlebank: 1.1, dumpster: 1.1, parcels: 1.3, scoo
  * @param net roadnet.js's streets (their stop signs)
  * @param signals props.js's, for the crossing street's name on their arms
  */
-export function buildStreetLife( city, models, at, { nearestStreet, nearestRoad, roadsNear = () => false, onWalk = null, built = () => false, shops = [], skip = null, net = null, fronts = null, canopies = null, signals = [] } = {} ) {
+export function buildStreetLife( city, models, at, { nearestStreet, nearestRoad, roadsNear = () => false, onWalk = null, built = () => false, shops = [], skip = null, net = null, fronts = null, canopies = null, signals = [], stranded = () => false } = {} ) {
 
 	const group = new Group();
 	group.name = 'streetlife';
@@ -226,7 +226,8 @@ export function buildStreetLife( city, models, at, { nearestStreet, nearestRoad,
 	};
 
 	// --- what the map has at the kerb: kerb-finds-plan.js ----------------------------------------
-	for ( const [ name, list ] of Object.entries( city.finds?.put ?? {} ) ) for ( let i = 0; i + 3 < list.length; i += 4 ) put( name, list[ i ] / 10, list[ i + 1 ] / 10, list[ i + 2 ] / 100, list[ i + 3 ] );
+	// (Not where a strip between streets is laid as roadway.)
+	for ( const [ name, list ] of Object.entries( city.finds?.put ?? {} ) ) for ( let i = 0; i + 3 < list.length; i += 4 ) if ( ! stranded( list[ i ] / 10, list[ i + 1 ] / 10 ) ) put( name, list[ i ] / 10, list[ i + 1 ] / 10, list[ i + 2 ] / 100, list[ i + 3 ] );
 	// --- down the sides of the ski runs: pistes-plan.js ------------------------------------------
 	// (A pole with an orange top, and every fifth a sign of how hard it is: a green circle, a blue square or black diamonds in North America, and a disc of its colour anywhere else.)
 	const marks = city.runMarks ?? [], ours = ( city.origin?.[ 1 ] ?? 0 ) < - 30;

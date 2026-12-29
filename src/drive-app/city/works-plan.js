@@ -16,9 +16,10 @@ export const isLighthouse = ( p, area ) => area < 260 && ( p.class === 'lighthou
  * @param half the square's half side (m); each is in the square its middle's in
  * @param americas whether water towers are America's, a ball on a stalk or a drum on legs; elsewhere concrete ones
  * @param free( x, y ) whether nothing else has the spot (a landmark's own model); inside( x, y ) the building there, or null
+ * @param bySight( x, y ) whether a famous sight's right there: what the map calls a water tower in an ancient place, with nothing else known of it, isn't a modern one
  * @return [ [ kind, x, y, r, h, pick ] ] (m): pick a number to choose its paint by, or a harbour light's cap
  */
-export function planWorks( things, { half, americas = false, free = () => true, inside = () => null } ) {
+export function planWorks( things, { half, americas = false, free = () => true, inside = () => null, bySight = () => false } ) {
 
 	const list = [], seen = new Map();
 	const near = ( x, y, by ) => { for ( let a = - 1; a <= 1; a ++ ) for ( let b = - 1; b <= 1; b ++ ) for ( const s of seen.get( `${ Math.floor( x / 60 ) + a },${ Math.floor( y / 60 ) + b }` ) ?? [] ) if ( Math.hypot( s[ 1 ] - x, s[ 2 ] - y ) < s[ 3 ] + by ) return true; return false; };
@@ -50,7 +51,7 @@ export function planWorks( things, { half, americas = false, free = () => true, 
 
 		} else if ( p.class === 'water_tower' ) {
 
-			if ( near( x, y, 12 ) ) continue;
+			if ( near( x, y, 12 ) || ! ring && ! said && bySight( x, y ) ) continue;
 			const h = Math.max( 16, Math.min( 75, said ?? 32 + pick % 9 ) );
 			put( americas ? pick % 3 ? 'waterball' : 'waterlegs' : 'waterbowl', x, y, 6, h, pick );
 

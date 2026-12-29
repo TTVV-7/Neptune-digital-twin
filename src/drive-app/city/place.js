@@ -463,7 +463,7 @@ export async function buildPlace( { lat, lon, half: asked, most = Infinity, name
 	const wonder = shift && shift.wonder !== undefined ? wonderOf( shift.wonder ) : wonderAt( lat, lon, shift ? 3 : 1 ), town = inTown( wonder, lat, lon );
 	const project = ( la, lo ) => [ ( lo - lon ) * Math.PI / 180 * R * cos0, ( la - lat ) * Math.PI / 180 * R ];
 	// (Its streets are brought down out of the roofs the height map has: town-ground.js.)
-	const radar = !! REGIONS[ region ]?.roofs && ! REGIONS[ region ].even && ! asItLies && ! wonder;
+	const radar = !! REGIONS[ region ]?.roofs && ! asItLies && ! wonder;
 	const unproject = ( x, y ) => [ lat + y / R * 180 / Math.PI, lon + x / ( R * cos0 ) * 180 / Math.PI ];
 	const parks = SKY_PARKS.filter( ( { from } ) => { const [ x, y ] = project( ...from ); return Math.hypot( x, y ) < ( asked ?? 1100 ) * 1.42 + 2600; } ).map( entry => layPark( entry, project ) );
 	// The square's half side: as asked, or (below) by how built-up the place is.
@@ -1035,7 +1035,7 @@ export async function buildPlace( { lat, lon, half: asked, most = Infinity, name
 		} );
 		const under = ( x, y ) => cells.get( Math.floor( x / CELL ) * 65536 + Math.floor( y / CELL ) )?.find( f => inside( f.ring, x, y ) ) ?? null;
 		const free = ( x, y ) => ! landmarks.some( icon => partOf( icon, x - icon.e, y - icon.n ) || inYard( [ { ...icon, at: [ icon.e, icon.n ] } ], x, y ) ) && ! airfield?.test.on( x, y, 9 );
-		const list = planWorks( base.layers.infrastructure, { half, americas: lon < - 30 && lon > - 170, free, inside: ( x, y ) => { const f = under( x, y ); return f && { area: f.area, high: f.top - f.floor }; } } );
+		const list = planWorks( base.layers.infrastructure, { half, americas: lon < - 30 && lon > - 170, free, bySight: ( x, y ) => landmarks.some( icon => Math.hypot( x - icon.e, y - icon.n ) < 250 ), inside: ( x, y ) => { const f = under( x, y ); return f && { area: f.area, high: f.top - f.floor }; } } );
 		// (A lighthouse the map has as a building: the model stands in its place.)
 		for ( let i = found.length - 1; i >= 0; i -- ) {
 
@@ -2149,7 +2149,7 @@ export async function buildPlace( { lat, lon, half: asked, most = Infinity, name
 	// the ground is lowered to bring each big water there: by the level of the nearest one, spread
 	// smoothly between them (a river's fall along its valley goes with it; the hills beside keep
 	// their height above their water). A pond stays a painted patch.
-	if ( part_?.even ) {
+	if ( part_?.even && ! radar ) {
 
 		const wet = i => kinds[ i ] === SEA || kinds[ i ] === LAKE, reach = Math.round( part_.even / spacing );
 		// (`lows`: with a margin of the ground round the square, so that it's as even at the edge, where the next square's is too.)
