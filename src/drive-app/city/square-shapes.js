@@ -52,14 +52,14 @@ export function packSquare( built ) {
 	const { town, paving, lived } = built;
 	if ( town ) buffers.add( town.buffer ).add( paving.buffer ).add( lived.buffer );
 	return {
-		made: { meshes, corners, outlines, region: footprints.region ?? null, decks: ( footprints.decks ?? [] ).map( ( { p, ...rest } ) => ( { ...rest, of: which.get( p ) } ) ), crossings: built.crossings, walked: !! built.onWalk, town, paving, lived },
+		made: { meshes, corners, outlines, region: footprints.region ?? null, decks: ( footprints.decks ?? [] ).map( ( { p, ...rest } ) => ( { ...rest, of: which.get( p ) } ) ), crossings: built.crossings, walked: !! built.onWalk, scraps: built.onWalk?.scraps ?? null, town, paving, lived },
 		buffers: [ ...buffers ],
 	};
 
 }
 
 // A first square's two halves (buildCity's `only`: its ground and streets, its buildings), as one.
-export const joined = ( { made: ground }, { made: walls } ) => ( { ...walls, meshes: [ ...ground.meshes, ...walls.meshes ], crossings: ground.crossings, walked: ground.walked, town: ground.town, paving: ground.paving, lived: ground.lived } );
+export const joined = ( { made: ground }, { made: walls } ) => ( { ...walls, meshes: [ ...ground.meshes, ...walls.meshes ], crossings: ground.crossings, walked: ground.walked, scraps: ground.scraps, town: ground.town, paving: ground.paving, lived: ground.lived } );
 
 /**
  * On the page: what packSquare sent, as buildCity (`sea`: the first square) or buildOutskirt would answer it.

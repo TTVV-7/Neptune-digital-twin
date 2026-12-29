@@ -48,6 +48,7 @@ import { buildWindmills, loadWindmills } from './windmills.js';
 import { landOf, startWildlife, wildCredits } from './wildlife.js';
 import { buildNet } from './roadnet.js';
 import { buildSignals, kerbside, loneSignals, signalSpots } from './signals.js';
+import { strandedTest } from './pavement.js';
 import { buildRooftops } from './rooftops.js';
 import { coldness, STEAM } from './steam.js';
 import { createFireworks } from './fireworks.js';
@@ -1727,7 +1728,7 @@ async function openCity( id, { hold = false } = {} ) {
 			if ( stone ) kinds.rock?.[ 0 ].material.color.setHex( stone );
 			// (Nothing tall under a railway up on its structure: elevated.js, above.)
 			built.overhead = data.over ? planOver( data.over, built.heightAt ) : null;
-			const props = buildProps( data, kinds, { at: built.heightAt, roadsNear: roadGrid( data ), nearestRoad: roadIndex( data ), nearestStreet: roadIndex( { roads: data.roads.filter( road => road[ 2 ] !== 'path' && ! road[ 7 ] && road[ 1 ] > 5.5 ) } ), onWalk: walkTest( walkData ), trees, streetTrees, clear: taken, cut: ( e, n ) => onCut( e, n, 0.6 ) || !! built.aloft?.over( e, n ) || !! built.overhead?.over( e, n ), spots: signalSpots( net, { roadsNear, built: buildingTest( built.footprints ), low: kerbside( data ), twin: KERBS[ data.region ]?.twin } ), lone: loneSignals( net ), look: lookOf( spec ), yards: built.district?.yardTrees } );
+			const props = buildProps( data, kinds, { at: built.heightAt, roadsNear: roadGrid( data ), nearestRoad: roadIndex( data ), nearestStreet: roadIndex( { roads: data.roads.filter( road => road[ 2 ] !== 'path' && ! road[ 7 ] && road[ 1 ] > 5.5 ) } ), onWalk: walkTest( walkData ), trees, streetTrees, clear: taken, cut: ( e, n ) => onCut( e, n, 0.6 ) || !! built.aloft?.over( e, n ) || !! built.overhead?.over( e, n ), spots: signalSpots( net, { roadsNear, built: buildingTest( built.footprints ), stranded: strandedTest( walkTest( walkData ) ), low: kerbside( data ), twin: KERBS[ data.region ]?.twin } ), lone: loneSignals( net ), look: lookOf( spec ), yards: built.district?.yardTrees } );
 			built.group.add( props.group );
 			built.signals = buildSignals( props.signals );
 			if ( built.signals ) built.group.add( built.signals.mesh );

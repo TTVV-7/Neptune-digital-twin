@@ -53,6 +53,7 @@ import { buildGrounds } from './grounds.js';
 import { groundsTest } from './grounds-plan.js';
 import { shopParts } from './shops.js';
 import { buildSignals, kerbside, loneSignals, signalSpots } from './signals.js';
+import { strandedTest } from './pavement.js';
 import { slowly } from './slices.js';
 import { smashWith, startSmash } from './smash.js';
 import { frontParts } from './street-fronts.js';
@@ -158,7 +159,7 @@ export async function plantSquare( square, { kinds, look, wild, trees = true, sh
 	const aloft = city.el ? planElevated( city.el, at, streetGrid( city ) ) : null, overhead = city.over ? planOver( city.over, at ) : null;
 	const props = await slow( 'props', propsParts( city, kinds, {
 		at, roadsNear: work.roadsNear, nearestRoad: work.nearestRoad, nearestStreet: work.nearestStreet, onWalk: work.onWalk, trees, cut: ( e, n ) => work.cut( e, n, 0.6 ) || !! aloft?.over( e, n ) || !! overhead?.over( e, n ),
-		spots: signalSpots( work.net, { roadsNear: work.roadsNear, built: work.built, low: kerbside( city ), twin: KERBS[ city.region ]?.twin } ), lone: loneSignals( work.net ), look, wild, yards: yards.yardTrees, clear: sports?.on || onPower ? ( e, n ) => !! sports?.on( e, n ) || !! onPower?.( e, n ) : undefined,
+		spots: signalSpots( work.net, { roadsNear: work.roadsNear, built: work.built, stranded: strandedTest( work.onWalk ), low: kerbside( city ), twin: KERBS[ city.region ]?.twin } ), lone: loneSignals( work.net ), look, wild, yards: yards.yardTrees, clear: sports?.on || onPower ? ( e, n ) => !! sports?.on( e, n ) || !! onPower?.( e, n ) : undefined,
 	} ), listed );
 	if ( ! props ) return null;
 	const signals = buildSignals( props.signals );

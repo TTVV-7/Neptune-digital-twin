@@ -13,6 +13,7 @@ const MOST = 12;		// m a road's moved from its ground at most
 const TIE = 2.5;	// m: how near another street a dead end counts as on it
 const LANE = 2.95;	// m: half the width of the narrowest street that isn't a lane or a driveway
 const HALVES = 6, STRIP = 15, TERRACE = 2.5, SPLIT = 4;	// m between the edges of two streets that run side by side, less than which they're one road's halves, or with one name (a strip of trees or tram tracks between); and m up or down between two that are not, or with one name
+const NARROW = 2.6;	// m between two streets' edges, less than which there's no room for a sidewalk to climb from one to the other
 const EASY = 1.2, ROUGH = 5;	// m/s2 up and down at 20 m/s: smooth enough as it is, and wanting all of it
 
 /**
@@ -132,6 +133,10 @@ export function roadProfiles( roads, ground, half, { most = MOST, edge = ( x, y 
 
 	} );
 
+	// Whether two streets share a point of the map near there.
+	const points = runs.map( ( { at } ) => new Set( at ) );
+	const meet = ( one, other, x, y ) => runs[ one ].at.some( i => points[ other ].has( i ) && Math.hypot( xs[ i ] - x, ys[ i ] - y ) < 30 );
+
 	// The two halves of one wide road, the map's two lines, are as high as each other beside each other: the height map has
 	// them up to a metre and more apart, and where they all but touch that was a wall between them.
 	const halves = [];
@@ -179,6 +184,35 @@ export function roadProfiles( roads, ground, half, { most = MOST, edge = ( x, y 
 
 	} );
 
+	// Where the map has one street's edge over another's, or all but, with no point the two share (one that turns round beside a street it
+	// doesn't meet, say), the narrower is as high as the wider there: it was a ragged step across the road.
+	const lapped = [];
+	runs.forEach( ( { at, wide }, run ) => at.forEach( i => {
+
+		if ( ! wide || fixed[ i ] || links[ i ].length > 4 ) return;
+		let least = NARROW, by = null;
+		for ( let dx = - 10; dx <= 10; dx += 10 ) for ( let dy = - 10; dy <= 10; dy += 10 ) {
+
+			const list = cells.get( cellOf( xs[ i ] + dx, ys[ i ] + dy ) ) ?? [];
+			for ( let n = 0; n < list.length; n += 3 ) {
+
+				const other = runs[ list[ n ] ].wide, a = list[ n + 1 ], b = list[ n + 2 ];
+				if ( list[ n ] === run || other < wide || other === wide && list[ n ] > run || other < LANE || a === i || b === i ) continue;
+				const ex = xs[ b ] - xs[ a ], ey = ys[ b ] - ys[ a ], t = Math.max( 0, Math.min( 1, ( ( xs[ i ] - xs[ a ] ) * ex + ( ys[ i ] - ys[ a ] ) * ey ) / ( ex * ex + ey * ey || 1 ) ) );
+				const gap = Math.hypot( xs[ a ] + ex * t - xs[ i ], ys[ a ] + ey * t - ys[ i ] ) - wide - other;
+				if ( gap >= least || Math.abs( raw[ i ] - raw[ a ] - ( raw[ b ] - raw[ a ] ) * t ) > TERRACE || meet( run, list[ n ], xs[ i ], ys[ i ] ) ) continue;
+				least = gap;
+				by = [ i, a, b, t, Math.min( 1, ( NARROW - gap ) / 1.5 ) ];
+
+			}
+
+		}
+
+		if ( by ) lapped.push( by );
+
+	} ) );
+	halves.push( ...lapped );
+
 	// How much each spot wants evening: how its height bends, the worst of what's near it along the road.
 	const bend = new Float64Array( count );
 	for ( const { at, along } of runs ) for ( let i = 1; i + 1 < at.length; i ++ ) {
@@ -189,6 +223,7 @@ export function roadProfiles( roads, ground, half, { most = MOST, edge = ( x, y 
 	}
 
 	for ( const i of mouths ) bend[ i ] = ROUGH;
+	for ( const [ i ] of lapped ) bend[ i ] = ROUGH;
 	let want = Float64Array.from( bend, b => Math.min( 1, Math.max( 0, ( b - EASY ) / ( ROUGH - EASY ) ) ) );
 	for ( let pass = 0; pass < 12; pass ++ ) {
 
@@ -380,7 +415,7 @@ export function bedsOf( streets, { heights, still, off = OFF, lift = Infinity, .
 
 }
 
-const CELL = 10, SIZE = 9, FACTS = 10, indexes = new WeakMap(), ALONG = new Float64Array( 512 );
+const CELL = 10, SIZE = 9, FACTS = 10, indexes = new WeakMap(), ALONG = new Float64Array( 512 ), NEAR = 16, SEEN = new Float64Array( 5 * 64 );
 // Which stretches are near each square of the place: the squares' lists one after another, and each stretch's
 // facts in m (its start, which way and how far, its height and climb, its shelf's width, one over its length and that squared, half its own width).
 function indexOf( beds ) {
@@ -416,7 +451,44 @@ function indexOf( beds ) {
 	for ( let k = 0; k < columns * rows; k ++ ) starts[ k + 1 ] += starts[ k ];
 	const list = new Int32Array( starts[ columns * rows ] ), at = starts.slice();
 	for ( let n = 0; n < count; n ++ ) each( n, k => { list[ at[ k ] ++ ] = n; } );
-	indexes.set( beds, index = { facts, street, starts, list, c0, r0, columns, rows } );
+	// Where one street ends on another: the stretches of both within a junction's reach, each with up to two such spots (1 and up).
+	const meets = new Int32Array( count * 2 ), spots = [], ofSpot = [];
+	const joinAt = ( x, y, own ) => {
+
+		const k = ( Math.floor( y / CELL ) - r0 ) * columns + Math.floor( x / CELL ) - c0;
+		const off = n => { const f = n * FACTS, dx = x - facts[ f ], dy = y - facts[ f + 1 ], t = Math.max( 0, Math.min( 1, ( dx * facts[ f + 2 ] + dy * facts[ f + 3 ] ) * facts[ f + 8 ] ) ); return Math.hypot( dx - facts[ f + 2 ] * t, dy - facts[ f + 3 ] * t ); };
+		const with_ = new Set();
+		for ( let i = starts[ k ]; i < starts[ k + 1 ]; i ++ ) if ( street[ list[ i ] ] !== own && off( list[ i ] ) < 0.3 ) with_.add( street[ list[ i ] ] );
+		if ( ! with_.size || spots.some( ( v, i ) => i % 2 === 0 && Math.hypot( v - x, spots[ i + 1 ] - y ) < 0.3 ) ) return;
+		with_.add( own );
+		spots.push( x, y );
+		ofSpot.push( with_ );
+		const id = spots.length / 2, seen = new Set();
+		for ( let dr = - 2; dr <= 2; dr ++ ) for ( let dc = - 2; dc <= 2; dc ++ ) {
+
+			const c = Math.floor( x / CELL ) - c0 + dc, r = Math.floor( y / CELL ) - r0 + dr;
+			if ( c < 0 || r < 0 || c >= columns || r >= rows ) continue;
+			for ( let i = starts[ r * columns + c ]; i < starts[ r * columns + c + 1 ]; i ++ ) {
+
+				const n = list[ i ];
+				if ( seen.has( n ) || ! with_.has( street[ n ] ) || off( n ) > NEAR + 6 ) continue;
+				seen.add( n );
+				if ( ! meets[ n * 2 ] ) meets[ n * 2 ] = id; else if ( ! meets[ n * 2 + 1 ] ) meets[ n * 2 + 1 ] = id;
+
+			}
+
+		}
+
+	};
+	for ( let n = 0; n < count; n ++ ) {
+
+		const f = n * FACTS;
+		if ( street[ n - 1 ] !== street[ n ] ) joinAt( facts[ f ], facts[ f + 1 ], street[ n ] );
+		if ( street[ n + 1 ] !== street[ n ] ) joinAt( facts[ f ] + facts[ f + 2 ], facts[ f + 1 ] + facts[ f + 3 ], street[ n ] );
+
+	}
+
+	indexes.set( beds, index = { facts, street, starts, list, c0, r0, columns, rows, meets, spots, ofSpot } );
 	return index;
 
 }
@@ -424,28 +496,28 @@ function indexOf( beds ) {
 /** How high it is at ( x, y ) (m), where the land's at `land`: on a street with heights of its own, that; beside one, the bank it stands on. */
 export function bedHeight( beds, x, y, land ) {
 
-	const { facts, street, starts, list, c0, r0, columns, rows } = indexOf( beds );
+	const { facts, street, starts, list, c0, r0, columns, rows, meets, spots } = indexOf( beds );
 	const c = Math.floor( x / CELL ) - c0, r = Math.floor( y / CELL ) - r0;
 	if ( c < 0 || r < 0 || c >= columns || r >= rows ) return land;
 	const end = starts[ r * columns + c + 1 ];
-	let sum = 0, weight = 0, past = Infinity;
+	let past = Infinity, seen = 0, first = 0;
 	for ( let k = starts[ r * columns + c ]; k < end; ) {
 
 		// (Each street by the nearest of its stretches. Inside a bend two are as near as each other and not as high, so
 		// there it goes over from one to the other little by little: the further out from the middle, the longer that takes.)
 		const from = k, id = street[ list[ k ] ], wide = facts[ list[ k ] * FACTS + 6 ];
-		let least = Infinity;
+		let least = Infinity, best = 0;
 		for ( ; k < end && street[ list[ k ] ] === id && k - from < 256; k ++ ) {
 
 			const f = list[ k ] * FACTS, dx = x - facts[ f ], dy = y - facts[ f + 1 ], ex = facts[ f + 2 ], ey = facts[ f + 3 ], along = ( dx * ex + dy * ey ) * facts[ f + 8 ], t = along < 0 ? 0 : along > 1 ? 1 : along;
 			const ox = dx - ex * t, oy = dy - ey * t, d = ox * ox + oy * oy;
 			ALONG[ ( k - from ) * 2 ] = along;
 			ALONG[ ( k - from ) * 2 + 1 ] = d;
-			if ( d < least ) least = d;
+			if ( d < least ) { least = d; best = list[ k ]; }
 
 		}
 
-		if ( least >= ( wide + REACH ) * ( wide + REACH ) ) continue;
+		if ( seen === 64 || least >= ( wide + REACH ) * ( wide + REACH ) ) continue;
 		least = Math.sqrt( least );
 		const over = 0.35 * least + 1e-3, most = ( least + over ) * ( least + over );
 		let high = 0, whole = 0;
@@ -461,20 +533,77 @@ export function bedHeight( beds, x, y, land ) {
 		}
 
 		high /= whole;
-		// (Where streets meet, a corner's as high as each at that one's edge, and between them by how near each is: ended at its
-		// own shelf's edge, one uphill had a step there of a metre and more. On a street, the others by it hardly count,
-		// least of all a narrow one with no sidewalk: along the top of a wall, it would lift the edge of the street below.)
-		const half = facts[ list[ from ] * FACTS + 9 ], e = least - half, q = Math.max( 0, 1 - least / wide ), edge = 1 - half / wide, fade = 1 - e / ( wide - half + REACH );
-		const w = Math.max( q * q * q * q, e > 0 ? ( edge * edge * edge * edge + 1e-6 ) * fade * fade / ( ( 1 + 10 * e ) * ( 1 + 10 * e ) ) : 1e-6 );
-		sum += high * w;
-		weight += w;
+		const half = facts[ list[ from ] * FACTS + 9 ], m = seen ++ * 5;
+		SEEN[ m ] = high;
+		SEEN[ m + 1 ] = least;
+		SEEN[ m + 2 ] = half;
+		SEEN[ m + 3 ] = wide;
+		SEEN[ m + 4 ] = best;
+		if ( least - half < SEEN[ first * 5 + 1 ] - SEEN[ first * 5 + 2 ] ) first = seen - 1;
 		if ( least - wide < past ) past = least - wide;
 
 	}
 
-	if ( ! weight ) return land;
+	if ( ! seen ) return land;
+	if ( seen === 1 ) return past < 0 ? SEEN[ 0 ] : Math.max( land, SEEN[ 0 ] - past * BANK );
+	// (Where streets meet, a corner's as high as each at that one's edge, and between them by how near each is: ended at its
+	// own shelf's edge, one uphill had a step there of a metre and more. On a street, the others by it hardly count,
+	// least of all a narrow one with no sidewalk: along the top of a wall, it would lift the edge of the street below.
+	// But by the junction where the two do meet they go over into each other little by little: across a corner of two steep
+	// ones it was a step of a metre in the roadway.)
+	const on = SEEN[ first * 5 + 4 ] * 2, spotA = meets[ on ], spotB = meets[ on + 1 ];
+	const sharpBy = spot => {
+
+		const dx = spots[ spot * 2 - 2 ] - x, dy = spots[ spot * 2 - 1 ] - y;
+		return 10 - 9.6 * Math.max( 0, Math.min( 1, 2 - 2 * Math.sqrt( dx * dx + dy * dy ) / NEAR ) );
+
+	};
+	const sharpA = spotA ? sharpBy( spotA ) : 10, sharpB = spotB ? sharpBy( spotB ) : 10, soft = sharpA < 10 || sharpB < 10;
+	let sum = 0, weight = 0;
+	for ( let m = 0; m < seen * 5; m += 5 ) {
+
+		const least = SEEN[ m + 1 ], half = SEEN[ m + 2 ], wide = SEEN[ m + 3 ], e = least - half, q = Math.max( 0, 1 - least / wide ), edge = 1 - half / wide, fade = 1 - e / ( wide - half + REACH );
+		let sharp = 10;
+		if ( soft && e > 0 ) {
+
+			const a = meets[ SEEN[ m + 4 ] * 2 ], b = meets[ SEEN[ m + 4 ] * 2 + 1 ];
+			if ( spotA && ( a === spotA || b === spotA ) ) sharp = sharpA;
+			if ( spotB && ( a === spotB || b === spotB ) && sharpB < sharp ) sharp = sharpB;
+
+		}
+
+		const w = Math.max( q * q * q * q, e > 0 ? ( edge * edge * edge * edge + 1e-6 ) * fade * fade / ( ( 1 + sharp * e ) * ( 1 + sharp * e ) ) : 1e-6 );
+		sum += SEEN[ m ] * w;
+		weight += w;
+
+	}
+
 	const high = sum / weight;
 	return past < 0 ? high : Math.max( land, high - past * BANK );
+
+}
+
+/** How near ( x, y ) is to where a street and another, both with heights of their own, meet: 1 by it, 0 from NEAR m off. There a street isn't level across: it's as high as bedHeight has it, on its way into the other's slope. */
+export function meetingAt( beds, x, y, street ) {
+
+	const index = indexOf( beds );
+	if ( ! index.about ) {
+
+		index.about = new Map();
+		for ( let i = 0; i < index.spots.length; i += 2 ) for ( let c = - 1; c <= 1; c ++ ) for ( let r = - 1; r <= 1; r ++ ) {
+
+			const key = ( Math.floor( index.spots[ i ] / NEAR ) + c ) * 65536 + Math.floor( index.spots[ i + 1 ] / NEAR ) + r;
+			if ( ! index.about.has( key ) ) index.about.set( key, [] );
+			index.about.get( key ).push( i );
+
+		}
+
+	}
+
+	const list = index.about.get( Math.floor( x / NEAR ) * 65536 + Math.floor( y / NEAR ) );
+	let most = 0;
+	if ( list ) for ( const i of list ) if ( index.ofSpot[ i / 2 ].has( street ) ) most = Math.max( most, Math.min( 1, 2 - 2 * Math.hypot( index.spots[ i ] - x, index.spots[ i + 1 ] - y ) / NEAR ) );
+	return most;
 
 }
 

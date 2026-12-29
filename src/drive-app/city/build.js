@@ -23,7 +23,7 @@ import { deckGrid, deckJoints, outline } from './deck-joints.js';
 import { deckGates, gateLining, wallAround, wallOpenings } from './deck-gates.js';
 import { buildTunnels, cutOpenings, tunnelParts } from './tunnels.js';
 import { pondSurfaces, seaDistance, shoreline, toTheWall } from './shore.js';
-import { BANK, bedHeight, shelvesOf } from './road-profiles.js';
+import { BANK, bedHeight, meetingAt, shelvesOf } from './road-profiles.js';
 import { openLevel } from './level-file.js';
 import { moundHeight } from './breakwaters-plan.js';
 import { buildSea, pondMaterial, waterTime } from './water.js';
@@ -33,7 +33,7 @@ import { linesOf, sectionOf } from './street-section.js';
 import { cycleway, lanePaint, layMarks } from './lane-marks.js';
 import { parkingSides } from './kerbside.js';
 import { drivesOn } from './driving-side.js';
-import { DRAPE, LEDGE, Sheet, buildPavement, builtUp, groundLook, keep, pavementTest, planCrossings, regionOf, streetField, overWalks, LIFTS } from './pavement.js';
+import { DRAPE, LEDGE, Sheet, acrossAt, buildPavement, builtUp, groundLook, keep, pavementTest, planCrossings, regionOf, streetField, overWalks, LIFTS } from './pavement.js';
 import { HIGHWAY, SLIP, besideHighway, highwayGrid, layout } from './highways.js';
 import { layAirfield } from './airfield-shapes.js';
 import { layGolf, layLots } from './car-park-shapes.js';
@@ -430,6 +430,9 @@ function quayAt( ground, i ) {
 
 }
 
+// A place's heights, as all that's laid on it asks them.
+const heightsOf = ground => Object.assign( ( east, north ) => Math.max( groundHeight( ground, east, north ), SHORE ), { meeting: ground?.beds ? ( east, north, street ) => meetingAt( ground.beds, east, north, street ) : null } );
+
 // The ground's height (m above sea level) at (east, north), between its grid's points.
 // (And the streets with heights of their own, road-profiles.js, and the breakwaters out in the sea, both finer than its grid.)
 export function groundHeight( ground, east, north ) {
@@ -487,7 +490,7 @@ for ( const k of [ 0, 1, 2 ] ) MATERIALS[ `walk-${ k }` ] = () => walkMaterial( 
 function walksOf( city, onWalk ) {
 
 	const onPlaza = plazaTest( city );
-	return onPlaza ? ( e, n ) => onWalk( e, n ) || onPlaza( e, n ) : onWalk;
+	return onPlaza ? Object.assign( ( e, n ) => onWalk( e, n ) || onPlaza( e, n ), { scraps: onWalk.scraps } ) : onWalk;
 
 }
 
@@ -514,7 +517,7 @@ export function buildCity( city, { trees = true, exclude, extras = null, look = 
 	const ground = city.ground;
 	// Where things stand: the ground, but never below the shore (piers, wharves and quays are often
 	// over cells the sea fills, 3 m down, which would sink the buildings and streets on them).
-	const at = ( east, north ) => Math.max( groundHeight( ground, east, north ), SHORE );
+	const at = heightsOf( ground );
 
 	// The sea at sea level, out to the horizon (water.js).
 	if ( ! bare ) colliders.add( buildSea() );
@@ -562,7 +565,7 @@ export async function buildOutskirt( city, { look = null, pause = async () => {}
 	colliders.name = 'ground';
 	group.add( colliders );
 	const ground = city.ground;
-	const at = ( east, north ) => Math.max( groundHeight( ground, east, north ), SHORE );
+	const at = heightsOf( ground );
 	const close = GROUND ? { built: builtUp( ground, city.buildings, city.landmarks, REGIONS[ city.region ]?.gardens ? city.styles : null, city.hard, city.roads, city.calm ), field: streetField( city.roads, at ) } : null;
 	colliders.add( buildGround( ground, city, look, close ) );
 	if ( ! bare ) addPonds( ground, group );
@@ -607,7 +610,7 @@ export function* finishSquare( city, made, { sea = false } = {} ) {
 	group.name = sea ? city.name : 'outskirt';
 	colliders.name = 'ground';
 	group.add( colliders );
-	const at = ( east, north ) => Math.max( groundHeight( ground, east, north ), SHORE );
+	const at = heightsOf( ground );
 	if ( sea ) colliders.add( buildSea() );
 	yield;
 	addPonds( ground, group );
@@ -1284,7 +1287,7 @@ function buildRoads( city, colliders, group, at, close = null ) {
 			// A street in a place built from the open map lies level across (place.js cut its shelf in
 			// the hill), unless what's left of the hill still rises over an edge (the ground's a height
 			// every 10 m); a footpath, and a city's streets, follow the ground at each edge.
-			const edge = ( q, i ) => heights ? ( ramp ? Math.max( h( i ), at( q.x, q.y ) + lift ) : h( i ) ) : graded && kind !== 'path' ? onto( q, Math.max( h( i ), at( q.x, q.y ) + lift ) ) : Math.max( at( q.x, q.y ), level[ i ] - 0.6 ) + crown[ i ] + lift;
+			const edge = ( q, i ) => heights ? ( ramp ? Math.max( h( i ), at( q.x, q.y ) + lift ) : h( i ) ) : graded && kind !== 'path' ? onto( q, acrossAt( at, roadNumber - 1, q.x, q.y, h( i ) - lift, at( q.x, q.y ) ) + lift ) : Math.max( at( q.x, q.y ), level[ i ] - 0.6 ) + crown[ i ] + lift;
 			const corners = [ [ - la.x, edge( la, i ), la.y ], [ - ra.x, edge( ra, i ), ra.y ], [ - rb.x, edge( rb, i + 1 ), rb.y ], [ - lb.x, edge( lb, i + 1 ), lb.y ] ];
 			// (What it ends in at a joint: any gap left between the pieces there is filled in, below.)
 			for ( const [ end, from ] of [ [ i === 0 && joined[ 0 ], 0 ], [ i === p.length - 2 && joined[ 1 ], 2 ] ] ) if ( end ) {
@@ -1346,8 +1349,19 @@ function buildRoads( city, colliders, group, at, close = null ) {
 				for ( let k = 0; k + 1 < steps.length; k ++ ) {
 
 					const [ n0, n1, o0, o1 ] = [ f0.at[ steps[ k ] ], f1.at[ steps[ k ] ], f0.at[ steps[ k + 1 ] ], f1.at[ steps[ k + 1 ] ] ];
-					if ( asphaltNear( - ( o0[ 0 ] + o1[ 0 ] ) / 2, ( o0[ 2 ] + o1[ 2 ] ) / 2, 0 ) ) break;
-					laid[ 3 ].strip( false, side > 0 ? [ o0, n0, n1, o1 ] : [ n0, o0, o1, n1 ], [ [ - wide, v0 ], [ wide, v0 ], [ wide, v1 ], [ - wide, v1 ] ], [ 0, 0, 0, 0 ], [ 0, 0, 0, 0 ], 0 );
+					// (None of it over another street, its rounded corner or its sidewalk: by one it's laid in short lengths, up to there.)
+					const mix = ( q, r, t ) => q.map( ( v, e ) => v + ( r[ e ] - v ) * t ), over = t => { const [ x, , y ] = mix( o0, o1, t ); return asphaltNear( - x, y, 0.05 ) || ( field?.near( - x, y )?.edge ?? 9 ) < shelf - 0.25; };
+					const hit = ( length > 4 ? [ 0, 0.25, 0.5, 0.75, 1 ] : [ 0, 0.5, 1 ] ).map( over );
+					if ( ! hit.includes( false ) ) break;
+					const pieces = hit.includes( true ) ? Math.max( 4, Math.ceil( length ) ) : 1;
+					for ( let p = 0; p < pieces; p ++ ) {
+
+						const t0 = p / pieces, t1 = ( p + 1 ) / pieces;
+						if ( pieces > 1 && ( over( t0 ) || over( t1 ) ) ) continue;
+						const [ a0, a1, b0, b1 ] = [ mix( n0, n1, t0 ), mix( n0, n1, t1 ), mix( o0, o1, t0 ), mix( o0, o1, t1 ) ], w0 = v0 + ( v1 - v0 ) * t0, w1 = v0 + ( v1 - v0 ) * t1;
+						laid[ 3 ].strip( false, side > 0 ? [ b0, a0, a1, b1 ] : [ a0, b0, b1, a1 ], [ [ - wide, w0 ], [ wide, w0 ], [ wide, w1 ], [ - wide, w1 ] ], [ 0, 0, 0, 0 ], [ 0, 0, 0, 0 ], 0 );
+
+					}
 
 				}
 

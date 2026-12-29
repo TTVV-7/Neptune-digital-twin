@@ -1,7 +1,7 @@
 // The streets' own smooth heights (src/drive-app/city/road-profiles.js), and the land brought to them.
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import { bedHeight, bedsOf, roadProfiles } from '../src/drive-app/city/road-profiles.js';
+import { bedHeight, bedsOf, meetingAt, roadProfiles } from '../src/drive-app/city/road-profiles.js';
 import { groundHeight, landHeight } from '../src/drive-app/city/build.js';
 import { streetField } from '../src/drive-app/city/pavement.js';
 
@@ -152,5 +152,41 @@ test( 'the two halves of one wide road are as high as each other; a terrace abov
 	assert.ok( run( 0.1, [ 'King Street', 'King Street' ], 20 ) < 0.1 );	// (tram tracks between)
 	assert.ok( run( 0.1, [ 'King Street', 'Queen Street' ], 20 ) > 1.8 );
 	assert.ok( run( 0.05, [ 'King Street', 'King Street' ], 30 ) > 1.4 );	// (a wide strip of grass)
+
+} );
+
+test( 'a street that lies over the edge of another it never meets is as high as that is there', () => {
+
+	// (A bank of 1.4 m between the two of them, 7 m apart; each 8 m wide.)
+	const bank = ( x, y ) => 30 + 1.4 * Math.max( 0, Math.min( 1, ( y + 2 ) / 9 ) );
+	const streets = [ { id: 0, line: [ [ - 270, 0 ], [ 270, 0 ] ], wide: 5 }, { id: 1, line: [ [ - 60, 200 ], [ - 20, 7 ], [ 20, 7 ], [ 60, 200 ] ], wide: 3 } ];
+	const profiles = roadProfiles( streets, bank, half ), first = Math.hypot( 40, 193 );
+	for ( const x of [ - 12, 0, 12 ] ) assert.ok( Math.abs( profiles.get( 1 )( first + 20 + x ) - profiles.get( 0 )( 270 + x ) ) < 0.35, `${ profiles.get( 1 )( first + 20 + x ) - profiles.get( 0 )( 270 + x ) } at ${ x }` );
+	// (Far from it, it's on its own ground.)
+	assert.ok( Math.abs( profiles.get( 1 )( 20 ) - 31.4 ) < 0.15 );
+	// Two at a street's height apart, an upper one on a wall, stay so.
+	const wall = ( x, y ) => 30 + 5 * Math.max( 0, Math.min( 1, ( y + 2 ) / 9 ) ), split = roadProfiles( streets, wall, half );
+	assert.ok( split.get( 1 )( first + 20 ) - split.get( 0 )( 270 ) > 3.5 );
+
+} );
+
+test( 'where two steep streets meet, both are laid at one height round the corner', () => {
+
+	// (One climbs north from the junction, the other falls east: 8 m wide each, with sidewalks. A third runs by on a wall.)
+	const beds = [];
+	const bed = ( id, high, points ) => { for ( let i = 1; i < points.length; i ++ ) { const [ [ ax, ay ], [ bx, by ] ] = [ points[ i - 1 ], points[ i ] ]; beds.push( id, ax * 10, ay * 10, Math.round( high( ax, ay ) * 100 ), bx * 10, by * 10, Math.round( high( bx, by ) * 100 ), 40, 28 ); } };
+	bed( 1, ( x, y ) => 30 + y * 0.15, [ [ 0, 0 ], [ 0, 5 ], [ 0, 10 ], [ 0, 15 ], [ 0, 20 ], [ 0, 40 ] ] );
+	bed( 2, x => 30 - x * 0.15, [ [ - 40, 0 ], [ - 5, 0 ], [ 0, 0 ], [ 5, 0 ], [ 10, 0 ], [ 40, 0 ] ] );
+	bed( 3, () => 38, [ [ - 11, 40 ], [ - 11, 8 ] ] );
+	// By the corner the two are laid at one height: each level across to its own edge, there was a lip between them.
+	const roads = [ [ [], 0, 'path' ], [ [ 0, 0, 0, 400 ], 8, 'minor', null ], [ [ - 400, 0, 400, 0 ], 8, 'minor', null ] ], high = ( x, y ) => bedHeight( beds, x, y, 20 );
+	const apart = at => { const { segments, height } = streetField( roads, at ), [ one, two ] = [ 1, 2 ].map( road => segments.find( s => s.road === road ) ); return Math.abs( height( one, 4.3, 4.3 ) - height( two, 4.3, 4.3 ) - one.lift + two.lift ); };
+	assert.ok( apart( high ) > 0.5, `${ apart( high ) }` );
+	assert.ok( apart( Object.assign( high, { meeting: ( x, y, street ) => meetingAt( beds, x, y, street ) } ) ) < 0.03 );
+	assert.equal( meetingAt( beds, 3, 3, 1 ), 1 );
+	assert.equal( meetingAt( beds, 0, 30, 1 ), 0 );
+	// (The one on the wall isn't in it: it stays level across.)
+	assert.equal( meetingAt( beds, - 8, 8, 3 ), 0 );
+	assert.ok( Math.abs( bedHeight( beds, - 11, 14, 20 ) - 38 ) < 0.05 );
 
 } );

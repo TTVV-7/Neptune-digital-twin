@@ -47,6 +47,9 @@ export function regionOf( [ lat, lon ] = [ 49, - 123 ] ) {
 
 }
 
+/** How high a street's edge is at ( x, y ), its middle there at `line` and the ground at `spot`: level across, or as the ground is where that's higher, and by a junction of two steep ones wherever it is (road-profiles.js's meetingAt). */
+export const acrossAt = ( at, street, x, y, line, spot ) => line <= spot ? spot : at.meeting && line - spot > 0.02 ? line - ( line - spot ) * at.meeting( x, y, street ) : line;
+
 /**
  * The streets as places to be near: near( e, n, ways ) and so on.
  * @param roads the city's; at the ground's height
@@ -197,7 +200,7 @@ export function streetField( roads, at ) {
 	const height = ( s, x, y ) => {
 
 		const dx = x - s.ax, dy = y - s.ay, t = Math.min( s.long, Math.max( 0, reached( s, dx * s.ux + dy * s.uy, dy * s.ux - dx * s.uy ) ) );
-		return Math.max( at( s.ax + s.ux * t, s.ay + s.uy * t ), at( x, y ) ) + s.lift;
+		return acrossAt( at, s.road, x, y, at( s.ax + s.ux * t, s.ay + s.uy * t ), at( x, y ) ) + s.lift;
 
 	};
 
@@ -212,7 +215,8 @@ export function streetField( roads, at ) {
 		const corner = ( k, o ) => {
 
 			const d = s.long * k / n, t = k === 0 && s.before ? o * halfTurn( s.before, s ) : k === n && s.after ? s.long - o * halfTurn( s, s.after ) : d;
-			return [ t, o, Math.max( at( s.ax + s.ux * d, s.ay + s.uy * d ), at( s.ax + s.ux * t - s.uy * o, s.ay + s.uy * t + s.ux * o ) ) ];
+			const x = s.ax + s.ux * t - s.uy * o, y = s.ay + s.uy * t + s.ux * o;
+			return [ t, o, acrossAt( at, s.road, x, y, at( s.ax + s.ux * d, s.ay + s.uy * d ), at( x, y ) ) ];
 
 		};
 		const a = corner( k, s.half ), c = corner( k + 1, - s.half );
@@ -838,6 +842,24 @@ export class Sheet {
 
 }
 
+/**
+ * A piece of sidewalk with a street on either side, [ x, y, m out from the kerb, m along, … ] a corner, cut in two along the
+ * line as far from the one as from the other, each half measured by its own street; null where it isn't one.
+ * @param s the street it's measured by now; others those its square's corners are nearest to; edgeOf the field's
+ */
+export function islandHalves( ring, s, others, edgeOf ) {
+
+	const o = others.find( o => o && o.road !== s.road && Math.abs( o.ux * s.uy - o.uy * s.ux ) < 0.5 );
+	if ( ! o ) return null;
+	const far = ring.map( ( [ x, y ] ) => [ edgeOf( s, x, y ), edgeOf( o, x, y ) ] );
+	// (Not where a corner's cut round: that's neither's own edge.)
+	if ( ring.some( ( p, i ) => Math.abs( Math.min( ...far[ i ] ) - p[ 2 ] ) > 0.12 ) ) return null;
+	const both = ring.map( ( p, i ) => [ ...p, far[ i ][ 1 ] - far[ i ][ 0 ] ] ), last = ring[ 0 ].length;
+	const by = ( half, t ) => half.map( p => { const [ x, y ] = p; return [ x, y, edgeOf( t, x, y ), t.run + ( x - t.ax ) * t.ux + ( y - t.ay ) * t.uy, ...p.slice( 4, last ) ]; } );
+	return [ by( keep( both, p => p[ last ] ), s ), by( keep( both, p => - p[ last ] ), o ) ];
+
+}
+
 // The part of a ring whose value ( v ) is over 0, cut straight across where it passes it; `cut` takes the cut's ends.
 export function keep( ring, value, cut = null ) {
 
@@ -1213,7 +1235,14 @@ export function buildPavement( { roads, size, crossings, field, built, land, at,
 		if ( out.length > 2 ) {
 
 			const top = keep( out, p => WALK - p[ 2 ] ), beyond = keep( keep( out, p => p[ 2 ] - WALK ), p => WALK + VERGE - p[ 2 ] );
-			if ( top.length > 2 ) walks.fan( top.map( ( [ x, y, e, along ] ) => [ - x, topAt( s, x, y, e, foot( x, y ) ), y, along, Math.max( e, 0.02 ) ] ) );
+			if ( top.length > 2 ) {
+
+				// (On a narrow island each half is laid from its own street's kerb, to a line down its middle: by the square, the slabs' lines ran crooked from one side's to the other's.)
+				const laid = top.map( ( [ x, y, e, along ] ) => [ x, y, e, along, topAt( s, x, y, e, foot( x, y ) ) ] ), halves = islandHalves( laid, s, four.map( c => nearest[ c ] ), field.edgeOf );
+				for ( const half of halves ?? [ laid ] ) if ( half.length > 2 ) walks.fan( half.map( ( [ x, y, e, along, h ] ) => [ - x, h, y, along, Math.max( e, 0.02 ) ] ) );
+
+			}
+
 			// (Its end, down to the grass.)
 			if ( none ) keep( keep( keep( ring, p => p[ 2 ] ), p => WALK - p[ 2 ] ), p => p[ 4 ], ends );
 			if ( ends.length === 2 ) {
@@ -1244,7 +1273,7 @@ export function buildPavement( { roads, size, crossings, field, built, land, at,
 	const tiles = [ walks, verges ].map( sheet => sheet.index.length / 3 );
 	return {
 		walks: walks.mesh( walkMaterial, 'sidewalks' ), verges: verges.mesh( landMaterial, 'land' ),
-		test: onPavement( field, paved, scraps.size ? ( x, y ) => scraps.has( ( Math.round( x / CELL ) + over ) * wide + Math.round( y / CELL ) + over ) : null ),
+		test: onPavement( field, paved, scraps.size ? { cell: CELL, over, wide, spots: scraps } : null ),
 		count: { squares: squares.length / 2, walks: tiles[ 0 ], verges: tiles[ 1 ] },
 	};
 
@@ -1359,23 +1388,35 @@ function scrapsOf( squares, corner, edges, over, wide ) {
 }
 
 /** That test for a square shaped in the background (square-shapes.js), made when it's first asked. */
-export function pavementTest( roads, at, ground, { town, lived } ) {
+export function pavementTest( roads, at, ground, { town, lived, scraps = null } ) {
 
 	let test = null;
-	return ( e, n ) => {
+	return Object.assign( ( e, n ) => {
 
-		if ( ! test ) { const field = streetField( roads, at ); test = onPavement( field, pavedBy( { town, lived, ...samplerOf( ground ) }, field ) ); }
+		if ( ! test ) { const field = streetField( roads, at ); test = onPavement( field, pavedBy( { town, lived, ...samplerOf( ground ) }, field ), scraps ); }
 		return test( e, n );
 
-	};
+	}, { scraps } );
 
 }
 
-// Whether a spot's on a sidewalk. (Made out here because it's kept as long as the city is: made in
-// buildPavement() it kept everything that was worked out there with it, 4 MB a square.)
-const onPavement = ( field, paved, scrap = null ) => ( e, n ) => {
+// Whether a spot's on one of those scraps (scrapsOf's, by the grid's corners: within `by` cells of one).
+const onScrap = ( { cell, over, wide, spots }, e, n, by ) => {
 
-	const q = field.near( e, n );
-	return !! q && q.edge > 0 && q.edge < WALK && paved( q.s, e, n ) && ! scrap?.( e, n );
+	const x = e / cell + over, y = n / cell + over;
+	for ( let i = Math.ceil( x - by ); i <= x + by; i ++ ) for ( let j = Math.ceil( y - by ); j <= y + by; j ++ ) if ( spots.has( i * wide + j ) ) return true;
+	return false;
 
 };
+
+/** Whether a spot's on a strip between streets that's laid as roadway: a tree or a light put there stood in the middle of the road. `onWalk` is a built square's. */
+export const strandedTest = onWalk => onWalk?.scraps ? ( e, n ) => onScrap( onWalk.scraps, e, n, 1 ) : () => false;
+
+// Whether a spot's on a sidewalk. (Made out here because it's kept as long as the city is: made in
+// buildPavement() it kept everything that was worked out there with it, 4 MB a square.)
+const onPavement = ( field, paved, scraps = null ) => Object.assign( ( e, n ) => {
+
+	const q = field.near( e, n );
+	return !! q && q.edge > 0 && q.edge < WALK && paved( q.s, e, n ) && ! ( scraps && onScrap( scraps, e, n, 0.5 ) );
+
+}, { scraps } );
