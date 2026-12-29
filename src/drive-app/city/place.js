@@ -1,4 +1,5 @@
 import { CLEAR, deckHeights, dense } from './decks.js';
+import { levelMouths } from './deck-mouths.js';
 import { boxRound, gradePitches, pitchTest, planSports } from './sports-plan.js';
 import { bulkGrounds, bulkRings, conveyorsOf, planHeaps, planQuays } from './bulk-plan.js';
 import { levelDocks, planDocks } from './docks-plan.js';
@@ -2591,10 +2592,10 @@ export async function buildPlace( { lat, lon, half: asked, most = Infinity, name
 			const line = [];
 			for ( let i = 0; i < flat.length; i += 2 ) line.push( [ flat[ i ] / 10, flat[ i + 1 ] / 10 ] );
 			// (A town's street has its sidewalks on the same shelf: pavement.js.)
-			return [ { id, line, wide: width / 2, ...( width >= 6 && ! roads[ id ][ 7 ] && countryside( line ) < 1 ? { shelf: 2.8 } : {} ) } ];
+			return [ { id, line, wide: width / 2, name: roads[ id ][ 7 ] === HIGHWAY ? 'highway' : streetNames.get( roads[ id ] ), ...( width >= 6 && ! roads[ id ][ 7 ] && countryside( line ) < 1 ? { shelf: 2.8 } : {} ) } ];
 
 		} );
-		for ( const [ id, profile ] of roadProfiles( streets.filter( one => ! profiles.has( one.id ) ), shored, half ) ) profiles.set( id, profile );
+		for ( const [ id, profile ] of roadProfiles( streets.map( one => profiles.has( one.id ) ? { ...one, was: profiles.get( one.id ) } : one ), shored, half ) ) profiles.set( id, profile );
 		roads.forEach( ( [ line, width, cls ], index ) => {
 
 			if ( cls === 'path' || skip.has( index ) ) return;
@@ -2851,6 +2852,18 @@ export async function buildPlace( { lat, lon, half: asked, most = Infinity, name
 			if ( lanes[ was ] ) lanes[ road[ 0 ].slice( 0, 4 ).join() ] = lanes[ was ];
 			if ( ! overpass.has( index ) ) { road[ 4 ] = 0; road[ 5 ] = 1; counts.ramps ++; }
 
+		} );
+		// (And level with each other where they meet.)
+		counts.mouths = levelMouths( roads, {
+			ground: ( x, y ) => Math.max( 0, lie( x, y ) ), half,
+			split( index, line ) {
+
+				pieceOf[ roads.length ] = pieceOf[ index ];
+				roads.push( [ line, ...roads[ index ].slice( 1 ) ] );
+				for ( const about of [ streetNames, ownRoads ] ) if ( about.has( roads[ index ] ) ) about.set( roads[ roads.length - 1 ], about.get( roads[ index ] ) );
+
+			},
+			follow( from, line ) { const said = lanes[ from.slice( 0, 4 ).join() ]; if ( said ) lanes[ line.slice( 0, 4 ).join() ] = said; },
 		} );
 
 	}
