@@ -101,6 +101,8 @@ test( 'all of it is drawn, on a slope too, and what can be hit has a name the bo
 	assert.equal( count, LINES.length + 8 );
 	assert.ok( group.children.length >= 15 );
 	assert.equal( buildPlots( { lines, things: [], rings: [] }, ( e, n ) => n > 0 ? 9 : 0 ).count, 0 );
+	// (Out in the roadway there's none, but a rail along a road's edge is measured from its middle, and stays.)
+	assert.equal( buildPlots( { lines, things: [], rings: [] }, () => 5, { laid: () => true } ).count, 1 );
 	for ( const name of [ ...LINES, 'bedLeaves', 'bedMixed', 'bedTall', 'bedFlowers', 'bedBare', 'gardenHut', 'compost', 'gardenTap', 'plotSeat', 'plotGate', 'charger' ] ) assert.ok( CITY_HITS.has( SMASH[ name ]?.[ 0 ] ), name );
 
 } );

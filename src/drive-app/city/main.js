@@ -1586,7 +1586,7 @@ async function openCity( id, { hold = false } = {} ) {
 			if ( built.openRoofs ) built.group.add( built.openRoofs.group );
 			built.gates = data.gates ? buildGates( data.gates, built.heightAt ) : null;
 			if ( built.gates ) built.group.add( built.gates.group );
-			built.plots = data.plots ? buildPlots( data.plots, built.heightAt ) : null;
+			built.plots = data.plots ? buildPlots( data.plots, built.heightAt, { laid: laidTest( built.onWalk ) } ) : null;
 			if ( built.plots ) built.group.add( built.plots.group );
 			built.poles = data.poles ? buildPoles( data.poles, built.heightAt ) : null;
 			if ( built.poles ) built.group.add( built.poles.group );

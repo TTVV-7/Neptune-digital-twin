@@ -227,7 +227,7 @@ export async function furnishSquare( square, planted, { models, crowd, look, sma
 		[ 'grounds', () => { if ( city.grounds ) put( 'grounds', buildGrounds( city.grounds, at ), shadows ); } ],
 		[ 'pins', () => { if ( city.golf?.pins.length ) put( 'pins', buildPins( city.golf.pins, at ), shadows ); } ],
 		[ 'gates', () => { if ( city.gates ) put( 'gates', buildGates( city.gates, at ), shadows ); } ],
-		[ 'plots', () => { if ( city.plots ) put( 'plots', buildPlots( city.plots, at ), shadows ); } ],
+		[ 'plots', () => { if ( city.plots ) put( 'plots', buildPlots( city.plots, at, { laid: laidTest( onWalk ) } ), shadows ); } ],
 		[ 'windmills', () => { if ( city.windmills ) put( 'windmills', buildWindmills( city.windmills, at ), shadows ); } ],
 		[ 'statues', () => { if ( city.statues ) put( 'statues', buildStatues( city.statues, at ), shadows ); } ],
 		[ 'poles', () => { if ( city.poles ) put( 'poles', buildPoles( city.poles, at ), shadows ); } ],
