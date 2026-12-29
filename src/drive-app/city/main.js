@@ -169,7 +169,7 @@ import { createTouchUi, onTouch, tapWord } from './touch-ui.js';
 import { createQuality } from './quality.js';
 import { carryOn, watchGraphics } from './graphics-lost.js';
 import { createFloor, drawRatio, MOST_PIXELS } from './picture-size.js';
-import { couldNotOpen, createGuard, keepSpot, lastSpot, watchWait } from './hold-up.js';
+import { couldNotOpen, createGuard, keepSpot, keepStage, lastSpot, lastStage, watchWait } from './hold-up.js';
 import { createYou } from './you.js';
 import { spotOfFriend } from '../friend-list.js';
 import { createOthers } from './others.js';
@@ -232,6 +232,7 @@ const sunOffset = lights.sun.position.clone().normalize().multiplyScalar( 140 );
 // (Back from a page the browser killed, hold-up.js: at the same spot, before anything reads the address.)
 const tabStore = ( () => { try { return globalThis.sessionStorage; } catch { return null; } } )();
 const lastPage = lastSpot( { storage: tabStore, href: location.href } );
+const lastReached = lastStage( { storage: tabStore } );
 if ( lastPage.here ) history.replaceState( null, '', carryOn( new URL( location.href ), lastPage.here, { small: touch && lastPage.killed } ) );
 else if ( touch && lastPage.killed && lastPage.waiting ) {
 
@@ -1210,6 +1211,7 @@ async function elevationPicture( url ) {
 // the car's there and drawn).
 // A phone whose map took longer than this (ms) goes without the shops' real names.
 const SLOW_MAP = 9000;
+let settling = 0;
 async function openCity( id, { hold = false } = {} ) {
 
 
@@ -1220,7 +1222,9 @@ async function openCity( id, { hold = false } = {} ) {
 	// Tell it how far along we are, and let the page breathe so its taps get through.
 	// (Not while it's out of sight, where a browser makes each breath a second long.)
 	const breathe = async () => { if ( ! document.hidden ) await new Promise( resolve => setTimeout( resolve, 0 ) ); };
-	const stage = async ( value, label ) => { waiting.heard(); load?.progress( value, label ); await breathe(); };
+	const reached = step => keepStage( { storage: tabStore, stage: step } );
+	clearTimeout( settling );
+	const stage = async ( value, label, step ) => { reached( step ); waiting.heard(); load?.progress( value, label ); await breathe(); };
 	$( 'go' ).disabled = true;
 	stats.add( 'city_asked', onWhat() );
 	waiting.start();
@@ -1228,7 +1232,7 @@ async function openCity( id, { hold = false } = {} ) {
 	view.drawn = 0;
 	try {
 
-		await stage( 0.04, 'Fetching the map' );
+		await stage( 0.04, 'Fetching the map', 'map' );
 
 		// Everything that's fetched, asked for at once and side by side with the map, not one after
 		// another as each is come to below (each is kept, so asking here only starts it): the models,
@@ -1382,7 +1386,7 @@ async function openCity( id, { hold = false } = {} ) {
 
 		// ?trees=0 leaves the parks' trees out (a slow computer, and the tests).
 		const trees = new URLSearchParams( location.search ).get( 'trees' ) !== '0';
-		await stage( 0.12, 'Reading the streets' );
+		await stage( 0.12, 'Reading the streets', 'streets' );
 		// What its streets have of their own: canopies, lamp posts, trolley wires, brick (street-character.js).
 		const characterComing = loadCharacter( data.region );
 		setLaid( characterOf( data ) );
@@ -1477,7 +1481,7 @@ async function openCity( id, { hold = false } = {} ) {
 		// bin) is put on any of those; `claimed` is the last of them, for whatever scatters things.
 		const onFeature = featureTest( features );
 
-		await stage( 0.3, 'Raising the buildings' );
+		await stage( 0.3, 'Raising the buildings', 'buildings' );
 		if ( GROUND ) await loadGround();
 		const exclude = hero || icons?.replaced.size ? new Set( [ ...hero ? replacedBy( data.buildings ) : [], ...icons?.replaced ?? [] ] ) : undefined;
 		// (A listed city's a lot to hold twice over: not on a phone.)
@@ -1500,14 +1504,14 @@ async function openCity( id, { hold = false } = {} ) {
 		flung.name = 'flung';
 		built.smash = startSmash( flung, built.heightAt, scoreHit );
 		// Shopfronts with their real names, from OpenStreetMap (not part of what you crash into).
-		await stage( 0.5, 'Opening the shops' );
+		await stage( 0.5, 'Opening the shops', 'shops' );
 		const shopList = await ( asked?.shops ?? data.shops ?? within( shopsComing, 2500 ) );
 		await characterComing;
 		built.shops = buildShops( shopList, built.footprints, built.heightAt, { place: spec.place ? data : null, city: data, small: touch } );
 		built.group.add( built.shops.group );
 		// Sidewalks a curb above the road, cut round the junctions, in place of the flat strips (not
 		// where the Gastown block has its own).
-		await stage( 0.56, 'Laying the sidewalks' );
+		await stage( 0.56, 'Laying the sidewalks', 'sidewalks' );
 		const walkData = built.onWalk ?? await ( asked?.walks ?? null );
 		if ( walkData && ! built.onWalk ) {
 
@@ -1641,7 +1645,7 @@ async function openCity( id, { hold = false } = {} ) {
 		// (Nobody else is out on a race track.)
 		const net = buildNet( data.drive === 'race' ? { ...data, roads: data.roads.filter( road => road[ 6 ] !== 4 ) } : data, crossings );
 		// The mountains and shores round it, out to the horizon.
-		await stage( 0.66, 'Shaping the mountains' );
+		await stage( 0.66, 'Shaping the mountains', 'mountains' );
 		const far = await ( asked?.far ?? null );
 		if ( far ) built.group.add( buildFar( far, { haze: AIR } ) );
 		drawnBeyond( false );
@@ -1701,7 +1705,7 @@ async function openCity( id, { hold = false } = {} ) {
 
 		} );
 		// Cut into squares, so only what's in view and near is drawn.
-		await stage( 0.72, 'Planting the trees' );
+		await stage( 0.72, 'Planting the trees', 'trees' );
 		openUp( built.group, built.under.openings );
 		built.tiles = tileCity( built.group, { skip: new Set( [ 'far', 'water', 'stand', 'platform', 'shed', 'shed-glass', 'service', 'service-name', 'bulk', 'landing' ] ), purse: arrivals.purse } );
 		useFastRaycast( built.colliders );
@@ -1749,7 +1753,7 @@ async function openCity( id, { hold = false } = {} ) {
 
 		}
 
-		await stage( 0.82, 'Parking the cars' );
+		await stage( 0.82, 'Parking the cars', 'cars' );
 		// The construction library's models: cars for the parked boxes, the port's
 		// machines, trains.
 		try {
@@ -1901,7 +1905,7 @@ async function openCity( id, { hold = false } = {} ) {
 		// What's been added since the first cut (squares' paving, car parks, bridges, wires) in squares too.
 		openUp( built.group, built.under.openings );
 		built.lateTiles = tileCity( built.group, { skip: new Set( [ 'far', 'water', 'grass', 'stand', 'platform', 'shed', 'shed-glass', 'service', 'service-name', 'bulk', 'landing' ] ), purse: arrivals.purse } );
-		await stage( 0.92, 'Placing the landmarks' );
+		await stage( 0.92, 'Placing the landmarks', 'landmarks' );
 		// The landmarks (Blender's models), solid like the buildings.
 		try {
 
@@ -2005,7 +2009,7 @@ async function openCity( id, { hold = false } = {} ) {
 		camera.position.set( w * 0.25, Math.max( w, h ) * 0.3, - h * 0.6 );
 		camera.lookAt( 0, 0, 0 );
 		// (Going straight in, once the ride's there too: below.)
-		if ( ! hold ) { await stage( 0.96, 'Getting the light ready' ); await readyShaders(); }
+		if ( ! hold ) { await stage( 0.96, 'Getting the light ready', 'light' ); await readyShaders(); }
 
 	} catch ( err ) {
 
@@ -2020,6 +2024,9 @@ async function openCity( id, { hold = false } = {} ) {
 
 		waiting.stop();
 		view.opening = false;
+		// (The first pictures are when the graphics take everything in: told apart from driving on.)
+		reached( 'first look' );
+		settling = setTimeout( () => reached( 'later' ), 10000 );
 		$( 'loading' ).hidden = true;
 		$( 'go' ).disabled = false;
 		if ( ! hold ) load?.ready();
@@ -2662,6 +2669,7 @@ if ( lastPage.killed ) {
 
 	wentWrong( 'page_killed', { once: true } );
 	if ( lastPage.lived !== null ) countCrash( 'closed', lastPage.lived );
+	if ( lastReached ) stats.once( 'city_killed_at', `${ systemOf( { agent: navigator.userAgent, touches: navigator.maxTouchPoints } ) } ${ lastReached }` );
 	stats.once( 'city_killed_while', lastPage.opening ? 'opening' : 'driving' );
 	// (Closed a second time in the one tab: the smaller square didn't fit either.)
 	if ( lastPage.kills > 1 ) stats.once( 'city_killed_while', 'again' );

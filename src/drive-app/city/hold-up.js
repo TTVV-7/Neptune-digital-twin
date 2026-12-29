@@ -58,6 +58,27 @@ export function lastSpot( { storage, href, now = Date.now(), name = 'city' } ) {
 
 }
 
+// How far the page has got opening its place, noted as each step starts: a page closed in the middle of
+// one has no chance to say. (Read once as the next page opens, and let go.)
+const stageKey = name => `world-drive.${ name }-stage`;
+export function keepStage( { storage, stage, name = 'city' } ) {
+
+	try { storage.setItem( stageKey( name ), stage ); } catch { /* full, or private mode */ }
+
+}
+
+export function lastStage( { storage, name = 'city' } ) {
+
+	try {
+
+		const stage = storage.getItem( stageKey( name ) );
+		storage.removeItem( stageKey( name ) );
+		return stage;
+
+	} catch { return null; }
+
+}
+
 // Crashed some other way (its 3D graphics lost): the next page here is to go as lightly as after a kill.
 export function countKill( { storage, name = 'city' } ) {
 
