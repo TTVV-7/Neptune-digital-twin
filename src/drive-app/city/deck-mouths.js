@@ -167,6 +167,70 @@ export function levelEnds( roads, { ground, follow, still = new Set() } ) {
 
 }
 
+/**
+ * Where raised streets cross (a quay and a bridge, all of it on arches): each is level as far as the others are wide. They agree in the middle
+ * only, so one that climbed to it ran into the side of the other, half a metre and more under its top.
+ * @returns how many ends were changed
+ */
+export function levelJoints( roads, { half = Infinity, follow, still = new Set() } ) {
+
+	const joints = new Map();
+	for ( const [ id, [ line, width, kind, heights, , , bored ] ] of roads.entries() ) if ( kind !== 'path' && ! bored ) for ( let i = 0; i < line.length; i += 2 ) {
+
+		// (Which ways it goes from there.)
+		const k = `${ line[ i ] },${ line[ i + 1 ] }`, end = i === 0 || i === line.length - 2;
+		if ( ! heights && ! end ) continue;
+		if ( ! joints.has( k ) ) joints.set( k, [] );
+		for ( const j of [ i - 2, i + 2 ] ) if ( j >= 0 && j < line.length ) { const x = line[ j ] - line[ i ], y = line[ j + 1 ] - line[ i + 1 ], long = Math.hypot( x, y ) || 1; joints.get( k ).push( { id, end, back: j < i, width, raised: !! heights, ux: x / long, uy: y / long } ); }
+
+	}
+
+	let changed = 0;
+	for ( const [ k, arms ] of joints ) {
+
+		if ( arms.length < 3 || arms.filter( a => a.raised ).length < 2 ) continue;
+		const [ jx, jy ] = k.split( ',' ).map( v => v / 10 );
+		if ( Math.abs( jx ) > half - 2 || Math.abs( jy ) > half - 2 ) continue;
+		for ( const arm of arms ) {
+
+			if ( ! arm.end || ! arm.raised || still.has( arm.id ) ) continue;
+			let flat = 0;
+			for ( const o of arms ) {
+
+				const cos = Math.abs( o.ux * arm.ux + o.uy * arm.uy );
+				if ( o.id !== arm.id && o.raised && cos < 0.85 ) flat = Math.max( flat, ( o.width / 2 + arm.width / 2 * cos ) / Math.sqrt( 1 - cos * cos ) );
+
+			}
+
+			const road = roads[ arm.id ];
+			let points = road[ 3 ].map( ( h, i ) => [ road[ 0 ][ i * 2 ] / 10, road[ 0 ][ i * 2 + 1 ] / 10, h / 10 ] );
+			if ( arm.back ) points.reverse();
+			const total = lengthOf( points ), top = points[ 0 ][ 2 ];
+			flat = Math.min( flat, 14 );
+			if ( ! flat || total < flat + 6 ) continue;
+			const step = top - spotAt( points, flat ).h;
+			if ( Math.abs( step ) < 0.25 || Math.abs( step ) > MOST ) continue;
+			const run = Math.min( total - flat, Math.max( 10, Math.abs( step ) * EASE ) ), all = [];
+			let gone = 0;
+			points.forEach( ( p, i ) => { gone += i ? Math.hypot( p[ 0 ] - points[ i - 1 ][ 0 ], p[ 1 ] - points[ i - 1 ][ 1 ] ) : 0; all.push( [ gone, ...p ] ); } );
+			for ( let d = flat; d < flat + run + APART; d += APART ) { const m = Math.min( d, flat + run ); if ( ! all.some( p => Math.abs( p[ 0 ] - m ) < 0.8 ) ) { const p = spotAt( points, m ); all.push( [ m, p.x, p.y, p.h ] ); } }
+			all.sort( ( a, b ) => a[ 0 ] - b[ 0 ] );
+			points = all.map( ( [ d, x, y, h ] ) => { const t = Math.min( 1, Math.max( 0, ( d - flat ) / run ) ); return [ x, y, d <= flat ? top : h + step * ( 1 - t * t * ( 3 - 2 * t ) ) ]; } );
+			if ( arm.back ) points.reverse();
+			const was = road[ 0 ], now = points.flatMap( ( [ x, y ] ) => [ Math.round( x * 10 ), Math.round( y * 10 ) ] );
+			follow?.( was, now );
+			road[ 0 ] = now;
+			road[ 3 ] = points.map( p => Math.round( p[ 2 ] * 10 ) );
+			changed ++;
+
+		}
+
+	}
+
+	return changed;
+
+}
+
 function spotAt( points, d ) {
 
 	for ( let i = 1; i < points.length; i ++ ) {

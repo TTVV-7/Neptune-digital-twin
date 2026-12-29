@@ -1,7 +1,7 @@
 // Where a raised road joins a wider one (src/drive-app/city/deck-mouths.js), and the sidewalks' ends and scraps at the
 // same kind of junction (pavement.js).   node scripts/test-city-deck-mouths.mjs
 import assert from 'node:assert/strict';
-import { levelEnds, levelMouths } from '../src/drive-app/city/deck-mouths.js';
+import { levelEnds, levelJoints, levelMouths } from '../src/drive-app/city/deck-mouths.js';
 import { islandHalves, strandedTest } from '../src/drive-app/city/pavement.js';
 
 const dm = pts => pts.flatMap( p => p.map( v => Math.round( v * 10 ) ) );
@@ -29,6 +29,20 @@ const highway = () => [ dm( [ [ - 200, 0 ], [ 200, 0 ] ] ), 16, 'major', [ 100, 
 	assert.equal( a[ 3 ].at( - 1 ), 100 );
 	assert.equal( b[ 3 ][ 0 ], 100, 'both pieces as high where they meet' );
 	assert.equal( b[ 3 ].at( - 1 ), 20 );
+
+}
+
+// A quay that climbs to a bridge it crosses, all of it raised: level for as far as the bridge is wide, then down as before. The bridge stays.
+{
+
+	const bridge = [ [ dm( [ [ 0, - 80 ], [ 0, 0 ] ] ), 11, 'major', [ 93, 93 ], [], 0, 0, 0 ], [ dm( [ [ 0, 0 ], [ 0, 80 ] ] ), 11, 'major', [ 93, 93 ], [], 0, 0, 0 ] ];
+	const quay = [ dm( [ [ 120, 0 ], [ 30, 0 ], [ 0, 0 ] ] ), 12, 'major', [ 50, 60, 93 ], [], 0, 0, 0 ], roads = [ ...bridge, quay ], was = structuredClone( bridge );
+	assert.equal( levelJoints( roads, {} ), 1 );
+	assert.deepEqual( bridge, was );
+	for ( let d = 115; d <= 120; d ++ ) assert.ok( Math.abs( at( quay, d ) - 9.3 ) < 0.06, `level at ${ d }: ${ at( quay, d ) }` );
+	for ( let d = 0; d < 119; d ++ ) assert.ok( Math.abs( at( quay, d + 1 ) - at( quay, d ) ) < 0.2, `no step at ${ d }` );
+	assert.equal( quay[ 3 ][ 0 ], 50 );
+	assert.equal( levelJoints( roads, {} ), 0, 'once is enough' );
 
 }
 

@@ -1,5 +1,5 @@
 import { CLEAR, deckHeights, dense } from './decks.js';
-import { levelMouths } from './deck-mouths.js';
+import { levelJoints, levelMouths } from './deck-mouths.js';
 import { boxRound, gradePitches, pitchTest, planSports } from './sports-plan.js';
 import { bulkGrounds, bulkRings, conveyorsOf, planHeaps, planQuays } from './bulk-plan.js';
 import { levelDocks, planDocks } from './docks-plan.js';
@@ -2878,6 +2878,7 @@ export async function buildPlace( { lat, lon, half: asked, most = Infinity, name
 
 		} );
 		// (And level with each other where they meet.)
+		const follow = ( from, line ) => { const said = lanes[ from.slice( 0, 4 ).join() ]; if ( said ) lanes[ line.slice( 0, 4 ).join() ] = said; };
 		counts.mouths = levelMouths( roads, {
 			ground: ( x, y ) => Math.max( 0, lie( x, y ) ), half,
 			split( index, line ) {
@@ -2887,8 +2888,9 @@ export async function buildPlace( { lat, lon, half: asked, most = Infinity, name
 				for ( const about of [ streetNames, ownRoads ] ) if ( about.has( roads[ index ] ) ) about.set( roads[ roads.length - 1 ], about.get( roads[ index ] ) );
 
 			},
-			follow( from, line ) { const said = lanes[ from.slice( 0, 4 ).join() ]; if ( said ) lanes[ line.slice( 0, 4 ).join() ] = said; },
+			follow,
 		} );
+		counts.joints = levelJoints( roads, { half, follow } );
 
 	}
 

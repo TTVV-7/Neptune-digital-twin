@@ -1745,7 +1745,7 @@ function buildRoads( city, colliders, group, at, close = null ) {
 		if ( region ) {
 
 			paintCrossings( plan.crossings, region, field, lines.white );
-			const made = buildPavement( { roads: city.roads, size: city.size, crossings: plan.crossings, field, built: close.built, land: close.land, at, walkMaterial: materialOf( `walk-${ region.laid }` ), landMaterial: close.material, fill: ( ring, s ) => surfaceBy( s.road ).fill( ring, surfaceBy( s.road ) === roads || isRed( s.road ) ? null : s ), onLot: lotTest( city.lots ) } );
+			const made = buildPavement( { roads: city.roads, size: city.size, crossings: plan.crossings, field, built: close.built, land: close.land, at, walkMaterial: materialOf( `walk-${ region.laid }` ), landMaterial: close.material, fill: ( ring, s ) => surfaceBy( s.road ).fill( ring, surfaceBy( s.road ) === roads || isRed( s.road ) ? null : s ), surfaceOf: surfaceBy, onLot: lotTest( city.lots ) } );
 			add( colliders, made.walks, 'sidewalks' );
 			add( colliders, made.verges, 'land' );
 			onWalk = walksOf( city, made.test );
