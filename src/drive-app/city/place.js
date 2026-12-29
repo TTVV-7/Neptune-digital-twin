@@ -2567,11 +2567,11 @@ export async function buildPlace( { lat, lon, half: asked, most = Infinity, name
 
 		// (Between a river's walls the water's bed is no part of the ground: a street along the quay doesn't lean down to it.)
 		const before = part_?.bank ? heights.map( ( h, i ) => kinds[ i ] === SEA ? part_.bank : h ) : heights.slice(), target = new Float32Array( heights.length ), near = new Float32Array( heights.length ).fill( Infinity ), wide = new Float32Array( heights.length );
-		const ground = ( x, y ) => {
+		const ground = ( x, y, land = before ) => {
 
 			const c = Math.min( Math.max( ( x + half ) / spacing, 0 ), columns - 1.001 ), r = Math.min( Math.max( ( half - y ) / spacing, 0 ), rows - 1.001 );
 			const c0 = Math.floor( c ), r0 = Math.floor( r ), fc = c - c0, fr = r - r0, i = r0 * columns + c0;
-			const top = before[ i ] + ( before[ i + 1 ] - before[ i ] ) * fc, low = before[ i + columns ] + ( before[ i + columns + 1 ] - before[ i + columns ] ) * fc;
+			const top = land[ i ] + ( land[ i + 1 ] - land[ i ] ) * fc, low = land[ i + columns ] + ( land[ i + columns + 1 ] - land[ i + columns ] ) * fc;
 			return top + ( low - top ) * fr;
 
 		};
@@ -2579,11 +2579,11 @@ export async function buildPlace( { lat, lon, half: asked, most = Infinity, name
 		const profiles = profileHighways( ground, skip );
 		// (A famous drive's own road is laid to its own heights: setLand. The highways have theirs.)
 		// (By the water, as high as the land there is, not down to its bed.)
-		const shored = ( x, y ) => {
+		const shored = ( x, y, land = before ) => {
 
 			const c = Math.min( Math.max( Math.floor( ( x + half ) / spacing ), 0 ), columns - 2 ), r = Math.min( Math.max( Math.floor( ( half - y ) / spacing ), 0 ), rows - 2 ), i = r * columns + c;
 			const four = [ i, i + 1, i + columns, i + columns + 1 ], dry = four.filter( k => kinds[ k ] !== SEA );
-			return dry.length === 4 ? ground( x, y ) : dry.length ? Math.max( ground( x, y ), dry.reduce( ( sum, k ) => sum + before[ k ], 0 ) / dry.length ) : Math.max( 1, ground( x, y ) );
+			return dry.length === 4 ? ground( x, y, land ) : dry.length ? Math.max( ground( x, y, land ), dry.reduce( ( sum, k ) => sum + land[ k ], 0 ) / dry.length ) : Math.max( 1, ground( x, y, land ) );
 
 		};
 		const streets = drive ? [] : roads.flatMap( ( [ flat, width, cls ], id ) => {
@@ -2595,49 +2595,69 @@ export async function buildPlace( { lat, lon, half: asked, most = Infinity, name
 			return [ { id, line, wide: width / 2, name: roads[ id ][ 7 ] === HIGHWAY ? 'highway' : streetNames.get( roads[ id ] ), ...( width >= 6 && ! roads[ id ][ 7 ] && countryside( line ) < 1 ? { shelf: 2.8 } : {} ) } ];
 
 		} );
-		for ( const [ id, profile ] of roadProfiles( streets.map( one => profiles.has( one.id ) ? { ...one, was: profiles.get( one.id ) } : one ), shored, half ) ) profiles.set( id, profile );
 		// In a town the height map has its houses and trees in it, a metre or three up and down between streets that are flat:
 		// the land leaves a street's height over a longer way there. What's further off than that is a hill, and stays one.
 		const EASY_LAND = 24, town = new Set( streets.filter( one => one.shelf ).map( one => one.id ) ), slow = new Uint8Array( heights.length );
-		roads.forEach( ( [ line, width, cls ], index ) => {
+		// (`only`: the streets it's brought to, all of them unless said.)
+		const bring = ( only = null ) => {
 
-			if ( cls === 'path' || skip.has( index ) ) return;
-			const flat = width / 2 + 3, reach = flat + ( town.has( index ) ? 8 + EASY_LAND : 8 ), profile = profiles.get( index );
-			let along = 0, last = 0;
-			for ( let k = 0; k + 3 < line.length; k += 2 ) {
+			near.fill( Infinity );
+			roads.forEach( ( [ line, width, cls ], index ) => {
 
-				const x0 = line[ k ] / 10, y0 = line[ k + 1 ] / 10, x1 = line[ k + 2 ] / 10, y1 = line[ k + 3 ] / 10;
-				const ex = x1 - x0, ey = y1 - y0, l2 = ex * ex + ey * ey || 1;
-				along += last;
-				last = Math.sqrt( ex * ex + ey * ey );
-				const c0 = Math.max( 0, Math.floor( ( Math.min( x0, x1 ) - reach + half ) / spacing ) ), c1 = Math.min( columns - 1, Math.ceil( ( Math.max( x0, x1 ) + reach + half ) / spacing ) );
-				const r0 = Math.max( 0, Math.floor( ( half - Math.max( y0, y1 ) - reach ) / spacing ) ), r1 = Math.min( rows - 1, Math.ceil( ( half - Math.min( y0, y1 ) + reach ) / spacing ) );
-				for ( let r = r0; r <= r1; r ++ ) for ( let c = c0; c <= c1; c ++ ) {
+				if ( cls === 'path' || skip.has( index ) || only && ! only.has( index ) ) return;
+				const flat = width / 2 + 3, reach = flat + ( town.has( index ) ? 8 + EASY_LAND : 8 ), profile = profiles.get( index );
+				let along = 0, last = 0;
+				for ( let k = 0; k + 3 < line.length; k += 2 ) {
 
-					const i = r * columns + c;
-					if ( kinds[ i ] === SEA ) continue;
-					const x = - half + c * spacing, y = half - r * spacing;
-					const t = Math.max( 0, Math.min( 1, ( ( x - x0 ) * ex + ( y - y0 ) * ey ) / l2 ) );
-					const d = Math.hypot( x - x0 - ex * t, y - y0 - ey * t );
-					if ( d > reach || d >= near[ i ] ) continue;
-					near[ i ] = d; wide[ i ] = flat; slow[ i ] = town.has( index ) ? 1 : 0; target[ i ] = profile ? profile( along + last * t ) : ground( x0 + ex * t, y0 + ey * t );
+					const x0 = line[ k ] / 10, y0 = line[ k + 1 ] / 10, x1 = line[ k + 2 ] / 10, y1 = line[ k + 3 ] / 10;
+					const ex = x1 - x0, ey = y1 - y0, l2 = ex * ex + ey * ey || 1;
+					along += last;
+					last = Math.sqrt( ex * ex + ey * ey );
+					const c0 = Math.max( 0, Math.floor( ( Math.min( x0, x1 ) - reach + half ) / spacing ) ), c1 = Math.min( columns - 1, Math.ceil( ( Math.max( x0, x1 ) + reach + half ) / spacing ) );
+					const r0 = Math.max( 0, Math.floor( ( half - Math.max( y0, y1 ) - reach ) / spacing ) ), r1 = Math.min( rows - 1, Math.ceil( ( half - Math.min( y0, y1 ) + reach ) / spacing ) );
+					for ( let r = r0; r <= r1; r ++ ) for ( let c = c0; c <= c1; c ++ ) {
+
+						const i = r * columns + c;
+						if ( kinds[ i ] === SEA ) continue;
+						const x = - half + c * spacing, y = half - r * spacing;
+						const t = Math.max( 0, Math.min( 1, ( ( x - x0 ) * ex + ( y - y0 ) * ey ) / l2 ) );
+						const d = Math.hypot( x - x0 - ex * t, y - y0 - ey * t );
+						if ( d > reach || d >= near[ i ] ) continue;
+						near[ i ] = d; wide[ i ] = flat; slow[ i ] = town.has( index ) ? 1 : 0; target[ i ] = profile ? profile( along + last * t ) : ground( x0 + ex * t, y0 + ey * t );
+
+					}
 
 				}
 
+			} );
+			let count = 0;
+			for ( let i = 0; i < heights.length; i ++ ) {
+
+				if ( near[ i ] === Infinity ) continue;
+				const hill = Math.min( 1, Math.max( 0, ( Math.abs( before[ i ] - target[ i ] ) - 2 ) / 3 ) ), over = 8 + slow[ i ] * EASY_LAND * ( 1 - hill );
+				const k = Math.max( 0, Math.min( 1, ( near[ i ] - wide[ i ] ) / over ) ), ease = k * k * ( 3 - 2 * k );
+				heights[ i ] = Math.max( 0.4, target[ i ] + ( before[ i ] - target[ i ] ) * ease );
+				count ++;
+
 			}
+			return count;
 
-		} );
-		let count = 0;
-		for ( let i = 0; i < heights.length; i ++ ) {
+		};
+		// A lane or a driveway in a town goes by the land its streets leave, not by the height map's: it stood on a bank of its own
+		// a metre or two over a parking lot that had been brought down to the street.
+		const lanes = town.size ? streets.filter( one => ! one.shelf && one.wide < 3 && ! profiles.has( one.id ) ) : [];
+		if ( lanes.length ) {
 
-			if ( near[ i ] === Infinity ) continue;
-			const hill = Math.min( 1, Math.max( 0, ( Math.abs( before[ i ] - target[ i ] ) - 2 ) / 3 ) ), over = 8 + slow[ i ] * EASY_LAND * ( 1 - hill );
-			const k = Math.max( 0, Math.min( 1, ( near[ i ] - wide[ i ] ) / over ) ), ease = k * k * ( 3 - 2 * k );
-			heights[ i ] = Math.max( 0.4, target[ i ] + ( before[ i ] - target[ i ] ) * ease );
-			count ++;
+			const was = heights.slice();
+			bring( town );
+			const eased = heights.slice();
+			for ( const one of lanes ) one.land = ( x, y ) => shored( x, y, eased );
+			heights.set( was );
 
 		}
 
+		for ( const [ id, profile ] of roadProfiles( streets.map( one => profiles.has( one.id ) ? { ...one, was: profiles.get( one.id ) } : one ), ( x, y ) => shored( x, y ), half ) ) profiles.set( id, profile );
+		const count = bring();
 		beds = bedsOf( streets.map( one => ( { ...one, profile: profiles.get( one.id ) } ) ), { heights, columns, rows, spacing, half, still: i => kinds[ i ] === SEA } );
 		return count;
 

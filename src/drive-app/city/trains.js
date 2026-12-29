@@ -24,9 +24,9 @@ const LIVERIES = [ 0xb3202c, 0x1f5f9f, 0x2f7f4f, 0xe0a41c, 0x5a2f7f, 0xd8dcdc, 0
  * @param rails, trams the city's tracks ([ east, north, ... ] in dm)
  * @param freight whether its trains are freight trains (else passenger ones)
  * @param city its record, for the streetcars it's known by (streetcars.js)
- * @param built whether a spot's in a building; skip whether it's another's to draw (Gastown's block)
+ * @param built whether a spot's in a building; skip whether it's another's to draw (Gastown's block); asphalt how high the road's top is (pavement.js's asphaltTop), where it's known
  */
-export function buildTrains( models, net, at, { rails = [], trams = [], freight = true, city = null, built = () => false, skip = null } = {} ) {
+export function buildTrains( models, net, at, { rails = [], trams = [], freight = true, city = null, built = () => false, skip = null, asphalt = null } = {} ) {
 
 	const group = new Group();
 	group.name = 'trains';
@@ -97,8 +97,11 @@ export function buildTrains( models, net, at, { rails = [], trams = [], freight 
 
 			// As high as the street is there: its edges come up to the ground beside them where that's
 			// higher (build.js), and it's flat from one edge to the other.
+			// (Or as the street's laid, where that's known: 3 cm over it with what the strips below add.)
 			const top = p => {
 
+				const laid = asphalt?.( p.e, p.n ) ?? null;
+				if ( laid !== null ) return laid - 0.19;
 				const spot = net.nearest( p.e, p.n, 14 ), here = at( p.e, p.n ), half = spot?.edge.width / 2;
 				if ( ! spot || Math.abs( spot.off ) > half + 0.5 ) return here;
 				along( spot.edge.middle, spot.d, c );
@@ -107,7 +110,7 @@ export function buildTrains( models, net, at, { rails = [], trams = [], freight 
 
 			};
 
-			const steps = Math.ceil( way.length / 3 );
+			const steps = Math.ceil( way.length / ( asphalt ? 2 : 3 ) );
 			for ( let i = 0; i < steps; i ++ ) {
 
 				along( way, way.length * i / steps, a );

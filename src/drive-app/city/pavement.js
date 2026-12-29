@@ -1178,6 +1178,40 @@ export function buildPavement( { roads, size, crossings, field, built, land, at,
 		return false;
 
 	};
+	// Whether some of a piece whose corners all are in strips isn't in any: never if one strip has them all.
+	const holed = ring => {
+
+		const [ x0, y0 ] = ring[ 0 ];
+		for ( const s of field.listAt( x0, y0 ) ) if ( ring.every( ( [ x, y ] ) => { const dx = x - s.ax, dy = y - s.ay, t = dx * s.ux + dy * s.uy; return t > - 0.02 && t < s.long + 0.02 && Math.abs( dx * s.uy - dy * s.ux ) < s.half - 0.02; } ) ) return false;
+		// (Along each of its sides: how much of that each strip has, one after another.)
+		for ( let i = 0; i < ring.length; i ++ ) {
+
+			const [ x, y ] = ring[ i ], [ x1, y1 ] = ring[ ( i + 1 ) % ring.length ], spans = [];
+			for ( const s of field.listAt( ( x + x1 ) / 2, ( y + y1 ) / 2 ) ) {
+
+				let from = 0, to = 1;
+				for ( const [ a, by, low, high ] of [ [ ( x - s.ax ) * s.ux + ( y - s.ay ) * s.uy, ( x1 - x ) * s.ux + ( y1 - y ) * s.uy, 0, s.long ], [ ( x - s.ax ) * s.uy - ( y - s.ay ) * s.ux, ( x1 - x ) * s.uy - ( y1 - y ) * s.ux, - s.half, s.half ] ] ) {
+
+					if ( Math.abs( by ) < 1e-6 ) { if ( a < low || a > high ) to = - 1; continue; }
+					const t0 = ( low - a ) / by, t1 = ( high - a ) / by;
+					from = Math.max( from, Math.min( t0, t1 ) ); to = Math.min( to, Math.max( t0, t1 ) );
+
+				}
+
+				if ( to > from ) spans.push( [ from, to ] );
+
+			}
+
+			spans.sort( ( a, b ) => a[ 0 ] - b[ 0 ] );
+			let on = 0.02;
+			for ( const [ from, to ] of spans ) if ( from <= on ) on = Math.max( on, to );
+			if ( on < 0.98 ) return true;
+
+		}
+
+		return false;
+
+	};
 	// Scraps of sidewalk with a street on every side, where several run together: roadway, as it's laid there.
 	const scraps = scrapsOf( squares, corner, edges, over, wide );
 	const worths = new Float32Array( edges.length ).fill( NaN );
@@ -1216,7 +1250,8 @@ export function buildPavement( { roads, size, crossings, field, built, land, at,
 		};
 		// The roadway the streets' own strips leave out.
 		const road = keep( ring, p => - p[ 2 ] );
-		if ( road.length > 2 && road.some( p => ! inStrip( p[ 0 ], p[ 1 ] ) ) ) fill( road.map( ( [ x, y ] ) => [ - x, foot( x, y ) - 0.006, y, x, y ] ), s );
+		// (Between two strips there's a hole with all its corners on one or the other: a sliver of grass in the asphalt.)
+		if ( road.length > 2 && ( road.some( p => ! inStrip( p[ 0 ], p[ 1 ] ) ) || holed( road ) ) ) fill( road.map( ( [ x, y ] ) => [ - x, foot( x, y ) - 0.006, y, x, y ] ), s );
 		if ( none && ! onLot?.( mx, my ) ) {
 
 			const near = keep( some ? keep( ring, p => - p[ 4 ] ) : ring, p => p[ 2 ] ), out = keep( near, p => WALK - p[ 2 ] );
@@ -1384,6 +1419,28 @@ function scrapsOf( squares, corner, edges, over, wide ) {
 
 	for ( const k of scraps ) set( k, - 0.6 );
 	return scraps;
+
+}
+
+/** How high the asphalt's top is at ( e, n ), to the triangle, or null off it: what's laid in a street (tram rails) neither sinks under it nor floats. */
+export function asphaltTop( roads, at ) {
+
+	const field = streetField( roads, at );
+	return ( e, n ) => {
+
+		let high = null;
+		for ( const s of field.listAt( e, n ) ) {
+
+			const dx = e - s.ax, dy = n - s.ay, t = dx * s.ux + dy * s.uy;
+			if ( s.deck || t < 0 || t > s.long || Math.abs( dx * s.uy - dy * s.ux ) > s.half ) continue;
+			const h = field.laid( s, e, n );
+			if ( high === null || h > high ) high = h;
+
+		}
+
+		return high;
+
+	};
 
 }
 

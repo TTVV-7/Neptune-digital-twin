@@ -13,11 +13,12 @@ const MOST = 12;		// m a road's moved from its ground at most
 const TIE = 2.5;	// m: how near another street a dead end counts as on it
 const LANE = 2.95;	// m: half the width of the narrowest street that isn't a lane or a driveway
 const HALVES = 6, STRIP = 15, TERRACE = 2.5, SPLIT = 4;	// m between the edges of two streets that run side by side, less than which they're one road's halves, or with one name (a strip of trees or tram tracks between); and m up or down between two that are not, or with one name
+const MOUTH = 5;	// m past a street's sidewalk over which a driveway goes over from its slope to its own
 const NARROW = 2.6;	// m between two streets' edges, less than which there's no room for a sidewalk to climb from one to the other
 const EASY = 1.2, ROUGH = 5;	// m/s2 up and down at 20 m/s: smooth enough as it is, and wanting all of it
 
 /**
- * @param roads [ { id, line: [ [ x, y ], ... ] (m), wide (half its width, if known), was( d ) (how high it is so far, `d` m along: a highway, cut into the land), name (what it's called, or anything a road's two halves share) } ]
+ * @param roads [ { id, line: [ [ x, y ], ... ] (m), wide (half its width, if known), was( d ) (how high it is so far, `d` m along: a highway, cut into the land), name (what it's called, or anything a road's two halves share), land( x, y ) (if it goes by other than `ground`) } ]
  * @param ground( x, y ) the land's height
  * @param half half the square's side (m): what's by its edge keeps its height, so that the next square's road meets it
  * (Or by another edge, `edge( x, y )`; and no street moved more than `most` m.)
@@ -26,15 +27,17 @@ const EASY = 1.2, ROUGH = 5;	// m/s2 up and down at 20 m/s: smooth enough as it 
 export function roadProfiles( roads, ground, half, { most = MOST, edge = ( x, y ) => Math.abs( x ) > half - 12 || Math.abs( y ) > half - 12 } = {} ) {
 
 	const nodes = new Map(), xs = [], ys = [], raw = [], fixed = [], links = [], runs = [];
-	const add = ( x, y, high ) => { xs.push( x ); ys.push( y ); raw.push( high ?? ground( x, y ) ); fixed.push( edge( x, y ) ); links.push( [] ); return xs.length - 1; };
+	let land = ground;
+	const add = ( x, y, high ) => { xs.push( x ); ys.push( y ); raw.push( high ?? land( x, y ) ); fixed.push( edge( x, y ) ); links.push( [] ); return xs.length - 1; };
 	const shared = ( [ x, y ], high ) => { const key = `${ Math.round( x * 10 ) },${ Math.round( y * 10 ) }`; if ( ! nodes.has( key ) ) nodes.set( key, add( x, y, high ) ); return nodes.get( key ); };
 	// The points where streets meet or end; between them, points evenly spaced (the map's own corners come as they like,
 	// and uneven ones even out unevenly).
 	const uses = new Map(), keyOf = ( [ x, y ] ) => `${ Math.round( x * 10 ) },${ Math.round( y * 10 ) }`;
 	for ( const { line } of roads ) line.forEach( ( p, i ) => uses.set( keyOf( p ), ( uses.get( keyOf( p ) ) ?? 0 ) + ( i && i < line.length - 1 ? 1 : 2 ) ) );
-	// (The highways first: a street that meets one is as high as it is.)
-	for ( const { id, line, wide = 0, was, name } of [ ...roads.filter( r => r.was ), ...roads.filter( r => ! r.was ) ] ) {
+	// (The highways first: a street that meets one is as high as it is. The lanes, which go by a `land` of their own, last.)
+	for ( const { id, line, wide = 0, was, name, land: own } of [ ...roads.filter( r => r.was ), ...roads.filter( r => ! r.was && ! r.land ), ...roads.filter( r => ! r.was && r.land ) ] ) {
 
+		land = own ?? ground;
 		const at = [ shared( line[ 0 ], was?.( 0 ) ) ], along = [ 0 ];
 		let far = 0, from = 0;
 		for ( let i = 1; i < line.length; i ++ ) {
@@ -368,6 +371,21 @@ export function bedsOf( streets, { heights, still, off = OFF, lift = Infinity, .
 
 	}
 
+	// (And a steep street that a lane with heights of its own comes out on: the lane's mouth lies on that one's slope, bedHeight.)
+	const at = new Map(), keyOf = ( [ x, y ] ) => Math.round( x * 10 ) * 1048576 + Math.round( y * 10 );
+	streets.forEach( ( { line, shelf = SHOULDER }, s ) => { if ( own[ s ] && shelf < 0.5 ) for ( const p of [ line[ 0 ], line[ line.length - 1 ] ] ) at.set( keyOf( p ), s ); } );
+	if ( at.size ) streets.forEach( ( { line, shelf = SHOULDER, profile }, s ) => {
+
+		if ( own[ s ] || shelf < 0.5 ) return;
+		let far = 0;
+		for ( let i = 0; i < line.length; i ++ ) {
+
+			if ( i ) far += Math.hypot( line[ i ][ 0 ] - line[ i - 1 ][ 0 ], line[ i ][ 1 ] - line[ i - 1 ][ 1 ] );
+			if ( at.has( keyOf( line[ i ] ) ) && Math.max( Math.abs( profile( far + 6 ) - profile( far ) ), Math.abs( profile( far ) - profile( Math.max( 0, far - 6 ) ) ) ) > 0.3 ) { own[ s ] = true; break; }
+
+		}
+
+	} );
 	const beds = [];
 	streets.forEach( ( { id, line, wide, shelf = SHOULDER, profile: even }, k ) => {
 
@@ -546,6 +564,29 @@ export function bedHeight( beds, x, y, land ) {
 
 	if ( ! seen ) return land;
 	if ( seen === 1 ) return past < 0 ? SEEN[ 0 ] : Math.max( land, SEEN[ 0 ] - past * BANK );
+	// (A lane or a driveway that meets a street with a sidewalk crosses that as it lies, uphill or down, and is level across
+	// only from a few metres on: up a steep street its mouth stood out over the sidewalk on one side, and was dug into it on the other.)
+	for ( let m = 0; m < seen * 5; m += 5 ) {
+
+		const a = meets[ SEEN[ m + 4 ] * 2 ], b = meets[ SEEN[ m + 4 ] * 2 + 1 ];
+		if ( ! a || SEEN[ m + 3 ] - SEEN[ m + 2 ] > 0.5 ) continue;
+		let theirs = 0, share = 0, most = 0;
+		for ( let n = 0; n < seen * 5; n += 5 ) {
+
+			const shelf = SEEN[ n + 3 ] - SEEN[ n + 2 ], c = meets[ SEEN[ n + 4 ] * 2 ], d = meets[ SEEN[ n + 4 ] * 2 + 1 ];
+			if ( shelf < 0.5 || ! c || ! ( c === a || c === b || d === a || d && d === b ) ) continue;
+			const t = Math.max( 0, Math.min( 1, ( SEEN[ n + 1 ] - SEEN[ n + 3 ] ) / MOUTH ) );
+			const by = 1 - t * t * ( 3 - 2 * t );
+			theirs += SEEN[ n ] * by;
+			share += by;
+			if ( by > most ) most = by;
+
+		}
+
+		if ( share ) SEEN[ m ] += ( theirs / share - SEEN[ m ] ) * most;
+
+	}
+
 	// (Where streets meet, a corner's as high as each at that one's edge, and between them by how near each is: ended at its
 	// own shelf's edge, one uphill had a step there of a metre and more. On a street, the others by it hardly count,
 	// least of all a narrow one with no sidewalk: along the top of a wall, it would lift the edge of the street below.

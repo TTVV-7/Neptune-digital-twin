@@ -48,7 +48,7 @@ import { buildWindmills, loadWindmills } from './windmills.js';
 import { landOf, startWildlife, wildCredits } from './wildlife.js';
 import { buildNet } from './roadnet.js';
 import { buildSignals, kerbside, loneSignals, signalSpots } from './signals.js';
-import { strandedTest } from './pavement.js';
+import { asphaltTop, strandedTest } from './pavement.js';
 import { buildRooftops } from './rooftops.js';
 import { coldness, STEAM } from './steam.js';
 import { createFireworks } from './fireworks.js';
@@ -1774,7 +1774,7 @@ async function openCity( id, { hold = false } = {} ) {
 			built.group.add( built.cyclists.group );
 			if ( data.runs?.length ) { built.skiers = buildSkiers( data.runs, built.heightAt ); built.group.add( built.skiers.group ); }
 			// Trains on the railways, streetcars where a built place has them.
-			built.trains = buildTrains( models, net, built.heightAt, { city: data, rails: extras.rails, trams: data.trams, freight: ! spec.place || spec.place.lon < - 30, built: buildingTest( built.footprints ), skip: block } );
+			built.trains = buildTrains( models, net, built.heightAt, { city: data, rails: extras.rails, trams: data.trams, freight: ! spec.place || spec.place.lon < - 30, built: buildingTest( built.footprints ), skip: block, asphalt: spec.place && data.trams?.length ? asphaltTop( data.roads, built.heightAt ) : null } );
 			built.group.add( built.trains.group );
 			// (And the cars that only stand there, in a port's yard.)
 			built.yardCars = buildYardCars( data, extras.rails, built.heightAt, { busy: built.trains.rails.lines.filter( line => line.kind === 'rail' && built.trains.rails.trains.some( t => t.line === line ) ), free: ( ( walled ) => ( e, n ) => ! roadsNear( e, n, 3.5 ) && ! walled( e, n ) )( buildingTest( built.footprints ) ) } );
