@@ -20,7 +20,7 @@ import { characterOf } from './street-character.js';
 import { swaying } from './wind.js';
 import { whole } from './slices.js';
 import { kerbKinds, lampsOf } from './new-york-kerb.js';
-import { mirrored } from './signals.js';
+import { mirrored, strandedTest } from './signals.js';
 import { ownStops } from './new-york-plan.js';
 import { european } from './regions.js';
 import { lotTest, postsIn } from './car-parks.js';
@@ -329,6 +329,7 @@ export function* propsParts( city, kinds, { at, roadsNear, nearestRoad, nearestS
 	// Trees and street things OSM has inside a street's width (a junction's signal on the centre line,
 	// a boulevard tree where the street's drawn wider than it is) go out to its kerb; a few tries, since
 	// one street's kerb can be in the next street at a junction, and left out if still in the road.
+	const stranded = strandedTest( roadsNear, onWalk );
 	const kerb = fn => ( east, north ) => {
 
 		for ( let pass = 0; pass < 4; pass ++ ) {
@@ -355,7 +356,7 @@ export function* propsParts( city, kinds, { at, roadsNear, nearestRoad, nearestS
 
 		}
 
-		fn( east, north );
+		if ( ! stranded( east, north ) ) fn( east, north );
 
 	};
 

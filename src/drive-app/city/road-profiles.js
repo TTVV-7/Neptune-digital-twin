@@ -132,6 +132,10 @@ export function roadProfiles( roads, ground, half, { most = MOST, edge = ( x, y 
 
 	} );
 
+	// Whether two streets share a point of the map near there.
+	const points = runs.map( ( { at } ) => new Set( at ) );
+	const meet = ( one, other, x, y ) => runs[ one ].at.some( i => points[ other ].has( i ) && Math.hypot( xs[ i ] - x, ys[ i ] - y ) < 30 );
+
 	// The two halves of one wide road, the map's two lines, are as high as each other beside each other: the height map has
 	// them up to a metre and more apart, and where they all but touch that was a wall between them.
 	const halves = [];
@@ -179,6 +183,35 @@ export function roadProfiles( roads, ground, half, { most = MOST, edge = ( x, y 
 
 	} );
 
+	// Where the map has one street's edge over another's with no point the two share (one that turns round beside a street it
+	// doesn't meet, say), the narrower is as high as the wider there: it was a ragged step across the road.
+	const lapped = [];
+	runs.forEach( ( { at, wide }, run ) => at.forEach( i => {
+
+		if ( ! wide || fixed[ i ] && ! ends.has( i ) || links[ i ].length > 4 ) return;
+		let least = - 0.3, by = null;
+		for ( let dx = - 10; dx <= 10; dx += 10 ) for ( let dy = - 10; dy <= 10; dy += 10 ) {
+
+			const list = cells.get( cellOf( xs[ i ] + dx, ys[ i ] + dy ) ) ?? [];
+			for ( let n = 0; n < list.length; n += 3 ) {
+
+				const other = runs[ list[ n ] ].wide, a = list[ n + 1 ], b = list[ n + 2 ];
+				if ( list[ n ] === run || other < wide || other === wide && list[ n ] > run || other < LANE || a === i || b === i ) continue;
+				const ex = xs[ b ] - xs[ a ], ey = ys[ b ] - ys[ a ], t = Math.max( 0, Math.min( 1, ( ( xs[ i ] - xs[ a ] ) * ex + ( ys[ i ] - ys[ a ] ) * ey ) / ( ex * ex + ey * ey || 1 ) ) );
+				const gap = Math.hypot( xs[ a ] + ex * t - xs[ i ], ys[ a ] + ey * t - ys[ i ] ) - wide - other;
+				if ( gap >= least || Math.abs( raw[ i ] - raw[ a ] - ( raw[ b ] - raw[ a ] ) * t ) > TERRACE || meet( run, list[ n ], xs[ i ], ys[ i ] ) ) continue;
+				least = gap;
+				by = [ i, a, b, t, 1 ];
+
+			}
+
+		}
+
+		if ( by ) lapped.push( by );
+
+	} ) );
+	for ( const by of lapped ) { fixed[ by[ 0 ] ] = false; halves.push( by ); }
+
 	// How much each spot wants evening: how its height bends, the worst of what's near it along the road.
 	const bend = new Float64Array( count );
 	for ( const { at, along } of runs ) for ( let i = 1; i + 1 < at.length; i ++ ) {
@@ -189,6 +222,7 @@ export function roadProfiles( roads, ground, half, { most = MOST, edge = ( x, y 
 	}
 
 	for ( const i of mouths ) bend[ i ] = ROUGH;
+	for ( const [ i ] of lapped ) bend[ i ] = ROUGH;
 	let want = Float64Array.from( bend, b => Math.min( 1, Math.max( 0, ( b - EASY ) / ( ROUGH - EASY ) ) ) );
 	for ( let pass = 0; pass < 12; pass ++ ) {
 

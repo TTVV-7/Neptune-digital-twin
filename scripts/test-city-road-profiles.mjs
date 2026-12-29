@@ -154,3 +154,18 @@ test( 'the two halves of one wide road are as high as each other; a terrace abov
 	assert.ok( run( 0.05, [ 'King Street', 'King Street' ], 30 ) > 1.4 );	// (a wide strip of grass)
 
 } );
+
+test( 'a street that lies over the edge of another it never meets is as high as that is there', () => {
+
+	// (A bank of 1.4 m between the two of them, 7 m apart; each 8 m wide.)
+	const bank = ( x, y ) => 30 + 1.4 * Math.max( 0, Math.min( 1, ( y + 2 ) / 9 ) );
+	const streets = [ { id: 0, line: [ [ - 270, 0 ], [ 270, 0 ] ], wide: 5 }, { id: 1, line: [ [ - 60, 200 ], [ - 20, 7 ], [ 20, 7 ], [ 60, 200 ] ], wide: 3 } ];
+	const profiles = roadProfiles( streets, bank, half ), first = Math.hypot( 40, 193 );
+	for ( const x of [ - 12, 0, 12 ] ) assert.ok( Math.abs( profiles.get( 1 )( first + 20 + x ) - profiles.get( 0 )( 270 + x ) ) < 0.35, `${ profiles.get( 1 )( first + 20 + x ) - profiles.get( 0 )( 270 + x ) } at ${ x }` );
+	// (Far from it, it's on its own ground.)
+	assert.ok( Math.abs( profiles.get( 1 )( 20 ) - 31.4 ) < 0.15 );
+	// Two at a street's height apart, an upper one on a wall, stay so.
+	const wall = ( x, y ) => 30 + 5 * Math.max( 0, Math.min( 1, ( y + 2 ) / 9 ) ), split = roadProfiles( streets, wall, half );
+	assert.ok( split.get( 1 )( first + 20 ) - split.get( 0 )( 270 ) > 3.5 );
+
+} );

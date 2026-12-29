@@ -2,6 +2,7 @@
 // same kind of junction (pavement.js).   node scripts/test-city-deck-mouths.mjs
 import assert from 'node:assert/strict';
 import { levelEnds, levelMouths } from '../src/drive-app/city/deck-mouths.js';
+import { islandHalves } from '../src/drive-app/city/pavement.js';
 
 const dm = pts => pts.flatMap( p => p.map( v => Math.round( v * 10 ) ) );
 const at = ( road, d ) => { const [ line, , , heights ] = road; for ( let i = 1, from = 0; i < heights.length; i ++ ) { const long = Math.hypot( line[ i * 2 ] - line[ i * 2 - 2 ], line[ i * 2 + 1 ] - line[ i * 2 - 1 ] ) / 10; if ( d <= from + long ) return ( heights[ i - 1 ] + ( heights[ i ] - heights[ i - 1 ] ) * ( d - from ) / long ) / 10; from += long; } return heights.at( - 1 ) / 10; };
@@ -68,3 +69,21 @@ console.log( 'ok   raised roads are level with the wider ones they join' );
 }
 
 console.log( 'ok   and with the streets they come down to' );
+
+// A narrow island between two streets: its paving is measured from the street on each side, to its middle.
+{
+
+	const street = ( road, ay, uy ) => ( { road, run: 0, ax: 0, ay, ux: 0, uy, long: 100, half: 4 } ), a = { ...street( 0, 0, 1 ), ax: - 6 }, b = { ...street( 1, 100, - 1 ), ax: 6 };
+	const edgeOf = ( s, x ) => Math.abs( x - s.ax ) - s.half, spot = ( x, y ) => [ x, y, Math.min( edgeOf( a, x ), edgeOf( b, x ) ), y, 0 ];
+	const ring = [ spot( - 0.6, 10 ), spot( 0.4, 10 ), spot( 0.4, 11 ), spot( - 0.6, 11 ) ], halves = islandHalves( ring, a, [ a, b, b, a ], edgeOf );
+	const wide = half => Math.max( ...half.map( p => p[ 0 ] ) ) - Math.min( ...half.map( p => p[ 0 ] ) );
+	assert.ok( Math.abs( wide( halves[ 0 ] ) - 0.6 ) < 1e-6 && Math.abs( wide( halves[ 1 ] ) - 0.4 ) < 1e-6 );
+	for ( const half of halves ) assert.ok( Math.abs( Math.max( ...half.map( p => p[ 2 ] ) ) - 2 ) < 1e-6 );
+	assert.ok( halves[ 1 ].every( p => Math.abs( p[ 3 ] - ( 100 - p[ 1 ] ) ) < 1e-6 ), "along its own street's way" );
+	// (One street, or two that cross: as it was.)
+	assert.equal( islandHalves( ring, a, [ a, a, null, a ], edgeOf ), null );
+	assert.equal( islandHalves( ring, a, [ a, { ...b, ux: 1, uy: 0 } ], edgeOf ), null );
+
+}
+
+console.log( "ok   an island's paving is laid from both its kerbs" );

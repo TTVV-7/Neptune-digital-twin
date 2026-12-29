@@ -27,13 +27,31 @@ export const NOW = { clock: 0 };
 export const kerbside = city => !! city?.origin && regionOf( city.origin ).laid === 1;
 const GLOW = { red: 0xff2a14, amber: 0xffa000, green: 0x1dff7a };
 
+// Whether a spot's on what was a strip between two streets, too narrow for a sidewalk and so laid as roadway (scrapsOf,
+// pavement.js): a tree or a light there stood in the middle of the road.
+const STRIP = 1.4;
+export const strandedTest = ( roadsNear, onWalk ) => ( e, n ) => {
+
+	if ( ! onWalk || onWalk( e, n ) || ! roadsNear( e, n, STRIP ) ) return false;
+	for ( let k = 0; k < 4; k ++ ) {
+
+		const x = Math.cos( k * Math.PI / 4 ) * STRIP, y = Math.sin( k * Math.PI / 4 ) * STRIP;
+		if ( roadsNear( e + x, n + y, 0 ) && roadsNear( e - x, n - y, 0 ) ) return true;
+
+	}
+
+	return false;
+
+};
+
 /**
  * Where the signals stand: [ { e, n, heading (props.js's), approach, left (on the street's left, its arm the other way) } ].
  * @param roadsNear whether a road comes within a margin of a spot; built whether it's in a building
+ * @param stranded whether it's on a strip that's laid as roadway (strandedTest)
  * @param twin how wide (m) a one-way street has to be to have another on its left, as New York's avenues do
  * @param low whether they're kerbside( city )
  */
-export function signalSpots( net, { roadsNear, built = () => false, low = false, twin = low ? 8.5 : Infinity } ) {
+export function signalSpots( net, { roadsNear, built = () => false, stranded = () => false, low = false, twin = low ? 8.5 : Infinity } ) {
 
 	const spots = [];
 	for ( const { e, n, ue, un, half, cross, back, approach } of net.posts ) {
@@ -45,7 +63,7 @@ export function signalSpots( net, { roadsNear, built = () => false, low = false,
 			for ( const [ on, out ] of [ ...low ? [ [ - back + 0.4, half + 0.62 ], [ - back - 0.8, half + 0.7 ], [ - back - 2, half + 0.8 ], [ - back - 3.6, half + 0.9 ] ] : [], [ cross + 1.6, half + 1.1 ], [ cross + 2.8, half + 1.1 ], [ cross + 1.6, half + 2.2 ], [ cross + 4, half + 2.4 ], [ - back + 0.6, half + 1.1 ], [ - back - 1, half + 1.3 ], [ - back - 3, half + 1.6 ] ] ) {
 
 				const x = e + ue * on + un * out * side, y = n + un * on - ue * out * side;
-				if ( on > 34 || roadsNear( x, y, 0.3 ) || built( x, y ) ) continue;
+				if ( on > 34 || roadsNear( x, y, 0.3 ) || built( x, y ) || stranded( x, y ) ) continue;
 				spot = { e: x, n: y, heading: Math.atan2( ue, - un ), approach, ...side < 0 && { left: true } };
 				break;
 

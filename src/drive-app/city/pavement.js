@@ -838,6 +838,24 @@ export class Sheet {
 
 }
 
+/**
+ * A piece of sidewalk with a street on either side, [ x, y, m out from the kerb, m along, … ] a corner, cut in two along the
+ * line as far from the one as from the other, each half measured by its own street; null where it isn't one.
+ * @param s the street it's measured by now; others those its square's corners are nearest to; edgeOf the field's
+ */
+export function islandHalves( ring, s, others, edgeOf ) {
+
+	const o = others.find( o => o && o.road !== s.road && Math.abs( o.ux * s.uy - o.uy * s.ux ) < 0.5 );
+	if ( ! o ) return null;
+	const far = ring.map( ( [ x, y ] ) => [ edgeOf( s, x, y ), edgeOf( o, x, y ) ] );
+	// (Not where a corner's cut round: that's neither's own edge.)
+	if ( ring.some( ( p, i ) => Math.abs( Math.min( ...far[ i ] ) - p[ 2 ] ) > 0.12 ) ) return null;
+	const both = ring.map( ( p, i ) => [ ...p, far[ i ][ 1 ] - far[ i ][ 0 ] ] ), last = ring[ 0 ].length;
+	const by = ( half, t ) => half.map( p => { const [ x, y ] = p; return [ x, y, edgeOf( t, x, y ), t.run + ( x - t.ax ) * t.ux + ( y - t.ay ) * t.uy, ...p.slice( 4, last ) ]; } );
+	return [ by( keep( both, p => p[ last ] ), s ), by( keep( both, p => - p[ last ] ), o ) ];
+
+}
+
 // The part of a ring whose value ( v ) is over 0, cut straight across where it passes it; `cut` takes the cut's ends.
 export function keep( ring, value, cut = null ) {
 
@@ -1213,7 +1231,14 @@ export function buildPavement( { roads, size, crossings, field, built, land, at,
 		if ( out.length > 2 ) {
 
 			const top = keep( out, p => WALK - p[ 2 ] ), beyond = keep( keep( out, p => p[ 2 ] - WALK ), p => WALK + VERGE - p[ 2 ] );
-			if ( top.length > 2 ) walks.fan( top.map( ( [ x, y, e, along ] ) => [ - x, topAt( s, x, y, e, foot( x, y ) ), y, along, Math.max( e, 0.02 ) ] ) );
+			if ( top.length > 2 ) {
+
+				// (On a narrow island each half is laid from its own street's kerb, to a line down its middle: by the square, the slabs' lines ran crooked from one side's to the other's.)
+				const laid = top.map( ( [ x, y, e, along ] ) => [ x, y, e, along, topAt( s, x, y, e, foot( x, y ) ) ] ), halves = islandHalves( laid, s, four.map( c => nearest[ c ] ), field.edgeOf );
+				for ( const half of halves ?? [ laid ] ) if ( half.length > 2 ) walks.fan( half.map( ( [ x, y, e, along, h ] ) => [ - x, h, y, along, Math.max( e, 0.02 ) ] ) );
+
+			}
+
 			// (Its end, down to the grass.)
 			if ( none ) keep( keep( keep( ring, p => p[ 2 ] ), p => WALK - p[ 2 ] ), p => p[ 4 ], ends );
 			if ( ends.length === 2 ) {
