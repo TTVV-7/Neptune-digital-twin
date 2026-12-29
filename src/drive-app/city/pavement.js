@@ -21,6 +21,8 @@ const TOUCH = typeof navigator !== 'undefined' && navigator.maxTouchPoints > 0;
 export const WALK = 2.5;
 export const TOP = 0.33;
 const VERGE = 1.7, GUTTER = 0.34;
+// How long a sidewalk's end takes to come down (m).
+const RUN = 1.2;
 // The grid's squares round junctions, and a corner's radius between two streets proper, and at an alley.
 const CELL = TOUCH ? 1.5 : 1, ROUND = 4.2, ROUND_ALLEY = 1.6;
 // (A slip road's lies just under the highway it leaves, so the two don't flicker where they're one.)
@@ -888,10 +890,11 @@ export function keep( ring, value, cut = null ) {
  * The sidewalks, kerbs, gutters and verges.
  * @param land build.js's ground's own look: colour, splat, lay, as its points have them (for the verges)
  * @param fill( ring, street ) takes the bits of roadway a street's own strip leaves out (corners, dead ends): [ x, y, z, e, n ], and the stretch nearest: { road, ux, uy }
+ * @param surfaceOf( road ) what a street's laid with: anything that's the same for two of one kind
  * @param onLot( e, n ) whether a spot's in a car park: a lane through one has its tarmac beside it, not a verge
  * @return { walks, verges, test( e, n ): whether a spot's on a sidewalk }
  */
-export function buildPavement( { roads, size, crossings, field, built, land, at, walkMaterial, landMaterial, fill, onLot = null } ) {
+export function buildPavement( { roads, size, crossings, field, built, land, at, walkMaterial, landMaterial, fill, surfaceOf = () => 0, onLot = null } ) {
 
 	const walks = new Sheet( [ [ 'uv', 2 ] ] ), verges = new Sheet( [ [ 'color', 3 ], [ 'splat', 4 ], [ 'lay', 3 ] ] );
 	const paved = pavedBy( built, field ), highways = field.segments.some( s => s.highway );
@@ -1261,10 +1264,20 @@ export function buildPavement( { roads, size, crossings, field, built, land, at,
 			return ( l0 + ( l1 - l0 ) * fx ) * ( 1 - fy ) + ( l3 + ( l2 - l3 ) * fx ) * fy;
 
 		};
+		// (The sidewalk's top at a corner of a piece: where it ends beside a lane with none it comes down to the paving there, not off a step.)
+		const topOf = ( [ x, y, , , worth ], out, low = foot( x, y ) ) => { const h = topAt( s, x, y, out, low ), t = worth / RUN; return t < 1 ? low + 0.02 + ( h - low - 0.02 ) * Math.max( 0, t ) : h; };
 		// The roadway the streets' own strips leave out.
 		const road = keep( ring, p => - p[ 2 ] );
 		// (Between two strips there's a hole with all its corners on one or the other: a sliver of grass in the asphalt.)
-		if ( road.length > 2 && ( road.some( p => ! inStrip( p[ 0 ], p[ 1 ] ) ) || holed( road ) ) ) fill( road.map( ( [ x, y ] ) => [ - x, foot( x, y ) - 0.006, y, x, y ] ), s );
+		if ( road.length > 2 && ( road.some( p => ! inStrip( p[ 0 ], p[ 1 ] ) ) || holed( road ) ) ) {
+
+			// (Between a street of asphalt and one of stone the line runs along the wider one's edge, and past that as far from the one as from the other: by the square it was saw teeth.)
+			const own = surfaceOf( s.road ), k = four.find( c => nearest[ c ] && surfaceOf( nearest[ c ].road ) !== own ), o = k === undefined ? null : nearest[ k ];
+			const [ wide, slim ] = o && ( o.half - s.half || o.road - s.road ) > 0 ? [ o, s ] : [ s, o ], last = ring[ 0 ].length;
+			const off = o && road.map( p => { const e = field.edgeOf( wide, p[ 0 ], p[ 1 ] ); return [ ...p, Math.max( - e, field.edgeOf( slim, p[ 0 ], p[ 1 ] ) - e ) ]; } );
+			for ( const [ part, by ] of o ? [ [ keep( off, p => p[ last ] ), wide ], [ keep( off, p => - p[ last ] ), slim ] ] : [ [ road, s ] ] ) if ( part.length > 2 ) fill( part.map( ( [ x, y ] ) => [ - x, foot( x, y ) - 0.006, y, x, y ] ), by );
+
+		}
 		if ( none && ! onLot?.( mx, my ) ) {
 
 			const near = keep( some ? keep( ring, p => - p[ 4 ] ) : ring, p => p[ 2 ] ), out = keep( near, p => WALK - p[ 2 ] );
@@ -1286,7 +1299,7 @@ export function buildPavement( { roads, size, crossings, field, built, land, at,
 			if ( top.length > 2 ) {
 
 				// (On a narrow island each half is laid from its own street's kerb, to a line down its middle: by the square, the slabs' lines ran crooked from one side's to the other's.)
-				const laid = top.map( ( [ x, y, e, along ] ) => [ x, y, e, along, topAt( s, x, y, e, foot( x, y ) ) ] ), halves = islandHalves( laid, s, four.map( c => nearest[ c ] ), field.edgeOf );
+				const laid = top.map( p => [ p[ 0 ], p[ 1 ], p[ 2 ], p[ 3 ], topOf( p, p[ 2 ] ) ] ), halves = islandHalves( laid, s, four.map( c => nearest[ c ] ), field.edgeOf );
 				for ( const half of halves ?? [ laid ] ) if ( half.length > 2 ) walks.fan( half.map( ( [ x, y, e, along, h ] ) => [ - x, h, y, along, Math.max( e, 0.02 ) ] ) );
 
 			}
@@ -1295,12 +1308,12 @@ export function buildPavement( { roads, size, crossings, field, built, land, at,
 			if ( none ) keep( keep( keep( ring, p => p[ 2 ] ), p => WALK - p[ 2 ] ), p => p[ 4 ], ends );
 			if ( ends.length === 2 ) {
 
-				const [ a, b ] = ends, far = ring.reduce( ( p, q ) => q[ 4 ] < p[ 4 ] ? q : p ), low = p => foot( p[ 0 ], p[ 1 ] ) - 0.05, top = p => topAt( s, p[ 0 ], p[ 1 ], p[ 2 ], foot( p[ 0 ], p[ 1 ] ) );
+				const [ a, b ] = ends, far = ring.reduce( ( p, q ) => q[ 4 ] < p[ 4 ] ? q : p ), low = p => foot( p[ 0 ], p[ 1 ] ) - 0.05, top = p => topOf( p, p[ 2 ] );
 				walks.fan( [ [ - a[ 0 ], low( a ), a[ 1 ], a[ 3 ], 0 ], [ - b[ 0 ], low( b ), b[ 1 ], b[ 3 ], 0 ], [ - b[ 0 ], top( b ), b[ 1 ], b[ 3 ], 0.02 ], [ - a[ 0 ], top( a ), a[ 1 ], a[ 3 ], 0.02 ] ], [ ( a[ 0 ] + b[ 0 ] ) / 2 - far[ 0 ], far[ 1 ] - ( a[ 1 ] + b[ 1 ] ) / 2 ] );
 
 			}
 
-			if ( beyond.length > 2 ) verges.fan( beyond.map( ( [ x, y, e ] ) => { const t = ( e - WALK ) / VERGE, h = topAt( s, x, y, WALK ) - 0.006; return verge( x, y, h + ( at( x, y ) + 0.01 - h ) * t, s, 0 ); } ) );
+			if ( beyond.length > 2 ) verges.fan( beyond.map( p => { const [ x, y, e ] = p, t = ( e - WALK ) / VERGE, h = topOf( p, WALK, field.height( s, x, y ) ) - 0.006; return verge( x, y, h + ( at( x, y ) + 0.01 - h ) * t, s, 0 ); } ) );
 
 		}
 
@@ -1309,7 +1322,7 @@ export function buildPavement( { roads, size, crossings, field, built, land, at,
 			// The kerb's face along the line, toward the street.
 			const [ a, b ] = cut, low = ring.reduce( ( p, q ) => q[ 2 ] < p[ 2 ] ? q : p );
 			const mid = [ ( a[ 0 ] + b[ 0 ] ) / 2, ( a[ 1 ] + b[ 1 ] ) / 2 ];
-			walks.fan( [ [ - a[ 0 ], foot( a[ 0 ], a[ 1 ] ), a[ 1 ], a[ 3 ], 0 ], [ - b[ 0 ], foot( b[ 0 ], b[ 1 ] ), b[ 1 ], b[ 3 ], 0 ], [ - b[ 0 ], topAt( s, b[ 0 ], b[ 1 ], 0, foot( b[ 0 ], b[ 1 ] ) ), b[ 1 ], b[ 3 ], 0.02 ], [ - a[ 0 ], topAt( s, a[ 0 ], a[ 1 ], 0, foot( a[ 0 ], a[ 1 ] ) ), a[ 1 ], a[ 3 ], 0.02 ] ], [ mid[ 0 ] - low[ 0 ], low[ 1 ] - mid[ 1 ] ] );
+			walks.fan( [ [ - a[ 0 ], foot( a[ 0 ], a[ 1 ] ), a[ 1 ], a[ 3 ], 0 ], [ - b[ 0 ], foot( b[ 0 ], b[ 1 ] ), b[ 1 ], b[ 3 ], 0 ], [ - b[ 0 ], topOf( b, 0 ), b[ 1 ], b[ 3 ], 0.02 ], [ - a[ 0 ], topOf( a, 0 ), a[ 1 ], a[ 3 ], 0.02 ] ], [ mid[ 0 ] - low[ 0 ], low[ 1 ] - mid[ 1 ] ] );
 
 		}
 
