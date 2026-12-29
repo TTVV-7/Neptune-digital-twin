@@ -121,6 +121,9 @@ console.log( 'ok   nothing is stood on a strip between streets that\'s laid as r
 	const crosswalks = apart => [ [ -60, 0, 60, 0 ], [ apart - 60, 60, apart + 60, 60 ] ];
 	const plan = apart => { const list = roads( apart ); return planCrossings( { origin: [ 50, 8 ], roads: list, crosswalks: crosswalks( apart ) }, streetField( list, () => 0 ), { town: null, sample: () => 0 } ).crossings.filter( c => c[ 5 ] !== 3 ); };
 	const one = plan( 90 );
+	// (The other half's lane lines stop for it.)
+	const list = roads( 90 ), { on, crossings } = planCrossings( { origin: [ 50, 8 ], roads: list, crosswalks: [ [ -60, 0, 60, 0 ] ] }, streetField( list, () => 0 ), { town: null, sample: () => 0 } );
+	assert.ok( crossings.length === 1 && on( 1 ).length === 1 && Math.abs( on( 1 )[ 0 ] - 100 ) < 0.5 );
 	assert.equal( one.length, 1 );
 	assert.ok( Math.abs( one[ 0 ][ 3 ] - 200 ) <= 10 && Math.abs( one[ 0 ][ 0 ] - 45 ) <= 5, 'from kerb to kerb' );
 	// (With an island between them, each its own.)

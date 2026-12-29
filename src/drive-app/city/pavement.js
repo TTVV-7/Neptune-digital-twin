@@ -52,6 +52,9 @@ export function regionOf( [ lat, lon ] = [ 49, - 123 ] ) {
 /** How high a street's edge is at ( x, y ), its middle there at `line` and the ground at `spot`: level across, or as the ground is where that's higher, and by a junction of two steep ones wherever it is (road-profiles.js's meetingAt). */
 export const acrossAt = ( at, street, x, y, line, spot ) => line <= spot ? spot : at.meeting && line - spot > 0.02 ? line - ( line - spot ) * at.meeting( x, y, street ) : line;
 
+// (Where along the wear and the paving's joints a street starts, so no two are alike: m.)
+const runFrom = road => ( ( road + 1 ) * 37.7 ) % 600;
+
 /**
  * The streets as places to be near: near( e, n, ways ) and so on.
  * @param roads the city's; at the ground's height
@@ -101,7 +104,7 @@ export function streetField( roads, at ) {
 		// (4: a famous road, drive-build.js: it has its own edges.)
 		if ( kind === 'path' || bored === 4 ) return;
 		if ( heights ) { deck( line, width, heights, road, highway ); return; }
-		let run = ( ( road + 1 ) * 37.7 ) % 600, last = null;
+		let run = runFrom( road ), last = null;
 		for ( let k = 0; k + 3 < line.length; k += 2 ) {
 
 			const ax = line[ k ] / 10, ay = line[ k + 1 ] / 10, bx = line[ k + 2 ] / 10, by = line[ k + 3 ] / 10, long = Math.hypot( bx - ax, by - ay );
@@ -701,9 +704,10 @@ export function planCrossings( city, field, built ) {
 
 	}
 
-	acrossAll( crossings, field );
+	// (The others' that go over a street's own middle too: { road: [ m along it ] }.)
+	const over = acrossAll( crossings, field );
 	crossings.painted = true;
-	return { crossings, clearOf: ( road, k ) => clears.get( `${ road },${ k }` ) ?? [ 0, 0 ], on: road => taken.get( road ) ?? [], arrows, litAt: ( x, y ) => lit.has( `${ Math.floor( x / 22 ) },${ Math.floor( y / 22 ) }` ) };
+	return { crossings, clearOf: ( road, k ) => clears.get( `${ road },${ k }` ) ?? [ 0, 0 ], on: road => [ ...taken.get( road ) ?? [], ...over.get( road ) ?? [] ], arrows, litAt: ( x, y ) => lit.has( `${ Math.floor( x / 22 ) },${ Math.floor( y / 22 ) }` ) };
 
 }
 
@@ -713,6 +717,7 @@ export function planCrossings( city, field, built ) {
 const SIDE_BY_SIDE = 12;	// m along, that far apart they're one crossing
 function acrossAll( crossings, field ) {
 
+	const over = new Map();
 	const plain = crossings.map( ( [ x, y, turn, width ] ) => ( { x: x / 10, y: y / 10, ux: Math.sin( turn * Math.PI / 1800 ), uy: Math.cos( turn * Math.PI / 1800 ), half: width / 20 } ) );
 	const bins = new Map(), bin = ( x, y ) => `${ Math.floor( x / 32 ) },${ Math.floor( y / 32 ) }`;
 	plain.forEach( ( c, i ) => { const key = bin( c.x, c.y ); if ( ! bins.has( key ) ) bins.set( key, [] ); bins.get( key ).push( i ); } );
@@ -759,8 +764,24 @@ function acrossAll( crossings, field ) {
 
 		made[ 0 ] = Math.round( x * 10 ); made[ 1 ] = Math.round( y * 10 ); made[ 3 ] = Math.round( half * 20 );
 		made[ 4 ] = Math.round( off * 10 );
+		for ( let o = - half; o <= half; o += 0.5 ) {
+
+			const px = x + c.uy * o, py = y - c.ux * o;
+			for ( const s of field.listAt( px, py ) ) {
+
+				const d = ( px - s.ax ) * s.ux + ( py - s.ay ) * s.uy;
+				if ( s.road === made[ 6 ] || s.deck || d < 0 || d > s.long || Math.abs( ( px - s.ax ) * s.uy - ( py - s.ay ) * s.ux ) > 0.3 ) continue;
+				const list = over.get( s.road ) ?? [], along = s.run - runFrom( s.road ) + d;
+				if ( list.some( at => Math.abs( at - along ) < 2 ) ) continue;
+				list.push( along );
+				over.set( s.road, list );
+
+			}
+
+		}
 
 	} );
+	return over;
 
 }
 
