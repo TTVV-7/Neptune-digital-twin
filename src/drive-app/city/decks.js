@@ -16,6 +16,7 @@ const OVER_PATH = 3.6, OVER_RAIL = 6.8;
 const GRADE = 0.085, FOOT_GRADE = 0.16;
 const STEP = 8;	// a point at least every so many metres
 const OVERPASS = 320;	// a bridge over land shorter than this is an overpass: level but for what it crosses
+const AFLOAT = 0.3;	// m over a street that a walkway no bridge has to be for it to pass over it
 const MOST = 0.5, CREST = 1.5;	// m that rounding the overpasses off may add to how high one had to be: to one over another, and to an overpass itself
 const NEAR = 170;	// how far from a bridge its streets are looked at (a ramp is never longer)
 
@@ -242,9 +243,13 @@ export function deckHeights( ways, { ground, wet = () => false, open = () => fal
 	const met = new Set();
 	for ( const list of segments.values() ) for ( const p of list ) {
 
-		if ( ! p.c.way.deck ) continue;
+		// (A walkway the map has a level up, but no bridge, is one where its neighbours have taken it up in the air: a
+		// station's, over the street. Bangkok's stood 3 m over a main road, a wall across it.)
+		const up = ! p.c.way.deck && p.c.way.path && p.c.way.level > 0;
+		if ( ! p.c.way.deck && ! up ) continue;
 		for ( const q of list ) {
 
+			if ( up && ( q.c.way.deck || q.c.way.path || q.c.way.rail || q.c.way.level >= p.c.way.level ) ) continue;
 			if ( p === q || p.c === q.c && Math.abs( p.i - q.i ) < 2 ) continue;
 			// (Two bridges: asked once, from the higher.)
 			if ( q.c.way.deck && ( q.c.way.level > p.c.way.level || q.c.way.level === p.c.way.level && ( q.c.id > p.c.id || q.c.id === p.c.id && q.i > p.i ) ) ) continue;
@@ -273,7 +278,7 @@ export function deckHeights( ways, { ground, wet = () => false, open = () => fal
 
 			const n0 = p.c.nodes[ p.i - 1 ], n1 = p.c.nodes[ p.i ], m0 = q.c.nodes?.[ q.i - 1 ], m1 = q.c.nodes?.[ q.i ];
 			if ( m0 !== undefined && ( n0 === m0 || n0 === m1 || n1 === m0 || n1 === m1 ) ) continue;
-			const cross = { n0, n1, t, m0, m1, s, same: q.c.way.deck && q.c.way.level === p.c.way.level, walks: !! p.c.way.path && !! q.c.way.path, x: a[ 0 ] + ux * t, y: a[ 1 ] + uy * t, top: storey ? Math.max( G[ n0 ], G[ n1 ] ) + 2 + storey * Math.max( 1, p.c.way.level ) : Infinity, room: q.c.way.rail ? OVER_RAIL : q.c.way.path ? OVER_PATH : p.c.way.path ? 5.2 : CLEAR, foot: q.c.way.path };
+			const cross = { n0, n1, t, m0, m1, s, same: q.c.way.deck && q.c.way.level === p.c.way.level, walks: !! p.c.way.path && !! q.c.way.path, x: a[ 0 ] + ux * t, y: a[ 1 ] + uy * t, top: storey ? Math.max( G[ n0 ], G[ n1 ] ) + 2 + storey * Math.max( 1, p.c.way.level ) : Infinity, room: q.c.way.rail ? OVER_RAIL : q.c.way.path ? OVER_PATH : p.c.way.path ? 5.2 : CLEAR, foot: q.c.way.path, up, stairs: !! p.c.way.path && ! q.c.way.path && ! q.c.way.deck };
 			crossings.push( cross );
 
 		}
@@ -282,7 +287,9 @@ export function deckHeights( ways, { ground, wet = () => false, open = () => fal
 
 	const heightOf = c => H[ c.n0 ] + ( H[ c.n1 ] - H[ c.n0 ] ) * c.t;
 	const beneath = c => c.m0 === undefined ? Math.max( 0, ground( c.x, c.y ) ) : H[ c.m0 ] + ( H[ c.m1 ] - H[ c.m0 ] ) * c.s;
-	const wanted = c => Math.min( beneath( c ) + c.room, c.top );
+	// (A walkway that isn't a bridge, and lies on the street, has nothing to clear.)
+	const lies = c => c.up && heightOf( c ) - beneath( c ) < AFLOAT;
+	const wanted = c => lies( c ) ? - Infinity : Math.min( beneath( c ) + c.room, c.top );
 	// (A cycle ramp that winds up round and round, each turn over the last: the map has it all on one level, and each turn
 	// climbing over the next, and back over the first, took the one at the Golden Ears Bridge up 75 m, its streets with it.
 	// It climbs by its own length.)
@@ -300,6 +307,9 @@ export function deckHeights( ways, { ground, wet = () => false, open = () => fal
 		// must be, and no more room than that gives.
 		const long = apart( c.n0, c.m0, 160 );
 		if ( long === Infinity ) continue;
+		// (A walkway over a street on the ground goes up from beside it by stairs. One with no room to crosses on the street:
+		// half a metre up it was a ledge across it.)
+		if ( c.stairs ) { c.room = long < 6 ? - Infinity : Math.min( c.room, long - 3 ); continue; }
 		const steep = Math.min( 0.2, c.room / Math.max( 1, long - 12 ) * 1.1 );
 		c.room = Math.min( c.room, Math.max( 0, long - 12 ) * 0.18 );
 		if ( steep <= GRADE ) continue;
@@ -308,6 +318,9 @@ export function deckHeights( ways, { ground, wet = () => false, open = () => fal
 	}
 
 	// --- lift each to clear what's under it, and everything joined to it by no more than its grade --
+	const street = Uint8Array.from( { length: N }, ( _, n ) => ! deckAt[ n ] && links[ n ].some( ( [ , e ] ) => ! e.way.path && ! e.way.deck ) ? 1 : 0 );
+	// (Nor does it come down in the middle of it: it's on the ground from the kerb.)
+	for ( let n = 0; n < N; n ++ ) if ( street[ n ] === 1 ) for ( const [ m, e ] of links[ n ] ) if ( e.way.path && ! e.way.deck && ! deckAt[ m ] && ! street[ m ] && e.long < 9 ) street[ m ] = 2;
 	const spread = () => {
 
 		const heap = new Heap();
@@ -316,7 +329,8 @@ export function deckHeights( ways, { ground, wet = () => false, open = () => fal
 
 			const h = - top[ 0 ], n = top[ 1 ];
 			if ( h < H[ n ] ) continue;
-			for ( const [ m, e ] of links[ n ] ) if ( ! held.has( m ) && h - e.long * e.grade > H[ m ] + 0.02 ) { H[ m ] = h - e.long * e.grade; heap.push( - H[ m ], m ); }
+			// (A walkway goes down to a street by stairs: it doesn't lift the street.)
+			for ( const [ m, e ] of links[ n ] ) if ( ! held.has( m ) && ! ( e.way.path && street[ m ] ) && h - e.long * e.grade > H[ m ] + 0.02 ) { H[ m ] = h - e.long * e.grade; heap.push( - H[ m ], m ); }
 
 		}
 
@@ -365,7 +379,7 @@ export function deckHeights( ways, { ground, wet = () => false, open = () => fal
 
 	}
 
-	return { heights, crossings: crossings.length, tight: crossings.filter( c => ! c.foot && heightOf( c ) - beneath( c ) < 4 ).length };
+	return { heights, crossings: crossings.length, tight: crossings.filter( c => ! c.foot && ! lies( c ) && heightOf( c ) - beneath( c ) < 4 ).length };
 
 	// An overpass is a level road carried over another, not a hump: the ways up to it climb evenly, it runs
 	// straight on over what it crosses, and one eases into the other. So each overpass, with the streets it lifts, is

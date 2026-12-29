@@ -38,6 +38,36 @@ test( 'a bridge clears the street under it, though the two share no point', () =
 
 } );
 
+const walk = ( line, more = {} ) => ( { ...way( line ), path: true, width: 2.5, ...more } );
+
+test( 'a footbridge whose stairs come down to the street it crosses clears it, and doesn\'t lift it', () => {
+
+	const { heights } = deckHeights( [
+		way( [ [ 0, - 200 ], [ 0, - 8 ], [ 0, 200 ] ] ), walk( [ [ - 14, 0 ], [ 9, 0 ] ], { deck: true, level: 1 } ),
+		walk( [ [ 9, 0 ], [ 9, - 8 ], [ 0, - 8 ] ] ), walk( [ [ - 14, 0 ], [ - 14, 30 ] ] ),
+	], flat );
+	assert.ok( heightAt( heights[ 1 ], 0, 0 ) >= 5 + 5, `over the street by ${ heightAt( heights[ 1 ], 0, 0 ) - 5 }` );
+	assert.equal( heights[ 0 ], null, 'the street stays on the ground' );
+	// (And its stairs are down by the kerb, not out in the road.)
+	const down = heights[ 2 ];
+	down.line.forEach( ( [ x, y ], i ) => { if ( y === - 8 && x < 6 ) assert.ok( down.y[ i ] < 5.1, `${ x }: ${ down.y[ i ] }` ); } );
+
+} );
+
+test( 'a walkway a level up that no one calls a bridge clears the street between two bridges, and lies on it by itself', () => {
+
+	const street = way( [ [ 0, - 200 ], [ 0, 200 ] ] ), middle = walk( [ [ - 10, 0 ], [ 10, 0 ] ], { level: 1 } );
+	const { heights } = deckHeights( [
+		street, middle, walk( [ [ - 90, 0 ], [ - 10, 0 ] ], { deck: true, level: 1 } ), walk( [ [ 10, 0 ], [ 90, 0 ] ], { deck: true, level: 1 } ),
+		way( [ [ - 20, - 200 ], [ - 20, 200 ] ] ),
+	], flat );
+	assert.ok( heightAt( heights[ 1 ], 0, 0 ) >= 5 + 5, `over the street by ${ heightAt( heights[ 1 ], 0, 0 ) - 5 }` );
+	assert.equal( heights[ 0 ], null );
+	const alone = deckHeights( [ street, middle, bridge( [ [ - 60, 90 ], [ 60, 90 ] ] ) ], flat );
+	assert.equal( alone.heights[ 1 ], null );
+
+} );
+
 test( 'a street under a bridge isn\'t joined to it where they only have a point over each other', () => {
 
 	const { heights } = deckHeights( [
