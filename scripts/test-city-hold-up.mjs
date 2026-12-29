@@ -6,8 +6,8 @@ import { readFileSync } from 'node:fs';
 import { test } from 'node:test';
 import { BufferAttribute } from 'three';
 import { carryOn } from '../src/drive-app/city/graphics-lost.js';
-import { livedBucket, systemOf } from '../src/drive-app/stats-protocol.js';
-import { createGuard, keepSpot, lastSpot, watchWait } from '../src/drive-app/city/hold-up.js';
+import { OPEN_STAGES, livedBucket, systemOf } from '../src/drive-app/stats-protocol.js';
+import { createGuard, keepSpot, keepStage, lastSpot, lastStage, watchWait } from '../src/drive-app/city/hold-up.js';
 import { fetchAgain } from '../src/drive-app/fetch-again.js';
 import { farAs, hasRoom, letGo, reachOf } from '../src/drive-app/city/outskirts.js';
 import { steadily } from '../src/drive-app/city/place.js';
@@ -238,5 +238,28 @@ test( 'a phone builds no squares past the first till the ride is on its way to t
 	assert.equal( reachOf( { ...still, small: true, speed: 60 } ), 1500 );
 	assert.equal( reachOf( { ...still, small: false } ), 1300 );
 	assert.equal( reachOf( { ...still, small: true, flying: true } ), 1800 );
+
+} );
+
+test( 'the step a closed page had got to is read once by the next one', () => {
+
+	const kept = new Map(), storage = { getItem: key => kept.get( key ) ?? null, setItem: ( key, value ) => kept.set( key, value ), removeItem: key => kept.delete( key ) };
+	assert.equal( lastStage( { storage } ), null );
+	keepStage( { storage, stage: 'map' } );
+	keepStage( { storage, stage: 'buildings' } );
+	assert.equal( lastStage( { storage } ), 'buildings' );
+	assert.equal( lastStage( { storage } ), null );
+	assert.equal( lastStage( { storage: null } ), null );
+	keepStage( { storage: null, stage: 'map' } );
+	for ( const stage of OPEN_STAGES ) assert.equal( METRICS.city_killed_at.key( `iphone ${ stage }` ), `iphone ${ stage }` );
+	assert.equal( METRICS.city_killed_at.key( 'iphone somewhere' ), null );
+
+} );
+
+test( 'every step of the loading bar is one the count takes', () => {
+
+	const main = readFileSync( new URL( '../src/drive-app/city/main.js', import.meta.url ), 'utf8' );
+	const steps = [ ...main.matchAll( /(?:await stage\( [\d.]+, '[^']*', |reached\( )'([^']*)'/g ) ].map( m => m[ 1 ] );
+	assert.deepEqual( new Set( steps ), new Set( OPEN_STAGES ) );
 
 } );
