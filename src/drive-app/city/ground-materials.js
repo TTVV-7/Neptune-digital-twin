@@ -523,6 +523,8 @@ varying vec3 vSlope;`,
 		float wild = clamp( vWild, 0.0, 1.0 );
 		// (By a town's streets, less than nothing: what's too steep there is held up by concrete, not left as rock.)
 		float walled = 1.0 - smoothstep( -0.4, -0.05, vWild );
+		// (But for a wall's, -2, it's a bank of grass: only what's steeper than any grass is concrete.)
+		float banked = 0.45 * ( 1.0 - smoothstep( 1.2, 1.8, - vWild ) );
 		vec3 tint = vColor.rgb;
 		float n1 = gNoise( at / 23.0 + 3.0 ), n2 = gNoise( at / 5.3 + 11.0 ), n3 = gNoise( at / 1.1 );
 		vec4 w = vSplat;
@@ -532,7 +534,7 @@ varying vec3 vSlope;`,
 		vec2 rise = vec2( dFdx( vGroundAt.y ), dFdy( vGroundAt.y ) );
 		// (A wall's as steep as its own faces are: where a big one ran down to level ground, grass came halfway up it.)
 		float level = mix( abs( up.y ), min( abs( up.y ), abs( normalize( cross( dFdx( vGroundAt ), dFdy( vGroundAt ) ) ).y ) ), walled );
-		float steep = smoothstep( mix( 0.24, 0.20 - 0.10 * paved, walled ), mix( 0.42, 0.23 - 0.10 * paved, walled ), 1.0 - level + ( n2 - 0.5 ) * 0.16 * ( 1.0 - walled ) ) * ( 1.0 - paved * ( 1.0 - walled ) );
+		float steep = smoothstep( mix( 0.24, 0.20 - 0.10 * paved + banked, walled ), mix( 0.42, 0.23 - 0.10 * paved + banked, walled ), 1.0 - level + ( n2 - 0.5 ) * 0.16 * ( 1.0 - walled ) ) * ( 1.0 - paved * ( 1.0 - walled ) );
 		w = mix( w, vec4( 0.0, 0.0, 1.0, 0.0 ), steep );
 		paved *= 1.0 - steep;
 		// Ragged edges between them.

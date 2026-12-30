@@ -34,7 +34,7 @@ import { cycleway, lanePaint, layMarks } from './lane-marks.js';
 import { parkingSides } from './kerbside.js';
 import { drivesOn } from './driving-side.js';
 import { DRAPE, LEDGE, Sheet, acrossAt, buildPavement, builtUp, groundLook, keep, pavementTest, planCrossings, regionOf, streetField, overWalks, LIFTS } from './pavement.js';
-import { HIGHWAY, SLIP, besideHighway, highwayGrid, layout } from './highways.js';
+import { HIGHWAY, SLIP, besideHighway, highwayGrid, layout, laneKept, edgeScraps } from './highways.js';
 import { layAirfield } from './airfield-shapes.js';
 import { layGolf, layLots } from './car-park-shapes.js';
 import { lotTest } from './car-parks.js';
@@ -1213,6 +1213,22 @@ function buildRoads( city, colliders, group, at, close = null ) {
 			return off;
 
 		};
+		// (The scraps of a highway's edge lines between two others it joins: none of those.)
+		if ( highway && highways.some && reach > 14 ) for ( const spec of specs ) if ( spec.edge ) {
+
+			const lost = [];
+			for ( let i = 0, before = 0; i < p.length - 1; i ++ ) {
+
+				const a = p[ i ], b = p[ i + 1 ], long = a.distanceTo( b ), ux = ( b.x - a.x ) / long, uy = ( b.y - a.y ) / long;
+				for ( let d = lost.length + 0.5; d < before + long; d ++ ) { const t = d - before, off = offAt( spec, d ); lost.push( merged( a.x + ux * t - uy * off, a.y + uy * t + ux * off, level[ i ] + ( level[ i + 1 ] - level[ i ] ) * t / long, roadNumber, highway ) === 2 ); }
+				before += long;
+
+			}
+
+			spec.scraps = edgeScraps( lost );
+
+		}
+
 		const arrows = [];
 		if ( reach > 44 && ! heights ) {
 
@@ -1522,6 +1538,8 @@ function buildRoads( city, colliders, group, at, close = null ) {
 						const p0 = a.clone().addScaledVector( dir, from ).addScaledVector( normal, off0 ), p1 = a.clone().addScaledVector( dir, to ).addScaledVector( normal, off1 );
 						if ( highway ) {
 
+							if ( spec.scraps?.some( ( [ s0, s1 ] ) => travelled + mid >= s0 && travelled + mid <= s1 ) ) continue;
+							if ( ! spec.edge && ! laneKept( off, dir.x, dir.y, highways.at( ( p0.x + p1.x ) / 2, ( p0.y + p1.y ) / 2, roadNumber - 1 ).filter( o => Math.abs( o.up - level[ i ] - ( level[ i + 1 ] - level[ i ] ) * mid / length ) < 1 ), roadNumber - 1, hand ) ) continue;
 							const lost = merged( ( p0.x + p1.x ) / 2, ( p0.y + p1.y ) / 2, level[ i ] + ( level[ i + 1 ] - level[ i ] ) * mid / length, roadNumber, highway );
 							if ( lost === 2 && ( spec.edge || highway === SLIP ) || lost === 1 && spec.edge && ( along + mid ) % 4 > 1.6 ) continue;
 

@@ -1,12 +1,12 @@
 // City Drive's highways and overpasses: npm run test:city-highways
 import assert from 'node:assert/strict';
 import { test } from 'node:test';
-import { besideHighway, highwayGrid, highwayProfiles, highwayWidth, layout } from '../src/drive-app/city/highways.js';
+import { besideHighway, edgeScraps, highwayGrid, highwayProfiles, highwayWidth, laneKept, layout } from '../src/drive-app/city/highways.js';
 import { CLEAR, deckHeights } from '../src/drive-app/city/decks.js';
 import { fits } from '../src/drive-app/city/place.js';
 import { readFileSync } from 'node:fs';
 import { buildNet } from '../src/drive-app/city/roadnet.js';
-import { streetField } from '../src/drive-app/city/pavement.js';
+import { groundLook, streetField } from '../src/drive-app/city/pavement.js';
 
 const dm = line => line.flatMap( p => p.map( v => Math.round( v * 10 ) ) );
 const way = ( line, more = {} ) => ( { line, deck: false, level: 0, path: false, rail: false, width: 11, rise: 0, ...more } );
@@ -110,6 +110,44 @@ test( 'the traffic keeps to the painted lanes, and never stops where a slip road
 	assert.deepEqual( net.edges[ 0 ].lanes[ 0 ], layout( 11 ).lanes );
 	assert.equal( net.edges[ 2 ].lanes[ 0 ].length, 1 );
 	assert.ok( net.junctions.length && net.junctions.every( j => j.approaches.every( a => a.rule === 'go' ) ) );
+
+} );
+
+test( 'two carriageways that run together: each paints only the lanes nearer its own middle', () => {
+
+	// 14 m wide each, their middles 8 m apart.
+	const grid = highwayGrid( [ [ dm( [ [ 0, 0 ], [ 100, 0 ] ] ), 14, 'major', null, null, 0, 0, 1 ], [ dm( [ [ 0, 8 ], [ 100, 8 ] ] ), 14, 'major', null, null, 0, 0, 1 ] ], () => 0 );
+	const kept = off => laneKept( off, 1, 0, grid.at( 50, off, 0 ) );
+	assert.equal( kept( - 2 ), true );
+	assert.equal( kept( 1.7 ), true );
+	assert.equal( kept( 5 ), false, 'over the other one' );
+	// Each has a line 2.5 m left of its middle, and here the two lie side by side: only the first road's is painted.
+	const beside = road => [ { road, kind: 1, off: 2.5, half: 7, ux: 1, uy: 0, up: 0 } ];
+	assert.equal( laneKept( 2.5, 1, 0, beside( 0 ), 1 ), false );
+	assert.equal( laneKept( 2.5, 1, 0, beside( 2 ), 1 ), true );
+	assert.equal( laneKept( 5, 1, 0, [] ), true, 'nothing there' );
+	assert.equal( laneKept( 5, 0, 1, grid.at( 50, 5, 0 ) ), true, 'one that crosses is no matter' );
+
+} );
+
+test( 'no scrap of an edge line is left between two joins', () => {
+
+	const line = ( ...runs ) => runs.flatMap( ( [ many, lost ] ) => Array( many ).fill( lost ) );
+	assert.deepEqual( edgeScraps( line( [ 20, true ], [ 6, false ], [ 20, true ] ) ), [ [ 20, 26 ] ] );
+	assert.deepEqual( edgeScraps( line( [ 20, true ], [ 40, false ], [ 5, true ] ) ), [] );
+	assert.deepEqual( edgeScraps( line( [ 60, false ] ) ), [] );
+	assert.deepEqual( edgeScraps( line( [ 8, false ] ) ), [], 'a short piece of a longer road' );
+
+} );
+
+test( 'a bank by a town street is grass all along, or a wall all along if it is steeper than soil stands', () => {
+
+	// A street along y = 0, and north of it land that climbs `up` m for each metre over 30 m.
+	const columns = 21, rows = 21, spacing = 10, n = columns * rows, road = [ dm( [ [ - 100, 0 ], [ 100, 0 ] ] ), 8, 'major' ];
+	const look = up => groundLook( { columns, rows, spacing, west: - 100, north: 100, kinds: new Uint8Array( n ), heights: Float32Array.from( { length: n }, ( _, i ) => Math.min( 30, Math.max( 0, 100 - Math.floor( i / columns ) * spacing ) ) * up ) }, [ 'land', 'rock' ], [ road ], { paving: new Float32Array( n ).fill( 1 ) } ).lay;
+	const along = lay => new Set( [ 6, 7, 8, 9, 10, 11, 12, 13, 14 ].map( c => lay[ ( 9 * columns + c ) * 3 + 2 ] ) );
+	assert.deepEqual( [ ...along( look( 0.8 ) ) ], [ - 1 ] );
+	assert.deepEqual( [ ...along( look( 1.5 ) ) ], [ - 2 ] );
 
 } );
 

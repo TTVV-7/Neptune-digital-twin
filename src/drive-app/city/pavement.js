@@ -494,6 +494,9 @@ const MADE = {
 // The same where a region's open ground is bare gravel and not grass (`gravel` in its looks.js ground): yards, scrub and dry meadows.
 const GRAVEL = { land: [ 0, 0, 0, 1, 0 ], meadow: [ 0.1, 0, 0, 0.9, 1 ], scrub: [ 0.12, 0.08, 0, 0.8, 1 ], forest: [ 0.1, 0.3, 0, 0.6, 1 ] };
 
+// How steep a bank by a town's street is (up for each metre along) when it's a wall that holds it, and how far about (cells) it's judged.
+const HELD = 1.05, BANK = 3;
+
 /** Each of the ground's points' look, for ground-materials.js: { splat (4 a point), lay (3) }. */
 export function groundLook( ground, names, roads, built, gravel = false ) {
 
@@ -577,6 +580,16 @@ export function groundLook( ground, names, roads, built, gravel = false ) {
 		if ( run ) run --;
 
 	}
+	// (Each bank all of one kind, a wall or grass, by how steep its steep parts are about there: face by face it was a row of teeth. -1 grass, -2 a wall: what's between a bank and level land is never one.)
+	const { heights } = ground, slopeAt = ( c, r ) => { const i = r * columns + c; return Math.hypot( heights[ c + 1 < columns ? i + 1 : i ] - heights[ i ], heights[ r + 1 < rows ? i + columns : i ] - heights[ i ] ) / spacing; };
+	const wall = ( c, r ) => {
+
+		if ( ! heights ) return true;
+		let sum = 0, many = 0;
+		for ( let a = Math.max( 0, r - BANK ); a <= Math.min( rows - 1, r + BANK ); a ++ ) for ( let b = Math.max( 0, c - BANK ); b <= Math.min( columns - 1, c + BANK ); b ++ ) { const slope = slopeAt( b, a ); if ( slope > 0.5 ) { sum += slope; many ++; } }
+		return sum > many * HELD;
+
+	};
 	const rock = names.indexOf( 'rock' ), sea = names.indexOf( 'sea' ), lake = names.indexOf( 'lake' );
 	for ( let c = 0; c < columns; c ++ ) for ( let r = 0, last = - 99, next = 0; r < rows; r ++ ) {
 
@@ -585,7 +598,7 @@ export function groundLook( ground, names, roads, built, gravel = false ) {
 		while ( next < rows && next <= r + AROUND && ! near[ next * columns + c ] ) next ++;
 		const i = r * columns + c, kind = kinds[ i ];
 		if ( least[ i ] > 26 || kind === rock || kind === sea || kind === lake || lay[ i * 3 + 2 ] > 1 ) continue;
-		if ( r - last <= AROUND || next <= r + AROUND && next < rows ) lay[ i * 3 + 2 ] = - 1;
+		if ( r - last <= AROUND || next <= r + AROUND && next < rows ) lay[ i * 3 + 2 ] = wall( c, r ) ? - 2 : - 1;
 
 	}
 
