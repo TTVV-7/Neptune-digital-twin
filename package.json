@@ -180,6 +180,7 @@
     "test:city-halls": "node --test scripts/test-city-halls.mjs",
     "test:city-streets": "node --test scripts/test-city-streets.mjs",
     "test:city-tram-streets": "node --test scripts/test-city-tram-streets.mjs",
+    "test:city-bends": "node --test scripts/test-city-bends.mjs",
     "test:city-plazas": "node --test scripts/test-city-plazas.mjs",
     "test:city-elevated": "node --test scripts/test-city-elevated.mjs",
     "test:city-rail-bridges": "node --test scripts/test-city-rail-bridges.mjs",

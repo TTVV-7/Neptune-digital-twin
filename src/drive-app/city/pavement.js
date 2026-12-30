@@ -32,6 +32,8 @@ export const DRAPE = 2.5;
 // Two streets' surfaces less than this apart (m) are one, and any further are a wall between two.
 export const LEDGE = 0.8;
 const FOUR = [ [ 0, 0 ], [ 1, 0 ], [ 1, 1 ], [ 0, 1 ] ];	// a square's corners
+// How far from its edge (m) a street has a say in how high the asphalt between streets is.
+const FILL = 6;
 const BIN = 16, REACH = 10;
 // A streetcar's track beside a street, or half on its sidewalk, is paved as the street is: so far out from its middle, where that's no
 // further than this from the kerb (m). Beyond that it runs on its own.
@@ -304,6 +306,34 @@ export function streetField( roads, at, trams = [] ) {
 
 	};
 
+	// How high the asphalt between the streets' own strips is, `s` the nearest: from one street's height over to the next's, by how near each
+	// is. (By the nearest's alone there was a step halfway, half a metre in the middle of a wide junction on a slope.)
+	const filled = ( s, x, y ) => {
+
+		const own = laid( s, x, y ), near = edgeOf( s, x, y );
+		if ( near < 0.02 || near >= FILL ) return own;
+		const nearest = new Map();
+		for ( const o of listAt( x, y ) ) {
+
+			if ( o.deck || o.road === s.road ) continue;
+			const d = edgeOf( o, x, y );
+			if ( d < FILL && ! ( nearest.get( o.road )?.d <= d ) ) nearest.set( o.road, { o, d } );
+
+		}
+
+		let share = ( 1 / near - 1 / FILL ) ** 2, sum = own * share;
+		for ( const { o, d } of nearest.values() ) {
+
+			const h = laid( o, x, y ), part = ( 1 / Math.max( near, d ) - 1 / FILL ) ** 2;
+			// (Not from the foot of a wall to the street along its top.)
+			if ( Math.abs( h - own ) < LEDGE ) { sum += h * part; share += part; }
+
+		}
+
+		return sum / share;
+
+	};
+
 	// Its surface there: straight across from one edge's height to the other's.
 	const surface = ( s, x, y ) => {
 
@@ -344,7 +374,7 @@ export function streetField( roads, at, trams = [] ) {
 
 	};
 
-	return { segments, short, near, bedAt, bedOut, others, height, laid, surface, edgeOf, listAt, strip };
+	return { segments, short, near, bedAt, bedOut, others, height, laid, filled, surface, edgeOf, listAt, strip };
 
 }
 
@@ -1435,7 +1465,7 @@ export function buildPavement( { roads, size, crossings, field, built, land, at,
 
 	};
 	const levels = new Float64Array( edges.length ).fill( NaN );
-	const levelAt = ( c, cx, cy ) => { let v = levels[ c ]; if ( v !== v ) levels[ c ] = v = nearest[ c ] ? footOf( nearest[ c ], cx * CELL, cy * CELL ) : Infinity; return v; };
+	const levelAt = ( c, cx, cy ) => { let v = levels[ c ]; if ( v !== v ) levels[ c ] = v = ! nearest[ c ] ? Infinity : edges.list[ c ] < 0 && ! nearest[ c ].deck && field.edgeOf( nearest[ c ], cx * CELL, cy * CELL ) > 0.02 ? field.filled( nearest[ c ], cx * CELL, cy * CELL ) : footOf( nearest[ c ], cx * CELL, cy * CELL ); return v; };
 	for ( let n = 0; n < squares.length; n += 2 ) {
 
 		const cx = squares.list[ n ], cy = squares.list[ n + 1 ];
@@ -1684,7 +1714,7 @@ function topOf( field ) {
 		// (On a corner's own asphalt, between their strips.)
 		if ( high !== null ) return high;
 		const near = field.near( e, n );
-		return near && near.edge < 0 && ! near.s.deck ? field.laid( near.s, e, n ) : null;
+		return near && near.edge < 0 && ! near.s.deck ? field.filled( near.s, e, n ) : null;
 
 	};
 
@@ -1726,7 +1756,7 @@ const layOf = ( field, at, paved, scraps, top ) => ( e, n ) => {
 	if ( road !== null ) return road;
 	const q = field.near( e, n );
 	if ( ! q || q.s.deck || q.edge > WALK + VERGE ) return null;
-	if ( scraps && onScrap( scraps, e, n, 0.5 ) ) return field.laid( q.s, e, n );
+	if ( scraps && onScrap( scraps, e, n, 0.5 ) ) return field.filled( q.s, e, n );
 	if ( ! paved( q.s, e, n ) ) return null;
 	const land = at( e, n ), high = Math.max( land + TOP, field.height( q.s, e, n ) + 0.11 );
 	return high + ( land - high ) * Math.max( 0, q.edge - WALK ) / VERGE;

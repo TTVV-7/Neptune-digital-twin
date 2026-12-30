@@ -163,7 +163,7 @@ const ROOMY = { toiletbox: 2, bottlebank: 1.1, dumpster: 1.1, parcels: 1.3, scoo
  * @param models loadModels()'s (the people, the picnic table), or null
  * @param at the ground's height at (east, north)
  * @param nearestStreet, nearestRoad build.js's roadIndex()s; roadsNear its roadGrid()
- * @param onWalk whether a spot's on a raised sidewalk; built whether it's in a building; stranded whether it's on a strip that's laid as roadway (pavement.js's strandedTest)
+ * @param onWalk whether a spot's on a raised sidewalk; built whether it's in a building; stranded whether it's on asphalt, that of a strip between streets too (pavement.js's laidTest)
  * @param shops make-shops.py's list
  * @param fronts the shopfronts (shops.js) of a built place, or of a city whose shopping streets are filled: what stands before them and along the kerb is
  *   street-things.js's, in place of the patios and boards here
@@ -197,9 +197,10 @@ export function buildStreetLife( city, models, at, { nearestStreet, nearestRoad,
 
 	};
 
-	const put = ( name, e, n, heading = 0, hex = 0xffffff, size = 1 ) => {
+	// (`paved`: a square made out of street, whose things do stand on asphalt.)
+	const put = ( name, e, n, heading = 0, hex = 0xffffff, size = 1, paved = false ) => {
 
-		if ( ! copies[ name ] || skip?.( e, n ) || roadsNear( e, n, 0.25 ) ) return false;
+		if ( ! copies[ name ] || skip?.( e, n ) || roadsNear( e, n, 0.25 ) || ! paved && stranded( e, n ) ) return false;
 		copies[ name ].add( e, foot = at( e, n ) + ( onWalk?.( e, n ) ? WALK_TOP : 0 ), n, heading, 0, size, size, size, hex );
 		count[ name ] = ( count[ name ] ?? 0 ) + 1;
 		// (What's put down after it keeps off it: new-york-kerb.js.)
@@ -226,8 +227,7 @@ export function buildStreetLife( city, models, at, { nearestStreet, nearestRoad,
 	};
 
 	// --- what the map has at the kerb: kerb-finds-plan.js ----------------------------------------
-	// (Not where a strip between streets is laid as roadway.)
-	for ( const [ name, list ] of Object.entries( city.finds?.put ?? {} ) ) for ( let i = 0; i + 3 < list.length; i += 4 ) if ( ! stranded( list[ i ] / 10, list[ i + 1 ] / 10 ) ) put( name, list[ i ] / 10, list[ i + 1 ] / 10, list[ i + 2 ] / 100, list[ i + 3 ] );
+	for ( const [ name, list ] of Object.entries( city.finds?.put ?? {} ) ) for ( let i = 0; i + 3 < list.length; i += 4 ) put( name, list[ i ] / 10, list[ i + 1 ] / 10, list[ i + 2 ] / 100, list[ i + 3 ] );
 	// --- down the sides of the ski runs: pistes-plan.js ------------------------------------------
 	// (A pole with an orange top, and every fifth a sign of how hard it is: a green circle, a blue square or black diamonds in North America, and a disc of its colour anywhere else.)
 	const marks = city.runMarks ?? [], ours = ( city.origin?.[ 1 ] ?? 0 ) < - 30;
@@ -308,14 +308,14 @@ export function buildStreetLife( city, models, at, { nearestStreet, nearestRoad,
 
 	if ( fronts?.count ) furnish( { city, fronts, net, built, coats: COATS, sign, put: ( name, e, n, heading, hex, size, lift ) => {
 
-		if ( skip?.( e, n ) ) return false;
+		if ( skip?.( e, n ) || stranded( e, n ) ) return false;
 		copies[ name ].add( e, foot = at( e, n ) + ( onWalk?.( e, n ) ? WALK_TOP : lift ), n, heading, 0, size, size, size, hex );
 		return true;
 
 	} } );
 
 	// --- the squares made out of street ------------------------------------------------------
-	for ( const [ i, [ name, e, n, heading, hex, size ] ] of planPlazas( city, { built, roadsNear } ).things.entries() ) put( name, e, n, heading, name === 'sitter' ? COATS[ i % COATS.length ] : hex, size );
+	for ( const [ i, [ name, e, n, heading, hex, size ] ] of planPlazas( city, { built, roadsNear } ).things.entries() ) put( name, e, n, heading, name === 'sitter' ? COATS[ i % COATS.length ] : hex, size, true );
 
 	// --- outside the shops; buskers ----------------------------------------------------------
 	for ( const [ i, shop ] of ( fronts ? [] : shops ).entries() ) {
