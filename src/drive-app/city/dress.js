@@ -219,7 +219,7 @@ export async function furnishSquare( square, planted, { models, crowd, look, sma
 		// (Sheds, stairs down to the subway and the rest, in New York: a part at a time, it's a good deal.)
 		...hasThings( city ) ? [ [ 'kerb', function* () {
 
-			const kerb = yield* kerbParts( city, at, { footprints, net, built, roadsNear: roadGrid( { roads: city.roads.filter( road => road[ 2 ] !== 'path' ) } ), skip: ( e, n ) => skip?.( e, n ) || !! made.fronts?.before( e, n ) || !! made.models?.stands( e, n ), signals: planted.props.signals, lamps: planted.props.lamps, trees: planted.props.kerbTrees, posts: planted.elevated?.posts, life: made.streetlife?.stood, shop: made.shops?.before } );
+			const kerb = yield* kerbParts( city, at, { footprints, net, built, roadsNear: roadGrid( { roads: city.roads.filter( road => road[ 2 ] !== 'path' ), trams: city.trams } ), skip: ( e, n ) => skip?.( e, n ) || !! made.fronts?.before( e, n ) || !! made.models?.stands( e, n ), signals: planted.props.signals, lamps: planted.props.lamps, trees: planted.props.kerbTrees, posts: planted.elevated?.posts, life: made.streetlife?.stood, shop: made.shops?.before } );
 			if ( kerb ) put( 'kerb', kerb );
 
 		} ] ] : [],
@@ -252,7 +252,7 @@ export async function furnishSquare( square, planted, { models, crowd, look, sma
 			put( 'gardens', buildGardens( NONE, at, footprints, { dusty: indian( city.region ) || city.region === 'cairo', aloft: skyPlants( city.skyparks, city.size[ 0 ] / 2, small ), built, roadsNear, onWalk, kindAt, skip: ( e, n ) => skip?.( e, n ) || made.shops.before( e, n ) || !! made.fronts?.before( e, n ) || !! made.models?.stands( e, n ) } ) );
 
 		} ],
-		[ 'walkers', () => { if ( crowd ) put( 'walkers', buildWalkers( crowd, net, at, { region: city.region, past: made.kerb?.past, stands: [ ...planPlazas( city, { built, roadsNear } ).stands, ...skyFolk( city.skyparks, city.size[ 0 ] / 2 ) ], onWalk: raised ?? undefined, built, roadsNear: roadGrid( { roads: city.roads.filter( road => road[ 2 ] !== 'path' ) } ) } ) ); } ],
+		[ 'walkers', () => { if ( crowd ) put( 'walkers', buildWalkers( crowd, net, at, { region: city.region, past: made.kerb?.past, stands: [ ...planPlazas( city, { built, roadsNear } ).stands, ...skyFolk( city.skyparks, city.size[ 0 ] / 2 ) ], onWalk: raised ?? undefined, built, roadsNear: roadGrid( { roads: city.roads.filter( road => road[ 2 ] !== 'path' ), trams: city.trams } ) } ) ); } ],
 		[ 'cyclists', () => { if ( crowd ) put( 'cyclists', buildCyclists( city, net, at, { built, onWalk: raised } ) ); } ],
 		[ 'skiers', () => { if ( crowd && city.runs?.length ) put( 'skiers', buildSkiers( city.runs, at ) ); } ],
 		[ 'grass', () => { made.lawn = grass?.plot( city, { look, town, paving: [ ...yards.paving ?? [], ...made.fronts?.paving ?? [], ...( city.pitches ?? [] ).map( pitchSpot ) ], dx, dy } ) ?? null; } ],

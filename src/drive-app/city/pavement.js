@@ -33,6 +33,9 @@ export const DRAPE = 2.5;
 export const LEDGE = 0.8;
 const FOUR = [ [ 0, 0 ], [ 1, 0 ], [ 1, 1 ], [ 0, 1 ] ];	// a square's corners
 const BIN = 16, REACH = 10;
+// A streetcar's track beside a street, or half on its sidewalk, is paved as the street is: so far out from its middle, where that's no
+// further than this from the kerb (m). Beyond that it runs on its own.
+const BED = 1.45, BESIDE = 2.6;
 
 // How each part of the world lays its sidewalks and paints its streets: laid (ground-materials.js's walk styles),
 // yellow (the line between two directions), crossing (bars, or bars between two lines), bar and gap (m); studs: crossed as Britain's are.
@@ -65,9 +68,9 @@ const runFrom = road => ( ( road + 1 ) * 37.7 ) % 600;
 
 /**
  * The streets as places to be near: near( e, n, ways ) and so on.
- * @param roads the city's; at the ground's height
+ * @param roads the city's; at the ground's height; trams its streetcars' tracks ([ east, north, ... ] in dm)
  */
-export function streetField( roads, at ) {
+export function streetField( roads, at, trams = [] ) {
 
 	const cells = new Map(), segments = [], short = [];
 	const key = ( cx, cy ) => ( cx + 32768 ) * 65536 + cy + 32768;
@@ -138,6 +141,65 @@ export function streetField( roads, at ) {
 		return Math.sqrt( ox * ox + oy * oy ) - s.half;
 
 	};
+	// The tracks beside the streets, as [ ax, ay, ux, uy, long ] by the bin.
+	const beds = new Map();
+	for ( const line of trams ) for ( let k = 0; k + 3 < line.length; k += 2 ) {
+
+		const ax = line[ k ] / 10, ay = line[ k + 1 ] / 10, dx = line[ k + 2 ] / 10 - ax, dy = line[ k + 3 ] / 10 - ay, whole = Math.hypot( dx, dy ), steps = Math.ceil( whole / 4 );
+		for ( let i = 0; i < steps; i ++ ) {
+
+			const long = whole / steps, x = ax + dx * ( i + 0.5 ) / steps, y = ay + dy * ( i + 0.5 ) / steps;
+			let edge = Infinity;
+			for ( const s of listAt( x, y ) ) if ( ! s.deck && ! s.highway ) edge = Math.min( edge, edgeOf( s, x, y ) );
+			if ( edge < - BED - 0.3 || edge > BESIDE ) continue;
+			const bed = [ ax + dx * i / steps, ay + dy * i / steps, dx / whole, dy / whole, long ], pad = REACH + long / 2;
+			for ( let cx = Math.floor( ( x - pad ) / BIN ); cx <= Math.floor( ( x + pad ) / BIN ); cx ++ ) for ( let cy = Math.floor( ( y - pad ) / BIN ); cy <= Math.floor( ( y + pad ) / BIN ); cy ++ ) {
+
+				const c = key( cx, cy ), list = beds.get( c );
+				if ( list ) list.push( bed ); else beds.set( c, [ bed ] );
+
+			}
+
+		}
+
+	}
+
+	// How far out from such a track's paving a spot is.
+	const bedAt = ( x, y ) => {
+
+		const list = beds.size && beds.get( key( Math.floor( x / BIN ), Math.floor( y / BIN ) ) );
+		if ( ! list ) return Infinity;
+		let best = Infinity;
+		for ( const [ ax, ay, ux, uy, long ] of list ) {
+
+			const dx = x - ax, dy = y - ay, t = Math.min( long, Math.max( 0, dx * ux + dy * uy ) ), ox = dx - ux * t, oy = dy - uy * t;
+			best = Math.min( best, ox * ox + oy * oy );
+
+		}
+
+		return Math.sqrt( best ) - BED;
+
+	};
+	// How far such a track pushes the kerb out from a street's own, at the kerb's spot ( x, y ) with the street's side toward ( nx, ny ): 0 where
+	// none does, NaN where one crosses it or ends there.
+	const bedOut = ( x, y, nx, ny ) => {
+
+		if ( bedAt( x, y ) > BESIDE - BED + 0.05 ) return 0;
+		let most = NaN;
+		for ( const [ ax, ay, ux, uy, long ] of beds.get( key( Math.floor( x / BIN ), Math.floor( y / BIN ) ) ) ) {
+
+			const square = ux * ny - uy * nx;
+			if ( Math.abs( square ) < 0.95 ) continue;
+			// (Where the line out from the street meets it: o along the line, t along the track.)
+			const o = ( ux * ( ay - y ) - uy * ( ax - x ) ) / square, t = ( nx * ( ay - y ) - ny * ( ax - x ) ) / square;
+			if ( t < - 0.05 || t > long + 0.05 || o < - BED - 0.5 || o > BESIDE + 0.4 ) continue;
+			if ( ! ( most > o + BED ) ) most = o + BED;
+
+		}
+
+		return most < 0 ? 0 : most;
+
+	};
 	// { edge: m out from the kerb (less than 0: on a street), walk: m out from a street that has
 	// sidewalks, s: the nearest stretch } or null, nothing near.
 	const out = { edge: 0, walk: 0, s: null };
@@ -167,6 +229,7 @@ export function streetField( roads, at ) {
 
 		}
 
+		if ( beds.size ) edge = Math.min( edge, bedAt( x, y ) );
 		out.edge = edge; out.walk = walk; out.s = s;
 		return out;
 
@@ -281,7 +344,7 @@ export function streetField( roads, at ) {
 
 	};
 
-	return { segments, short, near, others, height, laid, surface, edgeOf, listAt, strip };
+	return { segments, short, near, bedAt, bedOut, others, height, laid, surface, edgeOf, listAt, strip };
 
 }
 
@@ -1098,24 +1161,34 @@ export function buildPavement( { roads, size, crossings, field, built, land, at,
 
 	// --- the plain stretches ---------------------------------------------------------------
 	// A cross section: from the gutter's edge out to the ground: [ x, y, height ] each.
-	const section = ( s, x, y, nx, ny, along, walked, bend ) => {
+	// (off: how much further out a streetcar's track puts the kerb.)
+	const section = ( s, x, y, nx, ny, along, walked, bend, off = 0 ) => {
 
-		const p = out => [ x + nx * ( s.half + out ) * bend, y + ny * ( s.half + out ) * bend ];
+		const p = out => [ x + nx * ( s.half + off + out ) * bend, y + ny * ( s.half + off + out ) * bend ];
+		const own = off ? p( - off ) : null, bed = own && [ ...own, field.laid( s, ...own ) ];
 		const k = p( 0 ), foot = field.laid( s, ...k );
 		if ( ! walked ) {
 
 			const a = p( 0.55 ), b = p( WALK );
-			return { along, walked, k, foot, a, b, ah: foot - 0.03, bh: at( ...b ) + 0.015, s };
+			return { along, walked, off, bed, k, foot, a, b, ah: foot - 0.03, bh: at( ...b ) + 0.015, s };
 
 		}
 
 		const g = p( - GUTTER ), i = p( 0.02 ), m = p( 1.7 ), w = p( WALK ), v = p( WALK + VERGE );
-		return { along, walked, k, foot, g, low: field.laid( s, ...g ), i, w, v, m, ih: topAt( s, ...i, 0.02, foot ), mh: topAt( s, ...m, 1.7 ), wh: topAt( s, ...w, WALK ), vh: at( ...v ) + 0.01, s };
+		return { along, walked, off, bed, k, foot, g, low: field.laid( s, ...g ), i, w, v, m, ih: topAt( s, ...i, 0.02, foot ), mh: topAt( s, ...m, 1.7 ), wh: topAt( s, ...w, WALK ), vh: at( ...v ) + 0.01, s };
 
 	};
 	const join = ( a, b ) => {
 
 		const { s } = a;
+		// (The street's asphalt out to it, under the track.)
+		if ( a.off || b.off ) {
+
+			const ring = [ a, b ].flatMap( ( q, i ) => { const two = [ [ ...q.k, q.foot ], q.bed ?? [ ...q.k, q.foot ] ]; return i ? two.reverse() : two; } );
+			fill( ring.filter( ( q, i ) => i === 0 || q !== ring[ i - 1 ] && ( q[ 0 ] !== ring[ i - 1 ][ 0 ] || q[ 1 ] !== ring[ i - 1 ][ 1 ] ) ).map( ( [ x, y, h ] ) => [ - x, h - 0.006, y, x, y ] ), s );
+
+		}
+
 		if ( ! a.walked ) {
 
 			if ( onLot && onLot( ...a.a ) && onLot( ...b.a ) ) return;
@@ -1160,6 +1233,7 @@ export function buildPavement( { roads, size, crossings, field, built, land, at,
 
 					const m = list[ i ], t = ( m.along - a.along ) / span;
 					for ( const key of a.walked ? [ 'k', 'w' ] : [ 'k', 'b' ] ) if ( Math.hypot( a[ key ][ 0 ] + ( b[ key ][ 0 ] - a[ key ][ 0 ] ) * t - m[ key ][ 0 ], a[ key ][ 1 ] + ( b[ key ][ 1 ] - a[ key ][ 1 ] ) * t - m[ key ][ 1 ] ) > 0.03 ) fits = false;
+					if ( Math.abs( a.off + ( b.off - a.off ) * t - m.off ) > 0.03 ) fits = false;
 					for ( const key of a.walked ? [ 'foot', 'low', 'ih', 'mh', 'wh', 'vh' ] : [ 'foot', 'ah', 'bh' ] ) if ( Math.abs( a[ key ] + ( b[ key ] - a[ key ] ) * t - m[ key ] ) > 0.015 ) fits = false;
 
 				}
@@ -1222,28 +1296,31 @@ export function buildPavement( { roads, size, crossings, field, built, land, at,
 		stations.forEach( ( p, i ) => {
 
 			const { s, x, y, nx, ny, bend } = p;
-			const kx = x + nx * s.half, ky = y + ny * s.half, wx = x + nx * ( s.half + WALK ) * bend, wy = y + ny * ( s.half + WALK ) * bend;
+			const off = field.bedOut( x + nx * s.half, y + ny * s.half, nx, ny ), half = s.half + ( off || 0 );
+			const kx = x + nx * half, ky = y + ny * half, wx = x + nx * ( half + WALK ) * bend, wy = y + ny * ( half + WALK ) * bend;
 			const end = i === 0 || i === total - 1, inside = Math.abs( x ) < edge[ 0 ] && Math.abs( y ) < edge[ 1 ];
 			const [ c0, b0 ] = field.others( s, kx, ky ), [ c1, b1 ] = field.others( s, wx, wy );
 			let clean = ! p.turn && c0 > ROUND + 0.4 && c1 > ROUND + 0.4 && b1 > 0.4 && ( b0 > 0.4 || b1 > WALK - 0.4 );
 			// (A dead end: its corners rounded by the grid.)
 			if ( end && inside && clean && b0 > 1 ) clean = false;
+			// (A track that comes in from the side, or goes off to it.)
+			if ( off !== off || last && Math.abs( off - last.off ) > 0.15 * Math.max( 1, p.along - last.p.along ) ) clean = false;
 			// (The narrow strip between a slip road and what runs beside it: the grid's, in one piece from edge to edge.)
 			if ( clean && highways && field.strip( kx, ky ) ) clean = false;
-			const now = { p, clean, walked: paved( s, kx, ky ) };
+			const now = { p, off: off || 0, clean, walked: paved( s, kx, ky ) };
 			if ( last && ( ! last.clean || ! clean ) ) {
 
 				flush();
-				const pad = s.half + WALK + VERGE;
-				if ( inside ) mark( [ [ last.p.x + last.p.nx * ( s.half - 0.6 ), last.p.y + last.p.ny * ( s.half - 0.6 ) ], [ kx - nx * 0.6, ky - ny * 0.6 ], [ last.p.x + last.p.nx * pad, last.p.y + last.p.ny * pad ], [ x + nx * pad, y + ny * pad ] ], ( end || i === 1 ) && ! ( last.clean && clean ) ? 1.2 : 0.2 );
+				const pad = s.half + WALK + VERGE + ( off === 0 && last.off === 0 ? 0 : BESIDE + BED );
+				if ( inside ) mark( [ [ last.p.x + last.p.nx * ( s.half - 0.6 ), last.p.y + last.p.ny * ( s.half - 0.6 ) ], [ x + nx * ( s.half - 0.6 ), y + ny * ( s.half - 0.6 ) ], [ last.p.x + last.p.nx * pad, last.p.y + last.p.ny * pad ], [ x + nx * pad, y + ny * pad ] ], ( end || i === 1 ) && ! ( last.clean && clean ) ? 1.2 : 0.2 );
 
 			}
 
 			if ( clean ) {
 
 				// (Where the houses begin or end: the two kinds meet here.)
-				if ( run.length && run[ 0 ].walked !== now.walked ) { run.push( section( s, x, y, nx, ny, p.along, run[ 0 ].walked, bend ) ); flush(); }
-				run.push( section( s, x, y, nx, ny, p.along, now.walked, bend ) );
+				if ( run.length && run[ 0 ].walked !== now.walked ) { run.push( section( s, x, y, nx, ny, p.along, run[ 0 ].walked, bend, off ) ); flush(); }
+				run.push( section( s, x, y, nx, ny, p.along, now.walked, bend, off ) );
 
 			}
 
@@ -1494,11 +1571,12 @@ const pavedBy = ( built, field ) => {
 		const list = field.listAt( x, y ), lived = ( built.sample( built.lived, x, y ) - 0.5 ) * 12, town = ( built.sample( built.town, x, y ) - 0.6 ) * 12;
 		let most = - 9;
 		if ( lived < 0 && town < 0 ) return Math.max( most, lived, town );
+		const bed = field.bedAt( x, y );
 		for ( const s of list ) {
 
 			if ( s.highway || s.half < 2.95 ) continue;
 			const e = field.edgeOf( s, x, y );
-			let v = Math.min( WALK + VERGE + 0.3 - e, s.walks ? lived : town );
+			let v = Math.min( WALK + VERGE + 0.3 - Math.min( e, bed ), s.walks ? lived : town );
 			if ( highways && v > most ) for ( const o of list ) if ( o.highway && Math.abs( o.ux * s.ux + o.uy * s.uy ) > 0.8 ) v = Math.min( v, Math.max( 0, field.edgeOf( o, x, y ) ) + Math.max( 0, e ) - WALK - 1.6 );
 			if ( v > most ) most = v;
 
@@ -1587,7 +1665,7 @@ function scrapsOf( squares, corner, edges, over, wide ) {
 }
 
 /** How high the asphalt's top is at ( e, n ), to the triangle, or null off it: what's laid in a street (tram rails) neither sinks under it nor floats. */
-export const asphaltTop = ( roads, at ) => topOf( streetField( roads, at ) );
+export const asphaltTop = ( roads, at, trams ) => topOf( streetField( roads, at, trams ) );
 
 function topOf( field ) {
 
@@ -1613,16 +1691,16 @@ function topOf( field ) {
 }
 
 /** That test for a square shaped in the background (square-shapes.js), made when it's first asked. */
-export function pavementTest( roads, at, ground, { town, lived, scraps = null } ) {
+export function pavementTest( roads, at, ground, { town, lived, scraps = null }, trams ) {
 
 	let test = null;
 	const made = () => {
 
-		if ( ! test ) { const field = streetField( roads, at ); test = onPavement( field, pavedBy( { town, lived, ...samplerOf( ground ) }, field ), scraps, at ); }
+		if ( ! test ) { const field = streetField( roads, at, trams ); test = onPavement( field, pavedBy( { town, lived, ...samplerOf( ground ) }, field ), scraps, at ); }
 		return test;
 
 	};
-	return Object.assign( ( e, n ) => made()( e, n ), { scraps, top: ( e, n ) => made().top( e, n ), lay: ( e, n ) => made().lay( e, n ) } );
+	return Object.assign( ( e, n ) => made()( e, n ), { scraps, bed: trams?.length ? ( e, n ) => made().bed( e, n ) : null, top: ( e, n ) => made().top( e, n ), lay: ( e, n ) => made().lay( e, n ) } );
 
 }
 
@@ -1635,8 +1713,8 @@ const onScrap = ( { cell, over, wide, spots }, e, n, by ) => {
 
 };
 
-/** Whether a spot's on a strip between streets that's laid as roadway: a tree or a light put there stood in the middle of the road. `onWalk` is a built square's. */
-export const strandedTest = onWalk => onWalk?.scraps ? ( e, n ) => onScrap( onWalk.scraps, e, n, 1 ) : () => false;
+/** Whether a spot's on a strip between streets that's laid as roadway, or a streetcar's track beside one: a tree or a light put there stood in the middle of the road. `onWalk` is a built square's. */
+export const strandedTest = onWalk => onWalk?.scraps || onWalk?.bed ? ( e, n ) => !! onWalk.scraps && onScrap( onWalk.scraps, e, n, 1 ) || !! onWalk.bed && onWalk.bed( e, n ) < 0.25 : () => false;
 
 /** Whether there's asphalt at a spot, a street's, a corner's or such a strip's. */
 export const laidTest = onWalk => { const stranded = strandedTest( onWalk ); return onWalk?.top ? ( e, n ) => onWalk.top( e, n ) !== null || stranded( e, n ) : () => false; };
@@ -1662,4 +1740,4 @@ const onPavement = ( field, paved, scraps, at, top = topOf( field ) ) => Object.
 	const q = field.near( e, n );
 	return !! q && q.edge > 0 && q.edge < WALK && paved( q.s, e, n ) && ! ( scraps && onScrap( scraps, e, n, 0.5 ) );
 
-}, { scraps, top, lay: layOf( field, at, paved, scraps, top ) } );
+}, { scraps, bed: field.bedAt, top, lay: layOf( field, at, paved, scraps, top ) } );

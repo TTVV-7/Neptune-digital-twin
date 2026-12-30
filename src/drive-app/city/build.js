@@ -490,7 +490,7 @@ for ( const k of [ 0, 1, 2 ] ) MATERIALS[ `walk-${ k }` ] = () => walkMaterial( 
 function walksOf( city, onWalk ) {
 
 	const onPlaza = plazaTest( city );
-	return onPlaza ? Object.assign( ( e, n ) => onWalk( e, n ) || onPlaza( e, n ), { scraps: onWalk.scraps, top: onWalk.top, lay: onWalk.lay } ) : onWalk;
+	return onPlaza ? Object.assign( ( e, n ) => onWalk( e, n ) || onPlaza( e, n ), { scraps: onWalk.scraps, bed: onWalk.bed, top: onWalk.top, lay: onWalk.lay } ) : onWalk;
 
 }
 
@@ -525,7 +525,7 @@ export function buildCity( city, { trees = true, exclude, extras = null, look = 
 	// The sea at sea level, out to the horizon (water.js).
 	if ( ! bare ) colliders.add( buildSea() );
 
-	const close = GROUND && only !== 'walls' ? { built: builtUp( ground, city.buildings, city.landmarks, REGIONS[ city.region ]?.gardens ? city.styles : null, city.hard, city.roads, city.calm ), field: streetField( city.roads, at ) } : null;
+	const close = GROUND && only !== 'walls' ? { built: builtUp( ground, city.buildings, city.landmarks, REGIONS[ city.region ]?.gardens ? city.styles : null, city.hard, city.roads, city.calm ), field: streetField( city.roads, at, city.trams ) } : null;
 	if ( only !== 'walls' ) colliders.add( buildGround( ground, city, look, close ) );
 	if ( ! bare ) addPonds( ground, group );
 	const { onWalk = null, crossings = null } = ( only !== 'walls' && buildRoads( city, colliders, group, at, close ) ) || {};
@@ -569,7 +569,7 @@ export async function buildOutskirt( city, { look = null, pause = async () => {}
 	group.add( colliders );
 	const ground = city.ground;
 	const at = heightsOf( ground );
-	const close = GROUND ? { built: builtUp( ground, city.buildings, city.landmarks, REGIONS[ city.region ]?.gardens ? city.styles : null, city.hard, city.roads, city.calm ), field: streetField( city.roads, at ) } : null;
+	const close = GROUND ? { built: builtUp( ground, city.buildings, city.landmarks, REGIONS[ city.region ]?.gardens ? city.styles : null, city.hard, city.roads, city.calm ), field: streetField( city.roads, at, city.trams ) } : null;
 	colliders.add( buildGround( ground, city, look, close ) );
 	if ( ! bare ) addPonds( ground, group );
 	await pause();
@@ -621,7 +621,7 @@ export function* finishSquare( city, made, { sea = false } = {} ) {
 	const tunnels = yield* tunnelParts( city, ( east, north ) => groundHeight( ground, east, north ) );
 	colliders.add( tunnels.group );
 	group.add( tunnels.cover );
-	return { group, colliders, heightAt: at, footprints: made.footprints, onWalk: made.walked ? walksOf( city, pavementTest( city.roads, at, ground, made ) ) : null, crossings: made.crossings, under: tunnels, town: made.town, paving: made.paving ?? made.town, lived: made.lived, dressed: currentKit().ready };
+	return { group, colliders, heightAt: at, footprints: made.footprints, onWalk: made.walked ? walksOf( city, pavementTest( city.roads, at, ground, made, city.trams ) ) : null, crossings: made.crossings, under: tunnels, town: made.town, paving: made.paving ?? made.town, lived: made.lived, dressed: currentKit().ready };
 
 }
 
@@ -3369,6 +3369,9 @@ function pointsOf( roads, paths ) {
 
 // (Not the tunnels: what's over one stands on the ground there. The very same roads, not copies of
 // them: pointsOf knows a list it's made before by its roads, and each one is 25 MB in Vancouver.)
+// (Kept, so that every list of the same ones is one.)
+const tracks = new WeakMap();
+const tracksOf = trams => { if ( ! trams?.length ) return []; if ( ! tracks.has( trams ) ) tracks.set( trams, trams.map( line => [ line, 2.7, 'tram' ] ) ); return tracks.get( trams ); };
 const overground = roads => roads.filter( road => road[ 6 ] !== 1 && road[ 6 ] !== 3 );
 
 // The nearest point of a road (not a path) to a spot, within `reach` m: [ east, north, the road's
@@ -3428,7 +3431,8 @@ function frontRoom( roads ) {
 // rule for what gives way to a road: trees, furniture, pitches, gardens and yards all ask this).
 export function roadGrid( city ) {
 
-	const { cells, list, widest } = pointsOf( overground( city.roads ), true );
+	// (And its streetcars' tracks, where `city` has them: no planter or lamp stands on those either.)
+	const { cells, list, widest } = pointsOf( [ ...overground( city.roads ), ...tracksOf( city.trams ) ], true );
 	return ( x, y, margin = 0.3 ) => {
 
 		const r = Math.ceil( ( widest + margin ) / 8 );

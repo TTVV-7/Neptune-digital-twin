@@ -206,7 +206,7 @@ export function createOutskirts( { data, scene, look = null, shared = {}, shadow
 			await pause();
 			tile.cull = tileCity( group, { skip: new Set( [ 'far', 'water', 'stand', 'platform', 'shed', 'shed-glass', 'service', 'service-name', 'bulk', 'landing' ] ), purse: arrivals?.purse } );
 			useFastRaycast( built.colliders );
-			const roadsNear = roadGrid( { roads: city.roads } );
+			const roadsNear = roadGrid( { roads: city.roads, trams: city.trams } );
 			await pause();
 			prepare?.( group );
 			await arrivals?.ready( group, still( tile ) );
