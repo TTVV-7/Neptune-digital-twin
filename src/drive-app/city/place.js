@@ -2943,7 +2943,10 @@ export async function buildPlace( { lat, lon, half: asked, most = Infinity, name
 			road[ 0 ] = dm( points.slice( from, to + 1 ) );
 			road[ 3 ] = y.slice( from, to + 1 ).map( v => Math.round( v * 10 ) );
 			if ( lanes[ was ] ) lanes[ road[ 0 ].slice( 0, 4 ).join() ] = lanes[ was ];
-			if ( ! overpass.has( index ) ) { road[ 4 ] = 0; road[ 5 ] = 1; counts.ramps ++; }
+			// (A walkway higher than a door is a footbridge, open under it, whatever the map calls it: on a ramp's walls it shut off
+			// the street it goes over.)
+			const aloft = road[ 2 ] === 'path' && points.slice( from, to + 1 ).some( ( p, i ) => y[ from + i ] > Math.max( 0, lie( ...p ) ) + 2.6 );
+			if ( ! overpass.has( index ) && ! aloft ) { road[ 4 ] = 0; road[ 5 ] = 1; counts.ramps ++; }
 
 		} );
 		// (And level with each other where they meet.)
