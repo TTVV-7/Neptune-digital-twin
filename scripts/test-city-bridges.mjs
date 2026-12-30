@@ -320,3 +320,28 @@ test( 'a landmark\'s paved ground in a park is plain land, and the park round it
 	assert.equal( ground.kinds[ 10 * 21 + 10 ], 1, 'water stays water' );
 
 } );
+
+test( 'a small river under a long viaduct doesn\'t lift all of it, and a wide water still does', () => {
+
+	const line = Array.from( { length: 101 }, ( _, i ) => [ - 1500 + i * 30, 0 ] );
+	const up = ( wide, along = false ) => { const made = deckHeights( [ way( [ [ - 1700, 0 ], [ - 1500, 0 ] ] ), bridge( line ), way( [ [ 1500, 0 ], [ 1700, 0 ] ] ) ], { ground: () => 0, wet: along ? ( x, y ) => y > - 10 && y < wide - 10 : x => Math.abs( x ) < wide / 2 } ).heights[ 1 ]; return x => heightAt( made, x, 0 ); };
+	const small = up( 80 ), great = up( 1000 );
+	assert.ok( small( 0 ) > 8 && small( 0 ) < 13, `${ small( 0 ) } m over a river` );
+	assert.ok( small( 900 ) < 7.5, `${ small( 900 ) } m over land` );
+	assert.ok( great( 0 ) > 40, `${ great( 0 ) } m over a strait` );
+	const beside = up( 200, true );
+	assert.ok( beside( 0 ) < 9, `${ beside( 0 ) } m along a river's bank` );
+
+} );
+
+test( 'a walkway and a street on one level that cross again and again don\'t lift each other without end', () => {
+
+	// (The walkway winds over the street and back six times, both bridges, both at level 1.)
+	const walk = Array.from( { length: 13 }, ( _, i ) => [ - 180 + i * 30, i % 2 ? 14 : - 14 ] );
+	const ways = [ way( [ [ - 400, 0 ], [ - 200, 0 ] ] ), bridge( [ [ - 200, 0 ], [ 200, 0 ] ] ), way( [ [ 200, 0 ], [ 400, 0 ] ] ), bridge( walk, { path: true, width: 3 } ),
+		...[ - 135, - 45, 45, 135 ].map( x => bridge( [ [ x, - 200 ], [ x, - 40 ], [ x, 40 ], [ x, 200 ] ], { width: 8 } ) ) ];
+	const { heights } = deckHeights( ways, flat );
+	const top = Math.max( ...heights.flatMap( h => h?.y ?? [] ) ) - 5;
+	assert.ok( top < 14, `${ top } m up` );
+
+} );

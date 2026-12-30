@@ -16,6 +16,10 @@ const OVER_PATH = 3.6, OVER_RAIL = 6.8;
 const GRADE = 0.085, FOOT_GRADE = 0.16;
 const STEP = 8;	// a point at least every so many metres
 const OVERPASS = 320;	// a bridge over land shorter than this is an overpass: level but for what it crosses
+const LAND = 7;	// m that a viaduct over land stands up, at most
+const SPAN = 0.04, RIVER = 400, SEAS = 0.12, DOWN = 0.04;	// m a bridge may stand above that for each metre its water is wide (a river's), and for each metre past a river's (ships' water), and come down again for each metre away from it
+const SETTLED = 4;	// after so many turns of lifting one bridge over another, those still at it go round in a ring
+const STOREYS = 7;	// m that a bridge may have been lifted for another on its own level to climb over it still
 const AFLOAT = 0.3;	// m over a street that a walkway no bridge has to be for it to pass over it
 const MOST = 0.5, CREST = 1.5;	// m that rounding the overpasses off may add to how high one had to be: to one over another, and to an overpass itself
 const NEAR = 170;	// how far from a bridge its streets are looked at (a ramp is never longer)
@@ -146,15 +150,18 @@ export function deckHeights( ways, { ground, wet = () => false, open = () => fal
 
 		if ( ! foot && ! known && ! led && water <= 3 && far > 0 && ( far * 2 < OVERPASS || part.every( quay ) ) ) plain.push( part ); else for ( const n of part ) fixed[ n ] = 1;
 		const level = between( part, tied, links, rests );
-		const long = far * 2, cap = led ? 0 : known || Math.min( water > 3 ? foot ? 6 : most : 7, long * ( long > 600 ? 0.034 : 0.045 ) );
+		const long = far * 2, all = led ? 0 : known || Math.min( water > 3 ? foot ? 6 : most : LAND, long * ( long > 600 ? 0.034 : 0.045 ) );
+		// (Only as high as the water is wide, and down again away from it: a small river under a knot of freeways had
+		// taken the whole of it up 45 m, in Miami and Houston, and the streets round about with it.)
+		const rises = ! known && all > LAND ? overWater( part, all ) : null, cap = rises ? rises.most : all;
 		const grade = Math.max( 0.045, Math.min( GRADE, far ? cap / far * 1.25 : GRADE ) );
 		for ( const n of part ) {
 
 			if ( held.has( n ) ) continue;
-			const d = Math.min( away[ n ], far ), t = cap > 0 ? Math.min( 1, d * grade / cap ) : 1;
+			const d = Math.min( away[ n ], far ), top = rises ? rises.at.get( n ) : cap, t = top > 0 ? Math.min( 1, d * grade / top ) : 1;
 			// (Easing off toward its top, as a road does over a crest.)
-			const up = cap * ( t < 0.7 ? t : 0.7 + 0.3 * Math.sin( ( t - 0.7 ) / 0.3 * Math.PI / 2 ) );
-			const over = known || water > 3 ? Math.max( level[ n ], Math.min( cap, level[ n ] + up ) ) : level[ n ] + up;
+			const up = top * ( t < 0.7 ? t : 0.7 + 0.3 * Math.sin( ( t - 0.7 ) / 0.3 * Math.PI / 2 ) );
+			const over = known || water > 3 ? Math.max( level[ n ], Math.min( top, level[ n ] + up ) ) : level[ n ] + up;
 			H[ n ] = Math.max( over, G[ n ] + Math.min( 0.5, d * 0.05 ) );
 
 		}
@@ -286,7 +293,7 @@ export function deckHeights( ways, { ground, wet = () => false, open = () => fal
 	}
 
 	const heightOf = c => H[ c.n0 ] + ( H[ c.n1 ] - H[ c.n0 ] ) * c.t;
-	const beneath = c => c.m0 === undefined ? Math.max( 0, ground( c.x, c.y ) ) : H[ c.m0 ] + ( H[ c.m1 ] - H[ c.m0 ] ) * c.s;
+	const beneath = ( c, high = H ) => c.m0 === undefined ? Math.max( 0, ground( c.x, c.y ) ) : high[ c.m0 ] + ( high[ c.m1 ] - high[ c.m0 ] ) * c.s;
 	// (A walkway that isn't a bridge, and lies on the street, has nothing to clear.)
 	const lies = c => c.up && heightOf( c ) - beneath( c ) < AFLOAT;
 	const wanted = c => lies( c ) ? - Infinity : Math.min( beneath( c ) + c.room, c.top );
@@ -338,22 +345,36 @@ export function deckHeights( ways, { ground, wet = () => false, open = () => fal
 
 	alongside();
 	spread();
-	for ( let pass = 0; pass < 8; pass ++ ) {
+	// (Two on one level by the map that go on lifting each other, the first over the second here and the second over the
+	// first further on, or that would pile up storey on storey, meet at one height instead: walkways and streets had taken
+	// the middle of Chicago up 23 m.)
+	const start = Float64Array.from( H );
+	for ( let turn = 0; turn < 8; turn ++ ) {
 
-		let lifted = 0;
-		for ( const c of crossings ) {
+		const endless = new Set();
+		for ( let pass = 0; pass < 8; pass ++ ) {
 
-			const to = wanted( c ), short = to - heightOf( c );
-			if ( short < 0.1 ) continue;
-			// (A known one is as high as it is.)
-			for ( const n of [ c.n0, c.n1 ] ) if ( ! held.has( n ) && H[ n ] < to ) { H[ n ] = to; lifted ++; }
+			let lifted = 0;
+			for ( const c of crossings ) {
+
+				const to = wanted( c ), short = to - heightOf( c );
+				if ( short < 0.1 ) continue;
+				if ( c.same && ! c.flat && short > 1 && ( pass >= SETTLED || beneath( c ) - beneath( c, start ) > STOREYS ) ) endless.add( c );
+				// (A known one is as high as it is.)
+				for ( const n of [ c.n0, c.n1 ] ) if ( ! held.has( n ) && H[ n ] < to ) { H[ n ] = to; lifted ++; }
+
+			}
+
+			if ( ! lifted ) break;
+			spread();
+			alongside();
+			spread();
 
 		}
 
-		if ( ! lifted ) break;
-		spread();
-		alongside();
-		spread();
+		if ( ! endless.size || turn === 7 ) break;
+		for ( const c of endless ) { c.flat = true; c.room = 0; crossings.push( { ...c, n0: c.m0, n1: c.m1, t: c.s, m0: c.n0, m1: c.n1, s: c.t } ); }
+		H.set( start );
 
 	}
 
@@ -379,7 +400,7 @@ export function deckHeights( ways, { ground, wet = () => false, open = () => fal
 
 	}
 
-	return { heights, crossings: crossings.length, tight: crossings.filter( c => ! c.foot && ! lies( c ) && heightOf( c ) - beneath( c ) < 4 ).length };
+	return { heights, crossings: crossings.length, tight: crossings.filter( c => ! c.foot && ! c.flat && ! lies( c ) && heightOf( c ) - beneath( c ) < 4 ).length };
 
 	// An overpass is a level road carried over another, not a hump: the ways up to it climb evenly, it runs
 	// straight on over what it crosses, and one eases into the other. So each overpass, with the streets it lifts, is
@@ -437,6 +458,63 @@ export function deckHeights( ways, { ground, wet = () => false, open = () => fal
 
 		// (Never higher than the steepest way up would have it.)
 		for ( const n of list ) H[ n ] = Math.min( H[ n ], from[ n ] + CREST );
+
+	}
+
+	// How wide the water is there, the shortest way over it.
+	function across( x, y ) {
+
+		let least = 720;
+		for ( let k = 0; k < 8; k ++ ) {
+
+			const ux = Math.cos( k * Math.PI / 8 ) * 12, uy = Math.sin( k * Math.PI / 8 ) * 12;
+			let steps = 1;
+			for ( const way of [ 1, - 1 ] ) for ( let i = way; steps * 12 < least && ( wet( x + ux * i, y + uy * i ) || open( x + ux * i, y + uy * i ) ); i += way ) steps ++;
+			least = Math.min( least, steps * 12 );
+
+		}
+
+		return least;
+
+	}
+
+	// How high the points of a net of joined bridges may stand for the water under it: { most, at: by point }.
+	function overWater( part, all ) {
+
+		const at = new Map( part.map( n => [ n, LAND ] ) ), heap = new Heap(), done = new Set();
+		for ( const s of part ) {
+
+			if ( done.has( s ) || ! wet( X[ s ], Y[ s ] ) ) continue;
+			const pool = [ s ];
+			let x0 = X[ s ], x1 = x0, y0 = Y[ s ], y1 = y0;
+			done.add( s );
+			for ( let i = 0; i < pool.length; i ++ ) for ( const [ m, e ] of links[ pool[ i ] ] ) if ( e.deck && ! done.has( m ) && wet( X[ m ], Y[ m ] ) ) {
+
+				done.add( m );
+				pool.push( m );
+				x0 = Math.min( x0, X[ m ] ); x1 = Math.max( x1, X[ m ] ); y0 = Math.min( y0, Y[ m ] ); y1 = Math.max( y1, Y[ m ] );
+
+			}
+
+			// (How wide the water is, not how far the road is over it: one along a river's bank crosses nothing.)
+			let wide = 0;
+			for ( let i = 0; i < pool.length; i += 4 ) wide = Math.max( wide, across( X[ pool[ i ] ], Y[ pool[ i ] ] ) );
+			const long = Math.hypot( x1 - x0, y1 - y0 ) + STEP;
+			wide = wide < RIVER && long > wide * 3 ? 0 : Math.min( wide, long );
+			const to = Math.min( all, LAND + wide * SPAN + Math.max( 0, wide - RIVER ) * SEAS );
+			for ( const n of pool ) { at.set( n, Math.max( at.get( n ), to ) ); heap.push( - to, n ); }
+
+		}
+
+		for ( let next; ( next = heap.pop() ); ) {
+
+			const h = - next[ 0 ], n = next[ 1 ];
+			if ( h < at.get( n ) ) continue;
+			for ( const [ m, e ] of links[ n ] ) if ( e.deck && h - e.long * DOWN > at.get( m ) ) { at.set( m, h - e.long * DOWN ); heap.push( - at.get( m ), m ); }
+
+		}
+
+		return { most: Math.max( ...at.values() ), at };
 
 	}
 
