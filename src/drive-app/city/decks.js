@@ -20,6 +20,7 @@ const LAND = 7;	// m that a viaduct over land stands up, at most
 const SPAN = 0.04, RIVER = 400, SEAS = 0.12, DOWN = 0.04;	// m a bridge may stand above that for each metre its water is wide (a river's), and for each metre past a river's (ships' water), and come down again for each metre away from it
 const SETTLED = 4;	// after so many turns of lifting one bridge over another, those still at it go round in a ring
 const STOREYS = 7;	// m that a bridge may have been lifted for another on its own level to climb over it still
+const RINGS = 10;	// and those of different levels do if what's under one still rises after so many
 const AFLOAT = 0.3;	// m over a street that a walkway no bridge has to be for it to pass over it
 const MOST = 0.5, CREST = 1.5;	// m that rounding the overpasses off may add to how high one had to be: to one over another, and to an overpass itself
 const NEAR = 170;	// how far from a bridge its streets are looked at (a ramp is never longer)
@@ -351,17 +352,19 @@ export function deckHeights( ways, { ground, wet = () => false, open = () => fal
 	const start = Float64Array.from( H );
 	for ( let turn = 0; turn < 8; turn ++ ) {
 
-		const endless = new Set();
-		for ( let pass = 0; pass < 8; pass ++ ) {
+		const endless = new Set(), under = new Map();
+		for ( let pass = 0; pass < RINGS + 2; pass ++ ) {
 
 			let lifted = 0;
+			if ( pass === SETTLED ) for ( const c of crossings ) under.set( c, beneath( c ) );
 			for ( const c of crossings ) {
 
 				const to = wanted( c ), short = to - heightOf( c );
 				if ( short < 0.1 ) continue;
 				if ( c.same && ! c.flat && short > 1 && ( pass >= SETTLED || beneath( c ) - beneath( c, start ) > STOREYS ) ) endless.add( c );
 				// (Of different levels, but in a ring: a lane under a bridge that it climbs to a few metres on. It gets what room there is.)
-				else if ( ! c.same && c.m0 !== undefined && pass >= SETTLED + 2 && short > 1 ) endless.add( c );
+				// (One that stays short of it with nothing rising is tied to the road beside it.)
+				else if ( ! c.same && c.m0 !== undefined && pass >= RINGS && short > 1 && beneath( c ) > under.get( c ) + 1 ) endless.add( c );
 				// (A known one is as high as it is.)
 				for ( const n of [ c.n0, c.n1 ] ) if ( ! held.has( n ) && H[ n ] < to ) { H[ n ] = to; lifted ++; }
 
