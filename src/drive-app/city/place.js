@@ -2152,6 +2152,8 @@ export async function buildPlace( { lat, lon, half: asked, most = Infinity, name
 	// the ground is lowered to bring each big water there: by the level of the nearest one, spread
 	// smoothly between them (a river's fall along its valley goes with it; the hills beside keep
 	// their height above their water). A pond stays a painted patch.
+	// (How the ground is past the square's edge, evened as this square's is: ( column, row ) => m, and so many cells out.)
+	let outer = null, outerCells = 0;
 	if ( part_?.even && ! radar ) {
 
 		const wet = i => kinds[ i ] === SEA || kinds[ i ] === LAKE, reach = Math.round( part_.even / spacing );
@@ -2171,12 +2173,10 @@ export async function buildPlace( { lat, lon, half: asked, most = Infinity, name
 			const level = evened( around, { columns: across, rows: down, reach, low: part_.lows, passes: part_.smooth, wet: i => { const k = inner( i ); return k >= 0 && wet( k ); } } );
 			// (`hills`: from the first height to the second, m above the sea, the ground's left more and more as it came: real hills beside a flat city.)
 			const [ from, to ] = part_.hills ?? [ Infinity, Infinity ];
-			for ( let r = 0; r < rows; r ++ ) for ( let c = 0; c < columns; c ++ ) {
-
-				const i = r * columns + c, v = level[ ( r + pad ) * across + c + pad ], hill = v <= from ? 0 : Math.min( 1, ( v - from ) / ( to - from ) );
-				heights[ i ] = v + ( heights[ i ] - v ) * hill;
-
-			}
+			const lowered = ( c, r ) => { const k = ( r + pad ) * across + c + pad, v = level[ k ], hill = v <= from ? 0 : Math.min( 1, ( v - from ) / ( to - from ) ); return v + ( around[ k ] - v ) * hill; };
+			for ( let r = 0; r < rows; r ++ ) for ( let c = 0; c < columns; c ++ ) heights[ r * columns + c ] = lowered( c, r );
+			outer = ( c, r ) => { const h = around[ ( r + pad ) * across + c + pad ]; return h < 0.6 ? h : lowered( c, r ); };
+			outerCells = pad;
 			sunk( heights, { columns, rows, water: i => kinds[ i ] === LAKE, wet } );
 
 		}
@@ -2190,10 +2190,21 @@ export async function buildPlace( { lat, lon, half: asked, most = Infinity, name
 			known: [ ...project( latOf( Math.max( ...ys ) + 1, 14 ), lonOf( Math.min( ...xs ), 14 ) ), ...project( latOf( Math.min( ...ys ), 14 ), lonOf( Math.max( ...xs ) + 1, 14 ) ) ],
 			heightAt: ( c, r ) => c >= 0 && r >= 0 && c < columns && r < rows ? heights[ r * columns + c ] : elevation.at( ...unproject( c * spacing - half, half - r * spacing ) ),
 			wet: i => kinds[ i ] === SEA || kinds[ i ] === LAKE,
+			past: ( at, cells ) => { outer = at; outerCells = cells; },
 		} );
 		if ( made ) { heights.set( sunk( made, { columns, rows, water: i => kinds[ i ] === LAKE, wet: i => kinds[ i ] === SEA || kinds[ i ] === LAKE } ) ); counts.townGround = 1; }
 
 	}
+	// (With roofs still in it there, a freeway that crossed the edge of a square in Sydney ended 67 m up.)
+	const outside = ( x, y ) => {
+
+		const raw = elevation.at( ...unproject( x, y ) ), c = ( x + half ) / spacing, r = ( half - y ) / spacing;
+		const off = outer ? Math.max( - c, - r, c - columns + 1, r - rows + 1 ) : Infinity, share = Math.min( 1, ( outerCells - 2 - off ) / 12 );
+		if ( ! ( share > 0 ) ) return raw;
+		const c0 = Math.floor( c ), r0 = Math.floor( r ), fc = c - c0, fr = r - r0, top = outer( c0, r0 ) * ( 1 - fc ) + outer( c0 + 1, r0 ) * fc, low = outer( c0, r0 + 1 ) * ( 1 - fc ) + outer( c0 + 1, r0 + 1 ) * fc;
+		return raw + ( top + ( low - top ) * fr - raw ) * share;
+
+	};
 	settleShore();
 	const before = heights.slice();
 	if ( shift ) {
@@ -2873,7 +2884,7 @@ export async function buildPlace( { lat, lon, half: asked, most = Infinity, name
 
 			// (Flat: embank().)
 			if ( part_?.canals ) return part_.bank;
-			if ( ! within( x, y ) ) return elevation.at( ...unproject( x, y ) ) - moved[ cell( x, y ) ] - ( laid?.[ cell( x, y ) ] ?? 0 );
+			if ( ! within( x, y ) ) return outside( x, y ) - moved[ cell( x, y ) ] - ( laid?.[ cell( x, y ) ] ?? 0 );
 			const c = Math.min( Math.max( ( x + half ) / spacing, 0 ), columns - 1.001 ), r = Math.min( Math.max( ( half - y ) / spacing, 0 ), rows - 1.001 );
 			const c0 = Math.floor( c ), r0 = Math.floor( r ), fc = c - c0, fr = r - r0, i = r0 * columns + c0;
 			const four = [ i, i + 1, i + columns, i + columns + 1 ], high = four.map( k => heights[ k ] );

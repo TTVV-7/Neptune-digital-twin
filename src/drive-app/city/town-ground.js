@@ -23,9 +23,10 @@ export const MARGIN = TOWN.even + TOWN.smooth * 10 + LIE;
  * The square's heights with the town's roofs taken out.
  * @param heightAt ( column, row ) => m, also for spots outside of the square; evened: place.js's
  * @param built rings [ [ x, y ], … ] of the houses, m from the middle; known: [ x0, y0, x1, y1 ], where they're known
+ * @param past if given, it's called with ( column, row ) => the height of a spot outside of the square, and how many cells past it that goes
  * @returns the new heights, or null for one with no town in it
  */
-export function townGround( { columns, rows, spacing, half, heightAt, evened, built, known, wet } ) {
+export function townGround( { columns, rows, spacing, half, heightAt, evened, built, known, wet, past } ) {
 
 	const cells = m => Math.round( m / spacing ), pad = 2 * Math.ceil( cells( MARGIN ) / 2 ), across = columns + 2 * pad, down = rows + 2 * pad;
 	const x0 = - half - pad * spacing, y0 = half + pad * spacing;
@@ -59,14 +60,10 @@ export function townGround( { columns, rows, spacing, half, heightAt, evened, bu
 	}
 
 	const houses = summed( share, across, down ), told = summed( counted, across, down );
+	const townAt = ( c, r ) => { const box = [ c + pad - round, r + pad - round, c + pad + round, r + pad + round ], n = told( ...box ); return n ? ease( LOOSE, CLOSE, houses( ...box ) / n ) : 0; };
 	const town = new Float32Array( columns * rows );
 	let most = 0;
-	for ( let r = 0; r < rows; r ++ ) for ( let c = 0; c < columns; c ++ ) {
-
-		const box = [ c + pad - round, r + pad - round, c + pad + round, r + pad + round ], n = told( ...box );
-		most = Math.max( most, town[ r * columns + c ] = n ? ease( LOOSE, CLOSE, houses( ...box ) / n ) : 0 );
-
-	}
+	for ( let r = 0; r < rows; r ++ ) for ( let c = 0; c < columns; c ++ ) most = Math.max( most, town[ r * columns + c ] = townAt( c, r ) );
 
 	if ( ! most ) return null;
 	const inner = i => { const c = i % across - pad, r = Math.floor( i / across ) - pad; return c >= 0 && r >= 0 && c < columns && r < rows ? r * columns + c : - 1; };
@@ -85,18 +82,20 @@ export function townGround( { columns, rows, spacing, half, heightAt, evened, bu
 	}
 
 	const out = new Float32Array( columns * rows ), lie = cells( LIE ), by = cells( KNOLL );
-	for ( let r = 0; r < rows; r ++ ) for ( let c = 0; c < columns; c ++ ) {
+	const at = ( c, r, town ) => {
 
-		const i = r * columns + c, k = ( r + pad ) * across + c + pad;
-		out[ i ] = around[ k ];
-		if ( wet( i ) || ! town[ i ] ) continue;
-		const slope = Math.hypot( level[ k + lie ] - level[ k - lie ], level[ k + lie * across ] - level[ k - lie * across ] ) / ( 2 * lie * spacing );
+		const k = ( r + pad ) * across + c + pad;
+		if ( ! town ) return around[ k ];
+		const w = Math.max( 0, c + pad - lie ), e = Math.min( across - 1, c + pad + lie ), n = Math.max( 0, r + pad - lie ), s = Math.min( down - 1, r + pad + lie );
+		const slope = Math.hypot( ( level[ ( r + pad ) * across + e ] - level[ ( r + pad ) * across + w ] ) / ( e - w ), ( level[ s * across + c + pad ] - level[ n * across + c + pad ] ) / ( s - n ) ) / spacing;
 		const over = around[ k ] - level[ k ], box = [ c + pad - by, r + pad - by, c + pad + by, r + pad + by ];
 		const rock = over > STANDS[ 0 ] ? ease( ...STANDS, over ) * ( 1 - ease( ...BARE, houses( ...box ) / ( told( ...box ) || 1 ) ) ) : 0;
-		out[ i ] -= over * town[ i ] * ( 1 - ease( LEVEL, HILL, slope ) ) * ( 1 - rock );
+		return around[ k ] - over * town * ( 1 - ease( LEVEL, HILL, slope ) ) * ( 1 - rock );
 
-	}
-
+	};
+	for ( let r = 0; r < rows; r ++ ) for ( let c = 0; c < columns; c ++ ) { const i = r * columns + c; out[ i ] = wet( i ) ? around[ ( r + pad ) * across + c + pad ] : at( c, r, town[ i ] ); }
+	// (Past the square's edge too, for the streets that go on there: the same as the next square has it. What's as low as the sea is.)
+	past?.( ( c, r ) => around[ ( r + pad ) * across + c + pad ] < 0.6 ? around[ ( r + pad ) * across + c + pad ] : at( c, r, townAt( c, r ) ), pad );
 	return out;
 
 }

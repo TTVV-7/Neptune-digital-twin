@@ -360,6 +360,8 @@ export function deckHeights( ways, { ground, wet = () => false, open = () => fal
 				const to = wanted( c ), short = to - heightOf( c );
 				if ( short < 0.1 ) continue;
 				if ( c.same && ! c.flat && short > 1 && ( pass >= SETTLED || beneath( c ) - beneath( c, start ) > STOREYS ) ) endless.add( c );
+				// (Of different levels, but in a ring: a lane under a bridge that it climbs to a few metres on. It gets what room there is.)
+				else if ( ! c.same && c.m0 !== undefined && pass >= SETTLED + 2 && short > 1 ) endless.add( c );
 				// (A known one is as high as it is.)
 				for ( const n of [ c.n0, c.n1 ] ) if ( ! held.has( n ) && H[ n ] < to ) { H[ n ] = to; lifted ++; }
 
@@ -373,7 +375,7 @@ export function deckHeights( ways, { ground, wet = () => false, open = () => fal
 		}
 
 		if ( ! endless.size || turn === 7 ) break;
-		for ( const c of endless ) { c.flat = true; c.room = 0; crossings.push( { ...c, n0: c.m0, n1: c.m1, t: c.s, m0: c.n0, m1: c.n1, s: c.t } ); }
+		for ( const c of endless ) if ( ! c.same ) c.room = c.room > 1 ? c.room / 2 : - Infinity; else { c.flat = true; c.room = 0; crossings.push( { ...c, n0: c.m0, n1: c.m1, t: c.s, m0: c.n0, m1: c.n1, s: c.t } ); }
 		H.set( start );
 
 	}

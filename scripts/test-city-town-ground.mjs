@@ -55,6 +55,22 @@ test( 'Two squares side by side agree along the edge they share', () => {
 
 } );
 
+test( 'Past its edge a square has the ground as the next one has it, without the roofs', () => {
+
+	const land = ( x, y ) => 5 + roofs( x, y ), all = blocks();
+	let past = null, cells = 0;
+	ground( land, all, { past: ( height, out ) => { past = height; cells = out; } } );
+	const east = ground( ( x, y ) => land( x + 1000, y ), all.map( ring => ring.map( ( [ x, y ] ) => [ x - 1000, y ] ) ), { known: [ - 1900, - 900, - 100, 900 ] } );
+	assert.ok( cells * spacing > 200, `${ cells } cells` );
+	for ( let out = 20; out <= 100; out += 20 ) for ( let y = - 300; y <= 300; y += 60 ) {
+
+		const h = past( ( 1000 + out ) / spacing, ( 500 - y ) / spacing );
+		assert.ok( Math.abs( h - at( east, - 500 + out, y ) ) < 0.8, `${ out } m out: ${ h }, the next square's ${ at( east, - 500 + out, y ) }` );
+
+	}
+
+} );
+
 test( 'a stream between towers comes down to its banks, and the sea and low water stay', () => {
 
 	const n = 21, i = ( c, r ) => r * n + c, h = new Float32Array( n * n ).fill( 5 ), lake = new Set(), sea = new Set();
