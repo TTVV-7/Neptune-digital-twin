@@ -26,7 +26,7 @@ import { european } from './regions.js';
 import { lotTest, postsIn } from './car-parks.js';
 import { mownRings } from './golf-plan.js';
 import { NEWEST } from '../fetch-again.js';
-import { strandedTest } from './pavement.js';
+import { laidTest } from './pavement.js';
 
 // The city's trees and street things (scripts/blender/city-props.py's models): street trees,
 // lamps, traffic signals, benches, hydrants and bus stops where OpenStreetMap has them, and trees
@@ -330,7 +330,7 @@ export function* propsParts( city, kinds, { at, roadsNear, nearestRoad, nearestS
 	// Trees and street things OSM has inside a street's width (a junction's signal on the centre line,
 	// a boulevard tree where the street's drawn wider than it is) go out to its kerb; a few tries, since
 	// one street's kerb can be in the next street at a junction, and left out if still in the road.
-	const stranded = strandedTest( onWalk );
+	const stranded = laidTest( onWalk );
 	const kerb = fn => ( east, north ) => {
 
 		for ( let pass = 0; pass < 4; pass ++ ) {

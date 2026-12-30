@@ -31,10 +31,11 @@ const GLOW = { red: 0xff2a14, amber: 0xffa000, green: 0x1dff7a };
  * Where the signals stand: [ { e, n, heading (props.js's), approach, left (on the street's left, its arm the other way) } ].
  * @param roadsNear whether a road comes within a margin of a spot; built whether it's in a building
  * @param stranded whether it's on a strip that's laid as roadway (pavement.js's strandedTest)
+ * @param laid whether there's asphalt of any kind there (its laidTest)
  * @param twin how wide (m) a one-way street has to be to have another on its left, as New York's avenues do
  * @param low whether they're kerbside( city )
  */
-export function signalSpots( net, { roadsNear, built = () => false, stranded = () => false, low = false, twin = low ? 8.5 : Infinity } ) {
+export function signalSpots( net, { roadsNear, built = () => false, stranded = () => false, laid = () => false, low = false, twin = low ? 8.5 : Infinity } ) {
 
 	const spots = [];
 	for ( const { e, n, ue, un, half, cross, back, approach } of net.posts ) {
@@ -43,10 +44,12 @@ export function signalSpots( net, { roadsNear, built = () => false, stranded = (
 		for ( const side of approach.edge.oneway && half * 2 >= twin ? [ 1, - 1 ] : [ net.hand ?? 1 ] ) {
 
 			let spot = null;
-			for ( const [ on, out ] of [ ...low ? [ [ - back + 0.4, half + 0.62 ], [ - back - 0.8, half + 0.7 ], [ - back - 2, half + 0.8 ], [ - back - 3.6, half + 0.9 ] ] : [], [ cross + 1.6, half + 1.1 ], [ cross + 2.8, half + 1.1 ], [ cross + 1.6, half + 2.2 ], [ cross + 4, half + 2.4 ], [ - back + 0.6, half + 1.1 ], [ - back - 1, half + 1.3 ], [ - back - 3, half + 1.6 ] ] ) {
+			const tries = [ ...low ? [ [ - back + 0.4, half + 0.62 ], [ - back - 0.8, half + 0.7 ], [ - back - 2, half + 0.8 ], [ - back - 3.6, half + 0.9 ] ] : [], [ cross + 1.6, half + 1.1 ], [ cross + 2.8, half + 1.1 ], [ cross + 1.6, half + 2.2 ], [ cross + 4, half + 2.4 ], [ - back + 0.6, half + 1.1 ], [ - back - 1, half + 1.3 ], [ - back - 3, half + 1.6 ] ];
+			// (Off the asphalt; then further back, past a corner that's asphalt all over; then anywhere off the streets themselves.)
+			for ( const [ on, out, bare ] of [ ...tries, ...[ 2, 4, 6 ].flatMap( more => tries.map( ( [ on, out ] ) => [ on, out + more ] ) ), ...tries.map( ( [ on, out ] ) => [ on, out, true ] ) ] ) {
 
 				const x = e + ue * on + un * out * side, y = n + un * on - ue * out * side;
-				if ( on > 34 || roadsNear( x, y, 0.3 ) || built( x, y ) || stranded( x, y ) ) continue;
+				if ( on > 34 || roadsNear( x, y, 0.3 ) || built( x, y ) || stranded( x, y ) || ! bare && laid( x, y ) ) continue;
 				spot = { e: x, n: y, heading: Math.atan2( ue, - un ), approach, ...side < 0 && { left: true } };
 				break;
 

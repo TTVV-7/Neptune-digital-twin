@@ -1452,6 +1452,7 @@ function buildRoads( city, colliders, group, at, close = null ) {
 				const up = ( c, by ) => [ c[ 0 ], c[ 1 ] + by, c[ 2 ] ];
 				// (None across another deck at the same height: two carriageways side by side, or a slip road
 				// joining, a hand's breadth between them or none. A footway beside the road keeps the road's own railing between them.)
+				const railed = i => i >= 0 && i + 1 < clear.length && Math.max( clear[ i ], clear[ i + 1 ] ) > 0.35, starts = ! railed( i - 1 ), ends = ! railed( i + 1 );
 				for ( const [ from, to ] of [ [ c0, c3 ], [ c1, c2 ] ] ) {
 
 					const pieces = Math.max( 1, Math.ceil( length / 2 ) ), mix = t => from.map( ( v, k ) => v + ( to[ k ] - v ) * t );
@@ -1461,7 +1462,8 @@ function buildRoads( city, colliders, group, at, close = null ) {
 						const m = mix( ( k + 0.5 ) / pieces );
 						if ( k < pieces && ! others.on( - m[ 0 ], m[ 2 ], m[ 1 ] - lift, roadNumber - 1, { path: kind === 'path', inset: kind === 'path' ? 0.25 : - 0.35 } ) && ! others.across( - m[ 0 ], m[ 2 ], m[ 1 ] - lift, roadNumber - 1 ) ) continue;
 						// (A scrap of one, alone between two openings, is left out.)
-						if ( k > start && start && k < pieces && ( k - start ) * length / pieces < 4 ) { start = k + 1; continue; }
+						// (Nor one at the bridge's very end, up to an opening: a stub of wall in the middle of a junction.)
+						if ( k > start && ( start || starts ) && ( k < pieces || start && ends ) && ( k - start ) * length / pieces < 4 ) { start = k + 1; continue; }
 						if ( k > start && kind === 'path' ) {
 
 							const p0 = mix( start / pieces ), p1 = mix( k / pieces ), u0 = ( along + length * start / pieces ) / 2, u1 = ( along + length * k / pieces ) / 2;

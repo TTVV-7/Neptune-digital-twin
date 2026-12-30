@@ -1,3 +1,4 @@
+import { easeBends, sharedSpots } from './bends.js';
 import { CLEAR, deckHeights, dense } from './decks.js';
 import { pathsOnBridges } from './bridge-paths.js';
 import { coveredStreets } from './covered-streets.js';
@@ -1806,6 +1807,14 @@ export async function buildPlace( { lat, lon, half: asked, most = Infinity, name
 	const climbs = [];	// the mapped stairs
 	const slopes = wonder || ! ( base.layers.land_use ?? [] ).some( ( [ , , p ] ) => p.class === 'downhill' ) ? null : planPistes( base.layers.land_use ), pistes = slopes?.runs.length || slopes?.fields.length ? slopes : null;
 	const courses = ( base.layers.land_use ?? [] ).filter( ( [ type, , p ] ) => type === 3 && p.class === 'golf_course' ).map( ( [ , ring ] ) => ring );
+	// The bends of the streets and the railways, eased. (Not where ways meet, nor on a bridge or a famous road that's laid by its own shape.)
+	if ( ! drive ) {
+
+		const joins = sharedSpots( segments.filter( ( [ type ] ) => type === 2 ).map( ( [ , line ] ) => line ) );
+		for ( const s of segments ) if ( s[ 0 ] === 2 && ! PATHS[ s[ 2 ].class ] && ! onOurs.has( s[ 1 ] ) && ! byOurs.has( s[ 1 ] ) ) s[ 1 ] = easeBends( s[ 1 ], joins );
+
+	}
+
 	for ( const [ type, line, p, flags ] of segments ) {
 
 		// (Half on land, half a pier up in the air: cut where a terminal says, so its first part keeps to the ground.)
