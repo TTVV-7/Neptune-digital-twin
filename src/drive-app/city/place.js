@@ -2,6 +2,7 @@ import { CLEAR, deckHeights, dense } from './decks.js';
 import { pathsOnBridges } from './bridge-paths.js';
 import { coveredStreets } from './covered-streets.js';
 import { levelJoints, levelMouths } from './deck-mouths.js';
+import { ontoDecks, trackDecks } from './tram-decks.js';
 import { boxRound, gradePitches, pitchTest, planSports } from './sports-plan.js';
 import { bulkGrounds, bulkRings, conveyorsOf, planHeaps, planQuays } from './bulk-plan.js';
 import { levelDocks, planDocks } from './docks-plan.js';
@@ -1744,7 +1745,7 @@ export async function buildPlace( { lat, lon, half: asked, most = Infinity, name
 	// The railways on the ground and the streetcar lines (not underground, over a bridge, disused, or
 	// a yard's), and the streets driven one way: as make-lanes.py's files have them.
 	const wiredRails = [], wiredTrams = [];	// (Those on the ground with wires over them: catenary-plan.js.)
-	const rails = [], trams = [], lanes = {}, crosswalks = [], hillways = [];
+	const rails = [], trams = [], bridged = [], lanes = {}, crosswalks = [], hillways = [];
 	// (The ones up on a structure over the street, where the city has them: elevated.js. And where the tracks on the ground and in the tunnels end.)
 	const steel = elevatedAt( lat, lon ), aloft = steel ?? guidewayAt( lat, lon ), above = [], endings = [], overs = [];
 	// What decks.js works the bridges' heights out from: every street and path, whole, and the railways;
@@ -1824,6 +1825,8 @@ export async function buildPlace( { lat, lon, half: asked, most = Infinity, name
 			if ( ! pinned && ( flags ? flags.tunnel : share( own, 'is_tunnel' ) > 0.3 ) ) { tunnels.push( { line, kind: 'rail', level: - ( levelOf( p, flags?.mid ?? 0.5 ) ?? - 1 ), name: nameOf( p ), metro: kind === 'subway' || kind === 'light_rail' } ); continue; }
 			// (A railway's bridge that's a landmark carries it, not a guideway's piers.)
 			const landmark = pinned && onKnown( line, p, knownRails.filter( k => ! k.stayed ) );
+			// (A streetcar's over a bridge: laid on the street's deck there, once it's known how high that is.)
+			if ( raised && kind === 'tram' && ! landmark && ! steel ) { for ( const piece of clipLine( line, - half, - half, half, half ) ) if ( piece.length > 1 ) bridged.push( dm( piece ) ); continue; }
 			if ( raised ) { if ( ! landmark && ( kind === 'subway' || kind === 'light_rail' || ! steel && kind !== 'tram' && kind !== 'unknown' ) ) above.push( { line, level: levelOf( p, flags?.mid ?? 0.5 ) ?? 2, name: nameOf( p ) ?? '' } ); else if ( steel || landmark ) overs.push( { line, level: levelOf( p, flags?.mid ?? 0.5 ) ?? 1, name: nameOf( p ) ?? '', kind } ); continue; }
 			net.push( { line, deck: false, level: 0, path: false, rail: true, tram: kind === 'tram', width: 3 } );
 			for ( const piece of clipLine( line, - half, - half, half, half ) ) if ( piece.length > 1 ) { ( kind === 'tram' ? trams : rails ).push( dm( piece ) ); if ( kind === 'tram' || kind === 'light_rail' ) wiredTrams.push( dm( piece ) ); else if ( kind === 'standard_gauge' || kind === 'narrow_gauge' ) wiredRails.push( dm( piece ) ); }
@@ -4109,6 +4112,17 @@ export async function buildPlace( { lat, lon, half: asked, most = Infinity, name
 		for ( const [ line ] of pieces ) lanes[ line.slice( 0, 4 ).join() ] = [ 0, 0, 0, wonder.drive === 'race' ? 16 : 0 ];
 		const { lie } = groundOf(), fall = ring => { let low = Infinity, top = - Infinity; for ( let k = 0; k < ring.length; k += 2 ) { const y = lie( ring[ k ] / 10, ring[ k + 1 ] / 10 ); low = Math.min( low, y ); top = Math.max( top, y ); } return top - low; };
 		for ( let i = buildings.length - 1; i >= 0; i -- ) { const [ ring ] = buildings[ i ]; if ( wonder.masonry && ! town && fall( ring ) > 15 ) { buildings.splice( i, 1 ); continue; } for ( let k = 0; k < ring.length; k += 2 ) { const s = drive.near( ring[ k ] / 10, ring[ k + 1 ] / 10, 30 ); if ( s && s.d < drive.road.half[ s.i ] + ( s.left ? drive.road.left : drive.road.right )[ s.i ] + ( drive.road.bore[ s.i ] ? 14 : 1.5 ) ) { buildings.splice( i, 1 ); break; } } }
+
+	}
+
+	// (A bridge's streetcar tracks beside its roadway: a deck of their own.)
+	if ( bridged.length ) trams.push( ...ontoDecks( standing, bridged ) );
+	const carried = trams.length ? trackDecks( standing, trams ) : [];
+	if ( carried.length ) {
+
+		standing = standing.concat( carried );
+		( names ?? street?.names )?.of?.push( ...carried.map( () => 0 ) );
+		counts.trackDecks = carried.length;
 
 	}
 

@@ -111,7 +111,7 @@ export function furnish( { city, put, fronts, net, built, coats, sign = ( kind, 
 	// (Australia and New Zealand go by Britain's rules, but for its phone boxes.)
 	const south = ( city.origin?.[ 0 ] ?? 0 ) < 0;
 	const streets = city.roads.filter( road => road[ 2 ] !== 'path' );
-	const road = roadGrid( { roads: streets } );
+	const road = roadGrid( { roads: streets, trams: city.trams } );
 	// (Its sidewalk's strip is raised a little beside the street: build.js's LIFT.)
 	const set = ( name, e, n, heading, colour = WHITE, size = 1 ) => ! road( e, n, 0.3 ) && ! built( e, n ) && put( name, e, n, heading, colour, size, road( e, n, 2.4 ) ? 0.15 : 0.02 );
 

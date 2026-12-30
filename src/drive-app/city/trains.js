@@ -6,6 +6,7 @@ import { paint } from './models.js';
 import { railcars } from './railcars.js';
 import { createRails } from './rails.js';
 import { HERITAGE, RUN, streetcar, streetcarsOf } from './streetcars.js';
+import { tramDecks } from './tram-decks.js';
 
 // The city's trains and streetcars: rails.js runs them, and this draws them, with the rails laid in
 // the street for the streetcars (district.js lays the railways' tracks) and the signs at the level
@@ -15,6 +16,8 @@ const TOUCH = typeof navigator !== 'undefined' && navigator.maxTouchPoints > 0;
 const REACH = TOUCH ? 260 : 520;
 // How high a rail's top is over the ground (m): on its ballast, and in the street.
 const TOP = { rail: 0.27, tram: 0.24 };
+// And a bridge's asphalt over its deck's height (build.js's LIFT).
+const ON_DECK = 0.24;
 const LIVERIES = [ 0xb3202c, 0x1f5f9f, 0x2f7f4f, 0xe0a41c, 0x5a2f7f, 0xd8dcdc, 0x0f7f8a ];
 
 /**
@@ -54,7 +57,7 @@ export function buildTrains( models, net, at, { rails = [], trams = [], freight 
 		tram: set( [ [ 'tramend' ], [ 'trammiddle' ], [ 'tramend', true ] ] ),
 		rail: goods ? set( [ [ 'locomotive' ], ...Array.from( { length: TOUCH ? 5 : 8 }, ( _, i ) => [ i % 5 < 3 || ! kinds.centerbeam ? 'gondola' : 'centerbeam' ] ) ] ) : set( [ [ 'trainend' ], [ 'trainmiddle' ], [ 'trainmiddle' ], [ 'trainend', true ] ] ),
 	};
-	const own = trams.length ? streetcarsOf( city ) : null;
+	const own = trams.length ? streetcarsOf( city ) : null, decked = trams.length ? tramDecks( city?.roads ?? [] ) : () => null;
 	if ( own ) for ( const name of own.names ) { kinds[ name ] = streetcar( name ); sets[ name ] = [ { name, length: kinds[ name ].length } ]; }
 	let seed = 4711;
 	const random = () => ( ( seed = ( seed * 1664525 + 1013904223 ) >>> 0 ) / 4294967296 );
@@ -100,6 +103,8 @@ export function buildTrains( models, net, at, { rails = [], trams = [], freight 
 			// (Or as the street's laid, where that's known: 3 cm over it with what the strips below add.)
 			const top = p => {
 
+				const deck = decked( p.e, p.n, p.ue, p.un );
+				if ( deck !== null ) return Math.max( deck, at( p.e, p.n ) ) + ON_DECK - 0.185;
 				const laid = asphalt?.( p.e, p.n ) ?? null;
 				if ( laid !== null ) return laid - 0.185;
 				const spot = net.nearest( p.e, p.n, 14 ), here = at( p.e, p.n ), half = spot?.edge.width / 2;
@@ -120,7 +125,7 @@ export function buildTrains( models, net, at, { rails = [], trams = [], freight 
 				// (Each rail by the road under it: that isn't always level across.)
 				const half = ( RUN[ make ]?.gauge ?? 1.44 ) / 2;
 				if ( done === i - 1 ) { a.yLeft = b.yLeft; a.yRight = b.yRight; }
-				for ( const p of done === i - 1 ? [ b ] : [ a, b ] ) if ( asphalt ) [ p.yLeft, p.yRight ] = [ - half, half ].map( off => top( { e: p.e + p.un * off, n: p.n - p.ue * off } ) ); else p.yLeft = p.yRight = top( p );
+				for ( const p of done === i - 1 ? [ b ] : [ a, b ] ) if ( asphalt ) [ p.yLeft, p.yRight ] = [ - half, half ].map( off => top( { e: p.e + p.un * off, n: p.n - p.ue * off, ue: p.ue, un: p.un } ) ); else p.yLeft = p.yRight = top( p );
 				done = i;
 				// (A cable car's slot, between its rails.)
 				if ( RUN[ make ]?.slot ) { strip( 0, 0.075, 0.224, 0x2b2d2f ); strip( 0, 0.018, 0.235, 0x020202 ); }
@@ -212,7 +217,13 @@ export function buildTrains( models, net, at, { rails = [], trams = [], freight 
 					if ( Math.hypot( car.e - east, car.n - north ) > REACH || skip?.( car.e, car.n ) ) continue;
 					const mesh = meshes[ car.name ];
 					if ( mesh.count >= mesh.instanceMatrix.count ) continue;
-					const yf = at( car.fe, car.fn ), yb = at( car.be, car.bn ), pitch = Math.atan2( yf - yb, Math.hypot( car.fe - car.be, car.fn - car.bn ) || 1 );
+					const long = Math.hypot( car.fe - car.be, car.fn - car.bn ) || 1, high = ( e, n ) => {
+
+						const deck = train.kind === 'tram' ? decked( e, n, ( car.fe - car.be ) / long, ( car.fn - car.bn ) / long ) : null;
+						return deck === null ? at( e, n ) : Math.max( deck, at( e, n ) ) + ON_DECK - 0.18;
+
+					};
+					const yf = high( car.fe, car.fn ), yb = high( car.be, car.bn ), pitch = Math.atan2( yf - yb, long );
 					const y = ( yf + yb ) / 2 + TOP[ train.kind ], i = mesh.count ++;
 					q.setFromEuler( euler.set( car.turned ? pitch : - pitch, - car.heading + ( car.turned ? Math.PI : 0 ), 0 ) );
 					mesh.setMatrixAt( i, m.compose( v.set( - car.e, y, car.n ), q, one ) );
