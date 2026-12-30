@@ -3,7 +3,7 @@ import { GLTFLoader } from 'three/examples/jsm/loaders/GLTFLoader.js';
 import { MeshoptDecoder } from 'three/addons/libs/meshopt_decoder.module.js';
 import { packed } from './packed.js';
 import { Copies, Solid, buildingTest } from './district.js';
-import { besideRoads } from './build.js';
+import { besideRoads, roadGrid } from './build.js';
 import { Flats } from './features.js';
 
 // Road works took a kerb lane of a street: off, since nothing's to stand in a road.
@@ -290,6 +290,8 @@ export function buildModels( models, extras, at, footprints, { skip = null, road
 	const parkedAt = ( e, n ) => parkedAs( e, n, city?.region ), nobody = carless( city?.region );
 	// (Where a drive begins: no car stands parked there.)
 	const begins = ( city?.starts ?? [] ).map( start => start.at ).filter( Array.isArray );
+	// (Nor on a streetcar's track.)
+	const onTrack = city?.trams?.length ? roadGrid( { roads: [], trams: city.trams } ) : () => false;
 	const group = new Group();
 	group.name = 'models';
 	const close = { value: new Vector3( 0, 0, 0 ) };
@@ -556,7 +558,7 @@ export function buildModels( models, extras, at, footprints, { skip = null, road
 					if ( hash( Math.floor( d / 44 ) + id, side + 2 ) < 0.45 && ! packed || hash( n, 1 ) > ( packed ? kind === 'minor' ? 0.62 : 0.45 : 0.25 ) ) continue;
 					if ( works && side === works.side && d > works.from - 7 && d < works.from + works.length + 7 ) continue;
 					const spot = along( d, out );
-					if ( ! spot || skip?.( spot[ 0 ], spot[ 1 ] ) || crossing( spot[ 0 ], spot[ 1 ], id, width / 2 + 7 ) ) continue;
+					if ( ! spot || skip?.( spot[ 0 ], spot[ 1 ] ) || onTrack( spot[ 0 ], spot[ 1 ], 0.8 ) || crossing( spot[ 0 ], spot[ 1 ], id, width / 2 + 7 ) ) continue;
 					if ( packed && ( hash( Math.floor( d / 44 ) + id, side + 2 ) < 0.45 || hash( n, 1 ) > 0.25 ) ) {
 
 						// (Where a wall's near the kerb, as in the middle of a town.)

@@ -2,6 +2,7 @@ import { CLEAR, deckHeights, dense } from './decks.js';
 import { pathsOnBridges } from './bridge-paths.js';
 import { coveredStreets } from './covered-streets.js';
 import { levelJoints, levelMouths } from './deck-mouths.js';
+import { trackDecks } from './tram-decks.js';
 import { boxRound, gradePitches, pitchTest, planSports } from './sports-plan.js';
 import { bulkGrounds, bulkRings, conveyorsOf, planHeaps, planQuays } from './bulk-plan.js';
 import { levelDocks, planDocks } from './docks-plan.js';
@@ -4108,6 +4109,16 @@ export async function buildPlace( { lat, lon, half: asked, most = Infinity, name
 		for ( const [ line ] of pieces ) lanes[ line.slice( 0, 4 ).join() ] = [ 0, 0, 0, wonder.drive === 'race' ? 16 : 0 ];
 		const { lie } = groundOf(), fall = ring => { let low = Infinity, top = - Infinity; for ( let k = 0; k < ring.length; k += 2 ) { const y = lie( ring[ k ] / 10, ring[ k + 1 ] / 10 ); low = Math.min( low, y ); top = Math.max( top, y ); } return top - low; };
 		for ( let i = buildings.length - 1; i >= 0; i -- ) { const [ ring ] = buildings[ i ]; if ( wonder.masonry && ! town && fall( ring ) > 15 ) { buildings.splice( i, 1 ); continue; } for ( let k = 0; k < ring.length; k += 2 ) { const s = drive.near( ring[ k ] / 10, ring[ k + 1 ] / 10, 30 ); if ( s && s.d < drive.road.half[ s.i ] + ( s.left ? drive.road.left : drive.road.right )[ s.i ] + ( drive.road.bore[ s.i ] ? 14 : 1.5 ) ) { buildings.splice( i, 1 ); break; } } }
+
+	}
+
+	// (A bridge's streetcar tracks beside its roadway: a deck of their own.)
+	const carried = trams.length ? trackDecks( standing, trams ) : [];
+	if ( carried.length ) {
+
+		standing = standing.concat( carried );
+		( names ?? street?.names )?.of?.push( ...carried.map( () => 0 ) );
+		counts.trackDecks = carried.length;
 
 	}
 
