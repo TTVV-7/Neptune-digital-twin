@@ -1162,6 +1162,8 @@ const SMALL_HALF = 800;
 // And the widest a phone's gets otherwise: a suburb's or a village's was 3,000, two or three times the memory,
 // and what's past it loads as it's driven to anyway.
 const PHONE_HALF = 1100;
+// (An iPhone's gets SMALL_HALF from the start: its browser closed the page as the picture came up, far more
+// than any other's: city_killed_at, 2026-12-29. A ready-made place comes as it was made.)
 function placeSpec() {
 
 	const query = new URLSearchParams( location.search );
@@ -1191,7 +1193,7 @@ function placeSpec() {
 	// (A phone or tablet whose browser has closed the page builds a smaller square from then on, or it came
 	// back to the very thing that didn't fit and was closed again.)
 	const half = Number( query.get( 'half' ) ) >= 200 ? Math.min( 3000, Number( query.get( 'half' ) ) ) : touch && lastPage.kills ? SMALL_HALF : null;
-	return { id: 'place', name, blurb: 'Its real streets and buildings, from the open map.', file: 'about:blank#place.json', look: Math.abs( at[ 0 ] ) < 38 ? 'southern-california' : 'pacific-northwest', place: { lat: at[ 0 ], lon: at[ 1 ], ...( facing !== null && Number.isFinite( facing ) ? { facing } : {} ), ...( half ? { half } : onWhat() === 'phone' ? { most: PHONE_HALF } : {} ) } };
+	return { id: 'place', name, blurb: 'Its real streets and buildings, from the open map.', file: 'about:blank#place.json', look: Math.abs( at[ 0 ] ) < 38 ? 'southern-california' : 'pacific-northwest', place: { lat: at[ 0 ], lon: at[ 1 ], ...( facing !== null && Number.isFinite( facing ) ? { facing } : {} ), ...( half ? { half } : onWhat() === 'phone' ? { most: systemOf( { agent: navigator.userAgent, touches: navigator.maxTouchPoints } ) === 'iphone' ? SMALL_HALF : PHONE_HALF } : {} ) } };
 
 }
 

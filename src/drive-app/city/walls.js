@@ -144,7 +144,9 @@ export function openKit( styles, region = null, at = null ) {
 	async function fill() {
 
 		DefaultLoadingManager.itemStart( key );
-		const S = SIZE, F = S / 2, colour = new Uint8Array( S * S * 4 * depth ), facing = new Uint8Array( F * F * 4 * depth );
+		const S = SIZE, F = S / 2;
+		// (Let go of below: the textures' own onUpdate keeps this function's names alive as long as they live.)
+		let colour = new Uint8Array( S * S * 4 * depth ), facing = new Uint8Array( F * F * 4 * depth );
 		const canvas = document.createElement( 'canvas' );
 		const ctx = canvas.getContext( '2d', { willReadFrequently: true } );
 		const one = async name => {
@@ -189,6 +191,7 @@ export function openKit( styles, region = null, at = null ) {
 				texture.onUpdate = () => { if ( texture.image.data ) texture.image.data = null; else if ( live ) { texture.onUpdate = null; fill(); } };
 
 			}
+			colour = facing = null;
 
 		} catch ( err ) {
 
