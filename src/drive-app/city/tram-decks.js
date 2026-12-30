@@ -55,6 +55,26 @@ export function tramDecks( roads ) {
 
 }
 
+/** Those of the map's own bridge tracks ([ east, north, ... ] in dm) that run along a street's bridge, nearly all their way. */
+export function ontoDecks( roads, tracks ) {
+
+	const decked = tramDecks( roads );
+	return tracks.filter( track => {
+
+		let on = 0, all = 0;
+		for ( let k = 0; k + 3 < track.length; k += 2 ) {
+
+			const x = track[ k ] / 10, y = track[ k + 1 ] / 10, dx = track[ k + 2 ] / 10 - x, dy = track[ k + 3 ] / 10 - y, long = Math.hypot( dx, dy ), steps = Math.ceil( long / STEP );
+			for ( let i = 0; i < steps; i ++ ) { all += long / steps; if ( decked( x + dx * ( i + 0.5 ) / steps, y + dy * ( i + 0.5 ) / steps, dx / long, dy / long ) !== null ) on += long / steps; }
+
+		}
+
+		return all > 0 && on > all * 0.85;
+
+	} );
+
+}
+
 /**
  * A deck under each stretch of track that runs along a bridge but over its edge.
  * @param roads as above; trams the tracks ([ east, north, ... ] in dm)

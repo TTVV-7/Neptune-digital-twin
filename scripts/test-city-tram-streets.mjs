@@ -4,7 +4,7 @@ import assert from 'node:assert/strict';
 import { readFileSync } from 'node:fs';
 import { strandedTest, streetField } from '../src/drive-app/city/pavement.js';
 import { roadGrid } from '../src/drive-app/city/build.js';
-import { trackDecks, tramDecks } from '../src/drive-app/city/tram-decks.js';
+import { ontoDecks, trackDecks, tramDecks } from '../src/drive-app/city/tram-decks.js';
 
 // A street 10 m wide going north, and a track beside it all along, `out` m past its kerb.
 const street = () => [ [ [ 0, - 1000, 0, 1000 ], 10, 'minor' ] ];
@@ -52,3 +52,6 @@ assert.equal( deck[ 0 ].length, deck[ 3 ].length * 2 );
 assert.ok( Math.max( ...deck[ 3 ] ) >= 86 && deck[ 1 ] === 3 );
 assert.equal( trackDecks( bridge, [ [ - 400, 30, 1400, 30 ] ] ).length, 0, 'in the roadway: nothing more' );
 console.log( 'ok   a track beside a bridge\'s roadway has a deck of its own' );
+
+assert.deepEqual( ontoDecks( bridge, [ [ 0, 30, 1000, 30 ], [ 0, 200, 1000, 200 ], [ 0, 30, 4000, 30 ] ] ), [ [ 0, 30, 1000, 30 ] ] );
+console.log( 'ok   the map\'s own bridge tracks lie on the street\'s bridge, or are left out' );
