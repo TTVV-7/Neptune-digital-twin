@@ -60,6 +60,7 @@ import { buildPlatforms } from './platforms.js';
 import { buildSheds, hallTest } from './sheds.js';
 import { buildServices } from './services.js';
 import { buildBreakwaters } from './breakwaters.js';
+import { buildWeirs, flowWeirs } from './weirs.js';
 import { buildGates } from './gates.js';
 import { buildExitSigns } from './exit-signs.js';
 import { buildPlots } from './plots.js';
@@ -1599,6 +1600,8 @@ async function openCity( id, { hold = false } = {} ) {
 			if ( built.catenary ) built.group.add( built.catenary.group );
 			built.breakwaters = data.ground.mounds || data.breakwaters ? buildBreakwaters( data, { ground: ( e, n ) => landHeight( data.ground, e, n ), half: data.size[ 0 ] / 2, share: touch ? 0.45 : 0.8 } ) : null;
 			if ( built.breakwaters ) built.group.add( built.breakwaters.group );
+			built.weirs = data.weirs ? buildWeirs( data.weirs, { ground: ( e, n ) => landHeight( data.ground, e, n ) } ) : null;
+			if ( built.weirs ) built.group.add( built.weirs.group );
 			built.services = data.services ? buildServices( data.services ) : null;
 			if ( built.services ) built.group.add( built.services.group );
 			built.bulk = data.bulk ? buildBulk( data.bulk ) : null;
@@ -2803,7 +2806,7 @@ function countDriving( dt ) {
 // The small things shown only near the camera (yards, parked cars, benches, roof fans...): tens of
 // thousands of little squares of them in a big city, so a part of them is looked through each frame,
 // in turn, and all of them at once when the camera's jumped (or something's been knocked about).
-const NEAR_THINGS = [ [ 'extras', 'district', 'models' ], [ 'streetlife', 'features', 'shops', 'kerb' ], [ 'gardens', 'rooftops', 'fronts', 'works', 'power', 'worship', 'grounds', 'stands', 'platforms', 'sheds', 'services', 'openRoofs', 'gates', 'exitSigns', 'plots', 'poles', 'catenary', 'statues', 'windmills', 'bulk', 'landings', 'breakwaters' ], [ 'streams', 'elevated', 'overpasses' ] ];
+const NEAR_THINGS = [ [ 'extras', 'district', 'models' ], [ 'streetlife', 'features', 'shops', 'kerb' ], [ 'gardens', 'rooftops', 'fronts', 'works', 'power', 'worship', 'grounds', 'stands', 'platforms', 'sheds', 'services', 'openRoofs', 'gates', 'exitSigns', 'plots', 'poles', 'catenary', 'statues', 'windmills', 'bulk', 'landings', 'breakwaters', 'weirs' ], [ 'streams', 'elevated', 'overpasses' ] ];
 const nearLast = { of: null, turn: 0, at: new Vector3(), knocked: 0 };
 function showNear() {
 
@@ -2997,6 +3000,7 @@ renderer.setAnimationLoop( time => {
 	} );
 	guard( 'near', () => showNear() );
 	waterTime.value += dt;
+	flowWeirs( waterTime.value );
 	// The tide: the sea a little up and down every few minutes, and what floats with it.
 	const tide = - 0.05 + 0.2 * Math.sin( waterTime.value * Math.PI * 2 / 200 );
 	if ( city ) {

@@ -39,6 +39,7 @@ import { buildServices } from './services.js';
 import { courseRings } from './golf-plan.js';
 import { buildPins } from './features.js';
 import { buildBreakwaters } from './breakwaters.js';
+import { buildWeirs } from './weirs.js';
 import { buildGates } from './gates.js';
 import { buildExitSigns } from './exit-signs.js';
 import { drivesOn as handOf } from './driving-side.js';
@@ -237,6 +238,7 @@ export async function furnishSquare( square, planted, { models, crowd, look, sma
 		[ 'tracks', () => { const made = city.rails?.length ? buildTracks( city.rails, at, { timber: city.origin[ 1 ] < - 30 && city.origin[ 1 ] > - 170, skip: ( e, n ) => built( e, n ), street: roadsNear, walk: onWalk } ) : null; if ( made ) put( 'tracks', made, shadows ); } ],
 		[ 'catenary', () => { if ( city.catenary ) put( 'catenary', buildCatenary( city.catenary, at, laidTest( onWalk ) ), shadows ); } ],
 		[ 'breakwaters', () => { if ( city.ground.mounds || city.breakwaters ) put( 'breakwaters', buildBreakwaters( city, { ground: ( e, n ) => landHeight( city.ground, e, n ), half: city.size[ 0 ] / 2, share: small ? 0.45 : 0.8 } ), shadows ); } ],
+		[ 'weirs', () => { if ( city.weirs ) put( 'weirs', buildWeirs( city.weirs, { ground: ( e, n ) => landHeight( city.ground, e, n ) } ) ); } ],
 		[ 'openRoofs', () => { if ( city.roofs?.list.length ) put( 'openRoofs', buildOpenRoofs( city.roofs ), shadows ); } ],
 		[ 'services', () => { if ( city.services ) put( 'services', buildServices( city.services ), shadows ); } ],
 		[ 'landings', () => { const made = city.ferries?.length ? buildLandings( city.ferries ) : null; if ( made ) put( 'landings', made, shadows ); } ],
