@@ -549,10 +549,10 @@ export function createInsides( { scene, small = false, of, heightAt, colliders =
 			const lost = work || driver.aircraft?.on ? null : placesBehind( - east, y, north, BACK ).slice( 0, KEPT[ small ? 'small' : 'large' ] - 1 ).find( place => ! made.has( place ) );
 			if ( lost && ( ! all.length || made.size < KEPT[ small ? 'small' : 'large' ] || away( all[ 0 ], east, north, y ) > BACK ) ) begin( lost );
 			// (Without the ram a wall has to be met fast to give at all.)
-			if ( ! driver.active || driver.aircraft?.on || work || ! ram && Math.abs( speed ) < 7 ) return;
-			const angle = ( driver.course ?? driver.heading ) * Math.PI / 180, way = Math.sign( speed ) || 1, far = Math.max( NEAR, Math.abs( speed ) * ( ram ? SOON : 0.8 ) );
+			if ( ! driver.active || work || ! ram && Math.abs( speed ) < 7 ) return;
+			const angle = ( driver.course ?? driver.heading ) * Math.PI / 180, way = Math.sign( speed ) || 1, plane = !! driver.aircraft?.on, far = Math.min( 110, Math.max( NEAR, Math.abs( speed ) * ( ram ? SOON : 0.8 ) ) );
 			// (In the air, how high it'll be by then.)
-			const highAt = d => { if ( driver.grounded ) return y; const t = d / Math.max( 1, Math.abs( speed ) ); return y + ( driver.vy ?? 0 ) * t - 4.9 * t * t; };
+			const highAt = d => { if ( driver.grounded ) return y; const t = d / Math.max( 1, Math.abs( speed ) ); return y + ( driver.vy ?? 0 ) * t - ( plane ? 0 : 4.9 * t * t ); };
 			for ( let d = 0; d <= far; d += 2.5 ) {
 
 				const next = found( east + Math.sin( angle ) * way * d, north + Math.cos( angle ) * way * d, highAt( d ) ).find( one => ! made.has( one ) );

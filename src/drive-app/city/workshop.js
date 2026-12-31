@@ -84,7 +84,7 @@ export function createWorkshop( { driver, hud, damage, game, stats, ride, scene,
 		}
 
 		if ( fitting.group ) fitting.group.visible = ! afloat();
-		driver.power = fitting.group && ! afloat() && ! driver.aircraft?.on ? store.fitted.power : null;
+		driver.power = fitting.group && ! afloat() ? store.fitted.power : null;
 
 	}
 
@@ -131,8 +131,9 @@ export function createWorkshop( { driver, hud, damage, game, stats, ride, scene,
 	const UP = new Vector3( 0, 1, 0 ), across = new Vector3(), probe = new Raycaster(), normal = new Vector3(), from = new Vector3(), middle = new Vector3(), way = new Vector3();
 	driver.goesThrough = ( ve, vn, wall ) => {
 
-		if ( ! city() || driver.aircraft?.on || afloat() ) return false;
-		const ram = !! driver.power?.through;
+		// (A plane without the ram has lost its wings by now, and is a car: crashes.js.)
+		const ram = !! driver.power?.through, plane = !! driver.aircraft?.on;
+		if ( ! city() || plane && ! ram || afloat() ) return false;
 		const into = - ( ve * wall.east + vn * wall.north ), speed = Math.hypot( ve, vn );
 		const point = driver.contact( wall ).point;
 		const heap = heaps.find( one => one.holds( point, wall ) );
@@ -164,7 +165,7 @@ export function createWorkshop( { driver, hud, damage, game, stats, ride, scene,
 		// On the car's own line, where that meets the wall, and long enough for both its corners.
 		// (Tipped in the air it's felt wider and higher than it stands: drive.js's wallAhead.)
 		const tipped = driver.air && ! driver.air.flight ? driver.air.q : null;
-		const half = Math.max( driver.width / 2, tipped ? driver.extent( across.set( - way.z, 0, way.x ), tipped ) : 0 ) + 0.55, slant = Math.min( 2.5, Math.sqrt( Math.max( 0, speed * speed - into * into ) ) / Math.max( 0.5, into ) );
+		const half = Math.max( driver.width / 2, tipped ? driver.extent( across.set( - way.z, 0, way.x ), tipped ) : 0, wall.wings ?? 0 ) + 0.55, slant = Math.min( 2.5, Math.sqrt( Math.max( 0, speed * speed - into * into ) ) / Math.max( 0.5, into ) );
 		middle.set( - driver.east, driver.y, driver.north );
 		middle.addScaledVector( way, from.copy( hit.point ).sub( middle ).dot( way ) );
 		// (No higher than the ceiling inside, where the car's lower than that: the floor above stays shut.)
@@ -178,8 +179,8 @@ export function createWorkshop( { driver, hud, damage, game, stats, ride, scene,
 		if ( upstairs ) driver.y = Math.max( inside.floor + 0.03, Math.min( driver.y, inside.ceiling - driver.height - 0.3 ) );
 		const tall = tipped ? Math.max( driver.height, driver.centre.y + driver.extent( UP, tipped ) * 0.6 ) : driver.height;
 		const top = Math.max( driver.y + tall + 0.4, Math.min( driver.y + Math.max( 3.3, driver.height + 1.5 ), ceiling + 0.15 ) );
-		openHole( { at: middle, ux: way.x, uz: way.z, long: 1.4 + half * slant * 2, half, top, low: upstairs ? inside.floor - 0.25 : undefined, place: inside?.place } );
-		if ( upstairs && ! insideRing( inside.p, driver.east, driver.north ) ) lifted = { floor: inside.floor + 0.03, p: inside.p, for: 1 };
+		openHole( { at: middle, ux: way.x, uz: way.z, long: 1.4 + half * slant * 2, half, top, low: upstairs ? inside.floor - 0.25 : plane && ! inside ? driver.y - 1.2 : undefined, place: inside?.place } );
+		if ( upstairs && ! insideRing( inside.p, driver.east, driver.north ) ) lifted = plane ? null : { floor: inside.floor + 0.03, p: inside.p, for: 1 };
 		// (From inside it's the way out again, and there's nothing out there to stop it.)
 		const leaving = !! inside && insideRing( inside.p, driver.east, driver.north ) && ! insideRing( inside.p, - hit.point.x - wall.east * 2, hit.point.z - wall.north * 2 );
 		if ( ! ram && ! leaving ) {
@@ -187,6 +188,8 @@ export function createWorkshop( { driver, hud, damage, game, stats, ride, scene,
 			damage.through( hit.point, way, into );
 			wall.brokeIn = true;
 			driver.onWall?.( into, wall );
+			// (Wrecked by it, it's blown back off the hole: crashes.js.)
+			if ( damage.state.wrecked > 0 ) { lifted = null; return true; }
 			stopIn( inside, hit.point, wall, half, into );
 			return true;
 
@@ -226,7 +229,7 @@ export function createWorkshop( { driver, hud, damage, game, stats, ride, scene,
 	function stopIn( { p, floor, ceiling, storey }, at, wall, half, into ) {
 
 		const ie = - wall.east, iN = - wall.north, e = - at.x, n = at.z, long = driver.front + driver.rear;
-		let deep = long * Math.max( LEAST, ( driver.power?.into ?? BREAK_IN ) * Math.min( 1, 0.6 + ( into - BREAK ) / 20 ) );
+		let deep = long * Math.max( LEAST, ( driver.power?.into ?? BREAK_IN ) * Math.min( 1, 0.6 + ( into - BREAK ) / 20 ) * ( wall.wings ? 1.5 : 1 ) );
 		// (Never out of the far side.)
 		let room = 0.5;
 		while ( room < deep + 0.6 && insideRing( p, e + ie * ( room + 0.25 ), n + iN * ( room + 0.25 ) ) ) room += 0.25;

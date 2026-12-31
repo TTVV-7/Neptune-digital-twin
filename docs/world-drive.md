@@ -8209,6 +8209,18 @@ Supporter Pass (or a bonus drive earned or bought with coins, one a day).
   of driving, once (`LOAN`; the time only runs while the car moves, and never ends inside a building).
   `?loan=0` leaves it out, which the browser tests that need a plain car do. Tests: `npm run test:city-workshop`,
   `npm run test:city-workshop-ui`.
+- **Bad crashes** (since 2026-12-31, `src/drive-app/city/crashes.js`; Tom, Dec 31: a plane "does the same
+  thing as the car", and better wipe-outs). A plane meeting a wall asks `driver.flownInto` (plane.js's
+  `move`): with the ram it goes through, still a plane; at a slant it scrapes along; square on, at 8 m/s or
+  more, its wings and fin are torn off in a fireball (`aircraft.breakApart()`) and what's left is the car,
+  which goes part of the way into that floor as any car does (`workshop.js`), or falls back off what holds
+  (a landmark, a bridge, a cliff). Slower it only bonks, as on the other maps, which don't set `flownInto`.
+  With `driver.tumbles` on, a wipeout at speed rolls over and over before it rights itself (`TUMBLE` in
+  drive.js). Hard hits knock panels, bumpers and wheels off in the ride's own colour (10 of each kind at
+  most, gone after 13 s), and a wrecked car's blown up, thrown back off the wall, and burns till it's
+  mended. The worst are shown slowed down for under a second, never with less motion asked for. All its
+  models and fire are made at the start, so nothing new goes to the graphics card in a crash. Tests:
+  `npm run test:city-crashes`, `npm run test:city-crashes-ui`.
 - **The kerb's own things** (since 2026-12-22, `src/drive-app/city/kerb-kit.js`): name signs at the corners,
   parked bikes, pay stations, recycling bins, power cabinets and neighbourhood maps, and those a country's
   known by (red phone boxes in Britain, poster columns in France, newsstands, New York's steam stacks). How
@@ -12258,7 +12270,8 @@ part: it reads the sitemap, which was submitted in Search Console on 2026-12-21.
 more famous places (the Eiffel Tower, the Colosseum, Piccadilly Circus, Hollywood Boulevard and
 Copacabana). (The Burj Khalifa had a page until it was seen on Google's tiles that there are no 3D
 buildings in Dubai, only flat imagery, and Route 66 through Oatman until every drop-in there, four on
-real tiles, found no 3D map at all: a place's page has to promise only what the game shows there.) Their words are `drive/site/places.js`: what the
+real tiles, found no 3D map at all: a place's page has to promise only what the game shows there.) A place with `earth: false` hasn't been looked at on
+Google's map, so its page offers City Drive only, with no button for the real 3D Earth. Their words are `drive/site/places.js`: what the
 place is, in a few true sentences, and what to do there in the game, with a title and description
 of its own. `drive/site/build.js` makes them as plain HTML when the site is built (and the dev server
 makes them as they're asked for), with their styles in the page and no script, so they show at once.

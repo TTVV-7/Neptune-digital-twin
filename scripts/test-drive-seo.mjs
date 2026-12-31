@@ -504,15 +504,26 @@ describe( 'what search engines read', () => {
 
 			assert.ok( wordsOf( html ).length > 300, `${ place.slug }: only ${ wordsOf( html ).length } words` );
 			// The big button is City Drive there, free; the small one beside it pins the place on the globe for
-			// the real 3D Earth.
+			// the real 3D Earth. A place with earth: false (not looked at on Google's map) has the big one only.
 			const [ , ways ] = html.match( /<p class="ways">([\s\S]*?)<\/p>/ ) ?? [];
 			assert.ok( ways, `${ place.slug }: no Drive here` );
-			const buttons = [ 'go', 'small-go' ].map( name => new URL( decode( ways.match( new RegExp( `<a class="${ name }" href="([^"]+)"` ) )[ 1 ] ), SITE ) );
-			const [ city, real ] = buttons;
-			const linked = linkedPlace( real.search );
-			assert.deepEqual( [ city.pathname, city.searchParams.get( 'go' ), city.searchParams.get( 'place' ) ], [ '/city/', '1', `${ linked.lat.toFixed( 5 ) },${ linked.lon.toFixed( 5 ) }` ], place.slug );
-			assert.equal( linked?.name, place.spot ? SPOTS.find( s => s.id === place.spot ).name : place.name, `${ place.slug }: the real Earth pins ${ linked?.name }` );
-			if ( place.at ) assert.deepEqual( [ linked.lat, linked.lon ], [ place.at.lat, place.at.lon ] );
+			const button = name => ways.match( new RegExp( `<a class="${ name }" href="([^"]+)"` ) )?.[ 1 ];
+			const city = new URL( decode( button( 'go' ) ), SITE );
+			assert.deepEqual( [ city.pathname, city.searchParams.get( 'go' ) ], [ '/city/', '1' ], place.slug );
+			if ( place.earth === false ) {
+
+				assert.equal( city.searchParams.get( 'place' ), `${ place.at.lat.toFixed( 5 ) },${ place.at.lon.toFixed( 5 ) }`, place.slug );
+				assert.equal( button( 'small-go' ), undefined, place.slug );
+				assert.doesNotMatch( html.replace( /<footer>[\s\S]*?<\/footer>/, '' ), /photorealistic 3D/, place.slug );
+
+			} else {
+
+				const linked = linkedPlace( new URL( decode( button( 'small-go' ) ), SITE ).search );
+				assert.equal( city.searchParams.get( 'place' ), `${ linked.lat.toFixed( 5 ) },${ linked.lon.toFixed( 5 ) }`, place.slug );
+				assert.equal( linked?.name, place.spot ? SPOTS.find( s => s.id === place.spot ).name : place.name, `${ place.slug }: the real Earth pins ${ linked?.name }` );
+				if ( place.at ) assert.deepEqual( [ linked.lat, linked.lon ], [ place.at.lat, place.at.lon ] );
+
+			}
 			const links = linksOf( html );
 			for ( const other of PLACES ) if ( other !== place ) assert.ok( links.includes( `/drive/${ other.slug }/` ), `${ place.slug } doesn't link to ${ other.slug }` );
 			assert.ok( links.includes( '/' ) && links.includes( '/drive/' ) );
@@ -728,7 +739,7 @@ describe( 'what search engines read', () => {
 		// policy, Google's, Stripe's and Canada's privacy commissioner's pages. (Build's library pages
 		// credit their models' makers, test-build-seo.mjs checks those.)
 		const outside = new Set( pages.filter( page => ! page.path.startsWith( '/build/library/' ) ).flatMap( ( { html } ) => linksOf( html ) ).filter( href => /^https?:/.test( href ) && ! href.startsWith( SITE ) ) );
-		assert.deepEqual( [ ...outside ].sort(), [ 'https://adsb.lol', 'https://astrogeology.usgs.gov/search/map/charon_new_horizons_lorri_mvic_global_dem_300m', 'https://astrogeology.usgs.gov/search/map/mars_viking_colorized_global_mosaic_232m', 'https://astrogeology.usgs.gov/search/map/pluto_new_horizons_lorri_mvic_global_dem_300m', 'https://celestrak.org', 'https://creativecommons.org/licenses/by/4.0/', 'https://doi.org/10.17882/79489', 'https://earthquake.usgs.gov/earthquakes/feed/', 'https://firms.modaps.eosdis.nasa.gov', 'https://github.com/shashwatak/satellite-js', 'https://opendatacommons.org/licenses/odbl/1-0/', 'https://openfreemap.org', 'https://openmaptiles.org/', 'https://planetarymaps.usgs.gov/mosaic/', 'https://policies.google.com/technologies/partner-sites', 'https://sbmt.jhuapl.edu/', 'https://ssd.jpl.nasa.gov/horizons/', 'https://stripe.com/privacy', 'https://svs.gsfc.nasa.gov/4720/', 'https://svs.gsfc.nasa.gov/4851/', 'https://thespacedevs.com/llapi', 'https://www.digitraffic.fi/en/marine-traffic/', 'https://www.instagram.com/printyours.ca/', 'https://www.jma.go.jp/bosai/map.html#contents=typhoon&lang=en', 'https://www.nhc.noaa.gov', 'https://www.openstreetmap.org/copyright', 'https://www.pacioos.hawaii.edu/waves/model-global/', 'https://www.priv.gc.ca/', 'https://www.swpc.noaa.gov/products/aurora-30-minute-forecast' ] );
+		assert.deepEqual( [ ...outside ].sort(), [ 'https://adsb.lol', 'https://astrogeology.usgs.gov/search/map/charon_new_horizons_lorri_mvic_global_dem_300m', 'https://astrogeology.usgs.gov/search/map/mars_viking_colorized_global_mosaic_232m', 'https://astrogeology.usgs.gov/search/map/pluto_new_horizons_lorri_mvic_global_dem_300m', 'https://celestrak.org', 'https://creativecommons.org/licenses/by-sa/4.0/', 'https://creativecommons.org/licenses/by/4.0/', 'https://doi.org/10.17882/79489', 'https://earthquake.usgs.gov/earthquakes/feed/', 'https://en.wikipedia.org/', 'https://firms.modaps.eosdis.nasa.gov', 'https://github.com/shashwatak/satellite-js', 'https://opendatacommons.org/licenses/odbl/1-0/', 'https://openfreemap.org', 'https://openmaptiles.org/', 'https://planetarymaps.usgs.gov/mosaic/', 'https://policies.google.com/technologies/partner-sites', 'https://sbmt.jhuapl.edu/', 'https://ssd.jpl.nasa.gov/horizons/', 'https://stripe.com/privacy', 'https://svs.gsfc.nasa.gov/4720/', 'https://svs.gsfc.nasa.gov/4851/', 'https://thespacedevs.com/llapi', 'https://www.digitraffic.fi/en/marine-traffic/', 'https://www.instagram.com/printyours.ca/', 'https://www.jma.go.jp/bosai/map.html#contents=typhoon&lang=en', 'https://www.nhc.noaa.gov', 'https://www.openstreetmap.org/copyright', 'https://www.pacioos.hawaii.edu/waves/model-global/', 'https://www.priv.gc.ca/', 'https://www.swpc.noaa.gov/products/aurora-30-minute-forecast', 'https://overturemaps.org/', 'https://sketchfab.com/3d-models/generic-civil-service-vehicles-pack-8ff2a13f30914932a70c7950cfa58465', 'https://sketchfab.com/3d-models/generic-passenger-car-pack-20f9af9b8a404d5cb022ac6fe87f21f5' ].sort() );;
 
 		// Each world's pages are beside the files the game fetches from /moon/ and /mars/, which are
 		// still there, whole.
@@ -1035,7 +1046,7 @@ describe( 'Drive here: a place\'s link opens the game with it pinned', () => {
 	test( 'from every place\'s page: the game starts on the globe, flies there and pins it, and the address is tidied', async () => {
 
 		const page = await newPage();
-		for ( const place of PLACES ) {
+		for ( const place of PLACES.filter( one => one.earth !== false ) ) {
 
 			await page.goto( `${ server.base }/drive/${ place.slug }/` );
 			await page.locator( '.ways a.small-go' ).click();
