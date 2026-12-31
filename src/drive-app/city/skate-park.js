@@ -2,7 +2,7 @@
 // pitch's size: quarter pipes at the ends, a raised bowl where there's room for one, a fun box in the middle, stairs, ledges, rails.
 // Everything's in the pitch's own metres ( u along it, v across, y up from the slab ); nothing here knows about the map.
 
-const CONCRETE = 0xb9b6ad, PALE = 0xc6c3ba, DULL = 0x9c9a93, STEEL = 0x8b9299, TILE = 0x5fa3b8, DIRT = 0x8f6f4d, PACKED = 0xa58560;
+const CONCRETE = 0xb9b6ad, PALE = 0xc6c3ba, DULL = 0x9c9a93, STEEL = 0x8b9299, TILE = 0x5fa3b8;
 const PAINT = [ 0xb26a48, 0x46808a, 0xb99c5c, 0x6e5d82, 0x5f8a68, 0xa9626e ];
 
 /** A quarter pipe's curve, from the floor ( 0, 0 ) to its lip, `high` up: [ along, height ]s. */
@@ -226,20 +226,5 @@ export function dirtTrack( halfL, halfW ) {
 	}
 
 	return { wide, slope, closed: true, line };
-
-}
-
-export function drawDirtTrack( halfL, halfW, { face } ) {
-
-	const { wide, slope, closed, line } = dirtTrack( halfL, halfW );
-	for ( let i = 0; i < line.length - ( closed ? 0 : 1 ); i ++ ) {
-
-		const p = line[ i ], q = line[ ( i + 1 ) % line.length ];
-		// ( Across it, from inside to out: the ground, the edge, the other edge, the ground. )
-		const cut = ( [ u, v, y, more, ou, ov ] ) => [ [ - wide - slope * 0.7, 0 ], [ - wide, y ], [ wide, y + more ], [ wide + slope, 0 ] ].map( ( [ d, h ] ) => [ u + ou * d, v + ov * d, h ] );
-		const a = cut( p ), b = cut( q );
-		for ( let k = 0; k < 3; k ++ ) face( [ a[ k ], b[ k ], b[ k + 1 ], a[ k + 1 ] ], [ ( k - 1 ) * p[ 4 ], ( k - 1 ) * p[ 5 ], k === 1 ? 1 : 0.6 ], k === 1 ? PACKED : DIRT );
-
-	}
 
 }

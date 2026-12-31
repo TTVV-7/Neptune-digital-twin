@@ -3,7 +3,8 @@ import test from 'node:test';
 import assert from 'node:assert/strict';
 import { boxRound, gradePitches, planSports } from '../src/drive-app/city/sports-plan.js';
 import { buildSports } from '../src/drive-app/city/sports.js';
-import { dirtTrack, drawDirtTrack, drawSkatePark, planSkatePark } from '../src/drive-app/city/skate-park.js';
+import { drawBmx, planBmx, race, racersOf } from '../src/drive-app/city/bmx-track.js';
+import { drawSkatePark, planSkatePark } from '../src/drive-app/city/skate-park.js';
 import { ride, ridersOf } from '../src/drive-app/city/skate-riders.js';
 
 const turned = ( points, a, x = 0, y = 0 ) => points.map( ( [ u, v ] ) => [ x + u * Math.cos( a ) - v * Math.sin( a ), y + u * Math.sin( a ) + v * Math.cos( a ) ] );
@@ -138,16 +139,27 @@ test( 'a skate park of any size has its pieces on the slab and out of each other
 
 } );
 
-test( 'a BMX track keeps to its ground, and joins up', () => {
+test( 'a BMX track keeps to its ground, joins up, and its riders stay on it', () => {
 
-	for ( const [ L, W ] of [ [ 42.6, 6.4 ], [ 20, 12 ], [ 20, 4 ], [ 8, 4 ], [ 12, 11 ] ] ) {
+	for ( const [ L, W ] of [ [ 42.6, 6.4 ], [ 35, 14 ], [ 24, 9.5 ], [ 16, 13 ], [ 60, 30 ], [ 14, 6.6 ], [ 20, 12 ], [ 20, 4 ], [ 8, 4 ], [ 12, 11 ] ] ) {
 
-		const all = [];
-		drawDirtTrack( L, W, { face: corners => { for ( const p of corners ) { assert.ok( p.every( Number.isFinite ) ); all.push( p ); } } } );
+		const all = [], plan = planBmx( L, W, 1 ), { points, closed } = plan, size = `${ L } x ${ W }`;
+		drawBmx( plan, { box: () => {}, face: corners => { for ( const p of corners ) { assert.ok( p.every( Number.isFinite ) ); all.push( p ); } } } );
 		assert.ok( all.length > 40 );
-		for ( const [ u, v, y ] of all ) assert.ok( Math.abs( u ) <= L + 0.6 && Math.abs( v ) <= W + 0.6 && y >= 0 && y < 2, `${ L } x ${ W }: ${ u }, ${ v }, ${ y }` );
-		const { line, closed } = dirtTrack( L, W );
-		for ( let i = 0; i < line.length - ( closed ? 0 : 1 ); i ++ ) { const p = line[ i ], q = line[ ( i + 1 ) % line.length ]; assert.ok( Math.hypot( p[ 0 ] - q[ 0 ], p[ 1 ] - q[ 1 ] ) < 2.2, `${ L } x ${ W }, a gap at ${ i }: ${ p } to ${ q }` ); }
+		for ( const [ u, v, y ] of all ) assert.ok( Math.abs( u ) <= L + 0.6 && Math.abs( v ) <= W + 0.6 && y >= 0 && y < 3.4, `${ size }: ${ u }, ${ v }, ${ y }` );
+		for ( let i = 0; i < points.length - ( closed ? 0 : 1 ); i ++ ) { const p = points[ i ], q = points[ ( i + 1 ) % points.length ]; assert.ok( Math.hypot( p[ 0 ] - q[ 0 ], p[ 1 ] - q[ 1 ] ) < 2.2 && Math.abs( p[ 2 ] - q[ 2 ] ) < 0.8, `${ size }, a gap at ${ i }: ${ p } to ${ q }` ); }
+		// Nearly four minutes of riding: nobody off the ground's edge, under it, or gone in a jump.
+		const folk = racersOf( plan ), last = folk.map( () => null ), states = new Set(), now = {};
+		assert.equal( folk.length > 0, plan.small ? closed : true );
+		for ( let t = 0; t < 220; t += 1 / 60 ) folk.forEach( ( who, i ) => {
+
+			race( who, folk, 1 / 60, plan, now ); states.add( who.state );
+			assert.ok( Math.abs( now.u ) <= L && Math.abs( now.v ) <= W && now.y > 0 && now.y < 4.2, `${ size }, rider ${ i } at ${ t }: ${ now.u }, ${ now.v }, ${ now.y }, ${ who.state }` );
+			if ( last[ i ] ) assert.ok( Math.hypot( now.u - last[ i ][ 0 ], now.v - last[ i ][ 1 ] ) < 0.75, `${ size }, rider ${ i } jumps at ${ t } from ${ last[ i ] } to ${ now.u }, ${ now.v }, ${ who.state }` );
+			last[ i ] = [ now.u, now.v ];
+
+		} );
+		if ( ! plan.small ) for ( const state of [ 'race', 'back', 'up', 'gate' ] ) assert.ok( states.has( state ), `${ size }: nobody's ever at ${ state }` );
 
 	}
 

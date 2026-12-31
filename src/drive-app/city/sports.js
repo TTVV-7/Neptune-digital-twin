@@ -1,6 +1,8 @@
 import { Group, MeshLambertMaterial, Vector2 } from 'three';
 import { Solid } from './district.js';
-import { drawDirtTrack, drawSkatePark, planSkatePark } from './skate-park.js';
+import { drawBmx, planBmx } from './bmx-track.js';
+import { racersOn } from './bmx-riders.js';
+import { drawSkatePark, planSkatePark } from './skate-park.js';
 import { childrenOn, ridersOn } from './skate-riders.js';
 import { drawWaterSlides, planWaterSlides } from './water-slides.js';
 import { drawSplashPad, planSplashPad } from './splash-pad.js';
@@ -392,8 +394,10 @@ export function buildSports( pitches, groundAt, { built = () => false, roadsNear
 
 			} else if ( sport === 'bmx' ) {
 
-				surface( - halfL, - halfW, halfL, halfW, 0x7d8a56 );
-				drawDirtTrack( halfL, halfW, { face } );
+				const plan = planBmx( halfL, halfW, index );
+				surface( - halfL, - halfW, halfL, halfW, MOWN[ 0 ], { layer: 3 } );
+				drawBmx( plan, { face, box: ( u, v, y0, y1, hl, hw, hex ) => post( u, v, 0.06 + y0, 0.06 + y1, hl, hw, hex ) } );
+				group.add( racersOn( plan, halfL, halfW, { to, seed: index } ) );
 
 			} else {
 

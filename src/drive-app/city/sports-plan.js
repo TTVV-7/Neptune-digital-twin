@@ -88,10 +88,10 @@ export function planSports( uses, half ) {
 		}
 
 		let sport = SAME[ said ] ?? ( said || 'field' );
-		if ( NOT.test( sport ) || area < 120 || area > 20000 || box.wide < 3 || full < ( /^(base|soft)ball$|^cricket$/.test( sport ) ? 0.45 : sport === 'skateboard' ? 0.3 : 0.6 ) ) continue;
+		if ( NOT.test( sport ) || area < 120 || area > 20000 || box.wide < 3 || full < ( /^(base|soft)ball$|^cricket$/.test( sport ) ? 0.45 : /^(skateboard|bmx)$/.test( sport ) ? 0.3 : 0.6 ) ) continue;
 		let { dir, long, wide } = box;
-		// (A skate park's any shape at all: the rectangle that has as much room as it.)
-		if ( sport === 'skateboard' && full < 0.85 ) { const part = Math.sqrt( full ); long *= part; wide *= part; }
+		// (A skate park's or a BMX track's any shape at all: the rectangle that has as much room as it.)
+		if ( /^(skateboard|bmx)$/.test( sport ) && full < 0.85 ) { const part = Math.sqrt( full ); long *= part; wide *= part; }
 		if ( /^(base|soft)ball$/.test( sport ) ) {
 
 			// Home is the corner across from the one the outfield's round fence leaves empty.
