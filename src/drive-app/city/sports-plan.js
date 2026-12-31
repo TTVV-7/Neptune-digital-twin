@@ -40,6 +40,7 @@ export function boxRound( points ) {
 // The same sport by its other names, and the ones there's nothing to draw of.
 const SAME = { football: 'soccer', futsal: 'soccer', five_a_side: 'soccer', soccer_golf: 'soccer', hockey: 'field_hockey', rugby_union: 'rugby', rugby_league: 'rugby', skating: 'skateboard', roller_skating: 'skateboard', scooter: 'skateboard', padel: 'tennis', paddle_tennis: 'tennis', beachvolleyball: 'beachvolleyball', beach_volleyball: 'beachvolleyball', lawn_bowls: 'bowls', petanque: 'boules', bocce: 'boules', boule: 'boules', handball: 'multi', 'multi-sport': 'multi', horse_riding: 'equestrian', horse: 'equestrian', dressage: 'equestrian', cricket_nets: 'none' };
 const NOT = /^(none|athletics|running|long_jump|shot.?put|throwing|table_tennis|chess|climbing|shooting|archery|fitness|gymnastics|yoga|swimming|golf|disc_golf|billiards|ice_.*|curling|motor.*|karting|cycling|horse_racing|dog_.*|model_aerodrome|paintball|trampoline)$/;
+const SPLASHES = /splash_?pad/;
 const INDOORS = tags => /^(yes|room|hall|area)$/.test( tags.indoor ?? '' ) || /^(indoor|roof|rooftop|underground)$/.test( tags.location ?? '' ) || tags.covered === 'yes' || tags.building && tags.building !== 'no' || Number( tags.layer ) < 0 || Number( tags.level ) > 0;
 // What's underfoot, where the map says and it isn't what's usual.
 const underfoot = surface => /^(clay|tennis_clay|artificial_clay|crushed_brick)$/.test( surface ) ? 'clay' : /^(dirt|earth|ground|sand|gravel|fine_gravel|compacted|unpaved|mud)$/.test( surface ) ? 'dirt' : /^(asphalt|concrete|paved|acrylic|tartan|rubber|hard|decoturf|rebound_ace)$/.test( surface ) ? 'hard' : /^(grass|artificial_turf|artificial_grass)$/.test( surface ) ? 'grass' : '';
@@ -55,7 +56,7 @@ export function planSports( uses, half ) {
 	const whole = new Map();
 	for ( const [ type, ring, p ] of uses ?? [] ) {
 
-		if ( type !== 3 || ! /^(pitch|track|playground)$/.test( p.class ) ) continue;
+		if ( type !== 3 || ! /^(pitch|track|playground|water_park|splash_pad)$/.test( p.class ) && ! ( p.class === 'fountain' && SPLASHES.test( p.source_tags ?? '' ) ) ) continue;
 		const key = p.id ?? `${ p.class }${ ring[ 0 ] }`, one = whole.get( key );
 		if ( one ) { one.points.push( ...ring ); one.area += Math.abs( area2( ring ) ); } else whole.set( key, { p, points: [ ...ring ], area: Math.abs( area2( ring ) ) } );
 
@@ -67,6 +68,14 @@ export function planSports( uses, half ) {
 		const tags = tagsOf( p ), box = boxRound( points );
 		if ( ! box || INDOORS( tags ) || ! here( box.x, box.y ) ) continue;
 		if ( p.class === 'playground' ) { if ( area > 40 ) playgrounds.push( [ Math.round( box.x * 10 ), Math.round( box.y * 10 ), Math.round( Math.sqrt( area ) ) ] ); continue; }
+		if ( /^(water_park|splash_pad|fountain)$/.test( p.class ) ) {
+
+			// (A splash pad, and not a whole park of slides and pools.)
+			if ( area > 25 && area < ( SPLASHES.test( p.source_tags ?? '' ) ? 8000 : 2500 ) ) { const part = Math.sqrt( Math.min( 1, area / ( box.long * box.wide * Math.PI ) ) ); found.push( { ...box, long: Math.min( 15, box.long * part ), wide: Math.min( 12, box.wide * part ), sport: 'splash', area, on: '' } ); }
+			continue;
+
+		}
+
 		const said = String( tags.sport ?? '' ).split( ';' )[ 0 ].trim().toLowerCase(), full = area / ( box.long * box.wide * 4 );
 		if ( p.class === 'track' ) {
 
@@ -77,8 +86,10 @@ export function planSports( uses, half ) {
 		}
 
 		let sport = SAME[ said ] ?? ( said || 'field' );
-		if ( NOT.test( sport ) || area < 120 || area > 20000 || box.wide < 3 || full < ( /^(base|soft)ball$|^cricket$/.test( sport ) ? 0.45 : 0.6 ) ) continue;
+		if ( NOT.test( sport ) || area < 120 || area > 20000 || box.wide < 3 || full < ( /^(base|soft)ball$|^cricket$/.test( sport ) ? 0.45 : sport === 'skateboard' ? 0.3 : 0.6 ) ) continue;
 		let { dir, long, wide } = box;
+		// (A skate park's any shape at all: the rectangle that has as much room as it.)
+		if ( sport === 'skateboard' && full < 0.85 ) { const part = Math.sqrt( full ); long *= part; wide *= part; }
 		if ( /^(base|soft)ball$/.test( sport ) ) {
 
 			// Home is the corner across from the one the outfield's round fence leaves empty.

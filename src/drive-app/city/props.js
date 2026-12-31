@@ -260,7 +260,7 @@ export function* propsParts( city, kinds, { at, roadsNear, nearestRoad, nearestS
 	const character = characterOf( city );
 	// What goes where: kind -> [ [ east, north, heading (rad), scale ], ... ].
 	const placed = {}, beneath = underPark( city.skyparks );
-	// (No tree on a sports pitch: `clear`; nor in the way of a landmark's best view.)
+	// (No tree or bush on a sports pitch: `clear`; nor in the way of a landmark's best view.)
 	// (Nor in the clear strip mown beside a highway, so cars that leave it don't meet a trunk.)
 	const views = [ ...city.landmarks ?? [], ...city.views ?? [] ];
 	const BUSHES = new Set( [ 'shrub', 'rock', 'sage', look.bush ] ), WOOD = new Set( WOODS ), verge = deckTest( city.roads, road => road[ 7 ] && ! road[ 6 ] ? road[ 7 ] === 1 ? 7 : 4 : null );
@@ -273,6 +273,7 @@ export function* propsParts( city, kinds, { at, roadsNear, nearestRoad, nearestS
 		if ( field && ( WOOD.has( kind ) || BUSHES.has( kind ) ? field.clear( east, north ) : field.on( east, north, 5 ) ) ) return;
 		// (Nor anything on a landmark's own ground.)
 		if ( inYard( city.landmarks, east, north ) || inYard( gates, east, north ) ) return;
+		if ( BUSHES.has( kind ) && clear?.( east, north ) ) return;
 		if ( WOOD.has( kind ) && ( clear?.( east, north ) || inView( views, east, north ) || verge( east, north ) ) ) return;
 		// (Nor a lamp in the middle of the picture a drive to a landmark begins with.)
 		if ( kind.startsWith( 'lamp' ) && atStart( views, east, north ) ) return;

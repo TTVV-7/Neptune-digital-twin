@@ -270,6 +270,8 @@ export const ICON_PLACES = [
 	{ id: 'pacific-rim', lat: 49.28817, lon: - 123.11685, reach: 72, heading: 23.7, size: [ 52, 96 ], clear: [ - 26, - 28, 26, 60 ], foot: [ - 34, 30 ], bare: [ - 25, - 28, 26, 69 ] },
 	{ id: 'vancouver-club', lat: 49.286995, lon: - 123.115731, reach: 34, heading: 44.5, size: [ 56, 30 ], clear: [ - 22, - 9, 27, 13 ], foot: [ - 30, 2 ], bare: [ - 27, - 10, 28, 14 ] },
 	{ id: 'bentall-one', lat: 49.286601, lon: - 123.118533, reach: 30, heading: 44.5, size: [ 40, 40 ], clear: [ - 17, - 17, 17, 17 ], foot: [ 24, 0 ], bare: [ - 20, - 20, 20, 20 ] },
+	{ id: 'bentall-five', lat: 49.285793, lon: - 123.11818, reach: 58, heading: 44.5, size: [ 60, 78 ], clear: [ - 26, - 24, 26, 46 ], foot: [ 12, - 31 ], bare: [ - 30, - 28, 29, 49 ] },
+	{ id: 'burrard-510', lat: 49.286249, lon: - 123.117564, reach: 58, heading: 44.5, size: [ 40, 74 ], clear: [ - 32, - 18, 0, 48 ], foot: [ - 10, - 24 ], bare: [ - 35, - 23, 2, 51 ] },
 	{ id: 'auberge-vancouver', lat: 49.28657, lon: - 123.11526, reach: 46, heading: 44.5, size: [ 58, 30 ], clear: [ - 14, - 10, 40, 16 ], foot: [ 10, - 18 ], bare: [ - 16, - 12, 42, 18 ] },
 	{ id: 'polygon-gallery', lat: 49.310343, lon: - 123.080803, reach: 24, heading: 124.3, size: [ 40, 38 ], clear: [ - 19, - 15, 22.5, 24 ], foot: [ 0, 26 ] },
 	{ id: 'lonsdale-quay-market', lat: 49.310195, lon: - 123.081945, reach: 78, heading: 33.6, size: [ 126, 56 ], clear: [ - 45, - 46, 80, 16 ], foot: [ 20, 17 ], flat: [ [ 60, 20, 90, 45 ], [ - 48, - 36, 80, 20 ] ], evened: true },
