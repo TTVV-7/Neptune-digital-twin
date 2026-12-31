@@ -185,6 +185,7 @@
     "test:city-flag-spans": "node --test scripts/test-city-flag-spans.mjs",
     "test:city-street-spans": "node --test scripts/test-city-street-spans.mjs",
     "test:city-street-boughs": "node --test scripts/test-city-street-boughs.mjs",
+    "test:city-rings": "node --test scripts/test-city-rings.mjs",
     "test:city-plazas": "node --test scripts/test-city-plazas.mjs",
     "test:city-elevated": "node --test scripts/test-city-elevated.mjs",
     "test:city-rail-bridges": "node --test scripts/test-city-rail-bridges.mjs",

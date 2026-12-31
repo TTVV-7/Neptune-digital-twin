@@ -2708,7 +2708,7 @@ export async function buildPlace( { lat, lon, half: asked, most = Infinity, name
 
 		}
 
-		for ( const [ id, profile ] of roadProfiles( streets.map( one => profiles.has( one.id ) ? { ...one, was: profiles.get( one.id ) } : one ), ( x, y ) => shored( x, y ), half ) ) profiles.set( id, profile );
+		for ( const [ id, profile ] of roadProfiles( streets.map( one => profiles.has( one.id ) ? { ...one, was: profiles.get( one.id ) } : one ), ( x, y ) => shored( x, y ), half, { bores: tunnels.flatMap( one => one.kind === 'road' ? [ one.line[ 0 ], one.line[ one.line.length - 1 ] ] : [] ), held: [ ...skip ].flatMap( id => { const flat = roads[ id ]?.[ 0 ] ?? []; return flat.length < 4 ? [] : [ flat.slice( 0, 2 ), flat.slice( - 2 ) ].map( ( [ x, y ] ) => [ x / 10, y / 10 ] ); } ) } ) ) profiles.set( id, profile );
 		const count = bring();
 		beds = bedsOf( streets.map( one => ( { ...one, profile: profiles.get( one.id ) } ) ), { heights, columns, rows, spacing, half, still: i => kinds[ i ] === SEA } );
 		return count;
