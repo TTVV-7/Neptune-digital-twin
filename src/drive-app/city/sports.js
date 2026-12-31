@@ -1,5 +1,7 @@
 import { Group, MeshLambertMaterial, Vector2 } from 'three';
 import { Solid } from './district.js';
+import { drawDirtTrack, drawSkatePark, planSkatePark } from './skate-park.js';
+import { ridersOn } from './skate-riders.js';
 
 // The parks' sports pitches (OpenStreetMap's leisure=pitch, make-extras.py's smallest rectangle
 // round each), drawn by their sport: mown soccer and rugby fields with their lines and goals,
@@ -27,19 +29,21 @@ export function buildSports( pitches, groundAt, { built = () => false, roadsNear
 
 	for ( const [ index, [ e10, n10, longHalf, wideHalf, h100, sport, on = '', lit = 0 ] ] of ( pitches ?? [] ).entries() ) {
 
-		const ce = e10 / 10, cn = n10 / 10, heading = h100 / 100;
-		if ( built( ce, cn ) || roadsNear( ce, cn ) ) continue;
+		let ce = e10 / 10, cn = n10 / 10;
+		const heading = h100 / 100, loose = sport === 'skateboard';
+		if ( ! loose && ( built( ce, cn ) || roadsNear( ce, cn ) ) ) continue;
 		const dir = new Vector2( Math.sin( heading ), Math.cos( heading ) ), across = new Vector2( dir.y, - dir.x );
 		const spot = ( u, v ) => [ ce + dir.x * u + across.x * v, cn + dir.y * u + across.y * v ];
 		// A road wins over a pitch: one that would lie across a road (with its run-off) is drawn
 		// smaller until it's clear, and left out if it can't be.
-		const fits = k => {
+		const fits = ( k, x = 0, y = 0 ) => {
 
+			if ( loose && built( ...spot( x, y ) ) ) return false;
 			// (A look every 4 m or less: a footpath's 2 m wide.)
 			const nl = Math.max( 4, Math.ceil( ( longHalf * k + 2.5 ) / 2 ) ), nw = Math.max( 3, Math.ceil( ( wideHalf * k + 2.5 ) / 2 ) );
 			for ( let i = - nl; i <= nl; i ++ ) for ( let j = - nw; j <= nw; j ++ ) {
 
-				if ( roadsNear( ...spot( i / nl * ( longHalf * k + 2.5 ), j / nw * ( wideHalf * k + 2.5 ) ), 0.5 ) ) return false;
+				if ( roadsNear( ...spot( x + i / nl * ( longHalf * k + 2.5 ), y + j / nw * ( wideHalf * k + 2.5 ) ), 0.5 ) ) return false;
 
 			}
 
@@ -48,7 +52,18 @@ export function buildSports( pitches, groundAt, { built = () => false, roadsNear
 		};
 
 		// (A path runs in over a running track to the field: it's as it is.)
-		const shrink = sport === 'track' ? 1 : [ 1, 0.88, 0.76, 0.64, 0.5 ].find( fits );
+		let shrink = sport === 'track' ? 1 : [ 1, 0.88, 0.76, 0.64, 0.5 ].find( k => fits( k ) );
+		// (A skate park's any shape, and often has a path round part of it: it goes to whichever side of its ground there's room.)
+		if ( ! shrink && loose ) for ( const k of [ 0.76, 0.64, 0.5, 0.4 ] ) {
+
+			const aside = [ - 1, 0, 1 ].flatMap( i => [ - 1, 0, 1 ].map( j => [ i * longHalf * ( 1 - k ), j * wideHalf * ( 1 - k ) ] ) ).find( ( [ x, y ] ) => fits( k, x, y ) );
+			if ( ! aside || longHalf * k < 5 || wideHalf * k < 3 ) continue;
+			[ ce, cn ] = spot( ...aside );
+			shrink = k;
+			break;
+
+		}
+
 		if ( ! shrink ) continue;
 		const halfL = longHalf * shrink, halfW = wideHalf * shrink;
 		// A pitch is graded level where its ground is near enough so (most are); on a real slope it
@@ -64,7 +79,7 @@ export function buildSports( pitches, groundAt, { built = () => false, roadsNear
 		// (The field in a running track lies as high as the track.)
 		const round = sport !== 'track' && tracks.find( t => Math.abs( ( ce - t.ce ) * t.dir.x + ( cn - t.cn ) * t.dir.y ) < t.long && Math.abs( ( ce - t.ce ) * t.dir.y - ( cn - t.cn ) * t.dir.x ) < t.wide );
 		if ( round && ( ! graded || high - round.high < 0.3 && round.high - low < 0.6 ) ) low = high = round.high;
-		const level = high - low < ( graded ? 0.3 : sport === 'track' ? 3.5 : 2.2 );
+		const level = high - low < ( sport === 'skateboard' ? 1 : graded ? 0.3 : sport === 'track' ? 3.5 : 2.2 );
 		if ( sport === 'track' && level ) tracks.push( { ce, cn, dir, long: halfL, wide: halfW, high } );
 		const at = level ? () => high : groundAt;
 		boxes.push( [ ce, cn, dir.x, dir.y, halfL + 2.5, halfW + 2.5 ] );
@@ -352,15 +367,32 @@ export function buildSports( pitches, groundAt, { built = () => false, roadsNear
 
 		} else if ( sport === 'skateboard' || sport === 'bmx' ) {
 
-			surface( - halfL, - halfW, halfL, halfW, 0xa9a8a2 );
-			for ( let k = 0; k < 5; k ++ ) {
+			// (skate-park.js: its pieces, in the pitch's own metres.)
+			const to = ( [ u, v, y ] ) => pt( u, v, 0.06 + y );
+			const face = ( corners, [ u, v, y ], hex ) => {
 
-				const u = ( ( k * 0.37 + 0.2 ) % 1 - 0.5 ) * halfL * 1.5, v = ( ( k * 0.61 + 0.3 ) % 1 - 0.5 ) * halfW * 1.5;
-				post( u, v, 0, 0.35 + ( k % 3 ) * 0.3, 1.5 + k % 2, 0.6 + ( k % 3 ) * 0.5, 0x9a9993 );
+				const [ a, b, c, d ] = corners.map( to ), p = [ c[ 0 ] - a[ 0 ], c[ 1 ] - a[ 1 ], c[ 2 ] - a[ 2 ] ], q = [ d[ 0 ] - b[ 0 ], d[ 1 ] - b[ 1 ], d[ 2 ] - b[ 2 ] ];
+				const normal = [ p[ 1 ] * q[ 2 ] - p[ 2 ] * q[ 1 ], p[ 2 ] * q[ 0 ] - p[ 0 ] * q[ 2 ], p[ 0 ] * q[ 1 ] - p[ 1 ] * q[ 0 ] ], long = Math.hypot( ...normal ) || 1;
+				const way = - ( dir.x * u + across.x * v ) * normal[ 0 ] + y * normal[ 1 ] + ( dir.y * u + across.y * v ) * normal[ 2 ] < 0 ? - 1 / long : 1 / long;
+				tall.quad( a, b, c, d, normal.map( n => n * way ), hex );
+
+			};
+			if ( sport === 'bmx' ) {
+
+				surface( - halfL, - halfW, halfL, halfW, 0x7d8a56 );
+				drawDirtTrack( halfL, halfW, { face } );
+
+			} else {
+
+				surface( - halfL, - halfW, halfL, halfW, 0xb0aea6 );
+				// (The slab's joints.)
+				for ( let u = - halfL + 4; u < halfL - 1; u += 4 ) line( u, - halfW, u, halfW, 0x8f8d86, 0.04, 0.07 );
+				for ( let v = - halfW + 4; v < halfW - 1; v += 4 ) line( - halfL, v, halfL, v, 0x8f8d86, 0.04, 0.07 );
+				const plan = planSkatePark( halfL, halfW, index );
+				group.add( ridersOn( plan, halfL, halfW, { to, seed: index } ) );
+				drawSkatePark( plan, halfL, halfW, { face, box: ( u, v, y0, y1, hl, hw, hex ) => post( u, v, 0.06 + y0, 0.06 + y1, hl, hw, hex ) } );
 
 			}
-
-			post( - halfL + 0.8, 0, 0, 1.4, 0.8, Math.min( halfW * 0.7, 5 ), 0x9f9e98 );
 
 		} else if ( sport === 'track' ) {
 

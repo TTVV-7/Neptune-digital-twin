@@ -3,6 +3,8 @@ import test from 'node:test';
 import assert from 'node:assert/strict';
 import { boxRound, gradePitches, planSports } from '../src/drive-app/city/sports-plan.js';
 import { buildSports } from '../src/drive-app/city/sports.js';
+import { dirtTrack, drawDirtTrack, drawSkatePark, planSkatePark } from '../src/drive-app/city/skate-park.js';
+import { ride, ridersOf } from '../src/drive-app/city/skate-riders.js';
 
 const turned = ( points, a, x = 0, y = 0 ) => points.map( ( [ u, v ] ) => [ x + u * Math.cos( a ) - v * Math.sin( a ), y + u * Math.sin( a ) + v * Math.cos( a ) ] );
 const field = ( L, W ) => [ [ - L, - W ], [ L, - W ], [ L, W ], [ - L, W ] ];
@@ -99,5 +101,75 @@ test( 'every kind is drawn, on the ground, facing up, and light enough for a pho
 		assert.ok( bytes < 260_000, `${ sport } ${ tilt }: ${ bytes }` );
 
 	}
+
+} );
+
+test( 'a skate park of any size has its pieces on the slab and out of each other\'s way, and whoever rides stays on it', () => {
+
+	for ( const [ L, W ] of [ [ 6, 4 ], [ 8, 5 ], [ 11, 7 ], [ 18.3, 8.9 ], [ 23.5, 15.8 ], [ 33, 15 ], [ 45, 30 ] ] ) {
+
+		const plan = planSkatePark( L, W, 3 ), name = `${ L } x ${ W }`;
+		const u = [], v = [], y = [], put = p => { assert.ok( p.every( Number.isFinite ), name ); u.push( p[ 0 ] ); v.push( p[ 1 ] ); y.push( p[ 2 ] ); };
+		drawSkatePark( plan, L, W, { face: corners => corners.forEach( put ), box: ( a, b, y0, y1, hl, hw ) => { assert.ok( y1 > y0, name ); put( [ a - hl, b - hw, y0 ] ); put( [ a + hl, b + hw, y1 ] ); } } );
+		assert.ok( Math.max( ...u.map( Math.abs ) ) <= L + 0.01 && Math.max( ...v.map( Math.abs ) ) <= W + 0.01, `${ name }: ${ Math.max( ...u.map( Math.abs ) ) } ${ Math.max( ...v.map( Math.abs ) ) }` );
+		assert.ok( Math.min( ...y ) >= - 0.01 && Math.max( ...y ) < 3.2, name );
+		const things = [ plan.box, plan.ledge, plan.rail, plan.pad ].filter( Boolean );
+		for ( const a of things ) for ( const b of things ) if ( a !== b ) assert.ok( Math.abs( a.u - b.u ) > a.long + b.long - 0.01 || Math.abs( a.v - b.v ) > ( a.wide ?? 0.1 ) + ( b.wide ?? 0.1 ), name );
+		const folk = ridersOf( plan, L, W, 3 ), now = {};
+		assert.ok( folk.length >= 1, name );
+		for ( const who of folk ) {
+
+			let low = Infinity, high = - Infinity, before = null;
+			for ( let t = 0; t < 1800; t ++ ) {
+
+				ride( who, 1 / 30, plan, L, now );
+				assert.ok( Math.abs( now.u ) < L && Math.abs( now.v ) < W && now.y >= 0 && now.y <= plan.high + 0.05, `${ name } ${ who.kind } at ${ now.u }, ${ now.v }, ${ now.y }` );
+				if ( before ) assert.ok( Math.hypot( now.u - before[ 0 ], now.v - before[ 1 ], now.y - before[ 2 ] ) < 0.5, `${ name } ${ who.kind } jumps` );
+				before = [ now.u, now.v, now.y ];
+				low = Math.min( low, now.u ); high = Math.max( high, now.u );
+
+			}
+
+			if ( who.kind !== 'deck' ) assert.ok( high - low > 2, `${ name } ${ who.kind } goes nowhere` );
+
+		}
+
+	}
+
+} );
+
+test( 'a BMX track keeps to its ground, and joins up', () => {
+
+	for ( const [ L, W ] of [ [ 42.6, 6.4 ], [ 20, 12 ], [ 20, 4 ], [ 8, 4 ], [ 12, 11 ] ] ) {
+
+		const all = [];
+		drawDirtTrack( L, W, { face: corners => { for ( const p of corners ) { assert.ok( p.every( Number.isFinite ) ); all.push( p ); } } } );
+		assert.ok( all.length > 40 );
+		for ( const [ u, v, y ] of all ) assert.ok( Math.abs( u ) <= L + 0.6 && Math.abs( v ) <= W + 0.6 && y >= 0 && y < 2, `${ L } x ${ W }: ${ u }, ${ v }, ${ y }` );
+		const { line, closed } = dirtTrack( L, W );
+		for ( let i = 0; i < line.length - ( closed ? 0 : 1 ); i ++ ) { const p = line[ i ], q = line[ ( i + 1 ) % line.length ]; assert.ok( Math.hypot( p[ 0 ] - q[ 0 ], p[ 1 ] - q[ 1 ] ) < 2.2, `${ L } x ${ W }, a gap at ${ i }: ${ p } to ${ q }` ); }
+
+	}
+
+} );
+
+test( 'a skate park of any shape is one: as much room as it has, not left out for its curves', () => {
+
+	const ring = Array.from( { length: 24 }, ( _, i ) => { const a = i / 24 * Math.PI * 2, r = 14 + 7 * Math.cos( 3 * a ); return [ Math.cos( a ) * r * 1.6, Math.sin( a ) * r ]; } );
+	const { pitches: [ park ] } = planSports( [ pitch( 'v', ring, { sport: 'skateboard' } ) ], 200 );
+	assert.equal( park?.[ 5 ], 'skateboard' );
+	let area = 0;
+	for ( let i = 0; i < ring.length; i ++ ) { const p = ring[ i ], q = ring[ ( i + 1 ) % ring.length ]; area += ( p[ 0 ] * q[ 1 ] - q[ 0 ] * p[ 1 ] ) / 2; }
+	assert.ok( Math.abs( park[ 2 ] * park[ 3 ] * 4 - area ) < area * 0.1, `${ park[ 2 ] * park[ 3 ] * 4 } of ${ area } m2` );
+
+} );
+
+test( 'a path through a skate park\'s ground moves it aside, not away', () => {
+
+	const path = ( e, n, room = 0 ) => Math.abs( n - 3 ) < 1 + room, { group, on, count } = buildSports( [ [ 0, 0, 26, 19, 157, 'skateboard' ] ], () => 0, { roadsNear: path, graded: true } );
+	assert.equal( count.skateboard, 1 );
+	assert.ok( ! on( 0, 3 ) );
+	group.traverse( o => { if ( o.isMesh ) for ( let i = 0; i < o.geometry.attributes.position.count; i ++ ) assert.ok( ! path( 0, o.geometry.attributes.position.getZ( i ) ) ); } );
+	assert.equal( buildSports( [ [ 0, 0, 26, 19, 157, 'soccer' ] ], () => 0, { roadsNear: path, graded: true } ).count.soccer, undefined, 'a field stays where it is, or is left out' );
 
 } );

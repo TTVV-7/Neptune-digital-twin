@@ -9,7 +9,9 @@ import { FRAMES, crowdPaint, loadCrowd } from './walkers.js';
 // fetched but the walkers' file, and that not until the rink's on the map and it's winter.
 
 const TOUCH = typeof navigator !== 'undefined' && navigator.maxTouchPoints > 0;
-const TAU = Math.PI * 2, KINDS = TOUCH ? 5 : 9, FAR = TOUCH ? 140 : 280;
+const TAU = Math.PI * 2;
+export const KINDS = TOUCH ? 5 : 9;
+const FAR = TOUCH ? 140 : 280;
 const WINTER = { season: [ 1010, 331 ] };
 
 /** Who's on the ice: `count` of them, each its own way round. dice() 0 to 1. For the tests too: no drawing. */
@@ -45,6 +47,39 @@ export function skate( who, dt, a, b, out = {} ) {
 
 }
 
+/** The walkers' shapes to draw `folk` with, each `who` in the mesh of its `id`: nobody's placed yet. */
+export function figures( crowd, folk, seed, middle, reach ) {
+
+	const { material } = paint ??= crowdPaint( crowd, NIGHT ), meshes = [];
+	for ( let kind = 0; kind < Math.min( KINDS, crowd.kinds.length ); kind ++ ) {
+
+		// (One for every kind, whether any of these are of it or not: `who.id % KINDS` finds its own.)
+		const total = folk.filter( who => who.id % KINDS === kind ).length, row = ( kind * 2 + seed ) % crowd.kinds.length, from = crowd.kinds[ row ];
+		// (The walkers' own points, shared: let go of before this rink's are thrown away, which would take theirs too.)
+		const geometry = new BufferGeometry();
+		for ( const [ name, attribute ] of Object.entries( from.attributes ) ) geometry.setAttribute( name, attribute );
+		geometry.setIndex( from.index );
+		geometry.setAttribute( 'walk', new InstancedBufferAttribute( new Float32Array( Math.max( 1, total ) * 4 ), 4 ).setUsage( DynamicDrawUsage ) );
+		geometry.boundingSphere = new Sphere( new Vector3(), 2 );
+		geometry.dispose = function () {
+
+			for ( const name of Object.keys( this.attributes ) ) if ( name !== 'walk' ) this.deleteAttribute( name );
+			this.setIndex( null );
+			BufferGeometry.prototype.dispose.call( this );
+
+		};
+		const mesh = new InstancedMesh( geometry, material, Math.max( 1, total ) );
+		mesh.boundingSphere = new Sphere( middle.clone(), reach );
+		mesh.receiveShadow = true;
+		mesh.userData = { kind, row: row * FRAMES };
+		meshes.push( mesh );
+
+	}
+
+	return meshes;
+
+}
+
 /**
  * A rink's.
  * @param rink [ x, z (its middle, from the landmark's), a, b (half its ice each way), how high the ice is over y, how many ]
@@ -59,36 +94,7 @@ export function skatersOn( [ x0, z0, a, b, high, count ], { east, north, heading
 	const meshes = [], m = new Matrix4(), q = new Quaternion(), tilt = new Quaternion(), v = new Vector3(), one = new Vector3( 1, 1, 1 ), up = new Vector3( 0, 1, 0 ), side = new Vector3( 1, 0, 0 ), ahead = new Vector3( 0, 0, 1 ), at = {};
 	const middle = new Vector3( - ( east + x0 * sin + z0 * cos ), y + high, north + x0 * cos - z0 * sin );
 
-	const make = crowd => {
-
-		const { material } = paint ??= crowdPaint( crowd, NIGHT );
-		for ( let kind = 0; kind < Math.min( KINDS, crowd.kinds.length ); kind ++ ) {
-
-			const total = folk.filter( who => who.id % KINDS === kind ).length, from = crowd.kinds[ ( kind * 2 + count ) % crowd.kinds.length ];
-			if ( ! total ) continue;
-			// (The walkers' own points, shared: let go of before this rink's are thrown away, which would take theirs too.)
-			const geometry = new BufferGeometry();
-			for ( const [ name, attribute ] of Object.entries( from.attributes ) ) geometry.setAttribute( name, attribute );
-			geometry.setIndex( from.index );
-			geometry.setAttribute( 'walk', new InstancedBufferAttribute( new Float32Array( total * 4 ), 4 ).setUsage( DynamicDrawUsage ) );
-			geometry.boundingSphere = new Sphere( new Vector3(), 2 );
-			geometry.dispose = function () {
-
-				for ( const name of Object.keys( this.attributes ) ) if ( name !== 'walk' ) this.deleteAttribute( name );
-				this.setIndex( null );
-				BufferGeometry.prototype.dispose.call( this );
-
-			};
-			const mesh = new InstancedMesh( geometry, material, total );
-			mesh.boundingSphere = new Sphere( middle.clone(), Math.max( a, b ) + 3 );
-			mesh.receiveShadow = true;
-			mesh.userData = { kind, row: ( ( kind * 2 + count ) % crowd.kinds.length ) * FRAMES };
-			meshes.push( mesh );
-			group.add( mesh );
-
-		}
-
-	};
+	const make = crowd => { meshes.push( ...figures( crowd, folk, count, middle, Math.max( a, b ) + 3 ) ); if ( meshes.length ) group.add( ...meshes ); };
 
 	let asked = false;
 	runs( group, ( dt, camera ) => {
