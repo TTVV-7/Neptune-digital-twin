@@ -51,6 +51,7 @@ import { buildSignals, kerbside, loneSignals, signalSpots } from './signals.js';
 import { asphaltTop, laidTest, strandedTest } from './pavement.js';
 import { buildRooftops } from './rooftops.js';
 import { coldness, STEAM } from './steam.js';
+import { createChill } from './chill.js';
 import { createFireworks } from './fireworks.js';
 import { buildSports } from './sports.js';
 import { buildWorks } from './works.js';
@@ -702,6 +703,8 @@ if ( Number.isFinite( parseFloat( params.get( 'time' ) ) ) ) daytime.hold( parse
 const reflections = startReflections( sky.dome.material.uniforms );
 // (New Year's Eve: fireworks over whichever city it is.)
 const fireworks = createFireworks( scene );
+// (Exhaust and breath on a cold day.)
+const chill = createChill( scene );
 const steamSet = Number.isFinite( parseFloat( params.get( 'steam' ) ) ) ? parseFloat( params.get( 'steam' ) ) : null;
 const moving = movingLights();
 // And their beams in the rain (beams.js).
@@ -3136,6 +3139,11 @@ renderer.setAnimationLoop( time => {
 	} );
 	guard( 'skiers', () => city?.skiers?.update( camera.position, dt, driver ) );
 	guard( 'traffic', () => city?.traffic?.update( camera.position, dt, driver, city.walkers, city.trains, game.walking ? here : null ) );
+	guard( 'chill', () => chill.update( dt, camera.position, {
+		driver: submarine.under || float.on || game.walking ? null : driver, vehicle: state.vehicle,
+		cars: city?.traffic?.group.visible !== false && ! city?.traffic?.drowned && trafficOn() ? city?.traffic?.cars : null,
+		folk: city?.walkers?.folk, drowned: !! city?.walkers?.drowned || submarine.under,
+	} ) );
 	guard( 'others', () => others.update( dt ) );
 	guard( 'signals', () => city?.signals?.update( camera.position, dt, city.traffic?.clock ?? 0 ) );
 	guard( 'animals', () => animals( dt, here, flood.sea ) );
