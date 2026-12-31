@@ -173,3 +173,28 @@ test( 'a path through a skate park\'s ground moves it aside, not away', () => {
 	assert.equal( buildSports( [ [ 0, 0, 26, 19, 157, 'soccer' ] ], () => 0, { roadsNear: path, graded: true } ).count.soccer, undefined, 'a field stays where it is, or is left out' );
 
 } );
+
+test( 'a splash pad: hoops, jets and running water on the pad, children who stay on it, and no whole water parks', async () => {
+
+	const { childrenOf, planSplashPad, play } = await import( '../src/drive-app/city/splash-pad.js' );
+	for ( const [ l, w ] of [ [ 3, 3 ], [ 6, 5 ], [ 15, 12 ] ] ) {
+
+		const plan = planSplashPad( l, w );
+		for ( const { u, v } of [ ...plan.hoops, ...plan.jets, plan.mushroom, plan.bucket ].filter( Boolean ) ) assert.ok( Math.hypot( u / l, v / w ) < 1 );
+		for ( const who of childrenOf( plan ) ) for ( let i = 0; i < 300; i ++ ) { const at = play( who, 0.05, plan ); assert.ok( Math.hypot( at.u / l, at.v / w ) < 1 && Number.isFinite( at.yaw ) ); }
+
+	}
+
+	const { group, count } = buildSports( [ [ 0, 0, 7, 6, 40, 'splash' ] ], () => 2, { graded: true } ), water = group.getObjectByName( 'splash' );
+	assert.equal( count.splash, 1 );
+	water.geometry.computeBoundingBox();
+	assert.ok( water.geometry.boundingBox.min.y > 2 && water.geometry.boundingBox.max.y < 6 );
+	const ring = r => Array.from( { length: 20 }, ( _, i ) => [ Math.cos( i / 10 * Math.PI ) * r, Math.sin( i / 10 * Math.PI ) * r ] );
+	const plan = ( r, tags, cls = 'water_park' ) => planSports( [ [ 3, ring( r ), { class: cls, source_tags: JSON.stringify( tags ) } ] ], 700 ).pitches;
+	assert.equal( plan( 9, {} )[ 0 ][ 5 ], 'splash' );
+	assert.equal( plan( 60, {} ).length, 0, 'slides and pools' );
+	assert.equal( plan( 40, { fountain: 'splash_pad' } )[ 0 ][ 2 ], 15 );
+	assert.equal( plan( 6, { fountain: 'splash_pad' }, 'fountain' ).length, 1 );
+	assert.equal( plan( 6, {}, 'fountain' ).length, 0 );
+
+} );

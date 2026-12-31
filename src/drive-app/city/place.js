@@ -4577,7 +4577,7 @@ export async function buildPlace( { lat, lon, half: asked, most = Infinity, name
 	// The sports pitches and playgrounds (sports-plan.js), but where a landmark's own model or the airport stands.
 	function playing() {
 
-		const { pitches, playgrounds } = planSports( base.layers.land_use, half );
+		const { pitches, playgrounds } = planSports( [ ...base.layers.land_use ?? [], ...( base.layers.infrastructure ?? [] ).filter( ( [ , , p ] ) => p.class === 'fountain' ) ], half );
 		const free = ( [ x10, y10 ] ) => { const x = x10 / 10, y = y10 / 10; return ! landmarks.some( icon => partOf( icon, x - icon.e, y - icon.n ) || inYard( [ { ...icon, at: [ icon.e, icon.n ] } ], x, y ) ) && ! airfield?.test.on( x, y, 9 ); };
 		const list = pitches.filter( free ), play = playgrounds.filter( free );
 		return { ...list.length && { pitches: list }, ...play.length && { playgrounds: play } };

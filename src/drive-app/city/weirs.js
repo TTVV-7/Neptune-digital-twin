@@ -50,6 +50,9 @@ function streaks() {
 
 }
 
+/** The white water's own material, which runs along its picture ( flowWeirs ): for whatever else has water falling. */
+export const whiteWater = () => materials().foam;
+
 function materials() {
 
 	stone ??= new MeshLambertMaterial( { color: 0x8d877a, side: DoubleSide } );

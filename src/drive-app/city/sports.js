@@ -1,7 +1,8 @@
 import { Group, MeshLambertMaterial, Vector2 } from 'three';
 import { Solid } from './district.js';
 import { drawDirtTrack, drawSkatePark, planSkatePark } from './skate-park.js';
-import { ridersOn } from './skate-riders.js';
+import { childrenOn, ridersOn } from './skate-riders.js';
+import { drawSplashPad, planSplashPad } from './splash-pad.js';
 
 // The parks' sports pitches (OpenStreetMap's leisure=pitch, make-extras.py's smallest rectangle
 // round each), drawn by their sport: mown soccer and rugby fields with their lines and goals,
@@ -30,7 +31,7 @@ export function buildSports( pitches, groundAt, { built = () => false, roadsNear
 	for ( const [ index, [ e10, n10, longHalf, wideHalf, h100, sport, on = '', lit = 0 ] ] of ( pitches ?? [] ).entries() ) {
 
 		let ce = e10 / 10, cn = n10 / 10;
-		const heading = h100 / 100, loose = sport === 'skateboard';
+		const heading = h100 / 100, loose = sport === 'skateboard' || sport === 'splash';
 		if ( ! loose && ( built( ce, cn ) || roadsNear( ce, cn ) ) ) continue;
 		const dir = new Vector2( Math.sin( heading ), Math.cos( heading ) ), across = new Vector2( dir.y, - dir.x );
 		const spot = ( u, v ) => [ ce + dir.x * u + across.x * v, cn + dir.y * u + across.y * v ];
@@ -57,7 +58,7 @@ export function buildSports( pitches, groundAt, { built = () => false, roadsNear
 		if ( ! shrink && loose ) for ( const k of [ 0.76, 0.64, 0.5, 0.4 ] ) {
 
 			const aside = [ - 1, 0, 1 ].flatMap( i => [ - 1, 0, 1 ].map( j => [ i * longHalf * ( 1 - k ), j * wideHalf * ( 1 - k ) ] ) ).find( ( [ x, y ] ) => fits( k, x, y ) );
-			if ( ! aside || longHalf * k < 5 || wideHalf * k < 3 ) continue;
+			if ( ! aside || longHalf * k < ( sport === 'splash' ? 3 : 5 ) || wideHalf * k < 3 ) continue;
 			[ ce, cn ] = spot( ...aside );
 			shrink = k;
 			break;
@@ -79,7 +80,7 @@ export function buildSports( pitches, groundAt, { built = () => false, roadsNear
 		// (The field in a running track lies as high as the track.)
 		const round = sport !== 'track' && tracks.find( t => Math.abs( ( ce - t.ce ) * t.dir.x + ( cn - t.cn ) * t.dir.y ) < t.long && Math.abs( ( ce - t.ce ) * t.dir.y - ( cn - t.cn ) * t.dir.x ) < t.wide );
 		if ( round && ( ! graded || high - round.high < 0.3 && round.high - low < 0.6 ) ) low = high = round.high;
-		const level = high - low < ( sport === 'skateboard' ? 1 : graded ? 0.3 : sport === 'track' ? 3.5 : 2.2 );
+		const level = high - low < ( loose ? 1 : graded ? 0.3 : sport === 'track' ? 3.5 : 2.2 );
 		if ( sport === 'track' && level ) tracks.push( { ce, cn, dir, long: halfL, wide: halfW, high } );
 		const at = level ? () => high : groundAt;
 		boxes.push( [ ce, cn, dir.x, dir.y, halfL + 2.5, halfW + 2.5 ] );
@@ -365,7 +366,7 @@ export function buildSports( pitches, groundAt, { built = () => false, roadsNear
 			for ( let s = 0; s <= 4; s ++ ) { post( hu - 3, hv - 3 + s * 2.5, 0, 4.5, 0.05, 0.05, 0x3a3d40 ); post( hu - 3 + s * 2.5, hv - 3, 0, 4.5, 0.05, 0.05, 0x3a3d40 ); }
 			for ( const y of [ 1.5, 3, 4.45 ] ) { post( hu - 3, hv + 2, y, y + 0.05, 0.02, 5, 0x3a3d40 ); post( hu + 2, hv - 3, y, y + 0.05, 5, 0.02, 0x3a3d40 ); }
 
-		} else if ( sport === 'skateboard' || sport === 'bmx' ) {
+		} else if ( sport === 'skateboard' || sport === 'bmx' || sport === 'splash' ) {
 
 			// (skate-park.js: its pieces, in the pitch's own metres.)
 			const to = ( [ u, v, y ] ) => pt( u, v, 0.06 + y );
@@ -377,7 +378,12 @@ export function buildSports( pitches, groundAt, { built = () => false, roadsNear
 				tall.quad( a, b, c, d, normal.map( n => n * way ), hex );
 
 			};
-			if ( sport === 'bmx' ) {
+			if ( sport === 'splash' ) {
+
+				const plan = planSplashPad( halfL, halfW, index );
+				group.add( drawSplashPad( plan, { face, to } ), childrenOn( plan, { to, seed: index } ) );
+
+			} else if ( sport === 'bmx' ) {
 
 				surface( - halfL, - halfW, halfL, halfW, 0x7d8a56 );
 				drawDirtTrack( halfL, halfW, { face } );
