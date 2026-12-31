@@ -43,7 +43,7 @@ import { cityWalls } from './city-walls.js';
 import { VIADUCTS, layViaduct, raiseViaduct } from './viaducts.js';
 import { SKY_PARKS, banked, clearWay, layPark, onPark, openGround, parkRecord, passUnder } from './sky-parks.js';
 import { isCableway, planCableways } from './cableways.js';
-import { isFerry, planFerries } from './ferries.js';
+import { dockTest, isFerry, planFerries, planHoppers } from './ferries.js';
 import { joinTracks } from './coasters.js';
 import { basinOf } from './basins.js';
 import { boatsAfloat } from './river-boats.js';
@@ -4410,7 +4410,7 @@ export async function buildPlace( { lat, lon, half: asked, most = Infinity, name
 	// The ferry routes over the sea, a harbour or a river here (ferries.js).
 	function sailed() {
 
-		const pieces = ( ways.layers.segment ?? [] ).filter( ( [ type, , p ] ) => type === 2 && isFerry( p ) ).map( ( [ , line, p ] ) => ( { name: p[ '@name' ] ?? '', line } ) );
+		const pieces = ( ways.layers.segment ?? [] ).filter( ( [ type, , p ] ) => type === 2 && isFerry( p ) ).map( ( [ , line, p ] ) => ( { id: p.id, name: p[ '@name' ] ?? '', line } ) );
 		if ( ! pieces.length ) return [];
 		const wet = ( x, y ) => kinds[ Math.min( rows - 1, Math.max( 0, Math.round( ( half - y ) / spacing ) ) ) * columns + Math.min( columns - 1, Math.max( 0, Math.round( ( x + half ) / spacing ) ) ) ] === SEA;
 		// (One a road runs on to takes cars.)
@@ -4419,7 +4419,8 @@ export async function buildPlace( { lat, lon, half: asked, most = Infinity, name
 		// (The shore's height a few metres in from its edge.)
 		const ashore = ( { shore: [ x, y ], bow, gap } ) => Math.round( Math.max( 1.3, Math.min( 6, Math.max( ...[ 0, 5, 10 ].map( k => lie( x + ( x - bow[ 0 ] ) / gap * k, y + ( y - bow[ 1 ] ) / gap * k ) ) ) ) ) * 100 ) / 100;
 		const theirs = ( x, y ) => landmarks.some( icon => icon.afloat && icon.floats && Math.hypot( x - icon.e, y - icon.n ) < icon.reach );
-		return planFerries( pieces, { half, wet, driven, theirs } ).map( ( { name, line, landings, ...rest } ) => ( { ...rest, line: line.map( round ), landings: landings.filter( l => l.gap > 3 && l.gap < 130 && Math.max( ...l.shore.map( Math.abs ), ...l.bow.map( Math.abs ) ) < half - 5 && ! own( ...l.shore ) && ! own( ...l.bow ) ).map( l => ( { shore: round( l.shore ), bow: round( l.bow ), y: ashore( l ), foot: Math.round( Math.max( 0.4, lie( l.shore[ 0 ] + ( l.shore[ 0 ] - l.bow[ 0 ] ) / l.gap * 14, l.shore[ 1 ] + ( l.shore[ 1 ] - l.bow[ 1 ] ) / l.gap * 14 ) ) * 100 ) / 100, piles: l.piles, name: name.split( /\s+[-–—]\s+/ ).length > 1 ? '' : name } ) ) } ) );
+		const hoppers = planHoppers( pieces, { half, wet, driven, dock: dockTest( [ ...jetties, ...net.filter( w => w.path && ( w.deck || w.pier ) ).map( w => [ w.line.flat().map( v => v * 10 ), w.width ?? 3 ] ) ], piers ) } );
+		return [ ...hoppers.routes, ...planFerries( hoppers.left, { half, wet, driven, theirs } ) ].map( ( { name, line, landings, ...rest } ) => ( { ...rest, line: line.map( round ), landings: landings.filter( l => l.gap > 3 && l.gap < 130 && Math.max( ...l.shore.map( Math.abs ), ...l.bow.map( Math.abs ) ) < half - 5 && ! own( ...l.shore ) && ! own( ...l.bow ) ).map( l => ( { shore: round( l.shore ), bow: round( l.bow ), y: ashore( l ), foot: Math.round( Math.max( 0.4, lie( l.shore[ 0 ] + ( l.shore[ 0 ] - l.bow[ 0 ] ) / l.gap * 14, l.shore[ 1 ] + ( l.shore[ 1 ] - l.bow[ 1 ] ) / l.gap * 14 ) ) * 100 ) / 100, piles: l.piles, name: name.split( /\s+[-–—]\s+/ ).length > 1 ? '' : name } ) ) } ) );
 
 	}
 

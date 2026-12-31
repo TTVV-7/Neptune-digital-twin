@@ -1624,7 +1624,7 @@ async function openCity( id, { hold = false } = {} ) {
 			built.power = data.power ? buildPower( data.power, built.heightAt ) : null;
 			if ( built.power ) built.group.add( built.power.group );
 			built.group.add( built.rooftops.group );
-			built.harbour = buildHarbour( extras, built.heightAt, built.footprints, { skip, nearestRoad: roadIndex( data ), built: buildingTest( built.footprints ), size: data.size, modelled: !! data.docks } );
+			built.harbour = buildHarbour( extras, built.heightAt, built.footprints, { skip, nearestRoad: roadIndex( data ), built: buildingTest( built.footprints ), size: data.size, modelled: !! data.docks, origin: data.origin } );
 			built.group.add( built.harbour.group );
 			if ( data.ferries?.length ) try {
 

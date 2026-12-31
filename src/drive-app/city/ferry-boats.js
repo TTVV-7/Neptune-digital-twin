@@ -16,10 +16,10 @@ export function buildFerries( routes ) {
 	group.name = 'ferries';
 	const foam = wakeMaterial(), square = new PlaneGeometry( 1, 1 ).rotateX( - Math.PI / 2 ).translate( 0, 0, - 0.5 );
 	// (One on each route, then a second on the known ones and the long ones.)
-	const list = [ ...routes.map( route => [ route, 0 ] ), ...routes.filter( r => BOATS[ r.boat ].both || r.line.length > 120 ).map( route => [ route, 0.5 ] ) ].slice( 0, MOST ), times = new Map();
+	const list = [ ...routes.map( route => [ route, 0 ] ), ...routes.filter( r => r.boat === 'hopper' ).flatMap( route => ( sailing( route ).round > 1500 ? [ 0.5, 0.25, 0.75 ] : [ 0.5 ] ).map( later => [ route, later ] ) ), ...routes.filter( r => BOATS[ r.boat ].both || r.boat !== 'hopper' && r.line.length > 120 ).map( route => [ route, 0.5 ] ) ].slice( 0, MOST ), times = new Map();
 	for ( const [ i, [ route, later ] ] of list.entries() ) {
 
-		const mesh = new Mesh( shape( route.boat ), steelPaint() ), wake = new Mesh( square, foam ), { long, beam } = BOATS[ route.boat ];
+		const mesh = new Mesh( shape( route.boat, route.boat === 'hopper' ? i % 2 : 0 ), steelPaint() ), wake = new Mesh( square, foam ), { long, beam } = BOATS[ route.boat ];
 		if ( ! times.has( route ) ) {
 
 			// (One that takes cars is in at its ramp to begin with: it's far the most of the time.)
@@ -69,12 +69,12 @@ export function buildFerries( routes ) {
 const kept = {};
 
 // A kind of boat, its bow at +z, the water at 0.
-export function shape( kind ) {
+export function shape( kind, paint = 0 ) {
 
-	return kept[ kind ] ??= ( () => {
+	return kept[ kind + paint ] ??= ( () => {
 
 		const p = new Parts( ( [ x, y, z ] ) => new Vector3( z, y, x ) );
-		DRAW[ kind ]( p, BOATS[ kind ] );
+		DRAW[ kind ]( p, paint );
 		const made = p.meshes( null, '' ).map( mesh => mesh.geometry );
 		return made.length > 1 ? mergeGeometries( made ) : made[ 0 ] ?? new BufferGeometry();
 
@@ -238,6 +238,33 @@ const DRAW = {
 		p.box( - 2.6, 2.6, 10.65, 16.4, - 1.6, 1.6, 0x1f3f63 );
 		p.box( - 2.65, 2.65, 14.2, 15.4, - 1.65, 1.65, WHITE );
 		rail( p, - 26, 26, 10.65, c, WHITE, 14 );
+
+	},
+
+	// Round a harbour from dock to dock: short and round, a cabin that's nearly all window with a bench down each side, half of them
+	// white with bands of colour, half of them blue.
+	hopper( p, paint = 0 ) {
+
+		const half = 3.6, h = plan( half, 1.32, 0.3, 0.42, 1, 0.45 ), low = x => h( x ) * 0.86, side = paint ? 0x2a5f9e : 0xf4f3ee, roof = paint ? 0x2a5f9e : 0xf4f3ee;
+		storey( p, - half, half, - 0.5, 0.78, low, h, side, { roof: 0xb9a888, steps: 14 } );
+		( paint ? [ [ 0.5, 0.66, 0xf4f3ee ] ] : [ 0xd8352c, 0xef8a28, 0xf3cf35, 0x3f9a4c, 0x2c67b0 ].map( ( hex, k ) => [ 0.6 - k * 0.1, 0.7 - k * 0.1, hex ] ) ).forEach( ( [ a, b, hex ] ) => { const out = x => h( x ) * ( 0.86 + 0.14 * ( ( a + b ) / 2 + 0.5 ) / 1.28 ) + 0.02; storey( p, - half - 0.02, half + 0.02, a, b, out, out, hex, { roof: hex, steps: 14 } ); } );
+		// Its rubbing strake, and old tyres hung over the side.
+		const edge = x => h( x ) + 0.07;
+		storey( p, - half - 0.06, half + 0.06, 0.74, 0.88, edge, edge, DARK, { roof: 0x3a4046, steps: 14 } );
+		for ( const s of [ - 1, 1 ] ) for ( const x of [ - 2, 0, 2 ] ) p.box( x - 0.28, x + 0.28, 0.12, 0.66, s * ( h( x ) + 0.06 ) - 0.09, s * ( h( x ) + 0.06 ) + 0.09, 0x1b1d1f );
+		// The cabin: its sill, its posts with glass between them, people on the benches behind it, and a rounded roof.
+		const c = x => h( x ) - 0.16, a = - 2.7, b = 2.25;
+		storey( p, a, b, 0.86, 1.22, c, c, side, { steps: 10 } );
+		for ( const s of [ - 1, 1 ] ) for ( let k = 0; k <= 5; k ++ ) { const x = a + ( b - a ) * k / 5; p.box( x - 0.05, x + 0.05, 1.2, 2.28, s * c( x ) - 0.05, s * c( x ) + 0.05, 0xf4f3ee ); }
+		for ( const x of [ a, b ] ) for ( const z of [ - 0.4, 0.4 ] ) p.box( x - 0.05, x + 0.05, 1.2, 2.28, z - 0.05, z + 0.05, 0xf4f3ee );
+		for ( const [ k, hex ] of [ 0xb5483a, 0x3d5a80, 0xd9c27a, 0x4f7d5a, 0x7a4a6e ].entries() ) { const x = - 2.1 + k * 0.9, z = ( k % 2 ? 1 : - 1 ) * 0.62; p.box( x - 0.2, x + 0.2, 1.05, 1.62, z - 0.18, z + 0.18, hex ); p.box( x - 0.11, x + 0.11, 1.66, 1.92, z - 0.1, z + 0.1, [ 0xe2b48f, 0x8a5a3c, 0xc98f6a ][ k % 3 ] ); }
+		storey( p, a - 0.25, b + 0.35, 2.28, 2.44, x => c( x ) + 0.1, x => c( x ) + 0.06, roof, { roof, steps: 10 } );
+		storey( p, a, b + 0.1, 2.44, 2.6, x => c( x ) - 0.05, x => c( x ) - 0.4, roof, { roof: paint ? 0xf4f3ee : 0xe6e6e0, steps: 10 } );
+		// (A light on top, a life ring at the stern, an outboard.)
+		p.beam( [ 1.6, 2.6, 0 ], [ 1.6, 3.2, 0 ], 0.06, 0.06, GREY );
+		p.box( 1.53, 1.67, 3.2, 3.32, - 0.07, 0.07, 0xf6f3d0 );
+		p.box( a - 0.16, a - 0.06, 1.35, 1.95, - 0.3, 0.3, ORANGE );
+		p.box( - half - 0.4, - half, 0.1, 0.95, - 0.2, 0.2, DARK );
 
 	},
 

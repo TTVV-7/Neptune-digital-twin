@@ -125,7 +125,7 @@ export function buildLandings( ferries ) {
 		if ( boat === 'orange' || done.some( q => Math.hypot( q[ 0 ] - bow[ 0 ], q[ 1 ] - bow[ 1 ] ) < 16 || Math.hypot( q[ 0 ] - bow[ 0 ], q[ 1 ] - bow[ 1 ] ) < 32 && boat === 'car' ) ) continue;
 		done.push( bow );
 		const long = Math.hypot( bow[ 0 ] - x, bow[ 1 ] - y ), c = ( bow[ 0 ] - x ) / long, s = ( bow[ 1 ] - y ) / long, here = parts.within( ( [ a, h, b ] ) => [ x + c * a - s * b, h, y + s * a + c * b ] );
-		if ( boat === 'car' ) { carRamp( here, { long, y: up, foot, piles } ); count.ramps ++; } else { stage( here, { long, y: up, foot, small: boat === 'small' } ); count.stages ++; }
+		if ( boat === 'car' ) { carRamp( here, { long, y: up, foot, piles } ); count.ramps ++; } else { stage( here, { long, y: up, foot, small: boat === 'small' || boat === 'hopper' } ); count.stages ++; }
 
 	}
 

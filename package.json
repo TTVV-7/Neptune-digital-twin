@@ -218,6 +218,7 @@
     "test:city-new-york-sites": "node --test scripts/test-city-new-york-sites.mjs",
     "test:city-cableways": "node --test scripts/test-city-cableways.mjs",
     "test:city-ferries": "node --test scripts/test-city-ferries.mjs",
+    "test:city-tows": "node --test scripts/test-city-tows.mjs",
     "test:city-stayed-bridges": "node --test scripts/test-city-stayed-bridges.mjs",
     "test:city-yards": "node --test scripts/test-city-yards.mjs",
     "test:city-works-yards": "node --test scripts/test-city-works-yards.mjs",
