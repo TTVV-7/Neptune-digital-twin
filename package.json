@@ -273,6 +273,8 @@
     "test:city-first-ui": "node --test scripts/test-city-first-ui.mjs",
     "test:city-workshop": "node --test scripts/test-city-workshop.mjs",
     "test:city-insides": "node --test scripts/test-city-insides.mjs",
+    "test:city-crashes": "node --test scripts/test-city-crashes.mjs",
+    "test:city-crashes-ui": "node --test scripts/test-city-crashes-ui.mjs",
     "test:city-workshop-ui": "node --test scripts/test-city-workshop-ui.mjs",
     "test:ground": "node --test scripts/test-ground.mjs",
     "test:city-map": "node --test scripts/test-city-map.mjs",

@@ -182,6 +182,7 @@ import { createUncover } from './uncover.js';
 import { createPipes } from './pipes.js';
 import { PIPES_CREDIT, covers as pipesUnder } from './pipes-data.js';
 import { createWorkshop } from './workshop.js';
+import { createCrashes } from './crashes.js';
 import { createSights } from './sights.js';
 import { createTrips } from './trips.js';
 import { NEWEST } from '../fetch-again.js';
@@ -1029,8 +1030,9 @@ function hurtCar( by ) {
 
 	if ( damage.hurt( by ) ) {
 
-		// Wrecked: stopped where it is, the multiplier gone, mended in a moment.
-		driver.speed = 0;
+		// Wrecked: blown up (crashes.js), the multiplier gone, mended in a moment.
+		crashes.wreck( thrownBack );
+		thrownBack = null;
 		driver.boost = null;
 		driver.mult = 1;
 		driver.showScore();
@@ -1093,11 +1095,14 @@ driver.onWall = ( into, wall ) => {
 
 		scoreHit( 'Wall smashed', Math.round( into * 4 / 10 ) * 10 );
 		// Thrown back off it, if it's met square on and stopped (a glancing hit slides on).
-		if ( ! wall.brokeIn ) thrownBack = { east: wall.east, north: wall.north, speed: Math.min( 8, 2 + into * 0.3 ) };
+		thrownBack = { east: wall.east, north: wall.north, speed: Math.min( 8, 2 + into * 0.3 ) };
 
 	}
 
+	crashes.hit( point, wallNormal, into, !! wall.brokeIn );
 	hurtCar( ( into - HARD ) / 85 );
+	// (In through it, it goes on, unless that wrecked it.)
+	if ( wall.brokeIn ) thrownBack = null;
 
 };
 
@@ -2123,6 +2128,7 @@ function resume() {
 	// (Back in the ride that's out there, whatever was looked at in the list.)
 	$( 'ride' ).value = state.vehicle.id;
 	workshop.takeOff();
+	crashes.clear();
 	// (Nor the boat it turns into on the water, hidden or not: the ride's measured as it starts, boat
 	// and all, and the camera would sit farther back each time. afloat() has it back the next frame.)
 	float.boat?.mesh.removeFromParent();
@@ -2874,6 +2880,17 @@ const workshop = createWorkshop( {
 	onWall: () => { stats.once( 'city', 'through' ); scoreHit( 'Through a building', 150 ); },
 } );
 indoors = { insides, workshop };
+// How a bad one looks: wings and bits off it, fireballs, rolling over (crashes.js).
+const crashes = createCrashes( {
+	scene, driver, small: touch, ride: () => state.entry?.pivot, sfx: ( name, level ) => game.sfx?.play( name, level ), afloat: () => float.on,
+	calm: () => ! driver.motion || matchMedia( '(prefers-reduced-motion: reduce)' ).matches, indoors: () => !! insides.state.inside,
+	floorAt( x, z ) {
+
+		const { inside } = insides.state;
+		return inside?.storey && insideRing( inside.p, - x, z ) ? inside.floor : outskirts?.heightAt( - x, z ) ?? city?.heightAt( - x, z ) ?? 0;
+
+	},
+} );
 // The doors somebody on foot goes in by (doors.js).
 const doors = createDoors( { scene, insides, colliders: grounds, small: touch, groundAt: ( e, n, from ) => groundAt( e, n, from )?.y ?? null, toast: text => game.toast( text, 3500 ),
 	square( east, north ) {
@@ -2930,7 +2947,8 @@ renderer.setAnimationLoop( time => {
 	if ( window.cityLoad?.holding ) return;
 	// (Not while the city's loading or a tab's been away: those aren't the graphics card's doing.)
 	quality.watch( raw, ! city || document.hidden || uncover.on || sights.on || pipes.on );
-	const dt = Math.min( raw, 0.1 );
+	// (Slowed for a moment in the worst of a crash.)
+	const dt = Math.min( raw, 0.1 ) * ( driver.active ? crashes.pace( Math.min( raw, 0.1 ) ) : 1 );
 	const { east, north } = driver;
 	guard( 'steering stick', () => steerStick.update() );
 	guard( 'gamepad', () => gamepad.update( dt ) );
@@ -2971,11 +2989,12 @@ renderer.setAnimationLoop( time => {
 	guard( 'police', () => chase.update( dt, { e: - ahead.x, n: ahead.z } ) );
 	guard( 'you', () => you.update( dt ) );
 	guard( 'coach', () => coach.update() );
+	guard( 'crashes', () => crashes.update( dt ) );
 	// Walls scraped along leave scuffs; the car smokes as it's hurt, and a gas station mends it.
 	guard( 'damage', () => {
 
 		if ( driver.active && driver.scraping > 0 ) damage.scrape( driver.scrapeAt.at, driver.scrapeAt.normal );
-		if ( damage.state.wrecked > 0 ) driver.speed = 0;
+		if ( damage.state.wrecked > 0 ) crashes.slow( dt );
 		if ( damage.update( dt, driver, driver.active ? driver.middle( wallFrom ) : wallFrom, city ? ( x, z ) => city.heightAt( - x, z ) : null ) ) { hud.flash?.( 'Good as new' ); showDamage(); }
 		if ( damage.state.car > 0.05 && city?.pumps?.some( ( [ e, n ] ) => Math.abs( e - driver.east ) < 14 && Math.abs( n - driver.north ) < 14 ) ) {
 
@@ -3187,7 +3206,7 @@ renderer.setAnimationLoop( time => {
 } );
 
 // For the tests, and poking around from the console.
-window.cityDrive = { guard, submarine, flood, flooding, below, game, gamepad, coach, you, chase, damage, uncover, pipes, sights, trips, workshop, others, insides, doors, styles, weather, daytime, scene, camera, driver, models, renderer, get city() {
+window.cityDrive = { guard, crashes, submarine, flood, flooding, below, game, gamepad, coach, you, chase, damage, uncover, pipes, sights, trips, workshop, others, insides, doors, styles, weather, daytime, scene, camera, driver, models, renderer, get city() {
 
 	return city;
 

@@ -280,6 +280,12 @@ const RIGHT_TIME = 0.55;
 // In a wipeout's tumble it comes down this many times as fast as it falls otherwise: thrown, then
 // slammed back down, not floating.
 const WIPE_FALL = 3;
+// With `tumbles` on (City Drive), a wipeout at speed rolls on over and over instead, the way it was
+// going, before it rights itself: it keeps TUMBLE.keep of its speed as it goes over and `bounce` of it
+// at each bounce, one bounce for every `each` m/s it came down with (at most `most`), up at `lift` of
+// the speed it hit the ground at (from `hop[0]` to `hop[1]` m/s), turning at up to `spin` rad/s and
+// falling `fall` times as fast as it falls otherwise.
+const TUMBLE = { keep: 0.8, bounce: 0.74, each: 9, most: 4, lift: 0.4, hop: [ 2.4, 6 ], spin: 8, fall: 1.4, least: 7 };
 // Tricks are whole turns in the air, give or take SPIN_TOL° for spins (a 180 counts) and FLIP_TOL°
 // for flips and rolls (as far off as it can land), and BIG_AIR s or more off the ground. POINTS
 // for each (air: per second); two or more in one jump are a combo, COMBO_BONUS times the points.
@@ -2447,7 +2453,7 @@ export class Driver {
 
 		} else {
 
-			this.vy -= this.fall * ( this.air?.wipeout ? WIPE_FALL : 1 ) * dt;
+			this.vy -= this.fall * ( this.air?.wipeout ? this.air.tumble ? TUMBLE.fall : WIPE_FALL : 1 ) * dt;
 
 		}
 
@@ -2858,8 +2864,9 @@ export class Driver {
 			// Ink is left on the road only on its wheels; supersonic, streaks of air go past it.
 			grounded: this.grounded && ! this.flying && ! this.air,
 			supersonic: this.supersonic,
-			// Two streams of light off its back corners in a jump (not a drift's little hop, nor flying).
-			jumping: ! this.grounded && ! this.flying && ! this.aircraft?.on && ! this.driftHop && ! this.machine,
+			// Two streams of light off its back corners in a jump (not a drift's little hop, nor flying,
+			// nor rolling over after one).
+			jumping: ! this.grounded && ! this.flying && ! this.aircraft?.on && ! this.driftHop && ! this.machine && ! this.air?.tumble,
 			// A hovercraft on water throws up spray as it goes.
 			water: this.floats && this.onWater && this.grounded && ! this.flying ? { level: this.y, spray: MathUtils.clamp( Math.abs( this.speed ) / 25, 0, 1 ) } : null,
 			// Floored from a standstill, smoke off the rear tyres (not a hovercraft's, on its skirt).
@@ -3540,7 +3547,7 @@ export class Driver {
 		const buried = ground > this.y + this.centre.y;
 		if ( ! buried && ( this.vy > 0 || this.y + this.centre.y - reach > ground ) ) return;
 		this.y = ground + reach - this.centre.y;
-		if ( air.wipeout ) this.startRighting();
+		if ( air.wipeout ) { if ( ! this.tumbleOn( ground ) ) this.startRighting(); }
 		else if ( this.tilt( air.q ) <= this.handling.landTilt ) this.touchDown( ground );
 		else this.wipeOut( ground );
 
@@ -3647,6 +3654,17 @@ export class Driver {
 		this.squashBy( Math.max( 2, hard * SQUASH.land ), 'land' );
 		this.shake = Math.max( this.shake, Math.min( SHAKE_MAX * this.handling.shake, hard * SHAKE * this.handling.shake ) );
 		const power = MathUtils.clamp( hard / 15, 0.3, 1 );
+		const fast = Math.abs( this.speed ) / WIPE_KEEP;
+		if ( this.tumbles && fast + hard > TUMBLE.least ) {
+
+			this.speed *= TUMBLE.keep / WIPE_KEEP;
+			this.vy = MathUtils.clamp( hard * TUMBLE.lift, ...TUMBLE.hop ) * this.leap;
+			air.tumble = { left: Math.min( TUMBLE.most, Math.round( ( fast + hard * 0.5 ) / TUMBLE.each ) ) };
+			this.rollAlong();
+
+		}
+
+		this.onWipeout?.( power, ground );
 		// Slammed down on the ground: dust and sparks skidding off the way it slides.
 		const rad = this.course * Math.PI / 180;
 		const slide = _n.set( - Math.sin( rad ), 0, Math.cos( rad ) ).multiplyScalar( Math.sign( this.speed ) || 1 );
@@ -3657,6 +3675,54 @@ export class Driver {
 		this.lastTrick = - Infinity;
 		this.showScore();
 		this.hud.setPending?.( null );
+
+	}
+
+	// Sent rolling (City Drive: blown up, or knocked out of the sky), from the ground or the air, going
+	// up at `vy` m/s: a wipeout from the start, so nothing it does on the way pays, and its keys are
+	// off till it's back on its wheels.
+	sendTumbling( { vy, bounces = 2, spin = null } ) {
+
+		if ( this.drifting ) this.endDrift( false );
+		this.boost = null;
+		if ( ! this.air || this.air.flight ) this.enterAir();
+		const { air } = this;
+		air.wipeout = true;
+		air.righting = null;
+		air.tumble = { left: bounces };
+		this.vy = vy;
+		if ( spin ) air.spin.copy( spin );
+		else this.rollAlong();
+		this.hud.setPending?.( null );
+
+	}
+
+	// Turning the way a thing rolling along the ground does, whichever way up it is, a little unevenly.
+	rollAlong() {
+
+		const { q, spin } = this.air, rad = this.course * Math.PI / 180, way = Math.sign( this.speed ) || 1;
+		const rate = MathUtils.clamp( Math.abs( this.speed ) / this.half.y * 0.45, 2.5, TUMBLE.spin ) * this.trickRate;
+		// (Up, across the way it's going: ( −sin, 0, cos ) in the scene.)
+		_axis.set( Math.cos( rad ) * way, ( Math.random() - 0.5 ) * 0.5, Math.sin( rad ) * way ).multiplyScalar( rate ).applyQuaternion( _q.copy( q ).invert() );
+		spin.lerp( _axis, 0.75 );
+
+	}
+
+	// Down on the ground in a tumble: up again and over, if it's still going. False if that's it.
+	tumbleOn( ground ) {
+
+		const { tumble } = this.air, hard = Math.max( 0, - this.vy ), fast = Math.abs( this.speed );
+		if ( ! tumble || tumble.left <= 0 || fast < 3 && hard < 6 ) return false;
+		tumble.left --;
+		this.vy = MathUtils.clamp( hard * TUMBLE.lift, ...TUMBLE.hop ) * this.leap;
+		this.speed *= TUMBLE.bounce;
+		this.rollAlong();
+		const power = MathUtils.clamp( ( hard + fast * 0.3 ) / 18, 0.2, 1 ), rad = this.course * Math.PI / 180;
+		this.squashBy( Math.max( 2, hard * SQUASH.land ), 'land' );
+		this.shake = Math.max( this.shake, Math.min( SHAKE_MAX, hard * SHAKE ) * this.handling.shake );
+		this.fx?.slam( enuToLocal( this.east, this.north, ground, _c ), power, this.width, _n.set( - Math.sin( rad ), 0, Math.cos( rad ) ).multiplyScalar( Math.sign( this.speed ) || 1 ) );
+		this.onTumble?.( power, ground );
+		return true;
 
 	}
 
@@ -3697,6 +3763,8 @@ export class Driver {
 		this.vy = 0;
 		this.airTime = 0;
 		this.grounded = true;
+		// (Off a tumble it drops back onto its springs, and rocks on them.)
+		if ( this.air.tumble && this.body ) this.body.roll.speed += ( Math.random() < 0.5 ? - 1 : 1 ) * 1.5;
 		this.air = null;
 		this.landedAt = this.clock;
 		this.squashBy( 1.2, 'land' );
