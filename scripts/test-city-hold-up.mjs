@@ -6,6 +6,7 @@ import { readFileSync } from 'node:fs';
 import { test } from 'node:test';
 import { BufferAttribute } from 'three';
 import { carryOn } from '../src/drive-app/city/graphics-lost.js';
+import { ARMS, LIGHT_STEPS, trialArm } from '../src/drive-app/city/trial.js';
 import { OPEN_STAGES, livedBucket, systemOf } from '../src/drive-app/stats-protocol.js';
 import { createGuard, keepSpot, keepStage, lastSpot, lastStage, watchWait } from '../src/drive-app/city/hold-up.js';
 import { fetchAgain } from '../src/drive-app/fetch-again.js';
@@ -261,5 +262,20 @@ test( 'every step of the loading bar is one the count takes', () => {
 	const main = readFileSync( new URL( '../src/drive-app/city/main.js', import.meta.url ), 'utf8' );
 	const steps = [ ...main.matchAll( /(?:await stage\( [\d.]+, '[^']*', |reached\( )'([^']*)'/g ) ].map( m => m[ 1 ] );
 	assert.deepEqual( new Set( steps ), new Set( OPEN_STAGES ) );
+
+} );
+
+test( 'half of iPhones are picked for the lighter start, once', () => {
+
+	const kept = new Map(), storage = { getItem: key => kept.get( key ) ?? null, setItem: ( key, value ) => kept.set( key, value ) };
+	assert.equal( trialArm( { system: 'android', storage } ), null );
+	assert.equal( kept.size, 0 );
+	assert.equal( trialArm( { system: 'iphone', storage, random: () => 0.7 } ), 'light' );
+	assert.equal( trialArm( { system: 'iphone', storage, random: () => 0.1 } ), 'light' );
+	kept.clear();
+	assert.equal( trialArm( { system: 'iphone', storage, random: () => 0.1 } ), 'usual' );
+	assert.equal( trialArm( { system: 'iphone', storage: null } ), null );
+	assert.ok( LIGHT_STEPS > 1 );
+	for ( const arm of ARMS ) for ( const what of [ 'opened', 'closed', 'closed first look', 'lost' ] ) assert.equal( METRICS.city_trial.key( `${ arm } ${ what }` ), `${ arm } ${ what }` );
 
 } );
