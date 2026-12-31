@@ -150,7 +150,7 @@ export function landOf( city, outskirtsNow = () => null ) {
 
 	const built = buildingTest( city.footprints );
 	// (No deer in a skate park, nor on a tennis court.)
-	const onCourt = pitchTest( city.data?.pitches?.filter( p => /^(skateboard|splash|tennis|basketball|multi)$/.test( p[ 5 ] ) ) );
+	const onCourt = pitchTest( city.data?.pitches?.filter( p => /^(skateboard|splash|slides|tennis|basketball|multi)$/.test( p[ 5 ] ) ) );
 	const at = ( e, n ) => {
 
 		const out = outskirtsNow()?.under( e, n ), ground = out?.tile.ground ?? city.data.ground;

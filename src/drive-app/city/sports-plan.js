@@ -1,6 +1,8 @@
 // The sports pitches, running tracks and playgrounds the world map has round a place built on the spot, as sports.js and
 // playgrounds draw them: what scripts/make-extras.py reads for the listed cities, from Overture's `land_use` instead.
 
+// Half a set of water slides' ground, each way (water-slides.js): always one size.
+const HALF = [ 23, 14 ];
 const tagsOf = p => { if ( ! p.source_tags ) return {}; try { return JSON.parse( p.source_tags ) ?? {}; } catch { return {}; } };
 const area2 = ring => { let sum = 0; for ( let i = 0, j = ring.length - 1; i < ring.length; j = i ++ ) sum += ring[ j ][ 0 ] * ring[ i ][ 1 ] - ring[ i ][ 0 ] * ring[ j ][ 1 ]; return sum / 2; };
 
@@ -122,6 +124,44 @@ export function planSports( uses, half ) {
 		pitches: kept.map( f => [ Math.round( f.x * 10 ), Math.round( f.y * 10 ), + f.long.toFixed( 1 ), + f.wide.toFixed( 1 ), Math.round( Math.atan2( f.dir[ 0 ], f.dir[ 1 ] ) * 100 ), f.sport, ...f.on || f.lit ? [ f.on ] : [], ...f.lit ? [ 1 ] : [] ] ),
 		playgrounds,
 	};
+
+}
+
+const within = ( ring, x, y ) => { let on = false; for ( let i = 0, j = ring.length - 1; i < ring.length; j = i ++ ) { const [ ax, ay ] = ring[ i ], [ bx, by ] = ring[ j ]; if ( ay > y !== by > y && x < ( bx - ax ) * ( y - ay ) / ( by - ay ) + ax ) on = ! on; } return on; };
+
+/**
+ * A whole water park's slides (water-slides.js), one set for every so much of its ground, where there's room between its buildings, pools and streets.
+ * @param shut the rings nothing may stand on; lines [ line, how far to keep off it ] of the streets, and of the paths, which only count against a spot
+ */
+export function planSlides( uses, half, { shut = [], lines = [], paths = [] } = {} ) {
+
+	const [ L, W ] = HALF, whole = new Map(), out = [];
+	for ( const [ type, ring, p ] of uses ?? [] ) if ( type === 3 && p.class === 'water_park' && ! SPLASHES.test( p.source_tags ?? '' ) && ! INDOORS( tagsOf( p ) ) ) { const key = p.id ?? ring; if ( ! whole.has( key ) ) whole.set( key, [] ); whole.get( key ).push( ring ); }
+	for ( const rings of whole.values() ) {
+
+		const area = rings.reduce( ( sum, ring ) => sum + Math.abs( area2( ring ) ), 0 ), all = rings.flat(), own = [];
+		if ( area < 2500 ) continue;
+		const [ x0, y0, x1, y1 ] = [ Math.min( ...all.map( p => p[ 0 ] ) ), Math.min( ...all.map( p => p[ 1 ] ) ), Math.max( ...all.map( p => p[ 0 ] ) ), Math.max( ...all.map( p => p[ 1 ] ) ) ];
+		const near = ring => ring.some( ( [ x, y ] ) => x > x0 - 60 && x < x1 + 60 && y > y0 - 60 && y < y1 + 60 ), walls = shut.filter( near );
+		const spotsOf = list => list.filter( ( [ line ] ) => near( line ) ).flatMap( ( [ line, by ] ) => line.slice( 1 ).flatMap( ( b, i ) => { const a = line[ i ], n = Math.max( 1, Math.ceil( Math.hypot( b[ 0 ] - a[ 0 ], b[ 1 ] - a[ 1 ] ) / 3 ) ); return Array.from( { length: n + 1 }, ( _, k ) => [ a[ 0 ] + ( b[ 0 ] - a[ 0 ] ) * k / n, a[ 1 ] + ( b[ 1 ] - a[ 1 ] ) * k / n, by ] ); } ) );
+		const streets = spotsOf( lines ), ways = spotsOf( paths ), step = Math.max( 6, Math.sqrt( ( x1 - x0 ) * ( y1 - y0 ) / 1600 ) ), found = [];
+		for ( let x = x0; x <= x1; x += step ) for ( let y = y0; y <= y1; y += step ) for ( let turn = 0; turn < 8; turn ++ ) {
+
+			if ( Math.max( Math.abs( x ), Math.abs( y ) ) > half - 4 ) continue;
+			const a = turn / 8 * Math.PI * 2, s = Math.sin( a ), c = Math.cos( a ), on = ( by, [ px, py, more = 0 ] ) => Math.abs( ( px - x ) * s + ( py - y ) * c ) < L + by + more && Math.abs( ( px - x ) * c - ( py - y ) * s ) < W + by + more;
+			let clear = true;
+			for ( let i = - 4; clear && i <= 4; i ++ ) for ( let j = - 3; clear && j <= 3; j ++ ) { const px = x + s * i / 4 * L + c * j / 3 * W, py = y + c * i / 4 * L - s * j / 3 * W; clear = rings.some( ring => within( ring, px, py ) ) && ! walls.some( ring => within( ring, px, py ) ); }
+			if ( ! clear || walls.some( ring => ring.some( p => on( 1, p ) ) ) || streets.some( p => on( 0, p ) ) ) continue;
+			found.push( { x, y, a, cost: ways.filter( p => on( - 1, p ) ).length } );
+
+		}
+
+		for ( const f of found.sort( ( a, b ) => a.cost - b.cost || a.x - b.x || a.y - b.y || a.a - b.a ) ) { if ( own.length >= Math.min( 4, Math.ceil( area / 9000 ) ) ) break; if ( ! own.some( o => Math.hypot( o.x - f.x, o.y - f.y ) < 52 ) ) own.push( f ); }
+		out.push( ...own.map( ( { x, y, a } ) => [ Math.round( x * 10 ), Math.round( y * 10 ), L, W, Math.round( a * 100 ), 'slides' ] ) );
+
+	}
+
+	return out;
 
 }
 

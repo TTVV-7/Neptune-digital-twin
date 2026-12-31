@@ -198,3 +198,36 @@ test( 'a splash pad: hoops, jets and running water on the pad, children who stay
 	assert.equal( plan( 6, {}, 'fountain' ).length, 0 );
 
 } );
+
+test( 'a whole water park: slides where there\'s room, off its buildings, pools and streets, and all of them inside it', async () => {
+
+	const { planSlides } = await import( '../src/drive-app/city/sports-plan.js' ), { planWaterSlides } = await import( '../src/drive-app/city/water-slides.js' );
+	const box = ( x0, y0, x1, y1 ) => [ [ x0, y0 ], [ x1, y0 ], [ x1, y1 ], [ x0, y1 ] ], park = [ [ 3, box( - 100, - 80, 100, 80 ), { class: 'water_park', id: 'a' } ] ];
+	const pool = box( - 20, - 20, 30, 20 ), sets = planSlides( park, 700, { shut: [ pool ], lines: [ [ [ [ - 100, 60 ], [ 100, 60 ] ], 5 ] ] } );
+	assert.ok( sets.length > 1 && sets.length <= 4, `${ sets.length }` );
+	for ( const [ x, y, l, w, turn ] of sets ) for ( const i of [ - 1, 0, 1 ] ) for ( const j of [ - 1, 0, 1 ] ) {
+
+		const e = x / 10 + Math.sin( turn / 100 ) * i * l + Math.cos( turn / 100 ) * j * w, n = y / 10 + Math.cos( turn / 100 ) * i * l - Math.sin( turn / 100 ) * j * w;
+		assert.ok( Math.abs( e ) <= 100.5 && n >= - 80.5 && n < 56 && ! ( e > - 20 && e < 30 && Math.abs( n ) < 20 ), `${ e },${ n }` );
+
+	}
+
+	assert.equal( planSlides( park, 700, { shut: [ box( - 99, - 79, 99, 79 ) ] } ).length, 0 );
+	const plan = planWaterSlides();
+	for ( const line of [ plan.racer, plan.flume, plan.tube ] ) {
+
+		for ( const [ u, v ] of line ) assert.ok( Math.abs( u ) < 23 && Math.abs( v ) < 14 );
+		const [ u, v ] = line.at( - 1 );
+		assert.ok( u > plan.pool.u0 && u < plan.pool.u1 && v > plan.pool.v0 && v < plan.pool.v1 && line[ 0 ][ 2 ] > 6, 'from the top into the pool' );
+
+	}
+
+	// (The flume and the tube keep clear of each other where they're at the same height.)
+	for ( const a of plan.flume.slice( 6 ) ) for ( const b of plan.tube.slice( 6 ) ) assert.ok( Math.hypot( a[ 0 ] - b[ 0 ], a[ 1 ] - b[ 1 ] ) > 1.3 || Math.abs( a[ 2 ] - b[ 2 ] ) > 1.6, `${ a } ${ b }` );
+	const { group, count } = buildSports( [ [ 0, 0, 23, 14, 40, 'slides' ] ], () => 2, { graded: true } );
+	assert.equal( count.slides, 1 );
+	const water = group.getObjectByName( 'slides water' );
+	assert.ok( water.geometry.attributes.position.array.every( Number.isFinite ) );
+	group.traverse( o => { if ( o.isMesh && o !== water ) assert.ok( o.geometry.attributes.position.array.every( Number.isFinite ), o.name ); } );
+
+} );
