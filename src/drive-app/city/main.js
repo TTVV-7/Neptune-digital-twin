@@ -67,7 +67,7 @@ import { buildPlots } from './plots.js';
 import { buildPoles } from './poles.js';
 import { buildCatenary } from './catenary.js';
 import { buildOpenRoofs } from './open-roofs.js';
-import { lotsOf, planStations } from './roofs-plan.js';
+import { lotsOf, planStations, shelterRoofs } from './roofs-plan.js';
 import { courseRings, mownRings } from './golf-plan.js';
 import { buildBulk } from './bulk.js';
 import { buildLandings } from './ferry-landings.js';
@@ -1453,10 +1453,12 @@ async function openCity( id, { hold = false } = {} ) {
 
 		// What else the map has (scripts/make-features.py): squares, fountains, pools, gas stations,
 		// golf greens, poles, fences, steps, public art, and courtyards among big buildings.
-		// (A place built on the spot has its pools only.)
-		const features = await sides.features ?? ( data.pools ? { pools: data.pools } : null );
+		// (A place built on the spot has its pools and campgrounds only.)
+		const features = await sides.features ?? ( data.pools || data.camps ? { pools: data.pools ?? [], camps: data.camps } : null );
 		// (A raised station's shell stands open: its platforms are elevated.js's.)
 		if ( data.el ) { const shell = shellOf( data.el.halls ); data.buildings = data.buildings.filter( ( [ ring ] ) => ! shell( ring ) ); }
+		// (So does a bus stop's shelter in a ready-made city, whose file has it with walls: `shelters`, scripts/patch-shelters.mjs.)
+		if ( data.shelters ) { const theirs = new Set( data.shelters.map( ring => ring.slice( 0, 4 ).join() ) ); data.buildings = data.buildings.filter( ( [ ring ] ) => ! theirs.has( ring.slice( 0, 4 ).join() ) ); }
 		// A gas station's canopy the map has as a building is drawn as a canopy (features.js), not as
 		// walls: any building wholly under one is left out.
 		const canopies = ( features?.fuel ?? [] ).filter( f => f[ 5 ] === 1 );
@@ -1593,6 +1595,7 @@ async function openCity( id, { hold = false } = {} ) {
 			if ( built.sheds ) built.group.add( built.sheds.group );
 			// (Roofs on posts; the gas stations' are drawn with their pumps: features.js.)
 			stations = spec.place ? planStations( shopList?.fuel ?? [], data.roofs?.list ?? [], { lots: lotsOf( data.roofs ), half: data.size[ 0 ] / 2 - 20 } ) : null;
+			if ( data.shelters ) { const { rings = [], list = [], ...rest } = data.roofs ?? {}, more = shelterRoofs( data.shelters, built.heightAt ); data.roofs = { ...rest, rings: [ ...rings, ...more.map( one => one.ring ) ], list: [ ...list, ...more ] }; delete data.shelters; }
 			built.openRoofs = data.roofs ? buildOpenRoofs( data.roofs, { but: stations?.taken } ) : null;
 			if ( built.openRoofs ) built.group.add( built.openRoofs.group );
 			built.gates = data.gates ? buildGates( data.gates, built.heightAt ) : null;

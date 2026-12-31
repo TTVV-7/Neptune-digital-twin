@@ -2,6 +2,7 @@ import { poolMaterial } from './water.js';
 import { BoxGeometry, BufferAttribute, BufferGeometry, CanvasTexture, Color, ConeGeometry, CylinderGeometry, Group, Mesh, MeshLambertMaterial, RepeatWrapping, ShapeUtils, SRGBColorSpace, TorusGeometry, Vector2 } from 'three';
 import { mergeGeometries } from 'three/examples/jsm/utils/BufferGeometryUtils.js';
 import { hedge, paintedMaterial } from './bushes.js';
+import { RV, TENT } from './camps-plan.js';
 import { Copies, Solid } from './district.js';
 import { box, bush, drum, part } from './rooftops.js';
 
@@ -26,6 +27,7 @@ const CELL = 100;
 const PAVING = [ 0xcfc8ba, 0xbfb9ae, 0xd6c7ad, 0xc4b7a6 ];
 const BLOOMS = [ 0xd9486a, 0xf0d040, 0x8a5fc0, 0xf4f0ea, 0xe8742c ];
 const SIGNS = [ 0xd8343a, 0x2f6fb5, 0xf0b429, 0x2f8f5b, 0x202428, 0xe9e6df ];
+const TENTS = [ 0xd9672b, 0x3f7f5a, 0x2f6f9f, 0xc9a93a, 0xb5493c, 0x7d8a5a, 0xd8d2c2 ];
 const tone = new Color();
 const hash = ( a, b ) => ( Math.sin( a * 12.9898 + b * 78.233 ) * 43758.5453 % 1 + 1 ) % 1;
 
@@ -200,8 +202,56 @@ function kit() {
 		trailerStripe: mergeGeometries( [ box( 2.43, 0.2, 5.8, 0xffffff, 0, 1.2, - 0.6 ), box( 2.43, 0.1, 5.8, 0xffffff, 0, 1.5, - 0.6 ) ] ),
 		camper: mergeGeometries( [ box( 2.0, 1.7, 5.2, 0xeeece6, 0, 0.5, 0 ), box( 1.9, 0.5, 2.6, 0xeeece6, 0, 2.2, - 0.8 ), box( 1.8, 0.6, 0.06, 0x27323a, 0, 1.45, 2.61 ), box( 2.02, 0.55, 3.4, 0x3b4a55, 0, 1.5, - 0.2 ), box( 2.1, 0.7, 0.7, 0x1c1e20, 0, 0, 1.6 ), box( 2.1, 0.7, 0.7, 0x1c1e20, 0, 0, - 1.6 ) ] ),
 		camperStripe: mergeGeometries( [ box( 2.03, 0.22, 5.2, 0xffffff, 0, 1.0, 0 ) ] ),
+		// --- a campground's: their doors toward +z ---
+		domeTent: domeTent(), cabinTent: cabinTent(),
+		fireRing: mergeGeometries( [ drum( 0.5, 0.05, 0x3a3530, 0, 0, 0, 9 ), ...Array.from( { length: 9 }, ( _, k ) => box( 0.3, 0.2, 0.2, k % 2 ? 0x8b8780 : 0x767169, Math.cos( k / 9 * Math.PI * 2 ) * 0.52, 0, Math.sin( k / 9 * Math.PI * 2 ) * 0.52 ) ), box( 0.6, 0.09, 0.1, 0x5d4632, 0, 0.05, 0.05 ), box( 0.1, 0.09, 0.55, 0x4b3828, 0.05, 0.12, 0 ) ] ),
 		campTable: mergeGeometries( [ box( 0.8, 0.06, 1.8, 0x9a7a52, 0, 0.74, 0 ), box( 0.28, 0.05, 1.8, 0x9a7a52, - 0.62, 0.44, 0 ), box( 0.28, 0.05, 1.8, 0x9a7a52, 0.62, 0.44, 0 ), box( 1.5, 0.74, 0.08, 0x7a5f3f, 0, 0, - 0.65 ), box( 1.5, 0.74, 0.08, 0x7a5f3f, 0, 0, 0.65 ) ] ),
 	};
+
+}
+
+// Faces of one tone, each given as its corners, for a tent: [ [ corners ], hex ].
+function cloth( faces ) {
+
+	const position = [], normal = [], color = [];
+	for ( const [ corners, hex ] of faces ) for ( let i = 1; i + 1 < corners.length; i ++ ) {
+
+		const [ a, b, c ] = [ corners[ 0 ], corners[ i ], corners[ i + 1 ] ], u = b.map( ( v, k ) => v - a[ k ] ), w = c.map( ( v, k ) => v - a[ k ] );
+		let n = [ u[ 1 ] * w[ 2 ] - u[ 2 ] * w[ 1 ], u[ 2 ] * w[ 0 ] - u[ 0 ] * w[ 2 ], u[ 0 ] * w[ 1 ] - u[ 1 ] * w[ 0 ] ];
+		const mid = [ 0, 1, 2 ].map( k => ( a[ k ] + b[ k ] + c[ k ] ) / 3 - ( k === 1 ? 0.3 : 0 ) ), turned = n[ 0 ] * mid[ 0 ] + n[ 1 ] * mid[ 1 ] + n[ 2 ] * mid[ 2 ] < 0, long = Math.hypot( ...n ) * ( turned ? - 1 : 1 );
+		n = n.map( v => v / long ); tone.set( hex );
+		for ( const p of turned ? [ a, c, b ] : [ a, b, c ] ) { position.push( ...p ); normal.push( ...n ); color.push( tone.r * 255, tone.g * 255, tone.b * 255 ); }
+
+	}
+
+	const g = new BufferGeometry();
+	for ( const [ name, list ] of Object.entries( { position, normal } ) ) g.setAttribute( name, new BufferAttribute( new Float32Array( list ), 3 ) );
+	g.setAttribute( 'color', new BufferAttribute( new Uint8Array( color ), 3, true ) );
+	g.setAttribute( 'leaf', new BufferAttribute( new Uint8Array( position.length / 3 * 4 ), 4, true ) );
+	return g;
+
+}
+
+// A dome over crossed poles: its fly, a pale band at the foot, a dark door.
+function domeTent() {
+
+	const N = 8, ring = ( r, y ) => Array.from( { length: N }, ( _, k ) => [ Math.cos( ( k + 0.5 ) / N * Math.PI * 2 ) * r * 1.35, y, Math.sin( ( k + 0.5 ) / N * Math.PI * 2 ) * r * 1.25 ] ), rings = [ ring( 1, 0 ), ring( 0.94, 0.5 ), ring( 0.7, 1.0 ), ring( 0.32, 1.32 ) ], faces = [ [ ring( 0.32, 1.32 ), 0xffffff ] ];
+	for ( let r = 0; r < 3; r ++ ) for ( let k = 0; k < N; k ++ ) { const j = ( k + 1 ) % N; faces.push( [ [ rings[ r ][ k ], rings[ r ][ j ], rings[ r + 1 ][ j ], rings[ r + 1 ][ k ] ], k % 2 ? 0xe4e4e4 : 0xffffff ] ); }
+	faces.push( [ [ [ - 0.42, 0.04, 1.2 ], [ 0.42, 0.04, 1.2 ], [ 0.3, 0.66, 1.12 ], [ 0, 0.98, 0.93 ], [ - 0.3, 0.66, 1.12 ] ], 0x33363a ] );
+	return cloth( faces );
+
+}
+
+// A family's, with upright sides: a ridge roof, an awning on two poles over the door.
+function cabinTent() {
+
+	const w = 1.7, d = 1.6, h = 1.45, top = 2.05, a = [ [ - w, 0, - d ], [ w, 0, - d ], [ w, 0, d ], [ - w, 0, d ] ], b = a.map( ( [ x, , z ] ) => [ x * 0.92, h, z * 0.94 ] ), e = [ [ - w * 0.8, top, 0 ], [ w * 0.8, top, 0 ] ];
+	const tent = cloth( [
+		...a.map( ( p, k ) => [ [ p, a[ ( k + 1 ) % 4 ], b[ ( k + 1 ) % 4 ], b[ k ] ], 0xe6e2d8 ] ),
+		[ [ b[ 0 ], b[ 1 ], e[ 1 ], e[ 0 ] ], 0xffffff ], [ [ b[ 3 ], b[ 2 ], e[ 1 ], e[ 0 ] ], 0xffffff ], [ [ b[ 1 ], b[ 2 ], e[ 1 ] ], 0xf0f0f0 ], [ [ b[ 0 ], b[ 3 ], e[ 0 ] ], 0xf0f0f0 ],
+		[ [ [ - 0.5, 0.03, d + 0.02 ], [ 0.5, 0.03, d + 0.02 ], [ 0.46, 1.3, d * 0.95 + 0.03 ], [ - 0.46, 1.3, d * 0.95 + 0.03 ] ], 0x33363a ],
+	] );
+	return mergeGeometries( [ tent, ...[ box( 2.9, 0.03, 1.5, 0xffffff, 0, h + 0.02, d + 0.65 ), box( 0.04, h, 0.04, 0x9aa0a6, - 1.4, 0, d + 1.36 ), box( 0.04, h, 0.04, 0x9aa0a6, 1.4, 0, d + 1.36 ) ] ] );
 
 }
 
@@ -245,6 +295,7 @@ export function featureTest( features ) {
 	const pads = [];
 	for ( const [ e, n, h100, halfL, halfS, laid ] of features?.fuel ?? [] ) if ( laid ) for ( let along = - halfL; along <= halfL + 0.01; along += Math.max( 2, halfS ) ) pads.push( [ e + Math.sin( h100 / 100 ) * along * 10, n + Math.cos( h100 / 100 ) * along * 10, halfS + 1 ] );
 	for ( const [ , pitches ] of features?.rv ?? [] ) for ( let i = 0; i + 2 < pitches.length; i += 3 ) for ( const along of [ - 2.6, 2.6 ] ) pads.push( [ pitches[ i ] + Math.sin( pitches[ i + 2 ] / 100 ) * along * 10, pitches[ i + 1 ] + Math.cos( pitches[ i + 2 ] / 100 ) * along * 10, 2.2 ] );
+	for ( const [ e, n, h100 ] of features?.camps ?? [] ) for ( const along of [ - 2.6, 1, 4 ] ) pads.push( [ e + Math.sin( h100 / 100 ) * along * 10, n + Math.cos( h100 / 100 ) * along * 10, 3 ] );
 	for ( const [ e10, n10, r ] of [ ...features?.courts ?? [], ...( features?.fountains ?? [] ).map( ( [ e, n, r ] ) => [ e, n, r + 1.6 ] ), ...pads ] ) {
 
 		const e = e10 / 10, n = n10 / 10;
@@ -547,17 +598,28 @@ export function buildFeatures( features, at, { built = () => false, walled = bui
 	// --- RV parks ---------------------------------------------------------------------------
 	// A gravel pitch each, most with a motorhome or a trailer nose-in to its lane, an awning out
 	// the side, a picnic table by it.
-	for ( const [ , pitches ] of features?.rv ?? [] ) {
+	for ( const [ , pitches, camps ] of [ ...features?.rv ?? [], ...features?.camps?.length ? [ [ null, features.camps.flatMap( c => c.slice( 0, 3 ) ), features.camps ] ] : [] ] ) {
 
 		for ( let i = 0; i + 2 < pitches.length; i += 3 ) {
 
 			const e = pitches[ i ] / 10, n = pitches[ i + 1 ] / 10, heading = pitches[ i + 2 ] / 100;
-			if ( skip?.( e, n ) || built( e, n ) || kindAt( e, n ) !== 'land' ) continue;
+			if ( skip?.( e, n ) || built( e, n ) || ( camps ? /^(sea|lake)$/.test( kindAt( e, n ) ) : kindAt( e, n ) !== 'land' ) ) continue;
 			const sn = Math.sin( heading ), cs = Math.cos( heading );
 			const spot = ( along, across ) => [ e + sn * along + cs * across, n + cs * along - sn * across ];
-			plain.ring( [ [ - 1, - 1 ], [ 1, - 1 ], [ 1, 1 ], [ - 1, 1 ] ].map( ( [ a, c ] ) => new Vector2( ...spot( a * 4.8, c * 2.4 ) ) ), 0xa9a498, 0.05 );
+			plain.ring( [ [ - 1, - 1 ], [ 1, - 1 ], [ 1, 1 ], [ - 1, 1 ] ].map( ( [ a, c ] ) => new Vector2( ...spot( a * 4.8, c * 2.4 ) ) ), camps ? 0x948870 : 0xa9a498, camps ? 0.13 : 0.05 );
+			// (A campground's own: a table and a ring of stones for the fire on every pitch, and on some a tent.)
+			const stands = camps?.[ i / 3 ][ 3 ] ?? RV;
+			if ( camps ) {
+
+				put( 'fireRing', ...spot( 2.4, - 1.7 ), hash( e, n ) * 6 );
+				if ( stands !== RV ) put( 'campTable', ...spot( 1.4, 1.5 ), heading + hash( e, n ) * 0.8 );
+				if ( stands === TENT ) { const big = hash( n, e * 3 ); put( big < 0.35 ? 'cabinTent' : 'domeTent', ...spot( - 2.4, 0.2 ), heading + ( hash( e * 5, n ) - 0.5 ) * 0.9, TENTS[ Math.floor( hash( e, n * 2.3 ) * TENTS.length ) ], 1, 1, 0.9 + big * 0.3 ); tally( 'tents' ); }
+				if ( stands !== RV ) { tally( 'pitches' ); if ( ( i / 3 ) % 12 === 0 ) spots.push( [ 'camp', e, n, 12 ] ); continue; }
+
+			}
+
 			const pick = hash( e * 0.71, n * 0.43 ), tint = SIGNS[ Math.floor( hash( e, n * 1.7 ) * 4 ) ];
-			if ( pick < 0.14 ) { tally( 'pitches' ); continue; }
+			if ( pick < 0.14 && ! camps ) { tally( 'pitches' ); continue; }
 			const kind = pick < 0.6 ? 'motorhome' : pick < 0.9 ? 'trailer' : 'camper';
 			const size = 0.92 + hash( n, e ) * 0.16;
 			put( kind, ...spot( kind === 'camper' ? 0.6 : - 0.2, - 0.5 ), heading, 0xffffff, 1, 1, size );

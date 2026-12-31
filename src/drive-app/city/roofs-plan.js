@@ -1,8 +1,8 @@
-// Roofs that stand on posts with nothing round them (the open map's `roof`, `canopy` and `carport` buildings): a gas station's, a market's,
+// Roofs that stand on posts with nothing round them (the open map's `roof`, `canopy`, `carport` and `shelter` buildings): a gas station's, a market's, a bus stop's,
 // a bus station's, the shades over a car park. Where each one's posts go; and which of them are gas stations' (their pumps, kiosk and price
 // sign are features.js's).
 
-export const OPEN_ROOF = /^(roof|canopy|carport)$/;
+export const OPEN_ROOF = /^(roof|canopy|carport|shelter)$/;
 const area2 = ring => ring.reduce( ( sum, [ x, y ], i ) => { const [ u, v ] = ring[ ( i + 1 ) % ring.length ]; return sum + ( x * v - u * y ) / 2; }, 0 );
 const inside = ( ring, x, y ) => { let hit = false; for ( let i = 0, j = ring.length - 1; i < ring.length; j = i ++ ) { const [ ax, ay ] = ring[ i ], [ bx, by ] = ring[ j ]; if ( ay > y !== by > y && x < ( bx - ax ) * ( y - ay ) / ( by - ay ) + ax ) hit = ! hit; } return hit; };
 
@@ -40,6 +40,20 @@ export function planRoof( ring, { high = null, free = () => true } = {} ) {
 	};
 	for ( let i = 0; i <= along; i ++ ) for ( let j = 0; j <= rows; j ++ ) stand( ( halfL - IN ) * ( i / along * 2 - 1 ), rows ? ( halfS - IN ) * ( j / rows * 2 - 1 ) : 0 );
 	return posts.length > 1 ? { ring, up, thick, posts, box } : null;
+
+}
+
+/** Shelters given as their outlines (dm, flat) in a ready-made city, as place.js records a roof; at( e, n ) the ground's height. */
+export function shelterRoofs( rings, at ) {
+
+	return rings.flatMap( ( flat, i ) => {
+
+		const ring = Array.from( { length: flat.length / 2 }, ( _, k ) => [ flat[ k * 2 ] / 10, flat[ k * 2 + 1 ] / 10 ] ), one = planRoof( ring );
+		if ( ! one ) return [];
+		const { full, ...box } = one.box;
+		return [ { ring: flat, y: Math.max( ...[ ...ring, ...one.posts ].map( q => at( ...q ) ) ) + one.up, thick: one.thick, pick: i * 7 & 63, posts: one.posts.map( q => [ ...q, at( ...q ) ] ), box: { ...box, full } } ];
+
+	} );
 
 }
 
