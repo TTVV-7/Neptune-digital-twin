@@ -8,6 +8,7 @@ import { createMoorings } from './moorings.js';
 import { createMooringLines } from './mooring-lines.js';
 import { buildDocks } from './docks.js';
 import { wakeMaterial as foamWake } from './water.js';
+import { buildTow, towAt } from './tows.js';
 
 // The harbour's own things, made up from what OpenStreetMap says of it (scripts/make-extras.py):
 // - boats in the marinas: a sailing boat, a cruiser, a speedboat, an inflatable or a fishing boat moored bow-out at most of the
@@ -109,7 +110,7 @@ function linkTexture() {
  * @param footprints build.js's
  * @param size the city's [ width, height ] (m)
  */
-export function buildHarbour( extras, at, footprints, { skip = null, nearestRoad = () => null, built = () => false, size = [ 8000, 8000 ], modelled = false } = {} ) {
+export function buildHarbour( extras, at, footprints, { skip = null, nearestRoad = () => null, built = () => false, size = [ 8000, 8000 ], modelled = false, origin = [ 49, - 123 ] } = {} ) {
 
 	const group = new Group();
 	group.name = 'harbour';
@@ -489,6 +490,7 @@ export function buildHarbour( extras, at, footprints, { skip = null, nearestRoad
 		};
 
 		const taken = new Set();
+		let towed = 0;
 		for ( let i = 0; i < waters.length * 3 && movers.length < UNDER_WAY && waters.length > 4; i ++ ) {
 
 			const first = Math.floor( hash( i, 71 ) * waters.length );
@@ -516,7 +518,8 @@ export function buildHarbour( extras, at, footprints, { skip = null, nearestRoad
 
 			if ( route.length < 2 ) continue;
 			const roll = hash( i, 72 );
-			const kind = roll < 0.22 ? 'pleasure' : roll < 0.44 ? 'runabout' : roll < 0.5 ? 'rib' : roll < 0.58 ? 'yacht' : roll < 0.84 ? 'sailing' : roll < 0.9 && big ? 'tug' : 'fishing';
+			// (In a harbour with ships, the first out is a tug with something on its line: slow going.)
+			const tows = big && ( ! towed || roll >= 0.84 && roll < 0.9 && towed < 3 ), kind = tows ? 'tug' : roll < 0.22 ? 'pleasure' : roll < 0.44 ? 'runabout' : roll < 0.5 ? 'rib' : roll < 0.58 ? 'yacht' : roll < 0.84 ? 'sailing' : roll < 0.9 && big ? 'tug' : 'fishing';
 			const sizes = SIZES[ kind ], [ long, beam ] = sizes[ Math.floor( hash( i, 73 ) * sizes.length ) ];
 			const boat = craft( kind, long, beam, Math.floor( hash( i, 74 ) * 5 ) );
 			if ( ! boat ) break;
@@ -524,11 +527,12 @@ export function buildHarbour( extras, at, footprints, { skip = null, nearestRoad
 			// (There and back: the route, then its own points again the other way.)
 			const loop = through( route[ route.length - 1 ], route[ 0 ] ) && route.length > 2 ? route : [ ...route, ...route.slice( 1, - 1 ).reverse() ];
 			const lengths = loop.map( ( p, k ) => Math.hypot( loop[ ( k + 1 ) % loop.length ][ 0 ] - p[ 0 ], loop[ ( k + 1 ) % loop.length ][ 1 ] - p[ 1 ] ) );
-			const speed = KNOTS[ kind ] * ( 0.8 + hash( i, 75 ) * 0.4 );
+			const speed = ( tows ? 2.6 : KNOTS[ kind ] ) * ( 0.8 + hash( i, 75 ) * 0.4 ), tow = tows ? buildTow( towAt( ...origin, towed ++ ), long ) : null;
+			if ( tow ) group.add( tow.group );
 			boat.wake.scale.set( beam * ( 1.6 + speed * 0.22 ), 1, long * 0.6 + speed * 5 );
 			boat.mesh.visible = false;
 			group.add( boat.mesh );
-			movers.push( { ...boat, loop, lengths, leg: 0, along: hash( i, 76 ) * lengths[ 0 ], speed, heading: null, phase: hash( i, 77 ) * 6.28, heel: kind === 'sailing' ? 0.16 : 0 } );
+			movers.push( { ...boat, loop, lengths, leg: 0, along: hash( i, 76 ) * lengths[ 0 ], speed, heading: null, phase: hash( i, 77 ) * 6.28, heel: kind === 'sailing' ? 0.16 : 0, tow } );
 			count.moving ++;
 
 		}
@@ -635,6 +639,7 @@ export function buildHarbour( extras, at, footprints, { skip = null, nearestRoad
 				m.mesh.position.set( - e, tide + Math.sin( clock * 1.3 + m.phase ) * 0.05, n );
 				m.mesh.rotation.set( Math.sin( clock * 0.9 + m.phase ) * 0.02, - m.heading, Math.sin( clock * 1.1 + m.phase * 2 ) * 0.03 - ( dt > 0 ? by / dt * 0.12 : 0 ) - m.heel, 'YXZ' );
 				if ( near ) m.mesh.updateMatrixWorld( true );
+				m.tow?.update( { e, n, heading: m.heading, tide, clock: clock + m.phase, near } );
 
 			}
 
