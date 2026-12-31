@@ -3659,7 +3659,7 @@ export class Driver {
 
 			this.speed *= TUMBLE.keep / WIPE_KEEP;
 			this.vy = MathUtils.clamp( hard * TUMBLE.lift, ...TUMBLE.hop ) * this.leap;
-			air.tumble = { left: Math.min( TUMBLE.most, Math.round( ( fast + hard * 0.5 ) / TUMBLE.each ) ) };
+			air.tumble = { left: Math.min( TUMBLE.most, Math.round( ( fast + hard * 0.5 ) / TUMBLE.each ) ), heading: this.course + ( this.speed < 0 ? 180 : 0 ) };
 			this.rollAlong();
 
 		}
@@ -3685,11 +3685,12 @@ export class Driver {
 
 		if ( this.drifting ) this.endDrift( false );
 		this.boost = null;
+		const { heading } = this;
 		if ( ! this.air || this.air.flight ) this.enterAir();
 		const { air } = this;
 		air.wipeout = true;
 		air.righting = null;
-		air.tumble = { left: bounces };
+		air.tumble = { left: bounces, heading };
 		this.vy = vy;
 		if ( spin ) air.spin.copy( spin );
 		else this.rollAlong();
@@ -3733,7 +3734,8 @@ export class Driver {
 		const { air } = this;
 		const nose = _z.set( 0, 0, - 1 ).applyQuaternion( air.q );
 		const facing = Math.hypot( nose.x, nose.z ) > 0.3 ? nose : _y.set( 0, 1, 0 ).applyQuaternion( air.q ).multiplyScalar( nose.y < 0 ? 1 : - 1 );
-		const heading = ( Math.atan2( - facing.x, facing.z ) * MathUtils.RAD2DEG + 360 ) % 360;
+		// (Rolled over and over, it's the way it was going before: nobody could follow which way that left it.)
+		const heading = ( ( air.tumble?.heading ?? Math.atan2( - facing.x, facing.z ) * MathUtils.RAD2DEG ) + 720 ) % 360;
 		air.righting = { from: air.q.clone(), to: new Quaternion().setFromEuler( _euler.set( 0, headingToYaw( heading ), 0, 'YXZ' ) ), t: 0, heading };
 		air.spin.set( 0, 0, 0 );
 		this.vy = 0;

@@ -132,11 +132,14 @@ const street = () => page.evaluate( () => { const s = window.cityDrive.city.data
 test( 'down on its roof at speed a car rolls over and over, then drives on', async () => {
 
 	const { tumbles } = await now();
-	await put( page, await street(), 24 );
+	const [ e, n, heading ] = await street();
+	await put( page, [ e, n, heading ], 24 );
 	await page.evaluate( () => { const { driver } = window.cityDrive; driver.y += 2; driver.vy = - 4; driver.grounded = false; driver.enterAir(); driver.air.q.multiply( driver.air.q.clone().set( 0, 0, 1, 0.15 ).normalize() ); } );
 	await wait( was => window.cityDrive.crashes.state.tumbles > was, tumbles );
 	assert.ok( await page.evaluate( () => window.cityDrive.driver.air?.tumble?.left ) >= 1, 'more bounces to come' );
 	await wait( () => window.cityDrive.driver.grounded && ! window.cityDrive.driver.air );
+	const off = await page.evaluate( was => Math.abs( ( window.cityDrive.driver.heading - was + 540 ) % 360 - 180 ), heading );
+	assert.ok( off < 25, `still facing the way it was going: ${ off }° off` );
 	await page.keyboard.down( 'KeyW' );
 	await wait( () => window.cityDrive.driver.speed > 5 );
 	await page.keyboard.up( 'KeyW' );
