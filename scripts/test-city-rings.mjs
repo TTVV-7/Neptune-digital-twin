@@ -42,4 +42,7 @@ assert.ok( end( { bores: [ [ 0, 0 ] ] } ) < 24, `${ end( { bores: [ [ 0, 0 ] ] }
 const bank = ( x, y ) => 20 + Math.max( 0, Math.min( 8, y - 1 ) ), wideOne = { id: 1, line: [ [ - 200, 0 ], [ 200, 0 ] ], wide: 4 };
 const ending = y => roadProfiles( [ wideOne, { id: 2, line: [ [ 0, y ], [ 0, 90 ] ], wide: 3 } ], ( x, y ) => bank( x, y ) + ( y > 3 ? 4 : 0 ), half ).get( 2 )?.( 0 );
 assert.ok( Math.abs( ending( 3.4 ) - 20 ) < 1.5, `${ ending( 3.4 ) }` );
+// But not where a bridge carries on from it, which has its own height there.
+const bridge = roadProfiles( [ wideOne, { id: 2, line: [ [ 0, 3.4 ], [ 0, 90 ] ], wide: 3 } ], ( x, y ) => bank( x, y ) + ( y > 3 ? 4 : 0 ), half, { held: [ [ 0, 3.4 ] ] } ).get( 2 )?.( 0 ) ?? 26.4;
+assert.ok( Math.abs( bridge - 26.4 ) < 0.1, `${ bridge }` );
 console.log( 'ok city-rings' );

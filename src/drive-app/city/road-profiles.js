@@ -30,10 +30,10 @@ const EASY = 1.2, ROUGH = 5;	// m/s2 up and down at 20 m/s: smooth enough as it 
  * @param ground( x, y ) the land's height
  * @param half half the square's side (m): what's by its edge keeps its height, so that the next square's road meets it
  * (Or by another edge, `edge( x, y )`; and no street moved more than `most` m.)
- * `bores`: [ x, y ] of each end of a tunnel for cars.
+ * `bores`: [ x, y ] of each end of a tunnel for cars; `held`: of each road that isn't in here, a bridge's or its ramp's.
  * @returns Map of id -> how high it is, `d` m along
  */
-export function roadProfiles( roads, ground, half, { most = MOST, steepest = STEEPEST, bores = [], edge = ( x, y ) => Math.abs( x ) > half - 12 || Math.abs( y ) > half - 12 } = {} ) {
+export function roadProfiles( roads, ground, half, { most = MOST, steepest = STEEPEST, bores = [], held = [], edge = ( x, y ) => Math.abs( x ) > half - 12 || Math.abs( y ) > half - 12 } = {} ) {
 
 	const nodes = new Map(), xs = [], ys = [], raw = [], fixed = [], links = [], runs = [];
 	let land = ground;
@@ -85,13 +85,17 @@ export function roadProfiles( roads, ground, half, { most = MOST, steepest = STE
 
 	} );
 
-	// A street comes up to a tunnel's mouth all but level, with the hill over it: the height map has it climbing onto the hill.
-	const bored = new Set( bores.map( keyOf ).map( key => nodes.get( key ) ) );
-	for ( const { at, along } of runs ) for ( const [ from, by ] of [ [ 0, 1 ], [ at.length - 1, - 1 ] ] ) if ( bored.has( at[ from ] ) && ! fixed[ at[ from ] ] ) {
+	// A street comes up to a tunnel's mouth all but level, with the hill over it, where the height map has it climbing onto the hill.
+	const mouthed = new Set( bores.map( keyOf ).map( key => nodes.get( key ) ) ), bored = new Set();
+	for ( const { at, along } of runs ) for ( const [ from, by ] of [ [ 0, 1 ], [ at.length - 1, - 1 ] ] ) if ( mouthed.has( at[ from ] ) && ! fixed[ at[ from ] ] ) {
 
-		for ( let k = from; at[ k + by ] !== undefined && Math.abs( along[ k + by ] - along[ from ] ) < BORE; k += by ) {
+		const near = [];
+		for ( let k = from; at[ k + by ] !== undefined && Math.abs( along[ k + by ] - along[ from ] ) < BORE; k += by ) near.push( [ k, k + by ] );
+		if ( ! near.some( ( [ , k ] ) => raw[ at[ from ] ] - raw[ at[ k ] ] > 1.5 + TILT * Math.abs( along[ k ] - along[ from ] ) ) ) continue;
+		bored.add( at[ from ] );
+		for ( const [ a, b ] of near ) {
 
-			const key = Math.min( at[ k ], at[ k + by ] ) * xs.length + Math.max( at[ k ], at[ k + by ] );
+			const key = Math.min( at[ a ], at[ b ] ) * xs.length + Math.max( at[ a ], at[ b ] );
 			easy.set( key, Math.min( easy.get( key ) ?? Infinity, TILT ) );
 
 		}
@@ -100,6 +104,7 @@ export function roadProfiles( roads, ground, half, { most = MOST, steepest = STE
 
 	// A dead end stays as it is: it may be where a bridge or a tunnel begins. But one that stops on another street, where
 	// the map has no shared point, is as high as that is there.
+	const bridged = new Set( held.map( keyOf ).map( key => nodes.get( key ) ) );
 	const count = xs.length, ends = new Set(), tied = [], on = new Map(), cells = new Map(), cellOf = ( x, y ) => Math.floor( x / 10 ) * 65536 + Math.floor( y / 10 );
 	runs.forEach( ( { at }, run ) => { for ( let i = 1; i < at.length; i ++ ) { const key = cellOf( ( xs[ at[ i ] ] + xs[ at[ i - 1 ] ] ) / 2, ( ys[ at[ i ] ] + ys[ at[ i - 1 ] ] ) / 2 ); if ( ! cells.has( key ) ) cells.set( key, [] ); cells.get( key ).push( run, at[ i - 1 ], at[ i ] ); } } );
 	runs.forEach( ( { at }, run ) => {
@@ -118,8 +123,8 @@ export function roadProfiles( roads, ground, half, { most = MOST, steepest = STE
 					const [ other, a, b ] = [ list[ k ], list[ k + 1 ], list[ k + 2 ] ];
 					if ( other === run || a === i || b === i ) continue;
 					const ex = xs[ b ] - xs[ a ], ey = ys[ b ] - ys[ a ], t = Math.max( 0, Math.min( 1, ( ( xs[ i ] - xs[ a ] ) * ex + ( ys[ i ] - ys[ a ] ) * ey ) / ( ex * ex + ey * ey || 1 ) ) ), d = Math.hypot( xs[ a ] + ex * t - xs[ i ], ys[ a ] + ey * t - ys[ i ] );
-					// (Anywhere on its asphalt.)
-					if ( d < least && d < Math.max( TIE, runs[ other ].wide ) ) { least = d; by = [ i, a, b, t ]; on.set( i, other ); }
+					// (Anywhere on its asphalt, but where a bridge carries on from here.)
+					if ( d < least && d < Math.max( TIE, bridged.has( i ) ? 0 : runs[ other ].wide ) ) { least = d; by = [ i, a, b, t ]; on.set( i, other ); }
 
 				}
 
