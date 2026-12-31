@@ -246,7 +246,7 @@ const sized = ( kind, random ) => kind === 'palm' ? ( 9 + random() * 11 ) / PALM
 export const buildProps = ( ...args ) => whole( propsParts( ...args ) );
 
 // The same, a part at a time (slices.js).
-export function* propsParts( city, kinds, { at, roadsNear, nearestRoad, nearestStreet = nearestRoad, onWalk = null, trees = true, streetTrees = null, clear = null, cut = null, spots = null, lone = null, look = LOOKS[ 'pacific-northwest' ], wild = null, yards = null } ) {
+export function* propsParts( city, kinds, { at, roadsNear, nearestRoad, nearestStreet = nearestRoad, onWalk = null, trees = true, streetTrees = null, clear = null, cut = null, spots = null, lone = null, look = LOOKS[ 'pacific-northwest' ], wild = null, yards = null, indoors = null } ) {
 
 	const group = new Group();
 	group.name = 'props';
@@ -372,14 +372,14 @@ export function* propsParts( city, kinds, { at, roadsNear, nearestRoad, nearestS
 		const { columns, rows, spacing, west, north, kinds: grounds } = city.ground, forest = ( city.ground.kinds_names ?? city.ground.kinds_list ?? [] ).indexOf( 'forest' );
 		const names = city.ground.kinds_names ?? city.ground.kinds_list ?? [ 'land', 'sea', 'green', 'sand', 'lake' ], wet = [ names.indexOf( 'sea' ), names.indexOf( 'lake' ) ];
 		const ground = ( e, n ) => grounds[ Math.max( 0, Math.min( rows - 1, Math.round( ( north - n ) / spacing ) ) ) * columns + Math.max( 0, Math.min( columns - 1, Math.round( ( e - west ) / spacing ) ) ) ];
-		// (Nor on a bridge: to the lidar a deck stands as high over the water as a tree does. Nor on the water: a marina's masts do too.)
+		// (Nor on a bridge: to the lidar a deck stands as high over the water as a tree does. Nor on the water: a marina's masts do too. Nor in a building or a tank: things on roofs do.)
 		const decks = deckTest( city.roads );
 		for ( let i = 0; i + 3 < woods.trees.length; i += 4 ) {
 
 			if ( i % 160 === 156 ) yield;
 			const e = woods.trees[ i ] / 4, n = woods.trees[ i + 1 ] / 4, kind = TREES[ woods.trees[ i + 2 ] ];
 			const on = ground( e, n );
-			if ( forest >= 0 && on === forest || on >= 0 && wet.includes( on ) || decks( e, n ) ) continue;
+			if ( forest >= 0 && on === forest || on >= 0 && wet.includes( on ) || decks( e, n ) || indoors?.( e, n ) ) continue;
 			put( kind, e, n, random() * 6.28, Math.min( 42, woods.trees[ i + 3 ] / 10 ) * ( 0.92 + random() * 0.16 ) / TALL[ kind ], 1 );
 
 		}

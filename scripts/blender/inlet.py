@@ -9,8 +9,8 @@ import sys
 sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
 import bpy  # noqa: E402,F401
 from bcferries import unit  # noqa: E402
-from deltaport import beam, house, hull, slab  # noqa: E402
-from deltaport import paints as port_paints  # noqa: E402
+from dockparts import beam, slab  # noqa: E402
+from dockparts import paints as port_paints  # noqa: E402
 from lib import export, mat, reset  # noqa: E402
 from mason import Kit  # noqa: E402
 
@@ -87,53 +87,118 @@ def sulphur():
     return k.node("moody-sulphur", 4.0, ground=False)
 
 
-def tanker(k, p, c, u, long, wide, deck=10.0):
-    """A tanker: black sides over a red bottom, a red deck with its pipes down the middle, a hose crane amidships, the house aft."""
-    v = (-u[1], u[0])
+# Westridge's docks as the map has them: the long pier's outline, where it's a road on piles ( its middle line, how wide ), and the blocks a ship leans on or ties to.
+WESTRIDGE = [(128, 40), (190, -153), (201, -163), (302, -187), (304, -179), (325, -173), (337, -212), (306, -221), (300, -199), (296, -195), (185, -168), (156, -80), (10, -127), (17, -148), (-18, -159), (-34, -106),
+             (0, -96), (6, -116), (153, -69), (116, 45)]
+LEAN = [(23, -139), (40, -134), (28, -96), (11, -101), (-43, -119), (-61, -124), (-32, -156), (-48, -162)]
+TIE = [(-97, -157), (-130, -168), (-163, -178)]
 
+
+def loading(k, p, c, u, n, sides, y):
+    """A platform where a ship takes on oil: its row of jointed arms at each side a ship lies, the pipes they stand on, a gangway tower, a small control house and lights on masts."""
     def q(a, b):
-        return (c[0] + u[0] * a + v[0] * b, c[1] + u[1] * a + v[1] * b)
-    hull(k, p, c, u, long, wide, deck, p["black"])
-    slab(k, p["bottom"], q(long * 0.03, 0), u, long * 0.36, wide * 0.44, deck, deck + 0.25, True)
-    for b in (-2.6, -1.0, 1.0, 2.6):
-        a0, a1 = q(-long * 0.3, b), q(long * 0.36, b)
-        beam(k, p["steel"], (a0[0], deck + 1.6, a0[1]), (a1[0], deck + 1.6, a1[1]), 0.45)
-    for i in range(9):
-        slab(k, p["white"], q(-long * 0.28 + i * long * 0.078, 0), u, 0.6, 4.0, deck, deck + 1.3, True)
-    slab(k, p["white"], q(long * 0.02, 0), u, 7.0, wide * 0.47, deck + 2.0, deck + 3.0, True)
-    for b in (-wide * 0.2, wide * 0.2):
-        x, z = q(long * 0.02, b)
-        beam(k, p["stacker"], (x, deck, z), (x, deck + 14.0, z), 0.9, 6)
-        tx, tz = q(long * 0.02 + 9.0, b * 2.1)
-        beam(k, p["stacker"], (x, deck + 13.0, z), (tx, deck + 8.0, tz), 0.5)
-    house(k, p, q(-long * 0.39, 0), u, wide, deck, 14.0)
-    x, z = q(-long * 0.45, 0)
-    slab(k, p["bottom"], (x, z), u, 3.0, 2.6, deck, deck + 20.0, True)
-    fx, fz = q(long * 0.46, 0)
-    beam(k, p["white"], (fx, deck, fz), (fx, deck + 11.0, fz), 0.3)
+        return (c[0] + u[0] * a + n[0] * b, c[1] + u[1] * a + n[1] * b)
 
-
-def moody_tanker():
-    """One at the sulphur and liquids berth. Origin: 49.289353, -122.866967."""
-    k, p = Kit(), port_paints()
-    tanker(k, p, (0.0, 0.0), unit(0.63, 0.777), 175.0, 29.0, 8.5)
-    return k.node("moody-tanker", 4.0, ground=False)
+    def bar(m, a, b, r, sides=6):
+        (x0, z0), (x1, z1) = q(a[0], a[2]), q(b[0], b[2])
+        beam(k, m, (x0, a[1], z0), (x1, b[1], z1), r, sides)
+    for side in sides:
+        for i in range(4):
+            s, e = -7.5 + i * 5.0, side * 21.0
+            bar(p["arm"], (s, y, e), (s, y + 8.5, e), 0.55)                                    # the riser
+            bar(p["arm"], (s, y + 8.5, e), (s, y + 21.0, e - side * 4.5), 0.42)                # the inner arm, leaning back
+            bar(p["arm"], (s, y + 21.0, e - side * 4.5), (s, y + 10.0, e + side * 7.0), 0.36)  # the outer arm, down over the ship's rail
+            slab(k, p["steel"], q(s, e - side * 7.0), u, 0.9, 1.3, y + 9.0, y + 11.5, True)    # its counterweight
+            bar(p["arm"], (s, y + 8.5, e), (s, y + 10.2, e - side * 7.0), 0.3)
+            bar(p["pipe"], (s, y + 0.8, e), (s, y + 0.8, side * 6.0), 0.4)
+        for t in (-13.6, -11.4):                                                               # the gangway's tower, its stairs and its bridge
+            for b in (16.0, 20.0):
+                bar(p["steel"], (t, y, side * b), (t, y + 13.0, side * b), 0.2, 4)
+        for j in range(4):
+            slab(k, p["steel"], q(-12.5, side * 18.0), u, 1.5, 2.4, y + 3.0 + j * 3.2, y + 3.2 + j * 3.2, True)
+        bar(p["white"], (-12.5, y + 12.0, side * 19.0), (-12.5, y + 8.5, side * 29.0), 0.5, 4)
+    slab(k, p["white"], q(9.0, 0.0), u, 4.0, 3.2, y, y + 4.2)
+    slab(k, p["glass"], q(9.0, 0.0), u, 4.06, 3.26, y + 2.0, y + 3.2)
+    slab(k, p["steel"], q(9.0, 0.0), u, 4.4, 3.6, y + 4.2, y + 4.5, True)
+    for a, b in ((-15.0, -12.0), (15.0, 12.0)):
+        bar(p["steel"], (a, y, b), (a, y + 17.0, b), 0.22)
+        slab(k, p["lamp"], q(a, b), u, 1.1, 0.5, y + 16.8, y + 17.3, True)
 
 
 def westridge():
-    """The oil terminal under the hill: two big tankers at its berths, either side of the loading platform. Origin: 49.2905, -122.9550."""
+    """The oil terminal under the hill: a long pier out from the shore with its pipes, two loading platforms, and the blocks ships tie to with footbridges between ( its tankers are tankship.py's ). Origin: 49.2905, -122.9550."""
     k, p = Kit(), port_paints()
-    u = unit(0.966, 0.258)
-    n = (0.258, -0.966)
-    c = (-12.0, -132.0)
-    for off, shift in ((56.0, -18.0), (-56.0, -6.0)):
-        tanker(k, p, (c[0] + n[0] * off + u[0] * shift, c[1] + n[1] * off + u[1] * shift), u, 228.0, 40.0, 11.0)
-    for a in (-6.0, 6.0):                                                                     # the loading arms standing up off the platform
-        for side in (-1.0, 1.0):
-            x, z = c[0] + u[0] * a + n[0] * 17 * side, c[1] + u[1] * a + n[1] * 17 * side
-            beam(k, p["white"], (x, 3.0, z), (x, 19.0, z), 0.8, 6)
-            beam(k, p["white"], (x, 19.0, z), (x + n[0] * 22 * side, 14.0, z + n[1] * 22 * side), 0.45)
+    p |= {"dock": mat("in_dock", 0xA9A9A3, 0.95), "edge": mat("in_edge", 0x8B8C88, 0.95), "pile": mat("in_steelpile", 0x4B4F50, 0.8), "pipe": mat("in_pipe", 0xC9CCCB, 0.45, 0.3), "arm": mat("in_arm", 0xE9EAE6, 0.6),
+          "fender": mat("in_fender", 0x17191B, 0.9), "rail": mat("in_rail", 0xD8B63A, 0.7), "lamp": mat("in_wlamp", 0xF3EBC9, 0.3)}
+    y = 5.2
+    k.poly(p["dock"], *[(x, y, z) for x, z in (WESTRIDGE if sum(ax * bz - bx * az for (ax, az), (bx, bz) in zip(WESTRIDGE, WESTRIDGE[1:] + WESTRIDGE[:1])) < 0 else WESTRIDGE[::-1])])
+    for (ax, az), (bx, bz) in zip(WESTRIDGE, WESTRIDGE[1:] + WESTRIDGE[:1]):
+        k.poly(p["edge"], (ax, y - 1.3, az), (ax, y, az), (bx, y, bz), (bx, y - 1.3, bz))
+        k.poly(p["edge"], (bx, y - 1.3, bz), (bx, y, bz), (ax, y, az), (ax, y - 1.3, az))
+        for up in (0.6, 1.1):
+            beam(k, p["rail"], (ax, y + up, az), (bx, y + up, bz), 0.06, 3)
+        n = max(1, round(math.hypot(bx - ax, bz - az) / 13.0))
+        ox, oz = (bz - az), -(bx - ax)
+        ll = math.hypot(ox, oz)
+        for i in range(n):
+            t = (i + 0.5) / n
+            x, z = ax + (bx - ax) * t, az + (bz - az) * t
+            for s in (1, -1):                                                                  # a pile just inside the edge, whichever side that is
+                px, pz = x + ox / ll * 1.4 * s, z + oz / ll * 1.4 * s
+                if inside(px, pz, WESTRIDGE):
+                    beam(k, p["pile"], (px, -4.0, pz), (px, y - 1.0, pz), 0.55, 6)
+    # the pipes: up the pier from the shore, out to each platform, on low sleepers
+    for line in ([(121.0, 38.0), (153.0, -72.0), (8.0, -120.0)], [(156.5, -76.0), (188.5, -160.5), (302.0, -191.5)]):
+        for (ax, az), (bx, bz) in zip(line, line[1:]):
+            ll = math.hypot(bx - ax, bz - az)
+            nx, nz = -(bz - az) / ll, (bx - ax) / ll
+            for off, r in ((-1.7, 0.42), (-0.6, 0.42), (0.4, 0.3), (1.2, 0.22)):
+                beam(k, p["pipe"], (ax + nx * off, y + 1.1, az + nz * off), (bx + nx * off, y + 1.1, bz + nz * off), r, 6)
+            for i in range(int(ll / 9.0)):
+                t = (i + 0.5) * 9.0 / ll
+                x, z = ax + (bx - ax) * t, az + (bz - az) * t
+                slab(k, p["edge"], (x, z), (nx, nz), 2.4, 0.25, y, y + 0.75)
+    u = unit(0.956, 0.294)
+    n = (u[1], -u[0])
+    c, e = (-9.0, -127.5), (318.5, -197.0)
+    loading(k, p, c, u, n, (-1, 1), y)
+    loading(k, p, e, u, n, (1,), y)
+    ahead = [(e[0] + u[0] * a + n[0] * 14.0, e[1] + u[1] * a + n[1] * 14.0) for a in (-62.0, -40.0, 40.0, 62.0)]
+    for x, z in LEAN + TIE + ahead:
+        slab(k, p["dock"], (x, z), u, 5.6, 5.6, y - 2.2, y, True)
+        for a in (-1, 1):
+            for b in (-1, 1):
+                px, pz = x + u[0] * a * 4 + n[0] * b * 4, z + u[1] * a * 4 + n[1] * b * 4
+                beam(k, p["pile"], (px, -4.0, pz), (px + (px - x) * -0.12, y - 2.0, pz + (pz - z) * -0.12), 0.6, 6)
+        slab(k, p["steel"], (x, z), u, 0.9, 0.9, y, y + 1.3)                                   # the hook the lines go to
+        if (x, z) not in TIE:                                                                  # and the pad the ship leans on
+            far = c if x < 100 else e
+            side = 1 if (x - far[0]) * n[0] + (z - far[1]) * n[1] > 0 else -1
+            fx, fz = x + n[0] * side * 6.4, z + n[1] * side * 6.4
+            slab(k, p["fender"], (fx, fz), u, 2.4, 0.7, y - 3.9, y + 1.6, True)
+    walks = [((-22, -152), LEAN[6]), (LEAN[6], LEAN[7]), (LEAN[7], TIE[0]), (TIE[0], TIE[1]), (TIE[1], TIE[2]), ((-28, -112), LEAN[4]), (LEAN[4], LEAN[5]), ((12, -143), LEAN[0]), (LEAN[0], LEAN[1]),
+             ((2, -106), LEAN[3]), (LEAN[3], LEAN[2]), ((304, -208), ahead[1]), (ahead[1], ahead[0]), ((333, -199), ahead[2]), (ahead[2], ahead[3])]
+    for (ax, az), (bx, bz) in walks:                                                           # footbridges from block to block
+        ll = math.hypot(bx - ax, bz - az)
+        w = ((bx - ax) / ll, (bz - az) / ll)
+        mid = ((ax + bx) / 2, (az + bz) / 2)
+        slab(k, p["steel"], mid, w, ll / 2, 0.7, y - 0.5, y - 0.1, True)
+        for s in (-0.7, 0.7):
+            q0, q1 = (ax - w[1] * s, az + w[0] * s), (bx - w[1] * s, bz + w[0] * s)
+            beam(k, p["rail"], (q0[0], y + 1.0, q0[1]), (q1[0], y + 1.0, q1[1]), 0.08, 3)
+            m = max(2, round(ll / 4.0))
+            for i in range(m):
+                t0, t1 = i / m, (i + 1) / m
+                beam(k, p["steel"], (q0[0] + (q1[0] - q0[0]) * t0, y - 0.3 if i % 2 else y + 1.0, q0[1] + (q1[1] - q0[1]) * t0), (q0[0] + (q1[0] - q0[0]) * t1, y + 1.0 if i % 2 else y - 0.3, q0[1] + (q1[1] - q0[1]) * t1), 0.07, 3)
     return k.node("westridge-tankers", 5.0, ground=False)
+
+
+def inside(x, z, ring):
+    hit = False
+    for (ax, az), (bx, bz) in zip(ring, ring[1:] + ring[:1]):
+        if (az > z) != (bz > z) and x < (bx - ax) * (z - az) / (bz - az) + ax:
+            hit = not hit
+    return hit
 
 
 def museum():
@@ -175,7 +240,7 @@ def museum():
     return k.node("maritime-museum", 4.0, ground=False)
 
 
-BUILD = {"moody-pier": moody_pier, "moody-sulphur": sulphur, "moody-tanker": moody_tanker, "westridge-tankers": westridge, "maritime-museum": museum}
+BUILD = {"moody-pier": moody_pier, "moody-sulphur": sulphur, "westridge-tankers": westridge, "maritime-museum": museum}
 
 
 if __name__ == "__main__":

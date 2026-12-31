@@ -109,8 +109,9 @@ function linkTexture() {
  * @param at the ground's height at (east, north): the shore's, 0.8, over the sea
  * @param footprints build.js's
  * @param size the city's [ width, height ] (m)
+ * @param docks the ships that lie at docks (place.js): { at, heading, size: [ across, along ] }, for the others to keep clear of
  */
-export function buildHarbour( extras, at, footprints, { skip = null, nearestRoad = () => null, built = () => false, size = [ 8000, 8000 ], modelled = false, origin = [ 49, - 123 ] } = {} ) {
+export function buildHarbour( extras, at, footprints, { skip = null, nearestRoad = () => null, built = () => false, size = [ 8000, 8000 ], modelled = false, origin = [ 49, - 123 ], docks: lying = [] } = {} ) {
 
 	const group = new Group();
 	group.name = 'harbour';
@@ -180,6 +181,9 @@ export function buildHarbour( extras, at, footprints, { skip = null, nearestRoad
 		return false;
 
 	};
+
+	// Whether a ship that's a dock's own lies there, or close.
+	const berthed = ( x, y ) => lying.some( ( { at: [ e, n ], heading, size: [ across, along ] } ) => { const h = heading * Math.PI / 180, dx = x - e, dy = y - n; return Math.abs( dx * Math.sin( h ) + dy * Math.cos( h ) ) < along / 2 + 15 && Math.abs( dx * Math.cos( h ) - dy * Math.sin( h ) ) < across / 2 + 20; } );
 
 	// --- fences and handrails (made now; the boats when their models have loaded) --------------
 	const box = new BoxGeometry( 1, 1, 1 ).translate( 0, 0.5, 0 );
@@ -422,6 +426,8 @@ export function buildHarbour( extras, at, footprints, { skip = null, nearestRoad
 
 				const r = k < 8 ? 300 : 150, angle = k * Math.PI / 4;
 				open = wet( x + Math.cos( angle ) * r, y + Math.sin( angle ) * r ) && ! nearestRoad( x + Math.cos( angle ) * r, y + Math.sin( angle ) * r, 60 );
+				// (And no pier or ship at a dock where she'd swing.)
+				for ( const d of k < 8 ? [ 0, 60, 120, 180, 240 ] : [] ) { const u = x + Math.cos( angle ) * d, v = y + Math.sin( angle ) * d; open &&= ! onPier( u, v, 0 ) && ! skip?.( u, v ) && ! berthed( u, v ); }
 
 			}
 
@@ -438,8 +444,8 @@ export function buildHarbour( extras, at, footprints, { skip = null, nearestRoad
 		// from one to the next where the straight line between them is water all the way, and back.
 		const open = ( x, y, r ) => {
 
-			if ( ! wet( x, y ) || skip?.( x, y ) ) return false;
-			for ( let k = 0; k < 8; k ++ ) if ( ! wet( x + Math.cos( k * Math.PI / 4 ) * r, y + Math.sin( k * Math.PI / 4 ) * r ) ) return false;
+			if ( ! wet( x, y ) || skip?.( x, y ) || onPier( x, y, 0 ) || berthed( x, y ) ) return false;
+			for ( let k = 0; k < 8; k ++ ) { const u = x + Math.cos( k * Math.PI / 4 ) * r, v = y + Math.sin( k * Math.PI / 4 ) * r; if ( ! wet( u, v ) || onPier( u, v, 0 ) ) return false; }
 			return true;
 
 		};

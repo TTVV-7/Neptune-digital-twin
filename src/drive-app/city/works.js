@@ -1,8 +1,11 @@
-import { BoxGeometry, ConeGeometry, CylinderGeometry, Group, LatheGeometry, SphereGeometry, TorusGeometry, Vector2, Vector3 } from 'three';
+import { BoxGeometry, ConeGeometry, CylinderGeometry, Group, LatheGeometry, MeshBasicMaterial, SphereGeometry, TorusGeometry, Vector2, Vector3 } from 'three';
 import { mergeGeometries } from 'three/examples/jsm/utils/BufferGeometryUtils.js';
 import { paintedMaterial } from './bushes.js';
 import { Copies } from './district.js';
+import { glows } from './lighting.js';
+import { REFINERY, flameShape } from './refinery.js';
 import { box, drum, part } from './rooftops.js';
+import { cap, hoop, ladder, round, seam, strut, wall } from './works-parts.js';
 import { paintOf } from './works-plan.js';
 
 // The standard storage tank, silo, water tower, mast, floodlight, harbour light, lighthouse, lookout, cooling tower, gasholder and siren, put wherever the world map has one
@@ -13,26 +16,7 @@ const TOUCH = typeof navigator !== 'undefined' && navigator.maxTouchPoints > 0;
 const CELL = 400;
 const STEEL = 0x8d969b, PALE = 0xb9bfc1, DARK = 0x33383c, WHITE = 0xf4f3ee, CONCRETE = 0xc9c5ba, RED = 0xc23a2e;
 // How far each is seen (m): the big ones over a whole city.
-const FAR = { tank: 900, tanklet: 420, silo: 900, waterball: 2600, waterlegs: 2600, waterbowl: 2600, monopole: 700, lattice: 1600, floodlight: 700, beacon: 600, lighthouse: 2600, cooling: 5000, gasholder: 1800, lookoutwood: 900, lookoutsteel: 1500, lookoutstone: 900, siren: 400, chimney: 5000, chimneylet: 1600 };
-
-// A bar from one spot to another, `t` thick.
-function strut( a, b, t, hex ) {
-
-	const from = new Vector3( ...a ), to = new Vector3( ...b ), long = from.distanceTo( to ), g = new BoxGeometry( t, t, long );
-	g.lookAt( to.clone().sub( from ) );
-	const mid = from.add( to ).multiplyScalar( 0.5 );
-	return part( g, hex, mid.x, mid.y, mid.z );
-
-}
-
-const hoop = ( r, t, hex, y, sides = 28 ) => part( new TorusGeometry( r, t, 3, sides ).rotateX( Math.PI / 2 ), hex, 0, y, 0 );
-const wall = ( r0, r1, y0, y1, hex, sides = 28 ) => part( new CylinderGeometry( r1, r0, y1 - y0, sides, 1, true ), hex, 0, ( y0 + y1 ) / 2, 0 );
-// (A seam or a hoop close on a wall: its outer face alone.)
-const seam = ( r, hex, y, tall, sides ) => wall( r, r, y - tall / 2, y + tall / 2, hex, sides );
-const cap = ( r0, r1, y0, y1, hex, sides = 28 ) => part( r1 ? new CylinderGeometry( r1, r0, y1 - y0, sides ) : new ConeGeometry( r0, y1 - y0, sides ), hex, 0, ( y0 + y1 ) / 2, 0 );
-const round = ( n, fn ) => Array.from( { length: n }, ( _, i ) => fn( Math.cos( i / n * Math.PI * 2 ), Math.sin( i / n * Math.PI * 2 ), i ) ).flat();
-// A ladder up a side, out at z.
-const ladder = ( z, y0, y1, hex ) => [ box( 0.05, y1 - y0, 0.05, hex, - 0.22, y0, z ), box( 0.05, y1 - y0, 0.05, hex, 0.22, y0, z ), ...Array.from( { length: Math.floor( ( y1 - y0 ) / 0.6 ) }, ( _, i ) => box( 0.42, 0.035, 0.035, hex, 0, y0 + 0.4 + i * 0.6, z ) ) ];
+const FAR = { arms: 1500, helter: 1200, crude: 2600, cracker: 2600, spheres: 1500, flare: 4000, flame: 4000, tank: 900, tanklet: 420, silo: 900, waterball: 2600, waterlegs: 2600, waterbowl: 2600, monopole: 700, lattice: 1600, floodlight: 700, beacon: 600, lighthouse: 2600, cooling: 5000, gasholder: 1800, lookoutwood: 900, lookoutsteel: 1500, lookoutstone: 900, siren: 400, chimney: 5000, chimneylet: 1600 };
 
 // The models, each with the size it was made at: [ radius, height, shape ].
 const MAKE = {
@@ -295,10 +279,39 @@ MAKE.siren = () => {
 
 };
 
+// A fair's helter-skelter: a tapering boarded tower in stripes, the slide that winds down round it with its sides, a mat at the bottom, a little
+// room at the top under a striped cap and a flag.
+MAKE.helter = () => {
+
+	const h = 15, foot = 2.6, neck = 1.45, body = 10.6, turns = 2.6, n = 44, RED_ = 0xc8372c, CREAM = 0xf6efdc, YELLOW = 0xf0b92e, BLUE = 0x2f6da8, list = [], at = y => foot + ( neck - foot ) * y / body;
+	for ( let k = 0; k < 16; k ++ ) { const g = new CylinderGeometry( neck, foot, body, 1, 1, true, k / 16 * Math.PI * 2, Math.PI / 8 ); list.push( part( g, k % 2 ? RED_ : CREAM, 0, body / 2, 0 ) ); }
+	const spot = ( t, r, up ) => { const y = 0.5 + ( body - 0.9 ) * ( 1 - t ), a = t * turns * Math.PI * 2 + 0.6; return [ Math.sin( a ) * ( at( y ) + r ), y + up, Math.cos( a ) * ( at( y ) + r ) ]; };
+	for ( let k = 0; k < n; k ++ ) {
+
+		const a = k / n, b = ( k + 1 ) / n;
+		list.push( strut( spot( a, 0.55, 0 ), spot( b, 0.55, 0 ), 0.16, YELLOW ), strut( spot( a, 0.25, 0 ), spot( b, 0.25, 0 ), 0.16, YELLOW ), strut( spot( a, 0.85, 0 ), spot( b, 0.85, 0 ), 0.16, YELLOW ), strut( spot( a, 1.05, 0.24 ), spot( b, 1.05, 0.24 ), 0.3, k % 4 < 2 ? BLUE : RED_ ) );
+		if ( k % 5 === 2 ) { const p = spot( a, 1, 0 ), q = spot( a, 0, - 1 ); list.push( strut( p, q, 0.1, CREAM ) ); }
+
+	}
+
+	const end = spot( 1, 0.55, - 0.42 );
+	list.push( box( 2.6, 0.18, 2.6, BLUE, end[ 0 ] * 1.1, 0.02, end[ 2 ] * 1.1 ), wall( 0.02, 3.2, 0.02, 0.05, 0x8a6a48, 16 ) );
+	// The door, the room at the top with its openings, the cap and its flag.
+	list.push( box( 1.2, 2.2, 0.3, 0x3a2b22, Math.sin( 3.6 ) * foot * 0.95, 0, Math.cos( 3.6 ) * foot * 0.95 ), cap( neck + 0.75, neck + 0.75, body, body + 0.16, YELLOW, 16 ), wall( neck * 0.9, neck * 0.9, body + 0.16, body + 1, CREAM, 16 ), wall( neck * 0.55, neck * 0.55, body + 1, body + 2, 0x3a2b22, 10 ) );
+	for ( let k = 0; k < 8; k ++ ) { const a = k * Math.PI / 4; list.push( strut( [ Math.sin( a ) * neck * 0.9, body + 1, Math.cos( a ) * neck * 0.9 ], [ Math.sin( a ) * neck * 0.9, body + 2.1, Math.cos( a ) * neck * 0.9 ], 0.13, RED_ ) ); }
+	for ( let k = 0; k < 16; k ++ ) list.push( part( new CylinderGeometry( 0.05, neck + 0.55, 1.9, 1, 1, true, k / 16 * Math.PI * 2, Math.PI / 8 ), k % 2 ? CREAM : RED_, 0, body + 3, 0 ) );
+	list.push( strut( [ 0, body + 3.8, 0 ], [ 0, h + 0.6, 0 ], 0.08, WHITE ), box( 0.9, 0.5, 0.04, BLUE, 0.48, h, 0 ) );
+	return [ 4.4, h, mergeGeometries( list ) ];
+
+};
+
+// (An oil refinery's units: refinery.js.)
+Object.assign( MAKE, REFINERY );
+
 // (Made once, however many squares have them.)
 const kit = new Map();
 const modelOf = kind => { if ( ! kit.has( kind ) ) kit.set( kind, MAKE[ kind ]() ); return kit.get( kind ); };
-let material = null;
+let material = null, burning = null, flame = null;
 
 export const KINDS = Object.keys( MAKE );
 const BY_WIDTH = /^(tank|tanklet|silo|cooling|gasholder|chimney|chimneylet)$/;
@@ -310,20 +323,35 @@ const BY_WIDTH = /^(tank|tanklet|silo|cooling|gasholder|chimney|chimneylet)$/;
  */
 export function buildWorks( works, at ) {
 
-	const group = new Group(), copies = {}, count = {}, cells = [];
+	const group = new Group(), copies = {}, count = {}, cells = [], lamps = [];
 	group.name = 'works';
-	for ( const [ kind, x10, y10, r, h, pick ] of works ?? [] ) {
+	for ( const [ kind, x10, y10, r, h, pick, facing ] of works ?? [] ) {
 
 		const name = kind === 'tank' && r < 5.5 ? 'tanklet' : kind === 'chimney' && h < 70 && r < 4.5 ? 'chimneylet' : kind;
 		if ( ! MAKE[ name ] ) continue;
-		const e = x10 / 10, n = y10 / 10, [ r0, h0, shape ] = modelOf( name ), wide = BY_WIDTH.test( name ) ? ( r + 0.06 ) / r0 : Math.min( 1.5, Math.max( 0.6, ( h / h0 ) ** 0.6 ) );
+		const e = x10 / 10, n = y10 / 10, [ r0, h0, shape, lights ] = modelOf( name ), own = name in REFINERY, wide = own ? 1 : BY_WIDTH.test( name ) ? ( r + 0.06 ) / r0 : Math.min( 1.5, Math.max( 0.6, ( h / h0 ) ** 0.6 ) );
 		copies[ name ] ??= new Copies( shape, material ??= paintedMaterial(), CELL );
-		copies[ name ].add( e, at( e, n ), n, pick % 628 / 100, 0, wide, h / h0, wide, kind === 'beacon' ? [ 0xf4f3ee, 0xd8453a, 0x2f8f56 ][ pick ] ?? 0xf4f3ee : paintOf( kind, e, n, pick ) );
+		// (A platform in the sea: from the sea's own level.)
+		const floor = name === 'arms' ? 0 : at( e, n );
+		copies[ name ].add( e, floor, n, own ? facing / 100 : pick % 628 / 100, 0, wide, own ? 1 : h / h0, wide, own ? 0xffffff : kind === 'beacon' ? [ 0xf4f3ee, 0xd8453a, 0x2f8f56 ][ pick ] ?? 0xf4f3ee : paintOf( kind, e, n, pick ) );
 		count[ kind ] = ( count[ kind ] ?? 0 ) + 1;
+		if ( ! own ) continue;
+		// (Lit all over at night, as they are; a flare's flame day and night.)
+		const s = Math.sin( facing / 100 ), c = Math.cos( facing / 100 ), y = floor;
+		for ( const [ x, up, z ] of lights ) lamps.push( [ - e + x * c - z * s, y + up, n + x * s + z * c ] );
+		if ( name === 'flare' ) ( copies.flame ??= new Copies( flame ??= flameShape(), burning ??= new MeshBasicMaterial( { vertexColors: true, toneMapped: false } ), CELL ) ).add( e, y + 77.6, n, pick, 0, 1, 1, 1, 0xffffff );
 
 	}
 
-	for ( const name in copies ) copies[ name ].build( group, cells, ! TOUCH && name !== 'floodlight', FAR[ name ] * ( TOUCH ? 0.6 : 1 ) );
+	for ( const name in copies ) copies[ name ].build( group, cells, ! TOUCH && ! /^(floodlight|flame)$/.test( name ), FAR[ name ] * ( TOUCH ? 0.6 : 1 ) );
+	if ( lamps.length ) {
+
+		const points = glows( lamps.length, 3 ), { position, tint, shine } = points.geometry.attributes;
+		lamps.forEach( ( spot, i ) => { position.setXYZ( i, ...spot ); tint.setXYZ( i, ...( i % 5 ? [ 1, 0.8, 0.5 ] : [ 0.86, 0.93, 1 ] ) ); shine.setX( i, 0.85 ); } );
+		group.add( points );
+
+	}
+
 	return { group, count, update( camera ) { for ( const cell of cells ) cell.mesh.visible = Math.hypot( cell.x - camera.x, cell.z - camera.z ) < cell.range + cell.half; } };
 
 }
