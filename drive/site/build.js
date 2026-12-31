@@ -84,7 +84,7 @@ export function sitePlaces() {
 		const spot = place.spot ? SPOTS.find( s => s.id === place.spot ) : null;
 		if ( place.spot && ! spot ) throw new Error( `World Drive's page for ${ place.slug } names a start spot that isn't one: ${ place.spot }` );
 		const at = spot ? { lat: spot.lat, lon: spot.lon } : place.at;
-		return { ...place, ...at, path: `/drive/${ place.slug }/`, play: playLink( place ), city: cityUrl( { name: place.name, ...at } ) };
+		return { ...place, ...at, path: `/drive/${ place.slug }/`, play: place.earth === false ? null : playLink( place ), city: cityUrl( { name: place.name, ...at } ) };
 
 	} );
 
@@ -208,7 +208,7 @@ export function buildSitePages( { contact = contactDetails(), sales = buildSales
 // rather than leaving the visit (main.js).
 export function placesList() {
 
-	return sitePlaces().map( place => `<li><a href="${ place.path }" data-play="${ esc( place.play ) }">${ esc( place.name ) }</a></li>` ).join( '' );
+	return sitePlaces().map( place => `<li><a href="${ place.path }"${ place.play ? ` data-play="${ esc( place.play ) }"` : '' }>${ esc( place.name ) }</a></li>` ).join( '' );
 
 }
 
@@ -345,8 +345,8 @@ function placePage( place, places ) {
 		<p class="region">${ esc( place.region ) }</p>
 		<h1>${ esc( place.title ) }</h1>
 		<p class="lede">${ esc( place.description ) }</p>
-		<p class="ways"><a class="go" href="${ esc( place.city ) }">Drive here free</a> <a class="small-go" href="${ esc( place.play ) }">Try the real 3D Earth</a></p>
-		<p class="note"><b>Drive here free</b> opens City Drive: the real streets here, built in 3D from the open map in your browser, as often as you like. <b>Try the real 3D Earth</b> pins ${ esc( place.called ?? place.name ) } on the globe, to drive it in Google's photorealistic 3D map: one free try, then it comes with the Supporter Pass.</p>
+		<p class="ways"><a class="go" href="${ esc( place.city ) }">Drive here free</a>${ place.play ? ` <a class="small-go" href="${ esc( place.play ) }">Try the real 3D Earth</a>` : '' }</p>
+		<p class="note"><b>Drive here free</b> opens City Drive: the real streets here, built in 3D from the open map in your browser, as often as you like.${ place.play ? ` <b>Try the real 3D Earth</b> pins ${ esc( place.called ?? place.name ) } on the globe, to drive it in Google's photorealistic 3D map: one free try, then it comes with the Supporter Pass.` : '' }</p>
 	</section>
 	<section>
 		<h2>About ${ esc( place.called ?? place.name ) }</h2>
@@ -911,7 +911,7 @@ function hubPage( places ) {
 	<nav class="crumbs" aria-label="Breadcrumb"><a href="/">World Drive</a> <span aria-hidden="true">›</span> <span aria-current="page">Places to drive</span></nav>
 	<section class="hero">
 		<h1>Places to drive</h1>
-		<p class="lede">Famous roads, bridges and squares to start with. Drive them free in City Drive, built in 3D from the open map, or in Google's photorealistic 3D map (one free try, then the Supporter Pass).</p>
+		<p class="lede">Famous roads, bridges and squares to start with. Drive them free in City Drive, built in 3D from the open map, or most of them in Google's photorealistic 3D map (one free try, then the Supporter Pass).</p>
 		<p><a class="go" href="/">Play World Drive</a></p>
 	</section>
 	<ul class="cards">
