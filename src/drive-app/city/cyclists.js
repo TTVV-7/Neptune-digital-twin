@@ -160,6 +160,22 @@ function paints() {
 
 }
 
+/** So many cyclists of somebody else's, where they put them (bmx-riders.js): one mesh, and each one's cranks, wheels and own number in `ride`. */
+export function cyclistsMesh( count ) {
+
+	const geometry = bicycle().clone(), { material, depth } = paints(), ride = new InstancedBufferAttribute( new Float32Array( count * 3 ), 3 ).setUsage( DynamicDrawUsage );
+	geometry.setAttribute( 'ride', ride );
+	const mesh = new InstancedMesh( geometry, material, count );
+	mesh.name = 'cyclists';
+	mesh.customDepthMaterial = depth;
+	mesh.castShadow = ! TOUCH;
+	mesh.receiveShadow = true;
+	mesh.raycast = () => {};
+	mesh.instanceMatrix.setUsage( DynamicDrawUsage );
+	return { mesh, ride, wheel: WHEEL };
+
+}
+
 /**
  * @param city the place's file; net roadnet.js's streets of it
  * @param at the ground's height at (east, north)

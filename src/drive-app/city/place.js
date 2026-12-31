@@ -4,7 +4,7 @@ import { pathsOnBridges } from './bridge-paths.js';
 import { coveredStreets } from './covered-streets.js';
 import { levelJoints, levelMouths } from './deck-mouths.js';
 import { ontoDecks, trackDecks } from './tram-decks.js';
-import { boxRound, gradePitches, pitchTest, planSports } from './sports-plan.js';
+import { boxRound, gradePitches, pitchTest, planSlides, planSports } from './sports-plan.js';
 import { bulkGrounds, bulkRings, conveyorsOf, planHeaps, planQuays } from './bulk-plan.js';
 import { levelDocks, planDocks } from './docks-plan.js';
 import { planPower } from './power-plan.js';
@@ -4579,6 +4579,12 @@ export async function buildPlace( { lat, lon, half: asked, most = Infinity, name
 
 		const { pitches, playgrounds } = planSports( [ ...base.layers.land_use ?? [], ...( base.layers.infrastructure ?? [] ).filter( ( [ , , p ] ) => p.class === 'fountain' ) ], half );
 		const free = ( [ x10, y10 ] ) => { const x = x10 / 10, y = y10 / 10; return ! landmarks.some( icon => partOf( icon, x - icon.e, y - icon.n ) || inYard( [ { ...icon, at: [ icon.e, icon.n ] } ], x, y ) ) && ! airfield?.test.on( x, y, 9 ); };
+		// (A whole water park: its slides, where there's room for them.)
+		const shapes = ( layer, test = () => true ) => ( layer ?? [] ).filter( ( [ type, , p ] ) => type === 3 && test( p ) ).map( ( [ , ring ] ) => ring ), ways_ = ( ways.layers.segment ?? [] ).filter( ( [ type, , p ] ) => type === 2 );
+		if ( ( base.layers.land_use ?? [] ).some( ( [ , , p ] ) => p.class === 'water_park' ) ) pitches.push( ...planSlides( base.layers.land_use, half, {
+			shut: [ ...shapes( built.layers.building ), ...shapes( base.layers.water ), ...shapes( base.layers.land_use, p => p.class === 'pitch' ) ],
+			lines: ways_.filter( ( [ , , p ] ) => ! /^(footway|path|pedestrian|steps|cycleway|bridleway)$/.test( p.class ) ).map( ( [ , line ] ) => [ line, 5 ] ), paths: ways_.map( ( [ , line ] ) => [ line, 0 ] ),
+		} ) );
 		const list = pitches.filter( free ), play = playgrounds.filter( free );
 		return { ...list.length && { pitches: list }, ...play.length && { playgrounds: play } };
 

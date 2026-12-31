@@ -3,7 +3,8 @@ import test from 'node:test';
 import assert from 'node:assert/strict';
 import { boxRound, gradePitches, planSports } from '../src/drive-app/city/sports-plan.js';
 import { buildSports } from '../src/drive-app/city/sports.js';
-import { dirtTrack, drawDirtTrack, drawSkatePark, planSkatePark } from '../src/drive-app/city/skate-park.js';
+import { drawBmx, planBmx, race, racersOf } from '../src/drive-app/city/bmx-track.js';
+import { drawSkatePark, planSkatePark } from '../src/drive-app/city/skate-park.js';
 import { ride, ridersOf } from '../src/drive-app/city/skate-riders.js';
 
 const turned = ( points, a, x = 0, y = 0 ) => points.map( ( [ u, v ] ) => [ x + u * Math.cos( a ) - v * Math.sin( a ), y + u * Math.sin( a ) + v * Math.cos( a ) ] );
@@ -138,16 +139,27 @@ test( 'a skate park of any size has its pieces on the slab and out of each other
 
 } );
 
-test( 'a BMX track keeps to its ground, and joins up', () => {
+test( 'a BMX track keeps to its ground, joins up, and its riders stay on it', () => {
 
-	for ( const [ L, W ] of [ [ 42.6, 6.4 ], [ 20, 12 ], [ 20, 4 ], [ 8, 4 ], [ 12, 11 ] ] ) {
+	for ( const [ L, W ] of [ [ 42.6, 6.4 ], [ 35, 14 ], [ 24, 9.5 ], [ 16, 13 ], [ 60, 30 ], [ 14, 6.6 ], [ 20, 12 ], [ 20, 4 ], [ 8, 4 ], [ 12, 11 ] ] ) {
 
-		const all = [];
-		drawDirtTrack( L, W, { face: corners => { for ( const p of corners ) { assert.ok( p.every( Number.isFinite ) ); all.push( p ); } } } );
+		const all = [], plan = planBmx( L, W, 1 ), { points, closed } = plan, size = `${ L } x ${ W }`;
+		drawBmx( plan, { box: () => {}, face: corners => { for ( const p of corners ) { assert.ok( p.every( Number.isFinite ) ); all.push( p ); } } } );
 		assert.ok( all.length > 40 );
-		for ( const [ u, v, y ] of all ) assert.ok( Math.abs( u ) <= L + 0.6 && Math.abs( v ) <= W + 0.6 && y >= 0 && y < 2, `${ L } x ${ W }: ${ u }, ${ v }, ${ y }` );
-		const { line, closed } = dirtTrack( L, W );
-		for ( let i = 0; i < line.length - ( closed ? 0 : 1 ); i ++ ) { const p = line[ i ], q = line[ ( i + 1 ) % line.length ]; assert.ok( Math.hypot( p[ 0 ] - q[ 0 ], p[ 1 ] - q[ 1 ] ) < 2.2, `${ L } x ${ W }, a gap at ${ i }: ${ p } to ${ q }` ); }
+		for ( const [ u, v, y ] of all ) assert.ok( Math.abs( u ) <= L + 0.6 && Math.abs( v ) <= W + 0.6 && y >= 0 && y < 3.4, `${ size }: ${ u }, ${ v }, ${ y }` );
+		for ( let i = 0; i < points.length - ( closed ? 0 : 1 ); i ++ ) { const p = points[ i ], q = points[ ( i + 1 ) % points.length ]; assert.ok( Math.hypot( p[ 0 ] - q[ 0 ], p[ 1 ] - q[ 1 ] ) < 2.2 && Math.abs( p[ 2 ] - q[ 2 ] ) < 0.8, `${ size }, a gap at ${ i }: ${ p } to ${ q }` ); }
+		// Nearly four minutes of riding: nobody off the ground's edge, under it, or gone in a jump.
+		const folk = racersOf( plan ), last = folk.map( () => null ), states = new Set(), now = {};
+		assert.equal( folk.length > 0, plan.small ? closed : true );
+		for ( let t = 0; t < 220; t += 1 / 60 ) folk.forEach( ( who, i ) => {
+
+			race( who, folk, 1 / 60, plan, now ); states.add( who.state );
+			assert.ok( Math.abs( now.u ) <= L && Math.abs( now.v ) <= W && now.y > 0 && now.y < 4.2, `${ size }, rider ${ i } at ${ t }: ${ now.u }, ${ now.v }, ${ now.y }, ${ who.state }` );
+			if ( last[ i ] ) assert.ok( Math.hypot( now.u - last[ i ][ 0 ], now.v - last[ i ][ 1 ] ) < 0.75, `${ size }, rider ${ i } jumps at ${ t } from ${ last[ i ] } to ${ now.u }, ${ now.v }, ${ who.state }` );
+			last[ i ] = [ now.u, now.v ];
+
+		} );
+		if ( ! plan.small ) for ( const state of [ 'race', 'back', 'up', 'gate' ] ) assert.ok( states.has( state ), `${ size }: nobody's ever at ${ state }` );
 
 	}
 
@@ -196,5 +208,38 @@ test( 'a splash pad: hoops, jets and running water on the pad, children who stay
 	assert.equal( plan( 40, { fountain: 'splash_pad' } )[ 0 ][ 2 ], 15 );
 	assert.equal( plan( 6, { fountain: 'splash_pad' }, 'fountain' ).length, 1 );
 	assert.equal( plan( 6, {}, 'fountain' ).length, 0 );
+
+} );
+
+test( 'a whole water park: slides where there\'s room, off its buildings, pools and streets, and all of them inside it', async () => {
+
+	const { planSlides } = await import( '../src/drive-app/city/sports-plan.js' ), { planWaterSlides } = await import( '../src/drive-app/city/water-slides.js' );
+	const box = ( x0, y0, x1, y1 ) => [ [ x0, y0 ], [ x1, y0 ], [ x1, y1 ], [ x0, y1 ] ], park = [ [ 3, box( - 100, - 80, 100, 80 ), { class: 'water_park', id: 'a' } ] ];
+	const pool = box( - 20, - 20, 30, 20 ), sets = planSlides( park, 700, { shut: [ pool ], lines: [ [ [ [ - 100, 60 ], [ 100, 60 ] ], 5 ] ] } );
+	assert.ok( sets.length > 1 && sets.length <= 4, `${ sets.length }` );
+	for ( const [ x, y, l, w, turn ] of sets ) for ( const i of [ - 1, 0, 1 ] ) for ( const j of [ - 1, 0, 1 ] ) {
+
+		const e = x / 10 + Math.sin( turn / 100 ) * i * l + Math.cos( turn / 100 ) * j * w, n = y / 10 + Math.cos( turn / 100 ) * i * l - Math.sin( turn / 100 ) * j * w;
+		assert.ok( Math.abs( e ) <= 100.5 && n >= - 80.5 && n < 56 && ! ( e > - 20 && e < 30 && Math.abs( n ) < 20 ), `${ e },${ n }` );
+
+	}
+
+	assert.equal( planSlides( park, 700, { shut: [ box( - 99, - 79, 99, 79 ) ] } ).length, 0 );
+	const plan = planWaterSlides();
+	for ( const line of [ plan.racer, plan.flume, plan.tube ] ) {
+
+		for ( const [ u, v ] of line ) assert.ok( Math.abs( u ) < 23 && Math.abs( v ) < 14 );
+		const [ u, v ] = line.at( - 1 );
+		assert.ok( u > plan.pool.u0 && u < plan.pool.u1 && v > plan.pool.v0 && v < plan.pool.v1 && line[ 0 ][ 2 ] > 6, 'from the top into the pool' );
+
+	}
+
+	// (The flume and the tube keep clear of each other where they're at the same height.)
+	for ( const a of plan.flume.slice( 6 ) ) for ( const b of plan.tube.slice( 6 ) ) assert.ok( Math.hypot( a[ 0 ] - b[ 0 ], a[ 1 ] - b[ 1 ] ) > 1.3 || Math.abs( a[ 2 ] - b[ 2 ] ) > 1.6, `${ a } ${ b }` );
+	const { group, count } = buildSports( [ [ 0, 0, 23, 14, 40, 'slides' ] ], () => 2, { graded: true } );
+	assert.equal( count.slides, 1 );
+	const water = group.getObjectByName( 'slides water' );
+	assert.ok( water.geometry.attributes.position.array.every( Number.isFinite ) );
+	group.traverse( o => { if ( o.isMesh && o !== water ) assert.ok( o.geometry.attributes.position.array.every( Number.isFinite ), o.name ); } );
 
 } );

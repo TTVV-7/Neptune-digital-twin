@@ -34,12 +34,50 @@ export function childrenOf( plan, few = false ) {
 /** One on by dt: where on the pad and which way it's going ( an angle from +u towards +v ). */
 export function play( who, dt, { halfL, halfW }, out = {} ) {
 
+	if ( who.y !== undefined ) return Object.assign( out, who );
 	const L = halfL * who.out, W = halfW * who.out;
 	who.a = ( who.a + who.way * who.speed * dt / Math.max( 0.5, Math.hypot( Math.sin( who.a ) * L, Math.cos( who.a ) * W ) ) + TAU ) % TAU;
 	who.phase = ( who.phase + dt * who.speed * 0.95 ) % 1;
 	out.u = Math.cos( who.a ) * L; out.v = Math.sin( who.a ) * W;
 	out.yaw = who.speed ? Math.atan2( Math.cos( who.a ) * W * who.way, - Math.sin( who.a ) * L * who.way ) : who.a + Math.PI;
 	return out;
+
+}
+
+/** Running water as sheets, each a strip from where it comes out to where it lands: sheet( rows of [ u, v, y ]s, how thick each row is ), and at last the mesh of them all, which runs ( weirs.js ). */
+export function waterSheets( to ) {
+
+	const at = [], uv = [], colour = [], index = [];
+	const sheet = ( rows, thick ) => {
+
+		let gone = 0;
+		rows.forEach( ( row, i ) => {
+
+			if ( i ) gone += Math.hypot( ...row[ 0 ].map( ( c, k ) => c - rows[ i - 1 ][ 0 ][ k ] ) );
+			row.forEach( ( p, k ) => {
+
+				at.push( ...to( p ) );
+				uv.push( k * 0.045 * row.length / ( row.length - 1 ), gone / 3.2 );
+				colour.push( 1, 1, 1, thick[ i ] );
+				if ( i && k ) { const n = at.length / 3 - 1, w = row.length; index.push( n - w - 1, n - 1, n - w, n - w, n - 1, n ); }
+
+			} );
+
+		} );
+
+	};
+	const mesh = name => {
+
+		const geometry = new BufferGeometry();
+		geometry.setAttribute( 'position', new Float32BufferAttribute( at, 3 ) );
+		geometry.setAttribute( 'uv', new Float32BufferAttribute( uv, 2 ) );
+		geometry.setAttribute( 'color', new Float32BufferAttribute( colour, 4 ) );
+		geometry.setIndex( index );
+		geometry.computeVertexNormals();
+		return Object.assign( new Mesh( geometry, whiteWater() ), { name } );
+
+	};
+	return { sheet, mesh };
 
 }
 
@@ -92,26 +130,7 @@ export function drawSplashPad( plan, { face, to } ) {
 
 	};
 
-	// The water: sheets of it, each a strip from where it comes out to where it lands. Row after row of [ u, v, y ]s, and how thick.
-	const at = [], uv = [], colour = [], index = [];
-	const sheet = ( rows, thick ) => {
-
-		let gone = 0;
-		rows.forEach( ( row, i ) => {
-
-			if ( i ) gone += Math.hypot( ...row[ 0 ].map( ( c, k ) => c - rows[ i - 1 ][ 0 ][ k ] ) );
-			row.forEach( ( p, k ) => {
-
-				at.push( ...to( p ) );
-				uv.push( k / ( row.length - 1 ) * row.length * 0.045, gone / 3.2 );
-				colour.push( 1, 1, 1, thick[ i ] );
-				if ( i && k ) { const n = at.length / 3 - 1, w = row.length; index.push( n - w - 1, n - 1, n - w, n - w, n - 1, n ); }
-
-			} );
-
-		} );
-
-	};
+	const water = waterSheets( to ), { sheet } = water;
 	const bell = ( u, v, shape, thick, sides = 12 ) => sheet( shape.map( ( [ r, y ] ) => Array.from( { length: sides + 1 }, ( _, i ) => [ u + Math.cos( i / sides * TAU ) * r, v + Math.sin( i / sides * TAU ) * r, y ] ) ), thick );
 
 	plan.hoops.forEach( ( { u, v, span, high }, i ) => {
@@ -151,14 +170,6 @@ export function drawSplashPad( plan, { face, to } ) {
 
 	}
 
-	const geometry = new BufferGeometry();
-	geometry.setAttribute( 'position', new Float32BufferAttribute( at, 3 ) );
-	geometry.setAttribute( 'uv', new Float32BufferAttribute( uv, 2 ) );
-	geometry.setAttribute( 'color', new Float32BufferAttribute( colour, 4 ) );
-	geometry.setIndex( index );
-	geometry.computeVertexNormals();
-	const water = new Mesh( geometry, whiteWater() );
-	water.name = 'splash';
-	return water;
+	return water.mesh( 'splash' );
 
 }

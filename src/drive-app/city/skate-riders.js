@@ -135,7 +135,7 @@ export function ridersOn( plan, halfL, halfW, { to, seed = 0 } ) {
 /** The children running about on a splash pad (splash-pad.js), in the same way: the walkers' shapes, smaller. */
 export function childrenOn( plan, { to, seed = 0 } ) {
 
-	const group = new Group(), folk = childrenOf( plan, TOUCH ), middle = new Vector3( ...to( [ 0, 0, 1 ] ) ), meshes = [], now = {};
+	const group = new Group(), folk = plan.folk ?? childrenOf( plan, TOUCH ), middle = new Vector3( ...to( [ 0, 0, 1 ] ) ), meshes = [], now = {};
 	group.name = 'children';
 	const o = new Vector3( ...to( [ 0, 0, 0 ] ) ), U = new Vector3( ...to( [ 1, 0, 0 ] ) ).sub( o ), V = new Vector3( ...to( [ 0, 1, 0 ] ) ).sub( o );
 	const m = new Matrix4(), q = new Quaternion(), at = new Vector3(), size = new Vector3(), sky = new Vector3( 0, 1, 0 );
@@ -145,7 +145,7 @@ export function childrenOn( plan, { to, seed = 0 } ) {
 		const near = ! camera || camera.position.distanceTo( at.copy( middle ).applyMatrix4( group.matrixWorld ) ) < FAR;
 		group.visible = near;
 		if ( ! near ) return;
-		if ( ! asked ) { asked = true; loadCrowd().then( crowd => { meshes.push( ...figures( crowd, folk, seed + 3, middle, Math.hypot( plan.halfL, plan.halfW ) + 2 ) ); group.add( ...meshes ); }, () => {} ); }
+		if ( ! asked ) { asked = true; loadCrowd().then( crowd => { meshes.push( ...figures( crowd, folk, seed + 3, middle, plan.folk ? 30 : Math.hypot( plan.halfL, plan.halfW ) + 2 ) ); group.add( ...meshes ); }, () => {} ); }
 		if ( ! meshes.length ) return;
 		for ( const mesh of meshes ) mesh.count = 0;
 		for ( const who of folk ) {
@@ -153,7 +153,7 @@ export function childrenOn( plan, { to, seed = 0 } ) {
 			play( who, Math.min( dt, 0.1 ), plan, now );
 			const mesh = meshes[ who.id % KINDS ], i = mesh.count ++, c = Math.cos( now.yaw ), s = Math.sin( now.yaw );
 			q.setFromAxisAngle( sky, Math.atan2( U.x * c + V.x * s, U.z * c + V.z * s ) );
-			mesh.setMatrixAt( i, m.compose( at.set( ...to( [ now.u, now.v, 0 ] ) ), q, size.setScalar( 0.62 + 0.06 * ( ( who.id + seed ) % 3 ) ) ) );
+			mesh.setMatrixAt( i, m.compose( at.set( ...to( [ now.u, now.v, now.y ?? 0 ] ) ), q, size.setScalar( ( plan.folk ? 0.85 : 0.62 ) + 0.06 * ( ( who.id + seed ) % 3 ) ) ) );
 			mesh.geometry.attributes.walk.setXYZW( i, mesh.userData.row, who.phase, who.speed ? 0.9 : 0, who.id * 0.618 % 1 );
 
 		}
