@@ -31,6 +31,9 @@ const FADE = 0.5;
 // How far off a tree's drawn at all: this many times its height, and no more than FAR (m).
 const SPAN = 170, FAR = TOUCH ? 900 : 2100;
 const GRID = 24, SQUARE = 400;
+// By a road, a tree's boughs are kept this high (m), as cities prune theirs, so they don't hang in the windshield:
+// held up by no more than LIFT, and nothing at LEVEL or above is moved.
+const CLEAR = 4.6, LIFT = 5, LEVEL = 13;
 // (How far they're drawn just now: less where a device can't keep up.)
 const REACH = { value: FAR };
 
@@ -63,6 +66,17 @@ export const SORTS = {
 	rose: [ [ 'flowers', 0.5, 0.8, [ 1.25, 0.16, 0.22 ] ], [ 'flowers', 0.3, 0.8, [ 1.2, 0.72, 0.76 ] ], [ 'flowers', 0.2, 0.8, [ 1.2, 1.05, 0.7 ] ] ],
 	lavender: [ [ 'flowers', 1, 0.55, [ 0.68, 0.5, 1.2 ] ] ],
 };
+
+// How far boughs that hang down to `low` (m) are held up to be CLEAR of a car: the lower, the more.
+export const heldUp = low => low >= CLEAR ? 0 : Math.min( LIFT, ( CLEAR - low ) / ( 1 - low / LEVEL ) );
+// How low a shape hangs, further than r out from its trunk.
+export function lowest( { attributes: { position } }, r ) {
+
+	let low = Infinity;
+	for ( let i = 0; i < position.count; i ++ ) if ( position.getY( i ) < low && Math.hypot( position.getX( i ), position.getZ( i ) ) > r ) low = position.getY( i );
+	return low;
+
+}
 
 let loading = null;
 
@@ -224,6 +238,13 @@ vKeep = vec2( 0.0, 1.0 );
 	ownTint = own.rgb * 2.0;
 	vKeep = keep;
 #endif
+#ifdef USE_INSTANCING
+	// (By a road, the boughs that hang low are held up off the lanes: all of them away from the trunk, less the higher they are.)
+	if ( own.a > 0.0 ) {
+		float treeScale = length( leafWorld[ 1 ].xyz );
+		transformed.y += own.a * ${ LIFT.toFixed( 1 ) } * smoothstep( 0.4, 2.0, length( transformed.xz ) * treeScale ) * max( 0.0, 1.0 - transformed.y * treeScale / ${ LEVEL.toFixed( 1 ) } ) / treeScale;
+	}
+#endif
 transformed = windSway( transformed, leafWorld, 1.0, shade.a );
 // (Its darks softer the further off it is, on the way to the far picture's, which has them mixed together.)
 float softer = 0.42 * shade.a * smoothstep( 35.0, 105.0, distance( leafWorld[ 3 ].xyz, cameraPosition ) );
@@ -358,6 +379,8 @@ export class Planting {
 		this.close = new Set();
 		// Whether there's a roadway within r m of (x, z): props.js says.
 		this.byRoad = null;
+		// (How low each kind and size of tree hangs: liftOf's.)
+		this.lows = {};
 
 	}
 
@@ -545,6 +568,17 @@ export class Planting {
 
 	}
 
+	// How far up its low boughs are held (m): none where it doesn't reach over a road.
+	liftOf( { name, x, z, scale } ) {
+
+		const { wide, mid } = this.foliage.kinds[ name ];
+		if ( wide * scale < 2 || ! this.byRoad?.( x, z, wide * scale ) ) return 0;
+		// (Looked up once for each size of a kind, to the nearest fifth.)
+		const size = Math.max( 1, Math.round( scale * 5 ) ), key = `${ name }:${ size }`;
+		return heldUp( ( this.lows[ key ] ??= lowest( mid, 10 / size ) ) * scale );
+
+	}
+
 	put( level, tree, from, to ) {
 
 		const key = `${ tree.name }:${ level }`;
@@ -561,6 +595,7 @@ export class Planting {
 		m[ o + 14 ] = tree.z;
 		m[ o + 15 ] = 1;
 		for ( let k = 0; k < 3; k ++ ) l.own.array[ i * 4 + k ] = Math.min( 255, tree.tint[ k ] * 127.5 );
+		l.own.array[ i * 4 + 3 ] = 255 * ( tree.lift ??= this.liftOf( tree ) ) / LIFT;
 		l.keep.array[ i * 2 ] = from * 255;
 		l.keep.array[ i * 2 + 1 ] = to * 255;
 

@@ -36,6 +36,8 @@ import { faithOf, planPart, planWorship, wallOf, zoneOf } from './worship-plan.j
 import { isLighthouse, paintOf, planWorks } from './works-plan.js';
 import { OWN_BRIDGES, layBridge, layWay, sectionOn, walksOn } from './own-bridges.js';
 import { infill, keepsOff } from './city-infill.js';
+import { joinPieces, jointSpots, sharesOf } from './flag-spans.js';
+import { liftOverStreets, mainStreets } from './street-spans.js';
 import { cityWalls } from './city-walls.js';
 import { VIADUCTS, layViaduct, raiseViaduct } from './viaducts.js';
 import { SKY_PARKS, banked, clearWay, layPark, onPark, openGround, parkRecord, passUnder } from './sky-parks.js';
@@ -1479,6 +1481,8 @@ export async function buildPlace( { lat, lon, half: asked, most = Infinity, name
 
 	}
 
+	// (Those over a main street up off it: street-spans.js.)
+	const overStreets = drive ? 0 : liftOverStreets( buildings, mainStreets( ways.layers.segment ?? [] ) );
 	// The walls that stand on the ground, by 20 m squares, to ask how far a street's middle is from the nearest.
 	const CELL = 20, walls = new Map();
 	for ( const [ ring, floor ] of buildings ) {
@@ -1690,54 +1694,57 @@ export async function buildPlace( { lat, lon, half: asked, most = Infinity, name
 
 	}
 
+	// (Where a line stops at its tile's edge: the tile past it.)
+	const tileEnd = ( [ x, y ], [ bx, by ] ) => {
+
+		const l = Math.hypot( x - bx, y - by ) || 1;
+		const [ back, on ] = [ - 2, 2 ].map( d => { const [ la, lo ] = unproject( x + ( x - bx ) / l * d, y + ( y - by ) / l * d ); return [ 14, Math.floor( tileX( lo, 14 ) ), Math.floor( tileY( la, 14 ) ) ].join(); } );
+		return back === on ? null : on;
+
+	};
+	let joints = parted.size ? jointSpots( ways.layers.segment ?? [], tileEnd ) : null;
+	const rulesOf = p => { try { const rules = JSON.parse( p.road_flags ?? p.rail_flags ); return Array.isArray( rules ) ? rules : null; } catch { return null; } };
+	// (Its own start and end, not where the tiles stop: known by the tile past it being here with nothing of it in there.)
+	const traced = new Map();	// (id => the tiles it's been followed into, by followRails)
+	const ownEnds = ( line, alone, id ) => [ tileEnd( line[ 0 ], line[ 1 ] ), tileEnd( line[ line.length - 1 ], line[ line.length - 2 ] ) ].map( tile => ! tile || alone && ( seen.has( tile ) || !! traced.get( id )?.has( tile ) ) );
+	await followRails();
 	for ( const { p, pieces } of parted.values() ) {
 
-		const near = ( a, b ) => Math.abs( a[ 0 ] - b[ 0 ] ) + Math.abs( a[ 1 ] - b[ 1 ] ) < 1.5;
-		// The first piece: the one whose start no other piece ends at.
-		let first = pieces.findIndex( a => ! pieces.some( b => b !== a && near( b[ b.length - 1 ], a[ 0 ] ) ) );
-		const left = new Set( pieces.keys() );
-		let line = null;
-		if ( first >= 0 ) {
+		const rules = rulesOf( p );
+		const lines = joinPieces( pieces );
+		for ( const line of lines ) {
 
-			line = [ ...pieces[ first ] ];
-			left.delete( first );
-			for ( let more = true; more && left.size; ) {
+			const own = ownEnds( line, lines.length === 1, p.id );
+			// (Part of a road, with nothing to tell which part: as if it were all of it. A railway, as most of it is.)
+			const shares = rules ? sharesOf( line, own, p, joints ) ?? ( p.subtype === 'road' && lines.length === 1 ? sharesOf( line, [ true, true ], p, joints ) : null ) : null;
+			if ( ! shares ) { segments.push( [ 2, line, p ] ); continue; }
 
-				more = false;
-				for ( const i of left ) if ( near( line[ line.length - 1 ], pieces[ i ][ 0 ] ) ) { line.push( ...pieces[ i ].slice( 1 ) ); left.delete( i ); more = true; break; }
+			// Lengths along the joined line, and its cuts at every flag's start and end.
+			const along = [ 0 ];
+			for ( let i = 1; i < line.length; i ++ ) along.push( along[ i - 1 ] + Math.hypot( line[ i ][ 0 ] - line[ i - 1 ][ 0 ], line[ i ][ 1 ] - line[ i - 1 ][ 1 ] ) );
+			const cuts = new Set( [ shares.from, shares.to ] );
+			for ( const rule of rules ) if ( rule.between ) { cuts.add( rule.between[ 0 ] ); cuts.add( rule.between[ 1 ] ); }
+			const sorted = [ ...cuts ].filter( f => f >= shares.from && f <= shares.to ).sort( ( a, b ) => a - b );
+			const at = d => {
+
+				let i = 1;
+				while ( i < along.length - 1 && along[ i ] < d ) i ++;
+				const t = along[ i ] > along[ i - 1 ] ? ( d - along[ i - 1 ] ) / ( along[ i ] - along[ i - 1 ] ) : 0;
+				return [ line[ i - 1 ][ 0 ] + ( line[ i ][ 0 ] - line[ i - 1 ][ 0 ] ) * t, line[ i - 1 ][ 1 ] + ( line[ i ][ 1 ] - line[ i - 1 ][ 1 ] ) * t ];
+
+			};
+			for ( let k = 1; k < sorted.length; k ++ ) {
+
+				const f0 = sorted[ k - 1 ], f1 = sorted[ k ], mid = ( f0 + f1 ) / 2;
+				const d0 = shares.at( f0 ), d1 = shares.at( f1 );
+				if ( d1 - d0 < 1 ) continue;
+				const has = flag => rules.some( rule => rule.values?.includes( flag ) && ( ! rule.between || ( rule.between[ 0 ] <= mid && mid <= rule.between[ 1 ] ) ) );
+				const part = [ at( d0 ) ];
+				for ( let i = 0; i < line.length; i ++ ) if ( along[ i ] > d0 && along[ i ] < d1 ) part.push( line[ i ] );
+				part.push( at( d1 ) );
+				segments.push( [ 2, part, p, { tunnel: has( 'is_tunnel' ), bridge: has( 'is_bridge' ), mid } ] );
 
 			}
-
-		}
-
-		let rules = null;
-		try { rules = JSON.parse( p.road_flags ?? p.rail_flags ); } catch { /* as one */ }
-		if ( ! line || left.size || ! Array.isArray( rules ) ) { for ( const piece of pieces ) segments.push( [ 2, piece, p ] ); continue; }
-
-		// Lengths along the joined line, and its cuts at every flag's start and end.
-		const along = [ 0 ];
-		for ( let i = 1; i < line.length; i ++ ) along.push( along[ i - 1 ] + Math.hypot( line[ i ][ 0 ] - line[ i - 1 ][ 0 ], line[ i ][ 1 ] - line[ i - 1 ][ 1 ] ) );
-		const total = along[ along.length - 1 ];
-		const cuts = new Set( [ 0, 1 ] );
-		for ( const rule of rules ) if ( rule.between ) { cuts.add( rule.between[ 0 ] ); cuts.add( rule.between[ 1 ] ); }
-		const sorted = [ ...cuts ].filter( f => f >= 0 && f <= 1 ).sort( ( a, b ) => a - b );
-		const at = d => {
-
-			let i = 1;
-			while ( i < along.length - 1 && along[ i ] < d ) i ++;
-			const t = along[ i ] > along[ i - 1 ] ? ( d - along[ i - 1 ] ) / ( along[ i ] - along[ i - 1 ] ) : 0;
-			return [ line[ i - 1 ][ 0 ] + ( line[ i ][ 0 ] - line[ i - 1 ][ 0 ] ) * t, line[ i - 1 ][ 1 ] + ( line[ i ][ 1 ] - line[ i - 1 ][ 1 ] ) * t ];
-
-		};
-		for ( let k = 1; k < sorted.length; k ++ ) {
-
-			const f0 = sorted[ k - 1 ], f1 = sorted[ k ], mid = ( f0 + f1 ) / 2;
-			if ( ( f1 - f0 ) * total < 1 ) continue;
-			const has = flag => rules.some( rule => rule.values?.includes( flag ) && ( ! rule.between || ( rule.between[ 0 ] <= mid && mid <= rule.between[ 1 ] ) ) );
-			const d0 = f0 * total, d1 = f1 * total, part = [ at( d0 ) ];
-			for ( let i = 0; i < line.length; i ++ ) if ( along[ i ] > d0 && along[ i ] < d1 ) part.push( line[ i ] );
-			part.push( at( d1 ) );
-			segments.push( [ 2, part, p, { tunnel: has( 'is_tunnel' ), bridge: has( 'is_bridge' ), mid } ] );
 
 		}
 
@@ -2026,7 +2033,7 @@ export async function buildPlace( { lat, lon, half: asked, most = Infinity, name
 
 	}
 
-	const counts = {};
+	const counts = { overStreets };
 	const wood = new Uint8Array( columns * rows ), tended = new Uint8Array( columns * rows ), linksAt = new Uint8Array( columns * rows );
 	// (Farms by what's grown, and which way each one's rows run: farm-plan.js.)
 	const farm = new Uint8Array( columns * rows ), farmTurn = new Uint8Array( columns * rows );
@@ -2848,6 +2855,41 @@ export async function buildPlace( { lat, lon, half: asked, most = Infinity, name
 				if ( by ) byOurs.set( part, by );
 
 			}
+
+		}
+
+	}
+
+	// A railway through the square that's a bridge or a tunnel in parts, with too few joints here to tell which parts: followed
+	// out a tile at a time till there are enough (flag-spans.js). Nothing else in those tiles is used.
+	async function followRails() {
+
+		for ( let round = 0; round < 4; round ++ ) {
+
+			const more = new Map(), after = new Set();
+			for ( const [ id, { p, pieces } ] of parted ) {
+
+				if ( p.subtype !== 'rail' ) continue;
+				// (Nearly all of it one or the other, or neither: taken as all of it.)
+				const parts = [ 'is_tunnel', 'is_bridge' ].map( flag => share( p.rail_flags ?? '', flag ) );
+				if ( Math.max( ...parts ) > 0.9 || parts[ 0 ] + parts[ 1 ] < 0.1 ) continue;
+				const lines = joinPieces( pieces );
+				if ( ! lines.some( line => line.some( ( [ x, y ] ) => Math.max( Math.abs( x ), Math.abs( y ) ) < half ) && ! sharesOf( line, ownEnds( line, lines.length === 1, id ), p, joints ) ) ) continue;
+				after.add( id );
+				if ( ! traced.has( id ) ) traced.set( id, new Set() );
+				for ( const line of lines ) for ( const tile of [ tileEnd( line[ 0 ], line[ 1 ] ), tileEnd( line[ line.length - 1 ], line[ line.length - 2 ] ) ] ) if ( tile && ! seen.has( tile ) && ! traced.get( id ).has( tile ) ) more.set( tile, tile.split( ',' ).map( Number ) );
+
+			}
+
+			if ( ! more.size || more.size > 6 ) return;
+			try {
+
+				const { layers } = await read( 'transportation', 14, [ ...more.values() ] );
+				for ( const id of after ) for ( const tile of more.keys() ) traced.get( id ).add( tile );
+				for ( const s of layers.segment ?? [] ) if ( s[ 0 ] === 2 && after.has( s[ 2 ].id ) ) parted.get( s[ 2 ].id ).pieces.push( s[ 1 ] );
+				joints = new Map( [ ...jointSpots( layers.segment ?? [], tileEnd ), ...joints ] );
+
+			} catch { return; }
 
 		}
 
