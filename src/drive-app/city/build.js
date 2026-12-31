@@ -33,7 +33,7 @@ import { linesOf, sectionOf } from './street-section.js';
 import { cycleway, lanePaint, layMarks } from './lane-marks.js';
 import { parkingSides } from './kerbside.js';
 import { drivesOn } from './driving-side.js';
-import { DRAPE, LEDGE, Sheet, acrossAt, buildPavement, builtUp, groundLook, keep, pavementTest, planCrossings, regionOf, streetField, overWalks, LIFTS } from './pavement.js';
+import { DRAPE, LEDGE, Sheet, acrossAt, buildPavement, builtUp, groundLook, keep, pavementTest, planCrossings, regionOf, streetField, overWalks, topOf, LIFTS } from './pavement.js';
 import { HIGHWAY, SLIP, besideHighway, highwayGrid, layout, laneKept, edgeScraps } from './highways.js';
 import { layAirfield } from './airfield-shapes.js';
 import { layGolf, layLots } from './car-park-shapes.js';
@@ -1922,7 +1922,7 @@ function paintCrossings( crossings, region, field, white ) {
 
 	const { bar, gap, long } = region;
 	// (Two streets that run together have a crossing each, side by side at a slant: no bar of one goes through the other's.)
-	const painted = new Map(), cellOf = ( e, n ) => Math.floor( e / 2 ) * 65536 + Math.floor( n / 2 );
+	const top = topOf( field ), painted = new Map(), cellOf = ( e, n ) => Math.floor( e / 2 ) * 65536 + Math.floor( n / 2 );
 	const across = ( e, n, by ) => { for ( let dx = - 2; dx <= 2; dx += 2 ) for ( let dy = - 2; dy <= 2; dy += 2 ) for ( const o of painted.get( cellOf( e + dx, n + dy ) ) ?? [] ) if ( o.by !== by && Math.hypot( o.e - e, o.n - n ) < bar ) return true; return false; };
 	for ( const [ by, [ x10, y10, turn, width10, off10, style, road ] ] of crossings.entries() ) {
 
@@ -1935,8 +1935,9 @@ function paintCrossings( crossings, region, field, white ) {
 		const mx = x - uy * off10 / 10, my = y + ux * off10 / 10;
 		const s = field.listAt( mx, my ).filter( o => o.road === road ).sort( ( a, b ) => field.edgeOf( a, mx, my ) - field.edgeOf( b, mx, my ) )[ 0 ];
 		if ( ! s ) continue;
-		// (o m to its left, a m on along the street; over any other street that lies higher there.)
-		const q = ( o, a ) => { const e = x + ux * a - uy * o, n = y + uy * a + ux * o; let up = - Infinity; for ( const other of field.listAt( e, n ) ) if ( other !== s && field.edgeOf( other, e, n ) < 0 ) up = Math.max( up, field.surface( other, e, n ) ); if ( up === - Infinity || field.edgeOf( s, e, n ) < 0.1 ) up = Math.max( up, field.surface( s, e, n ) ); return [ - e, up + 0.034, n ]; };
+		// (o m to its left, a m on along the street, on the asphalt as it's drawn there: by each street's own slope, a bar
+		// where two run into each other was half under it, or bent up over it.)
+		const q = ( o, a ) => { const e = x + ux * a - uy * o, n = y + uy * a + ux * o; return [ - e, ( top( e, n ) ?? field.surface( s, e, n ) ) + 0.034, n ]; };
 		const piece = ( o0, o1, a0, a1 ) => { const steps = Math.ceil( ( a1 - a0 ) / 1.7 ); for ( let k = 0; k < steps; k ++ ) { const b0 = a0 + ( a1 - a0 ) * k / steps, b1 = a0 + ( a1 - a0 ) * ( k + 1 ) / steps; white.quad( q( o0, b0 ), q( o1, b0 ), q( o1, b1 ), q( o0, b1 ) ); } };
 		if ( region.studs ) {
 
@@ -2290,13 +2291,63 @@ export function convexHull( points ) {
 
 }
 
+// Whether a street on the ground goes under a building whose base is up in the air: ( index ) => boolean.
+function overStreets( city ) {
+
+	const LEAST = 25, C = 50, cells = new Map();	// how high its base is (dm) to go under it; the squares (m) the streets are kept by
+	const build = () => {
+
+		for ( const road of city.roads ?? [] ) {
+
+			if ( road[ 2 ] === 'path' || road[ 3 ] || road[ 6 ] ) continue;
+			const line = road[ 0 ];
+			for ( let i = 2; i < line.length; i += 2 ) {
+
+				const n = Math.max( 1, Math.ceil( Math.hypot( line[ i ] - line[ i - 2 ], line[ i + 1 ] - line[ i - 1 ] ) / 20 ) );
+				for ( let k = 0; k < n; k ++ ) {
+
+					const t = ( k + 0.5 ) / n, x = ( line[ i - 2 ] + ( line[ i ] - line[ i - 2 ] ) * t ) / 10, y = ( line[ i - 1 ] + ( line[ i + 1 ] - line[ i - 1 ] ) * t ) / 10;
+					const key = Math.floor( x / C ) * 100003 + Math.floor( y / C );
+					if ( ! cells.has( key ) ) cells.set( key, [] );
+					cells.get( key ).push( x, y );
+
+				}
+
+			}
+
+		}
+
+	};
+	return index => {
+
+		const [ ring, base10 ] = city.buildings[ index ];
+		if ( ! ( base10 >= LEAST ) ) return false;
+		if ( ! cells.size ) build();
+		const p = points( ring );
+		let x0 = Infinity, y0 = Infinity, x1 = - Infinity, y1 = - Infinity;
+		for ( const v of p ) { x0 = Math.min( x0, v.x ); y0 = Math.min( y0, v.y ); x1 = Math.max( x1, v.x ); y1 = Math.max( y1, v.y ); }
+		for ( let cx = Math.floor( x0 / C ); cx <= Math.floor( x1 / C ); cx ++ ) for ( let cy = Math.floor( y0 / C ); cy <= Math.floor( y1 / C ); cy ++ ) {
+
+			const list = cells.get( cx * 100003 + cy ) ?? [];
+			for ( let i = 0; i < list.length; i += 2 ) if ( insideRing( p, list[ i ], list[ i + 1 ] ) ) return true;
+
+		}
+
+		return false;
+
+	};
+
+}
+
 // Each building's ground: the middle of its corners' lowest and highest ground; a raised part's (one
-// whose base is off the ground) is that of the building on the ground under its middle, if any.
-function buildingGrades( city, at ) {
+// whose base is off the ground) is that of the building on the ground under its middle, if any; or, where a street goes
+// under it (a mall across a road on two feet, as Singapore's Change Alley is), its own.
+export function buildingGrades( city, at ) {
 
 	const C = 40;
 	const cells = new Map();
 	const rings = [];
+	const spanned = overStreets( city );
 	const own = p => {
 
 		let lo = Infinity, hi = - Infinity;
@@ -2366,7 +2417,7 @@ function buildingGrades( city, at ) {
 
 		}
 
-		return hung ? { ground: at( x, y ), under: true } : { ground: own( p ), under: false };
+		return hung ? { ground: at( x, y ), under: true } : { ground: own( p ), under: spanned( index ) };
 
 	};
 

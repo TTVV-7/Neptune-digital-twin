@@ -1697,7 +1697,7 @@ function scrapsOf( squares, corner, edges, over, wide ) {
 /** How high the asphalt's top is at ( e, n ), to the triangle, or null off it: what's laid in a street (tram rails) neither sinks under it nor floats. */
 export const asphaltTop = ( roads, at, trams ) => topOf( streetField( roads, at, trams ) );
 
-function topOf( field ) {
+export function topOf( field ) {
 
 	return ( e, n ) => {
 
