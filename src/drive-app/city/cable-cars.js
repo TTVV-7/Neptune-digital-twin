@@ -1,4 +1,4 @@
-// Cable cars, gondolas and chairlifts drawn (cableways.js says where): towers of steel, their cables, and the cabins on the
+// Cable cars, gondolas, chairlifts and zip lines drawn (cableways.js says where): towers of steel, their cables, and the cabins on the
 // move. The towers are solid.
 import { BufferGeometry, Euler, Group, InstancedMesh, Matrix4, Quaternion, Sphere, Vector3 } from 'three';
 import { mergeGeometries } from 'three/examples/jsm/utils/BufferGeometryUtils.js';
@@ -17,6 +17,7 @@ export function buildCableways( list ) {
 	group.name = 'cableways';
 	list.forEach( ( lift, which ) => {
 
+		if ( lift.kind === 'zip_line' ) { zip( lift, which ); return; }
 		const { wide, sag } = LIFTS[ lift.kind ], { stops } = lift, last = stops.length - 1;
 		const way = i => { const p = stops[ Math.max( 0, i - 1 ) ], q = stops[ Math.min( last, i + 1 ) ], l = Math.hypot( q[ 0 ] - p[ 0 ], q[ 1 ] - p[ 1 ] ) || 1; return [ ( q[ 0 ] - p[ 0 ] ) / l, ( q[ 1 ] - p[ 1 ] ) / l ]; };
 		for ( let i = 0; i <= last; i ++ ) {
@@ -34,6 +35,17 @@ export function buildCableways( list ) {
 		group.add( cabins( lift, line, which ) );
 
 	} );
+	// A zip line: a timber tower at its top, a landing deck at its foot, one wire, and people going down it.
+	function zip( { stops: [ p, q ] }, which ) {
+
+		const l = Math.hypot( q[ 0 ] - p[ 0 ], q[ 1 ] - p[ 1 ] ), c = ( q[ 0 ] - p[ 0 ] ) / l, s = ( q[ 1 ] - p[ 1 ] ) / l;
+		[ p, q ].forEach( ( [ e, n, ground, top ], i ) => perch( parts.within( ( [ d, y, a ] ) => [ e + d * c - a * s, ground + y, n + d * s + a * c ] ), top - ground, i ? 1 : - 1 ) );
+		const line = path( [ p, q ], p[ 4 ] / 1000, () => [ c, s ] );
+		for ( let k = 1; k < line.length; k ++ ) ropes.push( [ line[ k - 1 ], line[ k ] ].map( o => new Vector3( - o.e, o.y, o.n ) ) );
+		group.add( riders( line, which ) );
+
+	}
+
 	group.add( ...parts.meshes( steelPaint(), 'cableway' ) );
 	if ( ropes.length ) { const mesh = hangers( ropes, { colour: 0x24262a, thick: 0.06, name: 'cableway-ropes' } ); mesh.raycast = () => {}; group.add( mesh ); }
 	return group;
@@ -109,6 +121,25 @@ function lattice( p, high, wide ) {
 
 }
 
+// Where a zip line's tied: a deck on four braced posts under it, a rail round it but where they go, and steps up behind.
+const TIMBER = 0x8a6a48, PLANK = 0xa98a62, POST = 0x6e5238;
+function perch( p, high, face ) {
+
+	const deck = high - 3, w = 1.7, back = face * 3.2, at = [ Math.min( 0, back ), Math.max( 0, back ) ];
+	for ( const d of at ) for ( const a of [ - w, w ] ) p.box( d - 0.16, d + 0.16, - 3, deck + 1.1, a - 0.16, a + 0.16, POST );
+	for ( const a of [ - w, w ] ) { p.beam( [ at[ 0 ], 0.4, a ], [ at[ 1 ], deck - 0.3, a ], 0.12, 0.16, TIMBER ); p.beam( [ at[ 1 ], 0.4, a ], [ at[ 0 ], deck - 0.3, a ], 0.12, 0.16, TIMBER ); p.box( at[ 0 ], at[ 1 ], deck + 0.95, deck + 1.07, a - 0.06, a + 0.06, TIMBER ); p.box( at[ 0 ], at[ 1 ], deck + 0.5, deck + 0.58, a - 0.04, a + 0.04, TIMBER ); }
+	p.box( at[ 0 ] - 0.3, at[ 1 ] + 0.3, deck - 0.18, deck, - w - 0.3, w + 0.3, PLANK );
+	// (The mast it's tied to, stayed.)
+	const mast = face * 1.9;
+	p.box( mast - 0.17, mast + 0.17, - 2, high + 0.7, - 0.17, 0.17, POST );
+	p.beam( [ mast, high + 0.4, 0 ], [ back + face * 7, 0, 0 ], 0.05, 0.05, 0x55585a );
+	// (The steps, up its back at one side.)
+	const run = Math.min( 9, deck * 0.9 ), from = back + face * run, n = Math.ceil( deck / 0.3 );
+	for ( const a of [ 0.5, 1.5 ] ) p.beam( [ from, 0, a ], [ back, deck, a ], 0.08, 0.24, POST );
+	for ( let k = 0; k < n; k ++ ) { const d = from + ( back - from ) * ( k + 0.5 ) / n, y = deck * ( k + 0.7 ) / n; p.box( d - 0.14, d + 0.14, y - 0.05, y, 0.5, 1.5, PLANK ); }
+
+}
+
 // A gondola's or a chairlift's: one round post, an arm, and a row of wheels under each cable.
 function post( p, high, wide ) {
 
@@ -148,7 +179,7 @@ function hung( kind, paint ) {
 	return kept[ `${ kind } ${ paint }` ] ??= ( () => {
 
 		const p = new Parts( ( [ x, y, z ] ) => new Vector3( - x, y, z ) );
-		( { cable_car: bigCabin, gondola: smallCabin, chair_lift: chair } )[ kind ]( p, paint );
+		( { cable_car: bigCabin, gondola: smallCabin, chair_lift: chair, zip_line: rider } )[ kind ]( p, paint );
 		const made = p.meshes( null, '' ).map( mesh => mesh.geometry );
 		return made.length > 1 ? mergeGeometries( made ) : made[ 0 ] ?? new BufferGeometry();
 
@@ -207,6 +238,64 @@ function chair( p ) {
 	for ( const z of [ - 1.1, 1.1 ] ) { p.beam( [ - 0.1, - 1.5, z ], [ - 0.3, - 2.9, z ], 0.06, 0.06, PALE ); p.beam( [ - 0.3, - 2.9, z ], [ 0.35, - 2.95, z ], 0.06, 0.06, PALE ); }
 	p.box( - 0.3, 0.3, - 2.98, - 2.88, - 1.1, 1.1, SEAT );
 	p.box( - 0.36, - 0.28, - 2.9, - 2.3, - 1.1, 1.1, SEAT );
+
+}
+
+// Somebody going down a zip line: the pulley, the straps, a body sat back in its harness, legs out in front, a helmet.
+function rider( p, paint ) {
+
+	const SKIN = 0xc99a78, TROUSERS = 0x39424e, SHOE = 0x2a2b2d;
+	p.box( - 0.16, 0.16, - 0.1, 0.07, - 0.04, 0.04, SEAT );
+	for ( const x of [ - 0.1, 0.1 ] ) p.beam( [ x, - 0.08, 0 ], [ 0.02, - 1.05, 0 ], 0.03, 0.04, 0xd8b13a );
+	p.beam( [ - 0.24, - 0.72, 0 ], [ 0.04, - 1.35, 0 ], 0.26, 0.4, 0x2f6d9f );
+	p.box( - 0.4, - 0.16, - 0.72, - 0.44, - 0.11, 0.11, SKIN );
+	p.box( - 0.43, - 0.13, - 0.53, - 0.36, - 0.14, 0.14, paint );
+	for ( const z of [ - 0.12, 0.12 ] ) {
+
+		p.beam( [ 0.02, - 1.32, z ], [ 0.47, - 1.22, z * 1.1 ], 0.15, 0.16, TROUSERS );
+		p.beam( [ 0.47, - 1.22, z * 1.1 ], [ 0.85, - 1.42, z * 1.1 ], 0.12, 0.13, TROUSERS );
+		p.box( 0.8, 0.92, - 1.52, - 1.26, z * 1.1 - 0.06, z * 1.1 + 0.06, SHOE );
+		p.beam( [ - 0.18, - 0.82, z * 1.9 ], [ 0.03, - 0.5, z * 0.8 ], 0.09, 0.09, 0x2f6d9f );
+
+	}
+
+	p.box( - 0.08, 0.14, - 1.42, - 1.3, - 0.2, 0.2, 0xb3402a );
+
+}
+
+// The people on a zip line: each away as the one before's down, slowing at its foot, then gone back up.
+function riders( line, which ) {
+
+	const { speed } = LIFTS.zip_line, all = line.at( - 1 ).d, trip = all / speed + 5, apart = Math.max( 9, trip * 0.6 ), n = 3, round = n * apart;
+	const mesh = new InstancedMesh( hung( 'zip_line', PAINT[ which % PAINT.length ] ), steelPaint(), n ), middle = line[ line.length >> 1 ], centre = new Vector3( - middle.e, middle.y, middle.n );
+	mesh.name = 'cableway-zip_line';
+	mesh.castShadow = ! TOUCH;
+	mesh.raycast = () => {};
+	mesh.boundingSphere = new Sphere( centre, line.reduce( ( far, p ) => Math.max( far, centre.distanceTo( new Vector3( - p.e, p.y, p.n ) ) ), 0 ) + 4 );
+	const matrix = new Matrix4(), turn = new Quaternion(), spot = new Vector3(), shown = new Vector3(), angles = new Euler();
+	let clock = which * 7 % round;
+	const step = dt => {
+
+		clock = ( clock + dt ) % round;
+		for ( let i = 0; i < n; i ++ ) {
+
+			const t = ( clock + i * apart ) % round / trip, on = t < 1, k = Math.min( 1, t ), d = 1.2 + ( all - 2.4 ) * ( k < 0.12 ? k * k / 0.24 : k > 0.85 ? 0.79 - ( 1 - k ) ** 2 / 0.3 + 0.075 : k - 0.06 ) / 0.865;
+			let j = 1;
+			while ( j < line.length - 1 && line[ j ].d < d ) j ++;
+			const a = line[ j - 1 ], b = line[ j ], f = Math.max( 0, Math.min( 1, ( d - a.d ) / ( b.d - a.d || 1 ) ) );
+			spot.set( - ( a.e + ( b.e - a.e ) * f ), a.y + ( b.y - a.y ) * f, a.n + ( b.n - a.n ) * f );
+			angles.set( 0, Math.atan2( a.s, a.c ), 0 );
+			mesh.setMatrixAt( i, matrix.compose( spot, turn.setFromEuler( angles ), shown.setScalar( on ? 1 : 0.0001 ) ) );
+
+		}
+
+		mesh.instanceMatrix.needsUpdate = true;
+
+	};
+
+	step( 0 );
+	runs( mesh, step );
+	return mesh;
 
 }
 

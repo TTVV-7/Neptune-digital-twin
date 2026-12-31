@@ -1,7 +1,7 @@
 // Storage tanks, silos, water towers, masts and lighthouses, wherever the map has one (works-plan.js), and their models (works.js).
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import { isLighthouse, paintOf, planWorks } from '../src/drive-app/city/works-plan.js';
+import { isLighthouse, paintOf, planWorks, stackOf } from '../src/drive-app/city/works-plan.js';
 import { KINDS, buildWorks } from '../src/drive-app/city/works.js';
 
 const ring = ( x, y, r, n = 12 ) => Array.from( { length: n }, ( _, i ) => [ x + Math.cos( i / n * 6.2832 ) * r, y - Math.sin( i / n * 6.2832 ) * r ] );
@@ -46,6 +46,43 @@ test( 'masts, floodlights, and the lights by the sea by how far they carry', () 
 	assert.equal( of( 'lighting', {} )[ 0 ], 'floodlight' );
 	assert.equal( of( 'lighting', { 'seamark:type': 'light_major', 'seamark:light:range': '18' } )[ 0 ], 'lighthouse' );
 	assert.deepEqual( [ of( 'lighting', { 'seamark:type': 'light_minor', 'seamark:light:colour': 'red' } )[ 0 ], of( 'lighting', { 'seamark:type': 'light_minor', 'seamark:light:colour': 'red' } )[ 5 ] ], [ 'beacon', 1 ] );
+
+} );
+
+test( 'lookout towers of wood, steel or stone, and not one that\'s been taken down', () => {
+
+	const of = ( tags, cls = 'observation' ) => plan( [ thing( cls, [ 0, 0 ], tags, 'tower' ) ] )[ 0 ];
+	assert.equal( of( { 'tower:construction': 'wood', height: '10' } )[ 0 ], 'lookoutwood' );
+	assert.deepEqual( of( { height: '33.3' } ).slice( 0, 5 ), [ 'lookoutsteel', 0, 0, 3, 33.3 ] );
+	assert.equal( of( { ruins: 'military' } )[ 0 ], 'lookoutstone' );
+	assert.equal( of( {}, 'watchtower' )[ 0 ], 'lookoutwood' );
+	assert.equal( of( { 'demolished:man_made': 'tower' } ), undefined );
+	assert.equal( of( { height: '114' } ), undefined );
+	assert.equal( of( {}, 'siren' )[ 0 ], 'siren' );
+
+} );
+
+test( 'great cooling towers, and gasholders where they held gas: elsewhere tanks', () => {
+
+	const tower = thing( 'cooling', ring( 0, 0, 45 ), { height: '110' }, 'tower' ), holder = tags => thing( 'gasometer', ring( 0, 0, 20 ), tags );
+	assert.deepEqual( plan( [ tower ], { inside: () => ( { area: 6300, high: 110 } ) } )[ 0 ].slice( 0, 5 ).map( v => typeof v === 'number' ? Math.round( v ) : v ), [ 'cooling', 0, 0, 45, 110 ] );
+	assert.equal( plan( [ thing( 'cooling', ring( 0, 0, 5 ), {}, 'tower' ) ] ).length, 0 );
+	assert.equal( plan( [ holder( { content: 'gas' } ) ] )[ 0 ][ 0 ], 'gasholder' );
+	assert.equal( plan( [ holder( { content: 'jet_fuel' } ) ] )[ 0 ][ 0 ], 'tank' );
+	assert.equal( plan( [ holder( {} ) ], { americas: true } )[ 0 ][ 0 ], 'tank' );
+
+} );
+
+test( 'a round, nameless building many times as tall as it\'s wide is a chimney', () => {
+
+	const area = r => Math.PI * r * r * 0.95, of = ( r, tall, p = {}, n = 16 ) => stackOf( ring( 5, 5, r, n ), area( r ), p, tall );
+	assert.ok( Math.abs( of( 12, 199 ) - 12 ) < 0.01 );
+	assert.ok( of( 2, 40, { subtype: 'industrial' } ) );
+	assert.equal( of( 12, 60 ), 0 );
+	assert.equal( of( 12, 199, { '@name': 'Marina Tower' } ), 0 );
+	assert.equal( of( 12, 199, { num_floors: 50 } ), 0 );
+	assert.equal( of( 12, 199, { subtype: 'residential' } ), 0 );
+	assert.equal( of( 12, 199, {}, 4 ), 0 );
 
 } );
 

@@ -1,11 +1,11 @@
-import { BoxGeometry, ConeGeometry, CylinderGeometry, Group, SphereGeometry, TorusGeometry, Vector3 } from 'three';
+import { BoxGeometry, ConeGeometry, CylinderGeometry, Group, LatheGeometry, SphereGeometry, TorusGeometry, Vector2, Vector3 } from 'three';
 import { mergeGeometries } from 'three/examples/jsm/utils/BufferGeometryUtils.js';
 import { paintedMaterial } from './bushes.js';
 import { Copies } from './district.js';
 import { box, drum, part } from './rooftops.js';
 import { paintOf } from './works-plan.js';
 
-// The standard storage tank, silo, water tower, mast, floodlight, harbour light and lighthouse, put wherever the world map has one
+// The standard storage tank, silo, water tower, mast, floodlight, harbour light, lighthouse, lookout, cooling tower, gasholder and siren, put wherever the world map has one
 // (works-plan.js). Each kind is one small model made here once, instanced by square and stretched to the size of the one that's
 // there: a tank with its seams, its roof, the stair round it and the rail along its top.
 
@@ -13,7 +13,7 @@ const TOUCH = typeof navigator !== 'undefined' && navigator.maxTouchPoints > 0;
 const CELL = 400;
 const STEEL = 0x8d969b, PALE = 0xb9bfc1, DARK = 0x33383c, WHITE = 0xf4f3ee, CONCRETE = 0xc9c5ba, RED = 0xc23a2e;
 // How far each is seen (m): the big ones over a whole city.
-const FAR = { tank: 900, tanklet: 420, silo: 900, waterball: 2600, waterlegs: 2600, waterbowl: 2600, monopole: 700, lattice: 1600, floodlight: 700, beacon: 600, lighthouse: 2600 };
+const FAR = { tank: 900, tanklet: 420, silo: 900, waterball: 2600, waterlegs: 2600, waterbowl: 2600, monopole: 700, lattice: 1600, floodlight: 700, beacon: 600, lighthouse: 2600, cooling: 5000, gasholder: 1800, lookoutwood: 900, lookoutsteel: 1500, lookoutstone: 900, siren: 400, chimney: 5000, chimneylet: 1600 };
 
 // A bar from one spot to another, `t` thick.
 function strut( a, b, t, hex ) {
@@ -172,12 +172,136 @@ const MAKE = {
 	},
 };
 
+// A stair up inside a square tower of half-width `w( y )`, a flight to each side in turn, `rise` a time: [ its pieces ].
+function winding( w, y0, y1, rise, hex, tread ) {
+
+	const out = [], n = Math.max( 1, Math.round( ( y1 - y0 ) / rise ) ), up = ( y1 - y0 ) / n, corner = ( k, y ) => { const r = w( y ) - 0.45; return [ [ - r, y, - r ], [ r, y, - r ], [ r, y, r ], [ - r, y, r ] ][ k & 3 ]; };
+	for ( let k = 0; k < n; k ++ ) {
+
+		const a = corner( k, y0 + k * up ), b = corner( k + 1, y0 + ( k + 1 ) * up );
+		for ( const off of [ - 0.32, 0.32 ] ) { const s = k & 1 ? [ off, 0 ] : [ 0, off ]; out.push( strut( [ a[ 0 ] + s[ 0 ], a[ 1 ], a[ 2 ] + s[ 1 ] ], [ b[ 0 ] + s[ 0 ], b[ 1 ], b[ 2 ] + s[ 1 ] ], 0.1, hex ) ); }
+		for ( let i = 1; i < 7; i ++ ) { const t = i / 7; out.push( box( k & 1 ? 0.7 : 0.26, 0.05, k & 1 ? 0.26 : 0.7, tread, a[ 0 ] + ( b[ 0 ] - a[ 0 ] ) * t, a[ 1 ] + up * t, a[ 2 ] + ( b[ 2 ] - a[ 2 ] ) * t ) ); }
+		out.push( box( 0.95, 0.07, 0.95, tread, b[ 0 ], b[ 1 ] - 0.03, b[ 2 ] ), strut( [ a[ 0 ], a[ 1 ] + 1, a[ 2 ] ], [ b[ 0 ], b[ 1 ] + 1, b[ 2 ] ], 0.05, hex ) );
+
+	}
+
+	return out;
+
+}
+
+// A rail round a square deck: posts, a top bar and one below it.
+const railing = ( w, y, hex, n = 4 ) => [ [ - w, - w, 1, 0 ], [ w, - w, 0, 1 ], [ w, w, - 1, 0 ], [ - w, w, 0, - 1 ] ].flatMap( ( [ x, z, ux, uz ] ) => [
+	...Array.from( { length: n }, ( _, i ) => box( 0.07, 1.1, 0.07, hex, x + ux * 2 * w * i / n, y, z + uz * 2 * w * i / n ) ),
+	...[ 0.55, 1.08 ].map( up => box( ux ? 2 * w : 0.06, 0.07, uz ? 2 * w : 0.06, hex, x + ux * w, y + up, z + uz * w ) ) ] );
+
+// The frame of a square tower: four legs leaning in, a hoop and crossed braces to each bay.
+function frame( w, y1, bays, leg, brace, hex, steel = hex ) {
+
+	const at = ( s, y ) => { const r = w( y ); return [ [ - r, y, - r ], [ r, y, - r ], [ r, y, r ], [ - r, y, r ] ][ s & 3 ]; }, out = [];
+	for ( let s = 0; s < 4; s ++ ) {
+
+		out.push( strut( at( s, - 0.8 ), at( s, y1 ), leg, hex ) );
+		for ( let k = 0; k < bays; k ++ ) { const a = y1 * k / bays, b = y1 * ( k + 1 ) / bays; out.push( strut( at( s, b ), at( s + 1, b ), brace * 1.4, hex ), strut( at( s, a + 0.1 ), at( s + 1, b ), brace, steel ), strut( at( s + 1, a + 0.1 ), at( s, b ), brace, steel ) ); }
+
+	}
+
+	return out;
+
+}
+
+// A cooling tower: a great waisted shell of concrete standing on crossed legs, open at its top, streaked and dark inside.
+MAKE.cooling = () => {
+
+	const r = 40, h = 100, foot = 7, wide = y => { const t = ( y - 76 ) / 69; return r * 0.56 * Math.sqrt( 1 + ( t < 0 ? 1.95 : 1.1 ) * t * t ); }, n = 36;
+	const lathe = ( y0, y1, hex, inside = 0, steps = 10 ) => { const p = Array.from( { length: steps + 1 }, ( _, i ) => { const y = y0 + ( y1 - y0 ) * i / steps; return new Vector2( wide( y ) - inside, y ); } ); return part( new LatheGeometry( inside ? p.reverse() : p, n ), hex, 0, 0, 0 ); };
+	return [ r, h, mergeGeometries( [
+		lathe( foot, h - 1.6, 0xb9b5aa, 0, 11 ), lathe( foot, h, 0x8c897f, 0.7, 6 ), wall( wide( h ) + 0.5, wide( h ) + 0.5, h - 1.6, h, 0xa5a197, n ), part( new CylinderGeometry( wide( h ) + 0.5, wide( h ) + 0.5, 0.01, n, 1, true ), 0xa5a197, 0, h, 0 ),
+		hoop( wide( foot ), 0.7, 0xa5a197, foot, n ), ...round( 30, ( x, z, i ) => { const a = ( i + 0.5 ) / 30 * Math.PI * 2, R = wide( foot ), up = [ Math.cos( a ) * R, foot, Math.sin( a ) * R ], o = R + 1.6, a2 = ( i + 1 ) / 30 * Math.PI * 2; return [ strut( [ x * o, - 1.5, z * o ], up, 0.8, 0xa9a599 ), strut( [ Math.cos( a2 ) * o, - 1.5, Math.sin( a2 ) * o ], up, 0.8, 0xa9a599 ) ]; } ),
+		// (What's in it at its foot: the packing the water runs down, and the pond's wall.)
+		wall( r * 0.9, r * 0.9, 0.5, foot, 0x3c3f3d, 32 ), wall( r + 3.2, r + 3.2, - 1.5, 0.7, 0x9c998f, 40 ), wall( r + 3.2, r + 1.4, 0.7, 0.75, 0x9c998f, 40 ),
+	] ) ];
+
+};
+
+// A gasholder: its round frame of iron columns and girders, and the bell that rises in it part of the way up.
+MAKE.gasholder = () => {
+
+	const r = 20, h = 25, n = 12, IRON = 0x4d6a5e, BELL = 0x7d8f86, at = ( i, y, k = 1 ) => { const a = i / n * Math.PI * 2; return [ Math.cos( a ) * r * k, y, Math.sin( a ) * r * k ]; }, out = [];
+	for ( let i = 0; i < n; i ++ ) {
+
+		out.push( strut( at( i, - 1 ), at( i, h ), 0.75, IRON ), strut( at( i, h - 0.3 ), at( i, h + 1.1 ), 0.4, IRON ) );
+		for ( const y of [ h * 0.36, h * 0.68, h - 0.4 ] ) { out.push( strut( at( i, y ), at( i + 1, y ), 0.36, IRON ) ); if ( y > h * 0.5 ) out.push( strut( at( i, y - 1 ), at( i + 1, y - 1 ), 0.3, IRON ) ); for ( let k = 0; y > h * 0.5 && k < 2; k ++ ) { const lerp = t => at( i, 0 ).map( ( v, c ) => v + ( at( i + 1, 0 )[ c ] - v ) * t ), a = lerp( k / 2 ), b = lerp( ( k + 1 ) / 2 ); out.push( strut( [ a[ 0 ], y - ( k & 1 ), a[ 2 ] ], [ b[ 0 ], y - 1 + ( k & 1 ), b[ 2 ] ], 0.12, IRON ) ); } }
+		out.push( strut( at( i, h * 0.36 ), at( i + 1, h * 0.68 ), 0.13, IRON ) );
+
+	}
+
+	const top = h * 0.44, R = r * 0.94;
+	return [ r, h, mergeGeometries( [ ...out, wall( r + 0.2, r + 0.2, - 1.5, 2.2, 0x9a8b78, 32 ), wall( r + 0.2, R, 2.2, 2.3, 0x6f6a60, 32 ), wall( R, R, 0, top, BELL, 40 ), ...[ 0.35, 0.7 ].map( t => seam( R + 0.02, 0x65776e, 2 + ( top - 2 ) * t, 0.12, 40 ) ), ...round( 12, ( x, z ) => [ box( 0.2, top - 2.2, 0.16, 0x6b7d74, x * R, 2.2, z * R ) ] ),
+		part( new SphereGeometry( R / Math.sin( 0.3 ), 32, 2, 0, Math.PI * 2, 0, 0.3 ), 0x8a9b92, 0, top - R / Math.tan( 0.3 ), 0 ), hoop( R, 0.14, 0x65776e, top, 40 ) ] ) ];
+
+};
+
+// A wooden lookout: legs and braces of round timber, a stair winding up in them, a roofed deck.
+MAKE.lookoutwood = () => {
+
+	const h = 12, deck = h - 3.4, w = y => 2.5 - 0.7 * Math.min( 1, y / deck ), LOG = 0x7a5b3c, PLANK = 0xa48560;
+	return [ 3, h, mergeGeometries( [ ...frame( w, deck, 2, 0.32, 0.13, LOG ), ...winding( w, 0, deck, 2.9, LOG, PLANK ), box( 5, 0.16, 5, PLANK, 0, deck, 0 ), ...railing( 2.42, deck + 0.16, LOG, 5 ),
+		...[ [ - 2.2, - 2.2 ], [ 2.2, - 2.2 ], [ 2.2, 2.2 ], [ - 2.2, 2.2 ] ].map( ( [ x, z ] ) => box( 0.2, 2.4, 0.2, LOG, x, deck, z ) ), part( new ConeGeometry( 4.1, 1.5, 4, 1 ).rotateY( Math.PI / 4 ), 0x5b4a3b, 0, deck + 3.1, 0 ), ...[ - 1, 1 ].map( s => box( 1.6, 0.08, 0.4, PLANK, 0, deck + 0.6, s * 1.9 ) ) ] ) ];
+
+};
+
+// A steel one: a tall braced frame with its stair going round inside, a wide deck at its head over the treetops, a mast.
+MAKE.lookoutsteel = () => {
+
+	const h = 28, deck = h - 1.3, w = y => 2.9 - 0.8 * Math.min( 1, y / deck ), G = 0x9ba3a6;
+	return [ 3, h, mergeGeometries( [ ...frame( w, deck, 5, 0.26, 0.09, G ), ...winding( w, 0, deck, 3, G, 0x6b7376 ), box( 7, 0.2, 7, 0x6b7376, 0, deck, 0 ), ...railing( 3.42, deck + 0.2, G, 7 ), ...[ [ - 1, - 1 ], [ 1, - 1 ], [ 1, 1 ], [ - 1, 1 ] ].map( ( [ x, z ] ) => strut( [ x * 2.15, deck - 2.4, z * 2.15 ], [ x * 3.3, deck, z * 3.3 ], 0.16, G ) ),
+		drum( 0.07, 5, WHITE, 0, deck + 0.2, 0, 6 ), box( 4.6, 0.3, 4.6, CONCRETE, 0, - 0.15, 0 ) ] ) ];
+
+};
+
+// An old one of concrete: a square shaft with slots for windows, a wider room at its head looking out all round.
+MAKE.lookoutstone = () => {
+
+	const h = 11, head = h - 3, GREY = 0xb4b0a5, HOLE = 0x2c2d2c;
+	return [ 3, h, mergeGeometries( [ box( 4, head + 1, 4, GREY, 0, - 1, 0 ), box( 5, 1.1, 5, GREY, 0, head, 0 ), box( 4.5, 0.9, 4.5, HOLE, 0, head + 1.1, 0 ), ...[ [ - 1, - 1 ], [ 1, - 1 ], [ 1, 1 ], [ - 1, 1 ], [ 0, - 1 ], [ 1, 0 ], [ 0, 1 ], [ - 1, 0 ] ].map( ( [ x, z ] ) => box( 0.5, 0.9, 0.5, GREY, x * 2.25, head + 1.1, z * 2.25 ) ), box( 5.4, 0.45, 5.4, 0xa29e93, 0, head + 2, 0 ), box( 1.6, 0.5, 1.6, GREY, 0.6, head + 2.4, 0.6 ),
+		box( 1, 2, 0.1, HOLE, 0, 0.1, 2 ), ...[ 0.42, 0.72 ].flatMap( t => [ [ 0, 2 ], [ 0, - 2 ], [ 2, 0 ], [ - 2, 0 ] ].map( ( [ x, z ] ) => box( x ? 0.1 : 0.45, 1, z ? 0.1 : 0.45, HOLE, x, head * t, z ) ) ), box( 4.06, 0.16, 4.06, 0x9d998e, 0, head * 0.36, 0 ), box( 4.06, 0.16, 4.06, 0x9d998e, 0, head * 0.66, 0 ) ] ) ];
+
+};
+
+// A power station's chimney: a tall concrete stack, its red and white bands near the top, rings of platforms, the flues showing.
+MAKE.chimney = () => {
+
+	const r = 10, h = 180, at = y => r * ( 1 - 0.34 * ( y / h ) ** 0.8 ), GREY = 0xb8b4a9, ys = [ - 2, 20, 60, 120, 144, 152, 160, 168, 176, h ];
+	return [ r, h, mergeGeometries( [ ...ys.slice( 1 ).map( ( y, i ) => wall( at( Math.max( 0, ys[ i ] ) ), at( y ), ys[ i ], y, i < 3 ? GREY : i & 1 ? RED : WHITE, 28 ) ), part( new CylinderGeometry( at( h ), at( h ), 0.6, 28 ), 0x3a3936, 0, h - 0.9, 0 ),
+		...[ 60, 120, h - 5 ].flatMap( y => [ part( new CylinderGeometry( at( y ) + 1.1, at( y ) + 1.1, 0.25, 28 ), STEEL, 0, y, 0 ), hoop( at( y ) + 1.05, 0.06, STEEL, y + 1.1, 28 ) ] ), ...[ 0, 1, 2 ].map( i => drum( at( h ) * 0.34, 3, 0x6d6a64, Math.cos( i * 2.1 ) * at( h ) * 0.46, h - 1, Math.sin( i * 2.1 ) * at( h ) * 0.46, 12 ) ),
+		strut( [ 0, 0, r + 0.1 ], [ 0, h, at( h ) + 0.1 ], 0.5, STEEL ), box( 3, 3.4, 0.5, 0x4b4f50, 4.4, 0, r - 0.9 ) ] ) ];
+
+};
+
+// A mill's: brick, a plinth at its foot, iron bands, a corbelled crown.
+MAKE.chimneylet = () => {
+
+	const r = 2, h = 36, BRICK = 0x9a5a43, at = y => r * ( 1 - 0.36 * y / h );
+	return [ r, h, mergeGeometries( [ wall( r * 1.12, r * 1.12, - 1.5, 3, 0x8b5040, 12 ), wall( r * 1.12, r, 3, 3.4, 0xb7a690, 12 ), wall( at( 3 ), at( h - 2 ), 3, h - 2, BRICK, 16 ), ...[ 9, 16, 23, 29 ].map( y => seam( at( y ) + 0.03, 0x4a4643, y, 0.12, 16 ) ),
+		wall( at( h - 2 ), at( h ) * 1.28, h - 2, h - 1.2, 0x8b5040, 16 ), cap( at( h ) * 1.28, at( h ) * 1.24, h - 1.2, h, 0x8b5040, 16 ), part( new CylinderGeometry( at( h ) * 0.85, at( h ) * 0.85, 0.05, 12 ), 0x22201f, 0, h + 0.02, 0 ), box( 0.9, 1.6, 0.2, 0x3a3632, 0, 0, r * 1.1 ) ] ) ];
+
+};
+
+// A siren: a pole with a ring of horns at its head, and its box.
+MAKE.siren = () => {
+
+	const h = 10;
+	return [ 1, h, mergeGeometries( [ wall( 0.16, 0.1, - 0.4, h, STEEL, 8 ), ...[ 0, 1, 2, 3 ].flatMap( s => [ 0, 0.62 ].map( up => part( new CylinderGeometry( 0.34, 0.09, 0.75, 10 ).rotateX( Math.PI / 2 ).translate( 0, 0, 0.5 ).rotateY( s * Math.PI / 2 ), PALE, 0, h - 1.1 + up, 0 ) ) ), box( 0.45, 0.7, 0.28, PALE, 0, 2.2, 0.26 ), cap( 0.2, 0, h, h + 0.15, STEEL, 8 ) ] ) ];
+
+};
+
 // (Made once, however many squares have them.)
 const kit = new Map();
 const modelOf = kind => { if ( ! kit.has( kind ) ) kit.set( kind, MAKE[ kind ]() ); return kit.get( kind ); };
 let material = null;
 
 export const KINDS = Object.keys( MAKE );
+const BY_WIDTH = /^(tank|tanklet|silo|cooling|gasholder|chimney|chimneylet)$/;
 
 /**
  * @param works a place's own list: [ kind, east, north, radius, height, pick ] (dm but for the sizes, which are m)
@@ -190,9 +314,9 @@ export function buildWorks( works, at ) {
 	group.name = 'works';
 	for ( const [ kind, x10, y10, r, h, pick ] of works ?? [] ) {
 
-		const name = kind === 'tank' && r < 5.5 ? 'tanklet' : kind;
+		const name = kind === 'tank' && r < 5.5 ? 'tanklet' : kind === 'chimney' && h < 70 && r < 4.5 ? 'chimneylet' : kind;
 		if ( ! MAKE[ name ] ) continue;
-		const e = x10 / 10, n = y10 / 10, [ r0, h0, shape ] = modelOf( name ), wide = /^(tank|tanklet|silo)$/.test( name ) ? ( r + 0.06 ) / r0 : Math.min( 1.5, Math.max( 0.6, ( h / h0 ) ** 0.6 ) );
+		const e = x10 / 10, n = y10 / 10, [ r0, h0, shape ] = modelOf( name ), wide = BY_WIDTH.test( name ) ? ( r + 0.06 ) / r0 : Math.min( 1.5, Math.max( 0.6, ( h / h0 ) ** 0.6 ) );
 		copies[ name ] ??= new Copies( shape, material ??= paintedMaterial(), CELL );
 		copies[ name ].add( e, at( e, n ), n, pick % 628 / 100, 0, wide, h / h0, wide, kind === 'beacon' ? [ 0xf4f3ee, 0xd8453a, 0x2f8f56 ][ pick ] ?? 0xf4f3ee : paintOf( kind, e, n, pick ) );
 		count[ kind ] = ( count[ kind ] ?? 0 ) + 1;

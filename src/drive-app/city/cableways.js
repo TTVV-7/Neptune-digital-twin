@@ -1,4 +1,4 @@
-// What hangs from a wire, on the open map: cable cars, gondolas and chairlifts, with where each one's towers stand and how high
+// What hangs from a wire, on the open map: cable cars, gondolas, chairlifts and zip lines, with where each one's towers stand and how high
 // its cable runs over the ground there (cable-cars.js draws them). Plain JS, tested in node (scripts/test-city-cableways.mjs).
 import { joinTracks } from './coasters.js';
 
@@ -9,8 +9,10 @@ export const LIFTS = {
 	cable_car: { high: 40, end: 9, sag: 0.03, clear: 15, apart: 0, wide: 8.4, speed: 7.5 },
 	gondola: { high: 17, end: 5.4, sag: 0.018, clear: 8, apart: 230, wide: 5.2, speed: 5, every: 75 },
 	chair_lift: { high: 10.5, end: 3.9, sag: 0.012, clear: 5, apart: 130, wide: 4.4, speed: 2.5, every: 26 },
+	// (One wire, down which people go from its top, one after another: `end`, how high it's tied at its top and its foot.)
+	zip_line: { high: 12, ends: [ 7.5, 5 ], sag: 0.022, clear: 3, apart: 0, wide: 0, speed: 15 },
 };
-const KIND = { cable_car: 'cable_car', gondola: 'gondola', mixed_lift: 'gondola', chair_lift: 'chair_lift' };
+const KIND = { cable_car: 'cable_car', gondola: 'gondola', mixed_lift: 'gondola', chair_lift: 'chair_lift', zip_line: 'zip_line' };
 
 // Ones whose towers are known, by name: their heights in turn from the west or south end, how high the cable comes in at each end, how
 // far into its station it goes on past where the map ends it (its stations being landmarks, icon-places.js), and its cabins' colour.
@@ -57,7 +59,7 @@ export function spotOn( line, d ) {
  * @param pieces { kind (the map's class), name, line: [ [ x, y ] ... ] }: a line can be cut where a tile of the map ends
  * @param towers where the map has one's towers: [ [ x, y ] ... ]
  * @param lie( x, y ) the ground's height; half: the square's half side
- * @returns [ { kind, name, paint, stops: [ [ x, y, the ground's height, the cable's ] ... ] } ], stops[ 0 ] and the last its stations
+ * @returns [ { kind, name, paint, stops: [ [ x, y, the ground's height, the cable's ] ... ] } ], stops[ 0 ] and the last its stations (a zip line's first is its top, with how far it sags, in thousandths, after)
  */
 export function planCableways( pieces, towers, { lie, half } ) {
 
@@ -69,7 +71,8 @@ export function planCableways( pieces, towers, { lie, half } ) {
 		const all = long( line ), lift = LIFTS[ kind ], [ mx, my ] = spotOn( line, all / 2 );
 		if ( all < 90 || all > 6000 || mx < - half || mx >= half || my < - half || my >= half ) continue;
 		// (The way back, where it's drawn as a line of its own.)
-		if ( made.some( other => other.kind === kind && Math.hypot( other.middle[ 0 ] - mx, other.middle[ 1 ] - my ) < 14 ) ) continue;
+		if ( made.some( other => other.kind === kind && Math.hypot( other.middle[ 0 ] - mx, other.middle[ 1 ] - my ) < ( lift.wide ? 14 : 1 ) ) ) continue;
+		if ( kind === 'zip_line' ) { const stops = wire( line, lift, lie ); if ( stops ) made.push( { kind, name, middle: [ mx, my ], stops } ); continue; }
 		const known = KNOWN.find( k => k.name.test( name ) );
 		let at = towers.map( p => onLine( line, p ) ).filter( p => p.off < 8 && p.d > 12 && p.d < all - 12 ).map( p => p.d );
 		// (Where it bends, it must be over one.)
@@ -96,8 +99,47 @@ export function planCableways( pieces, towers, { lie, half } ) {
 
 }
 
+// A zip line, from its top to its foot, straight: null if the ground (or what's known of it) is in its way.
+function wire( line, { ends, sag, clear }, lie ) {
+
+	const spots = [ line[ 0 ], line.at( - 1 ) ].map( p => [ ...p, Math.max( 0, lie( ...p ) ) ] );
+	if ( spots[ 0 ][ 2 ] < spots[ 1 ][ 2 ] ) spots.reverse();
+	const far = Math.hypot( spots[ 1 ][ 0 ] - spots[ 0 ][ 0 ], spots[ 1 ][ 1 ] - spots[ 0 ][ 1 ] ), n = Math.max( 4, Math.round( far / 15 ) );
+	if ( far < 60 ) return null;
+	// (Its top on a taller tower where it has to be, or the wire drawn tighter.)
+	for ( const tight of [ 1, 0.5, 0.25 ] ) for ( const more of [ 0, 3, 6, 9 ] ) {
+
+		const [ p, q ] = spots.map( ( s, i ) => [ ...s, s[ 2 ] + ends[ i ] + ( i ? 0 : more ) ] );
+		let free = true;
+		for ( let k = 1; k < n && free; k ++ ) { const t = k / n, x = p[ 0 ] + ( q[ 0 ] - p[ 0 ] ) * t, y = p[ 1 ] + ( q[ 1 ] - p[ 1 ] ) * t; free = hang( p, q, t, sag * tight ) - Math.max( 0, lie( x, y ) ) > clear; }
+		if ( free ) return [ p, q ].map( ( s, i ) => i ? s : [ ...s, sag * tight * 1000 ] );
+
+	}
+
+	return null;
+
+}
+
 /** How high the cable is `t` of the way (0 to 1) between two of a cableway's towers. */
 export const hang = ( p, q, t, sag ) => p[ 3 ] + ( q[ 3 ] - p[ 3 ] ) * t - 4 * sag * Math.hypot( q[ 0 ] - p[ 0 ], q[ 1 ] - p[ 1 ] ) * t * ( 1 - t );
+
+/**
+ * Whether a tree at (x, y) would stand in a cableway's way: the wood's felled in a strip under one, but where it hangs far over it.
+ * @param at( x, y ) the ground's height
+ */
+export function swathOf( lifts, at ) {
+
+	const spans = ( lifts ?? [] ).flatMap( ( { kind, stops } ) => stops.slice( 1 ).map( ( q, i ) => [ stops[ i ], q, LIFTS[ kind ].wide / 2 + 4.5, kind === 'zip_line' ? stops[ 0 ][ 4 ] / 1000 : LIFTS[ kind ].sag ] ) );
+	if ( ! spans.length ) return () => false;
+	return ( x, y ) => spans.some( ( [ p, q, wide, sag ] ) => {
+
+		const ex = q[ 0 ] - p[ 0 ], ey = q[ 1 ] - p[ 1 ], l = Math.hypot( ex, ey ) || 1, along = ( ( x - p[ 0 ] ) * ex + ( y - p[ 1 ] ) * ey ) / l;
+		if ( along < - 9 || along > l + 9 || Math.abs( ( x - p[ 0 ] ) * ey - ( y - p[ 1 ] ) * ex ) / l > wide ) return false;
+		return hang( p, q, Math.max( 0, Math.min( 1, along / l ) ), sag ) - at( x, y ) < 28;
+
+	} );
+
+}
 
 // Its towers made tall enough for the cable to clear the ground between them (less so near the stations).
 function raise( stops, { sag, clear }, lie ) {

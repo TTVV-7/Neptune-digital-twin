@@ -3,7 +3,7 @@ import assert from 'node:assert/strict';
 import test from 'node:test';
 import { Matrix4, Object3D, Quaternion, Vector3 } from 'three';
 import { buildCableways } from '../src/drive-app/city/cable-cars.js';
-import { LIFTS, hang, planCableways } from '../src/drive-app/city/cableways.js';
+import { LIFTS, hang, planCableways, swathOf } from '../src/drive-app/city/cableways.js';
 import { turnThings, turningCount } from '../src/drive-app/city/turning.js';
 
 const flat = () => 4, plan = ( pieces, towers = [], more = {} ) => planCableways( pieces, towers, { lie: flat, half: 500, ...more } );
@@ -58,6 +58,56 @@ test( 'known towers have their own heights', () => {
 	// (Its cables go on into its stations.)
 	assert.ok( stops[ 0 ][ 0 ] < - 478 && stops.at( - 1 )[ 0 ] > 368 );
 	assert.ok( paint );
+
+} );
+
+test( 'a zip line runs down from its higher end, clear of the ground, or not at all', () => {
+
+	const lie = x => 40 + x / 10, [ one ] = planCableways( [ { kind: 'zip_line', name: 'Z', line: [ [ - 100, 0 ], [ 200, 0 ] ] } ], [], { lie, half: 1000 } );
+	assert.equal( one.stops.length, 2 );
+	assert.deepEqual( one.stops[ 0 ].slice( 0, 2 ), [ 200, 0 ] );
+	assert.ok( one.stops[ 0 ][ 3 ] > one.stops[ 1 ][ 3 ] && one.stops[ 0 ][ 4 ] > 0 );
+	for ( let t = 0.05; t < 1; t += 0.05 ) assert.ok( hang( one.stops[ 0 ], one.stops[ 1 ], t, one.stops[ 0 ][ 4 ] / 1000 ) - lie( 200 - 300 * t ) > 2.9 );
+	const hill = x => 100 - Math.abs( x );
+	assert.equal( planCableways( [ { kind: 'zip_line', name: 'Z', line: [ [ - 100, 0 ], [ 100, 0 ] ] } ], [], { lie: hill, half: 1000 } ).length, 0 );
+
+} );
+
+test( 'no tree grows into a lift or a zip line, but a wood stays under one that hangs far over it', () => {
+
+	const low = swathOf( [ { kind: 'chair_lift', stops: [ [ 0, 0, 0, 10 ], [ 100, 0, 0, 10 ] ] }, { kind: 'zip_line', stops: [ [ 0, 50, 0, 10, 22 ], [ 100, 50, 0, 6 ] ] } ], () => 0 );
+	assert.ok( low( 50, 5 ) && low( 50, 53 ) && ! low( 50, 9 ) && ! low( 50, 25 ) && ! low( 130, 0 ) );
+	assert.ok( ! swathOf( [ { kind: 'cable_car', stops: [ [ 0, 0, 0, 80 ], [ 100, 0, 0, 80 ] ] } ], () => 0 )( 50, 0 ) );
+	assert.ok( ! swathOf( null, () => 0 )( 0, 0 ) );
+
+} );
+
+test( 'the people on a zip line stay on its wire, all the way down', () => {
+
+	const list = planCableways( [ { kind: 'zip_line', name: 'Z', line: [ [ - 100, 0 ], [ 200, 50 ] ] } ], [], { lie: x => 40 - x / 10, half: 1000 } ), group = buildCableways( list ), scene = new Object3D(), matrix = new Matrix4(), at = new Vector3(), turn = new Quaternion(), size = new Vector3();
+	scene.add( group );
+	const mesh = group.children.find( m => m.isInstancedMesh && m.name === 'cableway-zip_line' );
+	let far = 0, near = 1e9;
+	for ( let k = 0; k < 600; k ++ ) {
+
+		turnThings( 0.1, scene );
+		for ( let i = 0; i < mesh.count; i ++ ) {
+
+			mesh.getMatrixAt( i, matrix );
+			matrix.decompose( at, turn, size );
+			if ( size.x < 0.5 ) continue;
+			const t = ( - at.x + 100 ) / 300;
+			assert.ok( t > 0 && t < 1 && Math.abs( at.z - 50 * t ) < 0.2 );
+			assert.ok( Math.abs( at.y - hang( list[ 0 ].stops[ 0 ], list[ 0 ].stops[ 1 ], t, list[ 0 ].stops[ 0 ][ 4 ] / 1000 ) ) < 0.4 );
+			far = Math.max( far, t ), near = Math.min( near, t );
+
+		}
+
+	}
+
+	assert.ok( far > 0.97 && near < 0.03 );
+	scene.remove( group );
+	turnThings( 0.1, scene );
 
 } );
 
