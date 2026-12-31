@@ -7,6 +7,8 @@
 // a road, the road keeps its own heights (bedsOf, city.ground.beds) with the land drawn under it, and build.js's
 // groundHeight answers with them, so what's laid, painted, stood or driven on the road is all at one height.
 
+import { smallLoops } from './rings.js';
+
 const STEP = 5;		// m between the points a height's worked out at
 const CUTS = 300;	// passes at most over the streets that are too steep
 const PASSES = 90;	// each evens over about 3.5 m more: all of them, over some 35 m either way
@@ -16,8 +18,11 @@ const LANE = 2.95;	// m: half the width of the narrowest street that isn't a lan
 const HALVES = 6, STRIP = 15, TERRACE = 2.5, SPLIT = 4;	// m between the edges of two streets that run side by side, less than which they're one road's halves, or with one name (a strip of trees or tram tracks between); and m up or down between two that are not, or with one name
 const MOUTH = 5;	// m past a street's sidewalk over which a driveway goes over from its slope to its own
 const NARROW = 2.6;	// m between two streets' edges, less than which there's no room for a sidewalk to climb from one to the other
+const OVERLAP = 3.5;	// m one street's asphalt can be over another's that it lies across, and still be brought to it
 const FORK = 0.75;	// two streets whose directions are closer than this (a cosine: some 40 degrees) leave a junction side by side
 const STEEPEST = 0.3;	// how steep a street gets: San Francisco's and Pittsburgh's worst are about that, and past it it's a cliff the height map has, or a tower on one
+const LEVEL = 0.03, TILT = 0.07;	// how steep a roundabout gets, and any other small loop of streets (rings.js)
+const BORE = 40;	// m before a tunnel's mouth that a street is no steeper than that either
 const EASY = 1.2, ROUGH = 5;	// m/s2 up and down at 20 m/s: smooth enough as it is, and wanting all of it
 
 /**
@@ -25,9 +30,10 @@ const EASY = 1.2, ROUGH = 5;	// m/s2 up and down at 20 m/s: smooth enough as it 
  * @param ground( x, y ) the land's height
  * @param half half the square's side (m): what's by its edge keeps its height, so that the next square's road meets it
  * (Or by another edge, `edge( x, y )`; and no street moved more than `most` m.)
+ * `bores`: [ x, y ] of each end of a tunnel for cars.
  * @returns Map of id -> how high it is, `d` m along
  */
-export function roadProfiles( roads, ground, half, { most = MOST, steepest = STEEPEST, edge = ( x, y ) => Math.abs( x ) > half - 12 || Math.abs( y ) > half - 12 } = {} ) {
+export function roadProfiles( roads, ground, half, { most = MOST, steepest = STEEPEST, bores = [], edge = ( x, y ) => Math.abs( x ) > half - 12 || Math.abs( y ) > half - 12 } = {} ) {
 
 	const nodes = new Map(), xs = [], ys = [], raw = [], fixed = [], links = [], runs = [];
 	let land = ground;
@@ -68,6 +74,30 @@ export function roadProfiles( roads, ground, half, { most = MOST, steepest = STE
 
 	}
 
+	// A roundabout is all but level, and a small loop of town streets isn't steep.
+	const easy = new Map(), proper = new Set();
+	for ( const { at, wide } of runs ) if ( wide >= LANE ) for ( let i = 1; i < at.length; i ++ ) { proper.add( at[ i ] * xs.length + at[ i - 1 ] ); proper.add( at[ i - 1 ] * xs.length + at[ i ] ); }
+	const wideOnly = links.map( ( by, i ) => { const list = []; for ( let k = 0; k < by.length; k += 2 ) if ( proper.has( i * xs.length + by[ k ] ) ) list.push( by[ k ], by[ k + 1 ] ); return list; } );
+	for ( const { round, points } of smallLoops( xs, ys, wideOnly ) ) points.forEach( ( a, k ) => {
+
+		const b = points[ ( k + 1 ) % points.length ], key = Math.min( a, b ) * xs.length + Math.max( a, b );
+		easy.set( key, Math.min( easy.get( key ) ?? Infinity, round ? LEVEL : TILT ) );
+
+	} );
+
+	// A street comes up to a tunnel's mouth all but level, with the hill over it: the height map has it climbing onto the hill.
+	const bored = new Set( bores.map( keyOf ).map( key => nodes.get( key ) ) );
+	for ( const { at, along } of runs ) for ( const [ from, by ] of [ [ 0, 1 ], [ at.length - 1, - 1 ] ] ) if ( bored.has( at[ from ] ) && ! fixed[ at[ from ] ] ) {
+
+		for ( let k = from; at[ k + by ] !== undefined && Math.abs( along[ k + by ] - along[ from ] ) < BORE; k += by ) {
+
+			const key = Math.min( at[ k ], at[ k + by ] ) * xs.length + Math.max( at[ k ], at[ k + by ] );
+			easy.set( key, Math.min( easy.get( key ) ?? Infinity, TILT ) );
+
+		}
+
+	}
+
 	// A dead end stays as it is: it may be where a bridge or a tunnel begins. But one that stops on another street, where
 	// the map has no shared point, is as high as that is there.
 	const count = xs.length, ends = new Set(), tied = [], on = new Map(), cells = new Map(), cellOf = ( x, y ) => Math.floor( x / 10 ) * 65536 + Math.floor( y / 10 );
@@ -76,10 +106,10 @@ export function roadProfiles( roads, ground, half, { most = MOST, steepest = STE
 
 		for ( const i of [ at[ 0 ], at[ at.length - 1 ] ] ) {
 
-			if ( links[ i ].length > 2 || fixed[ i ] ) continue;
+			if ( links[ i ].length > 2 || fixed[ i ] || bored.has( i ) ) continue;
 			fixed[ i ] = true;
 			ends.add( i );
-			let least = TIE, by = null;
+			let least = Infinity, by = null;
 			for ( let dx = - 10; dx <= 10; dx += 10 ) for ( let dy = - 10; dy <= 10; dy += 10 ) {
 
 				const list = cells.get( cellOf( xs[ i ] + dx, ys[ i ] + dy ) ) ?? [];
@@ -88,7 +118,8 @@ export function roadProfiles( roads, ground, half, { most = MOST, steepest = STE
 					const [ other, a, b ] = [ list[ k ], list[ k + 1 ], list[ k + 2 ] ];
 					if ( other === run || a === i || b === i ) continue;
 					const ex = xs[ b ] - xs[ a ], ey = ys[ b ] - ys[ a ], t = Math.max( 0, Math.min( 1, ( ( xs[ i ] - xs[ a ] ) * ex + ( ys[ i ] - ys[ a ] ) * ey ) / ( ex * ex + ey * ey || 1 ) ) ), d = Math.hypot( xs[ a ] + ex * t - xs[ i ], ys[ a ] + ey * t - ys[ i ] );
-					if ( d < least ) { least = d; by = [ i, a, b, t ]; on.set( i, other ); }
+					// (Anywhere on its asphalt.)
+					if ( d < least && d < Math.max( TIE, runs[ other ].wide ) ) { least = d; by = [ i, a, b, t ]; on.set( i, other ); }
 
 				}
 
@@ -150,7 +181,7 @@ export function roadProfiles( roads, ground, half, { most = MOST, steepest = STE
 		// and all of its climb came in the few metres between them.)
 		if ( joins[ at[ k ] ] <= 4 && k < at.length - 1 ) continue;
 		const short = joins[ at[ from ] ] > 4 && joins[ at[ k ] ] > 4 ? Math.max( 0.35, Math.min( 1, ( along[ k ] - along[ from ] - 8 ) / 24 ) ) : 1;
-		for ( let n = from + 1; n <= k; n ++ ) if ( ! ( still[ at[ n - 1 ] ] && still[ at[ n ] ] ) && at[ n ] !== at[ n - 1 ] ) over.push( at[ n - 1 ], at[ n ], Math.max( 0.5, along[ n ] - along[ n - 1 ] ) * steepest * short );
+		for ( let n = from + 1; n <= k; n ++ ) if ( ! ( still[ at[ n - 1 ] ] && still[ at[ n ] ] ) && at[ n ] !== at[ n - 1 ] ) over.push( at[ n - 1 ], at[ n ], Math.max( 0.5, along[ n ] - along[ n - 1 ] ) * Math.min( steepest * short, easy.get( Math.min( at[ n ], at[ n - 1 ] ) * count + Math.max( at[ n ], at[ n - 1 ] ) ) ?? Infinity ) );
 		from = k;
 
 	}
@@ -249,7 +280,7 @@ export function roadProfiles( roads, ground, half, { most = MOST, steepest = STE
 				if ( list[ n ] === run || other < wide || other === wide && list[ n ] > run || other < LANE || a === i || b === i ) continue;
 				const ex = xs[ b ] - xs[ a ], ey = ys[ b ] - ys[ a ], t = Math.max( 0, Math.min( 1, ( ( xs[ i ] - xs[ a ] ) * ex + ( ys[ i ] - ys[ a ] ) * ey ) / ( ex * ex + ey * ey || 1 ) ) );
 				const gap = Math.hypot( xs[ a ] + ex * t - xs[ i ], ys[ a ] + ey * t - ys[ i ] ) - wide - other;
-				if ( gap >= least || ( meet( run, list[ n ], xs[ i ], ys[ i ] ) ? was || ! ( t > 0 && t < 1 ) || Math.abs( ux * ex + uy * ey ) < FORK * long * Math.hypot( ex, ey ) : Math.abs( raw[ i ] - raw[ a ] - ( raw[ b ] - raw[ a ] ) * t ) > TERRACE ) ) continue;
+				if ( gap >= least || ( meet( run, list[ n ], xs[ i ], ys[ i ] ) ? was || ! ( t > 0 && t < 1 ) || Math.abs( ux * ex + uy * ey ) < FORK * long * Math.hypot( ex, ey ) : Math.abs( raw[ i ] - raw[ a ] - ( raw[ b ] - raw[ a ] ) * t ) > ( gap < - 0.5 ? OVERLAP : TERRACE ) ) ) continue;
 				least = gap;
 				by = [ i, a, b, t, Math.min( 1, ( NARROW - gap ) / 1.5 ) ];
 

@@ -2555,7 +2555,9 @@ function buildBuildings( city, colliders, at, exclude, { parkades = [], wet = nu
 	// the wall's ground floor is left open its width, so it can be driven through (passages.js
 	// lines the way inside). Their stretches, by 50 m square.
 	const through = new Map();
-	for ( const [ flat, width ] of city.passages ?? [] ) for ( let i = 0; i + 3 < flat.length; i += 2 ) {
+	// (And a car tunnel's mouth, or its way down, under a house: `level`, how high it runs at both ends, as only a wall it comes out through is left open.)
+	const bored = city.roads.filter( road => road[ 6 ] && road[ 3 ] && road[ 2 ] !== 'path' );
+	for ( const [ flat, width, , level = null ] of [ ...city.passages ?? [], ...bored ] ) for ( let i = 0; i + 3 < flat.length; i += 2 ) {
 
 		let ax = flat[ i ] / 10, ay = flat[ i + 1 ] / 10, bx = flat[ i + 2 ] / 10, by = flat[ i + 3 ] / 10;
 		const l = Math.hypot( bx - ax, by - ay );
@@ -2563,7 +2565,7 @@ function buildBuildings( city, colliders, at, exclude, { parkades = [], wet = nu
 		// (A little past each end: the way stops at the wall's line, and the wall is drawn a touch inside it.)
 		const ex = ( bx - ax ) / l * 1.5, ey = ( by - ay ) / l * 1.5;
 		ax -= ex; ay -= ey; bx += ex; by += ey;
-		const seg = { ax, ay, bx, by, half: width / 2 + 0.45 };
+		const seg = { ax, ay, bx, by, half: width / 2 + 0.45, level: level ? [ level[ i / 2 ] / 10, level[ i / 2 + 1 ] / 10 ] : null };
 		for ( let x = Math.floor( Math.min( ax, bx ) / 50 ); x <= Math.floor( Math.max( ax, bx ) / 50 ); x ++ ) for ( let y = Math.floor( Math.min( ay, by ) / 50 ); y <= Math.floor( Math.max( ay, by ) / 50 ); y ++ ) {
 
 			const key = `${ x },${ y }`;
@@ -2749,6 +2751,7 @@ function buildBuildings( city, colliders, at, exclude, { parkades = [], wet = nu
 				if ( sin < 0.35 ) continue;
 				const t = ( ( w.ax - a.x ) * sy - ( w.ay - a.y ) * sx ) / cross, u = ( ( w.ax - a.x ) * ry - ( w.ay - a.y ) * rx ) / cross;
 				if ( u < 0 || u > 1 || t < - 0.05 || t > 1.05 ) continue;
+				if ( w.level && Math.abs( at( a.x + rx * t, a.y + ry * t ) - w.level[ 0 ] - ( w.level[ 1 ] - w.level[ 0 ] ) * u ) > 2.2 ) continue;
 				const reach = w.half / sin / length;
 				openings.push( [ Math.max( 0, t - reach ), Math.min( 1, t + reach ) ] );
 
