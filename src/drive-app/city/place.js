@@ -34,7 +34,7 @@ import { MILLS, millOf, millsRecord } from './windmills-plan.js';
 import { apronOf, isCampus, planServices, serviceZone } from './services-plan.js';
 import { planPlatforms, platformZone, ringOf } from './platforms-plan.js';
 import { faithOf, planPart, planWorship, wallOf, zoneOf } from './worship-plan.js';
-import { isLighthouse, paintOf, planWorks } from './works-plan.js';
+import { isLighthouse, paintOf, planWorks, stackOf } from './works-plan.js';
 import { OWN_BRIDGES, layBridge, layWay, sectionOn, walksOn } from './own-bridges.js';
 import { infill, keepsOff } from './city-infill.js';
 import { joinPieces, jointSpots, sharesOf } from './flag-spans.js';
@@ -1065,15 +1065,29 @@ export async function buildPlace( { lat, lon, half: asked, most = Infinity, name
 
 		}
 
+		// (And a chimney: not a tower of windows.)
+		for ( let i = found.length - 1; i >= 0; i -- ) {
+
+			const { ring, area, part, p, top, floor } = found[ i ], tall = heightOf( p ) ?? 0;
+			if ( part || floor > 0 || tall < 18 ) continue;
+			const r = stackOf( ring, area, { ...p, '@name': p[ '@name' ] ?? ( /"primary":"[^"]/.test( p.names ?? '' ) ? 'named' : '' ) }, tall );
+			if ( ! r ) continue;
+			list.push( [ 'chimney', ring.reduce( ( sum, c ) => sum + c[ 0 ], 0 ) / ring.length, ring.reduce( ( sum, c ) => sum + c[ 1 ], 0 ) / ring.length, r, Math.min( 420, Math.max( tall, top ) ), hash( String( p.id ) ) ] );
+			found.splice( i, 1 );
+
+		}
+
 		const round = ( x, y, r ) => Array.from( { length: 16 }, ( _, i ) => [ x + Math.cos( i / 8 * Math.PI ) * r, y - Math.sin( i / 8 * Math.PI ) * r ] );
 		for ( const [ kind, x, y, r, h, pick ] of list ) {
 
-			const wide = Math.min( 1.5, Math.max( 0.6, ( h / 36 ) ** 0.6 ) ), solid = { tank: [ r - 0.04, h ], silo: [ r - 0.04, h ], waterball: [ 1.5 * wide, h * 0.68 ], waterbowl: [ 2.2 * wide, h * 0.62 ], lighthouse: [ 1.65 * Math.min( 1.5, Math.max( 0.6, ( h / 18 ) ** 0.6 ) ), h * 0.76 ] }[ kind ];
+			const wide = Math.min( 1.5, Math.max( 0.6, ( h / 36 ) ** 0.6 ) ), solid = { tank: [ r - 0.04, h ], silo: [ r - 0.04, h ], waterball: [ 1.5 * wide, h * 0.68 ], waterbowl: [ 2.2 * wide, h * 0.62 ], cooling: [ r * 0.5, h * 0.86 ], gasholder: [ r * 0.93, h * 0.42 ], lookoutstone: [ 1.6, h * 0.8 ], lookoutwood: [ 2.6 * Math.min( 1.5, Math.max( 0.6, ( h / 12 ) ** 0.6 ) ), 0.4 ], lookoutsteel: [ 3 * Math.min( 1.5, Math.max( 0.6, ( h / 28 ) ** 0.6 ) ), 0.4 ], chimney: [ r * 0.6, h * 0.97 ], lighthouse: [ 1.65 * Math.min( 1.5, Math.max( 0.6, ( h / 18 ) ** 0.6 ) ), h * 0.76 ] }[ kind ];
 			if ( ! solid ) continue;
-			const own = under( x, y );
+			let own = under( x, y );
+			// (A cooling tower or a gasholder the map has as a building: the model stands in its place.)
+			if ( own && /^(cooling|gasholder)$/.test( kind ) ) { found.splice( found.indexOf( own ), 1 ); own = null; }
 			// (One that's a building on the map already goes on being it, painted as the model is.)
 			if ( own && kind !== 'lighthouse' ) { own.kind = 'tank'; own.p = { ...own.p, paint: paintOf( kind, x, y, pick ) }; continue; }
-			push( round( x, y, solid[ 0 ] ), { id: `works:${ Math.round( x ) },${ Math.round( y ) }`, class: 'tank', height: Math.round( solid[ 1 ] * 10 ) / 10, paint: kind === 'waterbowl' ? 0xc9c5ba : paintOf( kind, x, y, pick ) }, false );
+			push( round( x, y, solid[ 0 ] ), { id: `works:${ Math.round( x ) },${ Math.round( y ) }`, class: 'tank', height: Math.round( solid[ 1 ] * 10 ) / 10, paint: kind === 'cooling' ? 0x77756e : kind === 'gasholder' ? 0x5c7468 : /^(waterbowl|chimney|lookout\w+)$/.test( kind ) ? 0xc9c5ba : paintOf( kind, x, y, pick ) }, false );
 
 		}
 

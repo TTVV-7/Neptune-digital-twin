@@ -1,5 +1,5 @@
 // What stands on its own round a place, wherever the world map has it: storage tanks, silos, water towers, phone and radio masts,
-// tall floodlights, harbour lights and lighthouses. Which is where, how big and of which kind; works.js draws them. Plain sums.
+// tall floodlights, harbour lights and lighthouses, lookout towers, cooling towers, gasholders and sirens. Which is where, how big and of which kind; works.js draws them. Plain sums.
 
 const tagsOf = p => { if ( ! p.source_tags ) return {}; try { return JSON.parse( p.source_tags ) ?? {}; } catch { return {}; } };
 const metres = said => { const v = parseFloat( said ); return Number.isFinite( v ) && v > 0 ? /ft|'/.test( said ) ? v * 0.3048 : v : null; };
@@ -10,6 +10,18 @@ const CAPS = { red: 1, green: 2 };
 
 /** Whether a building is a lighthouse: by its name, or the map's word for it. */
 export const isLighthouse = ( p, area ) => area < 260 && ( p.class === 'lighthouse' || LIGHT.test( p[ '@name' ] ?? '' ) ) && ! /museum|hotel|restaurant|cafe|inn\b|church|school|road|keeper/i.test( p[ '@name' ] ?? '' );
+
+/**
+ * How wide a building that can only be a chimney is (its radius, m), or 0: round, without a name, a use or floors of its own, and far
+ * taller than it's wide. (The map has the stacks of the world's power stations and mills as no more than that.)
+ */
+export function stackOf( ring, area, p, tall ) {
+
+	if ( ring.length < 8 || tall < 18 || p[ '@name' ] || p.num_floors > 0 || ! /^(|industrial|chimney|outbuilding|service)$/.test( p.class ?? '' ) || ! /^(|industrial|outbuilding|service)$/.test( p.subtype ?? '' ) ) return 0;
+	const x = ring.reduce( ( s, q ) => s + q[ 0 ], 0 ) / ring.length, y = ring.reduce( ( s, q ) => s + q[ 1 ], 0 ) / ring.length, r = Math.max( ...ring.map( q => Math.hypot( q[ 0 ] - x, q[ 1 ] - y ) ) );
+	return r > 0.8 && r < 17 && area > Math.PI * r * r * 0.8 && tall > r * 9 ? r : 0;
+
+}
 
 /**
  * @param things the map's infrastructure: [ kind of shape, ring or spot (m), properties ]
@@ -35,6 +47,8 @@ export function planWorks( things, { half, americas = false, free = () => true, 
 		area = Math.abs( area );
 		const round = ring ? Math.max( ...ring.map( q => Math.hypot( q[ 0 ] - x, q[ 1 ] - y ) ) ) : 0, tags = tagsOf( p ), said = Number.isFinite( p.height ) ? p.height : metres( tags.height ?? tags[ 'seamark:light:height' ] ?? '' ), pick = hash( x, y );
 		if ( Number( tags.layer ) < 0 || /underground/.test( tags.location ?? '' ) || ! free( x, y ) ) continue;
+		// (One that's been taken down is on the map only as what used to be there.)
+		if ( Object.keys( tags ).some( k => /^(demolished|removed|razed|destroyed|dismantled):(man_made|building|tower:type)$/.test( k ) ) ) continue;
 		const under = inside( x, y );
 		if ( p.class === 'storage_tank' || p.class === 'silo' ) {
 
@@ -55,7 +69,33 @@ export function planWorks( things, { half, americas = false, free = () => true, 
 			const h = Math.max( 16, Math.min( 75, said ?? 32 + pick % 9 ) );
 			put( americas ? pick % 3 ? 'waterball' : 'waterlegs' : 'waterbowl', x, y, 6, h, pick );
 
+		} else if ( p.class === 'cooling' ) {
+
+			// (Only the great ones: a small one's a box of fans on somebody's plant.)
+			if ( ! ring || round < 14 || area < Math.PI * round * round * 0.8 || under && under.area > area * 1.5 || near( x, y, round ) ) continue;
+			put( 'cooling', x, y, round, Math.max( round * 1.6, Math.min( 210, said ?? ( under?.high > round * 1.6 ? under.high : round * 2.4 ) ) ), pick );
+
+		} else if ( p.class === 'gasometer' ) {
+
+			if ( ! ring || round < 6 || round > 62 || area < Math.PI * round * round * 0.72 || under && ( under.area > area * 1.5 || under.area < area * 0.6 ) || near( x, y, round * 0.7 ) ) continue;
+			// (What the map calls one that holds oil or fuel, and any in America, is a tank.)
+			const gas = ! americas && ! ( tags.content && ! /gas/i.test( tags.content ) );
+			if ( gas ) put( 'gasholder', x, y, round, Math.max( 12, Math.min( 90, said ?? round * 1.25 ) ), pick );
+			else { const h = under ? Math.max( 4, under.high ) : Math.min( 40, said ?? Math.max( 6, Math.min( 16, round * 0.8 ) ) ); put( h > round * 3 ? 'silo' : 'tank', x, y, round, h, pick ); }
+
 		} else if ( under ) continue;
+		else if ( p.class === 'observation' || p.class === 'watchtower' ) {
+
+			if ( near( x, y, 10 ) || said > 90 ) continue;
+			const old = tags.ruins === 'military' || tags.military || /concrete|stone|brick/.test( `${ tags[ 'building:material' ] ?? tags.material ?? tags[ 'tower:construction' ] ?? '' }` ), wood = /wood|timber/.test( `${ tags[ 'building:material' ] ?? tags.material ?? tags[ 'tower:construction' ] ?? '' }` );
+			const kind = old ? 'lookoutstone' : wood || ! ( said > 16 ) && ! /steel|metal|lattice/.test( `${ tags.material ?? '' }${ tags[ 'tower:construction' ] ?? '' }` ) ? 'lookoutwood' : 'lookoutsteel';
+			put( kind, x, y, 3, Math.max( 5, said ?? ( kind === 'lookoutsteel' ? 24 + pick % 8 : kind === 'lookoutstone' ? 10 + pick % 3 : 9 + pick % 7 ) ), pick );
+
+		} else if ( p.class === 'siren' ) {
+
+			if ( ! near( x, y, 3 ) ) put( 'siren', x, y, 1, Math.max( 6, Math.min( 25, said ?? 10 ) ), pick );
+
+		}
 		else if ( p.class === 'mobile_phone_tower' || p.class === 'communication_tower' ) {
 
 			if ( near( x, y, 6 ) || tags[ 'tower:type' ] === 'lighting' ) continue;

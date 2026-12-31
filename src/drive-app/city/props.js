@@ -1,4 +1,5 @@
 import { airfieldTest } from './airfields.js';
+import { swathOf } from './cableways.js';
 import { UNKNOWN, canopyTrees } from './land-cover.js';
 import { atStart, inView, inYard } from './icon-places.js';
 import { lionYards } from './own-bridges.js';
@@ -268,13 +269,15 @@ export function* propsParts( city, kinds, { at, roadsNear, nearestRoad, nearestS
 	const field = airfieldTest( city.airport );
 	// (Nor before the lions at the way onto a bridge that has them, lions-gate.js.)
 	const gates = lionYards( city.bridges );
+	// (Nor in the strip felled under a ski lift or a zip line.)
+	const wires = swathOf( city.cableways, at );
 	const put = ( kind, east, north, heading, scale = 1, park = false ) => {
 
 		if ( field && ( WOOD.has( kind ) || BUSHES.has( kind ) ? field.clear( east, north ) : field.on( east, north, 5 ) ) ) return;
 		// (Nor anything on a landmark's own ground.)
 		if ( inYard( city.landmarks, east, north ) || inYard( gates, east, north ) ) return;
 		if ( BUSHES.has( kind ) && clear?.( east, north ) ) return;
-		if ( WOOD.has( kind ) && ( clear?.( east, north ) || inView( views, east, north ) || verge( east, north ) ) ) return;
+		if ( WOOD.has( kind ) && ( clear?.( east, north ) || inView( views, east, north ) || verge( east, north ) || wires( east, north ) ) ) return;
 		// (Nor a lamp in the middle of the picture a drive to a landmark begins with.)
 		if ( kind.startsWith( 'lamp' ) && atStart( views, east, north ) ) return;
 		// (Nothing on a road: a trunk or a post still in one goes to its side, or is left out.)
