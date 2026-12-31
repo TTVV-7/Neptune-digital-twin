@@ -224,6 +224,9 @@ export const METRICS = {
 	city_crash_after: { key: oneOf( SYSTEMS.flatMap( system => [ 'closed', 'graphics' ].flatMap( what => LIVED.map( ( [ name ] ) => `${ system } ${ what } ${ name }` ) ) ) ), most: 2 },
 	// The same for a page the browser closed, by how far it had got: 'iphone buildings'.
 	city_killed_at: { key: oneOf( SYSTEMS.flatMap( system => OPEN_STAGES.map( stage => `${ system } ${ stage }` ) ) ), most: 2 },
+	// The same change tried on half of iPhones (city/trial.js): how often each half opened a place, and had its
+	// page closed (at all, and as the first picture came up) or lost its 3D.
+	city_trial: { key: oneOf( [ 'usual', 'light' ].flatMap( arm => [ 'opened', 'closed', 'closed first look', 'lost' ].map( what => `${ arm } ${ what }` ) ) ), most: 10 },
 	// Whether the 3D was lost with the page out of sight (or just back), opening its place, or driving; and the
 	// part of the frame that failed in the script, by the name hold-up.js's guard has for it.
 	city_lost_while: { key: oneOf( [ 'away', 'opening', 'driving' ] ), most: 2 },

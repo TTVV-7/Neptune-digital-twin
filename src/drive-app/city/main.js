@@ -172,6 +172,7 @@ import { createTouchUi, onTouch, tapWord } from './touch-ui.js';
 import { createQuality } from './quality.js';
 import { carryOn, watchGraphics } from './graphics-lost.js';
 import { createFloor, drawRatio, MOST_PIXELS } from './picture-size.js';
+import { LIGHT_STEPS, trialArm } from './trial.js';
 import { couldNotOpen, createGuard, keepSpot, keepStage, lastSpot, lastStage, watchWait } from './hold-up.js';
 import { createYou } from './you.js';
 import { spotOfFriend } from '../friend-list.js';
@@ -1232,6 +1233,7 @@ async function openCity( id, { hold = false } = {} ) {
 	const stage = async ( value, label, step ) => { reached( step ); waiting.heard(); load?.progress( value, label ); await breathe(); };
 	$( 'go' ).disabled = true;
 	stats.add( 'city_asked', onWhat() );
+	countTrial( 'opened' );
 	waiting.start();
 	view.opening = true;
 	view.drawn = 0;
@@ -2654,6 +2656,10 @@ const quality = createQuality( {
 quality.off = plainlyHigh;
 if ( touch && params.get( 'quality' ) === 'high' ) quality.set( 0 );
 else if ( touch && lastPage.killed ) quality.set( Math.max( 3, quality.level ) );
+// (Half of iPhones start lighter, as a trial: trial.js.)
+const trial = trialArm( { system: systemOf( { agent: navigator.userAgent, touches: navigator.maxTouchPoints } ), storage: ( () => { try { return localStorage; } catch { return null; } } )() } );
+const countTrial = what => { if ( trial ) stats.add( 'city_trial', `${ trial } ${ what }` ); };
+if ( trial === 'light' && ! plainlyHigh ) quality.set( Math.max( LIGHT_STEPS, quality.level ) );
 
 // Which system, and how long the page had been open (stats-protocol.js's city_crash_after).
 function countCrash( what, seconds ) {
@@ -2680,6 +2686,8 @@ if ( lastPage.killed ) {
 	if ( lastPage.lived !== null ) countCrash( 'closed', lastPage.lived );
 	if ( lastReached ) stats.once( 'city_killed_at', `${ systemOf( { agent: navigator.userAgent, touches: navigator.maxTouchPoints } ) } ${ lastReached }` );
 	stats.once( 'city_killed_while', lastPage.opening ? 'opening' : 'driving' );
+	countTrial( 'closed' );
+	if ( lastReached === 'first look' ) countTrial( 'closed first look' );
 	// (Closed a second time in the one tab: the smaller square didn't fit either.)
 	if ( lastPage.kills > 1 ) stats.once( 'city_killed_while', 'again' );
 	console.warn( 'City Drive: the last page here was closed by the browser', lastPage.kills );
@@ -2692,6 +2700,7 @@ watchGraphics( renderer.domElement, {
 
 		wentWrong( 'graphics_lost', { once: true } );
 		countCrash( 'graphics', performance.now() / 1000 );
+		countTrial( 'lost' );
 		stats.once( 'city_lost_while', away ? 'away' : view.opening || window.cityLoad?.active || ! city ? 'opening' : 'driving' );
 		if ( ! away ) floor?.lower();
 
