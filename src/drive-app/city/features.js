@@ -606,7 +606,7 @@ export function buildFeatures( features, at, { built = () => false, walled = bui
 			if ( skip?.( e, n ) || built( e, n ) || ( camps ? /^(sea|lake)$/.test( kindAt( e, n ) ) : kindAt( e, n ) !== 'land' ) ) continue;
 			const sn = Math.sin( heading ), cs = Math.cos( heading );
 			const spot = ( along, across ) => [ e + sn * along + cs * across, n + cs * along - sn * across ];
-			plain.ring( [ [ - 1, - 1 ], [ 1, - 1 ], [ 1, 1 ], [ - 1, 1 ] ].map( ( [ a, c ] ) => new Vector2( ...spot( a * 4.8, c * 2.4 ) ) ), 0xa9a498, 0.05 );
+			plain.ring( [ [ - 1, - 1 ], [ 1, - 1 ], [ 1, 1 ], [ - 1, 1 ] ].map( ( [ a, c ] ) => new Vector2( ...spot( a * 4.8, c * 2.4 ) ) ), camps ? 0x948870 : 0xa9a498, 0.05 );
 			// (A campground's own: a table and a ring of stones for the fire on every pitch, and on some a tent.)
 			const stands = camps?.[ i / 3 ][ 3 ] ?? RV;
 			if ( camps ) {
