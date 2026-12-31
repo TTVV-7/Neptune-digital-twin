@@ -826,6 +826,8 @@ export const ICON_PLACES = [
 	// Second Narrows (scripts/blender/grain.py, narrows.py): the grain elevator and its berth, the road bridge, and the railway's with the span that lifts (rail-bridges.js has its rails).
 	{ id: 'vancouver-grain', lat: 49.291409, lon: - 123.030685, far: 1800, reach: 90, heading: 50.5, size: [ 520, 460 ], clear: [ [ - 270, - 5, 285, 112 ], [ - 270, - 200, - 20, - 70 ], [ - 70, - 95, - 20, 5 ] ], flat: [ - 262, 14, 268, 104 ], evened: true, level: 3, works: [ [ - 265, 0, 275, 110 ] ], stand: [ - 235, - 20, - 120, - 90 ],
 		parts: [ [ 'port-bulker', - 128.6, - 153, - 158.7, 0 ] ] },
+	// Port Moody's old power station (scripts/blender/thermal.py): six boilers in their steel frames and the hall behind them, on the shore.
+	{ id: 'vancouver-thermal', lat: 49.29898, lon: - 122.89025, far: 900, reach: 150, heading: 49.9, size: [ 284, 170 ], clear: [ - 168, - 73, 120, 44 ], foot: [ - 70, 22 ], flat: [ - 168, - 73, 120, 24 ], works: [ [ - 168, - 73, 120, 42 ], [ - 60, 42, 40, 104 ] ], stand: [ - 130, 24, - 30, 4 ] },
 	// The old sugar refinery on the south shore (scripts/blender/sugar.py): the brick works on the street, the silos, the raw sugar's shed.
 	{ id: 'vancouver-sugar', lat: 49.2844, lon: - 123.0813, far: 1500, reach: 90, heading: 90, size: [ 190, 380 ], clear: [ [ - 100, - 45, 90, 152 ], [ 0, - 145, 48, - 30 ], [ - 36, - 92, 6, - 34 ], [ 40, - 56, 88, 32 ] ], stand: [ - 118, 160, - 60, 90 ], open: 10 },
 	// The old shipyard at the foot of Lonsdale (scripts/blender/shipyards.py): its yellow crane, red-roofed shops and steel frame, the restaurant on the point; the white hotel behind.
