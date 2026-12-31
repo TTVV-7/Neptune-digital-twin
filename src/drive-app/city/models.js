@@ -398,16 +398,19 @@ export function buildModels( models, extras, at, footprints, { skip = null, road
 	let parkedCount = 0, roadworks = 0;
 	// The buses in at their stops: { e, n, heading, length, width }, each with its door by the stop's sign, out of the way of the
 	// crossings. (Where the traffic has to get past them: drivers.js.)
-	const buses = [], [ busKind, busesIn ] = BUSES[ city?.region ] ?? [];
+	// (At a bus station most bays have one in, whatever the city, on lanes too narrow for a street's.)
+	const buses = [], [ busKind = 'citybus', busesIn = 0 ] = BUSES[ city?.region ] ?? [], bays = new Set();
+	for ( let i = 0; i + 1 < ( city?.busbays?.length ?? 0 ); i += 2 ) bays.add( `${ city.busbays[ i ] },${ city.busbays[ i + 1 ] }` );
 	if ( fleet[ busKind ] ) for ( let i = 0; i + 1 < ( stops?.length ?? 0 ); i += 2 ) {
 
-		if ( hash( stops[ i ], stops[ i + 1 ] ) > busesIn ) continue;
+		const bay = bays.has( `${ stops[ i ] },${ stops[ i + 1 ] }` );
+		if ( hash( stops[ i ], stops[ i + 1 ] ) > ( bay ? 0.7 : busesIn ) ) continue;
 		const x = stops[ i ] / 10, y = stops[ i + 1 ] / 10, { length, width: wide, hex } = fleet[ busKind ];
 		let best = null, least = 12;
 		for ( const [ id, p ] of lines.entries() ) {
 
 			const [ , width, kind, decks ] = roads[ id ];
-			if ( kind === 'path' || decks || width < 8.5 ) continue;
+			if ( kind === 'path' || decks || width < ( bay ? 3.4 : 8.5 ) ) continue;
 			for ( let k = 0; k + 1 < p.length; k ++ ) {
 
 				const dx = p[ k + 1 ].x - p[ k ].x, dy = p[ k + 1 ].y - p[ k ].y, long = Math.hypot( dx, dy );
@@ -422,9 +425,9 @@ export function buildModels( models, extras, at, footprints, { skip = null, road
 
 		if ( ! best ) continue;
 		// (On the side they drive on it goes the way the line does; on the other, back along it.)
-		const { id, width, side } = best, way = side * hand > 0 ? 1 : - 1, out = side * ( width / 2 - wide / 2 - 0.22 ), back = - way * ( length / 2 - 1.3 );
+		const { id, width, side } = best, way = side * hand > 0 ? 1 : - 1, out = side * Math.max( 0, width / 2 - wide / 2 - 0.22 ), back = - way * ( length / 2 - 1.3 );
 		const spot = ( d, o ) => [ best.e + best.ux * d + best.uy * o, best.n + best.uy * d - best.ux * o ], [ e, n ] = spot( back, out ), heading = Math.atan2( best.ux * way, best.uy * way );
-		if ( skip?.( e, n ) || [ - 5, 0, 5 ].some( d => crossing( ...spot( back + d, out ), id, width / 2 + 6 ) || ! roadsNear( ...spot( back + d, out ) ) ) || buses.some( bus => Math.hypot( bus.e - e, bus.n - n ) < 14 ) ) continue;
+		if ( skip?.( e, n ) || [ - 5, 0, 5 ].some( d => crossing( ...spot( back + d, out ), id, bay ? 3.4 : width / 2 + 6 ) || ! roadsNear( ...spot( back + d, out ) ) ) || buses.some( bus => Math.hypot( bus.e - e, bus.n - n ) < 14 ) ) continue;
 		buses.push( { e, n, heading, length, width: wide } );
 		atCurb( e, n, heading, Math.atan2( at( ...spot( back + way * 3, out ) ) - at( ...spot( back - way * 3, out ) ), 6 ), 1, hex, busKind );
 

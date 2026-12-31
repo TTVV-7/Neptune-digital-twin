@@ -89,6 +89,8 @@ export const SMASH = {
 	bench: [ 'Bench', 30, 0.8, 0.03 ],
 	picnic: [ 'Picnic table', 40, 1, 0.04 ],
 	campTable: [ 'Picnic table', 40, 1, 0.04 ],
+	domeTent: [ 'Tent', 60, 1.3, 0.02 ],
+	cabinTent: [ 'Family tent', 80, 1.7, 0.02 ],
 	flowerbed: [ 'Flower bed', 15, 0.8, 0.01 ],
 	bollard: [ 'Bollard', 20, 0.3, 0.04 ],
 	dockpost: [ 'Dock post', 25, 0.4, 0.02 ],

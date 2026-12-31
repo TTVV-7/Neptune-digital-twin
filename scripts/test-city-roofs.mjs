@@ -1,7 +1,7 @@
 // City Drive's roofs on posts and its gas stations (roofs-plan.js, open-roofs.js).
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import { boxOf, planRoof, planStations } from '../src/drive-app/city/roofs-plan.js';
+import { OPEN_ROOF, boxOf, planRoof, planStations, shelterRoofs } from '../src/drive-app/city/roofs-plan.js';
 import { buildOpenRoofs } from '../src/drive-app/city/open-roofs.js';
 
 const box = ( x0, y0, x1, y1 ) => [ [ x0, y0 ], [ x1, y0 ], [ x1, y1 ], [ x0, y1 ] ];
@@ -46,5 +46,22 @@ test( 'drawn: its deck, its band and its posts, and something to run into', () =
 	assert.ok( Math.abs( low - 1.7 ) < 1e-5 && Math.abs( high - 7.57 ) < 1e-5 && Math.abs( west + 20 ) < 1e-5 );
 	assert.equal( made.solid.children.length, made.group.children.length );
 	assert.equal( buildOpenRoofs( { list: [ one ] }, { but: new Set( [ one ] ) } ).solid, null );
+
+} );
+
+test( 'a shelter stands on posts, as a carport does', () => {
+
+	assert.ok( [ 'shelter', 'roof', 'carport' ].every( kind => OPEN_ROOF.test( kind ) ) && ! OPEN_ROOF.test( 'shed' ) );
+	const { up, posts } = planRoof( [ [ 0, 0 ], [ 20, 0 ], [ 20, 2.4 ], [ 0, 2.4 ] ] );
+	assert.ok( up > 2.2 && up < 3 && posts.length >= 3 );
+
+} );
+
+test( 'a ready-made city\'s shelters stand over their ground, and are drawn', () => {
+
+	const list = shelterRoofs( [ [ 1000, 1000, 1200, 1000, 1200, 1024, 1000, 1024 ] ], e => e / 100 );
+	assert.equal( list.length, 1 );
+	assert.ok( list[ 0 ].y > 1.2 + 2.2 && list[ 0 ].posts.every( ( [ e, , y ] ) => Math.abs( y - e / 100 ) < 1e-9 ) );
+	assert.equal( buildOpenRoofs( { list } ).count, 1 );
 
 } );

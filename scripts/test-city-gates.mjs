@@ -1,6 +1,6 @@
 import assert from 'node:assert/strict';
 import test from 'node:test';
-import { BAR, BOOM, BOOTH, HOOP, SWING, highOf, planGates } from '../src/drive-app/city/gates-plan.js';
+import { BAR, BOOM, BOOTH, HOOP, SWING, highOf, planCanopies, planGates } from '../src/drive-app/city/gates-plan.js';
 import { buildGates } from '../src/drive-app/city/gates.js';
 
 const lane = [ [ 0, -500, 0, 500 ], 5, 'service' ], street = [ [ 1000, -500, 1000, 500 ], 9, 'minor' ];
@@ -101,5 +101,25 @@ test( 'no gate post stands out on the street next to its own', () => {
 	const halves = [ [ [ 0, -500, 0, 500 ], 9, 'minor' ], [ [ 60, -500, 60, 500 ], 9, 'minor' ] ], posts = planGates( [ [ 0, 0, 'lift_gate' ], [ 6, 0.5, 'lift_gate' ] ], halves );
 	assert.equal( posts.length, 2 );
 	assert.deepEqual( posts.map( p => Math.round( p[ 1 ] / 10 ) ).sort( ( a, b ) => a - b ), [ -5, 11 ] );
+
+} );
+
+test( 'a row of booths has a canopy over it, two or a scattered few have none', () => {
+
+	const row = Array.from( { length: 6 }, ( _, i ) => [ BOOTH, i * 52, i * 6, Math.round( Math.PI / 2 * 100 ), 40, 1 ] );
+	const [ roof, ...more ] = planCanopies( [ ...row, [ BOOTH, 900, 900, 0, 40, 1 ], [ BOOTH, 905, 940, 0, 40, 1 ] ] );
+	assert.equal( more.length, 0 );
+	assert.equal( roof.booths.length, 6 );
+	assert.ok( Math.abs( roof.long - 9 - 26.2 ) < 0.3 && Math.abs( roof.e - 13 ) < 0.01 );
+
+} );
+
+test( 'booths side by side stand between their lanes, one to a lane, though the streets as drawn leave no room', () => {
+
+	const lanes = Array.from( { length: 5 }, ( _, i ) => [ [ i * 50, - 600, i * 50, 600 ], 6, 'minor' ] );
+	const list = planGates( lanes.map( ( [ line ] ) => [ line[ 0 ] / 10, 0, 'border_control' ] ), lanes, { free: () => false } );
+	assert.deepEqual( list.map( g => [ g[ 0 ], g[ 1 ], g[ 2 ], g[ 5 ] ] ), lanes.map( ( [ line ] ) => [ BOOTH, line[ 0 ] - 25, 0, 2 ] ) );
+	assert.equal( planCanopies( list ).length, 1 );
+	assert.equal( planCanopies( list.map( g => [ ...g, 1 ] ) ).length, 0 );
 
 } );

@@ -2,7 +2,7 @@
 // each with its own arm, height bars over car parks' ways in, hoops across a path. All of it can be driven through (smash.js).
 import { CylinderGeometry, Group } from 'three';
 import { mergeGeometries } from 'three/examples/jsm/utils/BufferGeometryUtils.js';
-import { BAR, BOOTH, HOOP, SWING } from './gates-plan.js';
+import { BAR, BOOTH, HOOP, SWING, planCanopies } from './gates-plan.js';
 import { paintedMaterial } from './bushes.js';
 import { Copies } from './district.js';
 import { box, drum, part } from './rooftops.js';
@@ -32,6 +32,12 @@ function kit() {
 		// (A steel hoop over a board in red and white, open below it. By a level crossing in Germany.)
 		cycleHoop: mergeGeometries( [ ...[ - 0.49, 0.49 ].map( z => drum( 0.027, 1.02, STEEL, 0, 0, z, 7 ) ), ...[ 1.03, 0.68 ].map( y => part( new CylinderGeometry( 0.027, 0.027, 1, 7 ).rotateX( Math.PI / 2 ), STEEL, 0, y, 0 ) ), ...Array.from( { length: 7 }, ( _, i ) => box( 0.02, 0.27, 0.95 / 7, i % 2 ? RED : WHITE, 0, 0.72, ( i - 3 ) * 0.95 / 7 ) ) ] ),
 		cycleRail: mergeGeometries( [ ...[ - 0.49, 0.49 ].map( z => drum( 0.03, 1.02, STEEL, 0, 0, z, 7 ) ), ...[ 1.03, 0.55 ].map( y => part( new CylinderGeometry( 0.03, 0.03, 1, 7 ).rotateX( Math.PI / 2 ), STEEL, 0, y, 0 ) ) ] ),
+		// (Over a row of booths: a flat roof with a band round it, a metre long to stretch along z; its posts, a metre high; the lamps over each lane.)
+		canopyRoof: mergeGeometries( [ box( 12, 0.55, 1, WHITE, 0, 0, 0 ), box( 12.08, 0.24, 1.001, 0x2f5f86, 0, 0.16, 0 ), box( 11.4, 0.05, 0.99, 0xcfd2d0, 0, - 0.05, 0 ) ] ),
+		// (Between two lanes of a row: a kerb with a yellow and black nose at either end.)
+		boothIsland: mergeGeometries( [ box( 1.3, 0.17, 9.6, 0xaaa79e, 0, 0, 0 ), ...[ - 1, 1 ].flatMap( z => [ box( 1.0, 0.75, 0.5, 0xe7b92a, 0, 0.17, z * 4.3 ), box( 1.02, 0.16, 0.52, DARK, 0, 0.42, z * 4.3 ) ] ) ] ),
+		canopyPost: box( 0.36, 1, 0.36, STEEL, 0, 0, 0 ),
+		canopyLamp: mergeGeometries( [ - 1, 1 ].flatMap( x => [ box( 0.1, 0.62, 0.62, DARK, x * 6.1, - 0.02, 0 ), box( 0.04, 0.4, 0.4, x < 0 ? 0x3fbf62 : 0xd2392f, x * 6.16, 0.09, 0 ) ] ) ),
 		tollBooth: mergeGeometries( [
 			box( 1.5, 0.2, 2.7, 0xb4b0a6, 0, 0, 0 ), box( 1.2, 0.95, 1.9, CREAM, 0, 0.2, 0 ), box( 1.12, 1.0, 1.82, GLASS, 0, 1.15, 0 ), box( 1.55, 0.18, 2.3, WHITE, 0, 2.25, 0 ), box( 1.57, 0.08, 2.32, RED, 0, 2.23, 0 ),
 			...[ - 1, 1 ].flatMap( x => [ - 1, 1 ].map( z => box( 0.1, 1.05, 0.1, CREAM, x * 0.56, 1.12, z * 0.91 ) ) ), ...[ - 1, 1 ].map( x => box( 0.3, 0.05, 0.6, STEEL, x * 0.68, 1.14, 0.3 ) ),
@@ -46,7 +52,7 @@ export function buildGates( gates, at ) {
 
 	const group = new Group(), cells = [], material = paintedMaterial(), parts = kit(), copies = Object.fromEntries( Object.keys( parts ).map( name => [ name, new Copies( parts[ name ], material, 48 ) ] ) );
 	group.name = 'gates';
-	for ( const name in copies ) copies[ name ].smash = name;
+	for ( const name in copies ) if ( ! /^canopy|Island$/.test( name ) ) copies[ name ].smash = name;
 	for ( const [ what, e10, n10, turn, length10, up ] of gates ) {
 
 		const e = e10 / 10, n = n10 / 10, heading = turn / 100, length = length10 / 10, sn = Math.sin( heading ), cs = Math.cos( heading ), y = at( e, n );
@@ -73,10 +79,22 @@ export function buildGates( gates, at ) {
 
 		if ( what === HOOP ) { put( up ? 'cycleRail' : 'cycleHoop', length / 2, 0, 0, length ); continue; }
 
-		if ( what === BOOTH ) put( 'tollBooth', - 1.05, 0 );
+		if ( what === BOOTH ) put( 'tollBooth', up === 2 ? 0 : - 1.05, 0 );
+		if ( up === 2 ) put( 'boothIsland', 0, 0 );
 		const ahead = what === BOOTH ? 1.9 : 0, pitch = up ? UP : 0;
 		put( 'boomPost', 0, 0, 0, 1, ahead );
 		put( up ? 'boomRaised' : 'boomArm', Math.cos( pitch ) * ( length / 2 + 0.1 ), HIGH + Math.sin( pitch ) * ( length / 2 + 0.1 ), pitch, length, ahead + 0.22 );
+
+	}
+
+	for ( const { e, n, turn, long, booths } of planCanopies( gates ) ) {
+
+		const s = Math.sin( turn ), c = Math.cos( turn ), spot = ( along, across = 0 ) => [ e + s * along + c * across, n + c * along - s * across ];
+		const y = Math.max( ...booths.map( b => at( ...spot( b ) ) ) ) + 5.3;
+		copies.canopyRoof.add( e, y, n, turn, 0, 1, 1, long, 0xffffff );
+		for ( const b of booths ) for ( const side of [ - 1, 1 ] ) { const [ pe, pn ] = spot( b, side * 3.4 ), foot = at( pe, pn ); copies.canopyPost.add( pe, foot, pn, turn, 0, 1, y - foot, 1, 0xffffff ); }
+		// (A lamp over each lane, between one booth and the next.)
+		booths.forEach( ( b, i ) => { if ( i ) copies.canopyLamp.add( ...( ( [ le, ln ] ) => [ le, y, ln ] )( spot( ( b + booths[ i - 1 ] ) / 2 ) ), turn, 0, 1, 1, 1, 0xffffff ); } );
 
 	}
 

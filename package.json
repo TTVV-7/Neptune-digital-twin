@@ -155,6 +155,7 @@
     "test:city-roofs": "node --test scripts/test-city-roofs.mjs",
     "test:city-golf": "node --test scripts/test-city-golf.mjs",
     "test:city-gates": "node --test scripts/test-city-gates.mjs",
+    "test:city-camps": "node --test scripts/test-city-camps.mjs",
     "test:city-bridge-paths": "node scripts/test-city-bridge-paths.mjs",
     "test:city-covered-streets": "node scripts/test-city-covered-streets.mjs",
     "test:city-deck-mouths": "node scripts/test-city-deck-mouths.mjs",
