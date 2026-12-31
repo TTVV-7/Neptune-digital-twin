@@ -433,6 +433,25 @@ export class PlaneMode {
 
 	}
 
+	// Its wings torn off in a crash (City Drive's crashes.js): a car in the air from here, falling
+	// as any does, and the kit given back for its pieces to be thrown about (and disposed of after).
+	breakApart() {
+
+		const d = this.driver;
+		this.endPass();
+		const { kit, vy, ground } = this;
+		this.kit = null;
+		this.reset();
+		d.cutBooster();
+		Object.assign( d, { boost: null, warp: 0, chute: null, bailing: false, flying: false, grounded: false, airTime: 0, course: d.heading, vy: MathUtils.clamp( vy, - 15, 5 ) } );
+		d.lastSafe = { east: d.east, north: d.north, y: ground ?? d.y };
+		d.hud.setPlane?.( false );
+		d.onPlane?.( false );
+		if ( d.launch ) d.enterAir();
+		return kit;
+
+	}
+
 	begin() {
 
 		const d = this.driver;
@@ -553,7 +572,7 @@ export class PlaneMode {
 		d.steer = this.steer;
 		this.vy = 0;
 		this.gear = 1;
-		this.move( dt );
+		if ( this.move( dt ) ) return;
 		const below = this.groundUnder( d.east, d.north, d.y );
 		if ( below !== null ) this.ground = below;
 		d.grounded = true;
@@ -1101,7 +1120,7 @@ export class PlaneMode {
 
 		}
 
-		this.move( dt );
+		if ( this.move( dt ) ) return;
 		// Its own climb, and the loop's hump (not kept in this.vy: the climb is as it was).
 		d.y += this.vy * dt + this.loopStep;
 		// Energy (plane-flight.js): a dive is speed, and a climb costs it. A hoop run's within a share
@@ -1344,7 +1363,7 @@ export class PlaneMode {
 		d.steer = steerInput;
 		// (Where it was before this frame's fall: the ground is looked for from over that, below.)
 		const before = d.y;
-		this.move( dt );
+		if ( this.move( dt ) ) return;
 		d.y += this.vy * dt;
 		d.vy = this.vy;
 		d.pitch += ( 0 - d.pitch ) * Math.min( 1, dt * PARACHUTE.right );
@@ -1383,7 +1402,9 @@ export class PlaneMode {
 	}
 
 	// Along the way it points, stopped short of a wall (a building's side, a cliff): a slope is
-	// flown up instead, by keeping over the ground.
+	// flown up instead, by keeping over the ground. True if that was the end of it as a plane: an app
+	// may have it crash (the driver's flownInto, City Drive's: 'through' and the way's clear now,
+	// 'slid' along it, 'crashed', or null for the plain bonk).
 	move( dt ) {
 
 		const d = this.driver;
@@ -1423,19 +1444,46 @@ export class PlaneMode {
 		}
 
 		const speed = Math.hypot( ve, vn );
-		const distance = speed * dt;
+		let distance = speed * dt;
 		if ( distance < 1e-6 ) return;
 		const de = ve / speed, dn = vn / speed;
 		_b.set( - de, 0, dn );
-		let travel = distance;
-		for ( const share of [ 0.3, 0.7 ] ) {
+		let travel = distance, wall = null;
+		const look = () => {
 
-			enuToLocal( d.east, d.north, d.y + d.height * share, _a );
-			const hit = d.cast( _a, _b, distance + d.front );
-			if ( ! hit?.face ) continue;
-			const normal = _a.copy( hit.face.normal ).transformDirection( hit.object.matrixWorld );
-			if ( Math.abs( normal.y ) >= 0.5 ) continue;
-			travel = Math.min( travel, Math.max( 0, hit.distance - d.front ) );
+			travel = distance;
+			wall = null;
+			for ( const share of [ 0.3, 0.7 ] ) {
+
+				enuToLocal( d.east, d.north, d.y + d.height * share, _a );
+				const hit = d.cast( _a, _b, distance + d.front );
+				if ( ! hit?.face ) continue;
+				const normal = _a.copy( hit.face.normal ).transformDirection( hit.object.matrixWorld );
+				if ( Math.abs( normal.y ) >= 0.5 ) continue;
+				const free = Math.max( 0, hit.distance - d.front );
+				if ( free >= travel ) continue;
+				travel = free;
+				// (Which way it faces, east and north, back at the plane.)
+				const flat = Math.hypot( normal.x, normal.z ) * ( normal.x * _b.x + normal.z * _b.z > 0 ? - 1 : 1 );
+				wall = { travel, east: - normal.x / flat, north: normal.z / flat };
+
+			}
+
+		};
+
+		look();
+		for ( let i = 0; wall && i < 3 && d.flownInto && ! this.course; i ++ ) {
+
+			// (Up to it first: at speed it's metres off yet.)
+			d.east += de * travel;
+			d.north += dn * travel;
+			distance -= travel;
+			travel = 0;
+			const met = d.flownInto( ve, vn, wall );
+			if ( met === 'crashed' ) return true;
+			if ( met === 'slid' ) return;
+			if ( met !== 'through' ) break;
+			look();
 
 		}
 
@@ -1594,6 +1642,13 @@ export function createPlaneKit( { pivot, box, noRay = null } ) {
 	return {
 		group: kit,
 		update,
+		// What comes off it in a crash, its jets out.
+		pieces() {
+
+			glow.opacity = 0;
+			return [ ...wings.map( ( { hinge } ) => hinge ), fin ];
+
+		},
 		dispose() {
 
 			kit.removeFromParent();
