@@ -1,0 +1,253 @@
+/* The Stunt Tour (tour.js): the line while a stage is on, the card when it's over, and the sheet. */
+
+#tour-line[hidden],
+#tour-card[hidden],
+#tour-card [hidden] {
+	display: none !important;
+}
+
+#tour-line {
+	display: flex;
+	align-items: center;
+	gap: 9px;
+	max-width: 100%;
+	box-sizing: border-box;
+	padding: 6px 7px 6px 13px;
+	border-radius: 12px;
+	background: rgba( 10, 14, 22, 0.72 );
+	box-shadow: inset 0 0 0 1px rgba( 255, 210, 63, 0.7 );
+	font: 600 13px/1.25 var( --font );
+	color: #fff;
+	pointer-events: auto;
+}
+
+#tour-line .arrow {
+	flex: none;
+	width: 15px;
+	height: 17px;
+	background: var( --accent );
+	clip-path: polygon( 50% 0, 100% 100%, 50% 74%, 0 100% );
+}
+
+#tour-line .count {
+	flex: none;
+	color: var( --accent );
+	font-variant-numeric: tabular-nums;
+}
+
+#tour-line.late .count {
+	color: #ff6b5e;
+}
+
+#tour-line button {
+	flex: none;
+	padding: 5px 9px;
+	border: 0;
+	border-radius: 8px;
+	background: rgba( 255, 255, 255, 0.12 );
+	font: inherit;
+	color: inherit;
+	cursor: pointer;
+}
+
+#tour-card {
+	position: fixed;
+	left: 50%;
+	top: 30%;
+	z-index: 9;
+	translate: -50% 0;
+	box-sizing: border-box;
+	width: min( 320px, calc( 100vw - 24px ) );
+	padding: 14px 16px;
+	border-radius: 14px;
+	background: rgba( 10, 16, 26, 0.92 );
+	box-shadow: inset 0 0 0 1px rgba( 255, 210, 63, 0.55 );
+	text-align: center;
+	font: 600 14px/1.35 var( --font );
+	color: #fff;
+}
+
+#tour-card b {
+	display: block;
+	font-size: 19px;
+	color: var( --accent );
+}
+
+#tour-card p {
+	margin: 4px 0 12px;
+}
+
+#tour-card div {
+	display: flex;
+	gap: 8px;
+}
+
+#tour-card button {
+	flex: 1;
+	min-height: 40px;
+	border: 0;
+	border-radius: 10px;
+	background: #2c3b49;
+	font: 700 14px var( --font );
+	color: #fff;
+	cursor: pointer;
+}
+
+#tour-card .next {
+	background: var( --accent );
+	color: var( --accent-ink );
+}
+
+#tour-sheet {
+	width: min( 620px, calc( 100vw - 20px ) );
+	max-height: min( 720px, calc( 100dvh - 20px ) );
+	box-sizing: border-box;
+	padding: 0 18px 18px;
+	border: 1px solid var( --line );
+	border-radius: 16px;
+	background: var( --panel-solid );
+	color: var( --ink );
+}
+
+#tour-sheet::backdrop {
+	background: rgba( 3, 6, 12, 0.6 );
+}
+
+#tour-sheet header {
+	position: sticky;
+	top: 0;
+	display: flex;
+	align-items: center;
+	justify-content: space-between;
+	padding: 14px 0 8px;
+	background: var( --panel-solid );
+}
+
+#tour-sheet h2 {
+	margin: 0;
+	font-size: 21px;
+}
+
+#tour-sheet .close {
+	border: 0;
+	background: none;
+	font-size: 26px;
+	line-height: 1;
+}
+
+#tour-sheet .intro {
+	margin: 0 0 4px;
+}
+
+#tour-sheet h3 {
+	margin: 16px 0 8px;
+	font-size: 15px;
+}
+
+#tour-sheet h3 span {
+	margin-left: 4px;
+	padding: 2px 8px;
+	border-radius: 999px;
+	background: var( --chip );
+	font-size: 11px;
+	font-weight: 700;
+}
+
+#tour-sheet h3 .paid {
+	color: var( --accent );
+}
+
+#tour-sheet .stages {
+	display: grid;
+	grid-template-columns: repeat( auto-fill, minmax( 170px, 1fr ) );
+	gap: 8px;
+}
+
+#tour-sheet .stages button {
+	display: grid;
+	grid-template-columns: auto 1fr;
+	align-content: start;
+	gap: 2px 8px;
+	min-height: 66px;
+	padding: 9px 10px;
+	border: 1px solid var( --line );
+	border-radius: 12px;
+	background: var( --chip );
+	text-align: left;
+}
+
+#tour-sheet .stages button:hover:not( :disabled ) {
+	background: var( --chip-hover );
+}
+
+#tour-sheet .stages button:disabled {
+	opacity: 0.45;
+	cursor: default;
+}
+
+#tour-sheet .stages button.next {
+	border-color: var( --accent );
+}
+
+#tour-sheet .stages b {
+	font-size: 17px;
+	color: var( --accent );
+}
+
+#tour-sheet .stages span {
+	font-size: 13px;
+}
+
+#tour-sheet .stages em {
+	grid-column: 2;
+	font-size: 12px;
+	font-style: normal;
+	color: var( --muted );
+}
+
+#tour-sheet .stages .done em {
+	color: var( --accent );
+	letter-spacing: 0.1em;
+}
+
+/* (A phone: where the goal goes, which it stands in for; what's asked over what's been got.) */
+body.touch #tour-line {
+	display: grid;
+	grid-template-columns: auto minmax( 0, 1fr ) auto;
+	align-items: center;
+	column-gap: 6px;
+	left: var( --goal-left );
+	width: var( --goal-width );
+	max-width: none;
+	min-height: 32px;
+	box-sizing: border-box;
+	padding: 2px 4px 2px 8px;
+	align-content: center;
+	font-size: 10px;
+	line-height: 1.3;
+}
+
+body.touch #tour-line .arrow {
+	grid-row: 1 / span 2;
+}
+
+body.touch #tour-line .what {
+	grid-area: 1 / 2;
+	overflow: hidden;
+	white-space: nowrap;
+	text-overflow: ellipsis;
+}
+
+body.touch #tour-line .count {
+	grid-area: 2 / 2;
+	white-space: nowrap;
+}
+
+body.touch #tour-line button {
+	grid-area: 1 / 3 / span 2;
+}
+
+/* (The week's board beside the road would sit over a stage's line on a narrow screen.) */
+body.touch:has( #tour-line:not( [hidden] ) ) #ranks {
+	display: none;
+}

@@ -24,6 +24,8 @@ export const WORKS_RIDES = [
 	'flatbed-truck-loaded', 'compact-track-loader', 'fuel-lube-truck', 'excavator-wheeled-13t', 'container-handler-empty', 'railcar-mover',
 	// With the pass alone (works.js's pro):
 	'fire-engine-pumper', 'ambulance-type-3', 'school-bus', 'semi-tractor-t800', 'excavator-40t',
+	// More of the Supporter Pass's (2026-12-31).
+	'atv-utility-4x4', 'suv-compact-crossover', 'road-sweeper', 'tow-truck-light-duty', 'motor-grader', 'semi-tractor-w900', 'haul-truck-hd465',
 ];
 
 // The Supporter Pass rides (src/drive-app/rides/), by id. Here too so the Worker can accept their

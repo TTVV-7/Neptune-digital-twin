@@ -12,6 +12,7 @@ import { FREE_EARTH_DROPS, freeWorlds, listOf, PASS_WORLDS, WORLDS } from './wor
 import { FINISHES, SWATCHES } from './paint.js';
 import { chipOf, lookOf } from './weather-rules.js';
 import { JET } from './on-foot.js';
+import { FREE_STAGES, STAGES } from './city/tour-rules.js';
 
 // The colours the pass gives (or comes with): not those only Discoveries unlock.
 const PASS_SWATCHES = SWATCHES.filter( swatch => ! swatch.find );
@@ -144,6 +145,7 @@ function build() {
 					<li class="drives"><b>30 real Earth drives a day, drop in anywhere</b><span>Google's 3D map of the real world. Without the pass it's ${ EARTH_ONCE ? 'one free try' : 'one free drive a day' } with ${ FREE_EARTH_DROPS } drop-ins. City Drive, ${ freeWorlds() } are free for everyone.</span></li>${ PASS_WORLDS.length ? `
 					<li class="worlds"><span class="new">New</span><b>${ PASS_ONLY[ 0 ].toUpperCase() + PASS_ONLY.slice( 1 ) }</b><span>${ PASS_WORLDS.length === 1 ? 'A world' : 'Worlds' } only supporters drive on, from NASA's own maps: ${ PASS_WORLDS.map( id => WORLDS[ id ].blurb ?? WORLDS[ id ].name ).join( '; ' ) }.</span></li>` : '' }
 					<li class="rides"><b>${ count( PASS_CARS.length + PASS_WORKS.length + PRO_RIDES.length ) } more rides</b><span>${ count( PASS_CARS.length ) } cars, ${ count( PASS_WORKS.length ).toLowerCase() } work vehicles and ${ count( PRO_RIDES.length ).toLowerCase() } built rides; drive them in City Drive and on every world. Levels bring ${ count( LEVEL_CARS.length + LEVEL_WORKS.length ).toLowerCase() } of them too.</span><div class="ride-icons"></div></li>
+					<li class="tour"><span class="new">New</span><b>${ STAGES.length - FREE_STAGES } more Stunt Tour stages</b><span>City Drive's levels, against the clock in any city: gates, jumps, flips, smashing and police chases, each harder than the last. The first ${ FREE_STAGES } are free.</span></li>
 					<li class="weather">
 						<span class="new">New</span>
 						<b>Live weather on the real Earth</b>

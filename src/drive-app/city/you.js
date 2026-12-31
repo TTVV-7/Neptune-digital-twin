@@ -19,6 +19,7 @@ import { kmText } from './uncover-rules.js';
 import { createLoadingBests } from './loading-bests.js';
 import { createGoals, KINDS, progressText } from './goals.js';
 import { createTopBoard } from './top-board.js';
+import { createTour } from './tour.js';
 import { createTargets, nearest, wantedBy } from './targets.js';
 
 // Who you are in World Drive, while in City Drive: the same level, XP, coins, nickname and account as
@@ -146,6 +147,14 @@ export function createYou( { scene, camera, driver, hud, chase, game, ride, city
 	// Either of them open is a pause; closed again, on with the drive (if that's where it opened from).
 	let wasDriving = false;
 	const dialogs = [ sheet, $( 'leaderboard' ) ];
+	// (The Stunt Tour's sheet pauses as these do.)
+	const shut = () => {
+
+		if ( dialogs.some( other => other.open ) ) return render();
+		if ( wasDriving ) resume();
+		wasDriving = false;
+
+	};
 	function pauseFor() {
 
 		if ( dialogs.some( dialog => dialog.open ) ) return;
@@ -154,13 +163,7 @@ export function createYou( { scene, camera, driver, hud, chase, game, ride, city
 
 	}
 
-	for ( const dialog of dialogs ) dialog.addEventListener( 'close', () => {
-
-		if ( dialogs.some( other => other.open ) ) return render();
-		if ( wasDriving ) resume();
-		wasDriving = false;
-
-	} );
+	for ( const dialog of dialogs ) dialog.addEventListener( 'close', shut );
 
 	function openSheet() {
 
@@ -379,6 +382,13 @@ export function createYou( { scene, camera, driver, hud, chase, game, ride, city
 		showGoal();
 
 	} );
+	const tour = createTour( {
+		scene, camera, driver, hud, game, stats, streets, has, resume, pauseFor,
+		dialogs: { add: dialog => { dialogs.push( dialog ); dialog.addEventListener( 'close', shut ); } },
+		onAccounts: () => loadAccounts(),
+		pay: points => driver.payTricks( [ { name: 'Stage clear', points } ] ),
+	} );
+
 	// What's happened since the last frame (told outside the driver's own update, which a goal's
 	// points go through too), the city the goals are for, and the places sent to lately.
 	const events = [];
@@ -489,6 +499,7 @@ export function createYou( { scene, camera, driver, hud, chase, game, ride, city
 		// Another city, or the first: its own goals.
 		if ( of !== city() ) {
 
+			if ( of ) tour.stop();
 			of = city();
 			been = [];
 			events.length = 0;
@@ -497,10 +508,24 @@ export function createYou( { scene, camera, driver, hud, chase, game, ride, city
 
 		}
 
-		if ( ! of || ! goalSwitch.checked || ! driver.active || quiet() ) {
+		if ( ! of || ( ! goalSwitch.checked && ! tour.running ) || ! driver.active || quiet() ) {
 
 			events.length = 0;
+			tour.update( dt, [] );
 			targets.update( dt, null, null );
+			return showGoal();
+
+		}
+
+		// A Stunt Tour stage on: the goal waits, out of sight.
+		if ( tour.running ) {
+
+			goals.clear();
+			wait = NEXT_GOAL;
+			const flying = !! driver.aircraft?.on || !! driver.flying;
+			gather( dt, flying );
+			tour.update( dt, events.splice( 0 ), { plane: flying, height: of.heightAt } );
+			targets.update( dt, of.smash, flying ? null : wantedBy( tour.wanted ) );
 			return showGoal();
 
 		}
@@ -521,6 +546,18 @@ export function createYou( { scene, camera, driver, hud, chase, game, ride, city
 		}
 
 		const plane = !! driver.aircraft?.on || !! driver.flying;
+		gather( dt, plane );
+		for ( const event of events.splice( 0 ) ) finish( goals.tell( event ) );
+		// (Flown to doesn't count; the clock runs all the same.)
+		finish( goals.drive( dt, plane ? { east: Infinity, north: Infinity } : driver ) );
+		targets.update( dt, of.smash, plane ? null : wantedBy( goals.goal, workshop()?.store.toward?.short ) );
+		showGoal();
+
+	}
+
+	// What this frame brought: the speed, the way and the air of it, and the police.
+	function gather( dt, plane ) {
+
 		const speed = Math.abs( driver.speed );
 		air = plane || driver.grounded ? 0 : air + dt;
 		if ( ! plane ) {
@@ -535,11 +572,6 @@ export function createYou( { scene, camera, driver, hud, chase, game, ride, city
 		for ( ; seen.wrecks < wrecks; seen.wrecks ++ ) events.push( { kind: 'wreck' } );
 		for ( ; seen.escapes < escapes; seen.escapes ++ ) events.push( { kind: 'lost', level: seen.level } );
 		seen.level = level;
-		for ( const event of events.splice( 0 ) ) finish( goals.tell( event ) );
-		// (Flown to doesn't count; the clock runs all the same.)
-		finish( goals.drive( dt, plane ? { east: Infinity, north: Infinity } : driver ) );
-		targets.update( dt, of.smash, plane ? null : wantedBy( goals.goal, workshop()?.store.toward?.short ) );
-		showGoal();
 
 	}
 
@@ -553,7 +585,7 @@ export function createYou( { scene, camera, driver, hud, chase, game, ride, city
 	};
 
 	return {
-		start, openSheet, openBoard, toGlobe, goals, deeds, streetBoards,
+		start, openSheet, openBoard, toGlobe, goals, tour, deeds, streetBoards,
 		pickName: ( name, say ) => board?.pickName( name, say ) ?? false,
 		// Something hit, by its name (main.js's scoreHit); a stunt spot jumped.
 		hit: name => events.push( { kind: 'hit', name } ),
@@ -590,7 +622,7 @@ export function createYou( { scene, camera, driver, hud, chase, game, ride, city
 		// Where the goal is, for the map: { east, north } or null.
 		get target() {
 
-			return beacon.visible ? goals.goal?.place ?? null : null;
+			return tour.target ?? ( beacon.visible ? goals.goal?.place ?? null : null );
 
 		},
 		// fn() when the rides you can drive may have changed (a level reached, the pass come).

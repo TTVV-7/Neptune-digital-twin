@@ -275,7 +275,7 @@
 				--drive-hud-side: var( --r );
 				--drive-hud-bottom: var( --b );
 			}
-			body.touch:has( #you, #goal ) { --row: 38px; }
+			body.touch:has( #you, #goal, #tour-line ) { --row: 38px; }
 			/* Nothing here zooms, scrolls, selects or bounces but what should. */
 			body.touch { position: fixed; inset: 0; height: auto; overscroll-behavior: none; touch-action: manipulation; -webkit-text-size-adjust: 100%; -webkit-tap-highlight-color: transparent; }
 			body.touch :is( #hud, #foot, #side, #tray, #map, #steer-stick, #damage, #wanted, #note, #credit, #menu ) { -webkit-user-select: none; user-select: none; -webkit-touch-callout: none; }
@@ -399,13 +399,13 @@
 				body.touch #hud .dhud-tricks b { font-size: 16px; line-height: 1.3; }
 				body.touch #hud .dhud-tricks .points { font-size: 15px; }
 				/* (Clear of the stick's corner, a row down.) */
-				body.touch:has( #you, #goal ) #wanted { left: var( --goal-left ); }
+				body.touch:has( #you, #goal, #tour-line ) #wanted { left: var( --goal-left ); }
 			}
 			/* A tablet has room for a bigger map and stick. */
 			@media ( min-width: 700px ) and ( min-height: 600px ) {
 				body.touch { --map: 150px; --b: max( 34px, calc( env( safe-area-inset-bottom ) + 20px ) ); --l: max( 16px, env( safe-area-inset-left ) ); --r: max( 16px, env( safe-area-inset-right ) ); }
 				/* (The row's under the taller map; the police fit beside it, over the row.) */
-				body.touch:has( #you, #goal ) { --row: 50px; }
+				body.touch:has( #you, #goal, #tour-line ) { --row: 50px; }
 				body.touch #wanted { top: calc( var( --t ) + 110px ); }
 				body.touch #steer-stick { width: 148px; height: 148px; }
 				body.touch #hud .dhud-touch :is( .gas, .drift, .brake, .booster ) { width: 88px; }
@@ -512,6 +512,7 @@
 			<button type="button" data-do="menu" title="The menu (Esc)" aria-label="Menu"><span class="word">Menu</span> <kbd>Esc</kbd><svg class="for-touch" viewBox="0 0 24 24" aria-hidden="true"><path d="M5 7h14M5 12h14M5 17h14"/></svg></button>
 			<button type="button" data-do="out" title="Get out and walk, with a jetpack (G)"><span class="hud-icon for-touch" data-hud-icon="walk"></span><span class="word">Walk</span> <kbd>G</kbd></button>
 			<button type="button" data-do="horn" title="Honk (H)"><span class="hud-icon for-touch" data-hud-icon="horn"></span><span class="word">Horn</span> <kbd>H</kbd></button>
+			<button type="button" data-do="tour" title="The Stunt Tour: 30 stages against the clock"><svg class="for-touch" viewBox="0 0 24 24" aria-hidden="true"><path d="M12 3.5l2.6 5.4 5.9.8-4.3 4.1 1.1 5.9-5.3-2.9-5.3 2.9 1.1-5.9-4.3-4.1 5.9-.8z"/></svg><span class="word">Stunt Tour</span></button>
 			<button type="button" data-do="workshop" class="to-workshop" title="The Workshop: build with what you smash (O)"><span class="hud-icon for-touch" data-hud-icon="build"></span><span class="word">Workshop</span> <kbd>O</kbd></button>
 			<button type="button" data-do="sights" title="The sights round here, and the way to them (I)"><svg class="for-touch" viewBox="0 0 24 24" aria-hidden="true"><path d="M12 21s-6.5-6-6.5-11a6.5 6.5 0 0 1 13 0c0 5-6.5 11-6.5 11z"/><circle cx="12" cy="10" r="2.2"/></svg><span class="word">Sights</span> <kbd>I</kbd></button>
 			<button type="button" data-do="route" title="Directions from one place to another"><svg class="for-touch" viewBox="0 0 24 24" aria-hidden="true"><circle cx="6" cy="18.5" r="2.2"/><path d="M8.5 18.5H15a3.5 3.5 0 0 0 0-7H9a3.5 3.5 0 0 1 0-7h8M14.5 1.8l3 2.7-3 2.7"/></svg><span class="word">Directions</span></button>
@@ -525,6 +526,7 @@
 		<div id="top">
 			<button type="button" id="you" title="Your level, coins, account and the leaderboard" hidden><b class="level"></b><span class="bar"><i></i></span><span class="coins"></span></button>
 			<div id="goal" hidden><i class="arrow" hidden aria-hidden="true"></i><span class="what"></span><b class="count"></b><button type="button" class="skip" title="Another goal" aria-label="Another goal">Skip</button></div>
+			<div id="tour-line" hidden><i class="arrow" hidden aria-hidden="true"></i><span class="what"></span><b class="count"></b><button type="button" class="quit" title="Give this stage up">Quit</button></div>
 			<div id="sight-way" hidden><i class="arrow" aria-hidden="true"></i><span class="what"></span><b class="count"></b><button type="button"></button></div>
 			<!-- The trip being driven (trips.js): the next turn, and how far there is to go. -->
 			<div id="trip-way" hidden><svg viewBox="0 0 24 24" aria-hidden="true"><path class="t-on" d="M12 21V4M6 10l6-6 6 6"/><path class="t-turn" d="M6 21v-8a4 4 0 0 1 4-4h9M14 4l5 5-5 5"/><path class="t-bear" d="M8 21v-7l8.5-8.5M10 5h7v7"/><path class="t-back" d="M17 21V9a5 5 0 0 0-10 0v9M3 14l4 4 4-4"/></svg><span class="next"><b class="count"></b><span class="what"></span></span><span class="all"></span><button type="button" title="Stop the directions">Stop</button></div>
@@ -573,6 +575,17 @@
 			</div>
 			<div class="account" hidden></div>
 		</dialog>
+		<!-- The Stunt Tour's stages, and the card when one's over (tour.js). -->
+		<dialog id="tour-sheet" aria-labelledby="tour-title">
+			<header>
+				<h2 id="tour-title">Stunt Tour</h2>
+				<button type="button" class="close" aria-label="Close">&times;</button>
+			</header>
+			<p class="intro">30 stages against the clock, in any city. Clear one to open the next; more time left means more stars.</p>
+			<p class="small total"></p>
+			<div class="chapters"></div>
+		</dialog>
+		<div id="tour-card" role="status" hidden><b></b><p></p><div><button type="button" class="next">Next stage</button><button type="button" class="again">Again</button><button type="button" class="shut">Close</button></div></div>
 		<!-- What's smashed, and what it builds (workshop.js). -->
 		<dialog id="workshop" aria-labelledby="workshop-title">
 			<header>
@@ -746,6 +759,7 @@
 			<div class="buttons more">
 				<button type="button" class="to-board">Leaderboard</button>
 				<button type="button" class="to-workshop">Workshop</button>
+				<button type="button" class="to-tour">Stunt Tour</button>
 				<button type="button" class="to-you">Your account</button>
 				<button type="button" class="to-globe">Back to the globe</button>
 			</div>

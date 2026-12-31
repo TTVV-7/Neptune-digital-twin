@@ -206,4 +206,53 @@ export const WORKS = [
 			handling: { grip: 16, slip: 2, driftYaw: [ 22, 56 ], turn: [ 60, 40 ], lock: 28, pivot: 40, launch: 0.45, kick: 0.45, squash: 1.1, shake: 1.35 },
 		},
 	},
+	{
+		id: 'atv-utility-4x4', name: 'Quad bike', blurb: 'Small, quick, jumpy', pro: true,
+		drive: {
+			topSpeed: 120, accel: 8, brake: 12, reverse: 22,
+			handling: { grip: 12, slip: 2.3, driftYaw: [ 46, 124 ], turn: [ 170, 90 ], lock: 40, launch: 0.95, kick: 1.15 },
+		},
+	},
+	{
+		id: 'suv-compact-crossover', name: 'Crossover SUV', blurb: 'Family car, surprisingly keen', pro: true,
+		drive: {
+			topSpeed: 180, accel: 7.5, brake: 14, reverse: 25,
+			handling: { grip: 13, slip: 2.1, driftYaw: [ 40, 110 ], turn: [ 140, 62 ], lock: 36, launch: 0.9, kick: 0.85, squash: 1.05 },
+		},
+	},
+	{
+		id: 'road-sweeper', name: 'Road sweeper', blurb: 'Little, round, spins tight', pro: true,
+		drive: {
+			topSpeed: 45, accel: 2.4, brake: 7, reverse: 15,
+			handling: { grip: 11, slip: 2, driftYaw: [ 34, 96 ], turn: [ 140, 80 ], lock: 46, launch: 0.7, kick: 0.75, squash: 1.2, shake: 1.15 },
+		},
+	},
+	{
+		id: 'tow-truck-light-duty', name: 'Tow truck', blurb: 'Hook on the back, pulls hard', pro: true,
+		drive: {
+			topSpeed: 130, accel: 4.2, brake: 8, reverse: 18,
+			handling: { grip: 10, slip: 2, driftYaw: [ 34, 96 ], turn: [ 110, 48 ], lock: 34, launch: 0.8, kick: 0.8, squash: 1.15, shake: 1.05 },
+		},
+	},
+	{
+		id: 'motor-grader', name: 'Road grader', blurb: 'Very long, bends to turn', pro: true,
+		drive: {
+			topSpeed: 45, accel: 1.9, brake: 6, reverse: 20,
+			handling: { grip: 10, slip: 2, driftYaw: [ 28, 76 ], turn: [ 90, 50 ], lock: 42, launch: 0.6, kick: 0.6, squash: 1.2, shake: 1.2 },
+		},
+	},
+	{
+		id: 'semi-tractor-w900', name: 'Long-nose semi', blurb: 'The classic big rig', pro: true,
+		drive: {
+			topSpeed: 125, accel: 2.8, brake: 6, reverse: 15,
+			handling: { grip: 9, slip: 2, driftYaw: [ 28, 80 ], turn: [ 80, 34 ], lock: 30, drag: 0.75, launch: 0.6, kick: 0.6, squash: 1.35, shake: 1.3 },
+		},
+	},
+	{
+		id: 'haul-truck-hd465', name: 'Mine haul truck', blurb: 'The biggest thing on the road', pro: true,
+		drive: {
+			topSpeed: 70, accel: 1.7, brake: 6, reverse: 14,
+			handling: { grip: 10, slip: 2, driftYaw: [ 24, 62 ], turn: [ 70, 34 ], lock: 34, launch: 0.5, kick: 0.4, squash: 1.4, shake: 1.4 },
+		},
+	},
 ];
