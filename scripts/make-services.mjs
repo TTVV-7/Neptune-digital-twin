@@ -5,6 +5,8 @@
 import { readFileSync, writeFileSync } from 'node:fs';
 import { archiveOf, layersOf, release } from '../src/drive-app/city/archive.js';
 import { ICON_PLACES } from '../src/drive-app/city/icon-places.js';
+import { planYards, yardRings } from '../src/drive-app/city/schoolyard-plan.js';
+import { roadGrid } from '../src/drive-app/city/build.js';
 import { apronOf, isCampus, planServices, serviceOf, serviceZone } from '../src/drive-app/city/services-plan.js';
 
 const id = process.argv.slice( 2 ).find( a => ! a.startsWith( '-' ) ) ?? 'vancouver', file = new URL( `../drive/public/cities/${ id }.json`, import.meta.url ), city = JSON.parse( readFileSync( file ) );
@@ -62,7 +64,14 @@ for ( const { ring, p } of seen.values() ) {
 }
 const streets = city.roads.filter( ( [ , , cls, deck ] ) => cls !== 'path' && ! Array.isArray( deck ) ).flatMap( ( [ line, width ] ) => { const out = []; for ( let i = 0; i + 3 < line.length; i += 2 ) out.push( [ line[ i ] / 10, line[ i + 1 ] / 10, line[ i + 2 ] / 10, line[ i + 3 ] / 10, width / 2 ] ); return out; } );
 const cm = v => Math.round( v * 100 ) / 100, list = planServices( buildings, { streets, zone: serviceZone( lat0, lon0 ), lie, free: ( x, y ) => ! over( x, y ).length, grounds, roof: ( x, y ) => Math.max( 0, ...over( x, y ).map( one => one.top ) ) } );
-city.services = { rings: list.map( one => apronOf( one ).flatMap( q => q.map( v => Math.round( v * 10 ) ) ) ), list: list.map( one => ( { ...one, at: one.at.map( cm ), out: one.out.map( v => Math.round( v * 1e4 ) / 1e4 ), long: cm( one.long ), room: cm( one.room ), high: cm( one.high ), ground: one.ground.map( cm ), ...one.pad && { pad: Object.fromEntries( Object.entries( one.pad ).map( ( [ k, v ] ) => [ k, cm( v ) ] ) ) } } ) ) };
-console.log( `${ id }: ${ seen.size } on the map, ${ buildings.length } in the city, ${ list.length } fronts` );
+// (A school's court and portables, off the streets, fields, playgrounds and car parks.)
+const extras = JSON.parse( readFileSync( new URL( `../drive/public/cities/${ id }.extras.json`, import.meta.url ) ) ), two = flat => { const ring = []; for ( let i = 0; i + 1 < flat.length; i += 2 ) ring.push( [ flat[ i ] / 10, flat[ i + 1 ] / 10 ] ); return ring; };
+const taken = [ ...extras.lots ?? [], ...extras.gardens ?? [], ...extras.sites ?? [] ].map( two ), plays = ( extras.playgrounds ?? [] ).map( ( [ x, y, size ] ) => [ x / 10, y / 10, size * 0.7 + 2 ] ), onRoad = roadGrid( city );
+const onField = extras.pitches ? ( x, y ) => extras.pitches.some( ( [ px, py, a, b, turn ] ) => { const dx = x - px / 10, dy = y - py / 10; if ( Math.hypot( dx, dy ) > Math.hypot( a, b ) ) return false; const t = turn / 100, u = dx * Math.cos( t ) + dy * Math.sin( t ), v = dy * Math.cos( t ) - dx * Math.sin( t ); return Math.abs( u ) < Math.max( a, b ) + 1 && Math.abs( v ) < Math.max( a, b ) + 1; } ) : () => false;
+const clear = ( x, y ) => [ [ 0, 0 ], [ 1.2, 0 ], [ - 1.2, 0 ], [ 0, 1.2 ], [ 0, - 1.2 ] ].every( ( [ a, b ] ) => ! over( x + a, y + b ).length ) && ! onRoad( x, y, 1 ) && ! onField( x, y ) && ! plays.some( p => Math.hypot( p[ 0 ] - x, p[ 1 ] - y ) < p[ 2 ] ) && ! taken.some( ring => inside( ring, x, y ) );
+const yards = planYards( list, grounds, { lie, free: clear } );
+city.services = { ...yards.length && { yards: yards.map( one => ( { ...one, at: one.at.map( cm ), out: one.out.map( v => Math.round( v * 1e4 ) / 1e4 ) } ) ) }, rings: [ ...list.map( one => apronOf( one ).flatMap( q => q.map( v => Math.round( v * 10 ) ) ) ), ...yardRings( yards ) ], list: list.map( one => ( { ...one, at: one.at.map( cm ), out: one.out.map( v => Math.round( v * 1e4 ) / 1e4 ), long: cm( one.long ), room: cm( one.room ), high: cm( one.high ), ground: one.ground.map( cm ), ...one.pad && { pad: Object.fromEntries( Object.entries( one.pad ).map( ( [ k, v ] ) => [ k, cm( v ) ] ) ) } } ) ) };
+console.log( `${ id }: ${ seen.size } on the map, ${ buildings.length } in the city, ${ list.length } fronts, ${ yards.filter( one => one.kind === 'court' ).length } school courts, ${ yards.filter( one => one.kind === 'huts' ).length } rows of portables` );
 for ( const one of list ) console.log( ' ', one.kind, one.name || one.word, one.at.map( Math.round ).join( ',' ), 'out', one.out.map( v => v.toFixed( 2 ) ).join( ',' ), 'room', Math.round( one.room ), 'high', Math.round( one.high ), one.pad ? 'helipad' : '' );
+for ( const one of yards ) console.log( '  yard', one.kind, one.w, one.many ?? '', one.at.map( Math.round ).join( ',' ), one.older ? 'older' : '' );
 if ( ! process.argv.includes( '--dry' ) ) writeFileSync( file, JSON.stringify( city ) );

@@ -3,6 +3,7 @@
 // with an ambulance under it, a blue H, and a helipad on the roof.
 import { CanvasTexture, Group, Mesh, MeshLambertMaterial, PlaneGeometry, SRGBColorSpace, Vector3 } from 'three';
 import { Parts, steelPaint } from './bridge-parts.js';
+import { layYard } from './schoolyard.js';
 
 const FAR = 560;
 const WHITE = 0xf1f1ec, DARK = 0x24272a, GLASS = 0x31424c, PALE = 0x9fb3bb, STEEL = 0xb9bec0, TYRE = 0x17181a, CONCRETE = 0xb4b0a6, RED = 0xb3201d, YELLOW = 0xe7b92a, ORANGE = 0xd9661f, BLUE = 0x1f58a5;
@@ -243,12 +244,14 @@ export function layService( parts, one ) {
 
 }
 
-/** @param services what place.js keeps: { list: [ planServices' ] } */
+/** @param services what place.js keeps: { list: [ planServices' ], yards: [ planYards' ] } */
 export function buildServices( services ) {
 
 	const group = new Group(), solid = new Group(), cells = [], count = {}, parts = new Parts( ( [ e, y, n ] ) => new Vector3( - e, y, n ), 200 ), boards = [];
 	group.name = 'services'; solid.name = 'services to run into';
 	for ( const one of services?.list ?? [] ) { const made = layService( parts, one ); for ( const [ k, v ] of Object.entries( made.count ) ) count[ k ] = ( count[ k ] ?? 0 ) + v; boards.push( ...made.signs ); }
+	// (And a school's court and portables, schoolyard.js.)
+	for ( const yard of services?.yards ?? [] ) for ( const [ k, v ] of Object.entries( layYard( parts, yard ) ) ) count[ k ] = ( count[ k ] ?? 0 ) + v;
 	const seen = mesh => { mesh.geometry.computeBoundingSphere(); const { center, radius } = mesh.geometry.boundingSphere; cells.push( { mesh, x: center.x + mesh.position.x, z: center.z + mesh.position.z, r: radius * Math.max( mesh.scale.x, mesh.scale.y ) } ); };
 	for ( const mesh of parts.meshes( steelPaint(), 'service' ) ) {
 
