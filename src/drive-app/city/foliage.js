@@ -347,8 +347,8 @@ vec2 across = vec2( position.x * turned * 0.5 + 0.5, 0.5 - position.y * 0.5 ) * 
 vec2 cell = vec2( mod( first, ${ f( columns ) } ), floor( first / ${ f( columns ) } ) );
 vFrames = vec4( cell + across, cell + vec2( 1.0, 0.0 ) + across ) / vec4( ${ f( columns ) }, ${ f( rows ) }, ${ f( columns ) }, ${ f( rows ) } );
 vOwn = look.rgb * 2.0 * mix( 0.94, 0.8, rise / 1.2217 );
-// (More of it seen from above.)
-vSnowed = max( snow, snowLaid ) * mix( 0.62, 0.95, rise / 1.2217 );` )
+// (On the top of it seen from beside, all over from above: as the near ones have it.)
+vSnowed = max( snow, snowLaid ) * mix( 0.55 + 0.4 * position.y, 0.86, smoothstep( 0.0, 0.9, rise ) );` )
 			.replace( '#include <project_vertex>', `#include <project_vertex>
 if ( vKeep.x >= vKeep.y || place.w <= 0.0 ) gl_Position = vec4( 2.0, 2.0, 2.0, 1.0 );` );
 		shader.fragmentShader = shader.fragmentShader
@@ -366,7 +366,12 @@ float treeMip = max( 0.0, 0.5 * log2( max( dot( treeDx, treeDx ), dot( treeDy, t
 ${ TOUCH ? 'vec4 treeTexel = textureGrad( map, vFrame > 0.5 ? vFrames.zw : vFrames.xy, dFdx( vFrames.xy ), dFdy( vFrames.xy ) );' : 'vec4 treeTexel = mix( texture2D( map, vFrames.xy ), texture2D( map, vFrames.zw ), vFrame );' }
 diffuseColor.a = min( 1.0, treeTexel.a * ( 1.0 + 0.22 * min( treeMip, 4.0 ) ) );
 diffuseColor.rgb *= mix( treeTexel.rgb, vec3( dot( treeTexel.rgb, vec3( 0.3, 0.6, 0.1 ) ) ), 0.17 ) * vOwn;
-if ( vSnowed > 0.0 ) { float lit_ = smoothstep( 0.0, 0.10, dot( treeTexel.rgb, vec3( 0.3, 0.6, 0.1 ) ) ); diffuseColor.rgb = mix( diffuseColor.rgb, ${ SNOW_COLOUR } * ( 0.45 + 0.55 * lit_ ), vSnowed * ( 0.22 + 0.70 * lit_ ) ); }
+// (Snow on what stands out light in its picture, whatever green it is: against what it's like round there.)
+if ( vSnowed > 0.0 ) {
+	vec3 grey = vec3( 0.3, 0.6, 0.1 );
+	float stands = smoothstep( 0.55, 1.35, dot( treeTexel.rgb, grey ) / max( 0.008, dot( textureLod( map, vFrames.xy, 4.5 ).rgb, grey ) ) );
+	diffuseColor.rgb = mix( diffuseColor.rgb, ${ SNOW_COLOUR } * ( 0.62 + 0.38 * stands ), vSnowed * ( 0.3 + 0.7 * stands ) );
+}
 float leafy = 1.0, leafShade = 0.7, vSunlit = 1.0;` )
 			.replace( '#include <normal_fragment_begin>', CROWN_NORMAL )
 			.replace( '#include <lights_fragment_end>', LEAF_LIGHT );
