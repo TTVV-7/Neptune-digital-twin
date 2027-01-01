@@ -8,6 +8,8 @@ import { FrontCopies, Shape, showCells } from './front-kit.js';
 
 const TOUCH = typeof navigator !== 'undefined' && navigator.maxTouchPoints > 0;
 const WHITE = 0xffffff, WOOD = 0xa9855a, GREY = 0xa39a8c, END = 0xc3b391, DARK = 0x3a3733, STEEL = 0xb5babd, CREAM = 0xefe7d3, WICKER = 0xb08a54;
+// (Bare wood the sea and sun have bleached, in streaks.)
+const WORN = [ 0xbab1a2, 0xa69d8e, 0xc4bcae, 0xaea596 ];
 // Parasols' and huts' colours, and a club's.
 const GAY = [ 0xd8402f, 0x2673b8, 0xf0b72c, 0x2f9e77, 0xe8743b, 0x3fb0c8, 0xd6568c, 0xf2ead8 ], HUTS = [ 0x6fb1cf, 0xf0d27a, 0xd98a8a, 0x8fbf9a, 0xe9e4d6, 0x5f84b0, 0xe7a65c, 0xb9a2cf ];
 const pick = ( list, t ) => list[ Math.floor( t * 997 ) % list.length ];
@@ -17,7 +19,7 @@ function trunk( s, long, r0, r1, sides, bend = 0 ) {
 
 	const ring = ( z, r, x ) => Array.from( { length: sides }, ( _, k ) => { const a = k / sides * Math.PI * 2; return [ x + Math.cos( a ) * r, r0 * 0.72 + Math.sin( a ) * r, z ]; } ), cuts = bend ? [ - 0.5, - 0.1, 0.25, 0.5 ] : [ - 0.5, 0.5 ];
 	const rings = cuts.map( t => ring( t * long, r0 + ( r1 - r0 ) * ( t + 0.5 ), bend * Math.cos( t * Math.PI ) ) );
-	for ( let i = 0; i + 1 < rings.length; i ++ ) for ( let k = 0; k < sides; k ++ ) { const a = ( k + 0.5 ) / sides * Math.PI * 2; s.face( [ rings[ i ][ k ], rings[ i ][ ( k + 1 ) % sides ], rings[ i + 1 ][ ( k + 1 ) % sides ], rings[ i + 1 ][ k ] ], Math.sin( a ) < - 0.2 ? 0x8a8174 : GREY, 0.9, [ Math.cos( a ), Math.sin( a ), 0 ] ); }
+	for ( let i = 0; i + 1 < rings.length; i ++ ) for ( let k = 0; k < sides; k ++ ) { const a = ( k + 0.5 ) / sides * Math.PI * 2; s.face( [ rings[ i ][ k ], rings[ i ][ ( k + 1 ) % sides ], rings[ i + 1 ][ ( k + 1 ) % sides ], rings[ i + 1 ][ k ] ], Math.sin( a ) < - 0.2 ? 0x968d80 : WORN[ ( k * 3 + i ) % 4 ], 0.9, [ Math.cos( a ), Math.sin( a ), 0 ] ); }
 	s.face( rings[ 0 ], END, 0.6, [ 0, 0, - 1 ] ); s.face( rings.at( - 1 ), END, 0.6, [ 0, 0, 1 ] );
 
 }
@@ -172,7 +174,7 @@ export function* beachParts( list, at, { lat = 45, zone = 'mild' } = {} ) {
 		for ( const { at: [ e, n ], heading, seed, club } of some ) {
 
 			const lying = kind === 'log', way = lying ? heading + Math.PI / 2 : heading, ue = Math.sin( way ), un = Math.cos( way ), r = lying ? 3.6 : kind === 'drift' || kind === 'rack' ? 1.6 : 0, a = r ? at( e - ue * r, n - un * r ) : at( e, n ), b = r ? at( e + ue * r, n + un * r ) : a;
-			const s = lying || kind === 'drift' ? 0.82 + seed * 0.42 : 1, thick = lying ? 0.85 + seed * 5 % 1 * 0.5 : s;
+			const s = lying || kind === 'drift' ? 0.82 + seed * 0.42 : 1, thick = lying ? 0.7 + seed * 5 % 1 * 0.42 : s;
 			const hex = kind === 'hut' ? pick( HUTS, seed ) : kind === 'tower' ? zone === 'towers' ? 0x6fa9cf : pick( [ 0xe9e5da, 0xe8b23a, 0xd8543f ], ( club % 7 ) / 7 ) : kind === 'beds' ? GAY[ club % GAY.length ] : lying || kind === 'drift' ? pick( [ 0xffffff, 0xe6ddd0, 0xd2c6b6, 0xf6eee2 ], seed ) : pick( GAY, seed );
 			copies.add( e, ( a + b ) / 2 - ( lying ? 0.06 : kind === 'drift' ? 0.03 : 0 ), n, way, r ? Math.atan2( b - a, r * 2 ) : 0, thick, thick, s, hex, kind === 'drift' ? Math.floor( seed * 3 ) : kind === 'beds' ? Math.abs( lat ) < 27 && club % 3 ? 1 : 0 : 0 );
 			if ( HARD[ kind ] ) { const [ w, l, h ] = HARD[ kind ]; solid.box( e, n, ( a + b ) / 2 - 0.2, ( a + b ) / 2 + h * ( lying ? thick : 1 ), { x: ue, y: un }, l * s, w * thick, 0xffffff ); hard = true; }
