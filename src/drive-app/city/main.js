@@ -35,6 +35,8 @@ import { planWagons } from './wagons-plan.js';
 import { wagonParts } from './wagons.js';
 import { beachZone, planBeach } from './beach-plan.js';
 import { beachParts } from './beach.js';
+import { planSoundWalls, wallSort } from './sound-walls-plan.js';
+import { soundWallParts } from './sound-walls.js';
 import { buildMetro } from './metro.js';
 import { buildElevated, elevatedRails, elevatedTrains, planElevated } from './elevated.js';
 import { overParts, overTrains, planOver, trackTest } from './rail-bridge-parts.js';
@@ -1876,6 +1878,15 @@ async function openCity( id, { hold = false } = {} ) {
 				if ( built.beach ) { built.group.add( built.beach.group ); if ( built.beach.solid ) { built.colliders.add( built.beach.solid ); useFastRaycast( built.beach.solid ); } console.info( 'City Drive: beach', zone, JSON.stringify( built.beach.count ) ); }
 
 			} catch ( error ) { console.warn( 'City Drive: nothing on the beach', error ); }
+			// The walls between a motorway and the homes by it (sound-walls.js); ?soundwalls=0 for none.
+			if ( params.get( 'soundwalls' ) !== '0' && data.roads.some( road => road[ 7 ] === 1 ) ) try {
+
+				const walled = buildingTest( built.footprints );
+				const list = planSoundWalls( data.roads, built.footprints.filter( f => f.house ).map( middleOf ), { half: Math.max( ...data.size ) / 2, most: touch ? 500 : 2400, street: roadsNear, open: ( e, n ) => ! walled( e, n ) && ! claimed( e, n ) && ! inYard( data.landmarks, e, n ), lie: built.heightAt, wet: ( e, n ) => built.heightAt( e, n ) < 0.6 } );
+				built.soundWalls = await slowly( soundWallParts( list, built.heightAt, wallSort( ...data.origin ) ), { pause: async () => { await breathe(); return true; } } );
+				if ( built.soundWalls ) { built.group.add( built.soundWalls.group ); built.colliders.add( built.soundWalls.solid ); useFastRaycast( built.soundWalls.solid ); console.info( 'City Drive: sound walls', built.soundWalls.count ); }
+
+			} catch ( error ) { console.warn( 'City Drive: no sound walls', error ); }
 			built.metro = buildMetro( data.under );
 			if ( built.metro ) built.group.add( built.metro.group );
 			// The railways over the streets, and the trains on them.
@@ -2911,6 +2922,9 @@ function countDriving( dt ) {
 // thousands of little squares of them in a big city, so a part of them is looked through each frame,
 // in turn, and all of them at once when the camera's jumped (or something's been knocked about).
 // Which buildings are a dealer's, a garage's and so on (trade-plan.js), by the records of businesses there; each is marked `trade`.
+// The middle of a building, [ east, north ].
+function middleOf( { p } ) { return p.reduce( ( sum, v ) => [ sum[ 0 ] + v.x / p.length, sum[ 1 ] + v.y / p.length ], [ 0, 0 ] ); }
+
 function tradesOf( trades, built, data, { shops, small, big, taken } ) {
 
 	if ( ! trades?.length ) return null;
@@ -2946,7 +2960,7 @@ function plazaSignsOf( lots, shops, built, data, { trades, small, taken } ) {
 
 }
 
-const NEAR_THINGS = [ [ 'extras', 'district', 'models' ], [ 'streetlife', 'features', 'shops', 'kerb' ], [ 'gardens', 'rooftops', 'fronts', 'entries', 'wagons', 'beach', 'works', 'power', 'worship', 'grounds', 'stands', 'platforms', 'sheds', 'services', 'trades', 'plazaSigns', 'openRoofs', 'gates', 'exitSigns', 'plots', 'poles', 'catenary', 'statues', 'windmills', 'bulk', 'landings', 'breakwaters', 'weirs' ], [ 'streams', 'ditches', 'elevated', 'overpasses' ] ];
+const NEAR_THINGS = [ [ 'extras', 'district', 'models' ], [ 'streetlife', 'features', 'shops', 'kerb' ], [ 'gardens', 'rooftops', 'fronts', 'entries', 'wagons', 'beach', 'soundWalls', 'works', 'power', 'worship', 'grounds', 'stands', 'platforms', 'sheds', 'services', 'trades', 'plazaSigns', 'openRoofs', 'gates', 'exitSigns', 'plots', 'poles', 'catenary', 'statues', 'windmills', 'bulk', 'landings', 'breakwaters', 'weirs' ], [ 'streams', 'ditches', 'elevated', 'overpasses' ] ];
 const nearLast = { of: null, turn: 0, at: new Vector3(), knocked: 0 };
 function showNear() {
 
