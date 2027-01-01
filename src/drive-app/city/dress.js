@@ -59,6 +59,8 @@ import { beachZone, planBeach } from './beach-plan.js';
 import { beachParts } from './beach.js';
 import { planSoundWalls, wallSort } from './sound-walls-plan.js';
 import { soundWallParts } from './sound-walls.js';
+import { planRanges, rangeSort } from './driving-range-plan.js';
+import { drivingRangeParts } from './driving-range.js';
 import { buildLandings } from './ferry-landings.js';
 import { buildPower } from './power.js';
 import { powerTest } from './power-plan.js';
@@ -278,6 +280,13 @@ export async function furnishSquare( square, planted, { models, crowd, look, sma
 			const homes = footprints.filter( f => f.house ).map( ( { p } ) => p.reduce( ( sum, v ) => [ sum[ 0 ] + v.x / p.length, sum[ 1 ] + v.y / p.length ], [ 0, 0 ] ) );
 			const walls = yield* soundWallParts( planSoundWalls( city.roads, homes, { half: city.size[ 0 ] / 2, most: small ? 150 : 700, street: roadsNear, open: ( e, n ) => ! built( e, n ) && ! skip?.( e, n ), lie: at, wet: ( e, n ) => at( e, n ) < 0.6 } ), at, wallSort( ...city.origin ) );
 			if ( walls ) put( 'soundWalls', walls );
+
+		} ],
+		[ 'ranges', function* () {
+
+			if ( ! city.golf?.ranges ) return;
+			const sort = rangeSort( ...city.origin ), ranges = yield* drivingRangeParts( planRanges( city.golf.ranges, { sort, built, road: roadsNear, open: ( e, n ) => ! skip?.( e, n ) } ), at, sort );
+			if ( ranges ) put( 'ranges', ranges );
 
 		} ],
 		[ 'booms', () => { const booms = city.banks?.length ? planBooms( city.banks, { wet: ( e, n ) => at( e, n ) < 1, logs: towAt( ...city.origin ) !== 'gravel', half: city.size[ 0 ] / 2, most: small ? 6 : 16, clear: ( e, n ) => ! skip?.( e, n ) } ) : []; if ( booms.length ) put( 'booms', { group: buildMoored( booms ) }, shadows ); } ],

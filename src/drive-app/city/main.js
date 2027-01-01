@@ -37,6 +37,8 @@ import { beachZone, planBeach } from './beach-plan.js';
 import { beachParts } from './beach.js';
 import { planSoundWalls, wallSort } from './sound-walls-plan.js';
 import { soundWallParts } from './sound-walls.js';
+import { planRanges, rangeSort } from './driving-range-plan.js';
+import { drivingRangeParts } from './driving-range.js';
 import { buildMetro } from './metro.js';
 import { buildElevated, elevatedRails, elevatedTrains, planElevated } from './elevated.js';
 import { overParts, overTrains, planOver, trackTest } from './rail-bridge-parts.js';
@@ -1887,6 +1889,15 @@ async function openCity( id, { hold = false } = {} ) {
 				if ( built.soundWalls ) { built.group.add( built.soundWalls.group ); built.colliders.add( built.soundWalls.solid ); useFastRaycast( built.soundWalls.solid ); console.info( 'City Drive: sound walls', built.soundWalls.count ); }
 
 			} catch ( error ) { console.warn( 'City Drive: no sound walls', error ); }
+			// Its golf driving ranges: bays, nets, boards (driving-range.js); ?ranges=0 for none.
+			if ( data.golf?.ranges && params.get( 'ranges' ) !== '0' ) try {
+
+				const walled = buildingTest( built.footprints ), sort = rangeSort( ...data.origin );
+				const list = planRanges( data.golf.ranges, { sort, built: walled, road: roadsNear, open: ( e, n ) => ! inYard( data.landmarks, e, n ) && built.heightAt( e, n ) > 0.6 } );
+				built.ranges = await slowly( drivingRangeParts( list, built.heightAt, sort ), { pause: async () => { await breathe(); return true; } } );
+				if ( built.ranges ) { built.group.add( built.ranges.group ); built.colliders.add( built.ranges.solid ); useFastRaycast( built.ranges.solid ); console.info( 'City Drive: driving ranges', JSON.stringify( built.ranges.count ) ); }
+
+			} catch ( error ) { console.warn( 'City Drive: no driving ranges', error ); }
 			built.metro = buildMetro( data.under );
 			if ( built.metro ) built.group.add( built.metro.group );
 			// The railways over the streets, and the trains on them.
@@ -2960,7 +2971,7 @@ function plazaSignsOf( lots, shops, built, data, { trades, small, taken } ) {
 
 }
 
-const NEAR_THINGS = [ [ 'extras', 'district', 'models' ], [ 'streetlife', 'features', 'shops', 'kerb' ], [ 'gardens', 'rooftops', 'fronts', 'entries', 'wagons', 'beach', 'soundWalls', 'works', 'power', 'worship', 'grounds', 'stands', 'platforms', 'sheds', 'services', 'trades', 'plazaSigns', 'openRoofs', 'gates', 'exitSigns', 'plots', 'poles', 'catenary', 'statues', 'windmills', 'bulk', 'landings', 'breakwaters', 'weirs' ], [ 'streams', 'ditches', 'elevated', 'overpasses' ] ];
+const NEAR_THINGS = [ [ 'extras', 'district', 'models' ], [ 'streetlife', 'features', 'shops', 'kerb' ], [ 'gardens', 'rooftops', 'fronts', 'entries', 'wagons', 'beach', 'soundWalls', 'ranges', 'works', 'power', 'worship', 'grounds', 'stands', 'platforms', 'sheds', 'services', 'trades', 'plazaSigns', 'openRoofs', 'gates', 'exitSigns', 'plots', 'poles', 'catenary', 'statues', 'windmills', 'bulk', 'landings', 'breakwaters', 'weirs' ], [ 'streams', 'ditches', 'elevated', 'overpasses' ] ];
 const nearLast = { of: null, turn: 0, at: new Vector3(), knocked: 0 };
 function showNear() {
 
