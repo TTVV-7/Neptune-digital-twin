@@ -1603,7 +1603,7 @@ async function openCity( id, { hold = false } = {} ) {
 			// (The ways up to the roofs cars park on come first: no cars where there's none.)
 			console.info( 'City Drive: roof car parks', JSON.stringify( roofWays( built.footprints, built.heightAt, { built: buildingTest( built.footprints ), roadsNear, skip } ) ) );
 			const skip_ = skip;
-			built.extras = buildExtras( extras, built.heightAt, built.footprints, { skip: plazaSigns.length ? ( e, n ) => !! skip_?.( e, n ) || plazaSigns.some( ( { at: [ x, y ] } ) => Math.hypot( x - e, y - n ) < 4 ) : skip, bays: data.bays, sale: trades?.cars, few: touch, shade: underRoof ? { on: underRoof, posts: data.roofs.list.flatMap( roof => roof.posts ) } : null } );
+			built.extras = buildExtras( extras, built.heightAt, built.footprints, { skip: plazaSigns.length ? ( e, n ) => !! skip_?.( e, n ) || plazaSigns.some( ( { at: [ x, y ] } ) => Math.hypot( x - e, y - n ) < 4 ) : skip, bays: data.bays, sale: trades?.cars, out: onTrade, few: touch, shade: underRoof ? { on: underRoof, posts: data.roofs.list.flatMap( roof => roof.posts ) } : null } );
 			// (Nor in a car park, from here on: no garden, table or bin among the stalls.)
 			if ( onLot ) { const other = skip; skip = ( e, n ) => !! other?.( e, n ) || onLot( e, n ); }
 			built.colliders.add( built.extras.colliders );
