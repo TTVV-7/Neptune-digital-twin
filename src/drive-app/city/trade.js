@@ -174,15 +174,15 @@ export function layTrade( parts, one, at ) {
 
 }
 
-// The names, in pictures of 2 by 16: [ one mesh each picture ].
-const COLUMNS = 2, ROWS = 16, CELL = [ 512, 64 ];
+// The names, in pictures of 2 by 10: [ one mesh each picture ].
+const COLUMNS = 2, ROWS = 10, CELL = [ 512, 96 ];
 function lettered( signs ) {
 
 	const sheets = [], known = new Map();
 	for ( const s of signs ) {
 
 		// (A board's own shape is kept: its words aren't stretched.)
-		const shape = Math.round( Math.min( 8, s.wide / s.tall ) * 4 ) / 4, key = `${ s.text }|${ s.hex }|${ shape }`;
+		const shape = Math.round( Math.min( 5.3, s.wide / s.tall ) * 4 ) / 4, key = `${ s.text }|${ s.hex }|${ shape }`;
 		let cell = known.get( key );
 		if ( cell === undefined ) { cell = known.size; known.set( key, cell ); if ( cell % ( COLUMNS * ROWS ) === 0 ) sheets.push( { cells: [], position: [], uv: [], normal: [], x: 0, z: 0 } ); sheets.at( - 1 ).cells.push( { ...s, shape } ); }
 		const sheet = sheets[ Math.floor( cell / ( COLUMNS * ROWS ) ) ], i = cell % ( COLUMNS * ROWS ), u0 = ( i % COLUMNS ) / COLUMNS, u1 = u0 + CELL[ 1 ] * shape / ( CELL[ 0 ] * COLUMNS ), v1 = 1 - Math.floor( i / COLUMNS ) / ROWS, v0 = v1 - 1 / ROWS;
@@ -200,8 +200,13 @@ function lettered( signs ) {
 			const w = CELL[ 1 ] * shape, x = ( i % COLUMNS ) * CELL[ 0 ], y = Math.floor( i / COLUMNS ) * CELL[ 1 ];
 			c.fillStyle = `#${ hex.toString( 16 ).padStart( 6, '0' ) }`; c.fillRect( x, y, w, CELL[ 1 ] );
 			c.fillStyle = '#ffffff';
-			for ( let size = 44; size > 10; size -= 2 ) { c.font = `700 ${ size }px "Helvetica Neue", Arial, sans-serif`; if ( c.measureText( text ).width < w - 16 ) break; }
-			c.fillText( text, x + w / 2, y + CELL[ 1 ] / 2 + 2, w - 10 );
+			// (On as many lines as lets it be biggest.)
+			const words = text.split( ' ' ), set = ( many, size ) => { c.font = `700 ${ size }px "Helvetica Neue", Arial, sans-serif`; const lines = [ '' ], room = c.measureText( text ).width / many * 1.12; for ( const word of words ) { const on = lines.at( - 1 ), both = on ? `${ on } ${ word }` : word; if ( on && lines.length < many && c.measureText( both ).width > room ) lines.push( word ); else lines[ lines.length - 1 ] = both; } return { size, lines, fits: lines.every( line => c.measureText( line ).width < w - 18 ) }; };
+			let best = null;
+			for ( const many of [ 1, 2, 3 ] ) for ( let size = Math.floor( ( CELL[ 1 ] - 14 ) / ( many + ( many - 1 ) * 0.12 ) * 0.86 ); size > 11; size -= 2 ) { const one = set( many, size ); if ( one.fits ) { if ( ! best || size > best.size ) best = one; break; } }
+			best ??= set( 2, 12 );
+			c.font = `700 ${ best.size }px "Helvetica Neue", Arial, sans-serif`;
+			best.lines.forEach( ( line, k ) => c.fillText( line, x + w / 2, y + CELL[ 1 ] / 2 + 2 + ( k - ( best.lines.length - 1 ) / 2 ) * best.size * 1.1, w - 10 ) );
 
 		} );
 		const map = new CanvasTexture( canvas ), geometry = new BufferGeometry();

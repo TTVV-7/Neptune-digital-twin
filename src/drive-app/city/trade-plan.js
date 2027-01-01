@@ -137,16 +137,18 @@ export function planTrades( trades, buildings, { streets = [], shops = [], free 
 
 			let n = 0;
 			if ( room > 9 ) for ( let u = - Math.min( 20, long / 2 + 5 ); u <= Math.min( 20, long / 2 + 5 ) && n < 14; u += 3 ) { const [ e, k ] = spot( u, Math.min( room - 3.4, 11 ) ), turn = facing + 0.5; if ( open( e, k, turn ) && stand( e, k, turn, seed % 9973 + n ) ) n ++; }
-			for ( const [ e, k, turn, id ] of stalls.filter( s => Math.hypot( s[ 0 ] - x, s[ 1 ] - y ) < 48 ).sort( ( p, q ) => Math.hypot( p[ 0 ] - x, p[ 1 ] - y ) - Math.hypot( q[ 0 ] - x, q[ 1 ] - y ) ) ) { if ( n >= EACH ) break; if ( id % 9 && free( e, k ) && stand( e, k, turn, id ) ) n ++; }
 			// (And where its yard's only known to be paved, in rows either side of lanes to walk them by.)
-			for ( let r = 0; r < 9 && n < EACH; r ++ ) for ( const s of [ 1, - 1 ] ) for ( let u = - 40.5; u <= 40.5 && n < EACH; u += 2.8 ) {
+			const fill = ( sides, least ) => { for ( let r = 0; r < 9 && n < least; r ++ ) for ( const s of sides ) for ( let u = - 40.5; u <= 40.5 && n < least; u += 2.8 ) {
 
 				const d = s > 0 ? 9 + Math.floor( r / 2 ) * 17 + ( r % 2 ) * 5.4 : - ( 4 + Math.floor( r / 2 ) * 17 + ( r % 2 ) * 5.4 ), [ e, k ] = spot( u, d );
 				if ( Math.hypot( u, d ) > 46 || ! paved( e, k ) || ! open( e, k, facing ) ) continue;
 				if ( list.some( other => other !== one && Math.hypot( other.at[ 0 ] - e, other.at[ 1 ] - k ) < Math.hypot( u, d ) ) ) continue;
 				if ( stand( e, k, facing + ( r % 2 ? Math.PI : 0 ), Math.round( Math.abs( u * 7 + d * 31 ) ) + seed % 97 ) ) n ++;
 
-			}
+			} };
+			fill( [ 1 ], 24 );
+			for ( const [ e, k, turn, id ] of stalls.filter( s => Math.hypot( s[ 0 ] - x, s[ 1 ] - y ) < 48 ).sort( ( p, q ) => Math.hypot( p[ 0 ] - x, p[ 1 ] - y ) - Math.hypot( q[ 0 ] - x, q[ 1 ] - y ) ) ) { if ( n >= EACH ) break; if ( id % 9 && free( e, k ) && stand( e, k, turn, id ) ) n ++; }
+			fill( [ 1, - 1 ], EACH );
 
 		} else if ( kind === 'repair' && room > 6.5 ) { const { shift, W, n } = baysOf( one ), [ e, k ] = spot( shift + ( seed % n - ( n - 1 ) / 2 ) * W, 3.4 ); if ( open( e, k, facing ) ) stand( e, k, facing + Math.PI, seed % 997 ); }
 		else if ( kind === 'wash' && room > 8 ) { const [ e, k ] = spot( 0, 4.6 ); if ( open( e, k, facing ) ) stand( e, k, facing + Math.PI, seed % 997 ); }

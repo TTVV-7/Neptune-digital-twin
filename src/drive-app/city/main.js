@@ -2842,7 +2842,7 @@ function tradesOf( trades, built, data, { shops, small, big, taken } ) {
 	const flat = road => road[ 2 ] !== 'path' && ! Array.isArray( road[ 3 ] ) && road[ 1 ] > 3.5, streets = [];
 	for ( const [ line, wide ] of data.roads.filter( flat ) ) for ( let i = 0; i + 3 < line.length; i += 2 ) streets.push( [ line[ i ] / 10, line[ i + 1 ] / 10, line[ i + 2 ] / 10, line[ i + 3 ] / 10, wide / 2 ] );
 	// (Town ground with nothing said of it is paved round a dealer's.)
-	const { columns, rows, spacing, west, north, kinds } = data.ground, onHard = squareTest( data.hard ), townAt = ( e, n ) => ! big && kinds[ Math.min( rows - 1, Math.max( 0, Math.round( ( north - n ) / spacing ) ) ) * columns + Math.min( columns - 1, Math.max( 0, Math.round( ( e - west ) / spacing ) ) ) ] === 0;
+	const { columns, rows, spacing, west, north, kinds } = data.ground, onHard = squareTest( data.hard ), townAt = ( e, n ) => kinds[ Math.min( rows - 1, Math.max( 0, Math.round( ( north - n ) / spacing ) ) ) * columns + Math.min( columns - 1, Math.max( 0, Math.round( ( e - west ) / spacing ) ) ) ] === 0;
 	const inBuilding = buildingTest( built.footprints ), onRoad = roadGrid( data ), ground = built.footprints.filter( f => ! f.raised && ! f.wet );
 	const plan = planTrades( trades, ground.map( f => ( { ring: f.p.map( v => [ v.x, v.y ] ), area: f.area, high: f.top - f.foot, house: f.house } ) ), {
 		streets, shops: shops ?? [], bays: data.bays ?? [], lie: built.heightAt, half: Math.max( ...data.size ) / 2 - 20,
