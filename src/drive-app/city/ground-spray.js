@@ -15,9 +15,10 @@ const PUFF = 0, LUMP = 1, BLADE = 2;
 // Rolling slower than this (m/s) throws nothing; all of it by FULL.
 const STILL = 1.5, FULL = 20;
 
-const SNOW = [ 0.86, 0.90, 0.96 ], EARTH = [ 0.20, 0.135, 0.085 ], GRASS = [ 0.19, 0.29, 0.085 ], STRAW = [ 0.42, 0.37, 0.17 ];
+// (Lighter than the ground it's from: it's the sun in it you see.)
+const SNOW = [ 1.35, 1.40, 1.48 ], EARTH = [ 0.20, 0.135, 0.085 ], GRASS = [ 0.23, 0.35, 0.10 ], STRAW = [ 0.50, 0.44, 0.20 ];
 // A loose ground's own dust ( linear ), by its kind; and how dry it is, 0 to 1: a wood's floor or a marsh hardly makes any.
-const DUSTS = { sand: [ 0.68, 0.54, 0.34 ], gravel: [ 0.46, 0.38, 0.27 ], bare: [ 0.45, 0.33, 0.21 ], rock: [ 0.40, 0.37, 0.33 ], crop: [ 0.33, 0.235, 0.14 ] };
+const DUSTS = { sand: [ 1.05, 0.86, 0.58 ], gravel: [ 0.84, 0.72, 0.54 ], bare: [ 0.86, 0.67, 0.45 ], rock: [ 0.74, 0.70, 0.63 ], crop: [ 0.58, 0.43, 0.28 ] };
 
 /** What's thrown each second off one wheel at a speed (m/s), slipping by `slide` (0 to 1): { puffs, lumps, blades }. */
 export function thrown( family, speed, slide = 0 ) {
@@ -25,9 +26,9 @@ export function thrown( family, speed, slide = 0 ) {
 	const v = Math.abs( speed );
 	if ( ! family || v < STILL && slide < 0.3 ) return { puffs: 0, lumps: 0, blades: 0 };
 	const go = Math.min( 1, v / FULL );
-	if ( family === 'snow' ) return { puffs: 7 + 24 * go + 26 * slide, lumps: 5 * go + 26 * slide, blades: 0 };
-	if ( family === 'sod' ) return { puffs: 7 * slide, lumps: 2.5 * go + 30 * slide, blades: 5 * go + 26 * slide };
-	return { puffs: 5 + 17 * go + 16 * slide, lumps: 9 * go + 26 * slide, blades: 0 };
+	if ( family === 'snow' ) return { puffs: 8 + 34 * go + 26 * slide, lumps: 7 * go + 26 * slide, blades: 0 };
+	if ( family === 'sod' ) return { puffs: 7 * slide, lumps: 5 * go + 30 * slide, blades: 10 * go + 28 * slide };
+	return { puffs: 6 + 24 * go + 16 * slide, lumps: 10 * go + 26 * slide, blades: 0 };
 
 }
 
@@ -63,7 +64,7 @@ if ( look.x < 0.5 ) {
 	at.y += 0.25 * t - 0.16 * t * t;
 	at.xz += sprayPush * sprayWind * t * a * 0.25;
 	turn += t * ( look.z - 0.5 );
-	corner *= look.y * ( 0.22 + 0.78 * sqrt( a ) );
+	corner *= look.y * ( 0.34 + 0.66 * sqrt( a ) );
 } else {
 	at += going.xyz * t;
 	at.y = max( at.y - 4.905 * t * t, born.y - 0.12 );
@@ -96,8 +97,8 @@ float sprayNoise( vec2 p ) {
 float r = length( vPiece );
 if ( vLook.x < 0.5 ) {
 	float torn = sprayNoise( vPiece * 2.3 + vLook.z * 41.0 ) * 0.65 + sprayNoise( vPiece * 5.5 + vLook.z * 73.0 ) * 0.35;
-	diffuseColor.a = ( 1.0 - smoothstep( 0.15, 1.0, r + ( torn - 0.5 ) * 0.55 ) ) * vFade * 0.62;
-	outgoingLight = vTint * ( 0.90 + 0.16 * vPiece.y );
+	diffuseColor.a = ( 1.0 - smoothstep( 0.15, 1.0, r + ( torn - 0.5 ) * 0.55 ) ) * vFade * 0.85;
+	outgoingLight = vTint * ( 0.84 + 0.22 * vPiece.y + 0.16 * ( torn - 0.5 ) );
 } else {
 	float edge = vLook.x > 1.5 ? 1.0 : 0.72 + 0.28 * sprayNoise( vec2( atan( vPiece.y, vPiece.x ) * 1.6 + vLook.z * 50.0, vLook.z * 9.0 ) );
 	diffuseColor.a = ( 1.0 - smoothstep( edge - 0.18, edge, vLook.x > 1.5 ? abs( vPiece.y ) : r ) ) * vFade;
@@ -161,8 +162,8 @@ export function createGroundSpray( scene, random = Math.random ) {
 
 		const snow = family === 'snow', colour = snow ? SNOW : family === 'sod' ? EARTH : DUSTS[ kind ] ?? DUSTS.bare;
 		const back = near( 0.5, 2.5 ) * force, keep = snow ? 0.45 : 0.3;
-		piece( PUFF, e + about( 0.25 ), y + near( 0.05, 0.25 ), n + about( 0.25 ), ve * keep + be * back + about( 1.6 ), near( 0.7, snow ? 3.2 : 1.7 ) * force, vn * keep + bn * back + about( 1.6 ),
-			snow ? near( 0.7, 1.4 ) : near( 1.1, 2.3 ), ( snow ? near( 0.8, 1.9 ) : family === 'sod' ? near( 0.5, 1 ) : near( 1.1, 2.7 ) ) * ( 0.6 + 0.4 * force ), colour, near( 0.92, 1.06 ) );
+		piece( PUFF, e + about( 0.25 ), y + near( 0.05, 0.25 ), n + about( 0.25 ), ve * keep + be * back + about( 1.6 ), near( 0.9, snow ? 4.6 : 3.3 ) * force, vn * keep + bn * back + about( 1.6 ),
+			snow ? near( 0.7, 1.4 ) : near( 1.1, 2.3 ), ( snow ? near( 1.0, 2.5 ) : family === 'sod' ? near( 0.5, 1 ) : near( 1.4, 3.3 ) ) * ( 0.6 + 0.4 * force ), colour, near( 0.92, 1.06 ) );
 
 	};
 	const lump = ( family, kind, e, y, n, be, bn, ve, vn, force ) => {
@@ -170,7 +171,7 @@ export function createGroundSpray( scene, random = Math.random ) {
 		const snow = family === 'snow', sod = family === 'sod', back = near( 1, 5 ) * force;
 		// (A clod's earth on one side and grass on the other.)
 		const colour = snow ? SNOW : sod ? random() < 0.3 ? GRASS : EARTH : DUSTS[ kind ] ?? DUSTS.bare;
-		piece( LUMP, e, y + 0.06, n, ve * 0.5 + be * back + about( 2.4 ), near( 1.4, 4.6 ) * force, vn * 0.5 + bn * back + about( 2.4 ), near( 0.6, 1.1 ), snow ? near( 0.05, 0.16 ) : sod ? near( 0.06, 0.2 ) : near( 0.03, 0.085 ), colour, snow ? 1 : near( 0.6, 1.15 ) );
+		piece( LUMP, e, y + 0.06, n, ve * 0.5 + be * back + about( 2.4 ), near( 1.4, 4.6 ) * force, vn * 0.5 + bn * back + about( 2.4 ), near( 0.6, 1.1 ), snow ? near( 0.05, 0.16 ) : sod ? near( 0.06, 0.2 ) : near( 0.03, 0.085 ), colour, snow ? near( 0.7, 1 ) : sod ? near( 0.6, 1.15 ) : near( 0.3, 0.6 ) );
 
 	};
 	const blade = ( kind, e, y, n, be, bn, ve, vn, force ) => {

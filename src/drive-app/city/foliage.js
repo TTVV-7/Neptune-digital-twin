@@ -366,7 +366,7 @@ float treeMip = max( 0.0, 0.5 * log2( max( dot( treeDx, treeDx ), dot( treeDy, t
 ${ TOUCH ? 'vec4 treeTexel = textureGrad( map, vFrame > 0.5 ? vFrames.zw : vFrames.xy, dFdx( vFrames.xy ), dFdy( vFrames.xy ) );' : 'vec4 treeTexel = mix( texture2D( map, vFrames.xy ), texture2D( map, vFrames.zw ), vFrame );' }
 diffuseColor.a = min( 1.0, treeTexel.a * ( 1.0 + 0.22 * min( treeMip, 4.0 ) ) );
 diffuseColor.rgb *= mix( treeTexel.rgb, vec3( dot( treeTexel.rgb, vec3( 0.3, 0.6, 0.1 ) ) ), 0.17 ) * vOwn;
-if ( vSnowed > 0.0 ) { float lit_ = smoothstep( 0.0, 0.10, dot( treeTexel.rgb, vec3( 0.3, 0.6, 0.1 ) ) ); diffuseColor.rgb = mix( diffuseColor.rgb, ${ SNOW_COLOUR } * ( 0.45 + 0.55 * lit_ ), vSnowed * ( 0.35 + 0.65 * lit_ ) ); }
+if ( vSnowed > 0.0 ) { float lit_ = smoothstep( 0.0, 0.10, dot( treeTexel.rgb, vec3( 0.3, 0.6, 0.1 ) ) ); diffuseColor.rgb = mix( diffuseColor.rgb, ${ SNOW_COLOUR } * ( 0.45 + 0.55 * lit_ ), vSnowed * ( 0.22 + 0.70 * lit_ ) ); }
 float leafy = 1.0, leafShade = 0.7, vSunlit = 1.0;` )
 			.replace( '#include <normal_fragment_begin>', CROWN_NORMAL )
 			.replace( '#include <lights_fragment_end>', LEAF_LIGHT );

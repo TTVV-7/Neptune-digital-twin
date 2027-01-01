@@ -55,7 +55,7 @@ try {
 		await page.evaluate( () => window.cityDrive.renderer.domElement.classList.add( 'shown' ) );
 		await page.addStyleTag( { content: 'body * { visibility: hidden !important; } canvas.shown { visibility: visible !important; }' } );
 		const frames = n => page.evaluate( n => new Promise( done => { const next = () => n -- > 0 ? requestAnimationFrame( next ) : done(); next(); } ), n );
-		if ( process.env.ON ) console.log( 'on', await page.evaluate( on => {
+		if ( process.env.ON ) console.log( 'on', await page.evaluate( async ( { on, root } ) => {
 
 			const { cityDrive } = window, { driver } = cityDrive, g = cityDrive.city.data.ground, ok = new Set( on.split( ',' ).map( k => g.kinds_names.indexOf( k ) ) );
 			const at = ( e, n ) => { const c = Math.round( ( e - g.west ) / g.spacing ), r = Math.round( ( g.north - n ) / g.spacing ); return c >= 0 && r >= 0 && c < g.columns && r < g.rows ? r * g.columns + c : - 1; };
@@ -76,14 +76,15 @@ try {
 
 			}
 			// (The nearest with no street, lot or building on it.)
-			const roads = cityDrive.city.data.roads, lots = ( cityDrive.city.data.lots ?? [] ).map( l => l.ring ?? l.points ?? l[ 0 ] ?? l ), near = ( p, a, b ) => { const x = b[ 0 ] - a[ 0 ], y = b[ 1 ] - a[ 1 ], t = Math.max( 0, Math.min( 1, ( ( p[ 0 ] - a[ 0 ] ) * x + ( p[ 1 ] - a[ 1 ] ) * y ) / ( x * x + y * y || 1 ) ) ); return Math.hypot( p[ 0 ] - a[ 0 ] - x * t, p[ 1 ] - a[ 1 ] - y * t ); };
-			const lines = roads.map( road => road.find( v => Array.isArray( v ) && Array.isArray( v[ 0 ] ) ) ?? [] );
+			const { roadGrid } = await import( `/@fs${ root }/src/drive-app/city/build.js` ), { lotTest } = await import( `/@fs${ root }/src/drive-app/city/car-parks.js` );
+			const { data } = cityDrive.city, road = roadGrid( data ), lot = lotTest( data.lots );
+			const taken = ( e, n ) => road( e, n, 3 ) || !! lot?.( e, n );
 			spots.sort( ( a, b ) => a.away - b.away );
-			best = spots.find( s => { for ( let d = 0; d <= 100; d += 20 ) { const p = [ s.e + Math.sin( s.h * Math.PI / 180 ) * d, s.n + Math.cos( s.h * Math.PI / 180 ) * d ]; for ( const line of lines ) for ( let i = 1; i < line.length; i ++ ) if ( near( p, line[ i - 1 ], line[ i ] ) < 14 ) return false; for ( const ring of lots ) if ( Array.isArray( ring?.[ 0 ] ) && ring.some( q => Math.hypot( q[ 0 ] - p[ 0 ], q[ 1 ] - p[ 1 ] ) < 30 ) ) return false; } return true; } ) ?? spots[ 0 ];
+			best = spots.find( s => { const x = Math.sin( s.h * Math.PI / 180 ), y = Math.cos( s.h * Math.PI / 180 ); for ( let d = 0; d <= 110; d += 5 ) for ( const o of [ - 8, 0, 8 ] ) if ( taken( s.e + x * d + y * o, s.n + y * d - x * o ) ) return false; return true; } ) ?? spots[ 0 ];
 			if ( best ) cityDrive.driveAt( best.e, best.n, best.h );
 			return best;
 
-		}, process.env.ON ) );
+		}, { on: process.env.ON, root: ROOT } ) );
 		if ( process.env.TRAIL ) {
 
 			// Stepped a thirtieth of a second at a time, drawing nothing till the last few: a slow computer's pictures are of full speed too.
