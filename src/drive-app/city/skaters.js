@@ -2,7 +2,7 @@ import { BufferGeometry, DynamicDrawUsage, Group, InstancedBufferAttribute, Inst
 import { upNow } from './icon-places.js';
 import { NIGHT } from './lighting.js';
 import { runs } from './turning.js';
-import { FRAMES, crowdPaint, loadCrowd } from './walkers.js';
+import { ROWS, crowdPaint, loadCrowd } from './crowd.js';
 
 // The people skating on a city's rinks (icon-places.js's `skaters`): the walkers' own shapes and clothes, gliding round
 // and round, the good ones out wide, the ones still learning along the boards, a few stood in the middle. Nothing's
@@ -71,7 +71,7 @@ export function figures( crowd, folk, seed, middle, reach ) {
 		const mesh = new InstancedMesh( geometry, material, Math.max( 1, total ) );
 		mesh.boundingSphere = new Sphere( middle.clone(), reach );
 		mesh.receiveShadow = true;
-		mesh.userData = { kind, row: row * FRAMES };
+		mesh.userData = { kind, row: row * ROWS };
 		meshes.push( mesh );
 
 	}
