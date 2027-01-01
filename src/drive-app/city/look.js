@@ -113,6 +113,15 @@ void mainImage( const in vec4 inputColor, const in vec2 uv, out vec4 outputColor
 				if ( rays ) rays.pass.enabled = false;
 
 			},
+			// Smooth again: all of it back. (bloom and rays come back as they're next drawn.)
+			richer() {
+
+				plain = false;
+				ao.enabled = true;
+				if ( mirror ) mirror.off = false;
+				if ( streets ) streets.off = false;
+
+			},
 			// fx: the page's screen-fx.js.
 			render( fx = null ) {
 

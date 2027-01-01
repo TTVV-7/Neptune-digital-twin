@@ -5,11 +5,11 @@ import { test } from 'node:test';
 import { createQuality } from '../src/drive-app/city/quality.js';
 import { createFloor, drawRatio, MOST_PIXELS } from '../src/drive-app/city/picture-size.js';
 
-function phone( { drawn, bare = () => 1000 / 60, start = 1, best = 0, up = true, saved = null } ) {
+function phone( { drawn, bare = () => 1000 / 60, start = 1, best = 0, up = true, twoAtOnce = false, saved = null } ) {
 
 	const on = [], kept = { value: saved };
 	const names = [ 'sharp', 'crisp', 'grass', 'plain' ];
-	const quality = createQuality( { steps: names.map( name => ( { name, down: () => on.push( name ), up: () => on.splice( on.indexOf( name ), 1 ) } ) ), start, best, up, fewest: up ? 50 : 45, store: { get: () => kept.value, set: v => { kept.value = v; } } } );
+	const quality = createQuality( { steps: names.map( name => ( { name, down: () => on.push( name ), up: () => on.splice( on.indexOf( name ), 1 ) } ) ), start, best, up, twoAtOnce, fewest: up ? 50 : 45, store: { get: () => kept.value, set: v => { kept.value = v; } } } );
 	let skipped = 0;
 	return { quality, on, kept, get skipped() { return skipped; }, run( seconds, busy = false ) {
 
@@ -106,23 +106,31 @@ test( 'loading isn\'t held against it', () => {
 
 } );
 
-test( 'a computer only steps down, and takes the kept level from nobody', () => {
+test( 'a computer steps back up once it\'s smooth again', () => {
 
 	let slow = true;
-	const p = phone( { drawn: () => slow ? 30 : 16.7, start: 0, up: false, saved: 3 } );
-	assert.equal( p.quality.level, 0 );
+	const p = phone( { drawn: () => slow ? 30 : 16.7, start: 0 } );
 	p.run( 7 );
-	const at = p.quality.level;
-	assert.ok( at >= 1 );
+	assert.ok( p.quality.level >= 1 );
 	slow = false;
 	p.run( 120 );
-	assert.equal( p.quality.level, at );
+	assert.equal( p.quality.level, 0 );
+	assert.deepEqual( p.on, [] );
+	assert.equal( p.kept.value, 0 );
+
+} );
+
+test( 'a computer that starts from a kept step climbs all the way back', () => {
+
+	const p = phone( { drawn: () => 16.7, start: 4 } );
+	p.run( 90 );
+	assert.equal( p.quality.level, 0 );
 
 } );
 
 test( 'a computer far too slow takes two steps at once', () => {
 
-	const slow = phone( { drawn: level => level >= 4 ? 16.7 : 50, up: false, start: 0 } ), little = phone( { drawn: level => level >= 1 ? 16.7 : 24, up: false, start: 0 } );
+	const slow = phone( { drawn: level => level >= 4 ? 16.7 : 50, start: 0, twoAtOnce: true } ), little = phone( { drawn: level => level >= 1 ? 16.7 : 24, start: 0, twoAtOnce: true } );
 	slow.run( 13 );
 	assert.equal( slow.quality.level, 4 );
 	little.run( 30 );
