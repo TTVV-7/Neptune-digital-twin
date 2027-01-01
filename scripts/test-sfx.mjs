@@ -75,3 +75,13 @@ test( 'the rain loops while it falls and stops after it', async () => {
 	assert.equal( log[ 0 ].node.stopped, true );
 
 } );
+
+test( 'warm loads every file before anything has happened', async () => {
+
+	const { context, load } = fake();
+	const sfx = createSfx( { context: () => context, load } );
+	sfx.warm();
+	await loaded();
+	assert.equal( sfx.play( 'splash' ), true );
+
+} );

@@ -1,4 +1,5 @@
 import { hornAudio } from './horns.js';
+import { storage } from './places.js';
 
 // The recorded sounds (drive/public/sounds/, docs/world-drive.md "Recorded sounds"): crashes, rewards,
 // water, landings and weather, on top of what the game makes in code (engine-sound.js). Each file is
@@ -7,26 +8,43 @@ import { hornAudio } from './horns.js';
 
 const FOLDER = '/sounds/';
 
-// name → how loud it is (the files aren't level with each other) and the shortest time (s) from one
-// to the next of the same, so a row of bins isn't a drum roll.
+// The pause menu's "Sound effects" switch, kept in this browser, and on unless it's switched off.
+const KEY = 'world-drive.sfx';
+let on = null;
+export function sfxOn() {
+
+	on ??= storage( () => localStorage.getItem( KEY ) ) !== 'off';
+	return on;
+
+}
+
+export function setSfxOn( yes ) {
+
+	on = !! yes;
+	storage( () => localStorage.setItem( KEY, on ? 'on' : 'off' ) );
+
+}
+
+// name → how loud it is and the shortest time (s) from one to the next of the same, so a row of bins
+// isn't a drum roll. (The files are levelled to each other, and to be heard over the music.)
 export const SOUNDS = {
-	wall: { level: 0.6, gap: 0.25 },
-	window: { level: 0.7, gap: 0.3 },
-	building: { level: 0.8, gap: 0.6 },
-	bins: { level: 0.6, gap: 0.18 },
-	wreck: { level: 0.75, gap: 2 },
-	coin: { level: 0.8, gap: 0.3 },
-	discovery: { level: 0.55, gap: 1 },
-	trick: { level: 0.55, gap: 0.5 },
-	goal: { level: 0.9, gap: 1 },
-	levelup: { level: 0.45, gap: 2 },
-	splash: { level: 0.6, gap: 1 },
-	landing: { level: 0.55, gap: 0.3 },
-	thunder: { level: 0.8, gap: 3 },
-	rain: { level: 0.55, gap: 0 },
+	wall: { level: 0.9, gap: 0.25 },
+	window: { level: 0.9, gap: 0.3 },
+	building: { level: 1, gap: 0.6 },
+	bins: { level: 0.85, gap: 0.18 },
+	wreck: { level: 1, gap: 2 },
+	coin: { level: 0.9, gap: 0.3 },
+	discovery: { level: 0.85, gap: 1 },
+	trick: { level: 0.85, gap: 0.5 },
+	goal: { level: 1, gap: 1 },
+	levelup: { level: 0.8, gap: 2 },
+	splash: { level: 0.9, gap: 1 },
+	landing: { level: 0.85, gap: 0.3 },
+	thunder: { level: 1, gap: 3 },
+	rain: { level: 0.7, gap: 0 },
 };
 
-const LOUDEST = 0.7;
+const LOUDEST = 1;
 
 // heard(): whether there's anything to hear just now (driving or walking, the sounds switched on).
 export function createSfx( { heard = () => true, context = hornAudio, load = url => fetch( url ) } = {} ) {
@@ -46,7 +64,8 @@ export function createSfx( { heard = () => true, context = hornAudio, load = url
 
 		const found = context();
 		if ( ! found ) return null;
-		if ( found.state === 'suspended' ) found.resume?.();
+		// (An iPhone's can be 'interrupted' too, after a call or another app.)
+		if ( found.state !== 'running' && found.state !== 'closed' ) found.resume?.()?.catch( () => {} );
 		if ( found.state !== 'running' ) return null;
 		if ( found !== audio ) {
 
@@ -86,6 +105,13 @@ export function createSfx( { heard = () => true, context = hornAudio, load = url
 	}
 
 	return {
+
+		// Called every frame it might be heard, so the files are in before the first crash.
+		warm() {
+
+			if ( heard() ) ready();
+
+		},
 
 		// Play `name` once, `loud` (0 to 1) of its level, `after` s from now. Returns whether it did.
 		play( name, loud = 1, after = 0 ) {
