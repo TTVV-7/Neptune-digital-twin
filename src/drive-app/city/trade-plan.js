@@ -170,7 +170,7 @@ export function planTrades( trades, buildings, { streets = [], shops = [], free 
 		// (The lane goes along a side with the width for it, past the window.)
 		if ( kind === 'fast' ) { const side = good.filter( w => w !== front && w.long > 9 && w.clear >= 5.5 ).sort( ( p, q ) => q.long - p.long )[ 0 ]; if ( side ) one.lane = { at: side.at, out: side.out, long: side.long }; }
 		// (A porch needs a sidewalk, and may be a motel's with a drive under it.)
-		if ( one.over && front.room < ( kind === 'market' ? 2 : 2.6 ) ) continue;
+		if ( OVER.has( kind ) && front.room < ( kind === 'market' ? 2 : 2.6 ) ) continue;
 		taken.add( index );
 		list.push( one );
 

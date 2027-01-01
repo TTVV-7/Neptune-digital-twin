@@ -80,7 +80,7 @@ test( 'public buildings, drawn on the flat and on a slope, in wide buildings and
 		const buildings = kinds.map( ( _, i ) => block( i * 120 - wide, 0, i * 120 + wide, 60, high ) ), plan = planTrades( kinds.map( ( kind, i ) => [ i * 120, 10, kind, 1, names[ kind ] ] ), buildings, { streets: [ [ - 300, road, 1200, road, 3 ] ], style: 'canada', lie, free: ( x, y ) => y < 0 && y > road + 3 } );
 		const { group, count } = buildTrades( plan, lie );
 		assert.ok( plan.list.length >= ( wide > 6 ? 7 : 4 ), String( plan.list.length ) );
-		for ( const one of plan.list ) { assert.ok( one.over && one.style === 'canada' && count[ one.kind ] === 1 ); const { group: own } = buildTrades( { list: [ one ], cars: [] }, lie ); let n = 0; own.traverse( o => { n += ( o.geometry?.attributes.position?.count ?? 0 ) / 3; } ); assert.ok( n > 150 && n < 2600, `${ one.kind } ${ n }` ); }
+		for ( const one of plan.list ) { assert.ok( !! one.over === [ 'embassy', 'bowl' ].includes( one.kind ) && one.style === 'canada' && count[ one.kind ] === 1 ); const { group: own } = buildTrades( { list: [ one ], cars: [] }, lie ); let n = 0; own.traverse( o => { n += ( o.geometry?.attributes.position?.count ?? 0 ) / 3; } ); assert.ok( n > 150 && n < 2600, `${ one.kind } ${ n }` ); }
 		group.traverse( o => { const p = o.geometry?.attributes.position; if ( p ) for ( let i = 0; i < p.array.length; i ++ ) assert.ok( Number.isFinite( p.array[ i ] ) ); } );
 
 	}
