@@ -879,6 +879,8 @@ function buildRoads( city, colliders, group, at, close = null ) {
 		for ( let k = 0; k <= n; k ++ ) aloft.add( squareAt( x0 + dx * k / n, y0 + dy * k / n ) );
 
 	}
+	const boards = ( city.pier_decks ?? [] ).map( flat => { const p = Array.from( { length: flat.length / 2 }, ( _, i ) => new Vector2( flat[ i * 2 ] / 10, flat[ i * 2 + 1 ] / 10 ) ), xs = p.map( v => v.x ), ys = p.map( v => v.y ); return { p, x0: Math.min( ...xs ), x1: Math.max( ...xs ), y0: Math.min( ...ys ), y1: Math.max( ...ys ) }; } );
+	const onBoards = ( x, y ) => boards.some( z => x > z.x0 && x < z.x1 && y > z.y0 && y < z.y1 && insideRing( z.p, x, y ) ) && landHeight( city.ground, x, y ) < 0;
 	const besideDeck = p => p.filter( ( { x, y } ) => [ - 12, 0, 12 ].some( dx => [ - 12, 0, 12 ].some( dy => aloft.has( squareAt( x + dx, y + dy ) ) ) ) ).length > p.length * 0.4;
 	const lines = { yellow: new Builder(), white: new Builder(), red: new Builder(), green: new Builder(), blue: new Builder(), brick: new Builder(), tar: new Builder() };
 	const marked = { ...lanePaint( city.origin ), hand };
@@ -1330,13 +1332,13 @@ function buildRoads( city, colliders, group, at, close = null ) {
 
 			} else if ( region && kind === 'path' && ! heights ) {
 
-				// (Not over a street: a footway's line runs on across it.)
+				// (Not over a street: a footway's line runs on across it. Nor on a pier's planks, which are walk enough.)
 				const pieces = Math.max( 1, Math.ceil( length / 1.3 ) ), [ p0, p1, p2, p3 ] = corners, mix = ( q, r, t ) => q.map( ( v, k ) => v + ( r[ k ] - v ) * t );
 				const ta = townAt( a.x, a.y ), tb = townAt( b.x, b.y ), within = [ [ ta, 0 ], [ ta, 0 ], [ tb, 0 ], [ tb, 0 ] ];
 				let from = 0;
 				for ( let k = 0; k <= pieces; k ++ ) {
 
-					const t = ( k + 0.5 ) / pieces, open = k < pieces && ( field.near( a.x + ( b.x - a.x ) * t, a.y + ( b.y - a.y ) * t )?.edge ?? 9 ) > 0;
+					const t = ( k + 0.5 ) / pieces, open = k < pieces && ( field.near( a.x + ( b.x - a.x ) * t, a.y + ( b.y - a.y ) * t )?.edge ?? 9 ) > 0 && ! onBoards( a.x + ( b.x - a.x ) * t, a.y + ( b.y - a.y ) * t );
 					if ( open ) continue;
 					if ( k > from ) target.quad( mix( p0, p3, from / pieces ), mix( p1, p2, from / pieces ), mix( p1, p2, k / pieces ), mix( p0, p3, k / pieces ), within );
 					from = k + 1;
@@ -2642,13 +2644,14 @@ function buildBuildings( city, colliders, at, exclude, { parkades = [], wet = nu
 		const parkade = ! real && ! raised && top - foot > 5 && parkades.some( here );
 		const onWorks = ! real && ! raised && top - foot < 30 && !! works?.( mx, my );
 		// (India's stores are in buildings like the rest, and Asian cities' malls are glass and stone.)
-		const store = ! real && ! part?.dusty && ! asian( city.region ) && ! southeastern( city.region ) && ! parkade && ! raised && ! onWorks && top - foot < 26 && ( stores.some( here ) || ( area > 6000 && top - foot < 16 && styles[ made ] !== 'civic' ) );
+		const store = ! real && ! part?.dusty && ! asian( city.region ) && ! southeastern( city.region ) && ! parkade && ! raised && ! onWorks && top - foot < 26 && ( stores.some( here ) || ( area > 6000 && top - foot < 16 && styles[ made ] !== 'civic' ) ) && ! own?.y;
 		const onWater = ! real && ! raised && base10 === 0 && !! wet?.( mx, my );
 		// Cars park on some big stores' roofs.
 		const carRoof = store && area > 2200 && rand( index, 5 ) < 0.45;
 		if ( parkade ) tint.copy( CONCRETE );
-		else if ( onWater && top - foot < 16 && ! part?.inTown && name !== 'plain' ) {
+		else if ( onWater && top - foot < 16 && ! part?.inTown && name !== 'plain' && ! own?.y ) {
 
+			// (Not a pleasure pier's pavilions, `y`: they have their colours.)
 			// (`wharf`: a city whose piers have buildings of their own kind: its styles and colours.)
 			name = pick( ( part?.wharf?.[ 0 ] ?? WHARF_STYLES ).filter( kit.has ), index * 2.3 + 0.7 );
 			tint.set( pick( part?.wharf?.[ 1 ] ?? WHARF_PAINT, index * 3.1 + 0.2 ) );

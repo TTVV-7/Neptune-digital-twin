@@ -1408,7 +1408,7 @@ async function openCity( id, { hold = false } = {} ) {
 		const hero = await loadHero( data, shadows );
 		// Car parks, parkades and piers (OpenStreetMap's), where the city has them.
 		// (A place built on the spot has only some of these: empty lists for the rest, so what reads them finds nothing.)
-		const extras = spec.place ? Object.fromEntries( [ 'lots', 'parkades', 'rooftops', 'piers', 'pier_lines', 'industrial', 'cranes', 'silos', 'rails', 'boxes', 'sites', 'helipads', 'airgates', 'pitches', 'gardens', 'playgrounds', 'entrances' ].map( key => [ key, /^(rails|entrances|pier_lines|pitches|playgrounds|industrial|cranes)$/.test( key ) ? data[ key ] ?? [] : [] ] ) ) : await asked.extras;
+		const extras = spec.place ? Object.fromEntries( [ 'lots', 'parkades', 'rooftops', 'piers', 'pier_lines', 'industrial', 'cranes', 'silos', 'rails', 'boxes', 'sites', 'helipads', 'airgates', 'pitches', 'gardens', 'playgrounds', 'entrances' ].map( key => [ key, /^(rails|entrances|pier_lines|pitches|playgrounds|industrial|cranes)$/.test( key ) ? data[ key ] ?? [] : key === 'piers' ? data.pier_decks ?? [] : [] ] ) ) : await asked.extras;
 		// The houses made up along residential streets that OpenStreetMap has no buildings on
 		// (scripts/make-infill.py): more of the city's buildings, drawn as the mapped ones are.
 		for ( const record of await sides.infill ?? [] ) data.buildings.push( record );
@@ -1627,7 +1627,7 @@ async function openCity( id, { hold = false } = {} ) {
 			built.power = data.power ? buildPower( data.power, built.heightAt ) : null;
 			if ( built.power ) built.group.add( built.power.group );
 			built.group.add( built.rooftops.group );
-			built.harbour = buildHarbour( extras, built.heightAt, built.footprints, { skip, nearestRoad: roadIndex( data ), built: buildingTest( built.footprints ), size: data.size, modelled: !! data.docks, origin: data.origin } );
+			built.harbour = buildHarbour( extras, built.heightAt, built.footprints, { skip, nearestRoad: roadIndex( data ), built: buildingTest( built.footprints ), size: data.size, modelled: !! data.docks, origin: data.origin, docks: data.docks } );
 			built.group.add( built.harbour.group );
 			if ( data.ferries?.length ) try {
 
@@ -1749,7 +1749,7 @@ async function openCity( id, { hold = false } = {} ) {
 			if ( stone ) kinds.rock?.[ 0 ].material.color.setHex( stone );
 			// (Nothing tall under a railway up on its structure: elevated.js, above.)
 			built.overhead = data.over ? planOver( data.over, built.heightAt ) : null;
-			const props = buildProps( data, kinds, { at: built.heightAt, roadsNear: roadGrid( data ), nearestRoad: roadIndex( data ), nearestStreet: roadIndex( { roads: data.roads.filter( road => road[ 2 ] !== 'path' && ! road[ 7 ] && road[ 1 ] > 5.5 ) } ), onWalk: walkTest( walkData ), trees, streetTrees, clear: taken, cut: ( e, n ) => onCut( e, n, 0.6 ) || !! built.aloft?.over( e, n ) || !! built.overhead?.over( e, n ), spots: signalSpots( net, { roadsNear, built: buildingTest( built.footprints ), stranded: strandedTest( walkTest( walkData ) ), laid: laidTest( walkTest( walkData ) ), low: kerbside( data ), twin: KERBS[ data.region ]?.twin } ), lone: loneSignals( net ), look: lookOf( spec ), yards: built.district?.yardTrees } );
+			const props = buildProps( data, kinds, { at: built.heightAt, roadsNear: roadGrid( data ), nearestRoad: roadIndex( data ), nearestStreet: roadIndex( { roads: data.roads.filter( road => road[ 2 ] !== 'path' && ! road[ 7 ] && road[ 1 ] > 5.5 ) } ), onWalk: walkTest( walkData ), trees, streetTrees, clear: taken, cut: ( e, n ) => onCut( e, n, 0.6 ) || !! built.aloft?.over( e, n ) || !! built.overhead?.over( e, n ), spots: signalSpots( net, { roadsNear, built: buildingTest( built.footprints ), stranded: strandedTest( walkTest( walkData ) ), laid: laidTest( walkTest( walkData ) ), low: kerbside( data ), twin: KERBS[ data.region ]?.twin } ), lone: loneSignals( net ), look: lookOf( spec ), yards: built.district?.yardTrees, indoors: buildingTest( built.footprints ) } );
 			built.group.add( props.group );
 			built.signals = buildSignals( props.signals );
 			if ( built.signals ) built.group.add( built.signals.mesh );

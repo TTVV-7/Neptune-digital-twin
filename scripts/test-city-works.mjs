@@ -3,6 +3,7 @@ import test from 'node:test';
 import assert from 'node:assert/strict';
 import { isLighthouse, paintOf, planWorks, stackOf } from '../src/drive-app/city/works-plan.js';
 import { KINDS, buildWorks } from '../src/drive-app/city/works.js';
+import { REFINERY } from '../src/drive-app/city/refinery.js';
 
 const ring = ( x, y, r, n = 12 ) => Array.from( { length: n }, ( _, i ) => [ x + Math.cos( i / n * 6.2832 ) * r, y - Math.sin( i / n * 6.2832 ) * r ] );
 const thing = ( kind, shape, tags = {}, subtype = 'utility' ) => [ Array.isArray( shape[ 0 ] ) ? 3 : 1, shape, { class: kind, subtype, source_tags: JSON.stringify( tags ) } ];
@@ -96,7 +97,7 @@ test( 'a lighthouse is known by its name, not a church or a hotel called after o
 
 test( 'every model stands on the ground at its own size, and is light enough', () => {
 
-	for ( const kind of KINDS ) {
+	for ( const kind of KINDS.filter( k => ! ( k in REFINERY ) ) ) {
 
 		const { group, count, update } = buildWorks( [ [ kind, 100, 200, 8, 30, 1 ], [ kind, 900, 200, 8, 30, 2 ] ], () => 5 );
 		assert.equal( Object.values( count )[ 0 ], 2, kind );

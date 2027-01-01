@@ -241,30 +241,75 @@ const DRAW = {
 
 	},
 
-	// Round a harbour from dock to dock: short and round, a cabin that's nearly all window with a bench down each side, half of them
-	// white with bands of colour, half of them blue.
+	// Round a harbour from dock to dock, as False Creek's are: round at both ends, a low cabin fore and aft that's all window,
+	// the skipper standing between them with their head in a wheelhouse of their own. Half of them have a band of coloured
+	// blocks round the cabin, half are blue and white.
 	hopper( p, paint = 0 ) {
 
-		const half = 3.6, h = plan( half, 1.32, 0.3, 0.42, 1, 0.45 ), low = x => h( x ) * 0.86, side = paint ? 0x2a5f9e : 0xf4f3ee, roof = paint ? 0x2a5f9e : 0xf4f3ee;
-		storey( p, - half, half, - 0.5, 0.78, low, h, side, { roof: 0xb9a888, steps: 14 } );
-		( paint ? [ [ 0.5, 0.66, 0xf4f3ee ] ] : [ 0xd8352c, 0xef8a28, 0xf3cf35, 0x3f9a4c, 0x2c67b0 ].map( ( hex, k ) => [ 0.6 - k * 0.1, 0.7 - k * 0.1, hex ] ) ).forEach( ( [ a, b, hex ] ) => { const out = x => h( x ) * ( 0.86 + 0.14 * ( ( a + b ) / 2 + 0.5 ) / 1.28 ) + 0.02; storey( p, - half - 0.02, half + 0.02, a, b, out, out, hex, { roof: hex, steps: 14 } ); } );
-		// Its rubbing strake, and old tyres hung over the side.
-		const edge = x => h( x ) + 0.07;
-		storey( p, - half - 0.06, half + 0.06, 0.74, 0.88, edge, edge, DARK, { roof: 0x3a4046, steps: 14 } );
-		for ( const s of [ - 1, 1 ] ) for ( const x of [ - 2, 0, 2 ] ) p.box( x - 0.28, x + 0.28, 0.12, 0.66, s * ( h( x ) + 0.06 ) - 0.09, s * ( h( x ) + 0.06 ) + 0.09, 0x1b1d1f );
-		// The cabin: its sill, its posts with glass between them, people on the benches behind it, and a rounded roof.
-		const c = x => h( x ) - 0.16, a = - 2.7, b = 2.25;
-		storey( p, a, b, 0.86, 1.22, c, c, side, { steps: 10 } );
-		for ( const s of [ - 1, 1 ] ) for ( let k = 0; k <= 5; k ++ ) { const x = a + ( b - a ) * k / 5; p.box( x - 0.05, x + 0.05, 1.2, 2.28, s * c( x ) - 0.05, s * c( x ) + 0.05, 0xf4f3ee ); }
-		for ( const x of [ a, b ] ) for ( const z of [ - 0.4, 0.4 ] ) p.box( x - 0.05, x + 0.05, 1.2, 2.28, z - 0.05, z + 0.05, 0xf4f3ee );
-		for ( const [ k, hex ] of [ 0xb5483a, 0x3d5a80, 0xd9c27a, 0x4f7d5a, 0x7a4a6e ].entries() ) { const x = - 2.1 + k * 0.9, z = ( k % 2 ? 1 : - 1 ) * 0.62; p.box( x - 0.2, x + 0.2, 1.05, 1.62, z - 0.18, z + 0.18, hex ); p.box( x - 0.11, x + 0.11, 1.66, 1.92, z - 0.1, z + 0.1, [ 0xe2b48f, 0x8a5a3c, 0xc98f6a ][ k % 3 ] ); }
-		storey( p, a - 0.25, b + 0.35, 2.28, 2.44, x => c( x ) + 0.1, x => c( x ) + 0.06, roof, { roof, steps: 10 } );
-		storey( p, a, b + 0.1, 2.44, 2.6, x => c( x ) - 0.05, x => c( x ) - 0.4, roof, { roof: paint ? 0xf4f3ee : 0xe6e6e0, steps: 10 } );
-		// (A light on top, a life ring at the stern, an outboard.)
-		p.beam( [ 1.6, 2.6, 0 ], [ 1.6, 3.2, 0 ], 0.06, 0.06, GREY );
-		p.box( 1.53, 1.67, 3.2, 3.32, - 0.07, 0.07, 0xf6f3d0 );
-		p.box( a - 0.16, a - 0.06, 1.35, 1.95, - 0.3, 0.3, ORANGE );
-		p.box( - half - 0.4, - half, 0.1, 0.95, - 0.2, 0.2, DARK );
+		// (How wide it is along itself: full amidships, round at the ends.)
+		const round = ( half, wide, n = 3 ) => x => wide * Math.max( 0, 1 - Math.min( 1, Math.abs( x ) / half ) ** n ) ** ( 1 / n );
+		const HULL = paint ? 0x24508c : 0x1d1f22, KEEL = paint ? 0x1b3c69 : 0xb3282b, RIM = paint ? 0x2a5f9e : 0xc22f34, white = 0xf6f5f1;
+		const BLOCKS = paint ? [ 0x2a5f9e, 0xf6f5f1 ] : [ 0xe2517c, 0xd8352c, 0xef7f28, 0xf5b92a, 0x1f9a5c, 0x3aa0e0, 0x5a3f9c ];
+		// The hull: its bottom, its dark side, two rubbing strakes, and the white deck round the cabin.
+		const wide = round( 3.6, 1.35, 2.6 );
+		storey( p, - 3.45, 3.45, - 0.5, 0.12, round( 3.45, 0.95, 2.6 ), round( 3.45, 1.18, 2.6 ), KEEL, { roof: KEEL, steps: 16, ends: false } );
+		storey( p, - 3.6, 3.6, 0.12, 0.56, round( 3.6, 1.2, 2.6 ), wide, HULL, { roof: white, steps: 18, ends: false } );
+		for ( const y of [ 0.28, 0.46 ] ) storey( p, - 3.62, 3.62, y, y + 0.05, round( 3.62, 1.3, 2.6 ), round( 3.62, 1.36, 2.6 ), DARK, { roof: DARK, steps: 16, ends: false } );
+		storey( p, - 3.63, 3.63, 0.56, 0.68, round( 3.63, 1.38, 2.6 ), round( 3.63, 1.36, 2.6 ), white, { roof: 0xe4e3dd, steps: 18, ends: false } );
+		// Round the cabin: points evenly along it, from the stern to the bow down one side ( z over 0 ), with how far along each is.
+		const H = 3.12, W = 1.14, cabin = round( H, W, 3 ), rim = [], DOOR = [ - 0.42, 0.48 ];
+		for ( let k = 0; k <= 180; k ++ ) { const x = - H * Math.cos( Math.PI * k / 180 ), z = cabin( x ), last = rim.at( - 1 ); rim.push( { x, z, s: last ? last.s + Math.hypot( x - last.x, z - last.z ) : 0 } ); }
+		const total = rim.at( - 1 ).s, at = s => { const i = Math.max( 1, rim.findIndex( q => q.s >= s - 1e-9 ) ), a = rim[ i - 1 ], b = rim[ i ], t = ( s - a.s ) / ( b.s - a.s || 1 ); return [ a.x + ( b.x - a.x ) * t, a.z + ( b.z - a.z ) * t ]; };
+		const n = 28, open = x => x > DOOR[ 0 ] && x < DOOR[ 1 ];
+		for ( let k = 0; k < n; k ++ ) {
+
+			const [ ax, az ] = at( total * k / n ), [ bx, bz ] = at( total * ( k + 1 ) / n ), long = Math.hypot( bx - ax, bz - az ), out = [ - ( bz - az ) / long, 0, ( bx - ax ) / long ];
+			if ( open( ( ax + bx ) / 2 ) ) continue;
+			for ( const s of [ - 1, 1 ] ) {
+
+				const face = ( y0, y1, hex, d ) => p.quad( [ ax + out[ 0 ] * d, y0, s * ( az + out[ 2 ] * d ) ], [ bx + out[ 0 ] * d, y0, s * ( bz + out[ 2 ] * d ) ], [ bx + out[ 0 ] * d, y1, s * ( bz + out[ 2 ] * d ) ], [ ax + out[ 0 ] * d, y1, s * ( az + out[ 2 ] * d ) ], ( d < 0 ? [ - out[ 0 ], 0, - s * out[ 2 ] ] : [ out[ 0 ], 0, s * out[ 2 ] ] ), hex );
+				face( 0.68, 1.3, paint ? BLOCKS[ 1 ] : BLOCKS[ k % 7 ], 0 );
+				if ( paint ) face( 0.86, 1.08, BLOCKS[ 0 ], 0.008 );
+				face( 0.68, 1.3, 0xcfd2d2, - 0.04 );
+				face( 1.3, 1.37, white, 0.01 );
+				face( 2.02, 2.12, white, 0 );
+				// (A post at every third block, the window's corner.)
+				if ( k % 3 === 0 && ( k > 0 || s > 0 ) ) p.box( ax - 0.035, ax + 0.035, 1.3, 2.1, s * az - 0.035, s * az + 0.035, white );
+
+			}
+
+		}
+
+		for ( const x of DOOR ) for ( const s of [ - 1, 1 ] ) p.box( x - 0.04, x + 0.04, 0.68, 2.1, s * cabin( x ) - 0.04, s * cabin( x ) + 0.04, white );
+		p.box( H - 0.05, H + 0.03, 1.3, 2.1, - 0.05, 0.05, white );
+		// The low roof, its edge in colour, and a life ring lying on it.
+		storey( p, - H - 0.16, H + 0.16, 2.1, 2.17, round( H + 0.16, W + 0.16 ), round( H + 0.17, W + 0.17 ), RIM, { roof: white, steps: 18, ends: false } );
+		p.quad( [ - H, 2.095, - W * 0.8 ], [ H, 2.095, - W * 0.8 ], [ H, 2.095, W * 0.8 ], [ - H, 2.095, W * 0.8 ], [ 0, - 1, 0 ], 0xd9d8d2 );
+		for ( let k = 0; k < 8; k ++ ) { const a = k * Math.PI / 4, b = a + Math.PI / 4; p.beam( [ - 1.85 + 0.33 * Math.cos( a ), 2.23, 0.33 * Math.sin( a ) ], [ - 1.85 + 0.33 * Math.cos( b ), 2.23, 0.33 * Math.sin( b ) ], 0.11, 0.11, k % 2 ? ORANGE : 0xee7a2e ); }
+		// The wheelhouse: posts, glass left out, and an oval roof that reaches well past them.
+		const mid = 0.1, A = 1.05, B = 0.92, house = round( A, B, 3 );
+		for ( const x of [ - 0.98, - 0.5, 0.5, 0.98 ] ) for ( const s of [ - 1, 1 ] ) p.box( mid + x - 0.04, mid + x + 0.04, 2.15, 2.98, s * house( x ) - 0.04, s * house( x ) + 0.04, white );
+		for ( const s of [ - 1, 1 ] ) p.box( mid + s * A - 0.03, mid + s * A + 0.03, 2.15, 2.98, - 0.03, 0.03, white );
+		for ( const [ y, h ] of [ [ 2.17, 0.1 ], [ 2.88, 0.1 ] ] ) storey( { quad: ( a, b, c, d, ...rest ) => p.quad( ...[ a, b, c, d ].map( v => [ v[ 0 ] + mid, v[ 1 ], v[ 2 ] ] ), ...rest ) }, - A - 0.02, A + 0.02, y, y + h, round( A + 0.02, B + 0.02 ), round( A + 0.02, B + 0.02 ), white, { roof: white, steps: 12, ends: false } );
+		const lid = { quad: ( a, b, c, d, ...rest ) => p.quad( ...[ a, b, c, d ].map( v => [ v[ 0 ] + mid, v[ 1 ], v[ 2 ] ] ), ...rest ) };
+		storey( lid, - 1.62, 1.62, 2.97, 3.05, round( 1.62, 1.22, 2.4 ), round( 1.64, 1.24, 2.4 ), RIM, { roof: white, steps: 16, ends: false } );
+		storey( lid, - 1.2, 1.2, 3.05, 3.11, round( 1.2, 0.86, 2.4 ), round( 0.95, 0.62, 2.4 ), white, { roof: white, steps: 12, ends: false } );
+		// Who's aboard: on the benches fore and aft, and the skipper at the wheel, standing on a box.
+		const SKIN = [ 0xe2b48f, 0x8a5a3c, 0xc98f6a ];
+		for ( const [ k, x ] of [ - 2.35, - 1.75, - 1.1, 1.05, 1.7, 2.3 ].entries() ) { const z = ( k % 2 ? 1 : - 1 ) * 0.62; p.box( x - 0.17, x + 0.17, 0.95, 1.52, z - 0.14, z + 0.14, [ 0x6fbf8b, 0x3d5a80, 0xd9c27a, 0xb5483a, 0x4f7d5a, 0xd06a9a ][ k ] ); p.box( x - 0.1, x + 0.1, 1.55, 1.79, z - 0.09, z + 0.09, SKIN[ k % 3 ] ); p.box( x - 0.11, x + 0.09, 1.72, 1.83, z - 0.1, z + 0.1, [ 0x3a2a20, 0x1c1a19, 0x7a5a38 ][ k % 3 ] ); }
+		p.box( - 0.25, 0.3, 0.6, 0.95, - 0.4, 0.4, 0x5b6066 );
+		p.box( - 0.13, 0.13, 0.95, 1.75, - 0.17, 0.17, 0x23262b );
+		p.box( - 0.15, 0.15, 1.75, 2.32, - 0.21, 0.21, 0x2b5fc0 );
+		p.box( - 0.1, 0.1, 2.36, 2.6, - 0.09, 0.09, SKIN[ 0 ] );
+		p.box( - 0.13, 0.08, 2.53, 2.65, - 0.11, 0.11, 0x3a2a20 );
+		p.box( 0.5, 0.68, 0.7, 2.25, - 0.2, 0.2, 0xaab0b4 );
+		p.beam( [ 0.42, 2.05, - 0.2 ], [ 0.42, 2.05, 0.2 ], 0.05, 0.3, DARK );
+		// (A light and an aerial on top, and a flag at the stern.)
+		p.beam( [ 0.75, 3.05, 0 ], [ 0.75, 3.36, 0 ], 0.05, 0.05, GREY );
+		p.box( 0.69, 0.81, 3.36, 3.5, - 0.06, 0.06, 0xf6f3d0 );
+		p.beam( [ 1.0, 3.05, 0.25 ], [ 1.0, 4.5, 0.25 ], 0.02, 0.02, GREY );
+		p.beam( [ - 3.25, 0.68, 0 ], [ - 3.5, 2.75, 0 ], 0.035, 0.035, 0xb8895a );
+		for ( const s of [ - 1, 1 ] ) p.quad( [ - 3.46, 2.35, 0.01 * s ], [ - 3.98, 2.42, 0.01 * s ], [ - 4, 2.64, 0.01 * s ], [ - 3.5, 2.7, 0.01 * s ], [ 0, 0, s ], RIM );
 
 	},
 

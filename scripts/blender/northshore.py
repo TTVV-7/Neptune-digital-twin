@@ -6,8 +6,8 @@ import sys
 
 sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
 import bpy  # noqa: E402,F401
-from deltaport import beam, house, hull, slab  # noqa: E402
-from deltaport import paints as port_paints  # noqa: E402
+from dockparts import beam, house, hull, slab  # noqa: E402
+from dockparts import paints as port_paints  # noqa: E402
 from lib import export, mat, reset  # noqa: E402
 from mason import Kit  # noqa: E402
 

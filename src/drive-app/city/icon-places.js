@@ -846,8 +846,9 @@ export const ICON_PLACES = [
 	// Burrard Inlet's shore (scripts/blender/inlet.py): Port Moody, Westridge and Kitsilano.
 	{ id: 'moody-pier', lat: 49.2823, lon: - 122.85, afloat: 0, far: 500, reach: 6, heading: 90, size: [ 30, 150 ], clear: [ 0, 0, 0, 0 ] },
 	{ id: 'moody-sulphur', lat: 49.284, lon: - 122.864, far: 1100, reach: 20, heading: 90, size: [ 110, 400 ], clear: [ - 75, - 170, 24, 235 ], works: [ [ - 75, - 170, 24, 235 ] ] },
-	{ id: 'moody-tanker', lat: 49.289353, lon: - 122.866967, afloat: 0, far: 1100, reach: 40, heading: 90, size: [ 140, 150 ], clear: [ 0, 0, 0, 0 ] },
-	{ id: 'westridge-tankers', lat: 49.2905, lon: - 122.955, afloat: 0, far: 1400, reach: 60, heading: 90, size: [ 280, 220 ], clear: [ 0, 0, 0, 0 ], works: [ [ - 210, - 230, 170, - 40 ] ] },
+	{ id: 'moody-tanker', as: 'port-tanker-small', lat: 49.289353, lon: - 122.866967, afloat: 0, far: 1100, reach: 40, heading: 141, size: [ 174, 30 ], clear: [ 0, 0, 0, 0 ] },
+	{ id: 'westridge-tankers', lat: 49.2905, lon: - 122.955, afloat: 0, far: 1400, reach: 60, heading: 90, size: [ 520, 260 ], clear: [ 0, 0, 0, 0 ], works: [ [ - 210, - 250, 390, - 40 ] ],
+		parts: [ [ 'port-tanker', 9.5, - 174.1, 17.1, 0 ], [ 'port-tanker', - 29.4, - 81.5, 17.1, 0 ] ] },
 	{ id: 'maritime-museum', lat: 49.277491, lon: - 123.147194, far: 800, reach: 10, heading: 90, size: [ 75, 42 ], clear: [ - 66, - 22, 11, 22 ], stand: [ 10, 45 ] },
 	// Buildings like nowhere else (scripts/blender/unique.py).
 	{ id: 'chinatown-gate', lat: 49.280675, lon: - 123.10531, far: 500, reach: 3, heading: 195.6, size: [ 23, 7 ], clear: [ 0, 0, 0, 0 ], stand: [ 0, 44 ] },
