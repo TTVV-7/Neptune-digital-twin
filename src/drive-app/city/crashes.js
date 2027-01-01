@@ -567,10 +567,11 @@ export function createCrashes( { scene, driver, sfx, small = false, floorAt, rid
 			// Dented where it's met it; not so hard, and something's only knocked loose.
 			worn.dent( at, normal, into );
 			if ( into < BITS || state.since === 0 ) { if ( into > LOOSE ) worn.loosen( at ); return; }
-			// (The worst shake something loose at the other end of it too, where it's seen from.)
-			if ( into < SLOW ) worn.loosen( at );
-			else worn.loosen( driver.middle( middle ).addScaledVector( normal, driver.half.z ) );
 			shedBits( at, normal, 3 + into * 0.22, Math.min( 5, Math.round( ( into - BITS ) / 5 ) + 1 ), into < SLOW ? 0 : 1 );
+			// Something shaken loose at the other end of it too, and that bent: the end it's seen from.
+			_v.copy( driver.middle( middle ) ).addScaledVector( normal, driver.half.z * 1.1 );
+			worn.loosen( _v, 'trunk' );
+			worn.dent( _v.add( _axis.set( normal.z, 0, - normal.x ).multiplyScalar( ( Math.random() < 0.5 ? - 1 : 1 ) * driver.half.x ) ), _axis.copy( normal ).negate().setY( - 0.5 ).normalize(), into * 0.55 );
 			fx.scrape( at, under( at ) );
 			if ( driver.body && driver.grounded ) driver.body.pitch.speed -= Math.min( 2.6, into * 0.1 );
 			if ( into >= SLOW && ! brokeIn ) slowDown();
@@ -644,8 +645,10 @@ export function createCrashes( { scene, driver, sfx, small = false, floorAt, rid
 				grind -= dt;
 				if ( grind <= 0 && driver.grounded && ! driver.air && Math.abs( driver.speed ) > 5 && ! afloat() ) {
 
-					grind = small ? 0.16 : 0.08;
-					for ( const spot of worn.grinding( rubbing ) ) fx.scrape( spot, driver.y );
+					grind = small ? 0.1 : 0.05;
+					const along = driver.course * Math.PI / 180;
+					way.set( - Math.sin( along ), 0, Math.cos( along ) ).multiplyScalar( driver.speed );
+					for ( const spot of worn.grinding( rubbing ) ) fx.grind( spot.setY( driver.y + 0.06 ), way );
 
 				}
 

@@ -131,8 +131,8 @@ if ( uWear.w > 0.0 || uPart >= 0.0 ) {
 const COLOURED = /* glsl */`
 if ( uWear.w > 0.0 ) {
 	// Long scratches, and paint knocked off in patches, most where it was hit.
-	float streak = wornNoise( vec3( vRide.x * 3.0, vRide.y * 46.0, vRide.z * 3.0 ) + uWear.z ), patchy = wornNoise( vRide * 4.5 + uWear.z );
-	float much = max( wornDent * 0.95, uWear.x * 0.62 ) * uWear.w;
+	float streak = wornNoise( vec3( vRide.x * 3.0, vRide.y * 75.0, vRide.z * 3.0 ) + uWear.z ), patchy = wornNoise( vRide * 4.5 + uWear.z );
+	float much = max( wornDent * 0.95, uWear.x * 0.4 ) * uWear.w;
 	wornBare = smoothstep( 0.86 - 0.5 * much, 0.94 - 0.5 * much, streak * 0.55 + patchy * 0.5 ) * step( 0.02, much );
 	if ( uGlass > 0.5 ) {
 		// Crazed glass.
@@ -143,7 +143,7 @@ if ( uWear.w > 0.0 ) {
 		diffuseColor.a = mix( diffuseColor.a, 0.95, crack * broken * 0.7 );
 		wornBare = 0.0;
 	} else {
-		diffuseColor.rgb = mix( diffuseColor.rgb, mix( vec3( 0.035, 0.033, 0.031 ), vec3( 0.42, 0.42, 0.43 ), smoothstep( 0.35, 0.6, streak ) ), wornBare * 0.9 );
+		diffuseColor.rgb = mix( diffuseColor.rgb, mix( vec3( 0.035, 0.033, 0.031 ), vec3( 0.34, 0.34, 0.35 ), smoothstep( 0.35, 0.6, patchy ) ), wornBare * 0.75 );
 		// (Dirt and shadow down in the creases.)
 		diffuseColor.rgb *= 1.0 - 0.5 * wornDent * smoothstep( 0.35, 0.75, wornNoise( vRide * 7.0 ) );
 	}
@@ -501,7 +501,7 @@ export function createCarDamage( { small = false, ready = () => {} } = {} ) {
 	}
 
 	// The parts still on it, the likeliest to go from a hit at `at` (ride coordinates) first.
-	const nearest = at => car.parts.filter( p => ! p.off && ( p.hub || p.group ) ).map( part => ( { part, far: part.centre.distanceTo( at ) * ( part.hung ? 0.1 : part.wheel ? 1.25 : 1 ) * between( 0.75, 1.3 ) } ) ).sort( ( a, b ) => a.far - b.far ).map( ( { part } ) => part );
+	const nearest = at => car.parts.filter( p => ! p.off && ( p.hub || p.group ) ).map( part => ( { part, far: part.centre.distanceTo( at ) * ( part.hung ? 0.6 : part.wheel ? 1.25 : 1 ) * between( 0.75, 1.3 ) } ) ).sort( ( a, b ) => a.far - b.far ).map( ( { part } ) => part );
 
 	/**
 	 * Parts off it, near `at` (the scene's): up to `many`, `wheels` of them wheels at most.
@@ -517,7 +517,10 @@ export function createCarDamage( { small = false, ready = () => {} } = {} ) {
 		_w.copy( at ).applyMatrix4( u.uFrame.value );
 		const list = [];
 		let round = 0;
-		for ( const part of nearest( _w.clone() ) ) {
+		// (If a wheel's to go, and not all it loses is that, one does.)
+		const order = nearest( _w.clone() ), first = order.findIndex( p => p.wheel );
+		if ( wheels > 0 && many > 1 && first >= many ) order.splice( many - 1, 0, ...order.splice( first, 1 ) );
+		for ( const part of order ) {
 
 			if ( list.length >= many ) break;
 			if ( part.wheel && round >= wheels ) continue;
@@ -533,18 +536,18 @@ export function createCarDamage( { small = false, ready = () => {} } = {} ) {
 
 	}
 
-	// The nearest panel knocked loose: still on by its hinge. True if there was one.
-	function loosen( at ) {
+	// The nearest panel knocked loose (one of `kind`, if there is one): still on by its hinge. True if there was one.
+	function loosen( at, kind = null ) {
 
 		if ( ! car ) return false;
 		place();
-		const part = nearest( _w.copy( at ).applyMatrix4( u.uFrame.value ).clone() ).find( p => ! p.wheel && ! p.hung );
+		const list = nearest( _w.copy( at ).applyMatrix4( u.uFrame.value ).clone() ).filter( p => ! p.wheel && ! p.hung ), part = list.find( p => p.kind === kind ) ?? list[ 0 ];
 		if ( ! part || part.centre.distanceTo( _w ) > car.box.getSize( _v ).z * 0.75 ) return false;
 		const object = free( part ), { size } = part, side = Math.sign( part.centre.x ) || 1;
 		part.off = false;
 		// Hinged: a door at its front, a hood at its back, a trunk lid at its front, a bumper by one end, a tailgate along its foot.
 		const gate = part.kind === 'trunk' && part.axis === 2, end = Math.random() < 0.5 ? - 1 : 1;
-		const [ hinge, axis ] = part.kind === 'door' ? [ [ 0, 0, - size.z / 2 ], [ 0, - side, 0 ] ] : part.kind === 'hood' ? [ [ 0, 0, size.z / 2 ], [ - 1, 0, 0 ] ] : gate ? [ [ 0, - size.y / 2, 0 ], [ 1, 0, 0 ] ] : part.kind === 'trunk' ? [ [ 0, 0, - size.z / 2 ], [ 1, 0, 0 ] ] : [ [ end * size.x / 2, 0, 0 ], [ 0, 0, end ] ];
+		const [ hinge, axis ] = part.kind === 'door' ? [ [ 0, 0, - size.z / 2 ], [ 0, side, 0 ] ] : part.kind === 'hood' ? [ [ 0, 0, size.z / 2 ], [ 1, 0, 0 ] ] : gate ? [ [ 0, - size.y / 2, 0 ], [ 1, 0, 0 ] ] : part.kind === 'trunk' ? [ [ 0, 0, - size.z / 2 ], [ - 1, 0, 0 ] ] : [ [ end * size.x / 2, 0, 0 ], [ 0, 0, end ] ];
 		part.hung = { hinge: new Vector3( ...hinge ), axis: new Vector3( ...axis ), open: 0, speed: 3, left: between( ...LOOSE ), end };
 		car.body.add( object );
 		swing( part, 0, 0 );

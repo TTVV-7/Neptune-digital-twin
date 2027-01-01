@@ -118,3 +118,19 @@ test( 'a panel knocked loose hangs on, then works itself off as it\'s driven', (
 	assert.ok( ! content.children.some( o => /^off-/.test( o.name ) ) );
 
 } );
+
+test( 'loose, a hood and a trunk lid swing up, a door out, and a bumper down to the road', () => {
+
+	for ( const [ kind, way ] of [ [ 'hood', p => p.y ], [ 'trunk', p => p.y ], [ 'door', p => Math.abs( p.x ) ], [ 'bumper', p => - p.y ] ] ) {
+
+		const { pivot, content } = boxCar(), damage = createCarDamage(), at = new Vector3( 0, 0.5, 0 ).applyMatrix4( pivot.matrixWorld );
+		damage.take( pivot );
+		damage.update( 1 / 60 );
+		damage.loosen( at, kind );
+		const part = content.children.find( o => o.name === `off-${ kind }` ), before = way( part.position );
+		for ( let i = 0; i < 90; i ++ ) damage.update( 1 / 60, { hurt: 0.1, speed: 3 } );
+		assert.ok( way( part.position ) > before + 0.05, `${ kind }: ${ before } to ${ way( part.position ) }` );
+
+	}
+
+} );
