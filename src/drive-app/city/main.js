@@ -1,4 +1,5 @@
 import { BasicShadowMap, Box3, Color, Fog, Frustum, Group, Matrix4, PCFShadowMap, PerspectiveCamera, Raycaster, Scene, Timer, Vector2, Vector3, WebGLRenderer } from 'three';
+import { hideSpecks, onlySeen } from './only-seen.js';
 import { skyEnvironment } from './sky.js';
 import { addLights } from '../../world.js';
 import { ModelManager } from '../../models.js';
@@ -101,6 +102,7 @@ import { placeShops, within } from './place-shops.js';
 import { buildFar, cleared, landsEnd, loadFar, placeFar } from './far.js';
 import { createSoaring, createWideLand, easedFall, heightOn } from './wide-land.js';
 import { tileCity } from './tiles.js';
+import { createBehind } from './behind.js';
 import { fileSquares } from './nearby.js';
 import { cityLook } from './look.js';
 import { createStyles } from './styles.js';
@@ -220,6 +222,7 @@ renderer.toneMapping = cityTone();
 $( 'app' ).append( renderer.domElement );
 
 const scene = new Scene();
+const seen = onlySeen( scene );
 scene.background = SKY;
 scene.fog = touch ? new Fog( SKY, 450, DRAW_RANGE ) : new Fog( SKY, 800, DRAW_RANGE );
 const lights = addLights( scene );
@@ -2854,6 +2857,15 @@ function tradesOf( trades, built, data, { shops, small, big, taken } ) {
 }
 
 const NEAR_THINGS = [ [ 'extras', 'district', 'models' ], [ 'streetlife', 'features', 'shops', 'kerb' ], [ 'gardens', 'rooftops', 'fronts', 'works', 'power', 'worship', 'grounds', 'stands', 'platforms', 'sheds', 'services', 'trades', 'openRoofs', 'gates', 'exitSigns', 'plots', 'poles', 'catenary', 'statues', 'windmills', 'bulk', 'landings', 'breakwaters', 'weirs' ], [ 'streams', 'elevated', 'overpasses' ] ];
+function watchBehind( of ) {
+
+	const behind = createBehind( of.footprints, Math.max( ...of.data.size ) / 2 );
+	behind.watch( of.colliders.getObjectByName( 'landmarks' ) );
+	for ( const name of [ 'streetlife', 'features', 'rooftops', 'gardens', 'props', 'models' ] ) behind.watch( of[ name ]?.group );
+	return behind;
+
+}
+
 const nearLast = { of: null, turn: 0, at: new Vector3(), knocked: 0 };
 function showNear() {
 
@@ -2973,6 +2985,7 @@ const onFootAt = () => { const { onFoot } = game; return onFoot.active ? { east:
 const guard = createGuard( name => { wentWrong( 'script_failed', { once: true } ); stats.once( 'city_failed_part', name ); } );
 renderer.setAnimationLoop( time => {
 
+	seen.mend();
 	timer.update( time );
 	const raw = timer.getDelta();
 	// A run of the loading game being finished before the cover's lifted: it all waits.
@@ -3175,8 +3188,11 @@ renderer.setAnimationLoop( time => {
 	guard( 'animals', () => animals( dt, here, flood.sea ) );
 	// (Well down a tunnel, only what may be seen at its end.)
 	const range = below.state.eye?.roofed && below.state.eye.out > 60 ? Math.min( DRAW_RANGE, below.state.eye.out + 200 ) : DRAW_RANGE;
-	guard( 'tiles', () => city?.tiles?.update( camera.position, uncover.range || range ) );
-	guard( 'late tiles', () => city?.lateTiles?.update( camera.position, uncover.range || range ) );
+	const above = city && ! uncover.range ? camera.position.y - city.heightAt( - camera.position.x, camera.position.z ) : Infinity;
+	guard( 'tiles', () => city?.tiles?.update( camera.position, uncover.range || range, above ) );
+	guard( 'late tiles', () => city?.lateTiles?.update( camera.position, uncover.range || range, above ) );
+	guard( 'behind', () => { if ( ! city || below.state.eye || uncover.range ) return; ( city.behind ??= watchBehind( city ) ).update( camera, range ); } );
+	guard( 'specks', () => { if ( city && ! below.state.eye ) ( city.specks ??= hideSpecks( city.colliders.getObjectByName( 'landmarks' ) ) ).update( camera ); } );
 	guard( 'weather', () => {
 
 		weather.shelter( !! ( below.state.eye?.roofed || below.state.zone?.roofed || submarine.under || halls.eye > 0.3 || halls.glazed || insides.state.inside ) );

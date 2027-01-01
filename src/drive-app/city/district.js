@@ -973,6 +973,7 @@ export function* districtParts( extras, at, footprints, { crooked = null, fences
 	for ( const cell of cells.slice( before ) ) cell.from = FENCES_NEAR + cell.half;
 	// (Nothing here moves: no matrices to walk every frame.)
 	group.updateMatrixWorld = () => {};
+	group.isStill = true;
 
 	return {
 		colliders, group, lanes, yardTrees, paving,

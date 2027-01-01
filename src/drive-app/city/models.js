@@ -784,6 +784,7 @@ export function buildModels( models, extras, at, footprints, { skip = null, road
 	}
 
 	group.updateMatrixWorld = () => {};
+	group.isStill = true;
 
 	// --- the parked cars -----------------------------------------------------------------
 	// A square's cars as models, made the first time it's near.

@@ -18,6 +18,10 @@ const SIZE = 400;
 const BIG = 20000;
 // How far (m) past the drawing range a square is let go by the graphics card.
 const LET_GO = 250;
+// What's too fine to be made out from far off, and the share of the range it's drawn to: a curb's 15 cm is less
+// than a pixel high at 600 m. (From the air they're drawn further, by how high the camera is: HIGH times that.)
+const FINE = { 'shop joinery': 0.17, gutters: 0.27, curbs: 0.3, 'shop signs': 0.4, awnings: 0.4, goals: 0.4, lines: 0.42, crossings: 0.42, piles: 0.45, rails: 0.45, 'track beds': 0.55, parapets: 0.55 };
+const HIGH = 5;
 
 // skip: names of meshes to leave whole. shared: names of meshes whose points something still
 // changes by their place in the whole (shops.js's signs): their squares share them, as they are.
@@ -43,6 +47,7 @@ export function tileCity( root, { skip = new Set(), shared = new Set( [ 'shop si
 		group.parent.updateWorldMatrix( true, false );
 		group.updateMatrixWorld( true );
 		group.updateMatrixWorld = () => {};
+		group.isStill = true;
 		group.userData.cut = 'done';
 		group.children.forEach( tile => {
 
@@ -78,7 +83,8 @@ export function tileCity( root, { skip = new Set(), shared = new Set( [ 'shop si
 	return {
 		tiles,
 		// Hide the squares further than `range` m from `at` (a camera's position), a few times a second.
-		update( at, range, now = performance.now() ) {
+		// `up`: how high it is over the ground.
+		update( at, range, up = 0, now = performance.now() ) {
 
 			for ( const tile of shown ) tile.frustumCulled = true;
 			shown = [];
@@ -89,7 +95,8 @@ export function tileCity( root, { skip = new Set(), shared = new Set( [ 'shop si
 			for ( const tile of tiles ) {
 
 				const s = tile.geometry.boundingSphere, away = s.center.distanceTo( at ) - s.radius;
-				tile.visible = away < range;
+				const fine = FINE[ tile.name ], reach = fine ? Math.min( range, Math.max( range * fine, up * HIGH ) ) : range;
+				tile.visible = away < reach;
 				if ( tile.visible ) {
 
 					if ( ! purse ) tile.userData.held = true;
@@ -102,7 +109,7 @@ export function tileCity( root, { skip = new Set(), shared = new Set( [ 'shop si
 					}
 
 				}
-				else if ( tile.userData.held && tile.userData.own && away > range + LET_GO ) {
+				else if ( tile.userData.held && tile.userData.own && away > reach + LET_GO ) {
 
 					// (Its points stay in the page, for rays and for the next time it's drawn.)
 					tile.geometry.dispose();

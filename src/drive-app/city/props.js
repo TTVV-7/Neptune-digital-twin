@@ -548,6 +548,7 @@ export function* propsParts( city, kinds, { at, roadsNear, nearestRoad, nearestS
 	// The squares never move: one group whose matrices three.js needn't walk every frame.
 	const fixed = new Group();
 	fixed.updateMatrixWorld = () => {};
+	fixed.isStill = true;
 	group.add( fixed );
 	const cells = new Map();
 	// (The houses' own trees, as tall as district.js says.)

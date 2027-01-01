@@ -186,6 +186,7 @@ export function buildStreams( streams, at, { built = () => false, roadsNear = ()
 	const cells = [];
 	rocks.build( group, cells, ! TOUCH, SEEN );
 	group.updateMatrixWorld = () => {};
+	group.isStill = true;
 	return {
 		group, count, spots,
 		update( camera ) {

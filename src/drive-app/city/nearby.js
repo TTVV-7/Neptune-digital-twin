@@ -14,11 +14,8 @@ export function fileSquares( root ) {
 
 	const cells = new Map(), filed = new Set(), asked = new Map();
 	let ray = 0;
-	root.traverse( o => {
+	const whole = new Set(), file = o => {
 
-		if ( ! o.userData.square || ! o.parent ) return;
-		if ( ! o.geometry.boundingBox ) o.geometry.computeBoundingBox();
-		box.copy( o.geometry.boundingBox ).applyMatrix4( o.matrixWorld );
 		filed.add( o );
 		for ( let x = Math.floor( box.min.x / CELL ); x <= Math.floor( box.max.x / CELL ); x ++ ) for ( let z = Math.floor( box.min.z / CELL ); z <= Math.floor( box.max.z / CELL ); z ++ ) {
 
@@ -28,17 +25,47 @@ export function fileSquares( root ) {
 
 		}
 
+	};
+	root.traverse( o => {
+
+		if ( ! o.userData.square || ! o.parent ) return;
+		if ( ! o.geometry.boundingBox ) o.geometry.computeBoundingBox();
+		box.copy( o.geometry.boundingBox ).applyMatrix4( o.matrixWorld );
+		file( o );
+
 	} );
+	// The landmarks stand still too, each of many parts: filed by the room it takes, whole.
+	for ( const o of root.getObjectByName( 'landmarks' )?.children ?? [] ) {
+
+		box.setFromObject( o ).expandByScalar( 5 );
+		if ( box.isEmpty() ) continue;
+		whole.add( o );
+		file( o );
+
+	}
+
 	// (A group of nothing but squares needn't be gone into at all.)
 	const all = new Set();
 	for ( const o of filed ) if ( o.parent.children.every( child => filed.has( child ) ) ) all.add( o.parent );
 
 	const ask = ( o, raycaster, hits ) => ! o.layers.test( raycaster.layers ) || o.raycast( raycaster, hits ) !== false;
+	// (A group of hundreds keeps which of them aren't squares, until something's added or taken away.)
+	const loose = new WeakMap();
+	const unfiled = o => {
+
+		if ( ! o.children.length ) return o.children;
+		const kept = loose.get( o );
+		if ( kept && kept.count === o.children.length && kept.turn === o.kidsTurn ) return kept.list;
+		const list = o.children.filter( child => ! filed.has( child ) );
+		loose.set( o, { list, count: o.children.length, turn: o.kidsTurn } );
+		return list;
+
+	};
 	const others = ( o, raycaster, hits ) => {
 
-		for ( const child of o.children ) {
+		for ( const child of unfiled( o ) ) {
 
-			if ( filed.has( child ) || ( all.has( child ) && child.children.length <= child.userData.squares ) ) continue;
+			if ( all.has( child ) && child.children.length <= child.userData.squares ) continue;
 			if ( ask( child, raycaster, hits ) ) others( child, raycaster, hits );
 
 		}
@@ -61,7 +88,7 @@ export function fileSquares( root ) {
 			if ( asked.get( o ) === ray ) continue;
 			asked.set( o, ray );
 			// (Taken out of the city since: not there to be hit.)
-			if ( o.parent?.parent ) ask( o, raycaster, hits );
+			if ( o.parent?.parent && ask( o, raycaster, hits ) && whole.has( o ) ) others( o, raycaster, hits );
 
 		}
 

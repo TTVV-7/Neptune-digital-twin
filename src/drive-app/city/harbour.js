@@ -600,6 +600,7 @@ export function buildHarbour( extras, at, footprints, { skip = null, nearestRoad
 	const port = quays.length > 0 || floats.length + rings.length > 0;
 	Promise.all( [ loadShipArt( 'boats' ), port && loadShipArt( 'ships' ) ] ).then( ( [ boats, ships ] ) => boats && afloat( ships ) ).catch( err => console.warn( 'City Drive: no boats', err ) );
 	group.updateMatrixWorld = () => {};
+	group.isStill = true;
 
 	return {
 		group, count, docks,

@@ -339,6 +339,7 @@ export function buildExtras( extras, at, footprints, { skip = null, bays = null,
 		}
 
 		group.updateMatrixWorld = () => {};
+		group.isStill = true;
 
 	}
 
