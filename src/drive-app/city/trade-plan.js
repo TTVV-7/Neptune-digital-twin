@@ -93,6 +93,9 @@ const OUT = {
 const hash = s => { let h = 2166136261; for ( const c of String( s ) ) h = Math.imul( h ^ c.charCodeAt( 0 ), 16777619 ); h = Math.imul( h ^ h >>> 13, 1274126177 ); return ( h ^ h >>> 16 ) >>> 0; };
 const MOST = 90, CARS = 420, EACH = 46;
 
+// How much by the road is left for people to walk along (m).
+const WALK = 1.9;
+
 /**
  * @param trades [ [ east, north (m), kind, how sure, name ] ]
  * @param buildings [ { ring (m), area, high, house } ], the same ones the caller wants marked
@@ -249,6 +252,8 @@ export function planTrades( trades, buildings, { streets = [], shops = [], free 
 		}
 
 	}
+	// (Whether a spot's on the strip people walk along by the road.)
+	const kerbside = ( x, y ) => ( ways.get( key( x, y ) ) ?? [] ).some( ( [ ax, ay, bx, by, wide ] ) => { const dx = bx - ax, dy = by - ay, t = Math.min( 1, Math.max( 0, ( ( x - ax ) * dx + ( y - ay ) * dy ) / ( dx * dx + dy * dy || 1 ) ) ); return Math.hypot( x - ax - dx * t, y - ay - dy * t ) < wide + WALK; } );
 	// What the others have out: on paving, clear of the road, of cars for sale and of each other's fronts.
 	for ( const one of list ) {
 
@@ -257,12 +262,12 @@ export function planTrades( trades, buildings, { streets = [], shops = [], free 
 		const { at: [ x, y ], out: [ nx, ny ], long, room, seed, name } = one, [ across, along ] = one.kind === 'craft' && ! /boat|yacht|marine?\b|nautic|sail|\brvs?\b|trailer|camper|caravan|motorhome/i.test( name ) ? [ 1.5, 1.1 ] : set.half, what = one.kind !== 'craft' ? set.what : across > 1.3 ? [ 'bikes' ] : /\brvs?\b|trailer|camper|caravan|motorhome/i.test( name ) ? [ 'camper' ] : [ 'boat' ];
 		const goods = [], spot = ( u, d ) => [ x - ny * u + nx * d, y + nx * u + ny * d ], deep = across > 1.3 && one.kind === 'craft' ? 3.4 : set.deep;
 		// (Long things stand along the front where it isn't deep enough for them nose out.)
-		const flat = along > 2 && room < 6.2 + along + 0.7 && room > 5.4, [ w, l ] = flat ? [ along, across ] : [ across, along ], wide = flat ? along * 2 + 0.8 : set.wide, from = flat ? room - across - 0.9 : deep < set.deep ? 2.6 : set.from, side = Math.min( 30, long / 2 + ( set.open ? - 1 : 14 ) );
+		const flat = along > 2 && room < 6.2 + along + WALK && room > 2 * across + WALK + 0.5, [ w, l ] = flat ? [ along, across ] : [ across, along ], wide = flat ? along * 2 + 0.8 : set.wide, from = flat ? room - across - WALK - 0.1 : deep < set.deep ? 2.6 : set.from, side = Math.min( 30, long / 2 + ( set.open ? - 1 : 14 ) );
 		for ( let r = 0; r < 6 && goods.length < set.most; r ++ ) for ( let k = 0; k * wide < side && goods.length < set.most; k ++ ) for ( const s of k ? [ 1, - 1 ] : [ 1 ] ) {
 
 			const u = s * k * wide, d = from + r * deep;
 			if ( goods.length >= set.most || Math.abs( u ) < ( set.clear ?? 0 ) || r > ( set.open ? 1 : 5 ) ) continue;
-			if ( d + l > room - 0.6 && Math.abs( u ) < long / 2 + w || ! [ - l, 0, l ].every( v => [ - w, 0, w ].every( q => { const [ e, n ] = spot( u + q, d + v ); return free( e, n ) && ( set.open || paved( e, n ) ); } ) ) ) continue;
+			if ( d + l > room - WALK && Math.abs( u ) < long / 2 + w || ! [ - l, 0, l ].every( v => [ - w, 0, w ].every( q => { const [ e, n ] = spot( u + q, d + v ); return free( e, n ) && ( set.open || paved( e, n ) ) && ! kerbside( e, n ); } ) ) ) continue;
 			const [ e, n ] = spot( u, d );
 			if ( cars.some( c => Math.hypot( c[ 0 ] - e, c[ 1 ] - n ) < 3 + l ) || list.some( other => other !== one && Math.hypot( other.at[ 0 ] - e, other.at[ 1 ] - n ) < Math.max( 9, Math.hypot( u, d ) * 0.8 ) ) ) continue;
 			goods.push( [ what[ ( r * 2 + k + ( s > 0 ? 0 : 3 ) + seed ) % what.length ], u, d, flat ? s * Math.PI / 2 : 0, ( seed + goods.length * 5 + r ) % 997 ] );

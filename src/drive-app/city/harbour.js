@@ -8,7 +8,8 @@ import { createMoorings } from './moorings.js';
 import { createMooringLines } from './mooring-lines.js';
 import { buildDocks } from './docks.js';
 import { wakeMaterial as foamWake } from './water.js';
-import { buildTow, towAt } from './tows.js';
+import { buildMoored, buildTow, towAt } from './tows.js';
+import { planBooms } from './booms-plan.js';
 
 // The harbour's own things, made up from what OpenStreetMap says of it (scripts/make-extras.py):
 // - boats in the marinas: a sailing boat, a cruiser, a speedboat, an inflatable or a fishing boat moored bow-out at most of the
@@ -184,6 +185,9 @@ export function buildHarbour( extras, at, footprints, { skip = null, nearestRoad
 
 	// Whether a ship that's a dock's own lies there, or close.
 	const berthed = ( x, y ) => lying.some( ( { at: [ e, n ], heading, size: [ across, along ] } ) => { const h = heading * Math.PI / 180, dx = x - e, dy = y - n; return Math.abs( dx * Math.sin( h ) + dy * Math.cos( h ) ) < along / 2 + 15 && Math.abs( dx * Math.cos( h ) - dy * Math.sin( h ) ) < across / 2 + 20; } );
+	// (Rafts of logs and barges tied up along the works: those under way keep clear of them too.)
+	const booms = planBooms( ( extras?.industrial ?? [] ).map( ( [ ring ] ) => ring ), { wet, logs: towAt( ...origin ) !== 'gravel', half: Math.min( ...size ) / 2, clear: ( e, n, margin ) => ! onPier( e, n, margin ) && ! berthed( e, n ) && ! skip?.( e, n ) } );
+	if ( booms.length ) { group.add( buildMoored( booms ) ); lying = [ ...lying, ...booms ]; count.booms = booms.length; }
 
 	// --- fences and handrails (made now; the boats when their models have loaded) --------------
 	const box = new BoxGeometry( 1, 1, 1 ).translate( 0, 0.5, 0 );

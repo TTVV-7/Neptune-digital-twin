@@ -1,6 +1,6 @@
 // What a tug has behind it on its line (harbour.js sails the tugs): on the coast of British Columbia and its neighbours a boom of logs
 // or a barge heaped with wood chips, elsewhere one of gravel. It's dragged, so it cuts the corners the tug goes round. Not solid.
-import { Group, Mesh, Vector3 } from 'three';
+import { Group, InstancedMesh, Matrix4, Mesh, Vector3 } from 'three';
 import { mergeGeometries } from 'three/examples/jsm/utils/BufferGeometryUtils.js';
 import { Parts, steelPaint } from './bridge-parts.js';
 
@@ -103,6 +103,28 @@ export function buildTow( kind, tug ) {
 		group.updateMatrixWorld( true );
 
 	} };
+
+}
+
+/** Booms and barges tied up (booms-plan.js's list): one mesh a kind, and the piles they're tied to. */
+export function buildMoored( list ) {
+
+	const group = new Group(), m = new Matrix4(), posts = new Parts( ( [ x, y, z ] ) => new Vector3( z, y, x ) );
+	group.name = 'booms';
+	for ( const kind of Object.keys( TOWS ) ) {
+
+		const some = list.filter( one => one.kind === kind );
+		if ( ! some.length ) continue;
+		const mesh = new InstancedMesh( shape( kind ), steelPaint(), some.length ), { long } = TOWS[ kind ];
+		some.forEach( ( { at: [ e, n ], heading }, i ) => { const a = heading * Math.PI / 180; mesh.setMatrixAt( i, m.makeRotationY( - a ).setPosition( - ( e + Math.sin( a ) * long / 2 ), 0.02, n + Math.cos( a ) * long / 2 ) ); } );
+		mesh.castShadow = mesh.receiveShadow = true;
+		mesh.computeBoundingSphere();
+		group.add( mesh );
+
+	}
+	for ( const { piles } of list ) for ( const [ e, n ] of piles ) for ( let k = 0; k < 3; k ++ ) { const a = k * 2.1, x = Math.cos( a ) * 0.42, z = Math.sin( a ) * 0.42; posts.beam( [ n + x * 1.9, - 3, - e + z * 1.9 ], [ n + x * 0.5, 4.6, - e + z * 0.5 ], 0.42, 0.42, BARK[ k ] ); }
+	for ( const mesh of posts.meshes( steelPaint(), 'boom piles' ) ) { mesh.castShadow = true; group.add( mesh ); }
+	return group;
 
 }
 
