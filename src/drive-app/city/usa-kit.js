@@ -31,7 +31,7 @@ const flowerbed = ( [ one, two, leaf ], far ) => made( m => {
 		if ( far ) { m.quad( spot( 0, 1 ), spot( 0.25, 1 ), spot( 0.5, 1 ), spot( 0.75, 1 ), hex, null, ups ); continue; }
 		m.quad( spot( 0, 1 ), spot( 1 / 6, 0.8 ), spot( 2 / 6, 1 ), spot( 3 / 6, 0.8 ), hex, null, ups );
 		m.quad( spot( 3 / 6, 0.8 ), spot( 4 / 6, 1 ), spot( 5 / 6, 0.8 ), spot( 0, 1 ), hex, null, ups );
-		if ( i % 2 ) continue;
+		if ( i % 3 ) continue;
 		// A leaf standing up beside it, darker at its foot than the flowers.
 		const k = roll() * TAU, lx = Math.cos( k ) * 0.03, lz = Math.sin( k ) * 0.03, top = [ x + lz * 2, y + 0.05, z - lx * 2 ], green = dim( leaf, 0.8 + roll() * 0.5 );
 		m.quad( [ x - lx, y - 0.12, z - lz ], [ x + lx, y - 0.12, z + lz ], top, top, green, null, ups );
