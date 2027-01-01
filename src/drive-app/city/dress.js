@@ -60,6 +60,8 @@ import { laidTest, strandedTest } from './pavement.js';
 import { slowly } from './slices.js';
 import { smashWith, startSmash } from './smash.js';
 import { frontParts } from './street-fronts.js';
+import { entryParts, placeEntries } from './entries.js';
+import { waysOf } from './entries-plan.js';
 import { buildStreetLife } from './streetlife.js';
 import { walkTest } from './streets.js';
 import { openingTest } from './tunnels.js';
@@ -208,7 +210,14 @@ export async function furnishSquare( square, planted, { models, crowd, look, sma
 	parent.add( group );
 	const steps = [
 		[ 'models', () => put( 'models', buildModels( models, NONE, at, footprints, { skip, roadsNear, nearestRoad, onWalk, postsBy: planted.props?.postsBy, roads: city.roads, stops: city.props?.stop, carCells: cars, lanes: [], packed: true, city, dx, dy } ) ) ],
-		[ 'shops', function* () { put( 'shops', yield* shopParts( null, footprints, at, { place: city, small } ), shadows ); } ],
+		// (The ways in to its offices and flats, and its shops between them.)
+		[ 'entries', function* () {
+
+			const list = yield* placeEntries( city, footprints, at, { skip, small } ), entries = yield* entryParts( list, at );
+			if ( entries ) put( 'entries', Object.assign( entries, { ways: waysOf( list ) } ) );
+
+		} ],
+		[ 'shops', function* () { put( 'shops', yield* shopParts( null, footprints, at, { place: city, small, porches: made.entries?.ways } ), shadows ); } ],
 		// (Steps, fire escapes and the rest of old street fronts, in New York: a part at a time, it's a good deal.)
 		[ 'fronts', function* () {
 
@@ -251,13 +260,13 @@ export async function furnishSquare( square, planted, { models, crowd, look, sma
 
 			const { columns, rows, spacing, west, north, kinds, kinds_names: names } = city.ground;
 			const kindAt = ( e, n ) => names[ kinds[ Math.min( rows - 1, Math.max( 0, Math.round( ( north - n ) / spacing ) ) ) * columns + Math.min( columns - 1, Math.max( 0, Math.round( ( e - west ) / spacing ) ) ) ] ];
-			put( 'gardens', buildGardens( NONE, at, footprints, { dusty: indian( city.region ) || city.region === 'cairo', aloft: skyPlants( city.skyparks, city.size[ 0 ] / 2, small ), built, roadsNear, onWalk, kindAt, skip: ( e, n ) => skip?.( e, n ) || made.shops.before( e, n ) || !! made.fronts?.before( e, n ) || !! made.models?.stands( e, n ) } ) );
+			put( 'gardens', buildGardens( NONE, at, footprints, { dusty: indian( city.region ) || city.region === 'cairo', aloft: skyPlants( city.skyparks, city.size[ 0 ] / 2, small ), built, roadsNear, onWalk, kindAt, skip: ( e, n ) => skip?.( e, n ) || made.shops.before( e, n ) || !! made.entries?.before?.( e, n ) || !! made.fronts?.before( e, n ) || !! made.models?.stands( e, n ) } ) );
 
 		} ],
 		[ 'walkers', () => { if ( crowd ) put( 'walkers', buildWalkers( crowd, net, at, { region: city.region, past: made.kerb?.past, stands: [ ...planPlazas( city, { built, roadsNear } ).stands, ...skyFolk( city.skyparks, city.size[ 0 ] / 2 ) ], onWalk: raised ?? undefined, built, roadsNear: roadGrid( { roads: city.roads.filter( road => road[ 2 ] !== 'path' ), trams: city.trams } ) } ) ); } ],
 		[ 'cyclists', () => { if ( crowd ) put( 'cyclists', buildCyclists( city, net, at, { built, onWalk: raised } ) ); } ],
 		[ 'skiers', () => { if ( crowd && city.runs?.length ) put( 'skiers', buildSkiers( city.runs, at ) ); } ],
-		[ 'grass', () => { made.lawn = grass?.plot( city, { look, town, paving: [ ...yards.paving ?? [], ...made.fronts?.paving ?? [], ...( city.pitches ?? [] ).map( pitchSpot ) ], dx, dy } ) ?? null; } ],
+		[ 'grass', () => { made.lawn = grass?.plot( city, { look, town, paving: [ ...yards.paving ?? [], ...made.fronts?.paving ?? [], ...made.entries?.paving ?? [], ...( city.pitches ?? [] ).map( pitchSpot ) ], dx, dy } ) ?? null; } ],
 	];
 	made.dispose = () => {
 

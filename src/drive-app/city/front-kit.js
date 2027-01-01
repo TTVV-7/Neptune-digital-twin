@@ -193,6 +193,15 @@ const make = () => {
 
 };
 export const frontMaterial = () => material ??= make();
+// The same for what's lit from inside after dark: its `emissiveIntensity` (none by day) lights each point its own colour.
+export function litMaterial() {
+
+	const own = new MeshLambertMaterial( { vertexColors: true, side: 2, emissive: 0xffffff, emissiveIntensity: 0 } );
+	own.onBeforeCompile = shader => { patch( shader ); shader.fragmentShader = shader.fragmentShader.replace( '#include <emissivemap_fragment>', '#include <emissivemap_fragment>\ntotalEmissiveRadiance *= vColor.rgb;' ); };
+	own.customProgramCacheKey = () => 'street-fronts-lit';
+	return own;
+
+}
 
 let depth = null;
 function depthMaterial() {
@@ -222,10 +231,10 @@ const m = new Matrix4(), q = new Quaternion(), size = new Vector3(), spot = new 
  */
 export class FrontCopies {
 
-	/** @param opts plain: the shape past `near` m, or none; smash: what each is when it's knocked over (smash.js), or nothing */
-	constructor( shape, { plain = null, near = 60, smash = null } = {} ) {
+	/** @param opts plain: the shape past `near` m, or none; smash: what each is when it's knocked over (smash.js), or nothing; paint: its material, if not the one they share */
+	constructor( shape, { plain = null, near = 60, smash = null, paint = null } = {} ) {
 
-		Object.assign( this, { shape, plain, near, smash, list: [] } );
+		Object.assign( this, { shape, plain, near, smash, paint, list: [] } );
 
 	}
 
@@ -283,7 +292,7 @@ export class FrontCopies {
 		};
 		const meshOf = ( shape, far, casts ) => {
 
-			const mesh = new InstancedMesh( shape, frontMaterial(), most( far ) );
+			const mesh = new InstancedMesh( shape, this.paint ?? frontMaterial(), most( far ) );
 			mesh.instanceColor = new InstancedBufferAttribute( new Float32Array( mesh.count * 3 ), 3 );
 			for ( const a of [ mesh.instanceMatrix, mesh.instanceColor ] ) a.setUsage( DynamicDrawUsage );
 			mesh.customDepthMaterial = depthMaterial();
