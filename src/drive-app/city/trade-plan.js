@@ -92,8 +92,9 @@ export function planTrades( trades, buildings, { streets = [], shops = [], free 
 	const list = [], taken = new Set(), level = ( x, y, nx, ny, long ) => { const hs = [ - 0.5, 0, 0.5 ].map( k => lie( x - ny * k * long + nx, y + nx * k * long + ny ) ); return Math.max( ...hs ) - Math.min( ...hs ); };
 	for ( const [ x, y, kind, , name ] of [ ...trades ].sort( ( a, b ) => FIRST.indexOf( a[ 2 ] ) - FIRST.indexOf( b[ 2 ] ) || b[ 3 ] - a[ 3 ] ) ) {
 
+		// (Where there's only room for some, a third is kept for the hotels, cinemas and supermarkets, which come last.)
 		const fits = FITS[ kind ];
-		if ( ! fits || list.length >= most || Math.max( Math.abs( x ), Math.abs( y ) ) > half ) continue;
+		if ( ! fits || list.length >= ( OVER.has( kind ) ? most : most * 0.65 ) || Math.max( Math.abs( x ), Math.abs( y ) ) > half ) continue;
 		const index = ownerOf( x, y, fits.near ), b = buildings[ index ];
 		if ( ! b || taken.has( index ) || b.area < fits.least || b.area > fits.most || b.high > fits.high || b.high < 2.7 || ( tenants.get( index ) ?? 0 ) > fits.shared ) continue;
 		const walls = wallsOf( b.ring ).map( wall => {
