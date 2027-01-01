@@ -2,7 +2,8 @@
 // painted shapes like the big bridges. The ones that turn are a mesh each (turning.js). All of it is solid.
 import { Group, Vector3 } from 'three';
 import { Parts, steelPaint } from './bridge-parts.js';
-import { drawCoaster } from './coasters.js';
+import { coasterTrain } from './coaster-trains.js';
+import { drawCoaster, drawStation } from './coasters.js';
 import { planFair } from './fair-plan.js';
 import { turns } from './turning.js';
 
@@ -13,7 +14,7 @@ export function buildFair( city, { at } ) {
 
 	const group = new Group(), plan = planFair( city ), parts = new Parts( ( [ e, y, n ] ) => new Vector3( - e, y, n ), 80 );
 	group.name = 'fair';
-	for ( const coaster of plan.coasters ) drawCoaster( parts, coaster, at, plan.clear );
+	for ( const coaster of plan.coasters ) { drawCoaster( parts, coaster, at, plan.clear ); drawStation( parts, coaster, at, plan.clear ); const train = coasterTrain( coaster, at ); if ( train ) group.add( train ); }
 	for ( const ride of plan.rides ) { const stand = standRide( parts, ride, at( ride.e, ride.n ) ); if ( stand ) group.add( stand ); }
 
 	for ( const { e, n, turn, seed } of plan.stalls ) {

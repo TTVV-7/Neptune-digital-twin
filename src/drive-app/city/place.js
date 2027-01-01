@@ -50,7 +50,7 @@ import { VIADUCTS, layViaduct, raiseViaduct } from './viaducts.js';
 import { SKY_PARKS, banked, clearWay, layPark, onPark, openGround, parkRecord, passUnder } from './sky-parks.js';
 import { isCableway, planCableways } from './cableways.js';
 import { dockTest, isFerry, planFerries, planHoppers } from './ferries.js';
-import { joinTracks } from './coasters.js';
+import { coasterNamed, joinTracks } from './coasters.js';
 import { basinOf } from './basins.js';
 import { boatsAfloat } from './river-boats.js';
 import { riverSpans, spanHeight } from './river-bridges.js';
@@ -171,7 +171,7 @@ const TYPICAL = { house: 7, detached: 7, semidetached_house: 7, terrace: 8, gara
 const STYLES = [ 'glass_teal', 'glass_blue', 'glass_dark', 'balcony_tower', 'concrete_office', 'stucco_apartments', 'brick_red', 'brick_brown', 'shopfront', 'house_siding', 'house_stucco', 'industrial', 'civic', 'shed', 'plain' ];
 // ?walls=0: buildings as they were before the world's parts had their own (regions.js).
 // Theme parks to the map that are a village kept as it was, with no fair in it.
-const NO_RIDES = /museum|schans|skansen|freilicht|openlucht|heritage|pioneer|folk|vill(age|aggio)|zoo\b/i;
+export const NO_RIDES = /museum|railway|schans|skansen|freilicht|openlucht|heritage|pioneer|folk|vill(age|aggio)|zoo\b/i;
 // The Aegean's white islands, where the law keeps every house to two floors: what the map has no height for there is that.
 const TWO_FLOORS = ( lat, lon ) => lat > 36.2 && lat < 38 && lon > 24.2 && lon < 26.15;
 // ?under=0: nothing under the ground.
@@ -4506,7 +4506,7 @@ export async function buildPlace( { lat, lon, half: asked, most = Infinity, name
 			const [ x, y ] = line.reduce( ( sum, q ) => [ sum[ 0 ] + q[ 0 ] / line.length, sum[ 1 ] + q[ 1 ] / line.length ], [ 0, 0 ] );
 			return x >= - half && x < half && y >= - half && y < half && ! ( line.filter( q => indoors.some( ring => inside( ring, ...q ) ) ).length > line.length * 0.5 );
 
-		} ).map( ( { name, closed, line } ) => [ name, closed ? 1 : 0, dm( line ) ] );
+		} ).map( ( { name, closed, line } ) => [ name || coasterNamed( ...unproject( ...[ 0, 1 ].map( k => ( Math.min( ...line.map( q => q[ k ] ) ) + Math.max( ...line.map( q => q[ k ] ) ) ) / 2 ) ) ), closed ? 1 : 0, dm( line ) ] );
 		return rings.length || coasters.length ? { rings, coasters, ...wet.length && { wet } } : null;
 
 	}
