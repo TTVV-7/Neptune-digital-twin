@@ -79,6 +79,8 @@ import { powerTest } from './power-plan.js';
 import { buildGrounds } from './grounds.js';
 import { groundsTest } from './grounds-plan.js';
 import { frontParts } from './street-fronts.js';
+import { buildPlazaSigns } from './plaza-signs.js';
+import { planPlazaSigns, plazaGrounds } from './plaza-signs-plan.js';
 import { entryGlow, entryParts, placeEntries } from './entries.js';
 import { waysOf } from './entries-plan.js';
 import { buildStreetLife } from './streetlife.js';
@@ -1534,6 +1536,9 @@ async function openCity( id, { hold = false } = {} ) {
 		// (Car dealers, garages, drive-throughs: whole buildings of their own, and no other shop's front goes on those.)
 		const trades = tradesOf( spec.place ? shopList?.trades : data.trades, built, data, { shops: shopList, small: touch, big: ! spec.place, taken } );
 		onTrade = trades && groundsTest( forecourts( trades ) );
+		// (The signs by the road at shopping plazas, with the names of the shops round the car park.)
+		const plazaSigns = plazaSignsOf( spec.place ? ( data.lots ?? [] ).map( lot => lot[ 1 ] ) : extras?.lots ?? [], shopList, built, data, { trades, small: touch, taken } );
+		if ( plazaSigns.length ) onTrade = groundsTest( { rings: [ ...trades ? forecourts( trades ).rings : [], ...plazaGrounds( plazaSigns ).rings ] } );
 		// (And where the ways in to offices and flats go, entries.js: between the real shops, and in place of the made-up ones; ?entries=0 for none.)
 		let entries = [];
 		const porches = porchesOf( trades ).map( ( { at, wide } ) => ( { at, width: wide } ) ), ways = params.get( 'entries' ) === '0' ? null : shops => {
@@ -1594,7 +1599,8 @@ async function openCity( id, { hold = false } = {} ) {
 			if ( onField ) { const other = skip, under = laid; skip = ( e, n ) => !! other?.( e, n ) || onField.on( e, n, 6 ); laid = ( e, n ) => !! under?.( e, n ) || onField.on( e, n, 6 ); }
 			// (The ways up to the roofs cars park on come first: no cars where there's none.)
 			console.info( 'City Drive: roof car parks', JSON.stringify( roofWays( built.footprints, built.heightAt, { built: buildingTest( built.footprints ), roadsNear, skip } ) ) );
-			built.extras = buildExtras( extras, built.heightAt, built.footprints, { skip, bays: data.bays, sale: trades?.cars, few: touch, shade: underRoof ? { on: underRoof, posts: data.roofs.list.flatMap( roof => roof.posts ) } : null } );
+			const skip_ = skip;
+			built.extras = buildExtras( extras, built.heightAt, built.footprints, { skip: plazaSigns.length ? ( e, n ) => !! skip_?.( e, n ) || plazaSigns.some( ( { at: [ x, y ] } ) => Math.hypot( x - e, y - n ) < 4 ) : skip, bays: data.bays, sale: trades?.cars, few: touch, shade: underRoof ? { on: underRoof, posts: data.roofs.list.flatMap( roof => roof.posts ) } : null } );
 			// (Nor in a car park, from here on: no garden, table or bin among the stalls.)
 			if ( onLot ) { const other = skip; skip = ( e, n ) => !! other?.( e, n ) || onLot( e, n ); }
 			built.colliders.add( built.extras.colliders );
@@ -1644,6 +1650,8 @@ async function openCity( id, { hold = false } = {} ) {
 			if ( built.services ) built.group.add( built.services.group );
 			built.trades = trades ? buildTrades( trades, built.heightAt ) : null;
 			if ( built.trades ) { built.group.add( built.trades.group ); console.info( 'City Drive: trades', JSON.stringify( built.trades.count ) ); }
+			built.plazaSigns = plazaSigns.length ? buildPlazaSigns( plazaSigns, built.heightAt ) : null;
+			if ( built.plazaSigns ) { built.group.add( built.plazaSigns.group ); console.info( 'City Drive: plaza signs', plazaSigns.length ); }
 			built.bulk = data.bulk ? buildBulk( data.bulk ) : null;
 			if ( built.bulk ) built.group.add( built.bulk.group );
 			built.worship = data.worship ? buildWorship( data.worship, built.heightAt ) : null;
@@ -1773,7 +1781,7 @@ async function openCity( id, { hold = false } = {} ) {
 		useFastRaycast( built.colliders );
 		// (After the cut, or it'd be cut and shown: it's only there to run into.)
 		if ( built.fronts?.solid ) { built.colliders.add( built.fronts.solid ); useFastRaycast( built.fronts.solid ); }
-		for ( const { solid } of [ built.stands, built.platforms, built.sheds, built.openRoofs, built.services, built.trades, built.bulk, built.landings, built.breakwaters, built.exitSigns ].filter( Boolean ) ) if ( solid ) { built.colliders.add( solid ); useFastRaycast( solid ); }
+		for ( const { solid } of [ built.stands, built.platforms, built.sheds, built.openRoofs, built.services, built.trades, built.plazaSigns, built.bulk, built.landings, built.breakwaters, built.exitSigns ].filter( Boolean ) ) if ( solid ) { built.colliders.add( solid ); useFastRaycast( solid ); }
 		if ( built.streetlife?.solid ) { built.colliders.add( built.streetlife.solid ); useFastRaycast( built.streetlife.solid ); }
 		built.group.add( flung );
 		scene.add( built.group );
@@ -2011,7 +2019,7 @@ async function openCity( id, { hold = false } = {} ) {
 
 		stats.add( 'city_from', from );
 		if ( partOf( spec ) ) stats.add( 'city_in', partOf( spec ) );
-		city = { spec, data, ...built, glowing: [ ...hero?.glowing ?? [], ...built.trades?.glowing ?? [], entryGlow() ] };
+		city = { spec, data, ...built, glowing: [ ...hero?.glowing ?? [], ...built.trades?.glowing ?? [], ...built.plazaSigns?.glowing ?? [], entryGlow() ] };
 		uncover.opened();
 		pipes.opened();
 		// Its lamps and shopfronts, for after dark.
@@ -2892,7 +2900,25 @@ function tradesOf( trades, built, data, { shops, small, big, taken } ) {
 
 }
 
-const NEAR_THINGS = [ [ 'extras', 'district', 'models' ], [ 'streetlife', 'features', 'shops', 'kerb' ], [ 'gardens', 'rooftops', 'fronts', 'entries', 'works', 'power', 'worship', 'grounds', 'stands', 'platforms', 'sheds', 'services', 'trades', 'openRoofs', 'gates', 'exitSigns', 'plots', 'poles', 'catenary', 'statues', 'windmills', 'bulk', 'landings', 'breakwaters', 'weirs' ], [ 'streams', 'ditches', 'elevated', 'overpasses' ] ];
+// Where a shopping plaza's sign stands, and whose names are on it (plaza-signs-plan.js).
+function plazaSignsOf( lots, shops, built, data, { trades, small, taken } ) {
+
+	if ( ! lots.length || ! shops?.length ) return [];
+	try {
+
+		const streets = [], inBuilding = buildingTest( built.footprints ), onRoad = roadGrid( data ), tower = buildingTest( Object.assign( built.footprints.filter( f => f.top - f.foot > 13 ), { decks: built.footprints.decks } ) );
+		for ( const [ line, wide, kind, over ] of data.roads ) if ( kind !== 'path' && ! Array.isArray( over ) && wide >= 5.5 ) for ( let i = 0; i + 3 < line.length; i += 2 ) streets.push( [ line[ i ] / 10, line[ i + 1 ] / 10, line[ i + 2 ] / 10, line[ i + 3 ] / 10, wide / 2 ] );
+		return planPlazaSigns( lots.map( flat => { const ring = []; for ( let i = 0; i + 1 < flat.length; i += 2 ) ring.push( [ flat[ i ] / 10, flat[ i + 1 ] / 10 ] ); return ring; } ), shops, {
+			streets, lie: built.heightAt, half: Math.max( ...data.size ) / 2 - 20, most: small ? 14 : 60, high: ( e, n ) => tower( e, n ) ? 20 : 5,
+			free: ( e, n ) => ! inBuilding( e, n ) && ! onRoad( e, n, 0.3 ) && ! taken( e, n ),
+			signs: ( trades?.list ?? [] ).filter( one => one.kind === 'market' || one.kind === 'dealer' ).map( ( { at, out, room } ) => [ at[ 0 ] + out[ 0 ] * Math.min( room, 16 ), at[ 1 ] + out[ 1 ] * Math.min( room, 16 ) ] ),
+		} );
+
+	} catch ( err ) { console.warn( 'City Drive: no plaza signs', err ); return []; }
+
+}
+
+const NEAR_THINGS = [ [ 'extras', 'district', 'models' ], [ 'streetlife', 'features', 'shops', 'kerb' ], [ 'gardens', 'rooftops', 'fronts', 'entries', 'works', 'power', 'worship', 'grounds', 'stands', 'platforms', 'sheds', 'services', 'trades', 'plazaSigns', 'openRoofs', 'gates', 'exitSigns', 'plots', 'poles', 'catenary', 'statues', 'windmills', 'bulk', 'landings', 'breakwaters', 'weirs' ], [ 'streams', 'ditches', 'elevated', 'overpasses' ] ];
 const nearLast = { of: null, turn: 0, at: new Vector3(), knocked: 0 };
 function showNear() {
 
