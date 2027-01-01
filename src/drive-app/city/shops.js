@@ -535,7 +535,7 @@ function drawPicture( c, room, x, y, s, light ) {
  * Afterwards `shops.fronts` says where each front is, for the tables outside (streetlife.js).
  * New York's are its own (york-shops.js), with all the same to say of them.
  */
-export function buildShops( shops, footprints, at, { place = null, city = place, small = SMALL, porches = [] } = {} ) {
+export function buildShops( shops, footprints, at, { place = null, city = place, small = SMALL, porches = [], ways = null } = {} ) {
 
 	if ( FRONT_RULES[ place?.region ] ) return buildYorkShops( shops, footprints, at, { place, small } );
 
@@ -569,13 +569,19 @@ export function buildShops( shops, footprints, at, { place = null, city = place,
 		fronts = [ ...real, ...plain.slice( 0, Math.max( 0, ( small ? 3400 : 5600 ) - real.length ) ).map( ( [ , front ] ) => front ) ];
 
 	} else if ( ! off ) fronts = placeShops( shops ?? [], footprints );
-	// (None where a hotel's or a cinema's own door is: trade-plan.js.)
-	if ( porches.length ) fronts = fronts.filter( ( { f, j, t0, t1 } ) => {
+	// (None where a hotel's or a cinema's own door is: trade-plan.js. Nor a made-up one where a tower's way in is, which
+	// keeps clear of the real ones: entries.js's, settled once it's known where those are.)
+	const spotOf = ( { f, j, t0, t1 } ) => { const a = f.p[ j ], b = f.p[ ( j + 1 ) % f.p.length ], t = ( t0 + t1 ) / 2 / a.distanceTo( b ); return [ a.x + ( b.x - a.x ) * t, a.y + ( b.y - a.y ) * t ]; };
+	const clear = porches => {
 
-		const a = f.p[ j ], b = f.p[ ( j + 1 ) % f.p.length ], long = a.distanceTo( b ), t = ( t0 + t1 ) / 2 / long, x = a.x + ( b.x - a.x ) * t, y = a.y + ( b.y - a.y ) * t;
-		return ! porches.some( ( { at: [ px, py ], out: [ nx, ny ], wide } ) => Math.abs( ( x - px ) * nx + ( y - py ) * ny ) < 1.5 && Math.abs( ( y - py ) * nx - ( x - px ) * ny ) < ( wide + t1 - t0 ) / 2 - 0.25 );
+		const near = new Map(), key = ( x, y ) => Math.floor( x / 24 ) * 65536 + Math.floor( y / 24 );
+		for ( const porch of porches ) for ( const dx of [ - 24, 0, 24 ] ) for ( const dy of [ - 24, 0, 24 ] ) { const k = key( porch.at[ 0 ] + dx, porch.at[ 1 ] + dy ); if ( near.has( k ) ) near.get( k ).push( porch ); else near.set( k, [ porch ] ); }
+		return front => { const [ x, y ] = spotOf( front ), long = front.t1 - front.t0; return ! near.get( key( x, y ) )?.some( ( { at: [ px, py ], out: [ nx, ny ], wide } ) => Math.abs( ( x - px ) * nx + ( y - py ) * ny ) < 1.5 && Math.abs( ( y - py ) * nx - ( x - px ) * ny ) < ( wide + long ) / 2 - 0.25 ); };
 
-	} );
+	};
+	if ( porches.length ) fronts = fronts.filter( clear( porches ) );
+	const doors = ways?.( fronts.filter( front => front.real !== false ).map( front => ( { at: spotOf( front ), width: front.t1 - front.t0 } ) ) ) ?? [];
+	if ( doors.length ) { const kept = clear( doors ); fronts = fronts.filter( front => front.real !== false || kept( front ) ); }
 	// (No tall signs where the big screens hang: signs.js.)
 	const screens = ! place ? [] : SIGN_PLACES.map( s => [ ( s.lon - place.origin[ 1 ] ) * 111195 * ( place.cos ?? Math.cos( place.origin[ 0 ] * Math.PI / 180 ) ), ( s.lat - place.origin[ 0 ] ) * 111195, s.reach + 10 ] );
 	// Canopies over the sidewalk, in a city that has them: a shop under one has no awning.

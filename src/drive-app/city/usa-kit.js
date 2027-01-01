@@ -19,10 +19,10 @@ const flowerbed = ( [ one, two, leaf ], far ) => made( m => {
 	m.box( 0, 0.14, 0, L, 0.28, W, 0xb9b4a8, 'xXzZ' );
 	m.box( 0, 0.27, 0, L - 0.16, 0.02, W - 0.16, 0x3a2f26, 'Y' );
 	// Low mounds of leaves, and the flowers standing over them, each its own way up.
-	const rows = far ? 5 : 9, height = ( x, z ) => 0.5 + 0.1 * Math.sin( x * 4.1 + one % 7 ) + 0.05 * Math.cos( x * 9.3 + z * 7 ) - 0.15 * ( z / ( W / 2 ) ) ** 2;
-	for ( let i = 0; i < rows; i ++ ) m.lump( [ ( i / ( rows - 1 ) - 0.5 ) * ( L - 0.6 ), 0.36, 0 ], [ far ? 0.46 : 0.3, height( ( i / ( rows - 1 ) - 0.5 ) * ( L - 0.6 ), 0 ) - 0.4, W / 2 - 0.12 ], leaf, { sides: far ? 5 : 8, rows: far ? 3 : 4, rough: 0.08, seed: i + 3 } );
+	const rows = far ? 4 : 7, height = ( x, z ) => 0.5 + 0.1 * Math.sin( x * 4.1 + one % 7 ) + 0.05 * Math.cos( x * 9.3 + z * 7 ) - 0.15 * ( z / ( W / 2 ) ) ** 2;
+	for ( let i = 0; i < rows; i ++ ) m.lump( [ ( i / ( rows - 1 ) - 0.5 ) * ( L - 0.6 ), 0.36, 0 ], [ far ? 0.52 : 0.38, height( ( i / ( rows - 1 ) - 0.5 ) * ( L - 0.6 ), 0 ) - 0.4, W / 2 - 0.12 ], leaf, { sides: far ? 5 : 7, rows: 3, rough: 0.08, seed: i + 3 } );
 	const dim = ( hex, k ) => [ 16, 8, 0 ].reduce( ( all, at ) => all | Math.min( 255, Math.round( ( hex >> at & 255 ) * k ) ) << at, 0 );
-	for ( let i = 0; i < ( far ? 30 : 170 ); i ++ ) {
+	for ( let i = 0; i < ( far ? 24 : 115 ); i ++ ) {
 
 		const x = ( roll() - 0.5 ) * ( L - 0.3 ), z = ( roll() - 0.5 ) * ( W - 0.26 ), y = height( x, z ), a = roll() * TAU, r = ( far ? 0.11 : 0.055 ) * ( 0.8 + roll() * 0.6 );
 		const tip = [ ( roll() - 0.5 ) * 0.7, ( roll() - 0.5 ) * 0.5 + z * 0.7 ], spot = ( k, far_ ) => { const u = Math.cos( a - k * TAU ) * r * far_, v = Math.sin( a - k * TAU ) * r * far_; return [ x + u, y + 0.07 - u * tip[ 0 ] - v * tip[ 1 ], z + v ]; };

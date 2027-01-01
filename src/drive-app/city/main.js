@@ -80,6 +80,8 @@ import { powerTest } from './power-plan.js';
 import { buildGrounds } from './grounds.js';
 import { groundsTest } from './grounds-plan.js';
 import { frontParts } from './street-fronts.js';
+import { entryGlow, entryParts, placeEntries } from './entries.js';
+import { waysOf } from './entries-plan.js';
 import { buildStreetLife } from './streetlife.js';
 import { stairsUnder, stairWatch } from './stairs-plan.js';
 import { buildGardens } from './gardens.js';
@@ -95,6 +97,7 @@ import { buildPassages, passageTest } from './passages.js';
 import { letUnder } from './underground.js';
 import { buildFeatures, featureTest } from './features.js';
 import { buildStreams, streamTest } from './streams.js';
+import { buildDitches, ditchSpots } from './ditches.js';
 import { buildModels, loadModels, loadNearModels } from './models.js';
 import { buildExtras, loadExtras } from './extras.js';
 import { buildShops, loadShops } from './shops.js';
@@ -1497,7 +1500,8 @@ async function openCity( id, { hold = false } = {} ) {
 		const wires = await sides.wires;
 
 		// The running water the map has as lines (scripts/make-streams.py).
-		const streams = ( await sides.streams )?.streams ?? null;
+		// A place built on the spot has its creeks, ditches and drains from its own map (ditches-plan.js).
+		const streams = ( await sides.streams )?.streams ?? data.creeks ?? null;
 		// What overrides what: a road, then a building, then what the map says a piece of ground is (a
 		// pitch, a green, a pool, a courtyard). Nothing loose (a park's tree, a table, a flower bed, a
 		// bin) is put on any of those; `claimed` is the last of them, for whatever scatters things.
@@ -1512,7 +1516,7 @@ async function openCity( id, { hold = false } = {} ) {
 		// (A phone hasn't the memory to keep the worker's: the next square starts another.)
 		if ( touch ) stopMaking();
 		const built = shaped ? raiseSquare( data, shaped, { look: lookOf( spec ), sea: true } ) : buildCity( data, { exclude, extras, look: lookOf( spec ) } );
-		const onStream = streamTest( streams );
+		const onStream = streamTest( [ ...streams ?? [], ...data.ditches ?? [] ] );
 		// (Nor over a ramp down to a tunnel.)
 		const onCut = openingTest( built.under.openings );
 		let onTrade = null;
@@ -1533,7 +1537,22 @@ async function openCity( id, { hold = false } = {} ) {
 		// (Car dealers, garages, drive-throughs: whole buildings of their own, and no other shop's front goes on those.)
 		const trades = tradesOf( spec.place ? shopList?.trades : data.trades, built, data, { shops: shopList, small: touch, big: ! spec.place, taken } );
 		onTrade = trades && groundsTest( forecourts( trades ) );
-		built.shops = buildShops( shopList, trades ? Object.assign( built.footprints.filter( f => ! f.trade ), { decks: built.footprints.decks } ) : built.footprints, built.heightAt, { place: spec.place ? data : null, city: data, small: touch, porches: porchesOf( trades ) } );
+		// (And where the ways in to offices and flats go, entries.js: between the real shops, and in place of the made-up ones; ?entries=0 for none.)
+		let entries = [];
+		const porches = porchesOf( trades ).map( ( { at, wide } ) => ( { at, width: wide } ) ), ways = params.get( 'entries' ) === '0' ? null : shops => {
+
+			try {
+
+				const going = placeEntries( data, built.footprints, built.heightAt, { shops: [ ...shops, ...porches ], skip: taken, small: touch } );
+				let step;
+				while ( ! ( step = going.next() ).done );
+				entries = step.value;
+
+			} catch ( err ) { console.warn( 'City Drive: no ways in', err ); }
+			return waysOf( entries );
+
+		};
+		built.shops = buildShops( shopList, trades ? Object.assign( built.footprints.filter( f => ! f.trade ), { decks: built.footprints.decks } ) : built.footprints, built.heightAt, { place: spec.place ? data : null, city: data, small: touch, porches: porchesOf( trades ), ways } );
 		built.group.add( built.shops.group );
 		// Sidewalks a curb above the road, cut round the junctions, in place of the flat strips (not
 		// where the Gastown block has its own).
@@ -1671,6 +1690,19 @@ async function openCity( id, { hold = false } = {} ) {
 
 		}
 
+		// The ways in at the foot of office blocks and flats (entries.js), as settled with the shops.
+		if ( entries.length ) try {
+
+			built.entries = await slowly( entryParts( entries, built.heightAt ), { pause: async () => { await breathe(); return true; } } );
+			built.group.add( built.entries.group );
+			console.info( 'City Drive: ways in', JSON.stringify( built.entries.count ) );
+
+		} catch ( err ) {
+
+			console.warn( 'City Drive: no ways in', err );
+
+		}
+
 		// Painted crossings where OpenStreetMap maps them.
 		const crossings = built.crossings ?? await ( asked?.crossings ?? [] );
 		built.group.add( buildCrossings( crossings, built.heightAt, { onWalk: walkTest( walkData ), onStreet: roadGrid( { roads: data.roads.filter( road => road[ 2 ] !== 'path' ) } ) } ) );
@@ -1769,7 +1801,7 @@ async function openCity( id, { hold = false } = {} ) {
 			// Grass on the lawns, parks and meadows round the camera (grass.js); ?grass=0 for none.
 			if ( params.get( 'grass' ) !== '0' ) try {
 
-				built.grass = buildGrass( data, { look: lookOf( spec ), town: built.paving, lots: extras.lots, paving: [ ...built.district?.paving ?? [], ...built.fronts?.paving ?? [], ...( extras.pitches ?? [] ).map( ( [ e, n, long, wide, turn ] ) => [ e / 10, n / 10, turn / 100, wide * 2, long * 2 ] ) ] } );
+				built.grass = buildGrass( data, { look: lookOf( spec ), town: built.paving, lots: extras.lots, paving: [ ...ditchSpots( data.ditches ), ...built.district?.paving ?? [], ...built.fronts?.paving ?? [], ...built.entries?.paving ?? [], ...( extras.pitches ?? [] ).map( ( [ e, n, long, wide, turn ] ) => [ e / 10, n / 10, turn / 100, wide * 2, long * 2 ] ) ] } );
 				if ( built.grass ) built.group.add( built.grass.mesh );
 				if ( built.grass && quality.has( 'grass' ) ) built.grass.mesh.visible = false;
 
@@ -1844,7 +1876,7 @@ async function openCity( id, { hold = false } = {} ) {
 			// What's New York's own on its sidewalks (new-york-kerb.js), a part at a time; ?kerb=0 for none.
 			if ( params.get( 'kerb' ) !== '0' ) try {
 
-				built.kerb = await slowly( kerbParts( data, built.heightAt, { footprints: built.footprints, net, built: buildingTest( built.footprints ), roadsNear: roadGrid( { roads: data.roads.filter( road => road[ 2 ] !== 'path' ), trams: data.trams } ), skip: ( e, n ) => skip?.( e, n ) || claimed( e, n ) || !! built.fronts?.before( e, n ) || !! built.models?.stands( e, n ), signals: built.props?.signals, lamps: built.props?.lamps, trees: built.props?.kerbTrees, posts: built.elevated || built.overpasses ? [ ...built.elevated?.posts ?? [], ...built.overpasses?.posts ?? [] ] : undefined, life: built.streetlife?.stood, shop: built.shops?.before } ), { pause: async () => { await breathe(); return true; } } );
+				built.kerb = await slowly( kerbParts( data, built.heightAt, { footprints: built.footprints, net, built: buildingTest( built.footprints ), roadsNear: roadGrid( { roads: data.roads.filter( road => road[ 2 ] !== 'path' ), trams: data.trams } ), skip: ( e, n ) => skip?.( e, n ) || claimed( e, n ) || !! built.fronts?.before( e, n ) || !! built.entries?.before?.( e, n ) || !! built.models?.stands( e, n ), signals: built.props?.signals, lamps: built.props?.lamps, trees: built.props?.kerbTrees, posts: built.elevated || built.overpasses ? [ ...built.elevated?.posts ?? [], ...built.overpasses?.posts ?? [] ] : undefined, life: built.streetlife?.stood, shop: built.shops?.before } ), { pause: async () => { await breathe(); return true; } } );
 				if ( built.kerb ) built.group.add( built.kerb.group );
 
 			} catch ( err ) {
@@ -1860,7 +1892,7 @@ async function openCity( id, { hold = false } = {} ) {
 				const kindAt = ( e, n ) => names[ kinds[ Math.min( rows - 1, Math.max( 0, Math.round( ( north - n ) / spacing ) ) ) * columns + Math.min( columns - 1, Math.max( 0, Math.round( ( e - west ) / spacing ) ) ) ] ];
 				// (No bed across a car park's way in.)
 				const ways = extras?.entrances ?? [];
-				built.gardens = buildGardens( extras, built.heightAt, built.footprints, { dusty: indian( data.region ) || data.region === 'cairo', aloft: skyPlants( data.skyparks, data.size[ 0 ] / 2, touch ), built: buildingTest( built.footprints ), roadsNear, onWalk: walkTest( walkData ), kindAt, skip: ( e, n ) => !! data.drive || skip?.( e, n ) || claimed( e, n ) || built.shops.before( e, n ) || !! built.fronts?.before( e, n ) || !! built.models?.stands( e, n ) || ways.some( ( [ x, y ] ) => Math.abs( x - e * 10 ) < 90 && Math.abs( y - n * 10 ) < 90 ) } );
+				built.gardens = buildGardens( extras, built.heightAt, built.footprints, { dusty: indian( data.region ) || data.region === 'cairo', aloft: skyPlants( data.skyparks, data.size[ 0 ] / 2, touch ), built: buildingTest( built.footprints ), roadsNear, onWalk: walkTest( walkData ), kindAt, skip: ( e, n ) => !! data.drive || skip?.( e, n ) || claimed( e, n ) || built.shops.before( e, n ) || !! built.fronts?.before( e, n ) || !! built.entries?.before?.( e, n ) || !! built.models?.stands( e, n ) || ways.some( ( [ x, y ] ) => Math.abs( x - e * 10 ) < 90 && Math.abs( y - n * 10 ) < 90 ) } );
 				built.group.add( built.gardens.group );
 				await breathe();
 				// (No car park shutter across a street that runs through the building.)
@@ -1914,6 +1946,13 @@ async function openCity( id, { hold = false } = {} ) {
 
 					built.streams = buildStreams( streams, built.heightAt, { built: buildingTest( built.footprints ), roadsNear, kindAt, skip } );
 					built.group.add( built.streams.group );
+
+				}
+
+				if ( data.ditches?.length ) {
+
+					built.ditches = buildDitches( data.ditches, built.heightAt, { built: buildingTest( built.footprints ), roadsNear, kindAt, skip, walk: walkTest( built.onWalk ) } );
+					built.group.add( built.ditches.group );
 
 				}
 
@@ -1975,7 +2014,7 @@ async function openCity( id, { hold = false } = {} ) {
 
 		stats.add( 'city_from', from );
 		if ( partOf( spec ) ) stats.add( 'city_in', partOf( spec ) );
-		city = { spec, data, ...built, glowing: [ ...hero?.glowing ?? [], ...built.trades?.glowing ?? [] ] };
+		city = { spec, data, ...built, glowing: [ ...hero?.glowing ?? [], ...built.trades?.glowing ?? [], entryGlow() ] };
 		uncover.opened();
 		pipes.opened();
 		// Its lamps and shopfronts, for after dark.
@@ -2867,12 +2906,12 @@ function tradesOf( trades, built, data, { shops, small, big, taken } ) {
 		streets, shops: shops ?? [], bays: data.bays ?? [], lie: built.heightAt, half: Math.max( ...data.size ) / 2 - 20,
 		free: ( e, n ) => ! inBuilding( e, n ) && ! onRoad( e, n, 0.3 ) && ! taken( e, n ), paved: ( e, n ) => onHard( e, n ) || townAt( e, n ), ...small ? { most: big ? 150 : 45, cars: 160 } : big ? { most: 700, cars: 1300 } : {},
 	} );
-	for ( const { index, over } of plan.list ) if ( ! over ) ground[ index ].trade = true;
+	for ( const { index, over } of plan.list ) ground[ index ][ over ? 'doored' : 'trade' ] = true;
 	return plan.list.length ? plan : null;
 
 }
 
-const NEAR_THINGS = [ [ 'extras', 'district', 'models' ], [ 'streetlife', 'features', 'shops', 'kerb' ], [ 'gardens', 'rooftops', 'fronts', 'works', 'power', 'worship', 'grounds', 'stands', 'platforms', 'sheds', 'services', 'trades', 'openRoofs', 'gates', 'exitSigns', 'plots', 'poles', 'catenary', 'statues', 'windmills', 'bulk', 'landings', 'breakwaters', 'weirs' ], [ 'streams', 'elevated', 'overpasses' ] ];
+const NEAR_THINGS = [ [ 'extras', 'district', 'models' ], [ 'streetlife', 'features', 'shops', 'kerb' ], [ 'gardens', 'rooftops', 'fronts', 'entries', 'works', 'power', 'worship', 'grounds', 'stands', 'platforms', 'sheds', 'services', 'trades', 'openRoofs', 'gates', 'exitSigns', 'plots', 'poles', 'catenary', 'statues', 'windmills', 'bulk', 'landings', 'breakwaters', 'weirs' ], [ 'streams', 'ditches', 'elevated', 'overpasses' ] ];
 function watchBehind( of ) {
 
 	const behind = createBehind( of.footprints, Math.max( ...of.data.size ) / 2 );
