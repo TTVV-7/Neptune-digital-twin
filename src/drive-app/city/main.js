@@ -61,7 +61,7 @@ import { buildPlatforms } from './platforms.js';
 import { buildSheds, hallTest } from './sheds.js';
 import { buildServices } from './services.js';
 import { buildTrades } from './trade.js';
-import { forecourts, planTrades } from './trade-plan.js';
+import { forecourts, planTrades, porchesOf } from './trade-plan.js';
 import { buildBreakwaters } from './breakwaters.js';
 import { buildWeirs, flowWeirs } from './weirs.js';
 import { buildGates } from './gates.js';
@@ -1532,7 +1532,7 @@ async function openCity( id, { hold = false } = {} ) {
 		// (Car dealers, garages, drive-throughs: whole buildings of their own, and no other shop's front goes on those.)
 		const trades = tradesOf( spec.place ? shopList?.trades : data.trades, built, data, { shops: shopList, small: touch, big: ! spec.place, taken } );
 		onTrade = trades && groundsTest( forecourts( trades ) );
-		built.shops = buildShops( shopList, trades ? Object.assign( built.footprints.filter( f => ! f.trade ), { decks: built.footprints.decks } ) : built.footprints, built.heightAt, { place: spec.place ? data : null, city: data, small: touch } );
+		built.shops = buildShops( shopList, trades ? Object.assign( built.footprints.filter( f => ! f.trade ), { decks: built.footprints.decks } ) : built.footprints, built.heightAt, { place: spec.place ? data : null, city: data, small: touch, porches: porchesOf( trades ) } );
 		built.group.add( built.shops.group );
 		// Sidewalks a curb above the road, cut round the junctions, in place of the flat strips (not
 		// where the Gastown block has its own).
@@ -1981,7 +1981,7 @@ async function openCity( id, { hold = false } = {} ) {
 
 		stats.add( 'city_from', from );
 		if ( partOf( spec ) ) stats.add( 'city_in', partOf( spec ) );
-		city = { spec, data, ...built, glowing: hero?.glowing ?? [] };
+		city = { spec, data, ...built, glowing: [ ...hero?.glowing ?? [], ...built.trades?.glowing ?? [] ] };
 		uncover.opened();
 		pipes.opened();
 		// Its lamps and shopfronts, for after dark.
@@ -2855,9 +2855,9 @@ function tradesOf( trades, built, data, { shops, small, big, taken } ) {
 	const inBuilding = buildingTest( built.footprints ), onRoad = roadGrid( data ), ground = built.footprints.filter( f => ! f.raised && ! f.wet );
 	const plan = planTrades( trades, ground.map( f => ( { ring: f.p.map( v => [ v.x, v.y ] ), area: f.area, high: f.top - f.foot, house: f.house } ) ), {
 		streets, shops: shops ?? [], bays: data.bays ?? [], lie: built.heightAt, half: Math.max( ...data.size ) / 2 - 20,
-		free: ( e, n ) => ! inBuilding( e, n ) && ! onRoad( e, n, 0.3 ) && ! taken( e, n ), paved: ( e, n ) => onHard( e, n ) || townAt( e, n ), ...small ? { most: big ? 120 : 40, cars: 160 } : big ? { most: 320, cars: 1300 } : {},
+		free: ( e, n ) => ! inBuilding( e, n ) && ! onRoad( e, n, 0.3 ) && ! taken( e, n ), paved: ( e, n ) => onHard( e, n ) || townAt( e, n ), ...small ? { most: big ? 150 : 45, cars: 160 } : big ? { most: 700, cars: 1300 } : {},
 	} );
-	for ( const { index } of plan.list ) ground[ index ].trade = true;
+	for ( const { index, over } of plan.list ) if ( ! over ) ground[ index ].trade = true;
 	return plan.list.length ? plan : null;
 
 }
