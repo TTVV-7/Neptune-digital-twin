@@ -147,7 +147,7 @@ const MIRRORED = /* glsl */`
 	if ( groundMirrored > 0.0 && groundMirror > 0.0 ) gl_FragColor.a += groundMirrored * ( 1.0 - clamp( fogFactor, 0.0, 1.0 ) ) * ${ BOUNCE };
 	#endif`;
 
-// Paving that isn't shiny in itself (a town's yards, streets.js's sidewalks), wet: the street lamps' own number
+// Paving that isn't shiny in itself (a town's yards, the sidewalks), wet: the street lamps' own number
 // (lighting.js) says how much. of: how much of it is paved.
 const WET_STONE = of => /* glsl */`
 	#ifdef CITY_LIGHTS
@@ -157,23 +157,6 @@ const WET_STONE = of => /* glsl */`
 		groundMirror = mix( 0.5 * ${ of }, 1.0, pool ) * cityNight.y;
 	}
 	#endif`;
-
-// The same for a material that isn't one of these. at: where a spot is on the ground (x, z), in its shader.
-export function mirrorsWet( shader, at ) {
-
-	shader.uniforms.groundMirrored = groundMirrored;
-	shader.fragmentShader = shader.fragmentShader
-		.replace( 'void main() {', `${ TOUCH ? '#define GROUND_SMALL' : '' }
-uniform float groundMirrored;
-#define GROUND_MIRROR
-float groundMirror = 0.0;
-${ NOISE }
-void main() {` )
-		.replace( '#include <color_fragment>', `#include <color_fragment>\n{ vec2 at = ${ at };${ WET_STONE( '1.0' ) }\n}` )
-		.replace( '#include <opaque_fragment>', `${ SHEEN }\n#include <opaque_fragment>` )
-		.replace( '#include <dithering_fragment>', `#include <dithering_fragment>\n${ MIRRORED }` );
-
-}
 
 // Puts the ground's own code into a material: colour( ... ) sets diffuseColor.rgb, bump (the lean, world x
 // and z) and shine (what its roughness is multiplied by). street: one that keeps its gold once driven
