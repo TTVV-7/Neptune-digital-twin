@@ -3,8 +3,8 @@
 // (scripts/test-city-services.mjs).
 
 const hash = s => { let h = 2166136261; for ( const c of String( s ) ) h = Math.imul( h ^ c.charCodeAt( 0 ), 16777619 ); h = Math.imul( h ^ h >>> 13, 1274126177 ); return ( h ^ h >>> 16 ) >>> 0; };
-const inside = ( ring, x, y ) => { let hit = false; for ( let i = 0, j = ring.length - 1; i < ring.length; j = i ++ ) { const a = ring[ i ], b = ring[ j ]; if ( ( a[ 1 ] > y ) !== ( b[ 1 ] > y ) && x < ( b[ 0 ] - a[ 0 ] ) * ( y - a[ 1 ] ) / ( b[ 1 ] - a[ 1 ] ) + a[ 0 ] ) hit = ! hit; } return hit; };
-const fromLine = ( x, y, ax, ay, bx, by ) => { const dx = bx - ax, dy = by - ay, t = Math.min( 1, Math.max( 0, ( ( x - ax ) * dx + ( y - ay ) * dy ) / ( dx * dx + dy * dy || 1 ) ) ); return [ ax + dx * t - x, ay + dy * t - y ]; };
+export const inside = ( ring, x, y ) => { let hit = false; for ( let i = 0, j = ring.length - 1; i < ring.length; j = i ++ ) { const a = ring[ i ], b = ring[ j ]; if ( ( a[ 1 ] > y ) !== ( b[ 1 ] > y ) && x < ( b[ 0 ] - a[ 0 ] ) * ( y - a[ 1 ] ) / ( b[ 1 ] - a[ 1 ] ) + a[ 0 ] ) hit = ! hit; } return hit; };
+export const fromLine = ( x, y, ax, ay, bx, by ) => { const dx = bx - ax, dy = by - ay, t = Math.min( 1, Math.max( 0, ( ( x - ax ) * dx + ( y - ay ) * dy ) / ( dx * dx + dy * dy || 1 ) ) ); return [ ax + dx * t - x, ay + dy * t - y ]; };
 
 // What's written on them: a fire station, a hospital, its way in for emergencies, a school.
 const WORDS = {
@@ -78,7 +78,7 @@ export function roomOn( ring ) {
 }
 
 // Its walls, those that run on in a line as one: [ { a, b, long, nx, ny (outward) } ].
-function wallsOf( ring ) {
+export function wallsOf( ring ) {
 
 	let turn = 0;
 	ring.forEach( ( a, i ) => { const b = ring[ ( i + 1 ) % ring.length ]; turn += a[ 0 ] * b[ 1 ] - b[ 0 ] * a[ 1 ]; } );

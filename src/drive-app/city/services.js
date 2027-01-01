@@ -30,7 +30,7 @@ function lettered( text, { ground, ink, wide, tall, bold = 700 } ) {
 }
 
 // A wheel, its axle across: middle at ( x, r ), from z0 to z1.
-function wheel( parts, x, r, z0, z1 ) {
+export function wheel( parts, x, r, z0, z1 ) {
 
 	const N = 12, at = ( k, q ) => [ x + Math.cos( k / N * Math.PI * 2 ) * q, r + Math.sin( k / N * Math.PI * 2 ) * q ];
 	for ( let k = 0; k < N; k ++ ) {
