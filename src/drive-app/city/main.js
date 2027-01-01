@@ -69,7 +69,8 @@ import { buildPlatforms } from './platforms.js';
 import { buildSheds, hallTest } from './sheds.js';
 import { buildServices } from './services.js';
 import { buildTrades } from './trade.js';
-import { rightWalls, forecourts, planTrades, porchesOf } from './trade-plan.js';
+import { tradesOf } from './trades-of.js';
+import { rightWalls, forecourts, porchesOf } from './trade-plan.js';
 import { serviceZone } from './services-plan.js';
 import { buildBreakwaters } from './breakwaters.js';
 import { buildWeirs, flowWeirs } from './weirs.js';
@@ -806,6 +807,7 @@ function light( dt ) {
 	groundMirrored.value = 0;
 	setNight( { night, wet: wetSeen, renderer, reach: scene.fog.far, glowing: [ ...city?.lights?.glowing ?? [], moving.points ] } );
 	for ( const material of city?.glowing ?? [] ) material.emissiveIntensity = night * 1.6;
+	outskirts?.glow( night * 1.6 );
 	moving.begin( camera );
 	const inAir = beams.begin( camera, roofed ? 0 : weather.thick, night, dt );
 	if ( night > 0.01 ) {
@@ -2090,7 +2092,9 @@ async function openCity( id, { hold = false } = {} ) {
 				city.heightAt = ( east, north ) => wonder?.drive?.heightAt( east, north ) ?? outskirts?.heightAt( east, north ) ?? inner( east, north );
 				outskirts = createOutskirts( { data, scene, look: lookOf( spec ), shared, shadows, flat: FLAT, arrivals, prepare: ( walls, shops ) => workshop.prepare( walls, shops ), onColumn: struckColumn, small: touch, tight: lastPage.kills > 0, decodeElevation: elevationPicture,
 					// (The streets' trees, lamps and yards, and near by the parked cars, shops and the rest, as in the first square: dress.js.)
-					dress: () => outskirtProps && city?.props ? { kinds: outskirtProps, trees, wild: { thin: city.props.thin, most: { tree: touch ? 5000 : 14000, shrub: 5000, grass: 4000, rock: 2000 } }, models: outskirtModels, crowd: outskirtCrowd, grass: city.grass, lights: city.lights, onHit: scoreHit } : null } );
+					dress: () => outskirtProps && city?.props ? { kinds: outskirtProps, trees, wild: { thin: city.props.thin, most: { tree: touch ? 5000 : 14000, shrub: 5000, grass: 4000, rock: 2000 } }, models: outskirtModels, crowd: outskirtCrowd, grass: city.grass, lights: city.lights, onHit: scoreHit } : null,
+					// (What businesses are there, by name. Not on a phone, nor the middle of a great city, where it's megabytes.)
+					places: touch || new URLSearchParams( location.search ).get( 'shops' ) === '0' ? null : ( spot, reach ) => placeShops( spot, { reach, most: 500, megabytes: 1.5 } ) } );
 				// Plain blocks for the buildings past where the real ones are drawn, near the places with a file of them
 				// ready (skyline-files.js). ?skyline=0 leaves them out; ?skyline=1 has them anywhere on a computer, from
 				// the map's own building tiles, megabytes a player isn't asked to load.
@@ -2932,26 +2936,8 @@ function countDriving( dt ) {
 // The small things shown only near the camera (yards, parked cars, benches, roof fans...): tens of
 // thousands of little squares of them in a big city, so a part of them is looked through each frame,
 // in turn, and all of them at once when the camera's jumped (or something's been knocked about).
-// Which buildings are a dealer's, a garage's and so on (trade-plan.js), by the records of businesses there; each is marked `trade`.
 // The middle of a building, [ east, north ].
 function middleOf( { p } ) { return p.reduce( ( sum, v ) => [ sum[ 0 ] + v.x / p.length, sum[ 1 ] + v.y / p.length ], [ 0, 0 ] ); }
-
-function tradesOf( trades, built, data, { shops, small, big, taken } ) {
-
-	if ( ! trades?.length ) return null;
-	const flat = road => road[ 2 ] !== 'path' && ! Array.isArray( road[ 3 ] ) && road[ 1 ] > 3.5, streets = [];
-	for ( const [ line, wide ] of data.roads.filter( flat ) ) for ( let i = 0; i + 3 < line.length; i += 2 ) streets.push( [ line[ i ] / 10, line[ i + 1 ] / 10, line[ i + 2 ] / 10, line[ i + 3 ] / 10, wide / 2 ] );
-	// (Town ground with nothing said of it is paved round a dealer's.)
-	const { columns, rows, spacing, west, north, kinds } = data.ground, onHard = squareTest( data.hard ), townAt = ( e, n ) => kinds[ Math.min( rows - 1, Math.max( 0, Math.round( ( north - n ) / spacing ) ) ) * columns + Math.min( columns - 1, Math.max( 0, Math.round( ( e - west ) / spacing ) ) ) ] === 0;
-	const inBuilding = buildingTest( built.footprints ), onRoad = roadGrid( data ), ground = built.footprints.filter( f => ! f.raised && ! f.wet );
-	const plan = planTrades( trades, ground.map( f => ( { ring: f.p.map( v => [ v.x, v.y ] ), area: f.area, high: f.top - f.foot, house: f.house } ) ), {
-		streets, shops: shops ?? [], bays: data.bays ?? [], style: serviceZone( ...data.origin ).style, lie: built.heightAt, half: Math.max( ...data.size ) / 2 - 20,
-		free: ( e, n ) => ! inBuilding( e, n ) && ! onRoad( e, n, 0.3 ) && ! taken( e, n ), paved: ( e, n ) => onHard( e, n ) || townAt( e, n ), ...small ? { most: big ? 150 : 45, cars: 160 } : big ? { most: 700, cars: 1300 } : {},
-	} );
-	for ( const { index, over } of plan.list ) if ( index !== undefined ) ground[ index ][ over ? 'doored' : 'trade' ] = true;
-	return plan.list.length ? plan : null;
-
-}
 
 // Where a shopping plaza's sign stands, and whose names are on it (plaza-signs-plan.js).
 function plazaSignsOf( lots, shops, built, data, { trades, small, taken } ) {

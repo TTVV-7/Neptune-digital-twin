@@ -340,11 +340,11 @@ function lettered( signs, small = false ) {
 
 }
 
-/** @param plan planTrades'; at( e, n ) the ground's height */
-export function buildTrades( plan, at ) {
+/** @param plan planTrades'; at( e, n ) the ground's height; small names half as sharp, a quarter of the memory */
+export function buildTrades( plan, at, { small = false } = {} ) {
 
 	const count = { cars: plan.cars.length };
-	return standing( 'trade', ( parts, lit ) => plan.list.flatMap( one => { count[ one.kind ] = ( count[ one.kind ] ?? 0 ) + 1; return layTrade( parts, one, at, lit ); } ), count );
+	return standing( 'trade', ( parts, lit ) => plan.list.flatMap( one => { count[ one.kind ] = ( count[ one.kind ] ?? 0 ) + 1; return layTrade( parts, one, at, lit ); } ), count, { small } );
 
 }
 
@@ -370,6 +370,6 @@ export function standing( name, lay, count, { small = false } = {} ) {
 	for ( const mesh of lit.meshes( bulbs, `${ name }-lights` ) ) { group.add( mesh ); seen( mesh ); }
 	if ( typeof document !== 'undefined' ) for ( const mesh of lettered( signs, small ) ) { group.add( mesh ); seen( mesh ); glowing.push( mesh.material ); }
 	glowing.push( bulbs );
-	return { group, solid: solid.children.length ? solid : null, count, signs, glowing, update( camera ) { for ( const { mesh, x, z, r } of cells ) mesh.visible = Math.hypot( x - camera.x, z - camera.z ) < FAR + r; } };
+	return { group, solid: solid.children.length ? solid : null, count, signs, glowing, dispose() { for ( const material of glowing ) { material.map?.dispose(); material.dispose(); } }, update( camera ) { for ( const { mesh, x, z, r } of cells ) mesh.visible = Math.hypot( x - camera.x, z - camera.z ) < FAR + r; } };
 
 }

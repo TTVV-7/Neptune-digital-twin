@@ -203,12 +203,12 @@ export async function findShops( { lat, lon, reach = 800, most = 900, megabytes 
 /**
  * The same, asked for from the page: read off the page's own thread. Answers null, never an error,
  * when there's nothing to be had. Start it with the place's map and wait for it with `within`.
- * @param small a phone's: nearer, fewer, and no tile over 3 MB
+ * @param small a phone's: nearer, fewer, and no tile over 3 MB; more findShops' own: reach, most, megabytes
  */
-export async function placeShops( { lat, lon }, { small = false } = {} ) {
+export async function placeShops( { lat, lon }, { small = false, ...more } = {} ) {
 
 	if ( navigator.connection?.saveData ) return null;
-	const ask = { lat, lon, ...( small ? { reach: 450, most: 350, megabytes: 3 } : {} ) };
+	const ask = { lat, lon, ...( small ? { reach: 450, most: 350, megabytes: 3 } : {} ), ...more };
 	try {
 
 		ask.version = await release( fetch );

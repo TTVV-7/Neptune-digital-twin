@@ -66,7 +66,11 @@ import { buildPower } from './power.js';
 import { powerTest } from './power-plan.js';
 import { buildGrounds } from './grounds.js';
 import { groundsTest } from './grounds-plan.js';
+import { within } from './place-shops.js';
 import { shopParts } from './shops.js';
+import { buildTrades } from './trade.js';
+import { forecourts, porchesOf } from './trade-plan.js';
+import { tradesOf } from './trades-of.js';
 import { buildSignals, kerbside, loneSignals, signalSpots } from './signals.js';
 import { laidTest, strandedTest } from './pavement.js';
 import { slowly } from './slices.js';
@@ -138,9 +142,10 @@ function* groundwork( { city, footprints, onWalk, crossings, under, roadsNear } 
  * @param square outskirts.js's: { city, footprints, at, onWalk, crossings, under, roadsNear }
  * @param kinds loadProps()'s; look looks.js's; wild how thinly the first square's wild was planted
  * @param pause a breath: resolves to false if the square's gone meanwhile
+ * @param places a promise of the businesses there (place-shops.js), or null
  * @param parent the square's group; onHit( name, points ) for what's knocked over
  */
-export async function plantSquare( square, { kinds, look, wild, trees = true, shadows = false, pause, parent, onHit } ) {
+export async function plantSquare( square, { kinds, look, wild, trees = true, shadows = false, pause, parent, onHit, places = null } ) {
 
 	const { city, footprints, at } = square, took = {}, step = stopwatch( took );
 	// (Each a few milliseconds at a time: slices.js.)
@@ -161,6 +166,18 @@ export async function plantSquare( square, { kinds, look, wild, trees = true, sh
 	// (Nor in a creek or a ditch.)
 	if ( city.creeks || city.ditches ) { const wet = streamTest( [ ...city.creeks ?? [], ...city.ditches ?? [] ] ), others = work.skip; work.skip = ( e, n ) => wet( e, n ) || !! others?.( e, n ); }
 	if ( onPower ) { const others = work.skip; work.skip = ( e, n ) => onPower( e, n ) || !! others?.( e, n ); }
+	// (Its dealers, garages, libraries and the rest have their own fronts, and nothing's planted on what they have out.)
+	let trades = null;
+	const known = places && await within( places, 4000 );
+	if ( ! await pause() ) return null;
+	if ( known?.trades?.length ) try {
+
+		trades = step( 'trades', () => tradesOf( known.trades, { footprints, heightAt: at }, city, { shops: known, taken: ( e, n ) => !! work.skip?.( e, n ), limits: { most: 60, cars: 220 } } ) );
+		const onTrade = trades && groundsTest( forecourts( trades ) ), others = work.skip;
+		if ( onTrade ) work.skip = ( e, n ) => onTrade( e, n ) || !! others?.( e, n );
+
+	} catch ( err ) { console.warn( 'City Drive: no trades in the next area', err?.message ?? err ); }
+
 	const sports = city.pitches ? step( 'sports', () => buildSports( city.pitches, at, { built: work.built, roadsNear: work.roadsNear, graded: true } ) ) : null;
 	if ( sports ) {
 
@@ -201,7 +218,7 @@ export async function plantSquare( square, { kinds, look, wild, trees = true, sh
 	if ( airport ) settle( airport.group, parent, shadows );
 	if ( ! await pause() ) { airport?.dispose(); return null; }
 	return {
-		work, smash, yards, props, signals, aloft, elevated, overpasses, airport, took, lamps: [ ...props.lamps, ...bridges.lamps, ...airport?.lamps ?? [], ...squareLights( city.landmarks, at ), ...parkLamps( city.skyparks, city.size[ 0 ] / 2 ) ],
+		work, smash, yards, props, signals, trades, aloft, elevated, overpasses, airport, took, lamps: [ ...props.lamps, ...bridges.lamps, ...airport?.lamps ?? [], ...squareLights( city.landmarks, at ), ...parkLamps( city.skyparks, city.size[ 0 ] / 2 ) ],
 		dispose() { smash.dispose(); props.dispose(); airport?.dispose(); },
 	};
 
@@ -224,16 +241,18 @@ export async function furnishSquare( square, planted, { models, crowd, look, sma
 	// (On the sidewalk, or as high: what's paved before New York's houses.)
 	const raised = onWalk && ( ( e, n ) => onWalk( e, n ) || !! made.fronts?.paved( e, n ) );
 	parent.add( group );
+	const { trades } = planted, porches = porchesOf( trades ).map( ( { at: spot, wide } ) => ( { at: spot, width: wide } ) );
 	const steps = [
+		[ 'trades', () => { if ( trades ) put( 'trades', buildTrades( trades, at, { small: true } ), shadows ); } ],
 		[ 'models', () => put( 'models', buildModels( models, NONE, at, footprints, { skip, roadsNear, nearestRoad, onWalk, postsBy: planted.props?.postsBy, roads: city.roads, stops: city.props?.stop, carCells: cars, lanes: [], packed: true, city, dx, dy } ) ) ],
 		// (The ways in to its offices and flats, and its shops between them.)
 		[ 'entries', function* () {
 
-			const list = yield* placeEntries( city, footprints, at, { skip, small } ), entries = yield* entryParts( list, at );
+			const list = yield* placeEntries( city, footprints, at, { shops: porches, skip, small } ), entries = yield* entryParts( list, at );
 			if ( entries ) put( 'entries', Object.assign( entries, { ways: waysOf( list ) } ) );
 
 		} ],
-		[ 'shops', function* () { put( 'shops', yield* shopParts( null, footprints, at, { place: city, small, porches: made.entries?.ways } ), shadows ); } ],
+		[ 'shops', function* () { put( 'shops', yield* shopParts( null, trades ? Object.assign( footprints.filter( f => ! f.trade ), { decks: footprints.decks } ) : footprints, at, { place: city, small, porches: [ ...porches, ...made.entries?.ways ?? [] ] } ), shadows ); } ],
 		// (Steps, fire escapes and the rest of old street fronts, in New York: a part at a time, it's a good deal.)
 		[ 'fronts', function* () {
 
@@ -323,6 +342,7 @@ export async function furnishSquare( square, planted, { models, crowd, look, sma
 		for ( const car of cars ) car.cell.swapped = false;
 		group.removeFromParent();
 		made.shops?.dispose();
+		made.trades?.dispose();
 		made.walkers?.dispose();
 		made.cyclists?.dispose();
 		made.skiers?.dispose();
