@@ -2620,6 +2620,9 @@ const showGrass = on => { if ( city?.grass ) city.grass.mesh.visible = on; };
 const FULL_NEAR = scene.fog.near, FULL_FAR = DRAW_RANGE;
 const COMPUTER_STEPS = [
 	{ name: 'pixels', down: () => resize( 1.25 ), up: () => resize( 1.5 ) },
+	// (Before anything that's part of the look: on a dense screen a point a pixel is as sharp as most screens are,
+	// and on a big one it's half the work.)
+	{ name: 'plain', down: () => resize( 1 ), up: () => resize( 1.25 ) },
 	// The city mirrored in the water (water.js): the sky alone is left in it.
 	// And the finishing pass's dear parts (contact shading, sun rays, the lamps' glow).
 	{ name: 'look', down() {
@@ -2635,7 +2638,6 @@ const COMPUTER_STEPS = [
 	} },
 	// The grass round the camera.
 	{ name: 'grass', down: () => showGrass( false ), up: () => showGrass( true ) },
-	{ name: 'plain', down: () => resize( 1 ), up: () => resize( 1.25 ) },
 	// (Not castShadow: without it every material needs another shader, all made at once in one long freeze.
 	// None of these steps may change what a material's shader is.)
 	{ name: 'shadows', down() {
@@ -2664,8 +2666,9 @@ const PHONE_STEPS = [
 	{ name: 'range', down: () => drawTo( 300, 750 ), up: () => drawTo( 450, 1100 ) },
 	{ name: 'plain', down: () => resize( 1 ), up: () => resize( 1.25 ) },
 ];
+// (-2: a level kept before the steps changed order would strip a computer that no longer needs it.)
 // (A computer's is kept a week, so the next visit starts smooth and a faster one's found out in time.)
-const QUALITY_KEPT = touch ? 'world-drive.city-quality' : 'world-drive.city-quality-computer', WEEK = 7 * 86400000;
+const QUALITY_KEPT = touch ? 'world-drive.city-quality' : 'world-drive.city-quality-computer-2', WEEK = 7 * 86400000;
 const keptOnComputer = () => {
 
 	try {
@@ -2681,7 +2684,7 @@ const floor = touch ? createFloor( { store: { getItem: key => localStorage.getIt
 if ( lastPage.killed && ! lastPage.opening ) floor?.lower();
 const plainlyHigh = navigator.webdriver || params.get( 'quality' ) === 'high';
 const quality = createQuality( {
-	steps: touch ? PHONE_STEPS : COMPUTER_STEPS, up: true, twoAtOnce: ! touch, best: floor?.get() ?? 0, start: touch ? 1 : plainlyHigh ? 0 : keptOnComputer(), fewest: touch ? 50 : 45,
+	steps: touch ? PHONE_STEPS : COMPUTER_STEPS, up: true, twoAtOnce: ! touch, best: floor?.get() ?? 0, start: touch ? 1 : plainlyHigh ? 0 : keptOnComputer(), fewest: touch ? 50 : 42,
 	store: {
 		get() { try { return localStorage.getItem( QUALITY_KEPT ); } catch { return null; } },
 		set( level ) { try { localStorage.setItem( QUALITY_KEPT, touch ? level : JSON.stringify( { level, at: Date.now() } ) ); } catch { /* private mode */ } },
