@@ -13371,3 +13371,17 @@ ferofluid, the dune buggy by XP_Frost, the farm truck by Nekitron, the police cr
 hypercar by ollitei and the cyber muscle car by Jungle Jim. The go-kart and the pass's rides are
 built in code. The link cards (`drive/public/og/`) show the muscle car, drawn as World Drive draws
 it, on an Earth drawn in CSS: no picture of Google's tiles is used outside the map itself.
+
+## The Stunt Tour (City Drive, 2026-12-31)
+
+Thirty stages against the clock, in whatever city you're in: gates, knocking things over, parked
+cars, top speed, air time, flips and losing the police, each chapter of six harder than the last.
+The first chapter is free; the other 24 come with the Supporter Pass. A stage cleared opens the next
+and earns one to three stars by the time left; one cleared stays playable whatever the pass does.
+
+- `city/tour-rules.js` holds the stages and the rules (`npm run test:city-tour`), `city/tour.js` and
+  `tour.css` the sheet, the line while a stage is on, the gold gate and the card after. `city/you.js`
+  feeds it the same events the goals get, and the goals wait while a stage is on.
+- What's cleared is kept in the browser (`world-drive.city-tour`), not on the account.
+- Points (`Stage clear`) are paid once a stage, so replays can't be farmed onto the board.
+- Play stats, under `city`: `tour`, `tour_start`, `tour_done`, `tour_pass` (a locked stage pressed).

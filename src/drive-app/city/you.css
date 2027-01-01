@@ -12,6 +12,9 @@
 	--accent-ink: #1d1500;
 	--sky: #3ec1ff;
 	--font: system-ui, -apple-system, 'Segoe UI', Roboto, 'Helvetica Neue', Arial, sans-serif;
+	/* (The pass sheet's height is worked out with these: without them it was taller than the screen,
+	   its Buy out of reach.) */
+	--safe-top: env( safe-area-inset-top, 0px );
 	--safe-bottom: env( safe-area-inset-bottom, 0px );
 }
 
