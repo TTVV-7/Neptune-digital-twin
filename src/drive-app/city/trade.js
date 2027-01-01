@@ -3,7 +3,9 @@
 // self-storage's rows of bright doors. Their names are in plain letters. The cars are extras.js's.
 import { CanvasTexture, Float32BufferAttribute, BufferGeometry, DoubleSide, Group, Mesh, MeshLambertMaterial, SRGBColorSpace, Vector3 } from 'three';
 import { Parts, steelPaint } from './bridge-parts.js';
+import { CIVIC, layCivic } from './civic.js';
 import { baysOf } from './trade-plan.js';
+import { YARDS, layYard } from './yards.js';
 
 const FAR = 520;
 const WHITE = 0xf1f1ec, DARK = 0x1b1d20, GLASS = 0x3a4d58, PALE = 0x9fb3bb, STEEL = 0xb9bec0, TYRE = 0x1a1b1d, TAR = 0x45464a, YELLOW = 0xe7b92a, LIFT = 0x2b62b0;
@@ -11,7 +13,7 @@ const WHITE = 0xf1f1ec, DARK = 0x1b1d20, GLASS = 0x3a4d58, PALE = 0x9fb3bb, STEE
 const PAINTS = { dealer: [ 0x1f2c3c, 0x8e1b20, 0x1d4f8c, 0x2b2d30, 0x0f5a4a ], repair: [ 0x1d4f8c, 0x9c2320, 0x2b2d30, 0x2d6a3e, 0xa8581a ], fast: [ 0xa82222, 0x8a3b16, 0x1f6b45, 0x5a2434, 0x20528c ], wash: [ 0x1577a8, 0x1d4f8c, 0x15807a ], storage: [ 0xc4541a, 0x1d5fa8, 0x2c7a46, 0xa82222 ], market: [ 0x1f6b45, 0xa82222, 0x1d4f8c, 0x2d6a3e, 0x8a3b16 ], cinema: [ 0x8e1b20, 0x1f2c5c, 0x6a1f3a, 0x14514a ], hotel: [ 0x23262b, 0x3a1f24, 0x1f2c3c, 0x2e3a2f, 0x5a4326 ] };
 const BRASS = 0xb08d4a, CREAM = 0xf6f0de, BULB = 0xffdf9a, LOBBY = 0x6b5238, AISLES = 0x7f8a82;
 const DOORS = [ 0xdfe1de, 0xc8cdcf, 0xe6e2d6 ];
-export const paintOfTrade = ( { kind, seed } ) => PAINTS[ kind ][ seed % PAINTS[ kind ].length ];
+export const paintOfTrade = ( { kind, seed } ) => { const paints = PAINTS[ kind ] ?? YARDS[ kind ] ?? CIVIC[ kind ].paints; return paints[ seed % paints.length ]; };
 
 // A roller or panel door in a wall, its foot at y0; `up` of it open.
 function door( here, x0, x1, y0, y1, hex, rows = 5, glazed = - 1 ) {
@@ -153,6 +155,8 @@ export function layTrade( parts, one, at, lit = parts ) {
 	} else if ( kind === 'hotel' ) hotel();
 	else if ( kind === 'cinema' ) cinema();
 	else if ( kind === 'market' ) market();
+	else if ( YARDS[ kind ] ) layYard( one, { here, lamp, lie, sign, letters, lobby, pane, colour, tallSign, door } );
+	else if ( CIVIC[ kind ] ) layCivic( one, { here, lamp, lie, sign, laid, letters, lobby, pane, colour, tallSign } );
 	else {
 
 		// Self-storage: door after door, all one colour.

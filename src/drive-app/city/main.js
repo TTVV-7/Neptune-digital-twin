@@ -62,6 +62,7 @@ import { buildSheds, hallTest } from './sheds.js';
 import { buildServices } from './services.js';
 import { buildTrades } from './trade.js';
 import { forecourts, planTrades, porchesOf } from './trade-plan.js';
+import { serviceZone } from './services-plan.js';
 import { buildBreakwaters } from './breakwaters.js';
 import { buildWeirs, flowWeirs } from './weirs.js';
 import { buildGates } from './gates.js';
@@ -2892,7 +2893,7 @@ function tradesOf( trades, built, data, { shops, small, big, taken } ) {
 	const { columns, rows, spacing, west, north, kinds } = data.ground, onHard = squareTest( data.hard ), townAt = ( e, n ) => kinds[ Math.min( rows - 1, Math.max( 0, Math.round( ( north - n ) / spacing ) ) ) * columns + Math.min( columns - 1, Math.max( 0, Math.round( ( e - west ) / spacing ) ) ) ] === 0;
 	const inBuilding = buildingTest( built.footprints ), onRoad = roadGrid( data ), ground = built.footprints.filter( f => ! f.raised && ! f.wet );
 	const plan = planTrades( trades, ground.map( f => ( { ring: f.p.map( v => [ v.x, v.y ] ), area: f.area, high: f.top - f.foot, house: f.house } ) ), {
-		streets, shops: shops ?? [], bays: data.bays ?? [], lie: built.heightAt, half: Math.max( ...data.size ) / 2 - 20,
+		streets, shops: shops ?? [], bays: data.bays ?? [], style: serviceZone( ...data.origin ).style, lie: built.heightAt, half: Math.max( ...data.size ) / 2 - 20,
 		free: ( e, n ) => ! inBuilding( e, n ) && ! onRoad( e, n, 0.3 ) && ! taken( e, n ), paved: ( e, n ) => onHard( e, n ) || townAt( e, n ), ...small ? { most: big ? 150 : 45, cars: 160 } : big ? { most: 700, cars: 1300 } : {},
 	} );
 	for ( const { index, over } of plan.list ) ground[ index ][ over ? 'doored' : 'trade' ] = true;

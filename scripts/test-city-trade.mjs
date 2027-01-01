@@ -12,7 +12,10 @@ test( 'what a business is', () => {
 
 	for ( const [ word, name, want ] of [ [ 'auto_dealer', 'Hill Motors', 'dealer' ], [ 'used_auto_dealer', 'Cost Less Cars', 'dealer' ], [ 'auto_dealer', 'A Person - Sales Excellence', null ], [ 'automotive_repair', 'One Stop', 'repair' ], [ 'automotive_repair', 'Mobile Mechanic', null ],
 		[ 'tire_shop', 'Tires', 'repair' ], [ 'car_wash', 'Mr. Wash', 'wash' ], [ 'self_storage_facility', 'Maple Self Storage', 'storage' ], [ 'storage_facility', 'Smart Movers', null ], [ 'fast_food_restaurant', 'Burgers', 'fast' ], [ 'restaurant', 'Bistro', null ], [ null, '', null ],
-		[ 'hotel', 'Victorian Hotel', 'hotel' ], [ 'hotel', 'Hotel Reviews', null ], [ 'movie_theater', 'Film Board', null ], [ 'theatre_venue', 'Orpheum Theatre', 'cinema' ], [ 'grocery_store', 'T & T', 'market' ], [ 'grocery_store', 'The Milkman', null ] ] ) assert.equal( tradeOf( word, name ), want, `${ word } ${ name }` );
+		[ 'hotel', 'Victorian Hotel', 'hotel' ], [ 'hotel', 'Hotel Reviews', null ], [ 'movie_theater', 'Film Board', null ], [ 'theatre_venue', 'Orpheum Theatre', 'cinema' ], [ 'grocery_store', 'T & T', 'market' ], [ 'grocery_store', 'The Milkman', null ],
+		[ 'library', 'Hill Public Library', 'library' ], [ 'library', 'Friends of the Library', null ], [ 'police_station', 'Hill RCMP', 'police' ], [ 'sports_and_recreation', 'Coal Harbour Community Centre', 'rec' ], [ 'swimming_pool', 'Hill Community Pool', 'rec' ], [ 'swimming_pool', 'Tower Swimming Pool', null ], [ 'swimming_pool', 'Blue Water Supplies', null ],
+		[ 'ice_skating_rink', 'Hill Winter Club', 'rink' ], [ 'town_hall', 'Hill City Hall', 'hall' ], [ 'courthouse', 'A Lawyer', null ], [ 'history_museum', 'Museum of Hill', 'museum' ], [ 'museum', 'Museum Shop', null ], [ 'bowling_alley', 'Hill Lanes', 'bowl' ],
+		[ 'brewery', 'Ridge Brewing Company', 'brew' ], [ 'hardware_store', 'Sherwin-Williams', null ], [ 'department_store', 'Canadian Tire', 'depot' ], [ 'truck_rental_service', 'U-Haul Neighborhood Dealer', null ], [ 'machine_and_tool_rental', 'Cooper Equipment Rentals', 'rental' ], [ 'boat_dealer', 'M & P Yacht Centre', 'craft' ], [ 'auto_dealer', 'Hill Yacht', 'dealer' ], [ 'preschool', 'Hill Montessori Preschool', 'child' ], [ 'nursery_and_gardening_store', 'CL Garden Supply', 'nursery' ] ] ) assert.equal( tradeOf( word, name ), want, `${ word } ${ name }` );
 
 } );
 
@@ -64,6 +67,43 @@ test( 'drawn, one of each, on level ground and on a slope', () => {
 		assert.ok( triangles < 16000, String( triangles ) );
 		for ( const s of signs ) assert.ok( s.wide > 0.4 && s.tall > 0.2 && s.at[ 1 ] > 2.5 );
 		assert.ok( forecourts( made ).rings.every( ring => ring.length === 8 && ring.every( Number.isInteger ) ) );
+
+	}
+
+} );
+
+test( 'public buildings, drawn on the flat and on a slope, in wide buildings and narrow, with room before them and without', () => {
+
+	const names = { hall: 'Hill City Hall', library: 'Hill Library', police: 'Hill Police', rink: 'Hill Arena', rec: 'Hill Community Centre', museum: 'Hill Museum', bowl: 'Hill Lanes' }, kinds = Object.keys( names );
+	for ( const [ wide, high, road ] of [ [ 15, 16, - 30 ], [ 6, 5, - 30 ], [ 15, 4.2, - 7.6 ] ] ) for ( const lie of [ () => 3, ( x, y ) => 3 + x * 0.02 + y * 0.03 ] ) {
+
+		const buildings = kinds.map( ( _, i ) => block( i * 120 - wide, 0, i * 120 + wide, 60, high ) ), plan = planTrades( kinds.map( ( kind, i ) => [ i * 120, 10, kind, 1, names[ kind ] ] ), buildings, { streets: [ [ - 300, road, 1200, road, 3 ] ], style: 'canada', lie, free: ( x, y ) => y < 0 && y > road + 3 } );
+		const { group, count } = buildTrades( plan, lie );
+		assert.ok( plan.list.length >= ( wide > 6 ? 7 : 4 ), String( plan.list.length ) );
+		for ( const one of plan.list ) { assert.ok( one.over && one.style === 'canada' && count[ one.kind ] === 1 ); const { group: own } = buildTrades( { list: [ one ], cars: [] }, lie ); let n = 0; own.traverse( o => { n += ( o.geometry?.attributes.position?.count ?? 0 ) / 3; } ); assert.ok( n > 150 && n < 2600, `${ one.kind } ${ n }` ); }
+		group.traverse( o => { const p = o.geometry?.attributes.position; if ( p ) for ( let i = 0; i < p.array.length; i ++ ) assert.ok( Number.isFinite( p.array[ i ] ) ); } );
+
+	}
+
+} );
+
+test( 'businesses with a yard: what they have out stands clear, on paving', () => {
+
+	const names = { depot: 'Hill Lumber', nursery: 'Hill Garden Centre', rental: 'Hill Tool Rentals', craft: 'Hill Yachts', brew: 'Hill Brewing', child: 'Hill Daycare' }, all = [ ...Object.entries( names ), [ 'craft', 'Hill RV' ], [ 'craft', 'Hill Motorcycles' ] ];
+	for ( const [ wide, high, road ] of [ [ 18, 8, - 30 ], [ 8, 4, - 30 ], [ 18, 5, - 8 ] ] ) for ( const lie of [ () => 3, ( x, y ) => 3 + x * 0.02 + y * 0.03 ] ) {
+
+		const buildings = all.map( ( _, i ) => block( i * 120 - wide, 0, i * 120 + wide, 42, high ) ), free = ( x, y ) => ! within( buildings )( x, y ) && y > road + 3, plan = planTrades( all.map( ( [ kind, name ], i ) => [ i * 120, 10, kind, 1, name ] ), buildings, { streets: [ [ - 300, road, 1200, road, 3 ] ], lie, free, paved: () => true } );
+		assert.ok( plan.list.length >= 7, String( plan.list.length ) );
+		for ( const one of plan.list ) {
+
+			if ( road < - 9 && one.kind !== 'child' ) assert.ok( one.goods.length >= 3, `${ one.name } ${ one.goods.length }` );
+			for ( const [ , u, d ] of one.goods ?? [] ) assert.ok( free( one.at[ 0 ] - one.out[ 1 ] * u + one.out[ 0 ] * d, one.at[ 1 ] + one.out[ 0 ] * u + one.out[ 1 ] * d ) );
+			const { group } = buildTrades( { list: [ one ], cars: [] }, lie ); let n = 0;
+			group.traverse( o => { const p = o.geometry?.attributes.position; if ( ! p ) return; n += p.count / 3; for ( let i = 0; i < p.array.length; i ++ ) assert.ok( Number.isFinite( p.array[ i ] ) ); } );
+			assert.ok( n > 100 && n < 9500, `${ one.name } ${ n }` );
+
+		}
+		assert.ok( forecourts( plan ).rings.every( ring => ring.length === 8 && ring.every( Number.isInteger ) ) );
 
 	}
 

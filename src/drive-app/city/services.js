@@ -116,7 +116,7 @@ export function schoolBus( parts ) {
 }
 
 // A pole with the flag of the country, where that's one of the two whose schools and fire halls always have it out.
-function flag( here, x, z, style, tall = 8 ) {
+export function flag( here, x, z, style, tall = 8 ) {
 
 	if ( style !== 'usa' && style !== 'canada' ) return;
 	here.box( x - 0.05, x + 0.05, - 0.5, tall, z - 0.05, z + 0.05, STEEL );

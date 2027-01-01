@@ -164,7 +164,7 @@ export async function findShops( { lat, lon, reach = 800, most = 900, megabytes 
 				if ( FUEL.test( category ?? '' ) && sure > 0.74 ) fuel.push( [ Math.round( east * 10 ) / 10, Math.round( north * 10 ) / 10, Math.round( sure * 100 ) / 100 ] );
 				// (Car dealers, garages, drive-throughs and the like: trade-plan.js. Its own word says more than the plain one.)
 				const exact = /"primary":"([^"]+)"/.exec( get( 'taxonomy' ) ?? '' )?.[ 1 ] ?? category, trade = sure > 0.74 ? tradeOf( exact, get( '@name' ) ?? '' ) : null;
-				if ( trade ) { const called = signName( get( '@name' ) ); if ( called && ! NOT_HERE.test( called ) && ( sure >= 0.95 || saysSo( called ) ) ) trades.push( [ Math.round( east * 10 ) / 10, Math.round( north * 10 ) / 10, trade, Math.round( sure * 100 ) / 100, called ] ); }
+				if ( trade ) { const called = signName( get( '@name' ) ); if ( called && ! NOT_HERE.test( called ) && ( sure >= 0.95 || saysSo( called, trade ) ) ) trades.push( [ Math.round( east * 10 ) / 10, Math.round( north * 10 ) / 10, trade, Math.round( sure * 100 ) / 100, called ] ); }
 				const sort = sortOf( category );
 				if ( ! sort ) return;
 				const raw = get( '@name' );
