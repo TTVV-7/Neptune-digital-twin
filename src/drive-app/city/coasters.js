@@ -9,7 +9,7 @@ const KNOWN = [
 	{ test: /thunderbolt/i, tall: 35, rail: 0xe0702c, frame: 0xf0eee8 },
 	{ test: /giant dipper/i, tall: 21, wood: true, rail: 0xc23b36, frame: 0xf1efe8 },
 	// (Playland's in Vancouver, built of fir in 1958: its heights off a laser survey, [ m east and north of its middle, over the ground ], in the order a train comes to them.)
-	{ test: /^playland wooden coaster$/i, at: [ 49.28244, - 123.0353 ], tall: 23, wood: true, rail: 0x8c3b2e, frame: 0xe8e2d2, rises: [ [ - 14, - 55.5, 1.6 ], [ - 14, - 46.5, 5 ], [ - 14, - 4.5, 22.6 ], [ - 14, 4.5, 20 ], [ - 14, 25.5, 3 ], [ - 14, 32.5, 2.2 ], [ - 14, 47.5, 8 ], [ - 13, 67.5, 18.5 ], [ - 1, 75.5, 18.5 ], [ 13, 63.5, 17.5 ], [ 13, 47.5, 3.5 ], [ 13, 35.5, 2 ], [ 13, 15.5, 14 ], [ 13, 6.5, 16 ], [ 13, - 8.5, 9.5 ], [ 14, - 17.5, 9.5 ], [ 6, - 32.5, 13.5 ], [ - 10, - 25.5, 13.5 ], [ - 10, - 3.5, 13 ], [ - 10, 26.5, 2.2 ], [ - 10, 45.5, 5 ], [ - 1, 72.5, 11.5 ], [ 10, 59.5, 8 ], [ 7, 46.5, 4 ], [ 2, 27.5, 9.5 ], [ 5, 6.5, 2.4 ], [ 10, - 15.5, 7.5 ], [ 1, - 31, 9 ], [ - 7, - 26.5, 8.5 ], [ - 8, - 12.5, 3 ], [ - 8, 2.5, 6 ], [ - 8, 23.5, 1.8 ], [ - 8, 37.5, 7 ], [ - 8, 51.5, 2.6 ], [ - 7, 66.5, 6.5 ], [ 5, 68.5, 5 ], [ 7, 57.5, 4 ], [ 4, 49.5, 5.5 ], [ - 3, 25.5, 3.5 ], [ 5, - 37.5, 2.6 ], [ 11, - 59.5, 2.2 ], [ 7, - 71.5, 1.4 ], [ - 13, - 66.5, 1.2 ] ] },
+	{ test: /^playland wooden coaster$/i, at: [ 49.28244, - 123.0353 ], tall: 23, wood: true, rail: 0x6b4a3c, frame: 0x8d8676, deck: 0x77705f, roof: 0x54458f, post: 0xe0a530, flags: [ 0x6f3f93, 0x3f93a8 ], rises: [ [ - 14, - 55.5, 1.6 ], [ - 14, - 46.5, 5 ], [ - 14, - 4.5, 22.6 ], [ - 14, 4.5, 20 ], [ - 14, 25.5, 3 ], [ - 14, 32.5, 2.2 ], [ - 14, 47.5, 8 ], [ - 13, 67.5, 18.5 ], [ - 1, 75.5, 18.5 ], [ 13, 63.5, 17.5 ], [ 13, 47.5, 3.5 ], [ 13, 35.5, 2 ], [ 13, 15.5, 14 ], [ 13, 6.5, 16 ], [ 13, - 8.5, 9.5 ], [ 14, - 17.5, 9.5 ], [ 6, - 32.5, 13.5 ], [ - 10, - 25.5, 13.5 ], [ - 10, - 3.5, 13 ], [ - 10, 26.5, 2.2 ], [ - 10, 45.5, 5 ], [ - 1, 72.5, 11.5 ], [ 10, 59.5, 8 ], [ 7, 46.5, 4 ], [ 2, 27.5, 9.5 ], [ 5, 6.5, 2.4 ], [ 10, - 15.5, 7.5 ], [ 1, - 31, 9 ], [ - 7, - 26.5, 8.5 ], [ - 8, - 12.5, 3 ], [ - 8, 2.5, 6 ], [ - 8, 23.5, 1.8 ], [ - 8, 37.5, 7 ], [ - 8, 51.5, 2.6 ], [ - 7, 66.5, 6.5 ], [ 5, 68.5, 5 ], [ 7, 57.5, 4 ], [ 4, 49.5, 5.5 ], [ - 3, 25.5, 3.5 ], [ 5, - 37.5, 2.6 ], [ 11, - 59.5, 2.2 ], [ 7, - 71.5, 1.4 ], [ - 13, - 66.5, 1.2 ] ] },
 	{ test: /big apple|roller coaster at new york/i, tall: 62, rail: 0xb5302c, frame: 0xb5302c },
 	{ test: /millennium force/i, tall: 94, rail: 0x2f66b0, frame: 0x2f66b0 }, { test: /top thrill/i, tall: 128, rail: 0xc8302c, frame: 0xf0eee8 },
 	{ test: /space mountain|big thunder/i, tall: 15 },
@@ -175,7 +175,7 @@ export function planCoaster( track, least = () => 0 ) {
 	points.forEach( p => { p.h = Math.max( p.h, floor( p.x, p.y ) ); } );
 	for ( let pass = 0; pass < ( known ? 1 : 3 ); pass ++ ) { const was = points.map( p => p.h ), h = i => closed ? was[ ( i + n ) % n ] : was[ Math.min( n - 1, Math.max( 0, i ) ) ]; points.forEach( ( p, i ) => { p.h = Math.max( floor( p.x, p.y ), ( h( i - 1 ) + 2 * h( i ) + h( i + 1 ) ) / 4 ); } ); }
 	points.forEach( ( p, i ) => { p.lean = Math.max( - 1, Math.min( 1, turn[ i ] * 0.9 ) ) * ( wood ? 0.24 : p.h > 3 ? 0.95 : 0.3 ); } );
-	return { name, long, closed, tall, wood, rail, frame, points, way: known?.way ?? 1, lift: [ from, ( from + ( known?.way ?? 1 ) * rise + n ) % n ] };
+	return { name, long, closed, tall, wood, rail, frame, deck: own?.deck ?? 0xb9ad96, roof: own?.roof ?? rail, post: own?.post ?? 0xf1ece0, flags: own?.flags ?? null, points, way: known?.way ?? 1, lift: [ from, ( from + ( known?.way ?? 1 ) * rise + n ) % n ] };
 
 }
 
@@ -198,7 +198,7 @@ export function drawCoaster( parts, plan, ground, clear = () => true ) {
 		if ( wood ) {
 
 			// Boards under the rails and a handrail each side.
-			parts.quad( p.side( - 1.5, - 0.05 ), q.side( - 1.5, - 0.05 ), q.side( 1.5, - 0.05 ), p.side( 1.5, - 0.05 ), [ 0, 1, 0 ], 0xb9ad96 );
+			parts.quad( p.side( - 1.5, - 0.05 ), q.side( - 1.5, - 0.05 ), q.side( 1.5, - 0.05 ), p.side( 1.5, - 0.05 ), [ 0, 1, 0 ], plan.deck ?? 0xb9ad96 );
 			parts.quad( p.side( - 1.5, - 0.3 ), q.side( - 1.5, - 0.3 ), q.side( 1.5, - 0.3 ), p.side( 1.5, - 0.3 ), [ 0, - 1, 0 ], shade );
 			for ( const a of [ - 1.5, 1.5 ] ) { parts.quad( p.side( a, - 0.3 ), q.side( a, - 0.3 ), q.side( a, - 0.05 ), p.side( a, - 0.05 ), [ - p.dy * a, 0, p.dx * a ], frame ); parts.beam( p.side( a, 1 ), q.side( a, 1 ), 0.09, 0.09, frame ); if ( i % 2 === 0 ) parts.beam( p.side( a, 0 ), p.side( a, 1 ), 0.08, 0.08, frame ); }
 
@@ -208,6 +208,15 @@ export function drawCoaster( parts, plan, ground, clear = () => true ) {
 			if ( i % 2 === 0 ) for ( const a of [ - 0.62, 0.62 ] ) parts.beam( p.side( 0, - 0.4 ), p.side( a, 0.06 ), 0.1, 0.1, rail );
 
 		}
+
+	}
+
+	// (Pennants along its highest stretches.)
+	if ( plan.flags ) for ( let i = 0; i < n; i += 5 ) if ( spots[ i ].h > 15 ) {
+
+		const p = spots[ i ], foot = p.side( - 1.5, 0 ), top = p.side( - 1.5, 3.6 ), x = top[ 0 ] + 1.5, y = top[ 2 ] + 0.5;
+		parts.beam( foot, top, 0.07, 0.07, 0xd9d9d4 );
+		for ( const out of [ [ - 0.3, 0, 1 ], [ 0.3, 0, - 1 ] ] ) parts.quad( top, [ top[ 0 ], top[ 1 ] - 0.8, top[ 2 ] ], [ x, top[ 1 ] - 0.45, y ], [ x, top[ 1 ] - 0.4, y ], out, plan.flags[ i / 5 % plan.flags.length ] );
 
 	}
 
@@ -263,7 +272,7 @@ export function drawCoaster( parts, plan, ground, clear = () => true ) {
 /** Where people get on: a platform each side of the straightest low stretch before its lift, steps up, a roof over both. */
 export function drawStation( parts, plan, ground, clear = () => true ) {
 
-	const { points, closed, way = 1, lift: [ from ], rail } = plan, n = points.length, get = i => points[ ( i % n + n ) % n ];
+	const { points, closed, way = 1, lift: [ from ], roof, post } = plan, n = points.length, get = i => points[ ( i % n + n ) % n ];
 	if ( ! closed || n < 60 || plan.tall < 7 ) return false;
 	const LONG = 8;		// points: 16 m
 	let best = null, least = 0.3;
@@ -281,10 +290,10 @@ export function drawStation( parts, plan, ground, clear = () => true ) {
 
 		here.box( - half, half, high - 0.3, high, Math.min( e * 1.15, e * 4 ), Math.max( e * 1.15, e * 4 ), 0xa98f6c );
 		here.box( - half, half, - 1, high - 0.3, Math.min( e * 3.7, e * 3.9 ), Math.max( e * 3.7, e * 3.9 ), 0xd9cfb8, { under: false } );
-		for ( const t of [ - 0.94, - 0.33, 0.33, 0.94 ] ) here.beam( [ t * half, high, e * 3.8 ], [ t * half, top, e * 3.8 ], 0.2, 0.2, 0xf1ece0 );
-		here.beam( [ - half, high + 1, e * 3.9 ], [ half, high + 1, e * 3.9 ], 0.1, 0.1, 0xf1ece0 );
-		// (A pitched roof, in the colour of its rails, and its steps at the end.)
-		here.quad( [ - half - 0.6, top, e * 4.6 ], [ half + 0.6, top, e * 4.6 ], [ half + 0.6, top + 1.5, 0 ], [ - half - 0.6, top + 1.5, 0 ], [ 0, 1, e * 0.3 ], rail );
+		for ( const t of [ - 0.94, - 0.33, 0.33, 0.94 ] ) here.beam( [ t * half, high, e * 3.8 ], [ t * half, top, e * 3.8 ], 0.24, 0.24, post );
+		here.beam( [ - half, high + 1, e * 3.9 ], [ half, high + 1, e * 3.9 ], 0.1, 0.1, post );
+		// (A pitched roof, in the colour of its rails if not its own, and its steps at the end.)
+		here.quad( [ - half - 0.6, top, e * 4.6 ], [ half + 0.6, top, e * 4.6 ], [ half + 0.6, top + 1.5, 0 ], [ - half - 0.6, top + 1.5, 0 ], [ 0, 1, e * 0.3 ], roof );
 		here.quad( [ - half - 0.6, top - 0.12, e * 4.6 ], [ half + 0.6, top - 0.12, e * 4.6 ], [ half + 0.6, top + 1.38, 0 ], [ - half - 0.6, top + 1.38, 0 ], [ 0, - 1, 0 ], 0xe4dccb );
 		for ( let k = 0, steps = Math.ceil( high / 0.19 ); k < steps; k ++ ) here.box( half + k * 0.3, half + ( k + 1 ) * 0.3, - 0.5, high * ( 1 - ( k + 1 ) / ( steps + 1 ) ), Math.min( e * 2.4, e * 3.9 ), Math.max( e * 2.4, e * 3.9 ), 0xb9b2a4, { under: false } );
 

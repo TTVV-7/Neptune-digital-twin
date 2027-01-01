@@ -30,11 +30,11 @@ export function buildFair( city, { at } ) {
 }
 
 // One ride: what stands still goes in `parts`; returns what turns, if it does.
-function standRide( parts, { kind, e, n, turn, seed }, ground ) {
+function standRide( parts, { kind, e, n, turn, seed, size = 1 }, ground ) {
 
 	const c = Math.cos( turn ), s = Math.sin( turn );
 	// (Its own measures: x to its front, y up, z along.)
-	const here = parts.within( ( [ x, y, z ] ) => [ e + x * c - z * s, ground + y, n + x * s + z * c ] ), moving = new Parts( ( [ x, y, z ] ) => new Vector3( - x, y, z ) );
+	const here = parts.within( ( [ x, y, z ] ) => [ e + ( x * c - z * s ) * size, ground + y * size, n + ( x * s + z * c ) * size ] ), moving = new Parts( ( [ x, y, z ] ) => new Vector3( - x, y, z ) );
 	const speed = DRAW[ kind ]( here, moving, seed );
 	if ( ! speed ) return null;
 	// (A wheel turns about the line through its hub; the rest about their middle.)
@@ -43,6 +43,7 @@ function standRide( parts, { kind, e, n, turn, seed }, ground ) {
 	turner.position.y = high;
 	stand.position.set( - e, ground, n );
 	stand.rotation.y = axis === 'y' ? 0 : turn;
+	stand.scale.setScalar( size );
 	stand.name = `ride-${ kind }`;
 	stand.add( turner );
 	turns( turner, rate, axis );

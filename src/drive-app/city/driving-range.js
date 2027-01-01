@@ -8,7 +8,7 @@ import { BAY, DEEP } from './driving-range-plan.js';
 // grass and the caged cart that picks them up. A car stops at a pole, a net, the back of the bays and the cart.
 
 const TOUCH = typeof navigator !== 'undefined' && navigator.maxTouchPoints > 0;
-const WHITE = 0xffffff, CONCRETE = 0xb3b1aa, MAT = 0x3c7a4a, WOOD = 0x9a7a55, STEEL = 0x8d979c, ROOF = 0x5d6b66, GREEN = 0x3f7f67, PALE = 0xdfe3de, DARK = 0x33383a, RED = 0xc43a2e;
+const WHITE = 0xffffff, CONCRETE = 0xb3b1aa, MAT = 0x3c7a4a, WOOD = 0xa99a84, STEEL = 0x8d979c, ROOF = 0x5d6b66, GREEN = 0x3f7f67, PALE = 0xdfe3de, DARK = 0x33383a, RED = 0xc43a2e;
 
 // The figures on a board, each of its strokes: [ x0, x1, y0, y1 ] in a cell one wide and two high.
 const STROKES = { a: [ 0, 1, 1.76, 2 ], b: [ 0.76, 1, 1, 2 ], c: [ 0.76, 1, 0, 1 ], d: [ 0, 1, 0, 0.24 ], e: [ 0, 0.24, 0, 1 ], f: [ 0, 0.24, 1, 2 ], g: [ 0, 1, 0.88, 1.12 ] };
