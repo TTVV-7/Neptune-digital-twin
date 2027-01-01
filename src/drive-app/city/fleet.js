@@ -190,6 +190,15 @@ export function fleetPaint( map, close = null, hex = 0xffffff ) {
 					vec3 around = bounce.y > 0.0
 						? mix( vec3( 0.62, 0.7, 0.78 ), vec3( 0.24, 0.42, 0.68 ), smoothstep( 0.0, 0.7, bounce.y ) )
 						: mix( vec3( 0.34, 0.35, 0.36 ), vec3( 0.07, 0.07, 0.075 ), smoothstep( 0.0, 0.25, - bounce.y ) );
+					// (In a street, the fronts along it stand between the road and the sky: some taller, some lit.)
+					#ifdef CITY_SHADE
+						float way = floor( atan( bounce.x, bounce.z ) * 3.5 ), tall = fract( sin( way * 12.9898 ) * 43758.5453 );
+						float fronts = ( 1.0 - citySkyIn ) * smoothstep( - 0.02, 0.02, bounce.y ) * ( 1.0 - smoothstep( 0.0, 0.09, bounce.y - 0.14 - 0.5 * tall ) );
+						around = mix( around, mix( vec3( 0.10, 0.10, 0.11 ), vec3( 0.34, 0.31, 0.27 ), fract( tall * 7.3 ) ), min( 1.0, 1.6 * fronts ) );
+						#if NUM_DIR_LIGHTS > 0
+							outgoingLight += directionalLights[ 0 ].color * citySunIn * shine * 0.9 * pow( max( dot( bounce, citySunTo ), 0.0 ), 420.0 );
+						#endif
+					#endif
 					outgoingLight = mix( outgoingLight, around, shine * ( 0.13 + 0.6 * edge ) );
 				}
 				#include <opaque_fragment>` );

@@ -561,6 +561,18 @@ if ( tiled && kitDist < 400.0 ) {
 	lean *= 1.0 - smoothstep( 250.0, 400.0, kitDist );
 	normal = normalize( ( viewMatrix * vec4( wallN + across * lean.x + vec3( 0.0, lean.y, 0.0 ), 0.0 ) ).xyz );
 }` )
+			// What the glass looks out on: over the street stand other fronts, and only above them the sky. Each way it
+			// looks there's another, taller or lower, paler or darker; from high up they're all below.
+			.replace( '#include <lights_fragment_end>', `#include <lights_fragment_end>
+if ( glassy > 0.1 && kitDist < 600.0 ) {
+	vec3 thrown = reflect( view, inverseTransformDirection( normal, viewMatrix ) );
+	float way = atan( thrown.x, thrown.z ) * 5.0, one = kitHash( vec2( floor( way ), 3.1 ) ), high = vCell.y * ${ FLOOR.toFixed( 2 ) };
+	float skyline = ( 9.0 + 20.0 * one - high ) / 24.0;
+	float over = ( 1.0 - smoothstep( - 0.03, 0.03, thrown.y - skyline ) ) * mirror * ( 1.0 - smoothstep( 350.0, 600.0, kitDist ) );
+	vec3 front = mix( vec3( 0.20, 0.19, 0.19 ), vec3( 0.62, 0.55, 0.47 ), kitHash( vec2( floor( way ), 8.7 ) ) );
+	front *= 0.75 + 0.25 * step( 0.45, fract( thrown.y * 9.0 + one ) ) * step( 0.3, fract( way * 3.0 ) );
+	reflectedLight.indirectSpecular *= mix( vec3( 1.0 ), front, over );
+}` )
 			.replace( '#include <emissivemap_fragment>', `#include <emissivemap_fragment>
 {
 	float facing = abs( dot( view, wallN ) );
