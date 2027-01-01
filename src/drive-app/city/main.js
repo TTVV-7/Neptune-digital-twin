@@ -33,6 +33,8 @@ import { buildTrains } from './trains.js';
 import { buildYardCars, inTheWay } from './yard-cars.js';
 import { planWagons } from './wagons-plan.js';
 import { wagonParts } from './wagons.js';
+import { beachZone, planBeach } from './beach-plan.js';
+import { beachParts } from './beach.js';
 import { buildMetro } from './metro.js';
 import { buildElevated, elevatedRails, elevatedTrains, planElevated } from './elevated.js';
 import { overParts, overTrains, planOver, trackTest } from './rail-bridge-parts.js';
@@ -1865,6 +1867,15 @@ async function openCity( id, { hold = false } = {} ) {
 				if ( built.wagons ) { built.group.add( built.wagons.group ); built.colliders.add( built.wagons.solid ); useFastRaycast( built.wagons.solid ); console.info( 'City Drive: freight cars', JSON.stringify( built.wagons.count ) ); }
 
 			} catch ( error ) { console.warn( 'City Drive: no freight cars', error ); }
+			// What's on its beaches (beach.js): logs, parasols, huts, lifeguards' chairs; ?beach=0 for none.
+			if ( data.ground && params.get( 'beach' ) !== '0' ) try {
+
+				const walled = buildingTest( built.footprints ), zone = beachZone( ...data.origin ), blocks = inTheWay( data.starts ?? [] );
+				const list = planBeach( data.ground, { zone, half: Math.max( ...data.size ) / 2, near: data.starts?.[ 0 ]?.at ?? [ 0, 0 ], most: touch ? 260 : 1800, free: ( e, n, room ) => built.heightAt( e, n ) > 1.05 && ! roadsNear( e, n, room * 0.6 + 1 ) && ! walled( e, n ) && ! claimed( e, n ) && ! inYard( data.landmarks, e, n ) && ! blocks( e, n ) } );
+				built.beach = await slowly( beachParts( list, built.heightAt, { lat: data.origin[ 0 ], zone } ), { pause: async () => { await breathe(); return true; } } );
+				if ( built.beach ) { built.group.add( built.beach.group ); if ( built.beach.solid ) { built.colliders.add( built.beach.solid ); useFastRaycast( built.beach.solid ); } console.info( 'City Drive: beach', zone, JSON.stringify( built.beach.count ) ); }
+
+			} catch ( error ) { console.warn( 'City Drive: nothing on the beach', error ); }
 			built.metro = buildMetro( data.under );
 			if ( built.metro ) built.group.add( built.metro.group );
 			// The railways over the streets, and the trains on them.
@@ -2935,7 +2946,7 @@ function plazaSignsOf( lots, shops, built, data, { trades, small, taken } ) {
 
 }
 
-const NEAR_THINGS = [ [ 'extras', 'district', 'models' ], [ 'streetlife', 'features', 'shops', 'kerb' ], [ 'gardens', 'rooftops', 'fronts', 'entries', 'wagons', 'works', 'power', 'worship', 'grounds', 'stands', 'platforms', 'sheds', 'services', 'trades', 'plazaSigns', 'openRoofs', 'gates', 'exitSigns', 'plots', 'poles', 'catenary', 'statues', 'windmills', 'bulk', 'landings', 'breakwaters', 'weirs' ], [ 'streams', 'ditches', 'elevated', 'overpasses' ] ];
+const NEAR_THINGS = [ [ 'extras', 'district', 'models' ], [ 'streetlife', 'features', 'shops', 'kerb' ], [ 'gardens', 'rooftops', 'fronts', 'entries', 'wagons', 'beach', 'works', 'power', 'worship', 'grounds', 'stands', 'platforms', 'sheds', 'services', 'trades', 'plazaSigns', 'openRoofs', 'gates', 'exitSigns', 'plots', 'poles', 'catenary', 'statues', 'windmills', 'bulk', 'landings', 'breakwaters', 'weirs' ], [ 'streams', 'ditches', 'elevated', 'overpasses' ] ];
 const nearLast = { of: null, turn: 0, at: new Vector3(), knocked: 0 };
 function showNear() {
 

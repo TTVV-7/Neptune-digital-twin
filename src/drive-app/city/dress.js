@@ -55,6 +55,8 @@ import { planBooms } from './booms-plan.js';
 import { buildMoored, towAt } from './tows.js';
 import { planWagons } from './wagons-plan.js';
 import { wagonParts } from './wagons.js';
+import { beachZone, planBeach } from './beach-plan.js';
+import { beachParts } from './beach.js';
 import { buildLandings } from './ferry-landings.js';
 import { buildPower } from './power.js';
 import { powerTest } from './power-plan.js';
@@ -172,7 +174,7 @@ export async function plantSquare( square, { kinds, look, wild, trees = true, sh
 	if ( ! await pause() ) return null;
 	// (Nothing tall under a railway up on its structure.)
 	const aloft = city.el ? planElevated( city.el, at, streetGrid( city ) ) : null, overhead = city.over ? planOver( city.over, at ) : null;
-	const props = await slow( 'props', propsParts( city, kinds, { indoors: built,
+	const props = await slow( 'props', propsParts( city, kinds, { indoors: work.built,
 		at, roadsNear: work.roadsNear, nearestRoad: work.nearestRoad, nearestStreet: work.nearestStreet, onWalk: work.onWalk, trees, cut: ( e, n ) => work.cut( e, n, 0.6 ) || !! aloft?.over( e, n ) || !! overhead?.over( e, n ),
 		spots: signalSpots( work.net, { roadsNear: work.roadsNear, built: work.built, stranded: strandedTest( work.onWalk ), laid: laidTest( work.onWalk ), low: kerbside( city ), twin: KERBS[ city.region ]?.twin } ), lone: loneSignals( work.net ), look, wild, yards: yards.yardTrees, clear: sports?.on || onPower ? ( e, n ) => !! sports?.on( e, n ) || !! onPower?.( e, n ) : undefined,
 	} ), listed );
@@ -195,7 +197,7 @@ export async function plantSquare( square, { kinds, look, wild, trees = true, sh
 	if ( airport ) settle( airport.group, parent, shadows );
 	if ( ! await pause() ) { airport?.dispose(); return null; }
 	return {
-		work, smash, yards, props, signals, elevated, overpasses, airport, took, lamps: [ ...props.lamps, ...bridges.lamps, ...airport?.lamps ?? [], ...squareLights( city.landmarks, at ), ...parkLamps( city.skyparks, city.size[ 0 ] / 2 ) ],
+		work, smash, yards, props, signals, aloft, elevated, overpasses, airport, took, lamps: [ ...props.lamps, ...bridges.lamps, ...airport?.lamps ?? [], ...squareLights( city.landmarks, at ), ...parkLamps( city.skyparks, city.size[ 0 ] / 2 ) ],
 		dispose() { smash.dispose(); props.dispose(); airport?.dispose(); },
 	};
 
@@ -262,6 +264,12 @@ export async function furnishSquare( square, planted, { models, crowd, look, sma
 			if ( wagons ) put( 'wagons', wagons );
 
 		} ],
+		[ 'beach', function* () {
+
+			const zone = beachZone( ...city.origin ), list = planBeach( city.ground, { zone, half: city.size[ 0 ] / 2, most: small ? 80 : 500, free: ( e, n, room ) => at( e, n ) > 1.05 && ! roadsNear( e, n, room * 0.6 + 1 ) && ! built( e, n ) && ! skip?.( e, n ) } ), beach = yield* beachParts( list, at, { lat: city.origin[ 0 ], zone } );
+			if ( beach ) put( 'beach', beach );
+
+		} ],
 		[ 'booms', () => { const booms = city.banks?.length ? planBooms( city.banks, { wet: ( e, n ) => at( e, n ) < 1, logs: towAt( ...city.origin ) !== 'gravel', half: city.size[ 0 ] / 2, most: small ? 6 : 16, clear: ( e, n ) => ! skip?.( e, n ) } ) : []; if ( booms.length ) put( 'booms', { group: buildMoored( booms ) }, shadows ); } ],
 		[ 'catenary', () => { if ( city.catenary ) put( 'catenary', buildCatenary( city.catenary, at, laidTest( onWalk ) ), shadows ); } ],
 		[ 'breakwaters', () => { if ( city.ground.mounds || city.breakwaters ) put( 'breakwaters', buildBreakwaters( city, { ground: ( e, n ) => landHeight( city.ground, e, n ), half: city.size[ 0 ] / 2, share: small ? 0.45 : 0.8 } ), shadows ); } ],
@@ -272,7 +280,7 @@ export async function furnishSquare( square, planted, { models, crowd, look, sma
 		[ 'services', () => { if ( city.services ) put( 'services', buildServices( city.services ), shadows ); } ],
 		[ 'landings', () => { const made = city.ferries?.length ? buildLandings( city.ferries ) : null; if ( made ) put( 'landings', made, shadows ); } ],
 		[ 'bulk', () => { if ( city.bulk ) put( 'bulk', buildBulk( city.bulk ), shadows ); } ],
-		[ 'sheds', () => { if ( city.sheds ) put( 'sheds', buildSheds( city.sheds, { rails: aloft, roadsNear: work.roadsNear } ), shadows ); } ],
+		[ 'sheds', () => { if ( city.sheds ) put( 'sheds', buildSheds( city.sheds, { rails: planted.aloft, roadsNear: work.roadsNear } ), shadows ); } ],
 		[ 'platforms', () => { if ( city.platforms ) put( 'platforms', buildPlatforms( city.platforms ), shadows ); } ],
 		[ 'stands', () => { if ( city.stands ) put( 'stands', buildStands( city.stands, at ), shadows ); } ],
 		[ 'worship', () => { if ( city.worship ) put( 'worship', buildWorship( city.worship, at ), shadows ); } ],
