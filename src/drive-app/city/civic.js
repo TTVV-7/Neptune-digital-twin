@@ -69,13 +69,13 @@ export function layCivic( one, { here, lamp, lie, sign, laid, letters, lobby, pa
 	function police() {
 
 		const t = Math.min( 3.1, high - 0.9 ), top = Math.min( high + 0.2, t + 1.2 ), out = Math.min( 2.2, room - 1.3 );
-		here.box( - w / 2, w / 2, - 0.6, t, 0, 0.28, STONE ); here.box( - w / 2 - 0.1, w / 2 + 0.1, t, top, 0, Math.max( 0.5, out ), colour );
+		here.box( - w / 2, w / 2, - 0.6, t, 0, 0.44, STONE ); here.box( - w / 2 - 0.1, w / 2 + 0.1, t, top, 0, Math.max( 0.5, out ), colour );
 		here.box( - w / 2 - 0.12, w / 2 + 0.12, t + 0.06, t + 0.16, 0, Math.max( 0.5, out ) + 0.02, WHITE );
-		doors( 0, 0.3, 4, Math.min( 2.35, t - 0.3 ) );
+		doors( 0, 0.46, 4, Math.min( 2.35, t - 0.3 ) );
 		for ( const s of [ - 1, 1 ] ) {
 
-			for ( const x of [ s * ( w / 2 - 1.15 ) ] ) if ( w > 8 ) { pane( lamp, x - 0.75, x + 0.75, 1, t - 0.45, 0.3, PALE ); here.box( x - 0.03, x + 0.03, 1, t - 0.45, 0.28, 0.34, DARK ); here.box( x - 0.85, x + 0.85, 0.88, 1, 0.2, 0.4, WHITE ); }
-			const x = s * 2.45; here.box( x - 0.05, x + 0.05, 2.05, 2.11, 0.28, 0.62, DARK ); turned( lamp, x, 0.62, 2.1, [ [ 0.1, 0 ], [ 0.17, 0.1 ], [ 0.2, 0.42 ], [ 0.05, 0.52 ] ], () => 0x3f86ff, 8 ); here.box( x - 0.13, x + 0.13, 2.6, 2.66, 0.49, 0.75, DARK );
+			for ( const x of [ s * ( w / 2 - 1.15 ) ] ) if ( w > 8 ) { pane( lamp, x - 0.75, x + 0.75, 1, t - 0.45, 0.46, PALE ); here.box( x - 0.03, x + 0.03, 1, t - 0.45, 0.44, 0.5, DARK ); here.box( x - 0.85, x + 0.85, 0.88, 1, 0.36, 0.56, WHITE ); }
+			const x = s * 2.45; here.box( x - 0.05, x + 0.05, 2.05, 2.11, 0.44, 0.78, DARK ); turned( lamp, x, 0.78, 2.1, [ [ 0.1, 0 ], [ 0.17, 0.1 ], [ 0.2, 0.42 ], [ 0.05, 0.52 ] ], () => 0x3f86ff, 8 ); here.box( x - 0.13, x + 0.13, 2.6, 2.66, 0.65, 0.91, DARK );
 			if ( out > 1.2 ) { const px = s * ( w / 2 - 0.25 ), g = lie( px, out - 0.25 ); here.box( px - 0.14, px + 0.14, g - 0.4, t, out - 0.39, out - 0.11, WHITE ); }
 
 		}

@@ -13,7 +13,7 @@ const FLAGS = [
 	[ /austral(ia|ie)|オーストラリア|澳大利亚/i, [ ALL( N ), ...JACK( 0.75, 0.5, 0.5 ), [ 'star', 0.38, 0.24, 0.14, W ], [ 'star', 1.12, 0.84, 0.07, W ], [ 'star', 1.3, 0.58, 0.07, W ], [ 'star', 0.95, 0.54, 0.07, W ], [ 'star', 1.12, 0.17, 0.08, W ] ] ],
 	[ /\b(british|britain|united kingdom|u\.?k\.?|royaume|britannique|reino unido)\b|英国/i, JACK( 1.5, 1, 0 ) ],
 	[ /united states|\bu\.?s\.?( |$)|\busa\b|american (embassy|consulate)|estados unidos|[eé]tats-unis|アメリカ|美国/i, [ ...Array.from( { length: 13 }, ( _, k ) => [ 'box', 0, 1 - ( k + 1 ) / 13, 1.5, 1 - k / 13, k % 2 ? W : R ] ), [ 'box', 0, 6 / 13, 0.6, 1, 0x2f3a68 ], ...[ 0.12, 0.3, 0.48 ].flatMap( x => [ 0.57, 0.73, 0.89 ].map( y => [ 'star', x, y, 0.045, W ] ) ) ] ],
-	[ /canad|カナダ|加拿大/i, [ [ 'box', 0, 0, 0.375, 1, R ], [ 'box', 0.375, 0, 1.125, 1, W ], [ 'box', 1.125, 0, 1.5, 1, R ], [ 'star', 0.75, 0.52, 0.28, R ], [ 'box', 0.735, 0.14, 0.765, 0.4, R ] ] ],
+	[ /canad|カナダ|加拿大/i, [ [ 'box', 0, 0, 0.375, 1, R ], [ 'box', 0.375, 0, 1.125, 1, W ], [ 'box', 1.125, 0, 1.5, 1, R ], [ 'leaf', 0.75, 0.5, 0.4, R ] ] ],
 	[ /\bfran(ce|cia|çais)|フランス|法国/i, V( B, W, R ) ], [ /\bital(y|ia|ie|ian)/i, V( G, W, R ) ], [ /\b(ireland|irish|irlande?)/i, V( G, W, O ) ], [ /belgi/i, V( K, Y, R ) ], [ /romani|rom[âa]ni/i, V( B, Y, R ) ], [ /\bper[uú]\b/i, V( R, W, R ) ],
 	[ /m[eé]xic|mexique/i, [ ...V( G, W, R ), [ 'disc', 0.75, 0.5, 0.12, 0x8a6a34 ] ] ], [ /nigeria/i, V( G, W, G ) ], [ /guatemala/i, [ ...V( S, W, S ), [ 'disc', 0.75, 0.5, 0.1, G ] ] ], [ /ivory coast|c[oô]te d.ivoire/i, V( O, W, G ) ], [ /\bmali\b/i, V( G, Y, R ) ],
 	[ /german|allemagne|alemania|deutsch|ドイツ|德国/i, H( K, R, Y ) ], [ /\brussia|russie|россия|российск/i, H( W, B, R ) ], [ /netherlands|nederland|dutch|pays-bas/i, H( 0xb02a37, W, B ) ], [ /luxemb/i, H( R, W, S ) ], [ /austria|österreich|autriche/i, H( R, W, R ) ], [ /hungar|magyar/i, H( R, W, G ) ],
@@ -37,6 +37,9 @@ const FLAGS = [
 /** What an office called this flies, or null. */
 export const flagOf = name => { const found = FLAGS.find( ( [ test ] ) => test.test( name ) )?.[ 1 ]; return found?.length ? found : null; };
 
+// Half a maple leaf's edge, from its tip down to its stalk.
+const LEAF = [ [ 0, 1 ], [ 0.17, 0.66 ], [ 0.36, 0.76 ], [ 0.27, 0.27 ], [ 0.52, 0.55 ], [ 0.6, 0.38 ], [ 0.9, 0.44 ], [ 0.79, 0.15 ], [ 0.93, 0.05 ], [ 0.45, - 0.37 ], [ 0.51, - 0.56 ], [ 0.04, - 0.48 ], [ 0.04, - 0.98 ], [ 0, - 0.98 ] ];
+
 /** It, `tall` m high, out along x from (x, top, z), seen from both sides. */
 export function drawFlag( here, x, top, z, flag, tall = 1.15 ) {
 
@@ -50,6 +53,8 @@ export function drawFlag( here, x, top, z, flag, tall = 1.15 ) {
 		else if ( what === 'disc' || what === 'half' ) { const [ cx, cy, r, hex ] = q, m = what === 'half' ? 6 : 12; for ( let i = 0; i < m; i += 2 ) { const p = j => [ cx + Math.cos( j / 6 * Math.PI ) * r, cy + Math.sin( j / 6 * Math.PI ) * r ]; quad( [ cx, cy ], p( i ), p( i + 1 ), p( i + 2 ), hex ); } }
 		else if ( what === 'star' ) { const [ cx, cy, r, hex ] = q, p = ( j, R ) => [ cx + Math.sin( j / 5 * Math.PI ) * R, cy + Math.cos( j / 5 * Math.PI ) * R ]; for ( let j = 0; j < 10; j += 2 ) quad( [ cx, cy ], p( j - 1, r * 0.42 ), p( j, r ), p( j + 1, r * 0.42 ), hex ); }
 		else if ( what === 'hexa' ) { const [ cx, cy, r, hex ] = q; for ( const f of [ 1, - 1 ] ) for ( let j = 0; j < 3; j ++ ) { const p = i => [ cx + Math.sin( i * Math.PI * 2 / 3 ) * r, cy + f * Math.cos( i * Math.PI * 2 / 3 ) * r ], [ a, b ] = [ p( j ), p( j + 1 ) ], i = ( [ u, v ] ) => [ cx + ( u - cx ) * 0.74, cy + ( v - cy ) * 0.74 ]; quad( a, b, i( b ), i( a ), hex ); } }
+		// (A maple leaf, a side at a time.)
+		else if ( what === 'leaf' ) { const [ cx, cy, r, hex ] = q; for ( const f of [ 1, - 1 ] ) for ( let i = 0; i + 1 < LEAF.length; i += 2 ) { const p = ( [ u, v ] ) => [ cx + u * r * f, cy + v * r ]; quad( [ cx, cy ], p( LEAF[ i ] ), p( LEAF[ i + 1 ] ), p( LEAF[ i + 2 ] ?? LEAF[ i + 1 ] ), hex ); } }
 		else if ( what === 'tri' ) quad( [ 0, 0 ], [ q[ 1 ], 0.5 ], [ 0, 1 ], [ 0, 1 ], q[ 0 ] );
 		else if ( what === 'half4' ) for ( const u of [ 0, 1.5 ] ) quad( [ u, 0 ], [ 0.75, 0.5 ], [ u, 1 ], [ u, 1 ], q[ 0 ] );
 		else if ( what === 'rhomb' ) { const [ cx, cy, a, b, hex ] = q; quad( [ cx - a, cy ], [ cx, cy - b ], [ cx + a, cy ], [ cx, cy + b ], hex ); }
