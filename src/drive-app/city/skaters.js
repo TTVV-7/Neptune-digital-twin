@@ -54,7 +54,7 @@ export function figures( crowd, folk, seed, middle, reach ) {
 	for ( let kind = 0; kind < Math.min( KINDS, crowd.kinds.length ); kind ++ ) {
 
 		// (One for every kind, whether any of these are of it or not: `who.id % KINDS` finds its own.)
-		const total = folk.filter( who => who.id % KINDS === kind ).length, row = ( kind * 2 + seed ) % crowd.kinds.length, from = crowd.kinds[ row ];
+		const total = folk.filter( who => who.id % KINDS === kind ).length, row = ( kind * 5 + seed ) % crowd.kinds.length, from = crowd.kinds[ row ];
 		// (The walkers' own points, shared: let go of before this rink's are thrown away, which would take theirs too.)
 		const geometry = new BufferGeometry();
 		for ( const [ name, attribute ] of Object.entries( from.attributes ) ) geometry.setAttribute( name, attribute );
