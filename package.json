@@ -148,6 +148,7 @@
     "test:city-ditches": "node --test scripts/test-city-ditches.mjs",
     "test:city-works": "node --test scripts/test-city-works.mjs",
     "test:city-trade": "node --test scripts/test-city-trade.mjs",
+    "test:city-entries": "node --test scripts/test-city-entries.mjs",
     "test:city-fireworks": "node --test scripts/test-city-fireworks.mjs",
     "test:city-steam": "node --test scripts/test-city-steam.mjs",
     "test:city-chill": "node --test scripts/test-city-chill.mjs",
