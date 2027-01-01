@@ -29,7 +29,7 @@ export async function cityLook( renderer, scene, camera, { small = false, sun = 
 		const ao = new N8AOPostPass( scene, camera, 1, 1 );
 		ao.setQualityMode( 'Medium' );
 		Object.assign( ao.configuration, {
-			aoRadius: 2.2, distanceFalloff: 0.6, intensity: 3,
+			aoRadius: 2.2, distanceFalloff: 0.6, intensity: 2.2,
 			halfRes: true, depthAwareUpsampling: true, gammaCorrection: false, transparencyAware: false,
 		} );
 		composer.addPass( ao );

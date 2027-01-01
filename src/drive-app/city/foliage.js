@@ -196,7 +196,7 @@ const LEAF_LIGHT = /* glsl */`
 		vec3 sunward = directionalLights[ 0 ].direction;
 		float behind = max( dot( - geometryViewDir, sunward ), 0.0 );
 		// (Through a leaf: from the far side of the crown, most when it's between you and the sun.)
-		float through = 0.16 * max( 0.35 - dot( normal, sunward ), 0.0 ) + 0.5 * behind * behind * behind * ( 0.35 + 0.65 * leafShade );
+		float through = 0.3 * max( 0.35 - dot( normal, sunward ), 0.0 ) + 0.5 * behind * behind * behind * ( 0.35 + 0.65 * leafShade );
 		reflectedLight.directDiffuse *= vSunlit;
 		reflectedLight.directDiffuse += directionalLights[ 0 ].color * vSunlit * leafy * through * diffuseColor.rgb * vec3( 1.25, 1.2, 0.55 ) * RECIPROCAL_PI;
 	}
@@ -269,9 +269,9 @@ diffuseColor.a = vShade.a > 0.5 ? min( 1.0, leafTexel.a * ( 1.0 + 0.28 * min( le
 // (A card seen nearly edge on is a smear of its picture: it fades out.)
 vec3 cardFace = cross( dFdx( vViewPosition ), dFdy( vViewPosition ) );
 float edgeOn = abs( dot( normalize( cardFace + vec3( 0.0, 0.0, 1e-12 ) ), normalize( vViewPosition ) ) );
-diffuseColor.a *= mix( 1.0, smoothstep( 0.04, 0.22, edgeOn ), vShade.a );
+diffuseColor.a *= mix( 1.0, smoothstep( 0.10, 0.46, edgeOn ), vShade.a );
 // (Real leaves are a greyer green than the picture's.)
-diffuseColor.rgb *= mix( leafTexel.rgb, vec3( dot( leafTexel.rgb, vec3( 0.3, 0.6, 0.1 ) ) ), 0.17 * vShade.a ) * vShade.rgb;
+diffuseColor.rgb *= mix( leafTexel.rgb, vec3( dot( leafTexel.rgb, vec3( 0.3, 0.6, 0.1 ) ) ), 0.22 * vShade.a ) * vShade.rgb;
 float leafy = vShade.a, leafShade = vInside;` )
 			// (The normals are the crown's, whichever side of a card you see.)
 			.replace( '#include <normal_fragment_begin>', CROWN_NORMAL )
@@ -347,7 +347,7 @@ vec2 mapSize = vec2( textureSize( map, 0 ) ), treeDx = dFdx( vFrames.xy ) * mapS
 float treeMip = max( 0.0, 0.5 * log2( max( dot( treeDx, treeDx ), dot( treeDy, treeDy ) ) ) );
 ${ TOUCH ? 'vec4 treeTexel = textureGrad( map, vFrame > 0.5 ? vFrames.zw : vFrames.xy, dFdx( vFrames.xy ), dFdy( vFrames.xy ) );' : 'vec4 treeTexel = mix( texture2D( map, vFrames.xy ), texture2D( map, vFrames.zw ), vFrame );' }
 diffuseColor.a = min( 1.0, treeTexel.a * ( 1.0 + 0.22 * min( treeMip, 4.0 ) ) );
-diffuseColor.rgb *= mix( treeTexel.rgb, vec3( dot( treeTexel.rgb, vec3( 0.3, 0.6, 0.1 ) ) ), 0.17 ) * vOwn;
+diffuseColor.rgb *= mix( treeTexel.rgb, vec3( dot( treeTexel.rgb, vec3( 0.3, 0.6, 0.1 ) ) ), 0.22 ) * vOwn;
 float leafy = 1.0, leafShade = 0.7, vSunlit = 1.0;` )
 			.replace( '#include <normal_fragment_begin>', CROWN_NORMAL )
 			.replace( '#include <lights_fragment_end>', LEAF_LIGHT );

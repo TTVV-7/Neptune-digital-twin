@@ -34,7 +34,8 @@ const MILK = 0xf7f1e2, IRON = 0x1d2422;
 
 // A basket of flowers hung at the post, and a banner on two arms.
 const basket = ( x, y, flower ) => [
-	bush( 0.3, 0x4c8a3a, x, y - 0.04, 0 ), bush( 0.24, flower, x + 0.08, y + 0.14, 0.1 ), bush( 0.22, flower, x - 0.1, y + 0.12, - 0.1 ), bush( 0.2, 0x5f9c45, x, y - 0.26, 0.04 ),
+	// (Blossom in small clusters all over the leaves, and trailing ends below.)
+	bush( 0.3, 0x3f6b33, x, y + 0.02, 0 ), bush( 0.21, 0x4a7538, x + 0.05, y - 0.24, 0.05 ), bush( 0.13, flower, x + 0.2, y + 0.14, 0.12 ), bush( 0.12, flower, x - 0.17, y + 0.18, - 0.12 ), bush( 0.12, flower, x - 0.06, y + 0.06, 0.25 ), bush( 0.11, flower, x + 0.08, y - 0.04, - 0.26 ), bush( 0.09, flower, x + 0.17, y - 0.24, - 0.06 ),
 	box( Math.abs( x ), 0.035, 0.035, IRON, x / 2, y + 0.42, 0 ), box( 0.02, 0.34, 0.02, IRON, x, y + 0.1, 0 ),
 ];
 const banner = ( side, y, cloth, mark ) => [
@@ -84,8 +85,8 @@ const KIT = {
 		];
 
 	},
-	lamp_banner: tall( 0x0f6f78, 0xf2efe4, 0xd8447a ),
-	lamp_banner_1: tall( 0xc8452e, 0xf6e3b4, 0xe66a9c ),
+	lamp_banner: tall( 0x0f6f78, 0xf2efe4, 0xb83a68 ),
+	lamp_banner_1: tall( 0xc8452e, 0xf6e3b4, 0xc85a86 ),
 	lamp_banner_2: tall( 0x24508c, 0xe9b93c, 0xb84ac0 ),
 	lamp_globes: () => [
 		drum( 0.26, 0.1, IRON, 0, 0, 0, 8 ), taper( 0.22, 0.13, 0.55, IRON, 0.1, 8 ), ring( 0.13, 0.03, IRON, 0.68 ), taper( 0.075, 0.055, 2.45, IRON, 0.65, 8 ), ring( 0.08, 0.025, IRON, 1.5 ), ring( 0.09, 0.03, IRON, 3.02 ),

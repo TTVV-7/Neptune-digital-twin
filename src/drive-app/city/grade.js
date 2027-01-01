@@ -1,8 +1,8 @@
 import { CustomToneMapping, ShaderChunk } from 'three';
 
 // City Drive's picture as a camera would print it: from the light in the scene to what a screen can
-// show. A straight middle, so colours stay as they are, a gentle toe that keeps the blacks deep but
-// open, and a long shoulder that bends bright walls and clouds toward white without ever burning
+// show. A straight middle, so colours stay as they are, a short toe that leaves the shade open, as an
+// eye sees it, and a long shoulder that starts early, bending bright walls, pale paving and clouds toward white without burning
 // out. The same few lines on every device: a computer's finishing pass (look.js) runs them on the
 // finished picture, a phone runs them as each thing is drawn (three.js's own tone mapping), so both
 // show the same colours.
@@ -10,7 +10,7 @@ import { CustomToneMapping, ShaderChunk } from 'three';
 export const GRADE = /* glsl */`
 vec3 cityCurve( vec3 x ) {
 	// (After Uchimura's: m the start of the straight part, l its length, c its slope down to black.)
-	const float a = 1.06, m = 0.2, l = 0.34, c = 1.28;
+	const float a = 1.14, m = 0.15, l = 0.2, c = 1.16;
 	const float l0 = ( 1.0 - m ) * l / a;
 	const float s0 = m + l0, s1 = m + a * l0, c2 = a / ( 1.0 - s1 );
 	vec3 w0 = 1.0 - smoothstep( vec3( 0.0 ), vec3( m ), x ), w2 = step( vec3( s0 ), x ), w1 = 1.0 - w0 - w2;
@@ -26,7 +26,7 @@ vec3 cityGrade( vec3 colour ) {
 	c = mix( c, vec3( dot( c, vec3( 0.2126, 0.7152, 0.0722 ) ) ), 0.55 * smoothstep( 1.0, 7.0, peak ) );
 	c = cityCurve( c );
 	float grey = dot( c, vec3( 0.2126, 0.7152, 0.0722 ) );
-	return clamp( mix( vec3( grey ), c, 1.1 ), 0.0, 1.0 );
+	return clamp( mix( vec3( grey ), c, 1.0 ), 0.0, 1.0 );
 }
 `;
 

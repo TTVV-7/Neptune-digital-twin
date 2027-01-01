@@ -175,7 +175,7 @@ export function furnish( { city, put, fronts, net, built, coats, sign = ( kind, 
 
 					} else if ( name === 'cabinet' ) set( name, ...spot( 0, 0.5 ), away, CABINETS[ Math.floor( hash( seed + 4 ) * CABINETS.length ) ] );
 					else if ( name === 'mapboard' ) set( name, ...spot( 0, 0.7 ), way + Math.PI / 2 );
-					else if ( name === 'newsbox' ) for ( let k = 0, boxes = 2 + Math.floor( hash( seed + 1 ) * 3 ); k < boxes; k ++ ) set( name, ...spot( k * 0.56, 0.6 ), away, [ 0x2f6f9f, 0xd9483b, 0xe0a030, 0x3a7a55, 0xf0f0ea ][ Math.floor( hash( seed + 2 + k ) * 5 ) ] );
+					else if ( name === 'newsbox' ) for ( let k = 0, boxes = 2 + Math.floor( hash( seed + 1 ) * 3 ); k < boxes; k ++ ) set( name, ...spot( k * 0.56, 0.6 ), away, [ 0x2b5675, 0x93382f, 0xb08838, 0x335a46, 0xcfccc0 ][ Math.floor( hash( seed + 2 + k ) * 5 ) ] );
 					// (Its back to the traffic; its seat's to its own +x.)
 					else if ( name === 'bench' ) { if ( set( name, ...spot( 0, 0.95 ), away + Math.PI / 2 ) && hash( seed + 3 ) < 0.6 && ! mapped.has( 'bin' ) ) set( 'bin', ...spot( 1.5, 0.75 ), away ); }
 					else if ( name === 'planterbox' ) for ( let k = 0; k < 2; k ++ ) set( name, ...spot( k * 1.9, 0.6 ), way + Math.PI / 2 );

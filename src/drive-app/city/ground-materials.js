@@ -250,18 +250,18 @@ export const roadMaterial = ( options = {} ) => dressed( 'road', options, {
 	vertex: 'vRoad = road;\nvRoadAt = uv * 6.0;',
 	pars: 'varying vec4 vRoad;\nvarying vec2 vRoadAt;',
 	colour: /* glsl */`
-		vec4 tile = G_TILE( at, 1.1, 0.0 );
+		vec4 tile = G_TILE( at, 0.62, 0.0 );
 		// (Its number as a whole one: carried from corner to corner it's a hair off, either way.)
 		float own = floor( vRoad.z * 255.0 + 0.5 );
 		float meet = vRoad.w, street = 1.0 - meet;
 		// Laid at different times: a street of its own, and reaches of it; old asphalt's paler, its stones worn bare.
 		float reach = gNoise( at * 0.021 );
 		float age = clamp( mix( vRoad.z, 0.5, meet ) * 0.75 + reach * 0.45 - 0.1, 0.0, 1.0 );
-		vec3 c = mix( vec3( 0.058, 0.060, 0.064 ), vec3( 0.142, 0.138, 0.130 ), age );
+		vec3 c = mix( vec3( 0.066, 0.067, 0.069 ), vec3( 0.150, 0.147, 0.140 ), age );
 		float grain = tile.r * 2.0 - 1.0;
 		#ifndef GROUND_SMALL
 			vec4 wide = G_TILE( mat2( 0.8, 0.6, -0.6, 0.8 ) * at, 8.3, 0.0 );
-			grain += ( wide.r * 2.0 - 1.0 ) * 0.4;
+			grain = grain * 0.62 + ( wide.r * 2.0 - 1.0 ) * 0.22;
 		#endif
 		c *= max( 0.1, 1.0 + grain * mix( 0.6, 1.0, age ) );
 		bump = tile.gb - 0.5;
@@ -426,7 +426,7 @@ export const walkMaterial = ( style = 0 ) => dressed( `walk-${ style }`, {}, {
 		tile = G_TILE( at, 1.5, 1.0 );
 		float size = block < 0.6 ? 1.52 : 1.17;
 		vec2 slab = vec2( along, max( out_ - 0.16, 0.0 ) ) / size, cell = floor( slab ), in_ = ( fract( slab ) - 0.5 ) * size;
-		c = mix( vec3( 0.36, 0.352, 0.332 ), vec3( 0.41, 0.402, 0.385 ), block );
+		c = mix( vec3( 0.232, 0.222, 0.204 ), vec3( 0.285, 0.276, 0.258 ), block );
 		float own = gHash( cell + floor( block * 91.0 ) );
 		c *= own > 0.93 ? 1.13 : own < 0.06 ? 0.84 : 0.95 + 0.1 * own;
 		// The tooled joints: a dark line in a smooth pale margin; every fourth, open wider and filled with tar.
@@ -482,7 +482,7 @@ export const walkMaterial = ( style = 0 ) => dressed( `walk-${ style }`, {}, {
 			if ( abs( laid ) < 0.5 ) { laid = laidCity; laidFrame = vec2( along, out_ ); }
 			if ( abs( laid ) > 0.5 ) { c = gLit( laidLook( abs( laid ), at, px ), tile, 1.0, 1.0 ); bump *= 0.6; }
 		}
-		c *= 0.80 + 0.32 * stain;
+		c *= 0.72 + 0.44 * stain;
 		// Old gum and drips, and cracks from slab to slab.
 		#ifndef GROUND_SMALL
 			vec2 gum = floor( at * 3.0 ), gumAt = at * 3.0 - gum - 0.25 - 0.5 * vec2( gHash( gum + 0.3 ), gHash( gum + 0.7 ) );
@@ -493,7 +493,7 @@ export const walkMaterial = ( style = 0 ) => dressed( `walk-${ style }`, {}, {
 		// The kerb: long stones, their edge worn round and scuffed; the gutter at its foot, darker, silted.
 		float kerb = clamp( ( 0.155 - out_ ) / max( px, 0.004 ) + 0.5, 0.0, 1.0 );
 		float face = 1.0 - smoothstep( 0.3, 0.7, vUp );
-		vec3 stone = ${ style === 0 ? 'vec3( 0.40, 0.392, 0.372 )' : 'vec3( 0.36, 0.355, 0.345 )' } * 2.0 * mix( tile.r, 0.5, face ) * ( 0.80 + 0.3 * stain );
+		vec3 stone = ${ style === 0 ? 'vec3( 0.27, 0.262, 0.245 )' : 'vec3( 0.30, 0.295, 0.285 )' } * 2.0 * mix( tile.r, 0.5, face ) * ( 0.80 + 0.3 * stain );
 		stone *= 1.0 - 0.6 * gBand( ( fract( along / ${ style === 0 ? '3.04' : '1.0' } + 0.5 ) - 0.5 ) * ${ style === 0 ? '3.04' : '1.0' }, 0.006, px );
 		stone *= 1.0 - 0.6 * gBand( out_ - 0.155, 0.006, px );
 		stone *= 1.0 - 0.42 * face * ( 0.5 + gNoise( vec2( along * 1.9, 3.0 ) ) * 0.8 );
@@ -621,7 +621,7 @@ varying vec3 vSlope;`,
 			vec2 cell = floor( bay / 2.4 ), in_ = abs( fract( bay / 2.4 ) - 0.5 ) * 2.4 - 1.2;
 			tile = G_TILE( at, 1.5, 1.0 );
 			float own = gHash( cell );
-			vec3 slab = vec3( 0.285, 0.278, 0.262 ) * ( 0.93 + 0.09 * own ) * 2.0 * tile.r;
+			vec3 slab = vec3( 0.236, 0.228, 0.212 ) * ( 0.92 + 0.11 * own ) * 2.0 * tile.r;
 			slab *= 1.0 - 0.6 * max( gBand( in_.x, 0.006, px ), gBand( in_.y, 0.006, px ) );
 			if ( laidCount > 0 && abs( up.y ) >= 0.4 ) {
 				// (A square laid as the streets round it are: laid-streets.js.)

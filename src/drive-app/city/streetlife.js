@@ -41,7 +41,7 @@ const TOUCH = typeof navigator !== 'undefined' && navigator.maxTouchPoints > 0;
 const LIFE_TO = TOUCH ? 110 : 210;
 const CELL = 100;
 const WALK_TOP = 0.36;
-const TINTS = [ 0x2f6f9f, 0xd9483b, 0xe0a030, 0x3a7a55, 0xf0f0ea, 0x7a4a9a ];
+const TINTS = [ 0x2b5675, 0x93382f, 0xb08838, 0x335a46, 0xcfccc0, 0x7a4a9a ];
 const COATS = [ 0xffffff, 0xd8d0c0, 0x9fb0c8, 0xc9a9a0, 0xb8c8a8 ];
 
 const hash = ( a, b ) => ( Math.sin( a * 12.9898 + b * 78.233 ) * 43758.5453 % 1 + 1 ) % 1;

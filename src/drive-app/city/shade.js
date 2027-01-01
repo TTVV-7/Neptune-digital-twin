@@ -58,6 +58,17 @@ export function longShade() {
 	if ( ! ShaderChunk.lights_fragment_begin.includes( sunLight ) ) return false;
 	installed = true;
 	for ( const name of [ 'lambert', 'phong', 'standard', 'physical' ] ) for ( const [ key, value ] of Object.entries( VALUES ) ) ShaderLib[ name ].uniforms[ key ] = { value };
+	// No paint, brick or leaf out of doors is as pure a colour as a number can say: the purest are greyed a
+	// little, more the purer, and none throws back more than fresh snow does.
+	ShaderChunk.color_fragment += /* glsl */`
+#if defined( USE_FOG ) && ( defined( LAMBERT ) || defined( PHONG ) || defined( STANDARD ) )
+	{
+		float most = max( diffuseColor.r, max( diffuseColor.g, diffuseColor.b ) ), least = min( diffuseColor.r, min( diffuseColor.g, diffuseColor.b ) );
+		float pure = ( most - least ) / max( most, 1e-3 );
+		diffuseColor.rgb = mix( diffuseColor.rgb, vec3( dot( diffuseColor.rgb, vec3( 0.25, 0.65, 0.1 ) ) * 0.7 + 0.01 ), 0.34 * smoothstep( 0.35, 1.0, pure ) ) * mix( 1.0, 0.82, smoothstep( 0.6, 1.0, most ) );
+	}
+#endif
+`;
 	ShaderChunk.fog_pars_fragment += /* glsl */`
 #if defined( USE_FOG ) && ( defined( LAMBERT ) || defined( PHONG ) || defined( STANDARD ) )
 	#define CITY_SHADE
@@ -75,6 +86,7 @@ export function longShade() {
 	ShaderChunk.lights_fragment_begin = /* glsl */`
 float citySunIn = 1.0;
 float citySkyIn = 1.0;
+vec3 cityBounce = vec3( 0.0 );
 #ifdef CITY_SHADE
 {
 	highp vec3 shadeP = cameraPosition + vFogRel;
@@ -111,6 +123,20 @@ float citySkyIn = 1.0;
 			citySunIn *= mix( 1.0, wideLit, wideInside * cityWideOn.x );
 		}
 	}` }
+	// What the sunlit street throws back: on a wall, the light off the ground some way before it, where the sun
+	// reaches that; under a ledge or a car, most of it; on the ground itself, a little off the walls round it.
+	#if NUM_DIR_LIGHTS > 0
+	{
+		float low = 1.0 - smoothstep( 6.0, 60.0, shadeP.y - cityShadeAt.z - ( shadeInside > 0.0 ? textureLod( cityShade, clamp( shadeUv, 0.0, 1.0 ), 0.0 ).g : 0.0 ) );
+		float streetLit = mix( 1.0, 0.45 + 0.55 * citySkyIn, shadeInside );
+		${ TOUCH ? '' : /* glsl */`if ( cityWideOn.x > 0.0 && shadeInside > 0.0 ) {
+			highp vec2 before = shadeP.xz + shadeN.xz * 6.0;
+			highp vec3 streetAt = ( cityWideTo * vec4( before.x, cityShadeAt.z + textureLod( cityShade, ( before - cityShadeAt.xy ) * cityShadeAt.w + 0.5, 0.0 ).g + 1.0, before.y, 1.0 ) ).xyz;
+			streetLit = mix( 0.32, 1.0, textureLod( cityWide, streetAt, 1.0 ) );
+		}` }
+		cityBounce = directionalLights[ 0 ].color * max( citySunTo.y, 0.0 ) * vec3( 0.235, 0.205, 0.165 ) * streetLit * ( 0.62 - 0.46 * shadeN.y ) * mix( 0.35, 1.0, low );
+	}
+	#endif
 }
 #endif
 ` + ShaderChunk.lights_fragment_begin.replace( sunLight, `${ sunLight }
@@ -118,7 +144,8 @@ float citySkyIn = 1.0;
 	// The sky's light where little of it is seen: less, and what's left off the shaded walls, cooler.
 	ShaderChunk.lights_fragment_end += /* glsl */`
 #ifdef CITY_SHADE
-	reflectedLight.indirectDiffuse *= mix( vec3( 0.38, 0.42, 0.48 ), vec3( 1.0 ), citySkyIn );
+	reflectedLight.indirectDiffuse *= mix( vec3( 0.62, 0.60, 0.57 ), vec3( 1.0 ), citySkyIn );
+	reflectedLight.indirectDiffuse += cityBounce * BRDF_Lambert( diffuseColor.rgb );
 	reflectedLight.indirectSpecular *= mix( 0.6, 1.0, citySkyIn );
 #endif
 `;
@@ -154,7 +181,7 @@ export function startShade( { renderer, toward, near = () => null, night = () =>
 			const now = performance.now(), want = small.shaded( camera ) * ( 1 - night() ) * sunny();
 			eye = eye === null ? want : eye + ( want - eye ) * Math.min( 1, ( now - last ) / 2500 );
 			last = now;
-			renderer.toneMappingExposure = EXPOSURE * ( 1 + 0.5 * eye );
+			renderer.toneMappingExposure = EXPOSURE * ( 1 + 0.3 * eye );
 
 		},
 	};

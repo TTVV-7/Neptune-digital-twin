@@ -1542,7 +1542,7 @@ async function openCity( id, { hold = false } = {} ) {
 		if ( walkData && ! built.onWalk ) {
 
 			const box = hero ? new Box3().setFromObject( hero.scene ).expandByScalar( 2 ) : null;
-			const { walks, curbs, gutters } = buildWalks( walkData, built.heightAt, { skip: box ? ( e, n ) => - e > box.min.x && - e < box.max.x && n > box.min.z && n < box.max.z : undefined } );
+			const { walks, curbs, gutters } = buildWalks( walkData, built.heightAt, { onStreet: roadGrid( { roads: data.roads.filter( road => road[ 2 ] !== 'path' ) } ), skip: box ? ( e, n ) => - e > box.min.x && - e < box.max.x && n > box.min.z && n < box.max.z : undefined } );
 			const flat = built.colliders.getObjectByName( 'sidewalks' );
 			if ( flat ) {
 

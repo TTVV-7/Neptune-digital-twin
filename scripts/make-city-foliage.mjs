@@ -74,11 +74,45 @@ function bleed( data, w, h ) {
 
 }
 
+// The broadleaved sprays made again from themselves: eight copies, well under half the size, laid over one another, the ones behind
+// darker, so a leaf on a tree is the size of a leaf, not of a plate. (From city-leaves.py's own pictures, once: cut
+// out of foliage.webp and put through here again they'd be halved again.)
+const FINER = new Set( [ 'maple', 'linden', 'oak', 'birch', 'cherry', 'jacaranda', 'shrub', 'olive', 'glossy', 'bloom' ] );
+async function finer( name ) {
+
+	const from = await sharp( join( LEAVES, name + '.png' ) ).ensureAlpha().raw().toBuffer(), N = CELL, out = Buffer.alloc( N * N * 4 ), random = seeded( 9 + CELLS.indexOf( name ) );
+	const sheet = new Float32Array( N * N * 4 );
+	// (Where each goes, from its middle: six round, their tips out, no two as far, and two within; sky shows between them.)
+	const laid = [ ...Array.from( { length: 6 }, ( _, i ) => { const a = i / 6 * 6.2832 + 0.35 + ( random() - 0.5 ) * 0.35, r = 0.23 + random() * 0.09; return [ Math.sin( a ) * r, - Math.cos( a ) * r, a + ( random() - 0.5 ) * 0.9, 0.84 ]; } ), [ 0.03, 0.09, 2.4, 0.92 ], [ - 0.03, - 0.07, 0.15, 1.04 ] ];
+	for ( const [ x0, y0, turn, light ] of laid ) {
+
+		const size = 0.4 + random() * 0.07, flip = random() < 0.5 ? - 1 : 1, c = Math.cos( turn ), s = Math.sin( turn ), warm = 1 + ( random() - 0.5 ) * 0.1;
+		for ( let y = 0; y < N; y ++ ) for ( let x = 0; x < N; x ++ ) {
+
+			// Back to where it comes from: two by two of its pixels, so the small copy's smooth. (A spray's middle is a little above its picture's; its stalk, below, is left off.)
+			const px = ( x + 0.5 ) / N - 0.5 - x0, py = ( y + 0.5 ) / N - 0.5 - y0;
+			const u = ( c * px + s * py ) / size * flip + 0.5, v = ( - s * px + c * py ) / size + 0.42;
+			if ( u < 0.01 || u > 0.985 || v < 0.01 || v > 0.86 ) continue;
+			let a = 0; const sum = [ 0, 0, 0 ];
+			for ( const dx of [ - 0.5, 0.5 ] ) for ( const dy of [ - 0.5, 0.5 ] ) { const j = ( Math.min( N - 1, Math.max( 0, Math.round( v * N + dy - 0.5 ) ) ) * N + Math.min( N - 1, Math.max( 0, Math.round( u * N + dx - 0.5 ) ) ) ) * 4, w = from[ j + 3 ] / 255; a += w / 4; for ( let k = 0; k < 3; k ++ ) sum[ k ] += from[ j + k ] * w / 4; }
+			if ( a < 0.02 ) continue;
+			const t = ( y * N + x ) * 4, shade = light * ( 0.9 + 0.1 * ( 1 - v ) );
+			for ( let k = 0; k < 3; k ++ ) sheet[ t + k ] = sheet[ t + k ] * ( 1 - a ) + sum[ k ] * shade * ( k === 0 ? warm : k === 2 ? 2 - warm : 1 );
+			sheet[ t + 3 ] = sheet[ t + 3 ] * ( 1 - a ) + a;
+
+		}
+
+	}
+	for ( let i = 0; i < N * N; i ++ ) { const a = sheet[ i * 4 + 3 ]; for ( let k = 0; k < 3; k ++ ) out[ i * 4 + k ] = a ? clamp( sheet[ i * 4 + k ] / a, 0, 255 ) : 0; out[ i * 4 + 3 ] = Math.round( a * 255 ); }
+	return bleed( out, N, N );
+
+}
+
 async function paintAtlas() {
 
 	const out = Buffer.alloc( ATLAS * HIGH * 4 );
 	const lay = ( data, w, h, x0, y0 ) => { for ( let y = 0; y < h; y ++ ) Buffer.from( data.buffer, data.byteOffset + y * w * 4, w * 4 ).copy( out, ( ( y0 + y ) * ATLAS + x0 ) * 4 ); };
-	for ( const [ i, name ] of CELLS.entries() ) lay( await bled( join( LEAVES, name + '.png' ) ), CELL, CELL, i % 3 * CELL, Math.floor( i / 3 ) * CELL );
+	for ( const [ i, name ] of CELLS.entries() ) lay( FINER.has( name ) ? await finer( name ) : await bled( join( LEAVES, name + '.png' ) ), CELL, CELL, i % 3 * CELL, Math.floor( i / 3 ) * CELL );
 	for ( const [ i, name ] of BARKS.entries() ) lay( ( await sharp( join( LEAVES, `bark-${ name }.png` ) ).resize( STRIP, HIGH, { fit: 'fill' } ).ensureAlpha().raw().toBuffer() ), STRIP, HIGH, CELL * 3 + i * STRIP, 0 );
 	for ( const [ i, name ] of FRONDS.entries() ) {
 
@@ -290,7 +324,7 @@ function broadleaf( o, near ) {
 		placed.push( p );
 		const crownOut = unit( [ ( p[ 0 ] ) / R, ( p[ 1 ] - cy ) / Ry, p[ 2 ] / R ] ), out = unit( add( d, crownOut, 0.7 ) );
 		const jitter = [ random() - 0.5, random() - 0.5, random() - 0.5 ];
-		const radial = random() < 0.3;
+		const radial = random() < 0.46;
 		const face = radial ? unit( cross( out, jitter ) ) : unit( add( out, jitter, 1.15 ) );
 		const tip = radial ? add( out, [ 0, - ( o.hang ?? 0 ), 0 ] ) : add( add( mul( [ random() - 0.5, random() - 0.35 - ( o.hang ?? 0 ) * 1.4, random() - 0.5 ], 1.6 ), out, 0.55 ), [ out[ 0 ], 0, out[ 2 ] ], 0.3 );
 		const s = size * ( 0.82 + random() * 0.36 );
@@ -495,10 +529,10 @@ function cactus( o, near ) {
 
 // The kinds. (Each as tall at scale 1 as props.js sizes it by.)
 const KINDS = {
-	maple: { make: broadleaf, tall: 9.8, seed: 3, cell: 'maple', bark: 'furrowed', trunk: 0.23, fork: 2.7, crown: [ 6.3, 3.7, 3.55 ], lobes: 10, lobe: 0.47, cards: 250, far: 105, leaf: 1.75, tint: [ 0.93, 1.0, 0.9 ] },
-	linden: { make: broadleaf, tall: 9.8, seed: 11, cell: 'linden', bark: 'furrowed', trunk: 0.21, fork: 2.6, crown: [ 6.2, 2.95, 3.65 ], lobes: 10, lobe: 0.5, shape: y => 1.12 - 0.42 * Math.max( 0, y ), cards: 240, far: 100, leaf: 1.6, tint: [ 0.87, 0.96, 0.84 ] },
-	plane: { make: broadleaf, tall: 9.8, seed: 23, cell: 'maple', bark: 'furrowed', barkTint: [ 1, 0.97, 0.86 ], trunk: 0.27, fork: 3.1, crown: [ 6.6, 4.1, 3.25 ], lobes: 11, lobe: 0.42, cards: 250, far: 105, leaf: 1.75, thick: 0.45, tint: [ 1.0, 1.0, 0.84 ] },
-	oak: { make: broadleaf, tall: 8.6, seed: 31, cell: 'oak', bark: 'furrowed', barkTint: [ 0.8, 0.78, 0.75 ], trunk: 0.34, fork: 2.1, crown: [ 5.4, 4.9, 3.2 ], lobes: 13, lobe: 0.4, cards: 290, far: 120, leaf: 1.85, tint: [ 0.9, 0.96, 0.9 ] },
+	maple: { make: broadleaf, tall: 9.8, seed: 3, cell: 'maple', bark: 'furrowed', trunk: 0.23, fork: 2.7, crown: [ 6.3, 3.7, 3.55 ], lobes: 14, lobe: 0.38, cards: 250, far: 105, leaf: 1.75, tint: [ 0.93, 1.0, 0.9 ] },
+	linden: { make: broadleaf, tall: 9.8, seed: 11, cell: 'linden', bark: 'furrowed', trunk: 0.21, fork: 2.6, crown: [ 6.2, 2.95, 3.65 ], lobes: 13, lobe: 0.41, shape: y => 1.12 - 0.42 * Math.max( 0, y ), cards: 240, far: 100, leaf: 1.6, tint: [ 0.87, 0.96, 0.84 ] },
+	plane: { make: broadleaf, tall: 9.8, seed: 23, cell: 'maple', bark: 'furrowed', barkTint: [ 1, 0.97, 0.86 ], trunk: 0.27, fork: 3.1, crown: [ 6.6, 4.1, 3.25 ], lobes: 14, lobe: 0.36, cards: 250, far: 105, leaf: 1.75, thick: 0.45, tint: [ 1.0, 1.0, 0.84 ] },
+	oak: { make: broadleaf, tall: 8.6, seed: 31, cell: 'oak', bark: 'furrowed', barkTint: [ 0.8, 0.78, 0.75 ], trunk: 0.34, fork: 2.1, crown: [ 5.4, 4.9, 3.2 ], lobes: 16, lobe: 0.35, cards: 290, far: 120, leaf: 1.85, tint: [ 0.9, 0.96, 0.9 ] },
 	birch: { make: broadleaf, tall: 11, seed: 41, cell: 'birch', bark: 'birch', trunk: 0.15, fork: 2.7, crown: [ 6.7, 2.35, 4.3 ], lobes: 11, lobe: 0.48, shape: y => 1.1 - 0.5 * Math.max( 0, y ), cards: 210, far: 90, leaf: 1.6, hang: 0.75, thick: 0.4, tint: [ 1.0, 1.0, 0.93 ] },
 	aspen: { make: broadleaf, tall: 10.3, seed: 47, cell: 'birch', bark: 'birch', barkTint: [ 0.85, 0.88, 0.78 ], trunk: 0.15, fork: 3.0, crown: [ 6.6, 2.1, 3.8 ], lobes: 9, lobe: 0.52, shape: y => 1.1 - 0.5 * Math.max( 0, y ), cards: 190, far: 80, leaf: 1.5, tint: [ 1.0, 0.8, 0.45 ] },
 	cherry: { make: broadleaf, tall: 7.7, seed: 53, cell: 'cherry', bark: 'scaly', barkTint: [ 0.8, 0.75, 0.75 ], trunk: 0.21, fork: 1.7, crown: [ 4.9, 3.75, 2.75 ], lobes: 11, lobe: 0.42, shape: y => 0.95 + 0.2 * y, cards: 235, far: 100, leaf: 1.55, thick: 0.4, tint: [ 0.95, 0.88, 0.92 ] },
@@ -527,7 +561,7 @@ const KINDS = {
 	// A tree in flower with hardly a leaf, nearly white: foliage.js colours it (trumpet trees, crepe myrtles, golden showers).
 	trumpet: { make: broadleaf, tall: 8, seed: 163, cell: 'linden', bark: 'furrowed', barkTint: [ 0.95, 0.92, 0.88 ], trunk: 0.2, fork: 2.3, crown: [ 5.4, 3.0, 2.7 ], lobes: 11, lobe: 0.42, cards: 230, far: 100, leaf: 1.5, thick: 0.35, tint: [ 0.8, 1.0, 0.7 ], blooms: 0.97, bloom: [ 1, 1, 1 ] },
 	// A dense dark glossy one (camphors, figs, magnolias).
-	laurel: { make: broadleaf, tall: 9, seed: 167, cell: 'glossy', bark: 'smooth', barkTint: [ 0.72, 0.68, 0.62 ], trunk: 0.27, fork: 2.3, crown: [ 5.7, 3.7, 3.4 ], lobes: 11, lobe: 0.48, cards: 260, far: 105, leaf: 1.75, thick: 0.62, tint: [ 0.86, 0.95, 0.84 ] },
+	laurel: { make: broadleaf, tall: 9, seed: 167, cell: 'glossy', bark: 'smooth', barkTint: [ 0.72, 0.68, 0.62 ], trunk: 0.27, fork: 2.3, crown: [ 5.7, 3.7, 3.4 ], lobes: 13, lobe: 0.41, cards: 260, far: 105, leaf: 1.75, thick: 0.62, tint: [ 0.86, 0.95, 0.84 ] },
 	// A street orange: small, round and clipped, with its fruit.
 	orange: { make: broadleaf, tall: 4.6, seed: 173, cell: 'glossy', bark: 'smooth', barkTint: [ 0.6, 0.54, 0.46 ], trunk: 0.11, fork: 1.6, crown: [ 3.1, 1.55, 1.5 ], lobes: 8, lobe: 0.56, cards: 150, far: 65, leaf: 0.95, thick: 0.6, tint: [ 0.9, 1.0, 0.84 ], fruit: { many: 34, size: 0.075, tint: [ 1, 0.42, 0.04 ] } },
 	willow: { make: broadleaf, tall: 10, seed: 179, cell: 'olive', bark: 'furrowed', trunk: 0.36, fork: 2.4, crown: [ 7.0, 4.3, 2.9 ], lobes: 11, lobe: 0.42, cards: 140, far: 60, leaf: 1.7, hang: 0.9, thick: 0.4, tint: [ 0.95, 1.0, 0.7 ], hangs: { many: 130, from: 0.42, long: 4.6, wide: 1.5, tint: [ 1.0, 1.0, 0.72 ] } },

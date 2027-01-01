@@ -100,6 +100,9 @@ export function softShadows( { width, depth, softness = 0.022, reach = 0.5, bloc
 
 					}
 					shadow = lit / ${ f( taps ) };
+					// (The last of a shade's edge either way cut short: a pixel or two in a hundred finding a way through,
+					// or something in it, is a speck.)
+					shadow = clamp( ( shadow - 0.07 ) / 0.86, 0.0, 1.0 );
 					// (Fading out toward the box's edge: nothing's shadow pops in as the ride goes along.)
 					vec2 rim = min( shadowCoord.xy, 1.0 - shadowCoord.xy );
 					shadow = mix( 1.0, shadow, smoothstep( 0.0, 0.07, min( rim.x, rim.y ) ) );
