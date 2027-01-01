@@ -26,6 +26,7 @@ import { planExits } from './exits-plan.js';
 import { bedHeight, bedsOf, roadProfiles } from './road-profiles.js';
 import { MARGIN as TOWN_MARGIN, townGround } from './town-ground.js';
 import { planDropRails } from './drop-rails-plan.js';
+import { planYards, yardRings } from './schoolyard-plan.js';
 import { HEDGE, onPathOf, pathThrough, planPlots, wayTo } from './plots-plan.js';
 import { planPoles } from './poles-plan.js';
 import { planVillagePoles, planYardFences, twins } from './village-plan.js';
@@ -690,6 +691,9 @@ export async function buildPlace( { lat, lon, half: asked, most = Infinity, name
 	// (Its sports fields first: the hut in the middle of a running track, or a dugout on a pitch, isn't somebody's house.)
 	const sports = playing(), onPlay = pitchTest( sports.pitches );
 	const inWorks = grounds.length ? ( x, y ) => grounds.some( ( [ ring, west, east ] ) => x > west && x < east && inside( ring, x, y ) ) : null;
+	// (And a school's or a hospital's ground: a nameless block there is more of it, not a row of shops or somebody's house.)
+	const campuses = ( base.layers.land_use ?? [] ).filter( ( [ type, , p ] ) => type === 3 && isCampus( p ) ).map( ( [ , ring ] ) => Array.isArray( ring[ 0 ]?.[ 0 ] ) ? ring[ 0 ] : ring ).map( ring => [ ring, Math.min( ...ring.map( c => c[ 0 ] ) ), Math.max( ...ring.map( c => c[ 0 ] ) ) ] );
+	const onCampus = ( x, y ) => campuses.some( ( [ ring, west, east ] ) => x > west && x < east && inside( ring, x, y ) );
 	// (And the allotments: what stands on one is somebody's garden hut, whatever the map calls it or doesn't.)
 	const plotted = region ? ( base.layers.land_use ?? [] ).filter( ( [ type, , p ] ) => type === 3 && p.class === 'allotments' ).map( ( [ , ring ] ) => [ ring, Math.min( ...ring.map( p => p[ 0 ] ) ), Math.max( ...ring.map( p => p[ 0 ] ) ) ] ) : [];
 	const inPlots = plotted.length ? ( x, y ) => plotted.some( ( [ ring, west, east ] ) => x > west && x < east && inside( ring, x, y ) ) : null;
@@ -747,7 +751,7 @@ export async function buildPlace( { lat, lon, half: asked, most = Infinity, name
 		if ( top <= 0 || top <= floor + 0.5 ) return;
 		top = Math.min( top, 830 );
 		const material = { brick: 'brick', glass: 'glass', stone: 'stone', metal: 'metal', wood: 'wood', concrete: '' }[ p.facade_material ] ?? '';
-		const yard = ! part && ! kind && ! p.subtype && area > ( part_?.yards ? 60 : 12 ) && !! inWorks?.( cx, cy ), style = yard ? 'industrial' : styleOf( kind, p.subtype ?? '', material, top, area, h );
+		const yard = ! part && ! kind && ! p.subtype && area > ( part_?.yards ? 60 : 12 ) && !! inWorks?.( cx, cy ), style = yard ? 'industrial' : styleOf( kind, p.subtype ?? ( ! part && ! kind && area > 90 && onCampus( cx, cy ) ? 'education' : '' ), material, top, area, h );
 		if ( yard && top - floor > 24 && ( part_?.yards || area < 1200 ) ) kind = 'silo';
 		else if ( yard && ! part_?.yards ) kind = 'industrial';
 		if ( region ) { found.push( { ring, area, kind, subtype: p.subtype ?? '', material, top, floor, h, made: style, part, p, fact } ); return; }
@@ -4642,10 +4646,15 @@ export async function buildPlace( { lat, lon, half: asked, most = Infinity, name
 		if ( ! serving.length ) return null;
 		const cm = v => Math.round( v * 100 ) / 100, streets = [], { lie } = groundOf(), open = openGround();
 		for ( const [ line, width, cls ] of roads ) if ( cls !== 'path' ) for ( let i = 0; i + 3 < line.length; i += 2 ) streets.push( [ line[ i ] / 10, line[ i + 1 ] / 10, line[ i + 2 ] / 10, line[ i + 3 ] / 10, width / 2 ] );
+		const grounds = ( base.layers.land_use ?? [] ).filter( ( [ type, , p ] ) => type === 3 && isCampus( p ) ).map( ( [ , ring, p ] ) => ( { ring: Array.isArray( ring[ 0 ]?.[ 0 ] ) ? ring[ 0 ] : ring, name: nameOf( p ) || p[ '@name' ] } ) );
 		const list = planServices( serving, { streets, zone: serviceZone( lat, lon ), lie: ( x, y ) => Math.max( 0, lie( x, y ) ), free: ( x, y ) => open( x, y, 0.5 ), half, roof: roofAt( serving ),
-			grounds: ( base.layers.land_use ?? [] ).filter( ( [ type, , p ] ) => type === 3 && isCampus( p ) ).map( ( [ , ring, p ] ) => ( { ring: Array.isArray( ring[ 0 ]?.[ 0 ] ) ? ring[ 0 ] : ring, name: nameOf( p ) || p[ '@name' ] } ) ) } );
+			grounds } );
 		counts.services = list.length;
-		return list.length ? { rings: list.map( one => dm( apronOf( one ) ) ), list: list.map( one => ( { ...one, at: one.at.map( cm ), out: one.out.map( v => Math.round( v * 1e4 ) / 1e4 ), ground: one.ground.map( cm ) } ) ) } : null;
+		// (A school's court and portables: on its own ground, off the streets, fields and car parks.)
+		const { onStreet } = streetsAndHouses(), { wet } = groundOf(), laidOut = polygons( 'land_use', p => /^(pitch|track|playground|garden|grave_yard|recreation_ground)$/.test( p.class ) ).concat( polygons( 'infrastructure', p => p.class === 'parking' ) ).map( ( [ , ring ] ) => Array.isArray( ring[ 0 ]?.[ 0 ] ) ? ring[ 0 ] : ring );
+		const yards = planYards( list, grounds, { half, lie: ( x, y ) => Math.max( 0, lie( x, y ) ), free: ( x, y ) => open( x, y, 1.2 ) && ! onStreet( x, y ) && ! wet( x, y ) && ! laidOut.some( ring => inside( ring, x, y ) ) } );
+		counts.schoolyards = yards.length;
+		return list.length ? { ...yards.length && { yards: yards.map( one => ( { ...one, at: one.at.map( cm ), out: one.out.map( v => Math.round( v * 1e4 ) / 1e4 ) } ) ) }, rings: [ ...list.map( one => dm( apronOf( one ) ) ), ...yardRings( yards ) ], list: list.map( one => ( { ...one, at: one.at.map( cm ), out: one.out.map( v => Math.round( v * 1e4 ) / 1e4 ), ground: one.ground.map( cm ) } ) ) } : null;
 
 	}
 
