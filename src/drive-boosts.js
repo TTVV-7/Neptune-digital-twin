@@ -5470,10 +5470,10 @@ export function createBoostStyle( root, id ) {
 
 // Going supersonic (see drive.js): a sonic boom once, shock rings blown out round the vehicle with
 // a flash, the widest of them lingering as it spreads so it's seen from the chase camera, and a
-// collar of condensation snapping out round its body; and while it lasts, streaks of air streaming
-// back past it on the cone of the shock it drags behind it, and shock diamonds burning down its
-// flame. Any style gets these. `tint`: the ride's colour (its flame's glow, or its style's), which
-// the boom's rings and the streaks take on, or null for the default ice blue; `rainbow`: they run
+// collar of condensation snapping out round its body; and while it lasts, shock diamonds burning down
+// its flame. (No streaks of air past it: the marks off its tyres are drive-air-trails.js's.) Any style
+// gets these. `tint`: the ride's colour (its flame's glow, or its style's), which
+// the boom's rings take on, or null for the default ice blue; `rainbow`: they run
 // through the hues instead; `deep`: a deep flame (see drive-fx.js's DEEP), whose rings take less of
 // its colour, so they still read as light; `diamonds`: the ride has a flame for them to burn in,
 // `diamondTint` the colour they burn in instead of white (spooky's will-o'-wisps), or null;
@@ -5482,10 +5482,9 @@ export function createBoostStyle( root, id ) {
 // diamonds, which all need air round the vehicle.
 export function createSupersonic( root, { tint = null, rainbow = false, deep = false, diamonds = false, diamondTint = null, effects = {} } = {} ) {
 
-	// (Room for the boom's longest ring to live out its life with the collar and the streaks after
+	// (Room for the boom's longest ring to live out its life with the collar after
 	// it, on something big.)
 	const batch = new Batch( root, { particles: 136, quads: DIAMONDS_OVER * 2, blending: AdditiveBlending } );
-	const streaks = emitter();
 	const travel = new Vector3();
 	// The boom's colours, made once: white-hot, a pale wash of the ride's colour and a richer one.
 	const white = new Color( 0xffffff );
@@ -5510,48 +5509,12 @@ export function createSupersonic( root, { tint = null, rainbow = false, deep = f
 	let speed = 0;
 	let clock = 0;
 	const air = () => effects.air !== false;
-	const streak = () => {
-
-		const p = batch.spawn( 0.2 + Math.random() * 0.15 );
-		const { width, height, length } = f.size;
-		// On the cone of the shock it drags: peeling off just ahead of its nose (k 0) and back past
-		// its tail (k 1), just clear of its body at the front (never drawn over its roof) and splaying
-		// wider towards the rear, up its sides and over its top (never into the ground).
-		const k = Math.random();
-		const angle = Math.random() * Math.PI;
-		const spread = 1 + 0.8 * k;
-		const out = 0.15 * height + Math.random() * 0.3;
-		_r.copy( f.right ).multiplyScalar( Math.cos( angle ) ).addScaledVector( f.up, Math.sin( angle ) );
-		p.position.copy( f.middle ).addScaledVector( f.right, Math.cos( angle ) * ( width * 0.55 * spread + out ) )
-			.addScaledVector( f.up, Math.sin( angle ) * ( height * 0.6 * spread + out ) - height * 0.1 )
-			.addScaledVector( travel, ( 0.6 - 1.4 * k ) * length );
-		// Slipping back past it, a little slower than it goes (not so slow they reach the camera),
-		// leaning out as the cone does: hardly at the nose (any more, and those far ahead, seen end on
-		// from the chase camera, stick out sideways like whiskers), more towards the tail.
-		p.carry.copy( f.velocity ).multiplyScalar( 0.88 );
-		p.mode = ALONG;
-		p.frame = SHAPES.streak;
-		p.axis.copy( travel ).addScaledVector( _r, - 0.08 - 0.22 * k ).normalize().multiplyScalar( Math.min( 2.2, 0.4 + speed * 0.025 ) * Math.sqrt( f.scale ) );
-		// Those at the nose's shoulder, where the shock is strongest, brighter and fatter; thinner and
-		// fainter towards the tail, where they're nearer the chase camera.
-		const shoulder = k < 0.15;
-		p.size = ( 0.035 + Math.random() * 0.02 ) * f.scale * ( shoulder ? 1.5 : 1 ) * ( 1 - 0.3 * k );
-		// With no air, only faint streaks of its colour; otherwise white and a pale wash of it, or
-		// shimmering through the hues.
-		if ( ! air() ) p.colour.copy( pale );
-		else if ( rainbow ) p.colour.copy( _hue.setHSL( ( clock / RAINBOW_TURN + Math.random() * 0.15 ) % 1, 1, 0.75 ) );
-		else p.colour.copy( Math.random() >= 0.55 ? pale : white );
-		p.alpha = ( shoulder ? 0.75 : 0.6 ) * ( 1 - 0.35 * k ) * ( effects.calm ? 0.65 : 1 ) * ( air() ? 1 : 0.75 );
-		p.kind = 0;
-
-	};
 	const hooks = {
 		look( p, t, view ) {
 
-			// Streaks come and go; the boom's rings thin out as they spread, and its flashes go fast
+			// The boom's rings thin out as they spread, and its flashes go fast
 			// and linger as they fade; the collar snaps out and thins away.
-			if ( p.kind === 0 ) view.alpha = p.alpha * Math.sin( t * Math.PI );
-			else if ( p.kind === 1 ) view.alpha = p.alpha * ( 1 - t ) ** 1.5;
+			if ( p.kind === 1 ) view.alpha = p.alpha * ( 1 - t ) ** 1.5;
 			else if ( p.kind === 2 ) view.alpha = p.alpha * ( 1 - t ) ** 2;
 			else if ( p.kind === 3 ) view.alpha = p.alpha * Math.sin( Math.min( 1, t * 4 ) * Math.PI / 2 ) * ( 1 - t ) ** 2;
 
@@ -5560,8 +5523,8 @@ export function createSupersonic( root, { tint = null, rainbow = false, deep = f
 	return {
 
 		// Each frame, with the frame a style has (see above, and its `hot`: how far into overdrive
-		// the flame is, 0 to 1) and whether it's supersonic now.
-		update( frame, on ) {
+		// the flame is, 0 to 1).
+		update( frame ) {
 
 			f = frame;
 			clock += frame.dt;
@@ -5590,9 +5553,6 @@ export function createSupersonic( root, { tint = null, rainbow = false, deep = f
 
 			}
 
-			// More round something bigger: about as thick on it as on a kart; fewer on a phone, and
-			// fewer and fainter for a visitor asking for less motion.
-			streaks( on ? 1 : 0, frame.dt, 80 * Math.sqrt( frame.scale ) * ( effects.detail ?? 1 ) * ( effects.calm ? 0.6 : 1 ), streak );
 			batch.update( frame.dt, hooks );
 
 		},

@@ -7,6 +7,9 @@ import { BufferAttribute, BufferGeometry, Color, DoubleSide, DynamicDrawUsage, M
 //
 // One mesh for both, its buffers made once and written in place, and sent only while there's any to
 // see. Each line is turned to face the camera in the vertex shader, so it's never seen edge on.
+//
+// Supersonic and on the ground, the same two lines come off the outer edges of its rear tyres instead,
+// short (TYRE.length m, however fast it goes) and thinner, as Rocket League's are.
 
 // Points kept a line, one every STEP s, each gone after LIFE s.
 const POINTS = 52;
@@ -19,6 +22,10 @@ const EASE = 0.12;
 const SLOW = 7;
 // Half the width of the glow (m) for a car 1.8 m wide, and the line's own share of that.
 const HALF = 0.15;
+// The supersonic marks off the tyres: how long (m), the longest a point lasts (s), their width against
+// a jump's, how high off the ground and how far out from the middle of the tyre (m). Anything narrower than
+// `bike` m has them `apart` m either side of its one wheel, clear of the booster's flame.
+const TYRE = { length: 5, life: 0.3, wide: 0.7, up: 0.14, out: 0.14, bike: 1.1, apart: 0.34 };
 // Across a line: [ -1 to 1, how strong, 1 white or 0 the ride's colour ].
 const ACROSS = [ [ - 1, 0, 0 ], [ - 0.45, 0.6, 0 ], [ - 0.16, 1, 1 ], [ 0.16, 1, 1 ], [ 0.45, 0.6, 0 ], [ 1, 0, 0 ] ];
 const ROW = ACROSS.length;
@@ -177,13 +184,13 @@ export function createAirTrails( root, tint ) {
 	root.add( mesh );
 
 	// Each point: where both corners were, when, how strong, and the jump it belongs to.
-	const points = Array.from( { length: POINTS }, () => ( { at: [ new Vector3(), new Vector3() ], born: - Infinity, strength: 0, jump: null } ) );
+	const points = Array.from( { length: POINTS }, () => ( { at: [ new Vector3(), new Vector3() ], born: - Infinity, life: LIFE, strength: 0, jump: null } ) );
 	const nth = i => points[ ( head - i + POINTS ) % POINTS ];
 	const glow = new Color();
 	let head = 0;
 	let clock = 0;
 	let due = 0;
-	// The jump it's in: { time: s so far, shown: 0 to 1 }.
+	// The jump or the supersonic run it's in: { tyre, time: s so far, shown: 0 to 1 }.
 	let jump = null;
 	// The back corners of each body the pivot's had to show (the ride's own, and the boat it turns into on
 	// water), found once each.
@@ -226,29 +233,32 @@ export function createAirTrails( root, tint ) {
 		mesh,
 
 		// Each frame: the ride's pivot and size (as the fx's update has them), how fast it's going
-		// (m/s), and whether it's in the air, in a jump.
-		update( pivot, size, speed, jumping, dt ) {
+		// (m/s), whether it's in the air, in a jump, and, supersonic on the ground, its rear tyres' points
+		// in the pivot's frame (else null).
+		update( pivot, size, speed, jumping, dt, tyres = null ) {
 
 			clock += dt;
 			const body = bodyOf( pivot, size );
-			if ( jumping && body ) {
+			// (Not off the tyres of a car that's hidden while it's a boat.)
+			const tyre = ! jumping && !! tyres?.length && body === pivot.children[ 0 ];
+			if ( body && ( jumping || tyre ) ) {
 
-				if ( ! jump ) {
+				if ( jump?.tyre !== tyre ) {
 
-					jump = { time: 0, shown: 0 };
+					jump = { tyre, time: 0, shown: 0 };
 					due = 0;
 
 				}
 
 				jump.time += dt;
-				if ( jump.time >= SHOW_AFTER ) jump.shown = Math.min( 1, jump.shown + dt / EASE );
+				if ( tyre || jump.time >= SHOW_AFTER ) jump.shown = Math.min( 1, jump.shown + dt / EASE );
 				due -= dt;
 				const first = nth( 0 ).jump !== jump;
 				if ( first || due <= 0 ) {
 
 					due = STEP;
 					head = ( head + 1 ) % POINTS;
-					Object.assign( points[ head ], { born: clock, jump } );
+					Object.assign( points[ head ], { born: clock, life: tyre ? Math.min( TYRE.life, TYRE.length / Math.max( speed, 1 ) ) : LIFE, jump } );
 
 				}
 
@@ -256,13 +266,25 @@ export function createAirTrails( root, tint ) {
 				const point = points[ head ];
 				point.strength = Math.min( 1, speed / SLOW );
 				const [ left, right ] = point.at;
-				known.get( body ).forEach( ( corner, line ) => body.localToWorld( point.at[ line ].copy( corner ) ) );
-				// (Its white core's edge on the car's own, not its middle: the glow alone is outside.)
-				_dir.subVectors( right, left );
-				const apart = _dir.length();
-				_dir.multiplyScalar( Math.min( 0.5, HALF * 0.35 / Math.max( apart, 1e-6 ) ) );
-				left.add( _dir );
-				right.sub( _dir );
+				if ( tyre ) {
+
+					const a = tyres[ 0 ], b = tyres[ tyres.length - 1 ];
+					const narrow = size.width < TYRE.bike;
+					const middle = ( a.x + b.x ) / 2;
+					const half = narrow ? TYRE.apart / size.scale : Math.abs( b.x - a.x ) / 2 + TYRE.out / size.scale;
+					[ left, right ].forEach( ( at, line ) => pivot.localToWorld( at.set( middle + ( line ? half : - half ), TYRE.up / size.scale, a.z ) ) );
+
+				} else {
+
+					known.get( body ).forEach( ( corner, line ) => body.localToWorld( point.at[ line ].copy( corner ) ) );
+					// (Its white core's edge on the car's own, not its middle: the glow alone is outside.)
+					_dir.subVectors( right, left );
+					const apart = _dir.length();
+					_dir.multiplyScalar( Math.min( 0.5, HALF * 0.35 / Math.max( apart, 1e-6 ) ) );
+					left.add( _dir );
+					right.sub( _dir );
+
+				}
 
 			} else jump = null;
 
@@ -271,7 +293,7 @@ export function createAirTrails( root, tint ) {
 
 				const point = nth( rows );
 				if ( clock - point.born > LIFE ) break;
-				if ( point.jump.shown > 0 ) seen = true;
+				if ( point.jump.shown > 0 && clock - point.born < point.life ) seen = true;
 
 			}
 
@@ -292,13 +314,13 @@ export function createAirTrails( root, tint ) {
 				const older = i < rows - 1 && nth( i + 1 ).jump === point.jump ? nth( i + 1 ) : null;
 				// Nothing at either end of a jump's lines but the car's, so one jump's never join the next's.
 				const end = ! older || ( ! newer && point.jump !== jump );
-				const left = 1 - ( clock - point.born ) / LIFE;
+				const left = Math.max( 0, 1 - ( clock - point.born ) / point.life );
 				const alpha = end ? 0 : 0.95 * left * point.strength * point.jump.shown;
 				for ( let line = 0; line < 2; line ++ ) {
 
 					_dir.subVectors( ( newer ?? point ).at[ line ], ( older ?? point ).at[ line ] );
 					// (Thinning to a point as they fade.)
-					write( i, line, point.at[ line ], half * ( 0.35 + 0.65 * left ), alpha );
+					write( i, line, point.at[ line ], half * ( point.jump.tyre ? TYRE.wide : 1 ) * ( 0.35 + 0.65 * left ), alpha );
 
 				}
 

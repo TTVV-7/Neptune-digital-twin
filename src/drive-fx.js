@@ -41,7 +41,7 @@ import { createGrains } from './drive-grains.js';
 // flies (World Drive's Garage): smoke, sparkles, fire, stars, a rainbow or neon. In a jump, two thin
 // streams of light come off its back corners (drive-air-trails.js). Going supersonic
 // (drive.js; overdrive, World Drive calls it) adds a sonic boom in the ride's colour with a collar
-// of vapour, streaks of air past it, and its flame burning longer and white-hot with shock diamonds
+// of vapour, two short streaks off its rear tyres, and its flame burning longer and white-hot with shock diamonds
 // down it. The moments in between have bursts of their own (drive-bursts.js): the booster lighting
 // with a pop of its flame, let go (the flame dying down) or running dry (coughing out) and cooling,
 // a boost pad driven over (and the vehicle flashing), a drift's charge levels and its
@@ -990,7 +990,7 @@ export function createDriveFx( world, { boost = 'classic', flame: flameName = 'o
 			frame.dry = cough > 0;
 			bursts.update( frame );
 			style?.update( frame );
-			sonic.update( frame, supersonic );
+			sonic.update( frame );
 			surge *= Math.exp( - SURGE_FADE * dt );
 
 			flame.visible = burn > 0.01 && ( ! style || !! styled );
@@ -1186,7 +1186,7 @@ export function createDriveFx( world, { boost = 'classic', flame: flameName = 'o
 			ageDebris( crashDt );
 			updateTrail( pivot, size, velocity, trailPower, dt, preview );
 			if ( hued ) airTint.setHSL( flicker / RAINBOW_TURN % 1, 1, 0.6 );
-			airTrails.update( pivot, size, velocity.length(), jumping, dt );
+			airTrails.update( pivot, size, velocity.length(), jumping, dt, supersonic && grounded && ! wet ? wheels : null );
 			if ( surface ) updateWater( pivot, size, velocity, wet, dt );
 
 		},
