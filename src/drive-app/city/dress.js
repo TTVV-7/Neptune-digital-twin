@@ -51,6 +51,10 @@ import { buildCatenary } from './catenary.js';
 import { buildTracks } from './tracks.js';
 import { buildOpenRoofs } from './open-roofs.js';
 import { buildBulk } from './bulk.js';
+import { planBooms } from './booms-plan.js';
+import { buildMoored, towAt } from './tows.js';
+import { planWagons } from './wagons-plan.js';
+import { wagonParts } from './wagons.js';
 import { buildLandings } from './ferry-landings.js';
 import { buildPower } from './power.js';
 import { powerTest } from './power-plan.js';
@@ -251,6 +255,14 @@ export async function furnishSquare( square, planted, { models, crowd, look, sma
 		[ 'statues', () => { if ( city.statues ) put( 'statues', buildStatues( city.statues, at ), shadows ); } ],
 		[ 'poles', () => { if ( city.poles ) put( 'poles', buildPoles( city.poles, at ), shadows ); } ],
 		[ 'tracks', () => { const made = city.rails?.length ? buildTracks( city.rails, at, { timber: city.origin[ 1 ] < - 30 && city.origin[ 1 ] > - 170, skip: ( e, n ) => built( e, n ), street: roadsNear, walk: onWalk } ) : null; if ( made ) put( 'tracks', made, shadows ); } ],
+		// (The freight cars standing in its yards, and the booms and barges tied up along its works.)
+		[ 'wagons', function* () {
+
+			const wagons = city.rails?.length ? yield* wagonParts( planWagons( city.rails, { american: city.origin[ 1 ] < - 50 && city.origin[ 0 ] > 14, most: small ? 160 : 700, free: ( e, n ) => ! roadsNear( e, n, 3.5 ) && ! built( e, n ) && ! inYard( city.landmarks, e, n ) } ), at ) : null;
+			if ( wagons ) put( 'wagons', wagons );
+
+		} ],
+		[ 'booms', () => { const booms = city.banks?.length ? planBooms( city.banks, { wet: ( e, n ) => at( e, n ) < 1, logs: towAt( ...city.origin ) !== 'gravel', half: city.size[ 0 ] / 2, most: small ? 6 : 16, clear: ( e, n ) => ! skip?.( e, n ) } ) : []; if ( booms.length ) put( 'booms', { group: buildMoored( booms ) }, shadows ); } ],
 		[ 'catenary', () => { if ( city.catenary ) put( 'catenary', buildCatenary( city.catenary, at, laidTest( onWalk ) ), shadows ); } ],
 		[ 'breakwaters', () => { if ( city.ground.mounds || city.breakwaters ) put( 'breakwaters', buildBreakwaters( city, { ground: ( e, n ) => landHeight( city.ground, e, n ), half: city.size[ 0 ] / 2, share: small ? 0.45 : 0.8 } ), shadows ); } ],
 		[ 'weirs', () => { if ( city.weirs ) put( 'weirs', buildWeirs( city.weirs, { ground: ( e, n ) => landHeight( city.ground, e, n ) } ) ); } ],
