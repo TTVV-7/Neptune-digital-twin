@@ -40,6 +40,8 @@ import { courseRings } from './golf-plan.js';
 import { buildPins } from './features.js';
 import { buildBreakwaters } from './breakwaters.js';
 import { buildWeirs } from './weirs.js';
+import { buildStreams, streamTest } from './streams.js';
+import { buildDitches, ditchSpots } from './ditches.js';
 import { buildGates } from './gates.js';
 import { buildExitSigns } from './exit-signs.js';
 import { drivesOn as handOf } from './driving-side.js';
@@ -73,6 +75,8 @@ import { buildStatues, loadStatues } from './statues.js';
 import { buildWindmills, loadWindmills } from './windmills.js';
 import { lotTest } from './car-parks.js';
 
+// The ground's kind at (east, north).
+const kinded = ( { columns, rows, spacing, west, north, kinds, kinds_names: names } ) => ( e, n ) => names[ kinds[ Math.min( rows - 1, Math.max( 0, Math.round( ( north - n ) / spacing ) ) ) * columns + Math.min( columns - 1, Math.max( 0, Math.round( ( e - west ) / spacing ) ) ) ] ];
 // (A pitch as grass.js has what's paved: its middle, its turn, how wide and long.)
 const pitchSpot = ( [ e, n, long, wide, turn ] ) => [ e / 10, n / 10, turn / 100, wide * 2, long * 2 ];
 // The lists make-extras.py makes for a listed city, which a built place hasn't got.
@@ -144,6 +148,8 @@ export async function plantSquare( square, { kinds, look, wild, trees = true, sh
 	// (Its sports pitches first: nothing else is put down on one.)
 	for ( const onYard of [ groundsTest( city.grounds ), groundsTest( city.stands ), groundsTest( city.inclines ), groundsTest( city.platforms ), groundsTest( city.sheds ), groundsTest( city.services ), groundsTest( city.bulk ), groundsTest( city.plots ), groundsTest( city.roofs ), city.golf ? lotTest( courseRings( city.golf ) ) : null ] ) if ( onYard ) { const others = work.skip; work.skip = ( e, n ) => onYard( e, n ) || !! others?.( e, n ); }
 	const onPower = powerTest( city.power );
+	// (Nor in a creek or a ditch.)
+	if ( city.creeks || city.ditches ) { const wet = streamTest( [ ...city.creeks ?? [], ...city.ditches ?? [] ] ), others = work.skip; work.skip = ( e, n ) => wet( e, n ) || !! others?.( e, n ); }
 	if ( onPower ) { const others = work.skip; work.skip = ( e, n ) => onPower( e, n ) || !! others?.( e, n ); }
 	const sports = city.pitches ? step( 'sports', () => buildSports( city.pitches, at, { built: work.built, roadsNear: work.roadsNear, graded: true } ) ) : null;
 	if ( sports ) {
@@ -248,6 +254,8 @@ export async function furnishSquare( square, planted, { models, crowd, look, sma
 		[ 'catenary', () => { if ( city.catenary ) put( 'catenary', buildCatenary( city.catenary, at, laidTest( onWalk ) ), shadows ); } ],
 		[ 'breakwaters', () => { if ( city.ground.mounds || city.breakwaters ) put( 'breakwaters', buildBreakwaters( city, { ground: ( e, n ) => landHeight( city.ground, e, n ), half: city.size[ 0 ] / 2, share: small ? 0.45 : 0.8 } ), shadows ); } ],
 		[ 'weirs', () => { if ( city.weirs ) put( 'weirs', buildWeirs( city.weirs, { ground: ( e, n ) => landHeight( city.ground, e, n ) } ) ); } ],
+		[ 'streams', () => { if ( city.creeks ) put( 'streams', buildStreams( city.creeks, at, { built, roadsNear, kindAt: kinded( city.ground ) } ) ); } ],
+		[ 'ditches', () => { if ( city.ditches ) put( 'ditches', buildDitches( city.ditches, at, { built, roadsNear, kindAt: kinded( city.ground ), walk: onWalk } ) ); } ],
 		[ 'openRoofs', () => { if ( city.roofs?.list.length ) put( 'openRoofs', buildOpenRoofs( city.roofs ), shadows ); } ],
 		[ 'services', () => { if ( city.services ) put( 'services', buildServices( city.services ), shadows ); } ],
 		[ 'landings', () => { const made = city.ferries?.length ? buildLandings( city.ferries ) : null; if ( made ) put( 'landings', made, shadows ); } ],
@@ -258,15 +266,14 @@ export async function furnishSquare( square, planted, { models, crowd, look, sma
 		[ 'worship', () => { if ( city.worship ) put( 'worship', buildWorship( city.worship, at ), shadows ); } ],
 		[ 'gardens', () => {
 
-			const { columns, rows, spacing, west, north, kinds, kinds_names: names } = city.ground;
-			const kindAt = ( e, n ) => names[ kinds[ Math.min( rows - 1, Math.max( 0, Math.round( ( north - n ) / spacing ) ) ) * columns + Math.min( columns - 1, Math.max( 0, Math.round( ( e - west ) / spacing ) ) ) ] ];
+			const kindAt = kinded( city.ground );
 			put( 'gardens', buildGardens( NONE, at, footprints, { dusty: indian( city.region ) || city.region === 'cairo', aloft: skyPlants( city.skyparks, city.size[ 0 ] / 2, small ), built, roadsNear, onWalk, kindAt, skip: ( e, n ) => skip?.( e, n ) || made.shops.before( e, n ) || !! made.entries?.before?.( e, n ) || !! made.fronts?.before( e, n ) || !! made.models?.stands( e, n ) } ) );
 
 		} ],
 		[ 'walkers', () => { if ( crowd ) put( 'walkers', buildWalkers( crowd, net, at, { region: city.region, past: made.kerb?.past, stands: [ ...planPlazas( city, { built, roadsNear } ).stands, ...skyFolk( city.skyparks, city.size[ 0 ] / 2 ) ], onWalk: raised ?? undefined, built, roadsNear: roadGrid( { roads: city.roads.filter( road => road[ 2 ] !== 'path' ), trams: city.trams } ) } ) ); } ],
 		[ 'cyclists', () => { if ( crowd ) put( 'cyclists', buildCyclists( city, net, at, { built, onWalk: raised } ) ); } ],
 		[ 'skiers', () => { if ( crowd && city.runs?.length ) put( 'skiers', buildSkiers( city.runs, at ) ); } ],
-		[ 'grass', () => { made.lawn = grass?.plot( city, { look, town, paving: [ ...yards.paving ?? [], ...made.fronts?.paving ?? [], ...made.entries?.paving ?? [], ...( city.pitches ?? [] ).map( pitchSpot ) ], dx, dy } ) ?? null; } ],
+		[ 'grass', () => { made.lawn = grass?.plot( city, { look, town, paving: [ ...ditchSpots( city.ditches ), ...yards.paving ?? [], ...made.fronts?.paving ?? [], ...made.entries?.paving ?? [], ...( city.pitches ?? [] ).map( pitchSpot ) ], dx, dy } ) ?? null; } ],
 	];
 	made.dispose = () => {
 

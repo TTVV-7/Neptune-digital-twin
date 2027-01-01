@@ -96,6 +96,7 @@ import { buildPassages, passageTest } from './passages.js';
 import { letUnder } from './underground.js';
 import { buildFeatures, featureTest } from './features.js';
 import { buildStreams, streamTest } from './streams.js';
+import { buildDitches, ditchSpots } from './ditches.js';
 import { buildModels, loadModels, loadNearModels } from './models.js';
 import { buildExtras, loadExtras } from './extras.js';
 import { buildShops, loadShops } from './shops.js';
@@ -1496,7 +1497,8 @@ async function openCity( id, { hold = false } = {} ) {
 		const wires = await sides.wires;
 
 		// The running water the map has as lines (scripts/make-streams.py).
-		const streams = ( await sides.streams )?.streams ?? null;
+		// A place built on the spot has its creeks, ditches and drains from its own map (ditches-plan.js).
+		const streams = ( await sides.streams )?.streams ?? data.creeks ?? null;
 		// What overrides what: a road, then a building, then what the map says a piece of ground is (a
 		// pitch, a green, a pool, a courtyard). Nothing loose (a park's tree, a table, a flower bed, a
 		// bin) is put on any of those; `claimed` is the last of them, for whatever scatters things.
@@ -1511,7 +1513,7 @@ async function openCity( id, { hold = false } = {} ) {
 		// (A phone hasn't the memory to keep the worker's: the next square starts another.)
 		if ( touch ) stopMaking();
 		const built = shaped ? raiseSquare( data, shaped, { look: lookOf( spec ), sea: true } ) : buildCity( data, { exclude, extras, look: lookOf( spec ) } );
-		const onStream = streamTest( streams );
+		const onStream = streamTest( [ ...streams ?? [], ...data.ditches ?? [] ] );
 		// (Nor over a ramp down to a tunnel.)
 		const onCut = openingTest( built.under.openings );
 		let onTrade = null;
@@ -1796,7 +1798,7 @@ async function openCity( id, { hold = false } = {} ) {
 			// Grass on the lawns, parks and meadows round the camera (grass.js); ?grass=0 for none.
 			if ( params.get( 'grass' ) !== '0' ) try {
 
-				built.grass = buildGrass( data, { look: lookOf( spec ), town: built.paving, lots: extras.lots, paving: [ ...built.district?.paving ?? [], ...built.fronts?.paving ?? [], ...built.entries?.paving ?? [], ...( extras.pitches ?? [] ).map( ( [ e, n, long, wide, turn ] ) => [ e / 10, n / 10, turn / 100, wide * 2, long * 2 ] ) ] } );
+				built.grass = buildGrass( data, { look: lookOf( spec ), town: built.paving, lots: extras.lots, paving: [ ...ditchSpots( data.ditches ), ...built.district?.paving ?? [], ...built.fronts?.paving ?? [], ...built.entries?.paving ?? [], ...( extras.pitches ?? [] ).map( ( [ e, n, long, wide, turn ] ) => [ e / 10, n / 10, turn / 100, wide * 2, long * 2 ] ) ] } );
 				if ( built.grass ) built.group.add( built.grass.mesh );
 				if ( built.grass && quality.has( 'grass' ) ) built.grass.mesh.visible = false;
 
@@ -1941,6 +1943,13 @@ async function openCity( id, { hold = false } = {} ) {
 
 					built.streams = buildStreams( streams, built.heightAt, { built: buildingTest( built.footprints ), roadsNear, kindAt, skip } );
 					built.group.add( built.streams.group );
+
+				}
+
+				if ( data.ditches?.length ) {
+
+					built.ditches = buildDitches( data.ditches, built.heightAt, { built: buildingTest( built.footprints ), roadsNear, kindAt, skip, walk: walkTest( built.onWalk ) } );
+					built.group.add( built.ditches.group );
 
 				}
 
@@ -2883,7 +2892,7 @@ function tradesOf( trades, built, data, { shops, small, big, taken } ) {
 
 }
 
-const NEAR_THINGS = [ [ 'extras', 'district', 'models' ], [ 'streetlife', 'features', 'shops', 'kerb' ], [ 'gardens', 'rooftops', 'fronts', 'entries', 'works', 'power', 'worship', 'grounds', 'stands', 'platforms', 'sheds', 'services', 'trades', 'openRoofs', 'gates', 'exitSigns', 'plots', 'poles', 'catenary', 'statues', 'windmills', 'bulk', 'landings', 'breakwaters', 'weirs' ], [ 'streams', 'elevated', 'overpasses' ] ];
+const NEAR_THINGS = [ [ 'extras', 'district', 'models' ], [ 'streetlife', 'features', 'shops', 'kerb' ], [ 'gardens', 'rooftops', 'fronts', 'entries', 'works', 'power', 'worship', 'grounds', 'stands', 'platforms', 'sheds', 'services', 'trades', 'openRoofs', 'gates', 'exitSigns', 'plots', 'poles', 'catenary', 'statues', 'windmills', 'bulk', 'landings', 'breakwaters', 'weirs' ], [ 'streams', 'ditches', 'elevated', 'overpasses' ] ];
 const nearLast = { of: null, turn: 0, at: new Vector3(), knocked: 0 };
 function showNear() {
 
