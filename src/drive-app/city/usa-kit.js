@@ -18,7 +18,25 @@ const flowerbed = ( [ one, two, leaf ], far ) => made( m => {
 	const roll = dice( one % 9973 + 7 ), L = 3.4, W = 1.15;
 	m.box( 0, 0.14, 0, L, 0.28, W, 0xb9b4a8, 'xXzZ' );
 	m.box( 0, 0.27, 0, L - 0.16, 0.02, W - 0.16, 0x3a2f26, 'Y' );
-	for ( let i = 0; i < ( far ? 5 : 11 ); i ++ ) { const x = ( i / ( far ? 4 : 10 ) - 0.5 ) * ( L - 0.7 ), z = ( roll() - 0.5 ) * 0.4; m.lump( [ x, 0.45, z ], [ far ? 0.46 : 0.25, 0.26 + roll() * 0.1, 0.34 ], y => y > 0.25 ? roll() < 0.5 ? one : two : leaf, { sides: far ? 5 : 7, rows: far ? 3 : 4, rough: 0.3, seed: i + 3 } ); }
+	// Low mounds of leaves, and the flowers standing over them, each its own way up.
+	const rows = far ? 5 : 9, height = ( x, z ) => 0.5 + 0.1 * Math.sin( x * 4.1 + one % 7 ) + 0.05 * Math.cos( x * 9.3 + z * 7 ) - 0.15 * ( z / ( W / 2 ) ) ** 2;
+	for ( let i = 0; i < rows; i ++ ) m.lump( [ ( i / ( rows - 1 ) - 0.5 ) * ( L - 0.6 ), 0.36, 0 ], [ far ? 0.46 : 0.3, height( ( i / ( rows - 1 ) - 0.5 ) * ( L - 0.6 ), 0 ) - 0.4, W / 2 - 0.12 ], leaf, { sides: far ? 5 : 8, rows: far ? 3 : 4, rough: 0.08, seed: i + 3 } );
+	const dim = ( hex, k ) => [ 16, 8, 0 ].reduce( ( all, at ) => all | Math.min( 255, Math.round( ( hex >> at & 255 ) * k ) ) << at, 0 );
+	for ( let i = 0; i < ( far ? 30 : 170 ); i ++ ) {
+
+		const x = ( roll() - 0.5 ) * ( L - 0.3 ), z = ( roll() - 0.5 ) * ( W - 0.26 ), y = height( x, z ), a = roll() * TAU, r = ( far ? 0.11 : 0.055 ) * ( 0.8 + roll() * 0.6 );
+		const tip = [ ( roll() - 0.5 ) * 0.7, ( roll() - 0.5 ) * 0.5 + z * 0.7 ], spot = ( k, far_ ) => { const u = Math.cos( a - k * TAU ) * r * far_, v = Math.sin( a - k * TAU ) * r * far_; return [ x + u, y + 0.07 - u * tip[ 0 ] - v * tip[ 1 ], z + v ]; };
+		// (Drifts of one colour and then the other, not a pepper of both.)
+		const hex = dim( Math.sin( x * 2.3 + z * 1.4 ) + roll() * 0.8 > 0.4 ? one : two, 0.78 + roll() * 0.3 ), up = [ tip[ 0 ] * 0.5, 0.9, tip[ 1 ] * 0.5 ], ups = [ up, up, up, up ];
+		if ( far ) { m.quad( spot( 0, 1 ), spot( 0.25, 1 ), spot( 0.5, 1 ), spot( 0.75, 1 ), hex, null, ups ); continue; }
+		m.quad( spot( 0, 1 ), spot( 1 / 6, 0.8 ), spot( 2 / 6, 1 ), spot( 3 / 6, 0.8 ), hex, null, ups );
+		m.quad( spot( 3 / 6, 0.8 ), spot( 4 / 6, 1 ), spot( 5 / 6, 0.8 ), spot( 0, 1 ), hex, null, ups );
+		if ( i % 2 ) continue;
+		// A leaf standing up beside it, darker at its foot than the flowers.
+		const k = roll() * TAU, lx = Math.cos( k ) * 0.03, lz = Math.sin( k ) * 0.03, top = [ x + lz * 2, y + 0.05, z - lx * 2 ], green = dim( leaf, 0.8 + roll() * 0.5 );
+		m.quad( [ x - lx, y - 0.12, z - lz ], [ x + lx, y - 0.12, z + lz ], top, top, green, null, ups );
+
+	}
 	if ( ! far ) for ( const z of [ - W / 2 + 0.04, W / 2 - 0.04 ] ) { m.pipe( [ - L / 2, 0.62, z ], [ L / 2, 0.62, z ], 0.014, IRON, 3 ); for ( let i = 0; i <= 11; i ++ ) m.pipe( [ ( i / 11 - 0.5 ) * L, 0.27, z ], [ ( i / 11 - 0.5 ) * L, 0.68, z ], 0.01, IRON, 3 ); }
 
 } );

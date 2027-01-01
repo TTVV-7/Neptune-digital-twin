@@ -247,7 +247,7 @@ vKeep = vec2( 0.0, 1.0 );
 #endif
 transformed = windSway( transformed, leafWorld, 1.0, shade.a );
 // (Its darks softer the further off it is, on the way to the far picture's, which has them mixed together.)
-float softer = 0.42 * shade.a * smoothstep( 35.0, 105.0, distance( leafWorld[ 3 ].xyz, cameraPosition ) );
+float softer = 0.55 * shade.a * smoothstep( 14.0, 80.0, distance( leafWorld[ 3 ].xyz, cameraPosition ) );
 vShade = vec4( mix( shade.rgb, vec3( 0.95 ), softer ) * mix( vec3( 1.0 ), ownTint, shade.a ), shade.a );
 vInside = shade.g;` )
 			.replace( '#include <project_vertex>', `#include <project_vertex>
@@ -265,7 +265,7 @@ vec4 leafTexel = texture2D( map, vMapUv );
 // thins as it gets further off.)
 vec2 mapSize = vec2( textureSize( map, 0 ) ), leafDx = dFdx( vMapUv ) * mapSize, leafDy = dFdy( vMapUv ) * mapSize;
 float leafMip = max( 0.0, 0.5 * log2( max( dot( leafDx, leafDx ), dot( leafDy, leafDy ) ) ) );
-diffuseColor.a = vShade.a > 0.5 ? min( 1.0, leafTexel.a * ( 1.0 + 0.28 * min( leafMip, 5.0 ) ) ) : 1.0;
+diffuseColor.a = vShade.a > 0.5 ? min( 1.0, leafTexel.a * ( 1.0 + 0.19 * min( leafMip, 5.0 ) ) ) : 1.0;
 // (A card seen nearly edge on is a smear of its picture: it fades out.)
 vec3 cardFace = cross( dFdx( vViewPosition ), dFdy( vViewPosition ) );
 float edgeOn = abs( dot( normalize( cardFace + vec3( 0.0, 0.0, 1e-12 ) ), normalize( vViewPosition ) ) );

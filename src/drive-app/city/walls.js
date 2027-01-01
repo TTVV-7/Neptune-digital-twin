@@ -28,6 +28,8 @@ export const BAY = 3.6;
 const ROOM_DEPTH = 4.5;
 // How far the glass sits back from the wall's face: windows have reveals, and the sun's shadow in them.
 const RECESS = 0.24;
+// The styles with shops along the street: their ground floors' rooms are stocked (ROOM_GLSL).
+const SHOPS = [ 'brick_red', 'brick_brown', 'shopfront', 'heritage_stone', 'masonry_cream', 'tenement', 'cast_iron', 'loft', 'haussmann', 'mansard', 'shuttered', 'ornate', 'shophouse', 'ldn_stucco', 'ldn_brick', 'ldn_mansion', 'sg_shophouse', 'hk_flats', 'thai_shop', 'roma', 'wien', 'eixample', 'chi_brick', 'la_strip' ];
 // The sun's direction (toward it, world space), which main.js sets; the reveals' shadows use it.
 export const facadeSun = new Vector3( 0.32, 0.44, - 0.8 ).normalize();
 
@@ -262,7 +264,7 @@ function genericSigns() {
 // The room behind a window, looked into from where the camera is: `uv` (0..1 across and up the room's
 // front), `dir` (across, up, into the wall, in room units), its look picked from `id`, `lit` if its lights are on.
 const ROOM_GLSL = /* glsl */`
-vec3 wallRoom( vec2 uv, vec3 dir, vec2 id, float lit ) {
+vec3 wallRoom( vec2 uv, vec3 dir, vec2 id, float lit, float shop ) {
 	vec3 d = normalize( dir );
 	vec3 t = vec3(
 		( d.x > 0.0 ? 1.0 - uv.x : - uv.x ) / ( abs( d.x ) > 1e-4 ? d.x : 1e-4 ),
@@ -287,6 +289,24 @@ vec3 wallRoom( vec2 uv, vec3 dir, vec2 id, float lit ) {
 			c = vec3( 0.62 ) + lit * 2.6 * step( abs( abs( hit.x - 0.5 ) - 0.22 ), 0.045 ) * step( 0.5, fract( hit.z * 3.0 ) );
 		}
 	}
+	// A shop's walls are shelves of its goods, back and sides, over cupboards.
+	if ( shop > 0.5 && near != t.y ) {
+		float back = near == t.z ? 1.0 : 0.0, run = mix( hit.z * 1.6, hit.x, back ) * 7.0, row = ( hit.y - 0.16 ) * 8.5;
+		vec2 slot = vec2( floor( run * 2.6 ), floor( row ) ) + id * 3.1 + back * 17.0;
+		float pick = wearHash( slot ), tall = 0.45 + 0.4 * wearHash( slot + 7.1 );
+		vec3 wood = mix( vec3( 0.20, 0.13, 0.08 ), vec3( 0.34, 0.32, 0.29 ), step( 0.5, r1 ) );
+		vec3 goods = 0.5 + 0.5 * cos( 6.2832 * ( pick * 0.9 + r2 + vec3( 0.0, 0.33, 0.67 ) ) );
+		goods = mix( vec3( dot( goods, vec3( 0.333 ) ) ), goods, 0.45 ) * ( 0.25 + 0.5 * wearHash( slot + 2.3 ) );
+		vec2 in_ = fract( vec2( run * 2.6, row ) );
+		float stood = step( in_.y, tall ) * step( 0.1, in_.x ) * step( 0.14, pick );
+		vec3 shelves = mix( wood * 0.45, goods, stood );
+		shelves = mix( shelves, wood, max( step( 0.9, in_.y ), step( fract( run * 0.5 ), 0.04 ) ) );
+		c = hit.y < 0.16 ? wood * 0.7 : hit.y < 0.75 ? shelves : c;
+	}
+	// (Darker into every corner.)
+	vec3 wall3 = min( hit, 1.0 - hit );
+	float corner = near == t.z ? min( wall3.x, wall3.y ) : near == t.y ? min( wall3.x, 1.0 - hit.z ) : min( wall3.y, 1.0 - hit.z );
+	c *= 0.6 + 0.4 * smoothstep( 0.0, 0.16, corner );
 	// Desks, tables and chairs: dark shapes low down in the room, against the light.
 	float along = 0.35 + 0.3 * r1, there = uv.x + d.x / max( d.z, 1e-3 ) * along, high = uv.y + d.y / max( d.z, 1e-3 ) * along;
 	if ( along / max( d.z, 1e-3 ) < near && there > 0.12 && there < 0.88 && high < 0.25 + 0.12 * step( 0.55, fract( there * 3.0 + r2 ) ) ) c = vec3( 0.09, 0.075, 0.065 ) * ( 0.7 + 0.6 * r2 );
@@ -490,6 +510,12 @@ ${ [ 'brick_red', 'brick_brown', 'shopfront' ].filter( kit.has ).map( name => `i
 		kit.rgb = mix( kit.rgb, vec3( 0.86, 0.83, 0.75 ), textureGrad( facadeSigns, suv, kitDx * per, kitDy * per ).a );
 	}
 }` ).join( '\n' ) }
+// (Glass is darkest up under the window's head and along its side, where the wall round it keeps the sky off.)
+if ( tiled && kit.a > 0.3 && kitDist < 260.0 ) {
+	float head = textureGrad( wallMap, vec3( kitAt.x, min( kitAt.y + 0.07, 0.998 ), layer ), kitDx * 2.0, kitDy * 2.0 ).a;
+	float jamb = textureGrad( wallMap, vec3( min( kitAt.x + 0.035, 0.998 ), kitAt.y, layer ), kitDx * 2.0, kitDy * 2.0 ).a;
+	kitShade *= 1.0 - ( 0.42 * ( 1.0 - head ) + 0.2 * ( 1.0 - jamb ) ) * ( 1.0 - smoothstep( 160.0, 260.0, kitDist ) );
+}
 kit.rgb *= kitShade;
 float glassy = kit.a;
 {
@@ -499,7 +525,17 @@ float glassy = kit.a;
 	diffuseColor.rgb *= kit.rgb * mix( mix( vec3( 1.0 ), vTint, face.b ), second, face.a );
 }
 // Each building a touch lighter or darker than its colour says, so a row of the same isn't one slab.
-diffuseColor.rgb *= 0.93 + 0.14 * kitHash( vec2( building, 1.3 ) );` )
+diffuseColor.rgb *= 0.93 + 0.14 * kitHash( vec2( building, 1.3 ) );
+// What's plain and level (the paving before a house, a step, a ledge): walked on and rained on, not clean paint.
+if ( layout_ > 8.5 && layout_ < 9.5 ) {
+	float level = smoothstep( 0.93, 0.98, abs( wallN.y ) );
+	if ( level > 0.0 ) {
+		vec2 at = vWorldPos.xz;
+		float near = 1.0 - smoothstep( 25.0, 70.0, kitDist );
+		float stain = wearNoise( at * 0.45 ) * 0.6 + wearNoise( at * 1.9 + 7.0 ) * 0.4, grit = mix( 0.5, wearNoise( at * 38.0 ), near );
+		diffuseColor.rgb *= mix( vec3( 1.0 ), vec3( 0.66, 0.655, 0.64 ) * ( 0.78 + 0.34 * stain ) * ( 0.88 + 0.24 * grit ), level );
+	}
+}` )
 			.replace( '#include <roughnessmap_fragment>', `
 float roughnessFactor = layout_ > 9.5 && layout_ < 10.5 ? 0.34 : mix( 0.88, 0.06, glassy );
 // Blinds and curtains: in about one window in four, a building's all one colour and drawn to one of a
@@ -511,12 +547,14 @@ if ( tiled && glassy > 0.02 && ground < 0.5 ) {
 	float hem = r < 0.07 ? 0.12 : r < 0.15 ? 0.45 : r < 0.27 ? 0.72 : 1.1;
 	kitBlind = mix( smoothstep( hem - 0.004, hem + 0.004, kitAt.y ), 0.1, max( kitFar, smoothstep( 300.0, 600.0, kitDist ) ) );
 	float slat = 0.9 + 0.1 * step( 0.3, fract( kitAt.y * 42.0 ) ) * ( 1.0 - smoothstep( 15.0, 40.0, kitDist ) );
-	vec3 cloth = mix( vec3( 0.52, 0.51, 0.48 ), vec3( 0.46, 0.42, 0.36 ), kitHash( vec2( building, 7.7 ) ) ) * slat;
+	vec3 cloth = mix( vec3( 0.33, 0.325, 0.31 ), vec3( 0.28, 0.25, 0.21 ), kitHash( vec2( building, 7.7 ) ) ) * slat;
 	// (Behind a real building's tinted glass they hardly show.)
 	if ( vPane > 0.5 ) kitBlind *= 0.22;
 	diffuseColor.rgb = mix( diffuseColor.rgb, cloth * ( 0.55 + 0.45 * kitShade ), kitBlind * glassy * 0.8 );
 }
 float mirror = glassy * ( 1.0 - 0.72 * kitBlind );
+// (No two alike: some clean, some dull, some with a dark room behind.)
+if ( tiled ) diffuseColor.rgb *= mix( 1.0, 0.62 + 0.76 * kitHash( roomId * 2.3 + 5.1 ), mirror * ( 1.0 - kitFar ) );
 // Glass: seen into square on, a mirror of the sky aslant (a metal of the glass's own dark colour, which
 // three.js brightens toward the edge-on as glass does).
 diffuseColor.rgb = mix( diffuseColor.rgb, min( diffuseColor.rgb * 1.9 + 0.07, vec3( 1.0 ) ), mirror );
@@ -543,7 +581,8 @@ vec3 roomLight = vec3( 0.0 );
 float roomy = 0.0;
 if ( glassy > 0.1 && layout_ < 5.5 && kitDist < 110.0 ) {
 	vec3 dir = vec3( dot( view, across ) * ${ ( 1 / BAY ).toFixed( 4 ) }, view.y * ${ ( 1 / FLOOR ).toFixed( 4 ) }, dot( view, - wallN ) * ${ ( 1 / ROOM_DEPTH ).toFixed( 4 ) } );
-	roomLight = wallRoom( clamp( kitAt, 0.0, 1.0 ), dir, roomId, roomLamp );
+	float shop = ground > 0.5 && ( false${ SHOPS.filter( kit.has ).map( name => ` || abs( style - ${ kit.base( name ).toFixed( 1 ) } ) < 0.5` ).join( '' ) } ) ? 1.0 : 0.0;
+	roomLight = wallRoom( clamp( kitAt, 0.0, 1.0 ), dir, roomId, max( roomLamp, 0.75 * shop ), shop );
 	// Fade out with distance: far off, rooms only add shimmer.
 	roomy = mirror * ( 1.0 - smoothstep( 50.0, 110.0, kitDist ) );
 }
@@ -557,7 +596,7 @@ if ( tiled && kitDist < 400.0 ) {
 	// the sky in them breaks from one to the next.
 	vec2 lean = ( face.rg - 0.502 ) * 2.0 * ( 1.0 - glassy );
 	vec2 pane = floor( vCell * vec2( 2.0, 1.0 ) ) + building;
-	lean += glassy * ( vec2( kitHash( pane ), kitHash( pane + 5.3 ) ) - 0.5 ) * 0.03 * ( 1.0 - kitFar );
+	lean += glassy * ( vec2( kitHash( pane ), kitHash( pane + 5.3 ) ) - 0.5 ) * 0.07 * ( 1.0 - kitFar );
 	lean *= 1.0 - smoothstep( 250.0, 400.0, kitDist );
 	normal = normalize( ( viewMatrix * vec4( wallN + across * lean.x + vec3( 0.0, lean.y, 0.0 ), 0.0 ) ).xyz );
 }` )

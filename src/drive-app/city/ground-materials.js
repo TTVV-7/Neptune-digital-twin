@@ -329,7 +329,7 @@ export const laidMaterial = surface => dressed( `laid-${ surface }`, {}, {
 	colour: surface === 1 ? /* glsl */`
 		vec4 tile = G_TILE( at, 1.5, 1.0 );
 		vec2 slab = vec2( 3.6, 4.6 ), cell = floor( vRoadAt / slab ), in_ = ( fract( vRoadAt / slab ) - 0.5 ) * slab;
-		vec3 c = vec3( 0.33, 0.325, 0.31 ) * ( 0.86 + 0.24 * gNoise( at * 0.07 ) ) * ( 0.94 + 0.12 * gHash( cell ) );
+		vec3 c = vec3( 0.245, 0.24, 0.226 ) * ( 0.86 + 0.24 * gNoise( at * 0.07 ) ) * ( 0.94 + 0.12 * gHash( cell ) );
 		c = gLit( c, tile, 1.0, 1.0 );
 		bump = tile.gb - 0.5;
 		float joint = max( gBand( abs( in_.x ) - slab.x * 0.5, 0.012, px ), gBand( abs( in_.y ) - slab.y * 0.5, 0.012, px ) );

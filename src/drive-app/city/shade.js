@@ -47,7 +47,7 @@ const VALUES = {
 if ( ! TOUCH ) Object.assign( VALUES, { cityWide: depth, cityWideTo: shared( new Matrix4() ), cityWideOn: shared( new Vector4( 0, 0, 0, 0 ) ) } );
 
 // The picture's exposure in the open (grade.js).
-const EXPOSURE = 0.8;
+const EXPOSURE = 0.96;
 
 let installed = false;
 // Before anything's drawn, and after haze.js, whose way from the camera to each point it reads.

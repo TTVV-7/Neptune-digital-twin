@@ -41,7 +41,7 @@ vec3 applyWear( vec3 colour, vec3 worldPos, vec3 normal, float above, float seed
 }
 // Whether a room has its lights on (about two in five do), as roomColour draws it.
 float roomLit( vec2 id ) { return step( 0.62, wearHash( id + 41.9 ) ); }
-vec3 roomColour( vec2 uv, vec3 dir, vec2 id ) {
+vec3 roomColour( vec2 uv, vec3 dir, vec2 id, float shop ) {
 	const float depth = 1.1;
 	vec3 p = vec3( uv, 0.0 );
 	vec3 d = normalize( dir );
@@ -66,8 +66,19 @@ vec3 roomColour( vec2 uv, vec3 dir, vec2 id ) {
 	} else {
 		c = paint * 0.86;
 	}
+	// A shop's walls are shelves of its goods over cupboards.
+	if ( shop > 0.5 && near != t.y ) {
+		float back = near == t.z ? 1.0 : 0.0, run = mix( hit.z * 1.4, hit.x, back ) * 7.0, row = ( hit.y - 0.14 ) * 9.0;
+		vec2 slot = vec2( floor( run * 2.6 ), floor( row ) ) + id * 3.1 + back * 17.0, in_ = fract( vec2( run * 2.6, row ) );
+		vec3 wood = mix( vec3( 0.22, 0.14, 0.08 ), vec3( 0.36, 0.34, 0.31 ), step( 0.5, r1 ) );
+		vec3 goods = 0.5 + 0.5 * cos( 6.2832 * ( wearHash( slot ) * 0.9 + r2 + vec3( 0.0, 0.33, 0.67 ) ) );
+		goods = mix( vec3( dot( goods, vec3( 0.333 ) ) ) * vec3( 1.1, 1.0, 0.86 ), goods, 0.34 ) * ( 0.14 + 0.46 * wearHash( slot + 2.3 ) );
+		vec3 shelves = mix( wood * 0.45, goods, step( in_.y, 0.45 + 0.4 * wearHash( slot + 7.1 ) ) * step( 0.1, in_.x ) * step( 0.14, wearHash( slot ) ) );
+		shelves = mix( shelves, wood, max( step( 0.9, in_.y ), step( fract( run * 0.5 ), 0.04 ) ) );
+		c = hit.y < 0.14 ? wood * 0.7 : hit.y < 0.78 ? shelves : c;
+	}
 	// Deeper is darker; some rooms have their lights on, most don't.
-	float lit = step( 0.62, r3 );
+	float lit = max( step( 0.62, r3 ), 0.8 * shop );
 	c *= mix( 0.75, mix( 0.32, 0.5, lit ), clamp( hit.z / depth, 0.0, 1.0 ) );
 	c *= mix( 0.28, 1.0, lit ) * mix( vec3( 1.0 ), vec3( 1.12, 0.97, 0.8 ), lit );
 	// The light itself, where the ceiling's seen: a panel, or a pair of strips.
@@ -160,9 +171,11 @@ vec3 roomLight;
 	vec3 view = normalize( vWorldPos - cameraPosition );
 	if ( dot( view, n ) > 0.0 ) n = - n;
 	vec3 across = normalize( cross( vec3( 0.0, 1.0, 0.0 ), n ) + 1e-5 );
-	vec2 room = vec2( dot( vWorldPos, across ) / 3.2, vWorldPos.y / 3.6 );
+	// (A shop's floor is the sidewalk's height.)
+	float shop = step( vAbove, 3.9 );
+	vec2 room = vec2( dot( vWorldPos, across ) / 3.2, mix( vWorldPos.y / 3.6, clamp( vAbove / 3.95, 0.0, 0.999 ), shop ) );
 	vec3 dir = vec3( dot( view, across ) / 3.2, view.y / 3.6, dot( view, - n ) / 3.6 );
-	roomLight = roomColour( fract( room ), dir, floor( room ) );
+	roomLight = roomColour( fract( room ), dir, floor( room ), shop );
 	diffuseColor.rgb *= 0.15;
 }` : `#include <map_fragment>
 diffuseColor.rgb = applyWear( diffuseColor.rgb, vWorldPos, normalize( vWorldNormal ), vAbove, 0.0 );
