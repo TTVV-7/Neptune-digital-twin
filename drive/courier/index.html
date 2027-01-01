@@ -1,0 +1,54 @@
+<!doctype html>
+<html lang="en">
+	<head>
+		<meta charset="utf-8" />
+		<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover, user-scalable=no" />
+		<title>Daily courier race: today's delivery through Vancouver – World Drive</title>
+		<meta name="description" content="A new bike courier race every day on real Vancouver streets: beat the lights, dodge the traffic and get on today's board. Free, in your browser." />
+		<link rel="canonical" href="https://worlddrive.app/courier/" />
+		<meta property="og:site_name" content="World Drive" />
+		<meta property="og:type" content="website" />
+		<meta property="og:title" content="Daily courier race" />
+		<meta property="og:description" content="Today's delivery through real Vancouver streets. Beat the lights, dodge the traffic, top the board." />
+		<meta property="og:url" content="https://worlddrive.app/courier/" />
+		<meta name="theme-color" content="#0b1322" />
+		<link rel="icon" href="/favicon.ico?v=2" sizes="48x48" />
+		<link rel="icon" href="/favicon.svg?v=2" type="image/svg+xml" />
+		<style>
+			html, body { margin: 0; height: 100%; overflow: hidden; background: #0b1322; color: #fff; font: 15px/1.35 system-ui, sans-serif; touch-action: none; user-select: none; -webkit-user-select: none; }
+			canvas { position: fixed; inset: 0; width: 100%; height: 100%; display: block; }
+			[hidden] { display: none !important; }
+			#pads span { position: fixed; bottom: calc( 22px + env( safe-area-inset-bottom ) ); width: 76px; height: 76px; border-radius: 50%; display: grid; place-items: center; font-size: 28px; background: rgba( 11, 19, 34, 0.55 ); border: 2px solid rgba( 255, 255, 255, 0.45 ); pointer-events: none; }
+			#pads #left { left: 18px; }
+			#pads #right { right: 18px; }
+			#pads span.on { background: #ffd60a; color: #071018; }
+			button { font: 700 16px system-ui, sans-serif; border: 0; border-radius: 12px; padding: 12px 20px; cursor: pointer; background: rgba( 255, 255, 255, 0.14 ); color: #fff; }
+			button.go { background: #ffd60a; color: #071018; font-size: 19px; padding: 14px 40px; }
+			#hud { position: fixed; top: calc( 10px + env( safe-area-inset-top ) ); left: 50%; translate: -50% 0; display: flex; gap: 14px; align-items: baseline; padding: 8px 16px; border-radius: 14px; background: rgba( 11, 19, 34, 0.9 ); white-space: nowrap; }
+			#time { font: 800 26px system-ui, sans-serif; font-variant-numeric: tabular-nums; }
+			#say { position: fixed; top: 36%; left: 0; right: 0; text-align: center; font: 900 30px system-ui, sans-serif; text-shadow: 0 2px 8px #000; pointer-events: none; }
+			#card { position: fixed; left: 50%; bottom: calc( 12px + env( safe-area-inset-bottom ) ); translate: -50% 0; width: min( 360px, calc( 100vw - 24px ) ); box-sizing: border-box; max-height: 72%; overflow: auto; touch-action: pan-y; padding: 16px; border-radius: 18px; background: rgba( 11, 19, 34, 0.94 ); text-align: center; }
+			#card h1 { margin: 0; font-size: 21px; }
+			#card p { margin: 6px 0 10px; color: #c7d2e3; }
+			#card .row { display: flex; gap: 8px; justify-content: center; flex-wrap: wrap; margin-top: 10px; }
+			#card a { color: #9fc3ff; }
+			ol { list-style: none; margin: 8px 0; padding: 0; text-align: left; font-variant-numeric: tabular-nums; }
+			li { display: flex; gap: 10px; padding: 3px 4px; }
+			li b { width: 22px; font-weight: 600; color: #9aa8bd; }
+			li span { flex: 1; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+			li.me { color: #ffd60a; }
+			li i { width: 10px; height: 10px; border-radius: 50%; align-self: center; }
+			form input { flex: 1; min-width: 0; padding: 10px 12px; border: 1px solid rgba( 255, 255, 255, 0.25 ); border-radius: 10px; background: rgba( 255, 255, 255, 0.1 ); font: 16px system-ui, sans-serif; color: #fff; }
+			#robot { margin-top: 8px; }
+		</style>
+	</head>
+	<body>
+		<canvas id="view"></canvas>
+		<canvas id="over"></canvas>
+		<div id="pads" hidden><span id="left">&#9664;</span><span id="right">&#9654;</span></div>
+		<div id="hud" hidden><span id="time">0.0</span><span id="goal"></span></div>
+		<div id="say"></div>
+		<div id="card" hidden></div>
+		<script type="module" src="/src/drive-app/courier/main.js"></script>
+	</body>
+</html>

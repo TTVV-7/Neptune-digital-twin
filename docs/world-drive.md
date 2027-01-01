@@ -8751,6 +8751,33 @@ Same nickname and account as the rest. A heist opened straight has no visit, so 
 best run waits in the browser (`world-drive.heist-bests`). Test: `npm run test:heist-board` (with
 `SHOTS=<dir>` for pictures, and Hometown Heist's own run, whose map comes from the net).
 
+## The daily courier race
+
+A short bike courier race (`/courier/`, `drive/courier/`), one course a day, played mainly on City Drive's loading
+screen. About 600 m along a fixed route through two drops; a good ride takes 45 to 60 s. You pedal and take the
+corners by yourself; hold the left or right half of the screen to move across the street and both to brake (arrows,
+A/D, S or Space on a keyboard). In the way: parked cars whose doors swing open, cones, slower cars going your way,
+cars coming the other way, and cars crossing at red lights. A knock stops you for a moment; a close shave gives a
+short boost; running a red adds 3 s. The riders who have posted today ride along as see-through ghosts.
+
+- **Courses.** Eight pieces of Vancouver (`src/drive-app/courier/courses.js`), in turn by UTC day. Each is cut out
+  of `cities/vancouver.json` by `node scripts/make-courier.mjs` into `drive/public/courier/<id>.json` (streets,
+  buildings, the route and its lights, about 40 KB). Run it again if Vancouver's map is remade.
+- **Looks.** City Drive's own cars (`city/fleet.js`), trees (`city/foliage.js`) and cyclist (`city/cyclists.js`),
+  with a few wall, shop-front and road pictures of its own (`courier/scene.js`).
+- **Fairness.** The ride runs in fixed steps and everything in the street is seeded by course and day, so everyone
+  meets the same things (`sim.js`; moving cars wait behind a rider, so those depend a little on where you are).
+  The race has traffic of its own, whatever City Drive's traffic switch says.
+- **On the loading screen.** It opens over the loading screen the first time each day, until it's ridden or
+  skipped; after that a "Today's courier race" button opens it (`?race=1` and `?race=0` force either). Its way
+  out says "Enter the city" once the city is ready.
+- **Board.** `POST` and `GET /api/courier` (`worker/drive/courier.js`, table `courier_runs`, migration 0044): each
+  player's best of the day with the line they rode, under the same nickname as the other boards, kept 14 days.
+  The Worker checks that the line starts at the start, is never quicker than a boosted bike, reaches the drops in
+  order and is as long as the time says. It doesn't replay the lights or the cars, so a made-up run that keeps to
+  those rules would get through. `COURIER_PER_VISITOR_DAILY` (100) caps posts.
+- **Tests.** `npm run test:courier` rides every course by autopilot and runs the board's routes.
+
 ## The loading screen
 
 The splash while World Drive starts has a scene across its top, new each load (never the same as the
