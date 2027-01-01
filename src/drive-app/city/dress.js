@@ -191,7 +191,7 @@ export async function plantSquare( square, { kinds, look, wild, trees = true, sh
 	if ( airport ) settle( airport.group, parent, shadows );
 	if ( ! await pause() ) { airport?.dispose(); return null; }
 	return {
-		work, smash, yards, props, signals, elevated, overpasses, airport, took, lamps: [ ...props.lamps, ...bridges.lamps, ...airport?.lamps ?? [], ...squareLights( city.landmarks, at ), ...parkLamps( city.skyparks, city.size[ 0 ] / 2 ) ],
+		work, smash, yards, props, signals, aloft, elevated, overpasses, airport, took, lamps: [ ...props.lamps, ...bridges.lamps, ...airport?.lamps ?? [], ...squareLights( city.landmarks, at ), ...parkLamps( city.skyparks, city.size[ 0 ] / 2 ) ],
 		dispose() { smash.dispose(); props.dispose(); airport?.dispose(); },
 	};
 
@@ -260,7 +260,7 @@ export async function furnishSquare( square, planted, { models, crowd, look, sma
 		[ 'services', () => { if ( city.services ) put( 'services', buildServices( city.services ), shadows ); } ],
 		[ 'landings', () => { const made = city.ferries?.length ? buildLandings( city.ferries ) : null; if ( made ) put( 'landings', made, shadows ); } ],
 		[ 'bulk', () => { if ( city.bulk ) put( 'bulk', buildBulk( city.bulk ), shadows ); } ],
-		[ 'sheds', () => { if ( city.sheds ) put( 'sheds', buildSheds( city.sheds, { rails: aloft, roadsNear: work.roadsNear } ), shadows ); } ],
+		[ 'sheds', () => { if ( city.sheds ) put( 'sheds', buildSheds( city.sheds, { rails: planted.aloft, roadsNear: work.roadsNear } ), shadows ); } ],
 		[ 'platforms', () => { if ( city.platforms ) put( 'platforms', buildPlatforms( city.platforms ), shadows ); } ],
 		[ 'stands', () => { if ( city.stands ) put( 'stands', buildStands( city.stands, at ), shadows ); } ],
 		[ 'worship', () => { if ( city.worship ) put( 'worship', buildWorship( city.worship, at ), shadows ); } ],
