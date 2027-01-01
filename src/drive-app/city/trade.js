@@ -287,8 +287,11 @@ export function layTrade( parts, one, at, lit = parts ) {
 }
 
 // The names, in pictures of 2 by 10: [ one mesh each picture ].
-const COLUMNS = 2, ROWS = 10, CELL = [ 512, 96 ];
-function lettered( signs ) {
+const CELL = [ 512, 96 ];
+// (`small`: half as sharp, four times as many to a picture.)
+function lettered( signs, small = false ) {
+
+	const COLUMNS = small ? 4 : 2, ROWS = small ? 20 : 10, scale = small ? 0.5 : 1;
 
 	const sheets = [], known = new Map();
 	for ( const s of signs ) {
@@ -305,7 +308,8 @@ function lettered( signs ) {
 	}
 	return sheets.map( ( { cells, position, uv, normal } ) => {
 
-		const canvas = Object.assign( document.createElement( 'canvas' ), { width: CELL[ 0 ] * COLUMNS, height: CELL[ 1 ] * ROWS } ), c = canvas.getContext( '2d' );
+		const canvas = Object.assign( document.createElement( 'canvas' ), { width: CELL[ 0 ] * COLUMNS * scale, height: CELL[ 1 ] * ROWS * scale } ), c = canvas.getContext( '2d' );
+		c.scale( scale, scale );
 		c.textAlign = 'center'; c.textBaseline = 'middle';
 		cells.forEach( ( { text, hex, shape, ink = 0xffffff }, i ) => {
 
@@ -335,16 +339,23 @@ function lettered( signs ) {
 /** @param plan planTrades'; at( e, n ) the ground's height */
 export function buildTrades( plan, at ) {
 
-	const group = new Group(), solid = new Group(), cells = [], count = { cars: plan.cars.length }, parts = new Parts( ( [ e, y, n ] ) => new Vector3( - e, y, n ), 240 ), lit = new Parts( ( [ e, y, n ] ) => new Vector3( - e, y, n ), 240 ), glowing = [], signs = [];
-	group.name = 'trades'; solid.name = 'trades to run into';
-	for ( const one of plan.list ) { signs.push( ...layTrade( parts, one, at, lit ) ); count[ one.kind ] = ( count[ one.kind ] ?? 0 ) + 1; }
+	const count = { cars: plan.cars.length };
+	return standing( 'trade', ( parts, lit ) => plan.list.flatMap( one => { count[ one.kind ] = ( count[ one.kind ] ?? 0 ) + 1; return layTrade( parts, one, at, lit ); } ), count );
+
+}
+
+/** What `lay( parts, lit )` draws and the signs it answers with, in meshes by where they are: `name`s to see, to run into, and to light at night. */
+export function standing( name, lay, count, { small = false } = {} ) {
+
+	const group = new Group(), solid = new Group(), cells = [], place = ( [ e, y, n ] ) => new Vector3( - e, y, n ), parts = new Parts( place, 240 ), lit = new Parts( place, 240 ), glowing = [], signs = lay( parts, lit );
+	group.name = `${ name }s`; solid.name = `${ name }s to run into`;
 	const seen = mesh => { mesh.geometry.computeBoundingSphere(); const { center, radius } = mesh.geometry.boundingSphere; cells.push( { mesh, x: center.x, z: center.z, r: radius } ); };
-	for ( const mesh of parts.meshes( steelPaint(), 'trade' ) ) {
+	for ( const mesh of parts.meshes( steelPaint(), name ) ) {
 
 		mesh.castShadow = mesh.receiveShadow = true;
 		group.add( mesh ); seen( mesh );
 		const hard = new Mesh( mesh.geometry, mesh.material );
-		hard.name = 'trade'; hard.visible = false;
+		hard.name = name; hard.visible = false;
 		solid.add( hard );
 
 	}
@@ -352,8 +363,8 @@ export function buildTrades( plan, at ) {
 	const bulbs = new MeshLambertMaterial( { vertexColors: true, emissive: 0xffffff, emissiveIntensity: 0, side: DoubleSide } );
 	bulbs.onBeforeCompile = shader => { shader.fragmentShader = shader.fragmentShader.replace( '#include <emissivemap_fragment>', 'totalEmissiveRadiance *= vColor.rgb;' ); };
 	bulbs.customProgramCacheKey = () => 'trade-lights';
-	for ( const mesh of lit.meshes( bulbs, 'trade-lights' ) ) { group.add( mesh ); seen( mesh ); }
-	if ( typeof document !== 'undefined' ) for ( const mesh of lettered( signs ) ) { group.add( mesh ); seen( mesh ); glowing.push( mesh.material ); }
+	for ( const mesh of lit.meshes( bulbs, `${ name }-lights` ) ) { group.add( mesh ); seen( mesh ); }
+	if ( typeof document !== 'undefined' ) for ( const mesh of lettered( signs, small ) ) { group.add( mesh ); seen( mesh ); glowing.push( mesh.material ); }
 	glowing.push( bulbs );
 	return { group, solid: solid.children.length ? solid : null, count, signs, glowing, update( camera ) { for ( const { mesh, x, z, r } of cells ) mesh.visible = Math.hypot( x - camera.x, z - camera.z ) < FAR + r; } };
 
