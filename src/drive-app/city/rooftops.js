@@ -207,7 +207,7 @@ export function buildRooftops( footprints ) {
 		if ( tanks && tall > 14 && tall < 110 && rand( id, 11 ) < tanks && somewhere( 'tank', 1.7, 1.7, 8, rand( id, 12 ) * 3, 0xffffff, 1.25 + 0.4 * rand( id, 13 ) ) ) count.tanks ++;
 		const theme = rand( id, 7 );
 		const plant = Math.max( 1, Math.min( 10, Math.round( f.area / 85 ) ) );
-		if ( theme < 0.16 && tall < 70 ) {
+		if ( theme < 0.16 && tall < 70 && ! f.trade ) {
 
 			// A roof garden.
 			count.gardens ++;

@@ -179,7 +179,7 @@ function makeCarGeometry() {
  * @param footprints build.js's footprints (their `wet` ones get a deck; `decks`: parkades' tops)
  * @param skip (east, north) => true where nothing should be laid (the hand-made block)
  */
-export function buildExtras( extras, at, footprints, { skip = null, bays = null, few = false, shade = null } = {} ) {
+export function buildExtras( extras, at, footprints, { skip = null, bays = null, sale = null, few = false, shade = null } = {} ) {
 
 	const colliders = new Group();
 	colliders.name = 'extras';
@@ -279,11 +279,13 @@ export function buildExtras( extras, at, footprints, { skip = null, bays = null,
 
 	for ( const ring of extras?.lots ?? [] ) lay( points( ring ), ( e, n ) => at( e, n ) + LOT_LIFT );
 	// (A built place's car parks, whose tarmac and lines are the ground's own: car-park-shapes.js.)
-	for ( const [ e, n, turn, k ] of carsIn( bays, few ? 70 : 150, shade ) ) {
+	// (A dealer's are for sale, and nobody else's stand among them: trade-plan.js.)
+	const sold = new Set( ( sale ?? [] ).flatMap( ( [ e, n ] ) => [ - 1, 0, 1 ].flatMap( i => [ - 1, 0, 1 ].map( j => `${ Math.round( e / 2 ) + i },${ Math.round( n / 2 ) + j }` ) ) ) );
+	for ( const [ e, n, turn, k, still ] of [ ...carsIn( bays, few ? 70 : 150, shade ).filter( q => ! sold.has( `${ Math.round( q[ 0 ] / 2 ) },${ Math.round( q[ 1 ] / 2 ) }` ) ), ...( sale ?? [] ).map( q => [ ...q, true ] ) ] ) {
 
 		const key = `${ Math.floor( e / LOT ) },${ Math.floor( n / LOT ) }`;
 		if ( ! parked.has( key ) ) parked.set( key, [] );
-		parked.get( key ).push( [ e, at( e, n ) + LOT_LIFT, n, turn + ( hash( k, 2 ) < 0.75 ? 0 : Math.PI ) + ( hash( k, 3 ) - 0.5 ) * 0.06, Math.floor( hash( k, 4 ) * PAINTS.length ), 0.92 + hash( k, 5 ) * 0.16 ] );
+		parked.get( key ).push( [ e, at( e, n ) + LOT_LIFT, n, turn + ( still || hash( k, 2 ) < 0.75 ? 0 : Math.PI ) + ( hash( k, 3 ) - 0.5 ) * 0.06, Math.floor( hash( k, 4 ) * PAINTS.length ), 0.92 + hash( k, 5 ) * 0.16 ] );
 
 	}
 

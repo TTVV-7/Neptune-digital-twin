@@ -60,6 +60,8 @@ import { buildStands } from './stands.js';
 import { buildPlatforms } from './platforms.js';
 import { buildSheds, hallTest } from './sheds.js';
 import { buildServices } from './services.js';
+import { buildTrades } from './trade.js';
+import { forecourts, planTrades } from './trade-plan.js';
 import { buildBreakwaters } from './breakwaters.js';
 import { buildWeirs, flowWeirs } from './weirs.js';
 import { buildGates } from './gates.js';
@@ -1510,7 +1512,8 @@ async function openCity( id, { hold = false } = {} ) {
 		const onStream = streamTest( streams );
 		// (Nor over a ramp down to a tunnel.)
 		const onCut = openingTest( built.under.openings );
-		const onField = airfieldTest( data.airport ), onPower = powerTest( data.power ), onYard = groundsTest( data.grounds ), onStand = groundsTest( data.stands ), onHillway = groundsTest( data.inclines ), onPlatform = groundsTest( data.platforms ), underShed = groundsTest( data.sheds ), onApron = groundsTest( data.services ), onHeap = groundsTest( data.bulk ), onPlot = groundsTest( data.plots ), underRoof = groundsTest( data.roofs ), onCourse = data.golf ? lotTest( courseRings( data.golf ) ) : null, onMown = data.golf ? lotTest( mownRings( data.golf ) ) : null, taken = ( e, n ) => !! onMown?.( e, n ) || !! onField?.clear( e, n ) || !! onPower?.( e, n ) || !! onYard?.( e, n ) || !! onStand?.( e, n ) || !! onHillway?.( e, n ) || onPlatform?.( e, n ) || underShed?.( e, n ) || onApron?.( e, n ) || onHeap?.( e, n ) || onPlot?.( e, n ) || underRoof?.( e, n ) || onCut( e, n, 0.8 ) || !! built.sports?.on( e, n ) || onFeature( e, n ) || onStream( e, n ),
+		let onTrade = null;
+		const onField = airfieldTest( data.airport ), onPower = powerTest( data.power ), onYard = groundsTest( data.grounds ), onStand = groundsTest( data.stands ), onHillway = groundsTest( data.inclines ), onPlatform = groundsTest( data.platforms ), underShed = groundsTest( data.sheds ), onApron = groundsTest( data.services ), onHeap = groundsTest( data.bulk ), onPlot = groundsTest( data.plots ), underRoof = groundsTest( data.roofs ), onCourse = data.golf ? lotTest( courseRings( data.golf ) ) : null, onMown = data.golf ? lotTest( mownRings( data.golf ) ) : null, taken = ( e, n ) => !! onMown?.( e, n ) || !! onField?.clear( e, n ) || !! onPower?.( e, n ) || !! onYard?.( e, n ) || !! onStand?.( e, n ) || !! onHillway?.( e, n ) || onPlatform?.( e, n ) || underShed?.( e, n ) || onApron?.( e, n ) || onHeap?.( e, n ) || onPlot?.( e, n ) || underRoof?.( e, n ) || onCut( e, n, 0.8 ) || !! built.sports?.on( e, n ) || onFeature( e, n ) || onStream( e, n ) || !! onTrade?.( e, n ),
 			// (Trees do grow between a golf course's holes.)
 			claimed = ( e, n ) => onCourse?.( e, n ) || taken( e, n );
 		if ( hero ) built.colliders.add( hero.scene );
@@ -1524,7 +1527,10 @@ async function openCity( id, { hold = false } = {} ) {
 		await stage( 0.5, 'Opening the shops', 'shops' );
 		const shopList = await ( asked?.shops ?? data.shops ?? within( shopsComing, 2500 ) );
 		await characterComing;
-		built.shops = buildShops( shopList, built.footprints, built.heightAt, { place: spec.place ? data : null, city: data, small: touch } );
+		// (Car dealers, garages, drive-throughs: whole buildings of their own, and no other shop's front goes on those.)
+		const trades = tradesOf( spec.place ? shopList?.trades : data.trades, built, data, { shops: shopList, small: touch, big: ! spec.place, taken } );
+		onTrade = trades && groundsTest( forecourts( trades ) );
+		built.shops = buildShops( shopList, trades ? Object.assign( built.footprints.filter( f => ! f.trade ), { decks: built.footprints.decks } ) : built.footprints, built.heightAt, { place: spec.place ? data : null, city: data, small: touch } );
 		built.group.add( built.shops.group );
 		// Sidewalks a curb above the road, cut round the junctions, in place of the flat strips (not
 		// where the Gastown block has its own).
@@ -1569,7 +1575,7 @@ async function openCity( id, { hold = false } = {} ) {
 			if ( onField ) { const other = skip, under = laid; skip = ( e, n ) => !! other?.( e, n ) || onField.on( e, n, 6 ); laid = ( e, n ) => !! under?.( e, n ) || onField.on( e, n, 6 ); }
 			// (The ways up to the roofs cars park on come first: no cars where there's none.)
 			console.info( 'City Drive: roof car parks', JSON.stringify( roofWays( built.footprints, built.heightAt, { built: buildingTest( built.footprints ), roadsNear, skip } ) ) );
-			built.extras = buildExtras( extras, built.heightAt, built.footprints, { skip, bays: data.bays, few: touch, shade: underRoof ? { on: underRoof, posts: data.roofs.list.flatMap( roof => roof.posts ) } : null } );
+			built.extras = buildExtras( extras, built.heightAt, built.footprints, { skip, bays: data.bays, sale: trades?.cars, few: touch, shade: underRoof ? { on: underRoof, posts: data.roofs.list.flatMap( roof => roof.posts ) } : null } );
 			// (Nor in a car park, from here on: no garden, table or bin among the stalls.)
 			if ( onLot ) { const other = skip; skip = ( e, n ) => !! other?.( e, n ) || onLot( e, n ); }
 			built.colliders.add( built.extras.colliders );
@@ -1617,6 +1623,8 @@ async function openCity( id, { hold = false } = {} ) {
 			if ( built.weirs ) built.group.add( built.weirs.group );
 			built.services = data.services ? buildServices( data.services ) : null;
 			if ( built.services ) built.group.add( built.services.group );
+			built.trades = trades ? buildTrades( trades, built.heightAt ) : null;
+			if ( built.trades ) { built.group.add( built.trades.group ); console.info( 'City Drive: trades', JSON.stringify( built.trades.count ) ); }
 			built.bulk = data.bulk ? buildBulk( data.bulk ) : null;
 			if ( built.bulk ) built.group.add( built.bulk.group );
 			built.worship = data.worship ? buildWorship( data.worship, built.heightAt ) : null;
@@ -1729,11 +1737,11 @@ async function openCity( id, { hold = false } = {} ) {
 		// Cut into squares, so only what's in view and near is drawn.
 		await stage( 0.72, 'Planting the trees', 'trees' );
 		openUp( built.group, built.under.openings );
-		built.tiles = tileCity( built.group, { skip: new Set( [ 'far', 'water', 'stand', 'platform', 'shed', 'shed-glass', 'service', 'service-name', 'bulk', 'landing' ] ), purse: arrivals.purse } );
+		built.tiles = tileCity( built.group, { skip: new Set( [ 'far', 'water', 'stand', 'platform', 'shed', 'shed-glass', 'service', 'service-name', 'trade', 'trade-names', 'bulk', 'landing' ] ), purse: arrivals.purse } );
 		useFastRaycast( built.colliders );
 		// (After the cut, or it'd be cut and shown: it's only there to run into.)
 		if ( built.fronts?.solid ) { built.colliders.add( built.fronts.solid ); useFastRaycast( built.fronts.solid ); }
-		for ( const { solid } of [ built.stands, built.platforms, built.sheds, built.openRoofs, built.services, built.bulk, built.landings, built.breakwaters, built.exitSigns ].filter( Boolean ) ) if ( solid ) { built.colliders.add( solid ); useFastRaycast( solid ); }
+		for ( const { solid } of [ built.stands, built.platforms, built.sheds, built.openRoofs, built.services, built.trades, built.bulk, built.landings, built.breakwaters, built.exitSigns ].filter( Boolean ) ) if ( solid ) { built.colliders.add( solid ); useFastRaycast( solid ); }
 		if ( built.streetlife?.solid ) { built.colliders.add( built.streetlife.solid ); useFastRaycast( built.streetlife.solid ); }
 		built.group.add( flung );
 		scene.add( built.group );
@@ -1926,7 +1934,7 @@ async function openCity( id, { hold = false } = {} ) {
 
 		// What's been added since the first cut (squares' paving, car parks, bridges, wires) in squares too.
 		openUp( built.group, built.under.openings );
-		built.lateTiles = tileCity( built.group, { skip: new Set( [ 'far', 'water', 'grass', 'stand', 'platform', 'shed', 'shed-glass', 'service', 'service-name', 'bulk', 'landing' ] ), purse: arrivals.purse } );
+		built.lateTiles = tileCity( built.group, { skip: new Set( [ 'far', 'water', 'grass', 'stand', 'platform', 'shed', 'shed-glass', 'service', 'service-name', 'trade', 'trade-names', 'bulk', 'landing' ] ), purse: arrivals.purse } );
 		await stage( 0.92, 'Placing the landmarks', 'landmarks' );
 		// The landmarks (Blender's models), solid like the buildings.
 		try {
@@ -2827,7 +2835,25 @@ function countDriving( dt ) {
 // The small things shown only near the camera (yards, parked cars, benches, roof fans...): tens of
 // thousands of little squares of them in a big city, so a part of them is looked through each frame,
 // in turn, and all of them at once when the camera's jumped (or something's been knocked about).
-const NEAR_THINGS = [ [ 'extras', 'district', 'models' ], [ 'streetlife', 'features', 'shops', 'kerb' ], [ 'gardens', 'rooftops', 'fronts', 'works', 'power', 'worship', 'grounds', 'stands', 'platforms', 'sheds', 'services', 'openRoofs', 'gates', 'exitSigns', 'plots', 'poles', 'catenary', 'statues', 'windmills', 'bulk', 'landings', 'breakwaters', 'weirs' ], [ 'streams', 'elevated', 'overpasses' ] ];
+// Which buildings are a dealer's, a garage's and so on (trade-plan.js), by the records of businesses there; each is marked `trade`.
+function tradesOf( trades, built, data, { shops, small, big, taken } ) {
+
+	if ( ! trades?.length ) return null;
+	const flat = road => road[ 2 ] !== 'path' && ! Array.isArray( road[ 3 ] ) && road[ 1 ] > 3.5, streets = [];
+	for ( const [ line, wide ] of data.roads.filter( flat ) ) for ( let i = 0; i + 3 < line.length; i += 2 ) streets.push( [ line[ i ] / 10, line[ i + 1 ] / 10, line[ i + 2 ] / 10, line[ i + 3 ] / 10, wide / 2 ] );
+	// (Town ground with nothing said of it is paved round a dealer's.)
+	const { columns, rows, spacing, west, north, kinds } = data.ground, onHard = squareTest( data.hard ), townAt = ( e, n ) => kinds[ Math.min( rows - 1, Math.max( 0, Math.round( ( north - n ) / spacing ) ) ) * columns + Math.min( columns - 1, Math.max( 0, Math.round( ( e - west ) / spacing ) ) ) ] === 0;
+	const inBuilding = buildingTest( built.footprints ), onRoad = roadGrid( data ), ground = built.footprints.filter( f => ! f.raised && ! f.wet );
+	const plan = planTrades( trades, ground.map( f => ( { ring: f.p.map( v => [ v.x, v.y ] ), area: f.area, high: f.top - f.foot, house: f.house } ) ), {
+		streets, shops: shops ?? [], bays: data.bays ?? [], lie: built.heightAt, half: Math.max( ...data.size ) / 2 - 20,
+		free: ( e, n ) => ! inBuilding( e, n ) && ! onRoad( e, n, 0.3 ) && ! taken( e, n ), paved: ( e, n ) => onHard( e, n ) || townAt( e, n ), ...small ? { most: big ? 120 : 40, cars: 160 } : big ? { most: 320, cars: 1300 } : {},
+	} );
+	for ( const { index } of plan.list ) ground[ index ].trade = true;
+	return plan.list.length ? plan : null;
+
+}
+
+const NEAR_THINGS = [ [ 'extras', 'district', 'models' ], [ 'streetlife', 'features', 'shops', 'kerb' ], [ 'gardens', 'rooftops', 'fronts', 'works', 'power', 'worship', 'grounds', 'stands', 'platforms', 'sheds', 'services', 'trades', 'openRoofs', 'gates', 'exitSigns', 'plots', 'poles', 'catenary', 'statues', 'windmills', 'bulk', 'landings', 'breakwaters', 'weirs' ], [ 'streams', 'elevated', 'overpasses' ] ];
 const nearLast = { of: null, turn: 0, at: new Vector3(), knocked: 0 };
 function showNear() {
 

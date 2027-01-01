@@ -1,4 +1,5 @@
 import { archiveOf, release } from './place.js';
+import { saysSo, tradeOf } from './trade-plan.js';
 
 // The real shops, cafés, restaurants and bars of a place built from the open map: Overture Maps'
 // places (Meta's, Microsoft's, Foursquare's and others'), as the records shops.js puts names on
@@ -138,7 +139,7 @@ export async function findShops( { lat, lon, reach = 800, most = 900, megabytes 
 	// (A tile's size is known from the archive's directory before its bytes are asked for.)
 	const whole = archive.source;
 	archive.source = { getKey: () => whole.getKey(), getBytes: ( offset, length, ...rest ) => length > megabytes * 1e6 ? Promise.reject( new Error( `a tile of ${ ( length / 1e6 ).toFixed( 1 ) } MB` ) ) : whole.getBytes( offset, length, ...rest ) };
-	const found = [], fuel = [];
+	const found = [], fuel = [], trades = [];
 	let got = 0;
 	try {
 
@@ -161,6 +162,9 @@ export async function findShops( { lat, lon, reach = 800, most = 900, megabytes 
 				const category = get( 'basic_category' ) ?? /"primary":"([^"]+)"/.exec( get( 'taxonomy' ) ?? get( 'categories' ) ?? '' )?.[ 1 ];
 				// (Gas stations: roofs-plan.js finds each its canopy.)
 				if ( FUEL.test( category ?? '' ) && sure > 0.74 ) fuel.push( [ Math.round( east * 10 ) / 10, Math.round( north * 10 ) / 10, Math.round( sure * 100 ) / 100 ] );
+				// (Car dealers, garages, drive-throughs and the like: trade-plan.js. Its own word says more than the plain one.)
+				const exact = /"primary":"([^"]+)"/.exec( get( 'taxonomy' ) ?? '' )?.[ 1 ] ?? category, trade = sure > 0.74 ? tradeOf( exact, get( '@name' ) ?? '' ) : null;
+				if ( trade ) { const called = signName( get( '@name' ) ); if ( called && ! NOT_HERE.test( called ) && ( sure >= 0.95 || saysSo( called ) ) ) trades.push( [ Math.round( east * 10 ) / 10, Math.round( north * 10 ) / 10, trade, Math.round( sure * 100 ) / 100, called ] ); }
 				const sort = sortOf( category );
 				if ( ! sort ) return;
 				const raw = get( '@name' );
@@ -192,7 +196,7 @@ export async function findShops( { lat, lon, reach = 800, most = 900, megabytes 
 	}
 
 	const near = new Set( [ ...kept ].sort( ( a, b ) => a.far - b.far ).slice( 0, most ) );
-	return Object.assign( kept.filter( p => near.has( p ) ).map( ( { east, north, name, sort: [ , kind, room ] } ) => [ Math.round( east * 10 ), Math.round( north * 10 ), name, kind === 'food_shop' ? 'shop' : kind, room ] ), { fuel } );
+	return Object.assign( kept.filter( p => near.has( p ) ).map( ( { east, north, name, sort: [ , kind, room ] } ) => [ Math.round( east * 10 ), Math.round( north * 10 ), name, kind === 'food_shop' ? 'shop' : kind, room ] ), { fuel, trades } );
 
 }
 
@@ -211,7 +215,7 @@ export async function placeShops( { lat, lon }, { small = false } = {} ) {
 		return await new Promise( ( done, fail ) => {
 
 			const worker = new Worker( new URL( './place-shops-worker.js', import.meta.url ), { type: 'module' } );
-			worker.onmessage = ( { data } ) => { worker.terminate(); if ( data.error ) fail( new Error( data.error ) ); else done( data.shops && Object.assign( data.shops, { fuel: data.fuel ?? [] } ) ); };
+			worker.onmessage = ( { data } ) => { worker.terminate(); if ( data.error ) fail( new Error( data.error ) ); else done( data.shops && Object.assign( data.shops, { fuel: data.fuel ?? [], trades: data.trades ?? [] } ) ); };
 			worker.onerror = event => { worker.terminate(); fail( new Error( event.message || 'no worker' ) ); };
 			worker.postMessage( ask );
 
