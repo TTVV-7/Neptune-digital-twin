@@ -24,8 +24,8 @@ const SLOW = 7;
 const HALF = 0.15;
 // The supersonic marks off the tyres: how long (m), the longest a point lasts (s), their width against
 // a jump's, how high off the ground and how far out from the middle of the tyre (m). Anything narrower than
-// `bike` m has them `apart` m either side of its one wheel.
-const TYRE = { length: 5, life: 0.3, wide: 0.7, up: 0.14, out: 0.14, bike: 1.1, apart: 0.12 };
+// `bike` m has them `apart` m either side of its one wheel, clear of the booster's flame.
+const TYRE = { length: 5, life: 0.3, wide: 0.7, up: 0.14, out: 0.14, bike: 1.1, apart: 0.34 };
 // Across a line: [ -1 to 1, how strong, 1 white or 0 the ride's colour ].
 const ACROSS = [ [ - 1, 0, 0 ], [ - 0.45, 0.6, 0 ], [ - 0.16, 1, 1 ], [ 0.16, 1, 1 ], [ 0.45, 0.6, 0 ], [ 1, 0, 0 ] ];
 const ROW = ACROSS.length;
