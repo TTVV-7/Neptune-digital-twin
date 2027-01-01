@@ -129,15 +129,26 @@ describe( 'in the browser', () => {
 			return { id: one.dataset.city ?? one.dataset.game ?? one.dataset.world, left, right, top, bottom };
 
 		} ) );
-		const side = await boxes( '.orrery-side button' );
+		// (The column scrolls where it can't show all at once, and the games' row sideways when upright: each card
+		// is brought into view, then has to be all there, to the last one.)
+		const cards = page.locator( '.orrery-side button' ), side = [];
+		for ( let i = 0; i < await cards.count(); i ++ ) {
+
+			await cards.nth( i ).scrollIntoViewIfNeeded();
+			side.push( ( await boxes( '.orrery-side button' ) )[ i ] );
+
+		}
 		// (Upright, the worlds are one row scrolling sideways: only what's on the screen counts.)
 		const worlds = ( await boxes( '.orrery-worlds [role=radio]' ) ).filter( box => box.left < width );
-		assert.equal( side.length, 5 );
+		assert.equal( side.length, 7 );
+		// (Against each other, all at one scroll.)
+		const still = await boxes( '.orrery-side button' );
+		still.forEach( ( box, i ) => { for ( const other of still.slice( i + 1 ) ) assert.ok( box.right <= other.left || other.right <= box.left || box.bottom <= other.top || other.bottom <= box.top, `${ box.id } over ${ other.id }` ); } );
 		side.forEach( ( box, i ) => {
 
 			assert.ok( box.right - box.left >= 44 && box.bottom - box.top >= 44, `small: ${ JSON.stringify( box ) }` );
 			assert.ok( box.left >= 0 && box.top >= 0 && box.right <= width && box.bottom <= height, `off the screen: ${ JSON.stringify( box ) }` );
-			for ( const other of [ ...side.slice( i + 1 ), ...worlds ] ) assert.ok( box.right <= other.left || other.right <= box.left || box.bottom <= other.top || other.bottom <= box.top, `${ box.id } over ${ other.id }` );
+			for ( const other of worlds ) assert.ok( box.right <= other.left || other.right <= box.left || box.bottom <= other.top || other.bottom <= box.top, `${ box.id } over ${ other.id }` );
 
 		} );
 		await earthSheet( page );
