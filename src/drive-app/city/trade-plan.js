@@ -298,3 +298,32 @@ export const forecourts = plan => ( { rings: ( plan?.list ?? [] ).flatMap( ( { k
 	return [ ring( at, out, kind === 'dealer' ? Math.min( 24, long / 2 + 6 ) : Math.min( long / 2, kind === 'hotel' ? 4.5 : kind === 'cinema' ? 6 : kind === 'market' ? 14 : ( DOORWAY[ kind ] ?? 28 ) / 2 ), Math.min( room, kind === 'dealer' ? 15 : kind === 'cinema' ? 3.4 : 7 ) ), ...( goods ?? [] ).map( ( [ , u, d, turn ] ) => { const [ w, l ] = turn ? OUT[ kind ].half.toReversed() : OUT[ kind ].half; return ring( [ at[ 0 ] - out[ 1 ] * u + out[ 0 ] * ( d - l ), at[ 1 ] + out[ 0 ] * u + out[ 1 ] * ( d - l ) ], out, w, l * 2 ); } ), ...lane ? [ ring( lane.at, lane.out, lane.long / 2, 5.4 ) ] : [] ];
 
 } ) } );
+
+// A low building that's known to be a town hall, a library, a rink or a builders' store, but that the map has as no more than a building
+// (so it was given flats' or a house's walls), has walls of its own sort. Before the buildings are raised; `city` is the ready-made one.
+const WALLS = { hall: 'civic', library: 'civic', police: 'concrete_office', museum: 'civic', rink: 'metal_panel', rec: 'concrete_office', bowl: 'metal_panel', depot: 'metal_panel', market: 'metal_panel' };
+const HOMELY = new Set( [ 'stucco_apartments', 'lowrise_wood', 'house_shingle', 'house_siding', 'house_stucco', 'house_special', 'balcony_bands', 'ribbon' ] );
+export function rightWalls( city, trades = city.trades ) {
+
+	const spots = ( trades ?? [] ).filter( t => WALLS[ t[ 2 ] ] ), { styles, buildings } = city, changed = [];
+	if ( ! spots.length || ! styles ) return changed;
+	for ( const [ index, b ] of buildings.entries() ) {
+
+		if ( b[ 2 ] - b[ 1 ] > 160 || ! HOMELY.has( styles[ b[ 4 ] ] ) || ! Array.isArray( b[ 0 ] ) ) continue;
+		const flat = b[ 0 ];
+		let x0 = Infinity, y0 = Infinity, x1 = - Infinity, y1 = - Infinity;
+		for ( let i = 0; i < flat.length; i += 2 ) { x0 = Math.min( x0, flat[ i ] ); x1 = Math.max( x1, flat[ i ] ); y0 = Math.min( y0, flat[ i + 1 ] ); y1 = Math.max( y1, flat[ i + 1 ] ); }
+		const of = spots.filter( t => t[ 0 ] * 10 > x0 && t[ 0 ] * 10 < x1 && t[ 1 ] * 10 > y0 && t[ 1 ] * 10 < y1 );
+		if ( ! of.length ) continue;
+		const ring = []; for ( let i = 0; i < flat.length; i += 2 ) ring.push( [ flat[ i ], flat[ i + 1 ] ] );
+		const one = of.find( t => inside( ring, t[ 0 ] * 10, t[ 1 ] * 10 ) );
+		// (A museum in an old house is left a house, and a corner grocery's under somebody's flat.)
+		if ( ! one || one[ 2 ] === 'museum' && styles[ b[ 4 ] ].startsWith( 'house' ) || one[ 2 ] === 'market' && ( x1 - x0 ) * ( y1 - y0 ) < 150000 ) continue;
+		let style = styles.indexOf( WALLS[ one[ 2 ] ] );
+		if ( style < 0 ) style = styles.push( WALLS[ one[ 2 ] ] ) - 1;
+		b[ 4 ] = style; changed.push( [ index, one[ 2 ], one[ 4 ] ] );
+
+	}
+	return changed;
+
+}

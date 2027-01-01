@@ -1,7 +1,7 @@
 // City Drive's car dealers, garages, drive-throughs, car washes and self-storage (trade-plan.js, trade.js).
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import { baysOf, forecourts, planTrades, tradeOf } from '../src/drive-app/city/trade-plan.js';
+import { rightWalls, baysOf, forecourts, planTrades, tradeOf } from '../src/drive-app/city/trade-plan.js';
 import { buildTrades } from '../src/drive-app/city/trade.js';
 
 const block = ( x0, y0, x1, y1, high = 6, more = {} ) => ( { ring: [ [ x0, y0 ], [ x1, y0 ], [ x1, y1 ], [ x0, y1 ] ], area: ( x1 - x0 ) * ( y1 - y0 ), high, ...more } );
@@ -133,5 +133,15 @@ test( 'a hotel and a cinema leave the shops in their building', () => {
 	assert.ok( list[ 0 ].over );
 	// No sidewalk, no porch.
 	assert.equal( planTrades( [ [ 0, 10, 'hotel', 1, 'Hill Hotel' ] ], [ tower ], { streets: [ [ - 300, - 6, 300, - 6, 5 ] ], free: ( x, y ) => y < 0 && y > - 1.2 } ).list.length, 0 );
+
+} );
+
+test( 'a low rink the map has as flats gets its own walls, and an old house with a museum in it stays a house', () => {
+
+	const at = ( x, y, high, style, half = 300 ) => [ [ x - half, y - half, x + half, y - half, x + half, y + half, x - half, y + half ], 0, high, '#ffffff', style ], city = { styles: [ 'stucco_apartments', 'house_shingle' ], buildings: [ at( 0, 0, 90, 0 ), at( 1000, 0, 90, 1 ), at( 2000, 0, 300, 0 ), at( 3000, 0, 90, 0, 100 ) ] };
+	const changed = rightWalls( city, [ [ 2, 1, 'rink', 1, 'A' ], [ 100, 0, 'museum', 1, 'B' ], [ 200, 0, 'library', 1, 'C' ], [ 300, 0, 'market', 1, 'D' ] ] );
+	assert.deepEqual( changed.map( c => c[ 1 ] ), [ 'rink' ] );
+	assert.equal( city.styles[ city.buildings[ 0 ][ 4 ] ], 'metal_panel' );
+	assert.deepEqual( city.buildings.slice( 1 ).map( b => b[ 4 ] ), [ 1, 0, 0 ] );
 
 } );

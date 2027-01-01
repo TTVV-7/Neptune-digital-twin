@@ -63,7 +63,7 @@ import { buildPlatforms } from './platforms.js';
 import { buildSheds, hallTest } from './sheds.js';
 import { buildServices } from './services.js';
 import { buildTrades } from './trade.js';
-import { forecourts, planTrades, porchesOf } from './trade-plan.js';
+import { rightWalls, forecourts, planTrades, porchesOf } from './trade-plan.js';
 import { serviceZone } from './services-plan.js';
 import { buildBreakwaters } from './breakwaters.js';
 import { buildWeirs, flowWeirs } from './weirs.js';
@@ -1511,6 +1511,7 @@ async function openCity( id, { hold = false } = {} ) {
 
 		await stage( 0.3, 'Raising the buildings', 'buildings' );
 		if ( GROUND ) await loadGround();
+		if ( ! spec.place ) rightWalls( data );
 		const exclude = hero || icons?.replaced.size ? new Set( [ ...hero ? replacedBy( data.buildings ) : [], ...icons?.replaced ?? [] ] ) : undefined;
 		// (A listed city's a lot to hold twice over: not on a phone.)
 		if ( ! spec.place && ! touch ) shapes = orHere( shapeCity( { city: data, look: lookOf( spec ), exclude, extras } ) );
