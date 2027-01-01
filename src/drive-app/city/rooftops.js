@@ -1,4 +1,5 @@
 import { BoxGeometry, BufferAttribute, Color, ConeGeometry, CylinderGeometry, Group } from 'three';
+import { RoundedBoxGeometry } from 'three/examples/jsm/geometries/RoundedBoxGeometry.js';
 import { mergeGeometries } from 'three/examples/jsm/utils/BufferGeometryUtils.js';
 import { bush, paintedMaterial } from './bushes.js';
 import { footprintBox, insideRing } from './build.js';
@@ -57,6 +58,8 @@ export function ownPaint( geometry ) {
 }
 
 export const box = ( w, h, d, hex, x, y, z, tilt ) => part( new BoxGeometry( w, h, d ), hex, x, y + h / 2, z, tilt );
+// The same with its edges rounded off, as moulded plastic and pressed steel are (108 triangles to a box's 12).
+export const soft = ( w, h, d, hex, x, y, z, r = 0.04 ) => part( new RoundedBoxGeometry( w, h, d, 1, r ), hex, x, y + h / 2, z );
 export const drum = ( r, h, hex, x, y, z, sides = 12 ) => part( new CylinderGeometry( r, r, h, sides ), hex, x, y + h / 2, z );
 
 export { bush };

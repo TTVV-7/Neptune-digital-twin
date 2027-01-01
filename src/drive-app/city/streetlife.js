@@ -11,7 +11,7 @@ import { hasKerb, hasThings, streetNames } from './new-york-plan.js';
 import { paint } from './models.js';
 import { planPlazas, plazaKit } from './plazas.js';
 import { asian, eastern, indian } from './regions.js';
-import { box, bush, drum, part } from './rooftops.js';
+import { box, bush, drum, part, soft } from './rooftops.js';
 import { characterOf } from './street-character.js';
 import { regionOf } from './shop-fronts.js';
 import { smashing } from './smash.js';
@@ -72,7 +72,7 @@ function makeKit() {
 		giveway: mergeGeometries( [ drum( 0.035, 2.5, POST, 0, 0, 0, 6 ), triangle( 0.46, 0.02, 0x9a9fa3, 0.036 ), triangle( 0.46, 0.012, 0xc0252b, 0.052 ), triangle( 0.27, 0.012, 0xf4f4f0, 0.064 ) ] ),
 		tomare: mergeGeometries( [ drum( 0.035, 2.5, POST, 0, 0, 0, 6 ), triangle( 0.47, 0.02, 0xf4f4f0, 0.036 ), triangle( 0.43, 0.012, 0xc0252b, 0.052 ), box( 0.36, 0.09, 0.012, 0xf4f4f0, 0, 2.22, 0.058 ) ] ),
 		bin: mergeGeometries( [ drum( 0.3, 0.9, 0x2f4f3a, 0, 0, 0, 10 ), drum( 0.33, 0.1, 0x1f2a24, 0, 0.9, 0, 10 ), box( 0.3, 0.14, 0.02, 0x0e0f10, 0, 0.66, 0.3 ) ] ),
-		newsbox: mergeGeometries( [ box( 0.12, 0.4, 0.12, DARK, 0, 0, 0 ), box( 0.48, 0.8, 0.42, 0xffffff, 0, 0.4, 0 ), box( 0.38, 0.4, 0.02, 0x20262c, 0, 0.72, 0.21 ) ] ),
+		newsbox: mergeGeometries( [ box( 0.36, 0.04, 0.32, DARK, 0, 0, 0 ), box( 0.12, 0.4, 0.12, DARK, 0, 0, 0 ), soft( 0.48, 0.8, 0.42, 0xffffff, 0, 0.36, 0, 0.05 ), box( 0.38, 0.4, 0.02, 0x20262c, 0, 0.68, 0.205 ), box( 0.32, 0.34, 0.012, 0xd9d6cc, 0, 0.7, 0.212 ), box( 0.28, 0.06, 0.01, 0x2b2e31, 0, 0.95, 0.217 ), box( 0.22, 0.03, 0.04, 0x9aa0a3, 0, 0.6, 0.215 ), soft( 0.16, 0.13, 0.2, 0x6f7578, 0.12, 1.14, 0, 0.03 ) ] ),
 		mailbox: mergeGeometries( [
 			...[ [ - 0.22, - 0.18 ], [ 0.22, - 0.18 ], [ 0.22, 0.18 ], [ - 0.22, 0.18 ] ].map( ( [ x, z ] ) => box( 0.06, 0.3, 0.06, DARK, x, 0, z ) ),
 			box( 0.6, 0.8, 0.5, 0xc2252c, 0, 0.3, 0 ), part( new CylinderGeometry( 0.25, 0.25, 0.6, 10, 1, false, 0, Math.PI ).rotateZ( Math.PI / 2 ), 0xc2252c, 0, 1.1, 0 ),

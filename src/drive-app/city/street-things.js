@@ -6,7 +6,7 @@ import { INSTEAD } from './kerb-finds-plan.js';
 import { carless } from './regions.js';
 import { KERBS, hasKerb } from './new-york-plan.js';
 import { hash } from './shop-fronts.js';
-import { box, bush, drum, part, ownPaint } from './rooftops.js';
+import { box, bush, drum, part, ownPaint, soft } from './rooftops.js';
 import { setGoods } from './york-goods.js';
 
 // What stands along the streets of a built place, where the map says little: by the rules of the kerb
@@ -36,7 +36,7 @@ function makeStreetKit() {
 			part( new CylinderGeometry( 0.065, 0.065, 0.4, 8 ).rotateZ( Math.PI / 2 ), 0xd8d8d4, 0, 0.42, 0 ), part( new CylinderGeometry( 0.085, 0.085, 0.16, 8 ).rotateX( Math.PI / 2 ), 0xd8d8d4, 0, 0.4, 0.13 ) ] ),
 		kerbpost: mergeGeometries( [ drum( 0.075, 0.92, IRON, 0, 0, 0, 8 ), drum( 0.1, 0.1, IRON, 0, 0, 0, 8 ), drum( 0.09, 0.05, IRON, 0, 0.8, 0, 8 ), part( new IcosahedronGeometry( 0.085, 1 ), IRON, 0, 0.96, 0 ), drum( 0.079, 0.07, 0xc9ccc8, 0, 0.66, 0, 8 ) ] ),
 		pillarbox: ownPaint( mergeGeometries( [ drum( 0.24, 0.12, 0x17181a, 0, 0, 0, 14 ), drum( 0.22, 1.32, WHITE, 0, 0.1, 0, 14 ), drum( 0.26, 0.07, WHITE, 0, 1.4, 0, 14 ), part( new ConeGeometry( 0.25, 0.1, 14 ), WHITE, 0, 1.52, 0 ), box( 0.24, 0.045, 0.02, 0x101010, 0, 1.2, 0.215 ), box( 0.18, 0.13, 0.012, 0xf0eee6, 0, 0.96, 0.217 ) ] ) ),
-		letterbox: ownPaint( mergeGeometries( [ box( 0.1, 0.75, 0.1, DARK, 0, 0, 0 ), box( 0.46, 0.62, 0.36, WHITE, 0, 0.72, 0 ), box( 0.5, 0.05, 0.4, WHITE, 0, 1.33, 0 ), box( 0.32, 0.045, 0.02, 0x15161a, 0, 1.18, 0.18 ), box( 0.2, 0.14, 0.012, 0xf0eee6, 0, 0.92, 0.182 ) ] ) ),
+		letterbox: ownPaint( mergeGeometries( [ box( 0.1, 0.75, 0.1, DARK, 0, 0, 0 ), box( 0.3, 0.03, 0.26, DARK, 0, 0, 0 ), soft( 0.46, 0.64, 0.36, WHITE, 0, 0.72, 0, 0.05 ), soft( 0.5, 0.09, 0.42, WHITE, 0, 1.31, 0.01, 0.04 ), box( 0.34, 0.05, 0.02, 0x15161a, 0, 1.19, 0.176 ), box( 0.38, 0.02, 0.05, WHITE, 0, 1.245, 0.19 ), box( 0.2, 0.14, 0.012, 0xf0eee6, 0, 0.94, 0.182 ), box( 0.03, 0.05, 0.02, 0x9aa0a3, 0.17, 0.84, 0.178 ) ] ) ),
 		usmail: mergeGeometries( [ ...[ [ - 0.24, - 0.2 ], [ 0.24, - 0.2 ], [ 0.24, 0.2 ], [ - 0.24, 0.2 ] ].map( ( [ x, z ] ) => box( 0.06, 0.16, 0.06, 0x20355a, x, 0, z ) ), box( 0.62, 0.86, 0.54, 0x25447c, 0, 0.14, 0 ),
 			part( new CylinderGeometry( 0.27, 0.27, 0.62, 12, 1, false, 0, Math.PI ).rotateZ( Math.PI / 2 ), 0x25447c, 0, 1, 0 ), box( 0.44, 0.05, 0.02, 0x121a2a, 0, 0.98, 0.268 ) ] ),
 		// (A dark frame round a lit window of three rows of bottles and cans, a button under each, the coins at the right, the hatch at the foot.)

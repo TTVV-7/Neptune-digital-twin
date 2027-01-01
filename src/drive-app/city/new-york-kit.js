@@ -572,9 +572,24 @@ export const bike = ( m, z, hex, lean = 0 ) => {
 // Papers' boxes in a row, each its own colour.
 const newsBox = ( m, x, hex, tall = 1.08 ) => {
 
-	m.box( x, tall / 2 + 0.12, 0, 0.44, tall - 0.24, 0.42, hex );
+	m.box( x, tall / 2 + 0.1, 0, 0.44, tall - 0.28, 0.42, hex, 'xXzZ' );
 	m.box( x, 0.06, 0, 0.34, 0.14, 0.34, DARK, 'xXzZ' );
-	m.box( x, tall + 0.02, 0.01, 0.47, 0.05, 0.46, hex );
+	m.box( x, 0.15, 0, 0.46, 0.06, 0.44, DARK, 'xXYzZ' );
+	// Its hood slopes down to both sides of the sidewalk, with the coin box standing on it.
+	const top = tall + 0.06, eave = tall - 0.05, W = 0.235, D = 0.235;
+	for ( const s of [ 1, - 1 ] ) {
+
+		m.quad( [ x - W * s, eave, D * s ], [ x + W * s, eave, D * s ], [ x + W * s, top, 0.09 * s ], [ x - W * s, top, 0.09 * s ], hex );
+		m.quad( [ x - W * s, eave - 0.05, D * s ], [ x + W * s, eave - 0.05, D * s ], [ x + W * s, eave, D * s ], [ x - W * s, eave, D * s ], hex );
+		m.quad( [ x + W * s, eave - 0.05, D * s ], [ x + W * s, eave - 0.05, - D * s ], [ x + W * s, top, - 0.09 * s ], [ x + W * s, top, 0.09 * s ], hex );
+		// The paper's name along its side: a pale band and a dark one.
+		m.quad( [ x + 0.222 * s, tall * 0.56, 0.17 * s ], [ x + 0.222 * s, tall * 0.56, - 0.17 * s ], [ x + 0.222 * s, tall * 0.84, - 0.17 * s ], [ x + 0.222 * s, tall * 0.84, 0.17 * s ], 0xe9e6dc );
+		m.quad( [ x + 0.223 * s, tall * 0.68, 0.14 * s ], [ x + 0.223 * s, tall * 0.68, - 0.14 * s ], [ x + 0.223 * s, tall * 0.78, - 0.14 * s ], [ x + 0.223 * s, tall * 0.78, 0.14 * s ], DARK );
+
+	}
+
+	m.quad( [ x - W, top, 0.09 ], [ x + W, top, 0.09 ], [ x + W, top, - 0.09 ], [ x - W, top, - 0.09 ], hex );
+	m.box( x + 0.1, top + 0.06, 0, 0.13, 0.12, 0.15, 0x7d8488, 'xXYzZ' );
 	for ( const s of [ 1, - 1 ] ) {
 
 		m.quad( [ x - 0.17 * s, tall * 0.55, s * 0.214 ], [ x + 0.17 * s, tall * 0.55, s * 0.214 ], [ x + 0.17 * s, tall * 0.93, s * 0.214 ], [ x - 0.17 * s, tall * 0.93, s * 0.214 ], 0xe6e6e0, 'paper' );
