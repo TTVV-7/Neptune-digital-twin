@@ -11,7 +11,8 @@ const plan = ( trades, buildings, more = {} ) => planTrades( trades, buildings, 
 test( 'what a business is', () => {
 
 	for ( const [ word, name, want ] of [ [ 'auto_dealer', 'Hill Motors', 'dealer' ], [ 'used_auto_dealer', 'Cost Less Cars', 'dealer' ], [ 'auto_dealer', 'A Person - Sales Excellence', null ], [ 'automotive_repair', 'One Stop', 'repair' ], [ 'automotive_repair', 'Mobile Mechanic', null ],
-		[ 'tire_shop', 'Tires', 'repair' ], [ 'car_wash', 'Mr. Wash', 'wash' ], [ 'self_storage_facility', 'Maple Self Storage', 'storage' ], [ 'storage_facility', 'Smart Movers', null ], [ 'fast_food_restaurant', 'Burgers', 'fast' ], [ 'restaurant', 'Bistro', null ], [ null, '', null ] ] ) assert.equal( tradeOf( word, name ), want, `${ word } ${ name }` );
+		[ 'tire_shop', 'Tires', 'repair' ], [ 'car_wash', 'Mr. Wash', 'wash' ], [ 'self_storage_facility', 'Maple Self Storage', 'storage' ], [ 'storage_facility', 'Smart Movers', null ], [ 'fast_food_restaurant', 'Burgers', 'fast' ], [ 'restaurant', 'Bistro', null ], [ null, '', null ],
+		[ 'hotel', 'Victorian Hotel', 'hotel' ], [ 'hotel', 'Hotel Reviews', null ], [ 'movie_theater', 'Film Board', null ], [ 'theatre_venue', 'Orpheum Theatre', 'cinema' ], [ 'grocery_store', 'T & T', 'market' ], [ 'grocery_store', 'The Milkman', null ] ] ) assert.equal( tradeOf( word, name ), want, `${ word } ${ name }` );
 
 } );
 
@@ -52,18 +53,27 @@ test( 'a garage has the doors its front has room for', () => {
 
 test( 'drawn, one of each, on level ground and on a slope', () => {
 
-	const buildings = [ 0, 1, 2, 3, 4 ].map( i => block( i * 70 - 12, 0, i * 70 + 12, 20, 5.5 ) ), kinds = [ 'dealer', 'repair', 'fast', 'wash', 'storage' ];
+	const buildings = [ 0, 1, 2, 3, 4, 5, 6, 7 ].map( i => block( i * 70 - 12, 0, i * 70 + 12, i > 4 ? 40 : 20, i > 5 ? 24 : 5.5 ) ), kinds = [ 'dealer', 'repair', 'fast', 'wash', 'storage', 'market', 'cinema', 'hotel' ];
 	for ( const lie of [ () => 3, ( x, y ) => 3 + x * 0.02 + y * 0.03 ] ) {
 
 		const made = plan( kinds.map( ( kind, i ) => [ i * 70, 10, kind, 1, `${ kind } Storage` ] ), buildings, { lie } ), { group, solid, count, signs } = buildTrades( made, lie );
-		assert.deepEqual( kinds.map( kind => count[ kind ] ), [ 1, 1, 1, 1, 1 ] );
+		assert.deepEqual( kinds.map( kind => count[ kind ] ), kinds.map( () => 1 ) );
 		assert.ok( solid.children.length && signs.length >= 5 );
 		let triangles = 0;
 		group.traverse( o => { const p = o.geometry?.attributes.position; if ( ! p ) return; triangles += p.count / 3; for ( let i = 0; i < p.array.length; i ++ ) assert.ok( Number.isFinite( p.array[ i ] ) ); } );
-		assert.ok( triangles < 9000, String( triangles ) );
-		for ( const s of signs ) assert.ok( s.wide > 0.4 && s.tall > 0.2 && s.at[ 1 ] > 3.5 );
+		assert.ok( triangles < 16000, String( triangles ) );
+		for ( const s of signs ) assert.ok( s.wide > 0.4 && s.tall > 0.2 && s.at[ 1 ] > 2.5 );
 		assert.ok( forecourts( made ).rings.every( ring => ring.length === 8 && ring.every( Number.isInteger ) ) );
 
 	}
+
+} );
+
+test( 'a hotel and a cinema leave the shops in their building', () => {
+
+	const tower = block( - 15, 0, 15, 30, 60 ), { list } = plan( [ [ 0, 10, 'hotel', 1, 'Hill Hotel' ] ], [ tower ], { shops: Array.from( { length: 8 }, ( _, i ) => [ i * 20 - 80, 30 ] ) } );
+	assert.ok( list[ 0 ].over );
+	// No sidewalk, no porch.
+	assert.equal( planTrades( [ [ 0, 10, 'hotel', 1, 'Hill Hotel' ] ], [ tower ], { streets: [ [ - 300, - 6, 300, - 6, 5 ] ], free: ( x, y ) => y < 0 && y > - 1.2 } ).list.length, 0 );
 
 } );

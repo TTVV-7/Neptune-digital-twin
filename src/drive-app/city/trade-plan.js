@@ -11,9 +11,14 @@ const KINDS = [
 	[ 'storage', /^(self_)?storage_facility$/, /storage|lager|stockage|almacen|almacén|depot/i ],
 	[ 'fast', /^fast_food_restaurant$/, null ],
 	[ 'repair', /^(automotive_repair|auto_body_shop|automotive_service|tire_(shop|dealer_and_repair)|auto_glass_service|truck_repair|auto_electrical_repair|oil_change_station|transmission_repair)$/, null ],
+	[ 'market', /^(grocery_store|supermarket)$/, /super|hyper|market|march[eé]|markt|mercado|foods?\b|grocer|safeway|save.?on|no ?frills|t ?& ?t|h ?mart|loblaw|sobeys|metro\b|iga\b|walmart|costco|kroger|trader joe|publix|aldi|lidl|tesco|sainsbury|asda|morrisons|waitrose|co-?op|carrefour|auchan|leclerc|intermarch|rewe|edeka|netto|penny|spar|migros|billa|albert heijn|jumbo|ica\b|coles|woolworths|countdown|mercadona|esselunga|conad|マルエツ|スーパー|イオン|西友|超市|마트/i ],
+	[ 'cinema', /^(movie_theater|theatre_venue|theater|theatrical_production)$/, /cinema|cine\b|cin[eé]\b|cineplex|theat(re|er)|movie|odeon|playhouse|opera|kino|teatro?\b|th[eé][aâ]tre|シネマ|映画|劇場|影城|戲院|극장/i ],
+	[ 'hotel', /^(hotel|motel|hostel|resort|lodging|inn|bed_and_breakfast)$/, /hotel|h[oô]tel|hostel|motel|\binn\b|suites|lodge|hyatt|hilton|marriott|sheraton|westin|ramada|ホテル|酒店|호텔/i ],
 ];
+// (Those that only add a porch and a sign over their door: whatever shops share the building stay.)
+const OVER = new Set( [ 'cinema', 'hotel', 'market' ] );
 // (Somebody who sells for a dealer, or comes to you, isn't a place.)
-const NOT_ONE = /mobile|sales (rep|consult|excell)|\b(broker|finance|insurance|locksmith|towing|academy|school)\b/i;
+const NOT_ONE = /mobile|sales (rep|consult|excell)|\b(broker|finance|insurance|locksmith|towing|academy|school|reviews?|booking|agency|apartments?|residences|supplies|productions?|company|society|conference|catering|wholesale)\b/i;
 
 // (A record nobody's sure of may be a salesman's own name, which doesn't go on a wall: only one that says what it does.)
 const SAYS = /auto|motor|\bcars?\b|garage|tyre|tire|wash|storage|lube|collision|glass|brake|muffler|transmission|radiator|burger|pizza|chicken|donut|taco|grill|truck|tuning|werkstatt|officine|taller/i;
@@ -34,8 +39,11 @@ const FITS = {
 	storage: { least: 220, most: 30000, high: 18, front: 9, apart: 60, shared: 2, near: 20 },
 	fast: { least: 90, most: 720, high: 9, front: 7, apart: 30, shared: 1, near: 12 },
 	repair: { least: 70, most: 3200, high: 11, front: 5.4, apart: 14, shared: 2, near: 9 },
+	market: { least: 650, most: 20000, high: 20, front: 12, apart: 60, shared: 7, near: 14 },
+	cinema: { least: 260, most: 24000, high: 70, front: 8, apart: 34, shared: 90, near: 12 },
+	hotel: { least: 160, most: 16000, high: 420, front: 7, apart: 26, shared: 90, near: 12 },
 };
-const FIRST = [ 'dealer', 'fast', 'wash', 'storage', 'repair' ];
+const FIRST = [ 'dealer', 'fast', 'wash', 'storage', 'repair', 'market', 'cinema', 'hotel' ];
 const hash = s => { let h = 2166136261; for ( const c of String( s ) ) h = Math.imul( h ^ c.charCodeAt( 0 ), 16777619 ); h = Math.imul( h ^ h >>> 13, 1274126177 ); return ( h ^ h >>> 16 ) >>> 0; };
 const MOST = 90, CARS = 420, EACH = 46;
 
@@ -99,15 +107,17 @@ export function planTrades( trades, buildings, { streets = [], shops = [], free 
 
 			}
 			const clear = clearOf( ...at, nx, ny, wide, 18 );
-			return { at, out: [ nx, ny ], long, room: Math.min( room, clear + 0.5 ), clear, tilt: level( ...at, nx, ny, long ), score: Math.min( long, 30 ) * faces / ( 16 + room ) * Math.min( 1, clear / ( kind === 'fast' ? 3 : 8 ) ) };
+			return { at, out: [ nx, ny ], long, room: Math.min( room, clear + 0.5 ), clear, tilt: level( ...at, nx, ny, Math.min( long, kind === 'market' ? 17 : OVER.has( kind ) ? 9 : 36 ) ), score: Math.min( long, 30 ) * faces / ( 16 + room ) * Math.min( 1, clear / ( kind === 'fast' ? 3 : 8 ) ) };
 
 		} );
 		const good = walls.filter( w => w.long >= fits.front && w.clear >= 2 && w.tilt < 1.6 ).sort( ( p, q ) => q.score - p.score ), front = good[ 0 ];
 		if ( ! front || list.some( one => one.kind === kind && Math.hypot( one.at[ 0 ] - front.at[ 0 ], one.at[ 1 ] - front.at[ 1 ] ) < fits.apart ) ) continue;
-		const one = { kind, name, seed: hash( name + Math.round( x ) ), at: front.at, out: front.out, long: front.long, room: front.room, high: b.high, index };
+		const one = { kind, name, seed: hash( name + Math.round( x ) ), at: front.at, out: front.out, long: front.long, room: front.room, high: b.high, index, ...OVER.has( kind ) ? { over: true } : {} };
 		if ( kind === 'storage' ) one.doors = good.filter( w => w.clear >= 3.5 ).slice( 0, 6 ).map( ( { at, out, long } ) => ( { at, out, long } ) );
 		// (The lane goes along a side with the width for it, past the window.)
 		if ( kind === 'fast' ) { const side = good.filter( w => w !== front && w.long > 9 && w.clear >= 5.5 ).sort( ( p, q ) => q.long - p.long )[ 0 ]; if ( side ) one.lane = { at: side.at, out: side.out, long: side.long }; }
+		// (A porch needs a sidewalk, and may be a motel's with a drive under it.)
+		if ( one.over && front.room < ( kind === 'market' ? 2 : 2.6 ) ) continue;
 		taken.add( index );
 		list.push( one );
 
@@ -172,10 +182,13 @@ export function baysOf( { long, seed } ) {
 
 }
 
+/** Where those that share their building have their door: no shop's there. `wide` along the wall (m). */
+export const porchesOf = plan => ( plan?.list ?? [] ).filter( one => one.over ).map( ( { kind, at, out, long } ) => ( { at, out, wide: Math.min( long - 0.6, kind === 'hotel' ? 5.4 : kind === 'cinema' ? 7.6 : 17 ) } ) );
+
 /** Their forecourts, for what mustn't stand there: { rings } in decimetres, as grounds-plan.js's groundsTest takes them. */
 export const forecourts = plan => ( { rings: ( plan?.list ?? [] ).flatMap( ( { kind, at, out, long, room, lane } ) => {
 
 	const ring = ( [ x, y ], [ nx, ny ], w, d ) => [ [ - w, 0 ], [ w, 0 ], [ w, d ], [ - w, d ] ].flatMap( ( [ u, v ] ) => [ x - ny * u + nx * v, y + nx * u + ny * v ].map( q => Math.round( q * 10 ) ) );
-	return [ ring( at, out, kind === 'dealer' ? Math.min( 24, long / 2 + 6 ) : Math.min( long / 2, 14 ), Math.min( room, kind === 'dealer' ? 15 : 7 ) ), ...lane ? [ ring( lane.at, lane.out, lane.long / 2, 5.4 ) ] : [] ];
+	return [ ring( at, out, kind === 'dealer' ? Math.min( 24, long / 2 + 6 ) : Math.min( long / 2, kind === 'hotel' ? 4.5 : kind === 'cinema' ? 6 : 14 ), Math.min( room, kind === 'dealer' ? 15 : kind === 'cinema' ? 3.4 : 7 ) ), ...lane ? [ ring( lane.at, lane.out, lane.long / 2, 5.4 ) ] : [] ];
 
 } ) } );
