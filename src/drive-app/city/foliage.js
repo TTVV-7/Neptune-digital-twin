@@ -2,6 +2,7 @@ import { BufferAttribute, BufferGeometry, DoubleSide, DynamicDrawUsage, Group, I
 import { GLTFLoader } from 'three/examples/jsm/loaders/GLTFLoader.js';
 import { MeshoptDecoder } from 'three/addons/libs/meshopt_decoder.module.js';
 import { packed } from './packed.js';
+import { SNOW_COLOUR, SNOWFALL } from './snow.js';
 import { SWAY_GLSL, WIND } from './wind.js';
 
 // The city's trees and shrubs: real branches with cards of leaves on them (kit/foliage.glb, grown by
@@ -214,16 +215,18 @@ function leafMaterial( map ) {
 	material.name = 'foliage';
 	material.onBeforeCompile = shader => {
 
-		Object.assign( shader.uniforms, { windTime: WIND.time, windPush: WIND.push, windSpeed: WIND.speed } );
+		Object.assign( shader.uniforms, { windTime: WIND.time, windPush: WIND.push, windSpeed: WIND.speed }, SNOWFALL );
 		shader.vertexShader = shader.vertexShader
 			.replace( '#include <common>', `#include <common>
 ${ SWAY_GLSL }
+uniform float snowLaid;
+varying float vSnowed;
 // (Its colour: how dark it is there, over the picture's; a: 1 a leaf, 0 bark.)
 attribute vec4 shade;
 #ifdef USE_INSTANCING
-	// (The tree's own tint, half its value; and which share of the speckle it's drawn on, from and to.)
+	// (The tree's own tint, half its value; and which share of the speckle it's drawn on, from and to, then how snowy it is.)
 	attribute vec4 own;
-	attribute vec2 keep;
+	attribute vec4 keep;
 #endif
 varying vec4 vShade;
 varying float vInside;
@@ -236,7 +239,7 @@ vKeep = vec2( 0.0, 1.0 );
 #ifdef USE_INSTANCING
 	leafWorld = modelMatrix * instanceMatrix;
 	ownTint = own.rgb * 2.0;
-	vKeep = keep;
+	vKeep = keep.xy;
 #endif
 #ifdef USE_INSTANCING
 	// (By a road, the boughs that hang low are held up off the lanes: all of them away from the trunk, less the higher they are.)
@@ -249,7 +252,13 @@ transformed = windSway( transformed, leafWorld, 1.0, shade.a );
 // (Its darks softer the further off it is, on the way to the far picture's, which has them mixed together.)
 float softer = 0.42 * shade.a * smoothstep( 35.0, 105.0, distance( leafWorld[ 3 ].xyz, cameraPosition ) );
 vShade = vec4( mix( shade.rgb, vec3( 0.95 ), softer ) * mix( vec3( 1.0 ), ownTint, shade.a ), shade.a );
-vInside = shade.g;` )
+vInside = shade.g;
+// Snow lies on what faces up, and least deep in the crown.
+float snowy = snowLaid;
+#ifdef USE_INSTANCING
+	snowy = max( snowy, keep.z );
+#endif
+vSnowed = snowy * smoothstep( -0.30, 0.55, normalize( mat3( leafWorld ) * objectNormal ).y ) * mix( 0.3, 1.0, smoothstep( 0.35, 0.8, shade.g ) ) * ( 0.35 + 0.65 * shade.a );` )
 			.replace( '#include <project_vertex>', `#include <project_vertex>
 vSunlit = sunAt( ( leafWorld * vec4( transformed, 1.0 ) ).xyz, normalize( mat3( leafWorld ) * objectNormal ) );` );
 		shader.fragmentShader = shader.fragmentShader
@@ -257,6 +266,7 @@ vSunlit = sunAt( ( leafWorld * vec4( transformed, 1.0 ) ).xyz, normalize( mat3( 
 varying vec4 vShade;
 varying float vInside;
 varying float vSunlit;
+varying float vSnowed;
 ${ SPECKLE }` )
 			.replace( '#include <map_fragment>', `
 { float s = speckle( gl_FragCoord.xy ); if ( s < vKeep.x || s >= vKeep.y ) discard; }
@@ -272,13 +282,14 @@ float edgeOn = abs( dot( normalize( cardFace + vec3( 0.0, 0.0, 1e-12 ) ), normal
 diffuseColor.a *= mix( 1.0, smoothstep( 0.04, 0.22, edgeOn ), vShade.a );
 // (Real leaves are a greyer green than the picture's.)
 diffuseColor.rgb *= mix( leafTexel.rgb, vec3( dot( leafTexel.rgb, vec3( 0.3, 0.6, 0.1 ) ) ), 0.17 * vShade.a ) * vShade.rgb;
+if ( vSnowed > 0.0 ) diffuseColor.rgb = mix( diffuseColor.rgb, ${ SNOW_COLOUR } * ( 0.55 + 0.45 * vInside ), smoothstep( 0.25, 0.75, vSnowed + ( leafTexel.g - 0.45 ) * 0.5 ) * 0.9 );
 float leafy = vShade.a, leafShade = vInside;` )
 			// (The normals are the crown's, whichever side of a card you see.)
 			.replace( '#include <normal_fragment_begin>', CROWN_NORMAL )
 			.replace( '#include <lights_fragment_end>', LEAF_LIGHT );
 
 	};
-	material.customProgramCacheKey = () => 'foliage';
+	material.customProgramCacheKey = () => 'foliage2';
 	// (A copy for one falling tree, impacts.js's: the same shader, not three.js's plain one.)
 	material.clone = () => Object.assign( Material.prototype.clone.call( material ), { onBeforeCompile: material.onBeforeCompile, customProgramCacheKey: material.customProgramCacheKey } );
 	return material;
@@ -295,7 +306,7 @@ function farMaterial( map, { box, columns, rows } ) {
 	const f = n => Number( n ).toFixed( 4 );
 	material.onBeforeCompile = shader => {
 
-		Object.assign( shader.uniforms, { treeBox: { value: box }, treeReach: REACH } );
+		Object.assign( shader.uniforms, { treeBox: { value: box }, treeReach: REACH }, SNOWFALL );
 		shader.vertexShader = shader.vertexShader
 			.replace( '#include <common>', `#include <common>
 // (place: where it stands and its scale; look: its tint, half its value, and its kind.)
@@ -303,6 +314,10 @@ attribute vec4 place;
 attribute vec4 look;
 // (How far its nearer self has faded in, in its place.)
 attribute float gone;
+// (And how snowy it is.)
+attribute float snow;
+uniform float snowLaid;
+varying float vSnowed;
 uniform float treeReach;
 uniform vec2 treeBox[ ${ box.length / 2 } ];
 varying vec4 vFrames;
@@ -331,7 +346,9 @@ vFrame = clamp( height3 - lower, 0.0, 1.0 );
 vec2 across = vec2( position.x * turned * 0.5 + 0.5, 0.5 - position.y * 0.5 ) * 0.985 + 0.0075;
 vec2 cell = vec2( mod( first, ${ f( columns ) } ), floor( first / ${ f( columns ) } ) );
 vFrames = vec4( cell + across, cell + vec2( 1.0, 0.0 ) + across ) / vec4( ${ f( columns ) }, ${ f( rows ) }, ${ f( columns ) }, ${ f( rows ) } );
-vOwn = look.rgb * 2.0 * mix( 0.94, 0.8, rise / 1.2217 );` )
+vOwn = look.rgb * 2.0 * mix( 0.94, 0.8, rise / 1.2217 );
+// (More of it seen from above.)
+vSnowed = max( snow, snowLaid ) * mix( 0.62, 0.95, rise / 1.2217 );` )
 			.replace( '#include <project_vertex>', `#include <project_vertex>
 if ( vKeep.x >= vKeep.y || place.w <= 0.0 ) gl_Position = vec4( 2.0, 2.0, 2.0, 1.0 );` );
 		shader.fragmentShader = shader.fragmentShader
@@ -339,6 +356,7 @@ if ( vKeep.x >= vKeep.y || place.w <= 0.0 ) gl_Position = vec4( 2.0, 2.0, 2.0, 1
 varying vec4 vFrames;
 varying float vFrame;
 varying vec3 vOwn;
+varying float vSnowed;
 ${ SPECKLE }` )
 			.replace( '#include <map_fragment>', `
 float treeSpeckle = speckle( gl_FragCoord.xy );
@@ -348,12 +366,13 @@ float treeMip = max( 0.0, 0.5 * log2( max( dot( treeDx, treeDx ), dot( treeDy, t
 ${ TOUCH ? 'vec4 treeTexel = textureGrad( map, vFrame > 0.5 ? vFrames.zw : vFrames.xy, dFdx( vFrames.xy ), dFdy( vFrames.xy ) );' : 'vec4 treeTexel = mix( texture2D( map, vFrames.xy ), texture2D( map, vFrames.zw ), vFrame );' }
 diffuseColor.a = min( 1.0, treeTexel.a * ( 1.0 + 0.22 * min( treeMip, 4.0 ) ) );
 diffuseColor.rgb *= mix( treeTexel.rgb, vec3( dot( treeTexel.rgb, vec3( 0.3, 0.6, 0.1 ) ) ), 0.17 ) * vOwn;
+if ( vSnowed > 0.0 ) { float lit_ = smoothstep( 0.0, 0.10, dot( treeTexel.rgb, vec3( 0.3, 0.6, 0.1 ) ) ); diffuseColor.rgb = mix( diffuseColor.rgb, ${ SNOW_COLOUR } * ( 0.45 + 0.55 * lit_ ), vSnowed * ( 0.35 + 0.65 * lit_ ) ); }
 float leafy = 1.0, leafShade = 0.7, vSunlit = 1.0;` )
 			.replace( '#include <normal_fragment_begin>', CROWN_NORMAL )
 			.replace( '#include <lights_fragment_end>', LEAF_LIGHT );
 
 	};
-	material.customProgramCacheKey = () => 'foliage-far';
+	material.customProgramCacheKey = () => 'foliage-far2';
 	return material;
 
 }
@@ -379,6 +398,8 @@ export class Planting {
 		this.close = new Set();
 		// Whether there's a roadway within r m of (x, z): props.js says.
 		this.byRoad = null;
+		// How white with snow the ground is at (x, z), 0 to 1: props.js says, where there's any.
+		this.snowAt = null;
 		// (How low each kind and size of tree hangs: liftOf's.)
 		this.lows = {};
 
@@ -435,7 +456,7 @@ export class Planting {
 			geometry.setAttribute( 'normal', new BufferAttribute( new Float32Array( [ 0, 0, 1, 0, 0, 1, 0, 0, 1, 0, 0, 1 ] ), 3 ) );
 			geometry.setAttribute( 'uv', new BufferAttribute( new Float32Array( [ 0, 1, 1, 1, 0, 0, 1, 0 ] ), 2 ) );
 			geometry.setIndex( [ 0, 1, 2, 2, 1, 3 ] );
-			const place = new Float32Array( n * 4 ), look = new Uint8Array( n * 4 );
+			const place = new Float32Array( n * 4 ), look = new Uint8Array( n * 4 ), snow = new Uint8Array( n );
 			let x0 = 1e9, y0 = 1e9, z0 = 1e9, x1 = - 1e9, y1 = - 1e9, z1 = - 1e9, tallest = 0;
 			list.forEach( ( id, i ) => {
 
@@ -444,6 +465,7 @@ export class Planting {
 				look.set( [ ...tree.tint.map( c => Math.min( 255, c * 127.5 ) ), kind.index ], i * 4 );
 				tallest = Math.max( tallest, tall );
 				x0 = Math.min( x0, tree.x ); x1 = Math.max( x1, tree.x ); z0 = Math.min( z0, tree.z ); z1 = Math.max( z1, tree.z ); y0 = Math.min( y0, tree.y ); y1 = Math.max( y1, tree.y + tall );
+				snow[ i ] = tree.snow = 255 * ( this.snowAt?.( tree.x, tree.z ) ?? 0 );
 				tree.in = geometry;
 				tree.at = i;
 
@@ -451,6 +473,7 @@ export class Planting {
 			geometry.setAttribute( 'place', new InstancedBufferAttribute( place, 4 ) );
 			geometry.setAttribute( 'look', new InstancedBufferAttribute( look, 4, true ) );
 			geometry.setAttribute( 'gone', new InstancedBufferAttribute( new Uint8Array( n ), 1, true ) );
+			geometry.setAttribute( 'snow', new InstancedBufferAttribute( snow, 1, true ) );
 			geometry.instanceCount = n;
 			const middle = new Vector3( ( x0 + x1 ) / 2, ( y0 + y1 ) / 2, ( z0 + z1 ) / 2 ), radius = Math.hypot( x1 - x0, y1 - y0, z1 - z0 ) / 2 + tallest * 0.6;
 			geometry.boundingSphere = new Sphere( middle, radius );
@@ -556,7 +579,7 @@ export class Planting {
 			l.mesh.visible = l.count > 0;
 			l.mesh.count = l.count;
 			if ( ! l.count ) continue;
-			for ( const [ attribute, each ] of [ [ l.mesh.instanceMatrix, 16 ], [ l.own, 4 ], [ l.keep, 2 ] ] ) {
+			for ( const [ attribute, each ] of [ [ l.mesh.instanceMatrix, 16 ], [ l.own, 4 ], [ l.keep, 4 ] ] ) {
 
 				attribute.clearUpdateRanges();
 				attribute.addUpdateRange( 0, l.count * each );
@@ -596,8 +619,9 @@ export class Planting {
 		m[ o + 15 ] = 1;
 		for ( let k = 0; k < 3; k ++ ) l.own.array[ i * 4 + k ] = Math.min( 255, tree.tint[ k ] * 127.5 );
 		l.own.array[ i * 4 + 3 ] = 255 * ( tree.lift ??= this.liftOf( tree ) ) / LIFT;
-		l.keep.array[ i * 2 ] = from * 255;
-		l.keep.array[ i * 2 + 1 ] = to * 255;
+		l.keep.array[ i * 4 ] = from * 255;
+		l.keep.array[ i * 4 + 1 ] = to * 255;
+		l.keep.array[ i * 4 + 2 ] = tree.snow;
 
 	}
 
@@ -609,7 +633,7 @@ export class Planting {
 		for ( const [ k, attribute ] of Object.entries( shape.attributes ) ) geometry.setAttribute( k, attribute );
 		geometry.setIndex( shape.index );
 		const own = new InstancedBufferAttribute( new Uint8Array( room * 4 ), 4, true ).setUsage( DynamicDrawUsage );
-		const keep = new InstancedBufferAttribute( new Uint8Array( room * 2 ), 2, true ).setUsage( DynamicDrawUsage );
+		const keep = new InstancedBufferAttribute( new Uint8Array( room * 4 ), 4, true ).setUsage( DynamicDrawUsage );
 		geometry.setAttribute( 'own', own );
 		geometry.setAttribute( 'keep', keep );
 		const mesh = new InstancedMesh( geometry, this.foliage.leafy, room );

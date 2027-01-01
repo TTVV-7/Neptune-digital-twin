@@ -2837,8 +2837,8 @@ export class Driver {
 				const left = root.worldToLocal( pivot.localToWorld( _trackL.set( - side, 0, wheel ) ) );
 				const right = bike ? null : root.worldToLocal( pivot.localToWorld( _trackR.set( side, 0, wheel ) ) );
 				const up = root.worldToLocal( pivot.localToWorld( _trackU.set( - side, 1, wheel ) ) ).sub( left ).normalize();
-				if ( soft ) this.groove ??= createTyreTracks( root, { life: Infinity, colour: this.dust ?? 0x9a948a, detail: this.effects?.detail ?? 1, lift: 0.05, fade: this.trackFade } );
-				( soft ? this.groove : this.tracks ).add( left, right, up, bike ? 0.15 : Math.max( 0.15, this.width * 0.11 ), skids ? scrub : dusty );
+				if ( soft ) this.groove ??= createTyreTracks( root, { life: Infinity, colour: this.dust ?? 0x9a948a, detail: this.effects?.detail ?? 1, lift: 0.05, fade: this.trackFade, grounds: skids } );
+				( soft ? this.groove : this.tracks ).add( left, right, up, bike ? 0.15 : Math.max( 0.15, this.width * 0.11 ), skids ? scrub : dusty, under?.ground );
 				// (Off one and onto the other: the next strip there starts afresh.)
 				( soft ? this.tracks : this.groove )?.lift();
 

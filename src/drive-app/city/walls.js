@@ -1,5 +1,6 @@
 import { NIGHT } from './lighting.js';
 import { SURFACE_GLSL } from './surface.js';
+import { SNOW_COLOUR, SNOW_GLSL, SNOWFALL } from './snow.js';
 import { REGIONS, regionAt, regionStyles } from './regions.js';
 import { GLASSES } from './walls-names.js';
 import { ESCAPES_TO } from './front-walls.js';
@@ -633,18 +634,22 @@ export function roofMaterial() {
 	const material = new MeshStandardMaterial( { side: DoubleSide, roughness: 0.85, metalness: 0, vertexColors: true } );
 	material.onBeforeCompile = shader => {
 
-		shader.uniforms.roofMap = { value: roofPictures() };
+		Object.assign( shader.uniforms, SNOWFALL, { roofMap: { value: roofPictures() } } );
 		shader.vertexShader = shader.vertexShader
 			.replace( '#include <common>', `#include <common>
 attribute vec3 roof;
-varying vec3 vRoof;` )
+varying vec3 vRoof;
+varying float vRoofUp;` )
 			.replace( '#include <begin_vertex>', `#include <begin_vertex>
-vRoof = roof;` );
+vRoof = roof;
+vRoofUp = abs( normal.y );` );
 		shader.fragmentShader = shader.fragmentShader
 			.replace( '#include <common>', `#include <common>
 precision highp sampler2DArray;
 uniform sampler2DArray roofMap;
 varying vec3 vRoof;
+varying float vRoofUp;
+${ SNOW_GLSL }
 float roofHash( vec2 p ) { p = mod( p, 289.0 ); return fract( sin( dot( p, vec2( 127.1, 311.7 ) ) ) * 43758.5453 ); }
 float roofNoise( vec2 p ) {
 	vec2 i = floor( p ), f = fract( p );
@@ -668,11 +673,18 @@ float roofNoise( vec2 p ) {
 		tile *= 1.0 - 0.18 * ( 1.0 - smoothstep( 0.0, 0.07, abs( broad * 0.6 + mid * 0.4 - 0.66 ) ) );
 	} else tile *= 0.88 + 0.24 * roofNoise( p * 0.35 + vColor.r * 91.0 );
 	diffuseColor.rgb *= tile;
+}` )
+			.replace( '#include <color_fragment>', `#include <color_fragment>
+{
+	float finish = floor( vRoof.z + 0.5 );
+	// (How white with snow: what's over the finish's whole number, build.js's Roofs. A steep one sheds it.)
+	float white = snowCover( clamp( ( vRoof.z - finish ) * 2.5, 0.0, 1.0 ), roofNoise( vRoof.xy * 3.6 ) * 0.7 ) * smoothstep( 0.42, 0.72, vRoofUp );
+	diffuseColor.rgb = mix( diffuseColor.rgb, ${ SNOW_COLOUR } * ( 0.95 + 0.06 * roofNoise( vRoof.xy * 2.0 ) ), white );
 }` );
 
 	};
 
-	material.customProgramCacheKey = () => 'cityroof3';
+	material.customProgramCacheKey = () => 'cityroof4';
 	return material;
 
 }
