@@ -1,13 +1,14 @@
 // The fronts of a town's public buildings, drawn on the plain buildings they're in (trade-plan.js says which and where; trade.js draws them
 // with the rest): a library's glass bay of bookshelves, a police station's blue lamps, a community centre's roof on leaning timber posts,
 // an ice rink's curved canopy, a city hall's columns and clock, a museum's banners, a bowling alley's giant pin.
+import { drawFlag, flagOf } from './flags.js';
 import { flag } from './services.js';
 
 const WHITE = 0xf1f1ec, CREAM = 0xf3ecd9, DARK = 0x1b1d20, STEEL = 0xb9bec0, PALE = 0x8699a1, TIMBER = 0xa5743f, DEEP = 0x7c5329, STONE = 0xd3ccbd, WARM = 0x9d927a, LOBBY = 0x6b5238, BULB = 0xffdf9a;
 const BRIGHT = [ 0xd8492f, 0xe8a12c, 0x2f7fb8, 0x3f9a63, 0x8a4f9e, 0x1f9aa0 ], BOOKS = [ 0x8e2b27, 0x2d5a86, 0xd9a441, 0x3d6b4a, 0xe5dcc8, 0x6b3f6e, 0xc4622d, 0x24405c, 0xb9b09a ];
 // How wide each front may be, and its own colours: deep enough for white letters.
 export const CIVIC = {
-	hall: { wide: 13, paints: [ 0x5b4a34, 0x2b3a4c, 0x4a3030 ] }, library: { wide: 13, paints: [ 0x1f4f6b, 0x7a2f2a, 0x2c5a45, 0x4a3a63 ] }, museum: { wide: 11, paints: [ 0x2b2d30, 0x6e2a2f, 0x27425e ] },
+	embassy: { wide: 5.2, paints: [ 0x27303a, 0x3a2b22, 0x22382f ] }, hall: { wide: 13, paints: [ 0x5b4a34, 0x2b3a4c, 0x4a3030 ] }, library: { wide: 13, paints: [ 0x1f4f6b, 0x7a2f2a, 0x2c5a45, 0x4a3a63 ] }, museum: { wide: 11, paints: [ 0x2b2d30, 0x6e2a2f, 0x27425e ] },
 	police: { wide: 10, paints: [ 0x1a3a78 ] }, rec: { wide: 16, paints: [ 0x1d6a8a, 0x2d6a3e, 0xa8481f, 0x3b4a86 ] }, rink: { wide: 15, paints: [ 0x184f8c, 0x12365f, 0x9c2320 ] }, bowl: { wide: 12, paints: [ 0x4a1f5c, 0x7a1a3a, 0x1b2f63 ] },
 };
 
@@ -32,7 +33,7 @@ export function layCivic( one, { here, lamp, lie, sign, laid, letters, lobby, pa
 	function library() {
 
 		const t = Math.min( 3.5, high - 1.1 ), out = Math.min( 1.5, room - 1.2 ), n = Math.max( 4, Math.round( w / 1.5 ) ), b = w / n, open = Math.floor( n / 2 );
-		here.box( - w / 2, w / 2, - 0.6, 0.32, 0, out, 0x8b8880 ); here.box( - w / 2 - 0.25, w / 2 + 0.25, t, t + 0.85, 0, out + 0.45, WHITE );
+		here.box( - w / 2, w / 2, - 0.6, 0.32, 0, out, 0x8b8880 ); here.box( - w / 2 - 0.25, w / 2 + 0.25, t, t + 0.85, 0, out + 0.45, colour ); here.box( - w / 2 - 0.3, w / 2 + 0.3, t + 0.85, t + 0.95, 0, out + 0.5, WHITE );
 		here.box( - w / 2 - 0.27, w / 2 + 0.27, t - 0.02, t + 0.06, 0, out + 0.47, TIMBER );
 		for ( const s of [ - 1, 1 ] ) here.quad( [ s * w / 2, 0.32, 0 ], [ s * w / 2, 0.32, out ], [ s * w / 2, t, out ], [ s * w / 2, t, 0 ], [ s, 0, 0 ], PALE );
 		for ( let k = 0; k <= n; k ++ ) { const x = - w / 2 + k * b; here.box( x - 0.06, x + 0.06, 0.2, t, out - 0.1, out + 0.22, TIMBER ); }
@@ -50,7 +51,7 @@ export function layCivic( one, { here, lamp, lie, sign, laid, letters, lobby, pa
 			}
 
 		}
-		sign( 0, t + 0.45, out + 0.465, letters( w - 1, 0.62 ), 0.66, one.name, 0, WHITE, colour );
+		sign( 0, t + 0.45, out + 0.465, letters( w - 1, 0.62 ), 0.66 );
 		laid( { here, lie }, - 1.3, 1.3, out, Math.max( out + 0.4, Math.min( room, out + 3.5 ) ), 0xa9a59b );
 		// (An open book, high on the wall; and the box for bringing them back.)
 		if ( high > t + 3 ) { const y = t + 2; here.box( - 1.15, 1.15, y - 0.95, y + 0.95, 0, 0.12, colour ); for ( const s of [ - 1, 1 ] ) { lamp.quad( [ 0, y - 0.62, 0.15 ], [ s * 0.85, y - 0.45, 0.15 ], [ s * 0.85, y + 0.5, 0.15 ], [ 0, y + 0.33, 0.15 ], [ 0, 0, 1 ], WHITE ); for ( let k = 0; k < 3; k ++ ) stroke( here, s * 0.14, y + 0.12 - k * 0.2, s * 0.7, y + 0.23 - k * 0.2, 0.16, 0.05, colour ); } }
@@ -119,7 +120,7 @@ export function layCivic( one, { here, lamp, lie, sign, laid, letters, lobby, pa
 		doors( 0, 0.26, 4, Math.min( 2.35, t - 0.3 ) );
 		for ( let k = 0; k < N; k ++ ) { const [ x0, y0 ] = arc( k ), [ x1, y1 ] = arc( k + 1 ), m = ( x0 + x1 ) / a * 0.3; for ( const [ up, dir, hex ] of [ [ 0, - 1, WHITE ], [ 0.2, 1, colour ] ] ) here.quad( [ x0, y0 + up, 0.3 ], [ x1, y1 + up, 0.3 ], [ x1, y1 + up, out ], [ x0, y0 + up, out ], [ m * dir, dir, 0 ], hex ); here.quad( [ x0, y0, out ], [ x1, y1, out ], [ x1, y1 + 0.2, out ], [ x0, y0 + 0.2, out ], [ 0, 0, 1 ], colour ); }
 		for ( const s of [ - 1, 1 ] ) if ( out > 1.4 ) { const x = s * ( a - 0.3 ), g = lie( x, out - 0.3 ); turned( here, x, out - 0.3, g, [ [ 0.1, - 0.3 ], [ 0.1, t - g + 0.15 ] ], () => STEEL, 8 ); }
-		const size = Math.min( 1, ( top - t ) * 0.34 ), y = top - size * 0.5 - 0.25; sign( 0, y, 0.335, letters( w * 0.6, size ), size, one.name, 0, WHITE, colour );
+		const size = Math.min( 1, ( top - t ) * 0.34 ), y = top - size * 0.5 - 0.25; here.box( - w * 0.31, w * 0.31, y - size * 0.6, y + size * 0.6, 0.3, 0.33, colour ); sign( 0, y, 0.345, letters( w * 0.6, size ), size );
 		if ( high > top + 2.6 ) { const c = top + 1.4; disc( here, 0, c, 0.1, 1.15, colour ); disc( here, 0, c, 0.12, 1.02, WHITE ); for ( const s of [ - 1, 1 ] ) { stroke( here, - s * 0.45, c + 0.72, s * 0.42, c - 0.5, 0.14, 0.1, TIMBER ); stroke( here, s * 0.38, c - 0.5, s * 0.78, c - 0.5, 0.15, 0.14, DARK ); } disc( here, 0, c - 0.72, 0.15, 0.13, DARK, 8 ); }
 		bench( side * ( a + 0.6 ), 1 ); racks( - side * ( a + 1.2 ) - 0.8, 1.1, 3 );
 		if ( room > 10 ) tallSign( side * Math.min( long / 2, 16 ), Math.min( room - 1.2, 16 ), 6.4, 3.4, 1.4 );
@@ -147,6 +148,23 @@ export function layCivic( one, { here, lamp, lie, sign, laid, letters, lobby, pa
 		here.box( - 1.34, 1.34, base + 2.3, base + 2.46, 0.1, 0.3, STONE );
 		for ( let d = 2.5; d < w / 2 - 0.6; d += 1.9 ) for ( const s of [ - 1, 1 ] ) { pane( lamp, s * d - 0.5, s * d + 0.5, base + 0.7, Math.min( top - 0.4, base + 3.6 ), 0.14, WARM ); here.box( s * d - 0.03, s * d + 0.03, base + 0.7, Math.min( top - 0.4, base + 3.6 ), 0.12, 0.18, WHITE ); here.box( s * d - 0.6, s * d + 0.6, base + 0.58, base + 0.7, 0.1, 0.24, STONE ); }
 		for ( const s of [ - 1, 1 ] ) { lamp.box( s * 1.62 - 0.12, s * 1.62 + 0.12, base + 1.85, base + 2.25, 0.16, 0.4, BULB ); flags( s * ( w / 2 + 1.5 ), 3.6 ); if ( room > out + 1.6 ) pot( s * ( w / 2 - 0.2 ), out + 1.25 ); }
+
+	}
+
+	// Panelled doors in a stone surround under a small roof, a brass plate, lanterns, and the flag of the country it's for.
+	function embassy() {
+
+		const t = Math.min( 3.1, high - 0.8 ), out = Math.min( 1.3, room - 1.2 ), tall = Math.min( 2.35, t - 0.25 ), theirs = flagOf( one.name );
+		for ( const s of [ - 1, 1 ] ) { here.box( s * 1.5 - 0.26, s * 1.5 + 0.26, - 0.5, t, 0, 0.3, CREAM ); here.box( s * 1.5 - 0.32, s * 1.5 + 0.32, - 0.5, 0.35, 0, 0.36, STONE ); here.box( s * 1.5 - 0.32, s * 1.5 + 0.32, t - 0.22, t, 0, 0.36, STONE ); }
+		pane( lamp, - 1.24, 1.24, tall, t, 0.08, WARM ); for ( const s of [ - 1, 1 ] ) { here.box( s * 0.61 - 0.6, s * 0.61 + 0.6, 0.02, tall, 0, 0.12, colour ); for ( const [ a, b ] of [ [ 0.2, 0.85 ], [ 1.05, tall - 0.2 ] ] ) { here.box( s * 0.61 - 0.42, s * 0.61 + 0.42, a, b, 0.12, 0.15, 0x4b5057 ); here.box( s * 0.61 - 0.34, s * 0.61 + 0.34, a + 0.08, b - 0.08, 0.15, 0.165, colour ); } here.box( s * 0.12 - 0.03, s * 0.12 + 0.03, 0.95, 1.15, 0.15, 0.22, 0xc79a45 ); }
+		here.box( - 1.95, 1.95, t, t + 0.66, 0, 0.42, CREAM ); here.box( - 2.1, 2.1, t + 0.66, t + 0.8, 0, Math.max( 0.55, out ), STONE ); sign( 0, t + 0.33, 0.435, 3.7, 0.56, one.name, 0, CREAM, colour );
+		if ( out > 0.9 ) for ( const s of [ - 1, 1 ] ) here.beam( [ s * 1.8, t + 0.68, out - 0.1 ], [ s * 1.8, t + 1.5, 0.05 ], 0.04, 0.04, DARK );
+		for ( const s of [ - 1, 1 ] ) { lamp.box( s * 1.5 - 0.11, s * 1.5 + 0.11, 1.9, 2.25, 0.36, 0.56, BULB ); here.box( s * 1.5 - 0.14, s * 1.5 + 0.14, 2.25, 2.31, 0.3, 0.6, DARK ); }
+		if ( w > 4.6 ) { here.box( 2.02, 2.58, 1.15, 1.85, 0, 0.05, 0xc79a45 ); for ( let k = 0; k < 3; k ++ ) here.box( 2.1, 2.5, 1.34 + k * 0.14, 1.38 + k * 0.14, 0.05, 0.056, 0x5f4518 ); }
+		// (A staff each side, leaning out over the walk: theirs, and the flag of the country it's in.)
+		const staff = ( x, draw ) => { const y = t + 1.1, d = Math.min( 2.2, Math.max( 1.2, room - 1 ) ); here.beam( [ x, y, 0.05 ], [ x, y + 1.9, d ], 0.06, 0.06, WHITE ); here.box( x - 0.06, x + 0.06, y + 1.88, y + 2, d - 0.06, d + 0.06, 0xc79a45 ); draw( x, y + 1.85, d ); };
+		if ( theirs && high > t + 1.4 ) staff( - 1.75, ( x, y, d ) => drawFlag( here, x, y, d, theirs, 1.2 ) ); else if ( theirs && room > 3.4 ) { here.box( - 2.55, - 2.47, - 0.4, 6, 1.9, 1.98, STEEL ); drawFlag( here, - 2.51, 5.95, 1.94, theirs, 1.2 ); }
+		if ( room > 2.8 ) for ( const s of [ - 1, 1 ] ) pot( s * 2.15, 0.85 );
 
 	}
 
@@ -182,6 +200,6 @@ export function layCivic( one, { here, lamp, lie, sign, laid, letters, lobby, pa
 
 	}
 
-	( { library, police, rec, rink, hall, museum, bowl } )[ kind ]();
+	( { embassy, library, police, rec, rink, hall, museum, bowl } )[ kind ]();
 
 }

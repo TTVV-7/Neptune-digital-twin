@@ -30,7 +30,9 @@ import { buildHarbour } from './harbour.js';
 import { buildFerries } from './ferry-boats.js';
 import { buildTraffic, switchTraffic, trafficOn } from './traffic.js';
 import { buildTrains } from './trains.js';
-import { buildYardCars } from './yard-cars.js';
+import { buildYardCars, inTheWay } from './yard-cars.js';
+import { planWagons } from './wagons-plan.js';
+import { wagonParts } from './wagons.js';
 import { buildMetro } from './metro.js';
 import { buildElevated, elevatedRails, elevatedTrains, planElevated } from './elevated.js';
 import { overParts, overTrains, planOver, trackTest } from './rail-bridge-parts.js';
@@ -1849,6 +1851,19 @@ async function openCity( id, { hold = false } = {} ) {
 			// (And the cars that only stand there, in a port's yard.)
 			built.yardCars = buildYardCars( data, extras.rails, built.heightAt, { busy: built.trains.rails.lines.filter( line => line.kind === 'rail' && built.trains.rails.trains.some( t => t.line === line ) ), free: ( ( walled ) => ( e, n ) => ! roadsNear( e, n, 3.5 ) && ! walled( e, n ) )( buildingTest( built.footprints ) ) } );
 			if ( built.yardCars ) { built.colliders.add( built.yardCars.group ); useFastRaycast( built.yardCars.group ); }
+			// (And those in every other rail yard, wagons.js; ?wagons=0 for none.)
+			if ( params.get( 'wagons' ) !== '0' ) try {
+
+				const ports = ( data.landmarks ?? [] ).filter( l => l.works ), walled = buildingTest( built.footprints ), blocks = inTheWay( data.starts ?? [] );
+				const list = planWagons( extras.rails ?? [], {
+					busy: built.trains.rails.lines.filter( line => line.kind === 'rail' && built.trains.rails.trains.some( t => t.line === line ) ), american: ! spec.place || spec.place.lon < - 50 && spec.place.lat > 14,
+					near: ( data.starts ?? [] ).slice( 0, 1 ).map( start => start.at ).concat( [ [ 0, 0 ] ] ).slice( 0, 1 ), most: touch ? 700 : 5200,
+					free: ( e, n ) => ! roadsNear( e, n, 3.5 ) && ! walled( e, n ) && ! inYard( ports, e, n ) && ! blocks( e, n ),
+				} );
+				built.wagons = await slowly( wagonParts( list, built.heightAt ), { pause: async () => { await breathe(); return true; } } );
+				if ( built.wagons ) { built.group.add( built.wagons.group ); built.colliders.add( built.wagons.solid ); useFastRaycast( built.wagons.solid ); console.info( 'City Drive: freight cars', JSON.stringify( built.wagons.count ) ); }
+
+			} catch ( error ) { console.warn( 'City Drive: no freight cars', error ); }
 			built.metro = buildMetro( data.under );
 			if ( built.metro ) built.group.add( built.metro.group );
 			// The railways over the streets, and the trains on them.
@@ -2896,7 +2911,7 @@ function tradesOf( trades, built, data, { shops, small, big, taken } ) {
 		streets, shops: shops ?? [], bays: data.bays ?? [], style: serviceZone( ...data.origin ).style, lie: built.heightAt, half: Math.max( ...data.size ) / 2 - 20,
 		free: ( e, n ) => ! inBuilding( e, n ) && ! onRoad( e, n, 0.3 ) && ! taken( e, n ), paved: ( e, n ) => onHard( e, n ) || townAt( e, n ), ...small ? { most: big ? 150 : 45, cars: 160 } : big ? { most: 700, cars: 1300 } : {},
 	} );
-	for ( const { index, over } of plan.list ) ground[ index ][ over ? 'doored' : 'trade' ] = true;
+	for ( const { index, over } of plan.list ) if ( index !== undefined ) ground[ index ][ over ? 'doored' : 'trade' ] = true;
 	return plan.list.length ? plan : null;
 
 }
@@ -2919,7 +2934,7 @@ function plazaSignsOf( lots, shops, built, data, { trades, small, taken } ) {
 
 }
 
-const NEAR_THINGS = [ [ 'extras', 'district', 'models' ], [ 'streetlife', 'features', 'shops', 'kerb' ], [ 'gardens', 'rooftops', 'fronts', 'entries', 'works', 'power', 'worship', 'grounds', 'stands', 'platforms', 'sheds', 'services', 'trades', 'plazaSigns', 'openRoofs', 'gates', 'exitSigns', 'plots', 'poles', 'catenary', 'statues', 'windmills', 'bulk', 'landings', 'breakwaters', 'weirs' ], [ 'streams', 'ditches', 'elevated', 'overpasses' ] ];
+const NEAR_THINGS = [ [ 'extras', 'district', 'models' ], [ 'streetlife', 'features', 'shops', 'kerb' ], [ 'gardens', 'rooftops', 'fronts', 'entries', 'wagons', 'works', 'power', 'worship', 'grounds', 'stands', 'platforms', 'sheds', 'services', 'trades', 'plazaSigns', 'openRoofs', 'gates', 'exitSigns', 'plots', 'poles', 'catenary', 'statues', 'windmills', 'bulk', 'landings', 'breakwaters', 'weirs' ], [ 'streams', 'ditches', 'elevated', 'overpasses' ] ];
 const nearLast = { of: null, turn: 0, at: new Vector3(), knocked: 0 };
 function showNear() {
 

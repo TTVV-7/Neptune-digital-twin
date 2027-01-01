@@ -74,7 +74,7 @@ test( 'drawn, one of each, on level ground and on a slope', () => {
 
 test( 'public buildings, drawn on the flat and on a slope, in wide buildings and narrow, with room before them and without', () => {
 
-	const names = { hall: 'Hill City Hall', library: 'Hill Library', police: 'Hill Police', rink: 'Hill Arena', rec: 'Hill Community Centre', museum: 'Hill Museum', bowl: 'Hill Lanes' }, kinds = Object.keys( names );
+	const names = { hall: 'Hill City Hall', library: 'Hill Library', police: 'Hill Police', rink: 'Hill Arena', rec: 'Hill Community Centre', embassy: 'Consulate General of Japan', museum: 'Hill Museum', bowl: 'Hill Lanes' }, kinds = Object.keys( names );
 	for ( const [ wide, high, road ] of [ [ 15, 16, - 30 ], [ 6, 5, - 30 ], [ 15, 4.2, - 7.6 ] ] ) for ( const lie of [ () => 3, ( x, y ) => 3 + x * 0.02 + y * 0.03 ] ) {
 
 		const buildings = kinds.map( ( _, i ) => block( i * 120 - wide, 0, i * 120 + wide, 60, high ) ), plan = planTrades( kinds.map( ( kind, i ) => [ i * 120, 10, kind, 1, names[ kind ] ] ), buildings, { streets: [ [ - 300, road, 1200, road, 3 ] ], style: 'canada', lie, free: ( x, y ) => y < 0 && y > road + 3 } );
@@ -104,6 +104,24 @@ test( 'businesses with a yard: what they have out stands clear, on paving', () =
 
 		}
 		assert.ok( forecourts( plan ).rings.every( ring => ring.length === 8 && ring.every( Number.isInteger ) ) );
+
+	}
+
+} );
+
+test( 'food trucks stand off the walk, a cart where there\'s no room, and a market\'s tents on open ground', () => {
+
+	const streets = [ [ - 300, 0, 300, 0, 5 ] ], off = ( x, y ) => Math.abs( y ) > 5, trades = [ [ 0, 12, 'foodtruck', 1, 'Taco Truck' ], [ 100, - 9, 'foodtruck', 1, 'Hot Dogs' ], [ - 120, 14, 'stalls', 1, 'Hill Farmers Market' ] ];
+	assert.equal( tradeOf( 'farmers_market', 'Robson Public Market' ), null ); assert.equal( tradeOf( 'farmers_market', "Haney Farmers Market" ), 'stalls' ); assert.equal( tradeOf( 'food_truck_stand', 'El Cartel Food Truck and Catering' ), 'foodtruck' );
+	for ( const turned of [ false, true ] ) {
+
+		const swap = ( x, y ) => turned ? [ - y, x ] : [ x, y ], back = ( x, y ) => turned ? [ y, - x ] : [ x, y ], free = ( e, n ) => { const [ x, y ] = back( e, n ); return off( x, y ) && ( y > - 9 || x < 60 ); };
+		const plan = planTrades( trades.map( ( [ x, y, ...more ] ) => [ ...swap( x, y ), ...more ] ), [], { streets: streets.map( ( [ a, b, c, d, w ] ) => [ ...swap( a, b ), ...swap( c, d ), w ] ), free, paved: () => true } ), [ truck, cart, market ] = plan.list;
+		assert.ok( ! truck.cart && cart.cart && market.goods.length === 16 );
+		const [ tx, ty ] = back( ...truck.at ), [ cx, cy ] = back( ...cart.at ); assert.ok( ty > 9 && Math.abs( tx ) < 21 && cy < - 6 && cy > - 9 && cx > 60 );
+		for ( const [ , u, d ] of market.goods ) { const e = market.at[ 0 ] - market.out[ 1 ] * u + market.out[ 0 ] * d, n = market.at[ 1 ] + market.out[ 0 ] * u + market.out[ 1 ] * d; assert.ok( [ - 1.4, 1.4 ].every( q => free( e + q, n + q ) ), `${ back( e, n ) }` ); }
+		const { group, count } = buildTrades( plan, ( x, y ) => 3 + x * 0.01 ); assert.equal( count.foodtruck, 2 ); group.traverse( o => { const p = o.geometry?.attributes.position; if ( p ) for ( let i = 0; i < p.array.length; i ++ ) assert.ok( Number.isFinite( p.array[ i ] ) ); } );
+		assert.ok( forecourts( plan ).rings.every( ring => ring.every( Number.isInteger ) ) );
 
 	}
 

@@ -1,10 +1,11 @@
 // The fronts of businesses that keep their goods outdoors, and the goods themselves (trade-plan.js says which business, where, and where each
 // piece has room): garden centres, home and lumber stores, tool and truck rental, boat, camper and motorbike dealers; and two that share
 // a building, the brewery with its tanks and tables and the day care with its fenced play yard.
-const WHITE = 0xf1f1ec, CREAM = 0xf3ecd9, DARK = 0x1b1d20, STEEL = 0xb9bec0, PALE = 0x8699a1, WARM = 0x9d927a, TIMBER = 0xa5743f, DEEP = 0x7c5329, TYRE = 0x1a1b1d, GLASS = 0x3a4d58, BULB = 0xffdf9a, YELLOW = 0xe7b92a, CLAY = 0xb5623c, PINE = 0xd9b77e;
+const WHITE = 0xf1f1ec, W = WHITE, CREAM = 0xf3ecd9, DARK = 0x1b1d20, STEEL = 0xb9bec0, PALE = 0x8699a1, WARM = 0x9d927a, TIMBER = 0xa5743f, DEEP = 0x7c5329, TYRE = 0x1a1b1d, GLASS = 0x3a4d58, BULB = 0xffdf9a, YELLOW = 0xe7b92a, CLAY = 0xb5623c, PINE = 0xd9b77e;
 const BRIGHT = [ 0xd8492f, 0xe8a12c, 0x2f7fb8, 0x3f9a63, 0x8a4f9e, 0x1f9aa0 ], BLOOM = [ 0xd94f70, 0xf0c23a, 0xe9e6ee, 0x9a5fc0, 0xe8743a, 0xd8324a ], LEAF = [ 0x3f6b35, 0x4a7a3d, 0x568a48, 0x5d8f3a ], HULL = [ 0xf3f4f2, 0x24476e, 0xf3f4f2, 0x8f1f24, 0xe9e4d4, 0x1f5f66 ];
 export const YARDS = {
 	depot: [ 0xb4551a, 0x1d4f8c, 0x9c2320, 0x1f6b45 ], nursery: [ 0x2d6a3e, 0x4a5f2c ], rental: [ 0xb4551a, 0x1d4f8c, 0x2b2d30, 0x9c2320 ], craft: [ 0x1d4f6e, 0x2b2d30, 0x7a2318 ], brew: [ 0x2b2d30, 0x6e3a1a, 0x27425e ], child: [ 0x1d6a8a, 0x2d6a3e, 0x8a4f9e, 0xa8481f ],
+	foodtruck: [ 0xb8322a, 0x1f7a80, 0xc4631a, 0x2d6a3e, 0x27425e, 0x8a3b6e ], stalls: [ 0x2d6a3e, 0x27425e ],
 };
 
 // Round things, [ [ radius, height ] ... ] up from y, about x, z.
@@ -31,17 +32,28 @@ const PIECE = {
 	// A speedboat on its trailer; a camper to tow; a row of three motorbikes.
 	boat( h, n ) {
 
-		const c = HULL[ n % 6 ], big = 0.9 + ( n % 3 ) * 0.1, K = [ [ - 2.7, 1, 0.35, 1 ], [ - 1, 1.05, 0.2, 1.02 ], [ 0.9, 0.98, 0.2, 1.08 ], [ 2.1, 0.62, 0.45, 1.18 ], [ 3, 0.04, 0.95, 1.3 ] ].map( ( [ z, w, lo, hi ] ) => [ z * big, [ [ w, hi ], [ w * 0.82, lo + 0.28 ], [ 0, lo ], [ - w * 0.82, lo + 0.28 ], [ - w, hi ] ].map( ( [ x, y ] ) => [ x * big, y * big + 0.45 ] ) ] );
+		const c = HULL[ n % 6 ], big = 0.9 + ( n % 3 ) * 0.1, K = [ [ - 2.7, 1, 0.35, 1 ], [ - 1, 1.05, 0.2, 1.02 ], [ 0.9, 0.98, 0.2, 1.08 ], [ 2.1, 0.62, 0.45, 1.18 ], [ 3, 0.04, 0.95, 1.3 ] ].map( ( [ z, w, lo, hi ] ) => [ z * big, [ [ w, hi ], [ w * 0.82, lo + 0.28 ], [ 0, lo ], [ - w * 0.82, lo + 0.28 ], [ - w, hi ] ].map( ( [ x, y ] ) => [ x * big, y * big + 0.28 ] ) ] );
 		skin( h, K.map( ( [ z, r ] ) => [ z, r.toReversed() ] ), k => k === 0 || k === 3 ? c : WHITE );
 		for ( let i = 0; i + 1 < K.length; i ++ ) { const [ z0, a ] = K[ i ], [ z1, b ] = K[ i + 1 ], drop = i < 2 ? 0.28 : 0.02; h.quad( [ a[ 0 ][ 0 ], a[ 0 ][ 1 ] - drop, z0 ], [ a[ 4 ][ 0 ], a[ 4 ][ 1 ] - drop, z0 ], [ b[ 4 ][ 0 ], b[ 4 ][ 1 ] - drop, z1 ], [ b[ 0 ][ 0 ], b[ 0 ][ 1 ] - drop, z1 ], [ 0, 1, 0 ], i < 2 ? 0xcfc6b2 : WHITE ); }
 		const t = K[ 0 ][ 1 ], z = K[ 0 ][ 0 ], y = t[ 0 ][ 1 ]; h.quad( [ t[ 0 ][ 0 ], y, z ], [ t[ 1 ][ 0 ], t[ 1 ][ 1 ], z ], [ t[ 3 ][ 0 ], t[ 3 ][ 1 ], z ], [ t[ 4 ][ 0 ], y, z ], [ 0, 0, - 1 ], c );
-		h.box( - 0.2, 0.2, y - 0.15, y + 0.5, z - 0.5, z - 0.05, DARK ); h.box( - 0.07, 0.07, y - 1, y - 0.15, z - 0.35, z - 0.18, DARK );
-		for ( const s of [ - 1, 1 ] ) { h.box( s * 0.42 - 0.24, s * 0.42 + 0.24, y - 0.25, y + 0.32, - 1.1, - 0.5, 0xded6c4 ); h.quad( [ s * 0.85, y, 0.1 ], [ 0, y, 0.75 ], [ 0, y + 0.42, 0.35 ], [ s * 0.75, y + 0.42, - 0.15 ], [ s, 0.3, 1 ], GLASS ); wheel( h, s * 1.02, 0.32, - 0.7, 0.32, 0.2 ); h.beam( [ s * 0.6, 0.38, - 2.3 ], [ s * 0.5, 0.38, 1 ], 0.08, 0.1, STEEL ); h.beam( [ s * 0.5, 0.38, 1 ], [ 0, 0.4, 3 ], 0.08, 0.1, STEEL ); }
+		h.box( - 0.2, 0.2, y - 0.1, y + 0.5, z - 0.4, z + 0.12, DARK ); h.box( - 0.07, 0.07, y - 0.85, y - 0.1, z - 0.3, z - 0.02, DARK );
+		for ( const s of [ - 1, 1 ] ) { h.box( s * 0.42 - 0.24, s * 0.42 + 0.24, y - 0.25, y + 0.32, - 1.1, - 0.5, 0xded6c4 ); h.quad( [ s * 0.85, y, 0.1 ], [ 0, y, 0.75 ], [ 0, y + 0.42, 0.35 ], [ s * 0.75, y + 0.42, - 0.15 ], [ s, 0.3, 1 ], GLASS ); h.box( s * 0.5 - 0.06, s * 0.5 + 0.06, 0.4, 0.68, - 2.2, 0.7, DARK ); wheel( h, s * 1.02, 0.32, - 0.7, 0.32, 0.2 ); h.beam( [ s * 0.6, 0.38, - 2.3 ], [ s * 0.5, 0.38, 1 ], 0.08, 0.1, STEEL ); h.beam( [ s * 0.5, 0.38, 1 ], [ 0, 0.4, 3 ], 0.08, 0.1, STEEL ); }
 		h.box( - 1, 1, 0.3, 0.38, - 0.76, - 0.64, STEEL ); h.box( - 0.04, 0.04, - 0.05, 0.42, 2.85, 2.93, STEEL );
 
 	},
 	camper( h, n ) { const c = BRIGHT[ n % 6 ], out = [ [ - 2.5, 0.55 ], [ - 2.7, 1.2 ], [ - 2.45, 2.55 ], [ 2, 2.6 ], [ 2.55, 1.9 ], [ 2.6, 1 ], [ 2.3, 0.55 ] ]; for ( let k = 0; k < out.length; k ++ ) { const [ z0, y0 ] = out[ k ], [ z1, y1 ] = out[ ( k + 1 ) % out.length ]; h.quad( [ - 1.1, y0, z0 ], [ 1.1, y0, z0 ], [ 1.1, y1, z1 ], [ - 1.1, y1, z1 ], [ 0, z1 - z0, y0 - y1 ], WHITE ); } for ( const s of [ - 1, 1 ] ) { for ( let k = 1; k + 1 < out.length; k ++ ) h.quad( [ s * 1.1, out[ 0 ][ 1 ], out[ 0 ][ 0 ] ], [ s * 1.1, out[ k ][ 1 ], out[ k ][ 0 ] ], [ s * 1.1, out[ k + 1 ][ 1 ], out[ k + 1 ][ 0 ] ], [ s * 1.1, out[ k + 1 ][ 1 ], out[ k + 1 ][ 0 ] ], [ s, 0, 0 ], WHITE ); h.box( s * 1.105 - 0.012, s * 1.105 + 0.012, 1.05, 1.28, - 2.55, 2.4, c ); for ( const z of [ - 1.6, 1.2 ] ) h.box( s * 1.11 - 0.015, s * 1.11 + 0.015, 1.55, 2.1, z - 0.45, z + 0.45, GLASS ); wheel( h, s * 1, 0.34, - 0.35, 0.34, 0.24 ); } h.box( 1.1, 1.13, 0.6, 2.3, - 0.55, 0.15, 0xdfe1de ); h.quad( [ - 0.7, 1.4, 2.62 ], [ 0.7, 1.4, 2.62 ], [ 0.7, 1.95, 2.55 ], [ - 0.7, 1.95, 2.55 ], [ 0, 0.1, 1 ], GLASS ); for ( const s of [ - 1, 1 ] ) h.beam( [ s * 0.6, 0.5, 2.3 ], [ 0, 0.5, 3.5 ], 0.08, 0.1, DARK ); h.box( - 0.04, 0.04, 0, 0.5, 3.3, 3.38, DARK ); },
 	bikes( h, n ) { for ( const [ i, x ] of [ - 1.1, 0, 1.1 ].entries() ) { const c = [ 0x9c2320, 0x1d4f8c, DARK, 0xd8641c, 0x2d6a3e ][ ( n + i ) % 5 ]; for ( const z of [ - 0.72, 0.72 ] ) wheel( h, x, 0.32, z, 0.32, 0.13 ); h.box( x - 0.13, x + 0.13, 0.35, 0.68, - 0.3, 0.32, 0x55585a ); h.box( x - 0.13, x + 0.13, 0.68, 0.98, - 0.05, 0.42, c ); h.box( x - 0.13, x + 0.13, 0.72, 0.84, - 0.8, - 0.05, DARK ); h.box( x - 0.08, x + 0.08, 0.62, 0.7, - 1, - 0.5, c ); h.beam( [ x, 0.32, 0.72 ], [ x, 1.05, 0.42 ], 0.12, 0.06, STEEL ); h.box( x - 0.36, x + 0.36, 1.03, 1.08, 0.36, 0.42, DARK ); h.box( x - 0.09, x + 0.09, 0.82, 1, 0.48, 0.6, CREAM ); } },
+	// A market tent: a peaked top with a skirt, a table of produce in crates at its front.
+	tent( h, n ) {
+
+		const c = [ W, 0x2d6a3e, W, 0xb8322a, 0x27588f, W, 0xe0a63a ][ n % 7 ], y = 2.2;
+		for ( const x of [ - 1.45, 1.45 ] ) for ( const z of [ - 1.45, 1.45 ] ) h.box( x - 0.03, x + 0.03, - 0.3, y, z - 0.03, z + 0.03, STEEL );
+		for ( const [ a, b, out ] of [ [ [ - 1.55, 1.55 ], [ 1.55, 1.55 ], [ 0, 0.6, 1 ] ], [ [ 1.55, - 1.55 ], [ - 1.55, - 1.55 ], [ 0, 0.6, - 1 ] ], [ [ 1.55, 1.55 ], [ 1.55, - 1.55 ], [ 1, 0.6, 0 ] ], [ [ - 1.55, - 1.55 ], [ - 1.55, 1.55 ], [ - 1, 0.6, 0 ] ] ] ) { h.quad( [ a[ 0 ], y, a[ 1 ] ], [ b[ 0 ], y, b[ 1 ] ], [ 0, y + 0.95, 0 ], [ 0, y + 0.95, 0 ], out, c ); h.quad( [ a[ 0 ], y - 0.24, a[ 1 ] ], [ b[ 0 ], y - 0.24, b[ 1 ] ], [ b[ 0 ], y, b[ 1 ] ], [ a[ 0 ], y, a[ 1 ] ], [ out[ 0 ], 0, out[ 2 ] ], n % 3 ? c : BRIGHT[ n % 6 ] ); h.quad( [ a[ 0 ], y - 0.01, a[ 1 ] ], [ b[ 0 ], y - 0.01, b[ 1 ] ], [ 0, y + 0.93, 0 ], [ 0, y + 0.93, 0 ], [ - out[ 0 ], - 0.8, - out[ 2 ] ], 0xc9c7bf ); }
+		h.box( - 1.3, 1.3, 0.1, 0.72, 0.75, 1.3, n % 2 ? CREAM : 0x3f6b35 ); const P = [ 0xd8322a, 0xf0a030, 0x6fa23c, 0xe6c832, 0x7a2f6a, 0xd9702a, 0x9c4a24, 0xcfe08a ];
+		for ( let k = 0; k < 5; k ++ ) { const x = - 1.04 + k * 0.52; h.box( x - 0.23, x + 0.23, 0.72, 0.86, 0.72, 1.34, PINE ); h.box( x - 0.19, x + 0.19, 0.8, 0.93, 0.77, 1.29, P[ ( n * 3 + k ) % 8 ] ); h.box( x - 0.12, x + 0.12, 0.93, 0.99, 0.86, 1.2, P[ ( n * 3 + k ) % 8 ] ); }
+		h.box( - 1.2, 0.4, - 0.1, 0.5, - 1.3, - 0.85, PINE ); h.box( 0.65, 1.15, 1.25, 1.75, - 0.4, - 0.36, DARK );
+
+	},
 	// A barrel for a table with stools; a long table and its benches.
 	barrel( h ) { turned( h, 0, 0, 0, [ [ 0.27, - 0.1 ], [ 0.35, 0.45 ], [ 0.28, 0.95 ], [ 0.5, 0.97 ], [ 0.5, 1.02 ], [ 0.01, 1.03 ] ], i => i > 1 ? TIMBER : i ? 0x8a5a2e : DEEP ); for ( let k = 0; k < 3; k ++ ) { const a = k * 2.09 + 0.5, x = Math.cos( a ) * 0.95, z = Math.sin( a ) * 0.95; h.box( x - 0.16, x + 0.16, 0.66, 0.72, z - 0.16, z + 0.16, TIMBER ); h.box( x - 0.03, x + 0.03, - 0.1, 0.66, z - 0.03, z + 0.03, DARK ); } },
 	bench( h ) { h.box( - 1.1, 1.1, 0.72, 0.78, - 0.38, 0.38, TIMBER ); for ( const s of [ - 1, 1 ] ) { h.box( - 1.1, 1.1, 0.42, 0.47, s * 0.72 - 0.14, s * 0.72 + 0.14, TIMBER ); h.box( s * 0.8 - 0.05, s * 0.8 + 0.05, - 0.1, 0.72, - 0.3, 0.3, DEEP ); h.box( s * 0.8 - 0.04, s * 0.8 + 0.04, 0.34, 0.42, - 0.8, 0.8, DEEP ); } },
@@ -58,13 +70,14 @@ export function layYard( one, { here, lamp, lie, sign, letters, lobby, pane, col
 	// A great gabled doorway in a plain wall with a band of colour along it; the trolleys by the door.
 	function depot() {
 
-		const w = Math.min( 15, long - 1 ), t = Math.min( 3.1, high - 1.2 ), top = Math.min( high + 1.4, t + 4.4 ), peak = Math.min( 2.2, w * 0.15 ), out = Math.min( 3, reach ), z = Math.max( 0.6, out );
-		here.box( - long / 2 + 0.2, long / 2 - 0.2, high - 1.5, high - 0.7, 0, 0.08, colour );
+		const w = Math.min( 15, long - 1 ), t = Math.min( 3.1, high - 1.2 ), top = Math.min( high + 1.4, t + 4.4 ), peak = Math.min( 2.2, w * 0.15 ), out = Math.min( 3, reach ), z = Math.max( 0.8, out );
+		// (A big store is clad in blank panels, whatever the map's building would have for windows.)
+		const e = long / 2 - 0.15, n = Math.max( 2, Math.round( long / 6 ) ); here.box( - e, e, - 0.5, high - 1.5, 0, 0.36, 0xc9c6bb ); here.box( - e, e, - 0.5, 0.9, 0.36, 0.4, 0x8d8b84 ); here.box( - e, e, high - 1.5, high + 0.25, 0, 0.42, colour ); for ( let k = 1; k < n; k ++ ) { const x = - e + 2 * e * k / n; here.box( x - 0.03, x + 0.03, 0.9, high - 1.5, 0.36, 0.375, 0xaaa79d ); }
 		for ( const s of [ - 1, 1 ] ) here.box( s * ( w / 2 - 0.5 ) - 0.5, s * ( w / 2 - 0.5 ) + 0.5, - 0.6, t, 0, z, CREAM );
 		here.box( - w / 2, w / 2, t, top, 0, z, colour ); here.quad( [ - w / 2, top, z ], [ w / 2, top, z ], [ 0, top + peak, z ], [ 0, top + peak, z ], [ 0, 0, 1 ], colour ); here.quad( [ - w / 2, top, 0 ], [ w / 2, top, 0 ], [ 0, top + peak, 0 ], [ 0, top + peak, 0 ], [ 0, 0, - 1 ], colour );
 		for ( const s of [ - 1, 1 ] ) { here.quad( [ s * ( w / 2 + 0.1 ), top, 0 ], [ s * ( w / 2 + 0.1 ), top, z + 0.1 ], [ 0, top + peak + 0.08, z + 0.1 ], [ 0, top + peak + 0.08, 0 ], [ s * peak, w / 2, 0 ], WHITE ); here.beam( [ s * w / 2, top, z + 0.05 ], [ 0, top + peak, z + 0.05 ], 0.14, 0.3, WHITE ); }
-		glass( - w / 2 + 1, w / 2 - 1, 0.05, t, WARM, 0.14, 1.3 );
-		for ( const s of [ - 1, 1 ] ) { const x = s * 2.4; pane( here, x - 1.1, x + 1.1, 0.03, 2.4, 0.24, PALE ); here.box( x - 0.03, x + 0.03, 0, 2.4, 0.22, 0.3, DARK ); here.box( x - 1.2, x + 1.2, 2.4, 2.56, 0.1, 0.34, DARK ); }
+		glass( - w / 2 + 1, w / 2 - 1, 0.05, t, WARM, 0.42, 1.3 );
+		for ( const s of [ - 1, 1 ] ) { const x = s * 2.4; pane( here, x - 1.1, x + 1.1, 0.03, 2.4, 0.5, PALE ); here.box( x - 0.03, x + 0.03, 0, 2.4, 0.48, 0.56, DARK ); here.box( x - 1.2, x + 1.2, 2.4, 2.56, 0.38, 0.6, DARK ); }
 		const size = Math.min( 2.8, ( top - t ) * 0.72 ); sign( 0, ( t + top ) / 2 + 0.15, z + 0.015, letters( w - 1.2, size * 0.95 ), size );
 		for ( let k = 0; k < 6; k ++ ) { const x = side * ( w / 2 + 0.9 + k * 0.42 ), g = lie( x, 1 ); if ( Math.abs( x ) > long / 2 - 0.5 || room < 3 ) break; here.box( x - 0.32, x + 0.32, g + 0.22, g + 0.3, 0.4, 1.7, 0xb4551a ); here.box( x - 0.3, x + 0.3, g + 0.3, g + 1.05, 0.38, 0.43, STEEL ); }
 		road( 8.2, 4, 1.8 );
@@ -79,8 +92,8 @@ export function layYard( one, { here, lamp, lie, sign, letters, lobby, pane, col
 		pane( lamp, - 1.1, 1.1, 0.04, t, z - 0.05, 0x8fa07a ); here.quad( [ - w / 2, t, z ], [ w / 2, t, z ], [ 0, t + peak, z ], [ 0, t + peak, z ], [ 0, 0, 1 ], PALE );
 		for ( let k = 0; k <= 6; k ++ ) { const x = - w / 2 + w * k / 6; here.box( x - 0.04, x + 0.04, 0.5, t + peak * ( 1 - Math.abs( x ) / ( w / 2 ) ), z - 0.03, z + 0.05, WHITE ); } here.box( - w / 2, w / 2, t - 0.06, t + 0.06, z - 0.03, z + 0.08, WHITE );
 		for ( const d of [ - 0.55, 0.55 ] ) here.box( d - 0.03, d + 0.03, 0.04, 2.1, z - 0.03, z + 0.06, WHITE );
-		// (The name on a board on the wall or, a low one, over the glass.)
-		const y = t + peak + 0.75; if ( high > y + 0.2 ) { here.box( - w / 2 - 0.5, w / 2 + 0.5, y - 0.55, y + 0.55, 0, 0.12, colour ); sign( 0, y, 0.135, letters( w + 0.6, 0.9 ), 0.9 ); } else { here.box( - w * 0.42, w * 0.42, t + 0.15, t + 0.95, z + 0.06, z + 0.16, colour ); sign( 0, t + 0.55, z + 0.175, letters( w * 0.8, 0.68 ), 0.68 ); }
+		// (The name on a board over the glass.)
+		here.box( - w * 0.42, w * 0.42, t + 0.15, t + 0.95, z + 0.06, z + 0.16, colour ); sign( 0, t + 0.55, z + 0.175, letters( w * 0.8, 0.68 ), 0.68 );
 		for ( const s of [ - 1, 1 ] ) for ( let k = 0; k < 3; k ++ ) { const x = s * ( w / 2 + 1 + k * 1.7 ); if ( Math.abs( x ) + 0.8 > long / 2 ) break; for ( let q = - 2; q <= 2; q ++ ) { here.beam( [ x + q * 0.3 - 0.25, 0.4, 0.1 ], [ x + q * 0.3 + 0.25, Math.min( 2.2, high - 0.3 ), 0.1 ], 0.04, 0.05, WHITE ); } for ( let q = 0; q < 5; q ++ ) bush( here, x - 0.5 + ( q * 7 % 5 ) * 0.25, 0.3 + q * 0.34, 0.16, 0.26, LEAF[ ( q + k ) % 4 ] ); if ( room > 2 ) here.box( x - 0.75, x + 0.75, - 0.3, 0.42, 0.05, 0.5, DEEP ); }
 		road( 4.6, 3, 1.3 );
 
@@ -143,6 +156,38 @@ export function layYard( one, { here, lamp, lie, sign, letters, lobby, pane, col
 
 	}
 
-	( { depot, nursery, rental, craft, brew, child } )[ kind ]();
+	// A kitchen on wheels with its hatch up, striped awning and menu; or a cart under an umbrella.
+	function foodtruck() {
+
+		const stripe = ( x0, x1, y0, z0, y1, z1, n = 8 ) => { for ( let k = 0; k < n; k ++ ) { const a = x0 + ( x1 - x0 ) * k / n, b = x0 + ( x1 - x0 ) * ( k + 1 ) / n; for ( const f of [ 1, - 1 ] ) here.quad( [ a, y0, z0 ], [ b, y0, z0 ], [ b, y1, z1 ], [ a, y1, z1 ], [ 0, f, 0.2 * f ], k % 2 ? WHITE : colour ); } };
+		if ( one.cart ) {
+
+			here.box( - 0.75, 0.75, 0.35, 0.95, - 0.36, 0.36, colour ); here.box( - 0.8, 0.8, 0.95, 1, - 0.42, 0.42, STEEL ); for ( const x of [ - 0.5, 0.1 ] ) here.box( x - 0.18, x + 0.18, 1, 1.12, - 0.2, 0.2, STEEL ); for ( const s of [ - 1, 1 ] ) { const wh = here.within( ( [ a, b, c ] ) => [ c * 1, b, s * 0.4 + a ] ); wheel( wh, 0, 0.3, 0, 0.3, 0.08 ); }
+			here.box( - 0.02, 0.02, 1, 2.2, - 0.02, 0.02, STEEL ); for ( let k = 0; k < 8; k ++ ) { const a = k / 4 * Math.PI, b = ( k + 1 ) / 4 * Math.PI, m = ( a + b ) / 2; for ( const f of [ 1, - 1 ] ) here.quad( [ Math.cos( a ) * 1.15, 2, Math.sin( a ) * 1.15 ], [ Math.cos( b ) * 1.15, 2, Math.sin( b ) * 1.15 ], [ 0, 2.4, 0 ], [ 0, 2.4, 0 ], [ Math.cos( m ) * f * 0.3, f, Math.sin( m ) * f * 0.3 ], k % 2 ? WHITE : colour ); }
+			sign( 0, 0.66, 0.375, 1.4, 0.36 ); return;
+
+		}
+		const g = Math.max( - 0.2, Math.min( lie( - 2.5, 0 ), lie( 2.5, 0 ) ) ), y = h => g + h, trim = seed % 3 ? CREAM : DARK;
+		here.box( - 2.7, 3.1, y( 0.5 ), y( 2.85 ), - 1.05, 1.05, colour ); here.box( - 2.72, 3.12, y( 0.5 ), y( 0.8 ), - 1.07, 1.07, trim ); here.box( - 2.75, 3.15, y( 2.85 ), y( 2.93 ), - 1.1, 1.1, trim ); here.box( - 0.4, 0.5, y( 2.93 ), y( 3.2 ), - 0.4, 0.4, STEEL ); here.box( 1.6, 1.9, y( 2.93 ), y( 3.35 ), - 0.15, 0.15, 0x8f979a );
+		here.box( - 3.5, - 2.7, y( 0.5 ), y( 1.35 ), - 1, 1, colour ); here.quad( [ - 3.5, y( 1.35 ), - 0.98 ], [ - 3.5, y( 1.35 ), 0.98 ], [ - 2.7, y( 2.3 ), 0.98 ], [ - 2.7, y( 2.3 ), - 0.98 ], [ - 1, 0.7, 0 ], GLASS ); for ( const s of [ - 1, 1 ] ) { here.quad( [ - 3.5, y( 1.35 ), s * 0.98 ], [ - 2.7, y( 1.35 ), s * 0.98 ], [ - 2.7, y( 2.3 ), s * 0.98 ], [ - 2.7, y( 2.3 ), s * 0.98 ], [ 0, 0, s ], GLASS ); here.box( - 3.53, - 3.5, y( 0.85 ), y( 1.05 ), s * 0.7 - 0.16, s * 0.7 + 0.16, CREAM ); } here.box( - 3.62, - 3.5, y( 0.42 ), y( 0.6 ), - 1, 1, STEEL );
+		for ( const x of [ - 2.5, 1.9 ] ) for ( const s of [ - 1, 1 ] ) wheel( here.within( ( [ a, b, c ] ) => [ x + c, b, s * 0.96 + a ] ), 0, y( 0.4 ), 0, 0.4, 0.24 );
+		// (The hatch, a cook's shelf behind it, the counter under, the awning over.)
+		pane( lamp, - 1.9, 1.3, y( 1.3 ), y( 2.2 ), 1.06, 0xcdb680 ); for ( const [ x, h, c ] of [ [ - 1.5, 0.3, STEEL ], [ - 0.9, 0.22, 0xd8492f ], [ - 0.5, 0.34, STEEL ], [ 0.2, 0.26, 0xe8a12c ], [ 0.8, 0.32, 0x3f9a63 ] ] ) here.box( x - 0.14, x + 0.14, y( 1.3 ), y( 1.3 + h ), 1.06, 1.09, c );
+		here.box( - 2, 1.4, y( 1.22 ), y( 1.28 ), 1.05, 1.42, STEEL ); for ( const x of [ - 1.95, 1.35 ] ) here.box( x - 0.05, x + 0.05, y( 1.22 ), y( 2.26 ), 1.05, 1.1, trim ); stripe( - 2, 1.4, y( 2.26 ), 1.07, y( 2.42 ), 2.1 ); for ( const x of [ - 1.95, 1.35 ] ) here.beam( [ x, y( 1.9 ), 1.08 ], [ x, y( 2.38 ), 1.95 ], 0.03, 0.03, STEEL );
+		sign( 0.2, y( 2.58 ), 1.065, letters( 5, 0.46 ), 0.46 );
+		here.box( 1.7, 2.7, y( 1.15 ), y( 2.15 ), 1.05, 1.1, DARK ); for ( let k = 0; k < 5; k ++ ) here.box( 1.8, 2.35 + ( k * 7 % 3 ) * 0.1, y( 1.98 - k * 0.17 ), y( 2.03 - k * 0.17 ), 1.1, 1.105, k ? CREAM : YELLOW );
+		for ( let k = 0; k < 7; k ++ ) { const x = - 2 + k * 3.4 / 6; lamp.box( x - 0.05, x + 0.05, y( 2.24 ), y( 2.35 ), 2.06, 2.16, BULB ); }
+		const z = 1.75, b = lie( 2.9, z ); here.box( 2.75, 3.2, b - 0.1, b + 0.95, z - 0.25, z + 0.2, 0x2d4a3a );
+
+	}
+	// (Its tents are its goods; the name's on a board by the first.)
+	function stalls() {
+
+		const [ , u, d ] = goods[ 0 ], x = u + 2.1, g = lie( x, d ), z = d + 1.2;
+		for ( const s of [ - 1, 1 ] ) here.box( x + s * 0.62 - 0.04, x + s * 0.62 + 0.04, g - 0.3, g + 1.5, z - 0.04, z + 0.04, DEEP ); here.box( x - 0.7, x + 0.7, g + 0.7, g + 1.5, z - 0.03, z + 0.03, colour ); sign( x, g + 1.1, z + 0.04, 1.3, 0.5 );
+
+	}
+
+	( { foodtruck, stalls, depot, nursery, rental, craft, brew, child } )[ kind ]();
 
 }
