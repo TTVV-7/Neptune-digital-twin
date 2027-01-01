@@ -2861,7 +2861,7 @@ export class Driver {
 			drifting: !! this.drifting && this.grounded,
 			level: this.driftLevel,
 			scrape: this.scraping > 0 ? this.scrapeAt : null,
-			// Ink is left on the road only on its wheels; supersonic, streaks of air go past it.
+			// Ink is left on the road only on its wheels; supersonic, marks come off its tyres.
 			grounded: this.grounded && ! this.flying && ! this.air,
 			supersonic: this.supersonic,
 			// Two streams of light off its back corners in a jump (not a drift's little hop, nor flying,
