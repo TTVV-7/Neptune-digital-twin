@@ -165,7 +165,7 @@ export function planTrades( trades, buildings, { streets = [], shops = [], free 
 		} );
 		const good = walls.filter( w => w.long >= fits.front && w.clear >= 2 && w.tilt < 1.6 && ( ! mate || w.room >= 2.6 && beside.every( one => Math.hypot( one.at[ 0 ] - w.at[ 0 ], one.at[ 1 ] - w.at[ 1 ] ) > 24 ) ) ).sort( ( p, q ) => q.score - p.score ), front = good[ 0 ];
 		if ( ! front || list.some( one => one.kind === kind && Math.hypot( one.at[ 0 ] - front.at[ 0 ], one.at[ 1 ] - front.at[ 1 ] ) < fits.apart ) ) continue;
-		const one = { kind, name, seed: hash( name + Math.round( x ) ), at: front.at, out: front.out, long: front.long, room: front.room, high: b.high, index, ...OVER.has( kind ) ? { over: true } : {}, ...PUBLIC.includes( kind ) ? { style } : {} };
+		const one = { kind, name, seed: hash( name + Math.round( x ) ), at: front.at, out: front.out, long: front.long, room: front.room, high: b.high, index, ...OVER.has( kind ) && ! ( /^(hall|library|police|museum|rink|rec)$/.test( kind ) && ( tenants.get( index ) ?? 0 ) < 2 ) ? { over: true } : {}, ...PUBLIC.includes( kind ) ? { style } : {} };
 		if ( kind === 'storage' ) one.doors = good.filter( w => w.clear >= 3.5 ).slice( 0, 6 ).map( ( { at, out, long } ) => ( { at, out, long } ) );
 		// (The lane goes along a side with the width for it, past the window.)
 		if ( kind === 'fast' ) { const side = good.filter( w => w !== front && w.long > 9 && w.clear >= 5.5 ).sort( ( p, q ) => q.long - p.long )[ 0 ]; if ( side ) one.lane = { at: side.at, out: side.out, long: side.long }; }
