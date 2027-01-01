@@ -11,7 +11,7 @@ import { DatabaseSync } from 'node:sqlite';
 import { existsSync, readdirSync, readFileSync } from 'node:fs';
 import { CONSTITUENTS, PER, argumentsAt, nearestIn, readCoarse, readTile, tideAt, tideWords, tileOf, turnsAfter } from '../src/drive-app/tide-rules.js';
 import { iceAt, iceGrid, iceWords } from '../src/drive-app/ice-rules.js';
-import { getSeaIce, iceAllOf, iceOf, latestIce } from '../worker/drive/sea-feeds.js';
+import { getSeaIce, ICE_WAIT, iceAllOf, iceOf, latestIce } from '../worker/drive/sea-feeds.js';
 import { Group, Mesh, MeshBasicMaterial, Raycaster, SphereGeometry, Vector3 } from 'three';
 import { createSeaIce } from '../src/drive-app/seaice.js';
 
@@ -232,6 +232,31 @@ describe( 'sea ice', () => {
 		// (In the new year's first days, before its file is out, the year before's newest day.)
 		const early = await latestIce( Date.UTC( 2027, 0, 1 ), async url => url.includes( '2027' ) ? new Response( '', { status: 404 } ) : new Response( 'time = 365', { status: 200 } ) );
 		assert.deepEqual( early, { url: 'https://psl.noaa.gov/thredds/dodsC/Datasets/noaa.oisst.v2.highres/icec.day.mean.2026.nc', day: 364 } );
+
+	} );
+
+	test( 'the Worker gives up on a NOAA that hangs, and keeps that it did', async () => {
+
+		const env = { DB: sqliteD1() };
+		let asked = 0;
+		// (Answers only by being given up on, as their server has for two minutes at a time.)
+		const hung = ( url, { signal } = {} ) => new Promise( ( _, reject ) => {
+
+			asked ++;
+			signal?.addEventListener( 'abort', () => reject( signal.reason ) );
+
+		} );
+		const ctx = { url: new URL( 'https://worlddrive.app/api/seaice' ), env, now: Date.UTC( 2026, 11, 14 ), request: new Request( 'https://worlddrive.app/' ) };
+		// (A waiting AbortSignal.timeout alone doesn't keep node going.)
+		const awake = setInterval( () => {}, 1000 );
+		let late;
+		const res = await Promise.race( [ getSeaIce( ctx, hung ), new Promise( done => { late = setTimeout( done, ICE_WAIT + 5000, null ); } ) ] );
+		clearTimeout( late );
+		clearInterval( awake );
+		assert.equal( res?.status, 204 );
+		// The next to ask is told straight away: NOAA isn't asked again for a while.
+		assert.equal( ( await getSeaIce( ctx, hung ) ).status, 204 );
+		assert.equal( asked, 1 );
 
 	} );
 
