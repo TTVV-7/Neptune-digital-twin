@@ -3,7 +3,7 @@
 
 import { describe, test } from 'node:test';
 import assert from 'node:assert/strict';
-import { Bone, BoxGeometry, Color, Float32BufferAttribute, Group, Matrix4, Mesh, MeshBasicMaterial, Object3D, Skeleton, SkinnedMesh, Uint16BufferAttribute } from 'three';
+import { Bone, BoxGeometry, Color, Float32BufferAttribute, Group, Matrix4, Mesh, MeshBasicMaterial, Object3D, Skeleton, SkinnedMesh, Uint16BufferAttribute, Vector3 } from 'three';
 import { backCorners, createAirTrails } from '../src/drive-air-trails.js';
 
 const SIZE = { width: 1.8, height: 1.4, length: 4.4, rear: 2.2, scale: 1 };
@@ -26,13 +26,13 @@ function rig() {
 	const trails = createAirTrails( root, new Color( 0x4fb4ff ) );
 	// (Its shader's been readied.)
 	trails.mesh.onAfterRender( null, null, null, null, trails.mesh.material );
-	const go = ( seconds, jumping, speed = 25, dt = 1 / 60 ) => {
+	const go = ( seconds, jumping, speed = 25, dt = 1 / 60, tyres = null ) => {
 
 		for ( let t = 0; t < seconds - 1e-9; t += dt ) {
 
 			pivot.position.z -= speed * dt;
 			pivot.updateMatrixWorld( true );
-			trails.update( pivot, SIZE, speed, jumping, dt );
+			trails.update( pivot, SIZE, speed, jumping, dt, tyres );
 
 		}
 
@@ -209,6 +209,22 @@ describe( 'light trails in a jump', () => {
 		pivot.position.x += 100;
 		go( 1 / 60, true );
 		assert.ok( rows().every( r => r.x > 90 ) && before.every( r => r.x < 10 ) );
+
+	} );
+
+
+	test( 'supersonic, two short marks off the outer edges of the rear tyres, gone once it slows', () => {
+
+		const { pivot, go, rows, trails } = rig();
+		const tyres = [ new Vector3( - 0.7, 0.05, 1.5 ), new Vector3( 0.7, 0.05, 1.5 ) ];
+		go( 1, false, 60, 1 / 60, tyres );
+		const all = rows().filter( r => r.alpha > 0 );
+		assert.ok( trails.mesh.visible && all.length );
+		assert.ok( Math.abs( all[ 0 ].x + 0.84 ) < 0.08 && Math.abs( all[ 0 ].right - 0.84 ) < 0.08, `${ all[ 0 ].x } ${ all[ 0 ].right }` );
+		const long = all.at( - 1 ).z - ( pivot.position.z + 1.5 );
+		assert.ok( long >= 1.9 && long < 6, `${ long }` );
+		go( 0.4, false, 30 );
+		assert.equal( trails.mesh.visible, false );
 
 	} );
 
