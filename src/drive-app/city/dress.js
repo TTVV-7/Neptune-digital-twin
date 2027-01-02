@@ -55,6 +55,8 @@ import { planBooms } from './booms-plan.js';
 import { buildMoored, towAt } from './tows.js';
 import { planWagons } from './wagons-plan.js';
 import { wagonParts } from './wagons.js';
+import { planTruckYards } from './truck-yards-plan.js';
+import { truckYardParts } from './truck-yards.js';
 import { beachZone, planBeach } from './beach-plan.js';
 import { beachParts } from './beach.js';
 import { planSoundWalls, wallSort } from './sound-walls-plan.js';
@@ -250,7 +252,7 @@ export async function furnishSquare( square, planted, { models, crowd, look, sma
 		[ 'warehouse doors', function* () {
 
 			const list = yield* placeWarehouseDoors( city, footprints, at, { fronts: porches, skip, small } ), doors = yield* warehouseDoorParts( list );
-			if ( doors ) put( 'warehouseDoors', Object.assign( doors, { before: beforeDoors( list ) } ) );
+			if ( doors ) put( 'warehouseDoors', Object.assign( doors, { before: beforeDoors( list ), apron: beforeDoors( list, 30 ) } ) );
 
 		} ],
 		[ 'models', () => put( 'models', buildModels( models, NONE, at, footprints, { skip, roadsNear, nearestRoad, onWalk, postsBy: planted.props?.postsBy, roads: city.roads, stops: city.props?.stop, carCells: cars, lanes: [], packed: true, city, beforeDoor: made.warehouseDoors?.before, dx, dy } ) ) ],
@@ -294,6 +296,14 @@ export async function furnishSquare( square, planted, { models, crowd, look, sma
 
 			const wagons = city.rails?.length ? yield* wagonParts( planWagons( city.rails, { american: city.origin[ 1 ] < - 50 && city.origin[ 0 ] > 14, most: small ? 160 : 700, free: ( e, n ) => ! roadsNear( e, n, 3.5 ) && ! built( e, n ) && ! inYard( city.landmarks, e, n ) } ), at ) : null;
 			if ( wagons ) put( 'wagons', wagons );
+
+		} ],
+		[ 'truck yards', function* () {
+
+			if ( ! city.tracked ) return;
+			const lot = lotTest( city.lots ), before = made.warehouseDoors?.apron, tracks = trackTest( city.rails ?? [] );
+			const goods = yield* truckYardParts( yield* planTruckYards( city.hard.slice( - city.tracked ), { free: ( e, n ) => ! roadsNear( e, n, 2.5 ) && ! built( e, n ) && ! lot?.( e, n ) && ! before?.( e, n ) && ! tracks( e, n ) && ! skip?.( e, n ) && ! inYard( city.landmarks, e, n ), lie: at, lat: city.origin[ 0 ], lon: city.origin[ 1 ], most: small ? 200 : 1800 } ) );
+			if ( goods ) put( 'truckYards', goods );
 
 		} ],
 		[ 'beach', function* () {

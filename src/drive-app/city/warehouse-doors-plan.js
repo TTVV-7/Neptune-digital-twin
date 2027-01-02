@@ -93,17 +93,17 @@ export function* planWarehouseDoors( buildings, { free, edge = () => Infinity, l
 
 }
 
-/** Whether a spot's before one of them, where no pallets or skips are put down (works-yards.js). */
-export function beforeDoors( list ) {
+/** Whether a spot's before one of them, where no pallets or skips are put down (works-yards.js). truck: how far out from a dock. */
+export function beforeDoors( list, truck = 7 ) {
 
-	const cells = new Map(), key = ( x, y ) => Math.floor( x / 12 ) * 65536 + Math.floor( y / 12 );
+	const step = Math.max( 12, truck + 3 ), cells = new Map(), key = ( x, y ) => Math.floor( x / step ) * 65536 + Math.floor( y / step );
 	for ( const one of list ) { const k = key( ...one.at ); if ( cells.has( k ) ) cells.get( k ).push( one ); else cells.set( k, [ one ] ); }
 	return ( e, n ) => {
 
-		for ( const dx of [ 0, - 12, 12 ] ) for ( const dy of [ 0, - 12, 12 ] ) for ( const { kind, at: [ x, y ], out: [ nx, ny ] } of cells.get( key( e + dx, n + dy ) ) ?? [] ) {
+		for ( const dx of [ 0, - step, step ] ) for ( const dy of [ 0, - step, step ] ) for ( const { kind, at: [ x, y ], out: [ nx, ny ] } of cells.get( key( e + dx, n + dy ) ) ?? [] ) {
 
 			const out = ( e - x ) * nx + ( n - y ) * ny, across = Math.abs( ( e - x ) * ny - ( n - y ) * nx );
-			if ( out > - 1 && out < 7 && across < DOORS[ kind ].wide / 2 ) return true;
+			if ( out > - 1 && out < ( kind === 'dock' || kind === 'roll' ? truck : 7 ) && across < DOORS[ kind ].wide / 2 ) return true;
 
 		}
 		return false;
