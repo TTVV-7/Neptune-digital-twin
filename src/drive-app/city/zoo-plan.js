@@ -17,7 +17,7 @@ const WHO = [
 	[ 'iguana', /iguana|leguan/i ], [ 'hare', /rabbit|\bhares?\b|kaninchen|\blapin|conejo/i ],
 ];
 // Who a zoo with none on the map has, and how big a pen each is given (m).
-const USUAL = [ [ 'giraffe', 40, 30 ], [ 'zebra', 36, 28 ], [ 'elephant', 44, 32 ], [ 'camel', 32, 24 ], [ 'bear', 26, 22 ], [ 'kangaroo', 28, 22 ], [ 'deer', 30, 22 ], [ 'macaque', 18, 16 ], [ 'capybara', 20, 16 ], [ 'penguin', 16, 14 ] ], FARM = [ [ 'cow', 24, 18 ], [ 'hare', 12, 10 ], [ 'deer', 24, 18 ], [ 'zebu', 24, 18 ] ];
+const USUAL = [ [ 'giraffe', 40, 30 ], [ 'zebra', 36, 28 ], [ 'elephant', 44, 32 ], [ 'camel', 32, 24 ], [ 'bear', 26, 22 ], [ 'kangaroo', 28, 22 ], [ 'deer', 30, 22 ], [ 'elk', 30, 22 ], [ 'capybara', 20, 16 ], [ 'penguin', 16, 14 ] ], FARM = [ [ 'cow', 24, 18 ], [ 'hare', 12, 10 ], [ 'deer', 24, 18 ], [ 'zebu', 24, 18 ] ];
 
 /** Which of the game's animals a name or a species means, or null. */
 export const animalOf = text => WHO.find( ( [ , words ] ) => words.test( text ) )?.[ 0 ] ?? null;

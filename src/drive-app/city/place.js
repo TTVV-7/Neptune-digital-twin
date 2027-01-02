@@ -4974,7 +4974,7 @@ export async function buildPlace( { lat, lon, half: asked, most = Infinity, name
 
 		if ( wonder || ! part_?.fenced ) return null;
 		const { onStreet } = streetsAndHouses(), { wet } = groundOf(), open = openGround(), trod = onPathOf( roads );
-		const list = planYardFences( roads, homesOf(), { half: half - 2, free: ( x, y ) => ! onStreet( x, y ) && ! trod( x, y ) && ! wet( x, y ) && ! crossed( x, y ) && open( x, y, 0.35 ) } );
+		const list = planYardFences( roads, homesOf(), { half: half - 2, free: ( x, y ) => ! onStreet( x, y ) && ! trod( x, y ) && ! wet( x, y ) && open( x, y, 0.35 ) } );
 		counts.yardFences = list.fences.length / 7;
 		return list;
 
