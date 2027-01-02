@@ -2269,7 +2269,8 @@ async function drive( put = null ) {
 			return bring( vehicle );
 
 		} );
-		shine.dress( state.entry.pivot );
+		crashes.wear( state.entry.pivot );
+		shine.dress( state.entry.pivot, crashes.worn );
 		if ( shadows ) state.entry.pivot.traverse( o => {
 
 			if ( o.isMesh ) o.castShadow = true;
@@ -2300,7 +2301,9 @@ function resume() {
 	// (Nor the boat it turns into on the water, hidden or not: the ride's measured as it starts, boat
 	// and all, and the camera would sit farther back each time. afloat() has it back the next frame.)
 	float.boat?.mesh.removeFromParent();
+	const asItWas = crashes.whole();
 	driver.start( state.entry, specOf( state.vehicle ) );
+	asItWas();
 
 }
 
@@ -3072,6 +3075,7 @@ indoors = { insides, workshop };
 // How a bad one looks: wings and bits off it, fireballs, rolling over (crashes.js).
 const crashes = createCrashes( {
 	scene, driver, small: touch, ride: () => state.entry?.pivot, sfx: ( name, level ) => game.sfx?.play( name, level ), afloat: () => float.on,
+	hurt: () => damage.state.wrecked > 0 ? 1 : damage.state.car, ready: object => arrivals.ready( object, breath ),
 	calm: () => ! driver.motion || matchMedia( '(prefers-reduced-motion: reduce)' ).matches, indoors: () => !! insides.state.inside,
 	floorAt( x, z ) {
 
