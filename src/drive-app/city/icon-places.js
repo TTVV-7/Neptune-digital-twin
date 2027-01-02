@@ -241,6 +241,7 @@ export const ICON_PLACES = [
 	{ id: 'hotel-europe', lat: 49.283417, lon: - 123.103451, reach: 20, heading: 90, size: [ 50, 22 ], clear: [ - 23, - 5, 18, 6 ], foot: [ - 25, 4 ] },
 	{ id: 'queen-elizabeth-theatre', lat: 49.280365, lon: - 123.112559, reach: 60, heading: 44.7, size: [ 98, 62 ], clear: [ - 48, - 36, 47, 26 ], foot: [ - 54, 4 ] },
 	{ id: 'hudsons-bay-vancouver', lat: 49.282511, lon: - 123.116935, reach: 75, heading: 44.8, size: [ 112, 84 ], clear: [ [ - 46, - 47, 29, 31 ], [ 27, 0, 61, 31 ] ], foot: [ - 52, - 8 ] },
+	{ id: 'sinclair-centre', lat: 49.285497, lon: - 123.113874, far: 260, reach: 48, heading: 44.8, size: [ 38, 50 ], clear: [ 0.5, - 47, 35.5, - 0.5 ], foot: [ - 5, - 12 ] },
 	{ id: 'dominion-building', lat: 49.28298, lon: - 123.109698, reach: 20, heading: 15.4, size: [ 53, 27 ], clear: [ [ - 20, - 4, 3, 12 ], [ 13, - 2, 22, 9 ] ] },
 	{ id: 'hotel-vancouver', lat: 49.28389, lon: - 123.12095, reach: 45, heading: 44.8, size: [ 82, 80 ], clear: [ - 58, - 34, 22, 42 ] },
 	{ id: 'cathedral-place', lat: 49.284153, lon: - 123.119966, reach: 45, heading: 44.8, size: [ 54, 34 ], clear: [ - 25, - 21, 31, 15 ] },
