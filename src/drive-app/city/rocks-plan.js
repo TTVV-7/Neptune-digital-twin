@@ -52,7 +52,7 @@ export function planRocks( ground, { sea = null, free = () => true, lie = () => 
 					if ( near( x, y, size * 0.8 ) || ! free( x, y, size / 2 ) ) continue;
 					const low = lie( x, y );
 					if ( low > 6 ) continue;
-					put( shore, { kind: 'boulder', at: [ x, y ], size, y: d > 0 ? Math.max( low, - 0.25 - 0.12 * d ) : Math.min( low, 1.4 ) - size * 0.08, heading: luck * 77, pitch: 0, seed: roll, wet: true } );
+					put( shore, { kind: 'boulder', at: [ x, y ], size, y: d > 0 ? Math.max( low, - 0.25 - 0.12 * d ) : Math.min( low, 1.4 ) - size * 0.22, heading: luck * 77, pitch: 0, seed: roll, wet: true } );
 
 				}
 
@@ -67,7 +67,7 @@ export function planRocks( ground, { sea = null, free = () => true, lie = () => 
 		if ( near( x, y, size ) || ! free( x, y, size / 2 + 0.6 ) ) continue;
 		// (Laid to the hill: its front down it.)
 		const heading = slope > 0.08 ? Math.atan2( - du, - dv ) : roll * 6.28;
-		put( inland, { kind: sort, at: [ x, y ], size, y: lie( x, y ) - size * ( sort === 'boulder' ? 0.1 : 0.02 ), heading, pitch: sort === 'boulder' ? 0 : - Math.atan( slope ), seed: luck * 31 % 1, wet: false } );
+		put( inland, { kind: sort, at: [ x, y ], size, y: lie( x, y ) - size * ( sort === 'boulder' ? 0.2 : 0.03 ), heading, pitch: sort === 'boulder' ? 0 : - Math.atan( slope ), seed: luck * 31 % 1, wet: false } );
 
 	}
 	// (Too many: some left out all over, not one end of it.)
