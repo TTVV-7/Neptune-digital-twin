@@ -1,5 +1,5 @@
 // npm run test:loading-games-finish: going straight into a city (cityLoad.finish, in city/index.html) lets
-// whoever's playing finish their game first, in each of the seven, in a real browser: from the first tap,
+// whoever's playing finish their game first, in each of them, in a real browser: from the first tap,
 // through the stretches with nothing to tap, and with no new game cut short. Only that page's own script
 // and the games are served, so it takes about a minute; test:loading-games-ui has the whole page.
 
@@ -19,7 +19,7 @@ const FILES = {
 	'/city-warmup.html': [ 'text/html', read( '../drive/public/city-warmup.html' ) ],
 	'/city-warmup.js': [ 'text/javascript', read( '../drive/public/city-warmup.js' ) ],
 };
-const GAMES = [ 'keepup', 'stack', 'balloons', 'lights', 'targets', 'park', 'odd' ];
+const GAMES = [ 'keepup', 'stack', 'balloons', 'lights', 'targets', 'park', 'odd', 'dodge', 'jump', 'gears' ];
 const SCREENS = { computer: { viewport: { width: 1280, height: 760 } }, phone: { viewport: { width: 390, height: 780 }, hasTouch: true, isMobile: true } };
 
 let server, browser, base;
@@ -65,12 +65,15 @@ const play = ( frame, score ) => frame.evaluate( score => new Promise( done => {
 	const tap = ( x, y ) => dispatchEvent( new PointerEvent( 'pointerdown', { clientX: x, clientY: y, cancelable: true } ) );
 	const next = () => {
 
-		const { mode, streak, over, things, stack, lights, park, odd, lamp, cell } = window.game.look();
+		const { mode, streak, over, things, stack, lights, park, odd, dodge, jump, gears, here, hopes, lamp, cell } = window.game.look();
 		if ( streak >= score || over ) return done( streak );
 		if ( mode === 'stack' ) { if ( stack.block && Math.abs( stack.block.x - stack.floors.at( - 1 ).x ) < 12 ) tap( 30, 300 ); }
 		else if ( mode === 'park' ) { if ( ! park.parked && Math.abs( park.x - park.bay.x ) < 5 ) tap( 30, 300 ); }
 		else if ( mode === 'lights' ) { if ( lights.phase === 'tap' ) { const { x, y } = lamp( lights.order[ lights.at ] ); tap( x, y ); } }
 		else if ( mode === 'odd' ) { const { x, y } = cell( odd.which ); tap( x, y ); }
+		else if ( mode === 'dodge' ) { const row = dodge.rows.find( row => ! row.passed ), shut = lane => row.cars.some( car => car.lane === lane ); if ( row && shut( dodge.lane ) ) tap( [ 0, 1, 2 ].some( lane => lane < dodge.lane && ! shut( lane ) ) ? 1 : innerWidth - 1, 300 ); }
+		else if ( mode === 'jump' ) { const block = jump.blocks.find( block => ! block.passed ); if ( block && ! jump.air && block.x - here < hopes * 1.1 ) tap( 30, 300 ); }
+		else if ( mode === 'gears' ) { if ( Math.abs( gears.x - gears.zone.x ) < gears.zone.half * 0.6 ) tap( 30, 300 ); }
 		else { const thing = things.find( thing => ! thing.down && ( mode === 'keepup' ? thing.vy > 0 && thing.y > innerHeight * 0.5 : thing.y < innerHeight * 0.85 ) ); if ( thing ) tap( thing.x, thing.y ); }
 		setTimeout( next, 4 );
 
