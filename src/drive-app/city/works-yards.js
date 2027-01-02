@@ -22,9 +22,10 @@ const hash = ( a, b ) => { const s = Math.sin( a * 127.1 + b * 311.7 ) * 43758.5
  * @param footprints build.js's: { p: corners { x: east, y: north }, style, area, house, raised, wet, parkade, carRoof }
  * @param at the ground's height at (east, north)
  * @param taken whether something's already at (east, north), or within `by` m of it: a road, a building, another's ground
+ * @param before( e, n ) whether it's before a door, where no goods are put down (trailers are: they back up to them)
  * @returns [ [ name, east, north, heading ] ], heading as models.js's: forward is ( sin, cos ) of it.
  */
-export function worksSpots( footprints, { at, taken, most = MOST, has = () => true } ) {
+export function worksSpots( footprints, { at, taken, before = null, most = MOST, has = () => true } ) {
 
 	const sheds = [];
 	for ( const f of footprints ?? [] ) {
@@ -105,7 +106,7 @@ export function worksSpots( footprints, { at, taken, most = MOST, has = () => tr
 				while ( k < GOODS.length - 1 && pick > GOODS[ k ][ 3 ] ) pick -= GOODS[ k ++ ][ 3 ];
 				const [ name, wide, long ] = GOODS[ k ];
 				const e = x + nx * ( long / 2 + 0.7 ), n = y + ny * ( long / 2 + 0.7 ), r = Math.max( wide, long ) / 2;
-				if ( ! has( name ) || ! free( e, n, r ) || ! room( x, y, ux, uy, nx, ny, wide, long, 0.7 ) ) continue;
+				if ( ! has( name ) || before?.( e, n ) || ! free( e, n, r ) || ! room( x, y, ux, uy, nx, ny, wide, long, 0.7 ) ) continue;
 				// (A forklift stands any way round; the rest square to the wall.)
 				out.push( [ name, e, n, name === 'forklift' ? hash( e, n ) * 6.283 : Math.atan2( nx, ny ) ] );
 				held.push( [ e, n, r ] );

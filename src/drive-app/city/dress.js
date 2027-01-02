@@ -59,6 +59,8 @@ import { beachZone, planBeach } from './beach-plan.js';
 import { beachParts } from './beach.js';
 import { planSoundWalls, wallSort } from './sound-walls-plan.js';
 import { soundWallParts } from './sound-walls.js';
+import { placeWarehouseDoors, warehouseDoorParts } from './warehouse-doors.js';
+import { beforeDoors } from './warehouse-doors-plan.js';
 import { planRanges, rangeSort } from './driving-range-plan.js';
 import { drivingRangeParts } from './driving-range.js';
 import { buildLandings } from './ferry-landings.js';
@@ -244,7 +246,14 @@ export async function furnishSquare( square, planted, { models, crowd, look, sma
 	const { trades } = planted, porches = porchesOf( trades ).map( ( { at: spot, wide } ) => ( { at: spot, width: wide } ) );
 	const steps = [
 		[ 'trades', () => { if ( trades ) put( 'trades', buildTrades( trades, at, { small: true } ), shadows ); } ],
-		[ 'models', () => put( 'models', buildModels( models, NONE, at, footprints, { skip, roadsNear, nearestRoad, onWalk, postsBy: planted.props?.postsBy, roads: city.roads, stops: city.props?.stop, carCells: cars, lanes: [], packed: true, city, dx, dy } ) ) ],
+		// (The docks and doors of its warehouses.)
+		[ 'warehouse doors', function* () {
+
+			const list = yield* placeWarehouseDoors( city, footprints, at, { fronts: porches, skip, small } ), doors = yield* warehouseDoorParts( list );
+			if ( doors ) put( 'warehouseDoors', Object.assign( doors, { before: beforeDoors( list ) } ) );
+
+		} ],
+		[ 'models', () => put( 'models', buildModels( models, NONE, at, footprints, { skip, roadsNear, nearestRoad, onWalk, postsBy: planted.props?.postsBy, roads: city.roads, stops: city.props?.stop, carCells: cars, lanes: [], packed: true, city, beforeDoor: made.warehouseDoors?.before, dx, dy } ) ) ],
 		// (The ways in to its offices and flats, and its shops between them.)
 		[ 'entries', function* () {
 

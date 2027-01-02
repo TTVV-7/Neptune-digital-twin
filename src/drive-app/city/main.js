@@ -37,6 +37,8 @@ import { beachZone, planBeach } from './beach-plan.js';
 import { beachParts } from './beach.js';
 import { planSoundWalls, wallSort } from './sound-walls-plan.js';
 import { soundWallParts } from './sound-walls.js';
+import { placeWarehouseDoors, warehouseDoorParts } from './warehouse-doors.js';
+import { beforeDoors } from './warehouse-doors-plan.js';
 import { planRanges, rangeSort } from './driving-range-plan.js';
 import { drivingRangeParts } from './driving-range.js';
 import { buildMetro } from './metro.js';
@@ -1844,7 +1846,15 @@ async function openCity( id, { hold = false } = {} ) {
 			outskirtModels = models;
 			if ( data.windmills ) { built.windmills = buildWindmills( data.windmills, built.heightAt ); built.group.add( built.windmills.group ); }
 			if ( data.statues ) { built.statues = buildStatues( data.statues, built.heightAt ); built.group.add( built.statues.group ); }
-			built.models = buildModels( models, extras, built.heightAt, built.footprints, { skip, roadsNear, nearestRoad: roadIndex( data ), onWalk: walkTest( walkData ), postsBy: built.props?.postsBy, roads: data.roads, stops: data.props?.stop, carCells: [ ...built.extras.carCells, ...built.district.carCells ], lanes: built.district.lanes, claimed, packed: !! spec.place, city: data } );
+			// The docks and roll-up doors of its warehouses (warehouse-doors.js); ?docks=0 for none.
+			if ( params.get( 'docks' ) !== '0' ) try {
+
+				const calm = { pause: async () => { await breathe(); return true; } }, list = await slowly( placeWarehouseDoors( data, built.footprints, built.heightAt, { fronts: [ ...built.shops?.fronts ?? [], ...porchesOf( trades ).map( ( { at, wide } ) => ( { at, width: wide } ) ) ], skip: ( e, n ) => claimed( e, n ) || inYard( data.landmarks, e, n ), small: touch } ), calm );
+				built.warehouseDoors = await slowly( warehouseDoorParts( list ), calm );
+				if ( built.warehouseDoors ) { built.warehouseDoors.before = beforeDoors( list ); built.group.add( built.warehouseDoors.group ); console.info( 'City Drive: warehouse doors', JSON.stringify( built.warehouseDoors.count ) ); }
+
+			} catch ( error ) { console.warn( 'City Drive: no warehouse doors', error ); }
+			built.models = buildModels( models, extras, built.heightAt, built.footprints, { skip, roadsNear, nearestRoad: roadIndex( data ), onWalk: walkTest( walkData ), postsBy: built.props?.postsBy, roads: data.roads, stops: data.props?.stop, carCells: [ ...built.extras.carCells, ...built.district.carCells ], lanes: built.district.lanes, claimed, beforeDoor: built.warehouseDoors?.before, packed: !! spec.place, city: data } );
 			built.group.add( built.models.group );
 			built.traffic = buildTraffic( models.fleet, net, built.heightAt, { region: data.region, standing: built.models.buses } );
 			// (The ground paved before New York's houses is as high as the sidewalk it carries on from.)
@@ -2957,7 +2967,7 @@ function plazaSignsOf( lots, shops, built, data, { trades, small, taken } ) {
 
 }
 
-const NEAR_THINGS = [ [ 'extras', 'district', 'models' ], [ 'streetlife', 'features', 'shops', 'kerb' ], [ 'gardens', 'rooftops', 'fronts', 'entries', 'wagons', 'beach', 'soundWalls', 'ranges', 'works', 'power', 'worship', 'grounds', 'stands', 'platforms', 'sheds', 'services', 'trades', 'plazaSigns', 'openRoofs', 'gates', 'exitSigns', 'plots', 'poles', 'catenary', 'statues', 'windmills', 'bulk', 'landings', 'breakwaters', 'weirs' ], [ 'streams', 'ditches', 'elevated', 'overpasses' ] ];
+const NEAR_THINGS = [ [ 'extras', 'district', 'models' ], [ 'streetlife', 'features', 'shops', 'kerb' ], [ 'gardens', 'rooftops', 'fronts', 'entries', 'warehouseDoors', 'wagons', 'beach', 'soundWalls', 'ranges', 'works', 'power', 'worship', 'grounds', 'stands', 'platforms', 'sheds', 'services', 'trades', 'plazaSigns', 'openRoofs', 'gates', 'exitSigns', 'plots', 'poles', 'catenary', 'statues', 'windmills', 'bulk', 'landings', 'breakwaters', 'weirs' ], [ 'streams', 'ditches', 'elevated', 'overpasses' ] ];
 const nearLast = { of: null, turn: 0, at: new Vector3(), knocked: 0 };
 function showNear() {
 
