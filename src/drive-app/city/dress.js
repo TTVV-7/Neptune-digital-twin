@@ -64,9 +64,20 @@ import { beachZone, planBeach } from './beach-plan.js';
 import { beachParts } from './beach.js';
 import { planSoundWalls, wallSort } from './sound-walls-plan.js';
 import { soundWallParts } from './sound-walls.js';
+import { inCanada, planMailBoxes } from './mail-boxes-plan.js';
+import { mailBoxParts } from './mail-boxes.js';
+import { crossingsOf, planRoadSigns, signsOf } from './road-signs-plan.js';
+import { roadSignParts } from './road-signs.js';
 import { placeWarehouseDoors, warehouseDoorParts } from './warehouse-doors.js';
 import { beforeDoors } from './warehouse-doors-plan.js';
 import { planRanges, rangeSort } from './driving-range-plan.js';
+import { seaDistance } from './shore.js';
+import { planRocks, rockOf } from './rocks-plan.js';
+import { rockParts } from './rocks.js';
+import { planSettlers, settlerTest } from './settlers-plan.js';
+import { planGolfThings } from './golf-things-plan.js';
+import { golfThingParts } from './golf-things.js';
+import { settlerParts } from './settlers.js';
 import { drivingRangeParts } from './driving-range.js';
 import { buildLandings } from './ferry-landings.js';
 import { buildPower } from './power.js';
@@ -168,7 +179,7 @@ export async function plantSquare( square, { kinds, look, wild, trees = true, sh
 	const listed = work => smashWith( smash, work );
 	if ( ! await pause() ) return null;
 	// (Its sports pitches first: nothing else is put down on one.)
-	for ( const onYard of [ groundsTest( city.grounds ), groundsTest( city.stands ), groundsTest( city.inclines ), groundsTest( city.platforms ), groundsTest( city.sheds ), groundsTest( city.services ), groundsTest( city.bulk ), groundsTest( city.plots ), groundsTest( city.roofs ), city.golf ? lotTest( courseRings( city.golf ) ) : null ] ) if ( onYard ) { const others = work.skip; work.skip = ( e, n ) => onYard( e, n ) || !! others?.( e, n ); }
+	for ( const onYard of [ settlerTest( city.settlers ), groundsTest( city.grounds ), groundsTest( city.stands ), groundsTest( city.inclines ), groundsTest( city.platforms ), groundsTest( city.sheds ), groundsTest( city.services ), groundsTest( city.bulk ), groundsTest( city.plots ), groundsTest( city.roofs ), city.golf ? lotTest( courseRings( city.golf ) ) : null ] ) if ( onYard ) { const others = work.skip; work.skip = ( e, n ) => onYard( e, n ) || !! others?.( e, n ); }
 	const onPower = powerTest( city.power );
 	// (Nor in a creek or a ditch.)
 	if ( city.creeks || city.ditches ) { const wet = streamTest( [ ...city.creeks ?? [], ...city.ditches ?? [] ] ), others = work.skip; work.skip = ( e, n ) => wet( e, n ) || !! others?.( e, n ); }
@@ -327,12 +338,48 @@ export async function furnishSquare( square, planted, { models, crowd, look, sma
 			if ( beach ) put( 'beach', beach );
 
 		} ],
+		[ 'roadSigns', function* () {
+
+			const houses = new Set( footprints.map( ( { p } ) => `${ Math.round( p[ 0 ].x / 50 ) },${ Math.round( p[ 0 ].y / 50 ) }` ) ), lived = ( e, n ) => [ - 1, 0, 1 ].some( a => [ - 1, 0, 1 ].some( b => houses.has( `${ Math.round( e / 50 ) + a },${ Math.round( n / 50 ) + b }` ) ) );
+			const made = yield* roadSignParts( planRoadSigns( city, net, { half: city.size[ 0 ] / 2, most: small ? 60 : 300, street: roadsNear, lived, crossings: crossingsOf( net ), free: ( e, n ) => ! built( e, n ) && ! skip?.( e, n ) && ! planted.props?.postsBy?.( e, n, 0.6 ).length } ), at, signsOf( ...city.origin ) );
+			if ( made ) put( 'roadSigns', made );
+
+		} ],
+		[ 'mailBoxes', function* () {
+
+			if ( ! inCanada( ...city.origin ) ) return;
+			const homes = footprints.filter( f => f.house ).map( ( { p } ) => p.reduce( ( sum, v ) => [ sum[ 0 ] + v.x / p.length, sum[ 1 ] + v.y / p.length ], [ 0, 0 ] ) );
+			const made = yield* mailBoxParts( planMailBoxes( city.roads, homes, { half: city.size[ 0 ] / 2, most: small ? 30 : 120, walk: onWalk, street: roadsNear, lie: at, free: ( e, n ) => ! built( e, n ) && ! skip?.( e, n ) && ! planted.props?.postsBy?.( e, n, 1 ).length } ), at );
+			if ( made ) put( 'mailBoxes', made );
+
+		} ],
 		[ 'soundWalls', function* () {
 
 			if ( ! city.roads.some( road => road[ 7 ] === 1 ) ) return;
 			const homes = footprints.filter( f => f.house ).map( ( { p } ) => p.reduce( ( sum, v ) => [ sum[ 0 ] + v.x / p.length, sum[ 1 ] + v.y / p.length ], [ 0, 0 ] ) );
 			const walls = yield* soundWallParts( planSoundWalls( city.roads, homes, { half: city.size[ 0 ] / 2, most: small ? 150 : 700, street: roadsNear, open: ( e, n ) => ! built( e, n ) && ! skip?.( e, n ), lie: at, wet: ( e, n ) => at( e, n ) < 0.6 } ), at, wallSort( ...city.origin ) );
 			if ( walls ) put( 'soundWalls', walls );
+
+		} ],
+		[ 'rocks', function* () {
+
+			const list = planRocks( city.ground, { sea: seaDistance( city.ground ), half: city.size[ 0 ] / 2, lie: at, wooded: Math.abs( city.origin[ 0 ] ) > 44, most: small ? 200 : 1500, free: ( e, n, room ) => ! roadsNear( e, n, room + 1.5 ) && ! built( e, n ) && ! skip?.( e, n ) && ! inYard( city.landmarks, e, n ) } );
+			const made = yield* rockParts( list, rockOf( ...city.origin ) );
+			if ( made ) put( 'rocks', made );
+
+		} ],
+		[ 'golfThings', function* () {
+
+			if ( ! city.golf?.laid ) return;
+			const posts = planted.props?.postsBy, plan = planGolfThings( city.golf, { half: city.size[ 0 ] / 2, most: small ? 40 : 200, buildings: footprints.map( f => f.p.map( v => [ v.x, v.y ] ) ), lie: at, free: ( e, n ) => ! built( e, n ) && ! roadsNear( e, n, 1.2 ) && ! posts?.( e, n, 1 ).length && ! inYard( city.landmarks, e, n ) && at( e, n ) > 0.6 } );
+			const made = yield* golfThingParts( plan, at );
+			if ( made ) put( 'golfThings', made );
+
+		} ],
+		[ 'settlers', function* () {
+
+			const made = city.settlers ? yield* settlerParts( planSettlers( city.settlers, { at, clear: ( e, n ) => ! inYard( city.landmarks, e, n ) } ) ) : null;
+			if ( made ) put( 'settlers', made );
 
 		} ],
 		[ 'ranges', function* () {

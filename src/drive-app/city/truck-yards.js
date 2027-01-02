@@ -33,7 +33,7 @@ const MAKE = {
 			for ( const x of [ - 0.95, - 0.35, 0.35, 0.95 ] ) s.block( x - 0.02, x + 0.02, y0 + 0.05, y1 - 0.1, - z - 0.06, - z - 0.02, STEEL, { sides: 'lrnf' } );
 			s.block( - w, w, y0 - 0.05, y0 + 0.05, - z - 0.03, - z, 0xb3221d, { sides: 'nf' } );
 			if ( sort ) { s.block( - 0.95, 0.95, y1 - 1.9, y1 - 0.15, z, z + 0.5, 0xe9eae8 ); s.block( - 0.75, 0.75, y1 - 1, y1 - 0.35, z + 0.5, z + 0.52, DARK, { sides: 'nf' } ); s.block( - 0.9, 0.9, y1 - 1.8, y1 - 1.15, z + 0.5, z + 0.515, 0x6d7275, { sides: 'nf' } ); }
-			else for ( let k = 0; k < 9; k ++ ) for ( const x of [ - 1, 1 ] ) s.block( x > 0 ? w : - w - 0.012, x > 0 ? w + 0.012 : - w, y0 + 0.12, y1 - 0.1, - z + 0.9 + k * 1.6, - z + 0.94 + k * 1.6, 0xc9cccc, { sides: 'lr' } );
+			else for ( let k = 0; k < 9; k ++ ) for ( const x of [ - 1, 1 ] ) s.block( x > 0 ? w : - w - 0.03, x > 0 ? w + 0.03 : - w, y0 + 0.12, y1 - 0.1, - z + 0.9 + k * 1.6, - z + 0.94 + k * 1.6, 0xc9cccc, { sides: 'lr' } );
 			s.own = false;
 
 		}
