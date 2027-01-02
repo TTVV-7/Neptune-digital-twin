@@ -1,11 +1,12 @@
 // Fences, garden walls and hedges along the map's lines, community gardens, dog parks and car chargers, drawn (plots-plan.js says what and
 // where). Each line's a small piece 3 m long over and over, its rails along the slope and its posts upright; all of it can be driven through
 // (smash.js).
-import { BoxGeometry, ConeGeometry, CylinderGeometry, DataTexture, DoubleSide, Group, LinearFilter, LinearMipmapLinearFilter, MeshLambertMaterial, PlaneGeometry, RepeatWrapping, SRGBColorSpace } from 'three';
+import { BoxGeometry, ConeGeometry, CylinderGeometry, DoubleSide, Group, MeshLambertMaterial, PlaneGeometry } from 'three';
 import { mergeGeometries } from 'three/examples/jsm/utils/BufferGeometryUtils.js';
 import { BED, BIN, CHARGER, GATE, HUT, LINES, ROADSIDE, SEAT, STRIP, TAP, WIRE } from './plots-plan.js';
 import { hedge, paintedMaterial } from './bushes.js';
 import { Copies } from './district.js';
+import { wirePicture } from './ballpark.js';
 import { box, bush, drum, part } from './rooftops.js';
 
 const TOUCH = typeof navigator !== 'undefined' && navigator.maxTouchPoints > 0;
@@ -39,25 +40,12 @@ function pieces() {
 
 }
 
-// Chain link between its posts: a picture of wire that fades to a grey veil far off, where wires of their own would only glitter.
+// Chain link between its posts.
 let wire = null;
 function wireOf() {
 
 	if ( wire ) return wire;
-	const N = 64, data = new Uint8Array( N * N * 4 );
-	for ( let y = 0; y < N; y ++ ) for ( let x = 0; x < N; x ++ ) {
-
-		// (Two diamonds a side.)
-		const u = ( ( x + y ) / 32 ) % 1, v = ( ( x - y + N ) / 32 ) % 1, near = Math.min( u, 1 - u, v, 1 - v ) * 32 / Math.SQRT2;
-		data.set( [ 176, 184, 186, Math.round( 235 * Math.max( 0, Math.min( 1, 1.7 - near ) ) ) ], ( y * N + x ) * 4 );
-
-	}
-	const map = new DataTexture( data, N, N );
-	map.wrapS = map.wrapT = RepeatWrapping;
-	map.colorSpace = SRGBColorSpace;
-	map.magFilter = LinearFilter; map.minFilter = LinearMipmapLinearFilter;
-	map.generateMipmaps = true; map.anisotropy = 4;
-	map.needsUpdate = true;
+	const map = wirePicture();
 	const geometry = new PlaneGeometry( 3, 1.4 ), uv = geometry.attributes.uv;
 	for ( let i = 0; i < uv.count; i ++ ) uv.setXY( i, uv.getX( i ) * 21, uv.getY( i ) * 10 );
 	geometry.rotateY( Math.PI / 2 ).translate( 0, 0.77, 0 );

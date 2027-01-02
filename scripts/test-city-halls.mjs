@@ -465,3 +465,22 @@ describe( 'Steps a car drives up', () => {
 	} );
 
 } );
+
+describe( 'a landmark\'s windows at night', () => {
+
+	it( 'gives each pane one chance, a bent one too, and a wall of glass none of its own', async () => {
+
+		const { chanceOf } = await import( '../src/drive-app/city/icon-art.js' );
+		const quad = ( x0, x1, z0, z1, y0 = 0, y1 = 2 ) => [ x0, y0, z0, x1, y0, z1, x1, y1, z1, x0, y0, z0, x1, y1, z1, x0, y1, z0 ];
+		const { BufferGeometry, Float32BufferAttribute } = await import( 'three' );
+		const of = ( ...all ) => chanceOf( new BufferGeometry().setAttribute( 'position', new Float32BufferAttribute( all.flat(), 3 ) ) );
+		const two = of( quad( 0, 2, 0, 0 ), quad( 5, 7, 0, 0 ) );
+		assert.equal( new Set( two.slice( 0, 6 ) ).size, 1 );
+		assert.equal( new Set( two ).size, 2 );
+		assert.ok( two.every( v => v >= 0 && v < 1 ) );
+		assert.equal( new Set( of( quad( 0, 1, 0, 0 ), quad( 1, 1.8, 0, 0.5 ) ) ).size, 1, 'bent round a corner' );
+		assert.ok( of( quad( 0, 20, 0, 0 ) ).every( v => v === - 1 ) );
+
+	} );
+
+} );

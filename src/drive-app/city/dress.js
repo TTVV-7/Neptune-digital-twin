@@ -78,12 +78,21 @@ import { planSettlers, settlerTest } from './settlers-plan.js';
 import { planGolfThings } from './golf-things-plan.js';
 import { golfThingParts } from './golf-things.js';
 import { settlerParts } from './settlers.js';
+import { wellParts } from './wells.js';
+import { wellTest } from './wells-plan.js';
+import { quarryParts } from './quarry.js';
+import { zooParts } from './zoo.js';
+import { zooTest } from './zoo-plan.js';
+import { quarryTest } from './quarry-plan.js';
+import { racingParts } from './racing.js';
+import { racingTest } from './racing-plan.js';
 import { drivingRangeParts } from './driving-range.js';
 import { buildLandings } from './ferry-landings.js';
 import { buildPower } from './power.js';
 import { powerTest } from './power-plan.js';
 import { buildGrounds } from './grounds.js';
 import { groundsTest } from './grounds-plan.js';
+import { standsTest } from './stands-plan.js';
 import { within } from './place-shops.js';
 import { shopParts } from './shops.js';
 import { buildTrades } from './trade.js';
@@ -179,7 +188,7 @@ export async function plantSquare( square, { kinds, look, wild, trees = true, sh
 	const listed = work => smashWith( smash, work );
 	if ( ! await pause() ) return null;
 	// (Its sports pitches first: nothing else is put down on one.)
-	for ( const onYard of [ settlerTest( city.settlers ), groundsTest( city.grounds ), groundsTest( city.stands ), groundsTest( city.inclines ), groundsTest( city.platforms ), groundsTest( city.sheds ), groundsTest( city.services ), groundsTest( city.bulk ), groundsTest( city.plots ), groundsTest( city.roofs ), city.golf ? lotTest( courseRings( city.golf ) ) : null ] ) if ( onYard ) { const others = work.skip; work.skip = ( e, n ) => onYard( e, n ) || !! others?.( e, n ); }
+	for ( const onYard of [ settlerTest( city.settlers ), wellTest( city.wells ), quarryTest( city.quarries ), zooTest( city.zoo ), racingTest( city.racing ), groundsTest( city.grounds ), standsTest( city.stands ), groundsTest( city.inclines ), groundsTest( city.platforms ), groundsTest( city.sheds ), groundsTest( city.services ), groundsTest( city.bulk ), groundsTest( city.plots ), groundsTest( city.roofs ), city.golf ? lotTest( courseRings( city.golf ) ) : null ] ) if ( onYard ) { const others = work.skip; work.skip = ( e, n ) => onYard( e, n ) || !! others?.( e, n ); }
 	const onPower = powerTest( city.power );
 	// (Nor in a creek or a ditch.)
 	if ( city.creeks || city.ditches ) { const wet = streamTest( [ ...city.creeks ?? [], ...city.ditches ?? [] ] ), others = work.skip; work.skip = ( e, n ) => wet( e, n ) || !! others?.( e, n ); }
@@ -197,7 +206,7 @@ export async function plantSquare( square, { kinds, look, wild, trees = true, sh
 
 	} catch ( err ) { console.warn( 'City Drive: no trades in the next area', err?.message ?? err ); }
 
-	const sports = city.pitches ? step( 'sports', () => buildSports( city.pitches, at, { built: work.built, roadsNear: work.roadsNear, graded: true } ) ) : null;
+	const sports = city.pitches ? step( 'sports', () => buildSports( city.pitches, at, { built: work.built, roadsNear: work.roadsNear, graded: true, stands: city.stands } ) ) : null;
 	if ( sports ) {
 
 		const others = work.skip;
@@ -246,7 +255,7 @@ export async function plantSquare( square, { kinds, look, wild, trees = true, sh
 	if ( airport ) settle( airport.group, parent, shadows );
 	if ( ! await pause() ) { airport?.dispose(); return null; }
 	return {
-		work, smash, yards, lotThings, props, signals, trades, aloft, elevated, overpasses, airport, took, lamps: [ ...props.lamps, ...bridges.lamps, ...airport?.lamps ?? [], ...squareLights( city.landmarks, at ), ...parkLamps( city.skyparks, city.size[ 0 ] / 2 ) ],
+		work, smash, sports, yards, lotThings, props, signals, trades, aloft, elevated, overpasses, airport, took, lamps: [ ...props.lamps, ...bridges.lamps, ...airport?.lamps ?? [], ...squareLights( city.landmarks, at ), ...parkLamps( city.skyparks, city.size[ 0 ] / 2 ) ],
 		dispose() { smash.dispose(); props.dispose(); airport?.dispose(); },
 	};
 
@@ -374,6 +383,30 @@ export async function furnishSquare( square, planted, { models, crowd, look, sma
 			const posts = planted.props?.postsBy, plan = planGolfThings( city.golf, { half: city.size[ 0 ] / 2, most: small ? 40 : 200, buildings: footprints.map( f => f.p.map( v => [ v.x, v.y ] ) ), lie: at, free: ( e, n ) => ! built( e, n ) && ! roadsNear( e, n, 1.2 ) && ! posts?.( e, n, 1 ).length && ! inYard( city.landmarks, e, n ) && at( e, n ) > 0.6 } );
 			const made = yield* golfThingParts( plan, at );
 			if ( made ) put( 'golfThings', made );
+
+		} ],
+		[ 'racecourse', function* () {
+
+			const made = city.racing ? yield* racingParts( city.racing, at ) : null;
+			if ( made ) put( 'racecourse', made );
+
+		} ],
+		[ 'oil wells', function* () {
+
+			const made = city.wells ? yield* wellParts( city.wells, at ) : null;
+			if ( made ) put( 'oilWells', made );
+
+		} ],
+		[ 'quarries', function* () {
+
+			const made = city.quarries ? yield* quarryParts( city.quarries, at ) : null;
+			if ( made ) put( 'quarries', made );
+
+		} ],
+		[ 'zoo', function* () {
+
+			const made = city.zoo ? yield* zooParts( city.zoo, at ) : null;
+			if ( made ) put( 'zoo', made );
 
 		} ],
 		[ 'settlers', function* () {

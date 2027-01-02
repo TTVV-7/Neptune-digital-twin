@@ -58,6 +58,14 @@ import { planSettlers, settlerTest } from './settlers-plan.js';
 import { planGolfThings } from './golf-things-plan.js';
 import { golfThingParts } from './golf-things.js';
 import { settlerParts } from './settlers.js';
+import { wellParts } from './wells.js';
+import { wellTest } from './wells-plan.js';
+import { quarryParts } from './quarry.js';
+import { zooParts } from './zoo.js';
+import { zooTest } from './zoo-plan.js';
+import { quarryTest } from './quarry-plan.js';
+import { racingParts } from './racing.js';
+import { racingTest } from './racing-plan.js';
 import { drivingRangeParts } from './driving-range.js';
 import { buildMetro } from './metro.js';
 import { buildElevated, elevatedRails, elevatedTrains, planElevated } from './elevated.js';
@@ -110,6 +118,7 @@ import { buildPower } from './power.js';
 import { powerTest } from './power-plan.js';
 import { buildGrounds } from './grounds.js';
 import { groundsTest } from './grounds-plan.js';
+import { standsTest } from './stands-plan.js';
 import { frontParts } from './street-fronts.js';
 import { buildPlazaSigns } from './plaza-signs.js';
 import { planPlazaSigns, plazaGrounds } from './plaza-signs-plan.js';
@@ -1591,7 +1600,7 @@ async function openCity( id, { hold = false } = {} ) {
 		// (Nor over a ramp down to a tunnel.)
 		const onCut = openingTest( built.under.openings );
 		let onTrade = null;
-		const onField = airfieldTest( data.airport ), onPower = powerTest( data.power ), onYard = groundsTest( data.grounds ), onTank = settlerTest( data.settlers ), onStand = groundsTest( data.stands ), onHillway = groundsTest( data.inclines ), onPlatform = groundsTest( data.platforms ), underShed = groundsTest( data.sheds ), onApron = groundsTest( data.services ), onHeap = groundsTest( data.bulk ), onPlot = groundsTest( data.plots ), underRoof = groundsTest( data.roofs ), onCourse = data.golf ? lotTest( courseRings( data.golf ) ) : null, onMown = data.golf ? lotTest( mownRings( data.golf ) ) : null, taken = ( e, n ) => !! onMown?.( e, n ) || !! onField?.clear( e, n ) || !! onPower?.( e, n ) || !! onYard?.( e, n ) || !! onTank?.( e, n ) || !! onStand?.( e, n ) || !! onHillway?.( e, n ) || onPlatform?.( e, n ) || underShed?.( e, n ) || onApron?.( e, n ) || onHeap?.( e, n ) || onPlot?.( e, n ) || underRoof?.( e, n ) || onCut( e, n, 0.8 ) || !! built.sports?.on( e, n ) || onFeature( e, n ) || onStream( e, n ) || !! onTrade?.( e, n ),
+		const onField = airfieldTest( data.airport ), onPower = powerTest( data.power ), onYard = groundsTest( data.grounds ), onTank = settlerTest( data.settlers ), onWell = wellTest( data.wells ), onQuarry = quarryTest( data.quarries ), onPen = zooTest( data.zoo ), onRace = racingTest( data.racing ), onStand = standsTest( data.stands ), onHillway = groundsTest( data.inclines ), onPlatform = groundsTest( data.platforms ), underShed = groundsTest( data.sheds ), onApron = groundsTest( data.services ), onHeap = groundsTest( data.bulk ), onPlot = groundsTest( data.plots ), underRoof = groundsTest( data.roofs ), onCourse = data.golf ? lotTest( courseRings( data.golf ) ) : null, onMown = data.golf ? lotTest( mownRings( data.golf ) ) : null, taken = ( e, n ) => !! onMown?.( e, n ) || !! onField?.clear( e, n ) || !! onPower?.( e, n ) || !! onYard?.( e, n ) || !! onTank?.( e, n ) || !! onWell?.( e, n ) || !! onQuarry?.( e, n ) || !! onPen?.( e, n ) || !! onRace?.( e, n ) || !! onStand?.( e, n ) || !! onHillway?.( e, n ) || onPlatform?.( e, n ) || underShed?.( e, n ) || onApron?.( e, n ) || onHeap?.( e, n ) || onPlot?.( e, n ) || underRoof?.( e, n ) || onCut( e, n, 0.8 ) || !! built.sports?.on( e, n ) || onFeature( e, n ) || onStream( e, n ) || !! onTrade?.( e, n ),
 			// (Trees do grow between a golf course's holes.)
 			claimed = ( e, n ) => onCourse?.( e, n ) || taken( e, n );
 		if ( hero ) built.colliders.add( hero.scene );
@@ -1700,7 +1709,7 @@ async function openCity( id, { hold = false } = {} ) {
 			await breathe();
 			// Boats, ships, the piers' handrails and the port's fences.
 			built.rooftops = buildRooftops( built.footprints );
-			built.sports = buildSports( extras.pitches, built.heightAt, { built: buildingTest( built.footprints ), roadsNear, graded: !! spec.place } );
+			built.sports = buildSports( extras.pitches, built.heightAt, { built: buildingTest( built.footprints ), roadsNear, graded: !! spec.place, stands: data.stands } );
 			built.group.add( built.sports.group );
 			// (Storage tanks, silos, water towers, masts, lighthouses: where the map has them.)
 			built.works = data.works ? buildWorks( data.works, built.heightAt ) : null;
@@ -1865,7 +1874,7 @@ async function openCity( id, { hold = false } = {} ) {
 		useFastRaycast( built.colliders );
 		// (After the cut, or it'd be cut and shown: it's only there to run into.)
 		if ( built.fronts?.solid ) { built.colliders.add( built.fronts.solid ); useFastRaycast( built.fronts.solid ); }
-		for ( const { solid } of [ built.stands, built.platforms, built.sheds, built.openRoofs, built.services, built.trades, built.plazaSigns, built.bulk, built.landings, built.breakwaters, built.exitSigns ].filter( Boolean ) ) if ( solid ) { built.colliders.add( solid ); useFastRaycast( solid ); }
+		for ( const { solid } of [ built.stands, built.sports, built.platforms, built.sheds, built.openRoofs, built.services, built.trades, built.plazaSigns, built.bulk, built.landings, built.breakwaters, built.exitSigns ].filter( Boolean ) ) if ( solid ) { built.colliders.add( solid ); useFastRaycast( solid ); }
 		if ( built.streetlife?.solid ) { built.colliders.add( built.streetlife.solid ); useFastRaycast( built.streetlife.solid ); }
 		built.group.add( flung );
 		scene.add( built.group );
@@ -2015,6 +2024,38 @@ async function openCity( id, { hold = false } = {} ) {
 				if ( built.soundWalls ) { built.group.add( built.soundWalls.group ); built.colliders.add( built.soundWalls.solid ); useFastRaycast( built.soundWalls.solid ); console.info( 'City Drive: sound walls', built.soundWalls.count ); }
 
 			} catch ( error ) { console.warn( 'City Drive: no sound walls', error ); }
+			// A horse racecourse's dirt, rails, posts and board (racing.js); ?racing=0 for none.
+			if ( data.racing && params.get( 'racing' ) !== '0' ) try {
+
+				built.racecourse = await slowly( racingParts( data.racing, built.heightAt ), { pause: async () => { await breathe(); return true; } } );
+				if ( built.racecourse ) { built.group.add( built.racecourse.group ); built.colliders.add( built.racecourse.solid ); useFastRaycast( built.racecourse.solid ); console.info( 'City Drive: racecourse', JSON.stringify( built.racecourse.count ) ); }
+
+			} catch ( error ) { console.warn( 'City Drive: no racecourse', error ); }
+
+			// An oil field's pumping jacks (wells.js); ?oilwells=0 for none.
+			if ( data.wells && params.get( 'oilwells' ) !== '0' ) try {
+
+				built.oilWells = await slowly( wellParts( data.wells, built.heightAt ), { pause: async () => { await breathe(); return true; } } );
+				if ( built.oilWells ) { built.group.add( built.oilWells.group ); built.colliders.add( built.oilWells.solid ); useFastRaycast( built.oilWells.solid ); console.info( 'City Drive: oil wells', JSON.stringify( built.oilWells.count ) ); }
+
+			} catch ( error ) { console.warn( 'City Drive: no oil wells', error ); }
+
+			// A quarry's crusher, belts, heaps and trucks (quarry.js); ?quarries=0 for none.
+			if ( data.quarries && params.get( 'quarries' ) !== '0' ) try {
+
+				built.quarries = await slowly( quarryParts( data.quarries, built.heightAt ), { pause: async () => { await breathe(); return true; } } );
+				if ( built.quarries ) { built.group.add( built.quarries.group ); built.colliders.add( built.quarries.solid ); useFastRaycast( built.quarries.solid ); console.info( 'City Drive: quarries', JSON.stringify( built.quarries.count ) ); }
+
+			} catch ( error ) { console.warn( 'City Drive: no quarries', error ); }
+
+			// A zoo's pens (zoo.js); ?zoo=0 for none.
+			if ( data.zoo && params.get( 'zoo' ) !== '0' ) try {
+
+				built.zoo = await slowly( zooParts( data.zoo, built.heightAt ), { pause: async () => { await breathe(); return true; } } );
+				if ( built.zoo ) { built.group.add( built.zoo.group ); built.colliders.add( built.zoo.solid ); useFastRaycast( built.zoo.solid ); console.info( 'City Drive: zoo', JSON.stringify( built.zoo.count ) ); }
+
+			} catch ( error ) { console.warn( 'City Drive: no zoo', error ); }
+
 			// A sewage works' tanks (settlers.js); ?settlers=0 for none.
 			if ( data.settlers && params.get( 'settlers' ) !== '0' ) try {
 
@@ -3118,7 +3159,7 @@ function plazaSignsOf( lots, shops, built, data, { trades, small, taken } ) {
 
 }
 
-const NEAR_THINGS = [ [ 'extras', 'district', 'models' ], [ 'streetlife', 'features', 'shops', 'kerb' ], [ 'gardens', 'rooftops', 'fronts', 'entries', 'warehouseDoors', 'wagons', 'truckYards', 'homeYards', 'lotThings', 'mailBoxes', 'roadSigns', 'beach', 'soundWalls', 'ranges', 'rocks', 'golfThings', 'settlers', 'works', 'power', 'worship', 'grounds', 'stands', 'platforms', 'sheds', 'services', 'trades', 'plazaSigns', 'openRoofs', 'gates', 'exitSigns', 'plots', 'poles', 'catenary', 'statues', 'windmills', 'bulk', 'landings', 'breakwaters', 'weirs' ], [ 'streams', 'ditches', 'elevated', 'overpasses' ] ];
+const NEAR_THINGS = [ [ 'extras', 'district', 'models' ], [ 'streetlife', 'features', 'shops', 'kerb' ], [ 'gardens', 'rooftops', 'fronts', 'entries', 'warehouseDoors', 'wagons', 'truckYards', 'homeYards', 'lotThings', 'mailBoxes', 'roadSigns', 'beach', 'soundWalls', 'ranges', 'rocks', 'golfThings', 'settlers', 'oilWells', 'quarries', 'zoo', 'racecourse', 'works', 'power', 'worship', 'grounds', 'stands', 'platforms', 'sheds', 'services', 'trades', 'plazaSigns', 'openRoofs', 'gates', 'exitSigns', 'plots', 'poles', 'catenary', 'statues', 'windmills', 'bulk', 'landings', 'breakwaters', 'weirs' ], [ 'streams', 'ditches', 'elevated', 'overpasses' ] ];
 const nearLast = { of: null, turn: 0, at: new Vector3(), knocked: 0 };
 function showNear() {
 

@@ -3,6 +3,8 @@ import { buildCreatures, loadCreature, SEA } from './creatures.js';
 import { createWild } from './wild-sim.js';
 import { KINDS, livesAt, NAMES } from './wild-kinds.js';
 import { pitchTest } from './sports-plan.js';
+import { standsTest } from './stands-plan.js';
+import { zooPens } from './zoo-plan.js';
 import { buildingTest } from './district.js';
 import { groundHeight } from './build.js';
 import { REGIONS, regionAt } from './regions.js';
@@ -151,6 +153,8 @@ export function landOf( city, outskirtsNow = () => null ) {
 	const built = buildingTest( city.footprints );
 	// (No deer in a skate park, nor on a tennis court.)
 	const onCourt = pitchTest( city.data?.pitches?.filter( p => /^(skateboard|bmx|splash|slides|tennis|basketball|multi)$/.test( p[ 5 ] ) ) );
+	// (Nor inside a stadium.)
+	const inGround = standsTest( city.data?.stands );
 	const at = ( e, n ) => {
 
 		const out = outskirtsNow()?.under( e, n ), ground = out?.tile.ground ?? city.data.ground;
@@ -174,8 +178,13 @@ export function landOf( city, outskirtsNow = () => null ) {
 
 	};
 
+	// (A zoo's pens, zoo-plan.js: each a ground of its own, so what's in one stays in it.)
+	const zoos = new Map(), zooAt = out => { const own = out ? out.tile.zoo : city.data.zoo; if ( ! own ) return null; if ( ! zoos.has( own ) ) zoos.set( own, zooPens( own ) ); return zoos.get( own ); };
+
 	const nameAt = ( { out, ground, e, n } ) => {
 
+		const pen = zooAt( out )?.at( e, n );
+		if ( pen ) return pen.name;
 		if ( penned( out ? out.tile.dogRuns : city.data.plots?.runs, e, n ) ) return 'dogpark';
 
 		const { columns, rows, spacing, west, north, kinds, kinds_names: names } = ground;
@@ -209,6 +218,12 @@ export function landOf( city, outskirtsNow = () => null ) {
 			return list ? list.map( middleOf ).map( ( [ x, y ] ) => [ x + e - here.e, y + n - here.n ] ).filter( ( [ x, y ] ) => Math.hypot( x - e, y - n ) < reach ) : [];
 
 		},
+		zoo( e, n, reach ) {
+
+			const here = at( e, n );
+			return ( zooAt( here.out )?.all ?? [] ).map( pen => ( { who: pen.who, name: pen.name, area: pen.area, e: pen.mid[ 0 ] + e - here.e, n: pen.mid[ 1 ] + n - here.n } ) ).filter( pen => Math.hypot( pen.e - e, pen.n - n ) < reach ).sort( ( a, b ) => Math.hypot( a.e - e, a.n - n ) - Math.hypot( b.e - e, b.n - n ) );
+
+		},
 		kindAt: ( e, n ) => nameAt( at( e, n ) ),
 		waterAt( e, n ) {
 
@@ -218,7 +233,7 @@ export function landOf( city, outskirtsNow = () => null ) {
 		},
 		heightAt: ( e, n ) => city.heightAt( e, n ),
 		// (Past the first square nothing says where the buildings are; the animals there keep to open ground.)
-		blocked: ( e, n, room = 0 ) => built( e, n, null, room ) || ! outskirtsNow()?.under( e, n ) && onCourt( e, n ),
+		blocked: ( e, n, room = 0 ) => built( e, n, null, room ) || ! outskirtsNow()?.under( e, n ) && ( onCourt( e, n ) || !! inGround?.( e, n ) ),
 		roadAt: ( e, n, room = 0 ) => !! ( outskirtsNow()?.under( e, n ) ? outskirtsNow().roadsNear( e, n, room ) : city.roadsNear?.( e, n, room ) ),
 	};
 

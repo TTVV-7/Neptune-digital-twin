@@ -49,7 +49,7 @@ export function openCity( id ) {
 	const here = ( x, y ) => Math.abs( x ) < city.size[ 0 ] / 2 - 4 && Math.abs( y ) < city.size[ 1 ] / 2 - 4;
 
 	/** What the world map has here: [ [ kind of shape, ring, line or spot (m), its properties ] ], a surface cut by the tiles' edges once, its largest piece (or with `pieces` all of them). */
-	async function mapped( theme, layer, z, wanted, { pieces = false } = {} ) {
+	async function mapped( theme, layer, z, wanted, { pieces = false, holes = false } = {} ) {
 
 		const version = await release( fetch ), n = 2 ** z, hx = city.size[ 0 ] / 2, hy = city.size[ 1 ] / 2, tx = x => Math.floor( ( x / kx + lon + 180 ) / 360 * n ), ty = y => Math.floor( ( 1 - Math.asinh( Math.tan( ( y / R + lat ) * Math.PI / 180 ) ) / Math.PI ) / 2 * n );
 		const whole = new Map(), others = [], tiles = [];
@@ -66,6 +66,8 @@ export function openCity( id ) {
 				if ( f.type === 1 ) whole.set( p.id ?? `${ X },${ Y },${ i }`, [ 1, lines[ 0 ][ 0 ], p ] );
 				else if ( f.type === 2 ) for ( const line of lines ) others.push( [ 2, line, p ] );
 				else if ( pieces ) others.push( [ 3, lines[ 0 ], p ] );
+				// (Each of its rings, the holes' too.)
+				else if ( holes ) for ( const line of lines ) others.push( [ 3, line, p ] );
 				else { const ring = lines[ 0 ].slice( 0, - 1 ), was = whole.get( p.id ); if ( ring.length > 2 && ( ! was || areaOf( ring ) > areaOf( was[ 1 ] ) ) ) whole.set( p.id, [ 3, ring, p ] ); }
 
 			}

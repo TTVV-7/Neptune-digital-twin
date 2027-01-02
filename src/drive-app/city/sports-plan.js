@@ -40,7 +40,8 @@ export function boxRound( points ) {
 }
 
 // The same sport by its other names, and the ones there's nothing to draw of.
-const SAME = { football: 'soccer', futsal: 'soccer', five_a_side: 'soccer', soccer_golf: 'soccer', hockey: 'field_hockey', rugby_union: 'rugby', rugby_league: 'rugby', skating: 'skateboard', roller_skating: 'skateboard', scooter: 'skateboard', padel: 'tennis', paddle_tennis: 'tennis', beachvolleyball: 'beachvolleyball', beach_volleyball: 'beachvolleyball', lawn_bowls: 'bowls', petanque: 'boules', bocce: 'boules', boule: 'boules', handball: 'multi', 'multi-sport': 'multi', horse_riding: 'equestrian', horse: 'equestrian', dressage: 'equestrian', cricket_nets: 'none' };
+const SAME = { football: 'soccer', futsal: 'soccer', five_a_side: 'soccer', soccer_golf: 'soccer', hockey: 'field_hockey', rugby_union: 'rugby', rugby_league: 'rugby', skating: 'skateboard', roller_skating: 'skateboard', scooter: 'skateboard', padel: 'tennis', paddle_tennis: 'tennis', beachvolleyball: 'beachvolleyball', beach_volleyball: 'beachvolleyball', lawn_bowls: 'bowls', petanque: 'boules', bocce: 'boules', boule: 'boules', handball: 'multi', 'multi-sport': 'multi', horse_riding: 'equestrian', horse: 'equestrian', dressage: 'equestrian', cricket_nets: 'none',
+	roller_hockey: 'hockey_box', street_hockey: 'hockey_box', ball_hockey: 'hockey_box', floor_hockey: 'hockey_box', deck_hockey: 'hockey_box', inline_hockey: 'hockey_box', rink_hockey: 'hockey_box', box_lacrosse: 'hockey_box' };
 const NOT = /^(none|athletics|running|long_jump|shot.?put|throwing|table_tennis|chess|climbing|shooting|archery|fitness|gymnastics|yoga|swimming|golf|disc_golf|billiards|ice_.*|curling|motor.*|karting|cycling|horse_racing|dog_.*|model_aerodrome|paintball|trampoline)$/;
 const SPLASHES = /splash_?pad/;
 const INDOORS = tags => /^(yes|room|hall|area)$/.test( tags.indoor ?? '' ) || /^(indoor|roof|rooftop|underground)$/.test( tags.location ?? '' ) || tags.covered === 'yes' || tags.building && tags.building !== 'no' || Number( tags.layer ) < 0 || Number( tags.level ) > 0;
@@ -88,6 +89,8 @@ export function planSports( uses, half ) {
 		}
 
 		let sport = SAME[ said ] ?? ( said || 'field' );
+		// (Box lacrosse, and hockey on a hard court, are played between boards; the field kinds are twice as long.)
+		if ( /^(lacrosse|hockey)$/.test( said ) && box.long < 36 && box.long > 15 && ( said === 'lacrosse' || underfoot( tags.surface ?? '' ) === 'hard' ) ) sport = 'hockey_box';
 		if ( NOT.test( sport ) || area < 120 || area > 20000 || box.wide < 3 || full < ( /^(base|soft)ball$|^cricket$/.test( sport ) ? 0.45 : /^(skateboard|bmx)$/.test( sport ) ? 0.3 : 0.6 ) ) continue;
 		let { dir, long, wide } = box;
 		// (A skate park's or a BMX track's any shape at all: the rectangle that has as much room as it.)

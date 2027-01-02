@@ -26,12 +26,13 @@ const LIMITS = {
 /**
  * @param lives wild-kinds.js's livesAt()
  * @param land the place: { waterAt( e, n ) 'sea', 'lake' or null, kindAt( e, n ) its ground's name, heightAt( e, n ),
- *   blocked( e, n, room ) a building there, roadAt( e, n, room ), pens( e, n, reach ) the middles of the dog parks near }
+ *   blocked( e, n, room ) a building there, roadAt( e, n, room ), pens( e, n, reach ) the middles of the dog parks near,
+ *   zoo( e, n, reach ) the pens of a zoo near: [ { who, name: its ground's, e, n, area } ] }
  */
 export function createWild( { lives, land, small = false, random = Math.random } ) {
 
 	const limits = small ? LIMITS.small : LIMITS.full, groups = [], events = [];
-	const { waterAt, kindAt, heightAt, blocked, roadAt, pens = null } = land, PEN = [ 'dogpark' ];
+	const { waterAt, kindAt, heightAt, blocked, roadAt, pens = null, zoo = null } = land, PEN = [ 'dogpark' ];
 	const between = ( a, b ) => a + ( b - a ) * random();
 	let asked = 0, first = 8, skeinIn = 12, clock = 0;
 
@@ -465,7 +466,7 @@ export function createWild( { lives, land, small = false, random = Math.random }
 
 		herd( group, dt, player ) {
 
-			const { kind } = group;
+			const { kind } = group, may = group.zoo ? ( e, n, room ) => kindAt( e, n ) === group.zoo && dry( e, n, room ) : dry;
 			// Moving on to fresh grass now and then.
 			group.wait -= dt;
 			if ( group.wait <= 0 ) {
@@ -498,7 +499,7 @@ export function createWild( { lives, land, small = false, random = Math.random }
 					for ( let k = 0; k < 9; k ++ ) {
 
 						const h = away + ( k % 2 ? 1 : - 1 ) * Math.ceil( k / 2 ) * 0.42;
-						if ( dry( beast.e + Math.sin( h ) * 7, beast.n + Math.cos( h ) * 7, 0.8 ) && dry( beast.e + Math.sin( h ) * 3, beast.n + Math.cos( h ) * 3, 0.8 ) ) { away = h; break; }
+						if ( ( group.zoo || may( beast.e + Math.sin( h ) * 7, beast.n + Math.cos( h ) * 7, 0.8 ) ) && may( beast.e + Math.sin( h ) * 3, beast.n + Math.cos( h ) * 3, 0.8 ) ) { away = h; break; }
 
 					}
 
@@ -541,13 +542,13 @@ export function createWild( { lives, land, small = false, random = Math.random }
 				const e = beast.e + Math.sin( beast.heading ) * beast.speed * dt, n = beast.n + Math.cos( beast.heading ) * beast.speed * dt;
 				if ( beast.speed > 0.02 ) {
 
-					if ( dry( e, n, 0.4 ) && ( beast.scared > 0 || ! roadAt( e, n, 0.5 ) || roadAt( beast.e, beast.n, 0.5 ) ) ) beast.e = e, beast.n = n;
+					if ( may( e, n, 0.4 ) && ( beast.scared > 0 || ! roadAt( e, n, 0.5 ) || roadAt( beast.e, beast.n, 0.5 ) ) ) beast.e = e, beast.n = n;
 					else beast.to = null, beast.speed *= 0.5;
 
 				}
 
 				// Cornered, or not one for running (a cow): it springs clear of the car.
-				if ( player.low ) spring( beast, player, kind.length * 0.42 + 0.5, 13, dt, ( a, b ) => dry( a, b, 0.3 ) );
+				if ( player.low ) spring( beast, player, kind.length * 0.42 + 0.5, 13, dt, ( a, b ) => may( a, b, 0.3 ) );
 				const ground = heightAt( beast.e, beast.n );
 				const under = beast.under = beast.under === undefined ? ground : ease( beast.under, ground, 12, dt );
 				// (In bounds, one that goes that way.)
@@ -656,7 +657,7 @@ export function createWild( { lives, land, small = false, random = Math.random }
 			events.length = 0;
 			for ( let i = groups.length - 1; i >= 0; i -- ) {
 
-				const group = groups[ i ], { reach } = limits[ group.sort ];
+				const group = groups[ i ], reach = limits[ group.sort ].reach * ( group.zoo ? 1.6 : 1 );
 				group.age += dt;
 				go[ group.does ]( group, dt, player );
 				const off = Math.hypot( group.e - player.east, group.n - player.north ), leaving = off > reach * 1.12;
@@ -681,10 +682,21 @@ export function createWild( { lives, land, small = false, random = Math.random }
 
 			}
 
+			// (A zoo's own in their pens, as many as there's room for.)
+			for ( const pen of zoo?.( player.east, player.north, limits.town.reach * 1.6 ) ?? [] ) {
+
+				if ( groups.some( group => group.zoo === pen.name ) || groups.filter( group => group.zoo ).length >= ( small ? 3 : 7 ) || ! stands( [ pen.name ], pen.e, pen.n, 0.4 ) ) continue;
+				const group = herdOf( { id: pen.who, on: [ pen.name ] }, pen.e, pen.n );
+				Object.assign( group, { zoo: pen.name, sort: 'town' } );
+				group.folk.length = Math.max( 1, Math.min( group.folk.length, Math.floor( pen.area / ( 14 + group.kind.length ** 2 * 7 ) ) ) );
+				break;
+
+			}
+
 			for ( const does of Object.keys( make ) ) {
 
 				const limit = limits[ does ];
-				if ( does === 'skein' && skeinIn > 0 || groups.filter( group => group.sort === does ).length >= limit.groups ) continue;
+				if ( does === 'skein' && skeinIn > 0 || groups.filter( group => group.sort === does && ! group.zoo ).length >= limit.groups ) continue;
 				const from = first > 0 && does !== 'skein' ? Math.min( limit.from, does === 'herd' ? 35 : does === 'town' ? 14 : 22 ) : limit.from;
 				for ( let t = 0; t < 6; t ++ ) {
 

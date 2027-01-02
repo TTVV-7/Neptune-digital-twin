@@ -172,10 +172,11 @@ for ( const given of ( list ?? Object.keys( SPOTS ).join() ).split( ',' ) ) {
 		return { chase: null, street: [ ...on( - 12, 0 ), 1.7, h, 0, 60 ], kerb: [ ...on( 4, 7 ), 1.6, h - 35, 0, 60 ], back: [ ...on( 10, 0 ), 5, h + 180, 4, 60 ], above: [ ...on( - 160, 0 ), 95, h, 22, 55 ], high: [ ...on( - 700, 0 ), 420, h, 24, 55 ], ...water(), ...shopViews(), ...views && { left: [ ...on( 0, 32 ), 5, h - 90, 0, 60 ], right: [ ...on( 0, - 32 ), 5, h + 90, 0, 60 ] } };
 
 	}, views );
-	// WILD=dog,cat,...: a close look at a group of each of these animals, wherever they've settled by the start (a kind that hasn't come is left out).
-	if ( process.env.WILD ) Object.assign( cameras, await page.evaluate( async ids => {
+	// WILD=dog,cat,...: a close look at a group of each of these animals, wherever they've settled by the start, or by WILDAT=east,north, where the car's put (a kind that hasn't come is left out).
+	if ( process.env.WILD ) Object.assign( cameras, await page.evaluate( async ( [ ids, at ] ) => {
 
 		const { wildlife, driver, city } = window.cityDrive, { wild, herds } = wildlife, found = {};
+		if ( at ) [ driver.east, driver.north ] = at;
 		const player = { east: driver.east, north: driver.north, heading: 0, speed: 0, long: 4.6, wide: 1.9, low: false, afloat: false, active: true };
 		for ( let round = 0; round < 60; round ++ ) {
 
@@ -196,7 +197,7 @@ for ( const given of ( list ?? Object.keys( SPOTS ).join() ).split( ',' ) ) {
 
 		} ) );
 
-	}, process.env.WILD.split( ',' ) ) );
+	}, [ process.env.WILD.split( ',' ), process.env.WILDAT?.split( ',' ).map( Number ) ] ) );
 	for ( const [ view, pose ] of Object.entries( cameras ) ) {
 
 		if ( views && ! views.includes( view ) && ! view.startsWith( 'wild-' ) ) continue;

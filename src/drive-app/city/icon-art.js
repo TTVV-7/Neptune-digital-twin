@@ -62,6 +62,9 @@ const isSpray = ( { name } ) => /^[a-z]+_(spray|foam|jet|mist|fall)$/.test( name
 
 // (Every kind of window glass, those of the skyscrapers too: what has rooms with lights on behind it.)
 const isWindow = ( { name, metalness } ) => /(^|_)[a-z]*(pane|dark|glass|glazing)\d*(_[0-9a-f]{6})?$/.test( name ) && metalness >= 0.2;
+// (Windows that are a picture, many to a model: "he_sash", "brk_panes". A lobby's or a shop's has what's inside it in the picture, and stays lit.)
+const isPictured = ( { name, map } ) => !! map && /_(panes?|pairs|sash|windows?|glass|glazing(_[a-z]+)?|lights|rooms?|offices?|homes|curtain|ribbon)$/.test( name );
+const isOpen = ( { name, map } ) => !! map && /_(lobby|shops?|store)$/.test( name );
 // (Walls under floodlights of their own colour, "es_beam_a" to "_d" by the day of the year (tower-lights.js); "_w" are lamps, white.)
 const beamOf = ( { name } ) => /_beam_([a-dw])$/.exec( name )?.[ 1 ];
 // (Under floodlights that are the same colour every night: "eg_steel_flood_blue"; or thin stone with its lights behind it: "sn_dome_glow_gold".)
@@ -146,6 +149,20 @@ if ( cityDark > 0.01 ) {
 }
 `;
 
+// The same for pictured windows: each has a chance of its own (`litOne`, chanceOf below), or its room's where one picture is a whole wall of glass.
+const PICTURED = `
+if ( cityDark > 0.01 ) {
+	vec3 face = abs( vStoneFace );
+	vec2 cell = floor( vec2( face.x > face.z ? vStonePlace.z : vStonePlace.x, vStonePlace.y ) / vec2( 3.1, 3.7 ) );
+	float own = vLitOne < 0.0 ? stoneChance( cell * 1.37 + vec2( 17.0, 5.0 ) ) : vLitOne, seen = dot( diffuseColor.rgb, vec3( 0.2126, 0.7152, 0.0722 ) );
+	vec3 lamp = mix( vec3( 1.0, 0.64, 0.32 ), vec3( 0.95, 0.86, 0.72 ), fract( own * 37.0 ) );
+	totalEmissiveRadiance += lamp * step( 0.52, own ) * ( 0.16 + 0.9 * min( seen, 0.6 ) ) * ( 0.7 + 0.6 * fract( own * 91.0 ) ) * cityDark * smoothstep( 0.55, 0.25, face.y );
+}
+`;
+const OPEN = `
+totalEmissiveRadiance += ( diffuseColor.rgb * vec3( 1.0, 0.82, 0.58 ) * 1.25 + vec3( 0.05, 0.034, 0.018 ) ) * cityDark;
+`;
+
 const PANE = `
 {
 	vec3 face = abs( vStoneFace );
@@ -172,7 +189,7 @@ const INSIDE = /_(door|moon)_beam_w$/, ICE = /(^|_)ice_beam_w$/, GLOW = /_glow_[
 export const lampColour = ( { color } ) => { const c = new Color( color ?? 0xffffff ), top = Math.max( c.r, c.g, c.b, 1e-3 ); return c.setRGB( Math.sqrt( c.r / top ), Math.sqrt( c.g / top ), Math.sqrt( c.b / top ) ).multiply( new Color( 0xffefcf ) ); };
 
 // What it's drawn with put into three.js's own shader: `day` once its colour's known, `night` with what glows.
-function wear( material, key, { look = [ 1, 1, 0, 0, 0 ], day = '', night = '', water = false, beam = null } ) {
+function wear( material, key, { look = [ 1, 1, 0, 0, 0 ], day = '', night = '', water = false, beam = null, one = false } ) {
 
 	material.userData.laid = true;
 	material.onBeforeCompile = shader => {
@@ -180,8 +197,8 @@ function wear( material, key, { look = [ 1, 1, 0, 0, 0 ], day = '', night = '', 
 		Object.assign( shader.uniforms, { stoneBlock: { value: [ look[ 0 ], look[ 1 ] ] }, stoneLook: { value: [ look[ 2 ], look[ 3 ], look[ 4 ] ] }, cityDark: NIGHT, floodTop: { value: material.userData.top ?? 0 } } );
 		if ( water ) shader.uniforms.waterTime = waterTime;
 		if ( beam ) Object.assign( shader.uniforms, { beamColour: { value: beam === 'w' ? lampColour( material ) : new Color( towerLights()[ beam ] ?? beam ) }, beamLamp: { value: beam === 'w' || beam === 'd' ? ( ICE.test( material.name ) ? 0.2 : INSIDE.test( material.name ) ? 0.55 : 1.5 ) : GLOW.test( material.name ) ? - 0.62 : 0 }, floodTop: { value: material.userData.foot ?? 0 } } );
-		shader.vertexShader = VERTEX + shader.vertexShader.replace( '#include <begin_vertex>', '#include <begin_vertex>\nvStonePlace = position; vStoneFace = normal;' );
-		shader.fragmentShader = `${ water ? 'uniform float waterTime;\n' : '' }uniform float cityDark, floodTop;\n${ beam ? 'uniform vec3 beamColour; uniform float beamLamp;\n' : '' }${ FRAGMENT }` + shader.fragmentShader
+		shader.vertexShader = ( one ? 'attribute float litOne;\nvarying float vLitOne;\n' : '' ) + VERTEX + shader.vertexShader.replace( '#include <begin_vertex>', `#include <begin_vertex>\nvStonePlace = position; vStoneFace = normal;${ one ? ' vLitOne = litOne;' : '' }` );
+		shader.fragmentShader = `${ one ? 'varying float vLitOne;\n' : '' }${ water ? 'uniform float waterTime;\n' : '' }uniform float cityDark, floodTop;\n${ beam ? 'uniform vec3 beamColour; uniform float beamLamp;\n' : '' }${ FRAGMENT }` + shader.fragmentShader
 			.replace( '#include <color_fragment>', `#include <color_fragment>\n${ day }` ).replace( '#include <emissivemap_fragment>', `#include <emissivemap_fragment>\n${ night }` );
 
 	};
@@ -200,9 +217,35 @@ export function lay( material ) {
 	if ( flood ) return wear( material, 'landmark-flood', { night: BEAM, beam: flood } );
 	if ( isPane( material ) ) return wear( Object.assign( material, { roughness: 0.14 } ), 'landmark-pane', { day: PANE, night: ROOMS } );
 	if ( isWindow( material ) ) return material.isMeshStandardMaterial && ! material.transparent ? wear( material, 'landmark-window', { night: ROOMS } ) : material;
+	if ( material.isMeshStandardMaterial && ! material.transparent && isOpen( material ) ) return wear( material, 'landmark-open', { night: OPEN } );
+	if ( material.isMeshStandardMaterial && ! material.transparent && isPictured( material ) ) return wear( material, 'landmark-pictured', { night: PICTURED, one: true } );
 	const look = STONE[ made( material.name ) ], night = unlit( material ) ? '' : FLOOD;
 	if ( look ) return wear( material, night ? 'landmark-stone' : 'landmark-ground', { look, day: LAID, night } );
 	return night ? wear( material, 'landmark-other', { night } ) : material;
+
+}
+
+/** For each corner of a model's pictured windows, its window's own chance (0 to 1) of having a light on; -1 where what's drawn in one piece is more than a window. */
+export function chanceOf( geometry ) {
+
+	const { position } = geometry.attributes, index = geometry.index?.array, n = position.count, root = Int32Array.from( { length: n }, ( _, i ) => i );
+	const top = i => { while ( root[ i ] !== i ) i = root[ i ] = root[ root[ i ] ]; return i; };
+	for ( let k = 0, all = index?.length ?? n; k + 2 < all; k += 3 ) { const a = top( index ? index[ k ] : k ); for ( const j of [ 1, 2 ] ) root[ top( index ? index[ k + j ] : k + j ) ] = a; }
+	// (A window bent round a corner is a few flat pieces that meet.)
+	const met = new Map();
+	for ( let i = 0; i < n; i ++ ) { const key = `${ Math.round( position.getX( i ) * 50 ) },${ Math.round( position.getY( i ) * 50 ) },${ Math.round( position.getZ( i ) * 50 ) }`, j = met.get( key ); if ( j === undefined ) met.set( key, i ); else root[ top( i ) ] = top( j ); }
+	const boxes = new Map(), out = new Float32Array( n );
+	for ( let i = 0; i < n; i ++ ) {
+
+		const r = top( i ), x = position.getX( i ), y = position.getY( i ), z = position.getZ( i ), b = boxes.get( r );
+		if ( ! b ) boxes.set( r, [ x, x, y, y, z, z ] );
+		else { b[ 0 ] = Math.min( b[ 0 ], x ); b[ 1 ] = Math.max( b[ 1 ], x ); b[ 2 ] = Math.min( b[ 2 ], y ); b[ 3 ] = Math.max( b[ 3 ], y ); b[ 4 ] = Math.min( b[ 4 ], z ); b[ 5 ] = Math.max( b[ 5 ], z ); }
+
+	}
+
+	for ( const [ r, b ] of boxes ) { const s = Math.sin( ( b[ 0 ] + b[ 1 ] ) * 12.9898 + ( b[ 2 ] + b[ 3 ] ) * 78.233 + ( b[ 4 ] + b[ 5 ] ) * 37.719 ) * 43758.5453; boxes.set( r, Math.hypot( b[ 1 ] - b[ 0 ], b[ 5 ] - b[ 4 ] ) > 6.5 || b[ 3 ] - b[ 2 ] > 5 ? - 1 : s - Math.floor( s ) ); }
+	for ( let i = 0; i < n; i ++ ) out[ i ] = boxes.get( top( i ) );
+	return out;
 
 }
 
@@ -227,6 +270,7 @@ export function dress( node ) {
 		}
 
 		geometry.applyMatrix4( back.clone().multiply( mesh.matrixWorld ) );
+		if ( isPictured( mesh.material ) ) geometry.setAttribute( 'litOne', new Float32BufferAttribute( chanceOf( geometry ), 1 ) );
 		geometry.computeBoundingBox();
 		mesh.material.userData.foot = geometry.boundingBox.min.y;
 		geometry.computeBoundingSphere();
