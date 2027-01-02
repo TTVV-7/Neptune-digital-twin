@@ -41,7 +41,7 @@ import { faithOf, planPart, planWorship, wallOf, zoneOf } from './worship-plan.j
 import { planPierDecks, pleasurePiers } from './pier-decks-plan.js';
 import { planTankers } from './tankers-plan.js';
 import { drumOf, isOilYard, isRefinery, planRefineries, SOLIDS, UNITS } from './refinery-plan.js';
-import { isLighthouse, paintOf, planWorks, stackOf } from './works-plan.js';
+import { isLighthouse, paintOf, planWorks, siloOf, stackOf } from './works-plan.js';
 import { OWN_BRIDGES, layBridge, layWay, sectionOn, walksOn } from './own-bridges.js';
 import { infill, keepsOff } from './city-infill.js';
 import { joinPieces, jointSpots, sharesOf } from './flag-spans.js';
@@ -1101,6 +1101,30 @@ export async function buildPlace( { lat, lon, half: asked, most = Infinity, name
 
 		}
 
+		// (And silos: on a works' ground, or two and more side by side in the new world, where a round tower's nothing older.)
+		{
+
+			const drums = [], modern = lon < - 30 || lat < 0 && lon > 110;
+			found.forEach( f => {
+
+				if ( f.part || f.floor > 0 ) return;
+				const tall = heightOf( f.p ) ?? 0, r = siloOf( f.ring, f.area, { ...f.p, '@name': f.p[ '@name' ] ?? ( /"primary":"[^"]/.test( f.p.names ?? '' ) ? 'named' : '' ) }, tall );
+				if ( r ) drums.push( { f, r, tall, x: f.ring.reduce( ( sum, c ) => sum + c[ 0 ], 0 ) / f.ring.length, y: f.ring.reduce( ( sum, c ) => sum + c[ 1 ], 0 ) / f.ring.length } );
+
+			} );
+			for ( const d of drums ) {
+
+				if ( ! inWorks?.( d.x, d.y ) && ! ( modern && drums.some( q => q !== d && Math.hypot( q.x - d.x, q.y - d.y ) < 45 ) ) ) continue;
+				if ( ! list.some( w => Math.hypot( w[ 1 ] - d.x, w[ 2 ] - d.y ) < d.r ) ) list.push( [ 'silo', d.x, d.y, d.r, d.tall, hash( String( d.f.p.id ) ) ] );
+				found.splice( found.indexOf( d.f ), 1 );
+
+			}
+			// (The plant's own tower beside them: bare walls, not somebody's windows.)
+			const silos = list.filter( w => w[ 0 ] === 'silo' );
+			for ( const f of silos.length ? found : [] ) if ( ! f.part && ! f.kind && ! f.subtype && ! ( f.p.num_floors > 0 ) && f.area < 160 && f.top - f.floor > 12 && f.top - f.floor > Math.sqrt( f.area ) * 1.6 && silos.some( w => Math.hypot( w[ 1 ] - f.ring[ 0 ][ 0 ], w[ 2 ] - f.ring[ 0 ][ 1 ] ) < 45 ) ) { f.kind = 'tank'; f.p = { ...f.p, paint: 0xa9aaa4 }; }
+
+		}
+
 		// (And a fair's helter-skelter, which is a tower with a slide round it.)
 		for ( let i = found.length - 1; i >= 0; i -- ) {
 
@@ -1134,7 +1158,7 @@ export async function buildPlace( { lat, lon, half: asked, most = Infinity, name
 			if ( f.kind === 'tank' || ! nameless( f ) ) continue;
 			const x = f.ring.reduce( ( sum, c ) => sum + c[ 0 ], 0 ) / f.ring.length, y = f.ring.reduce( ( sum, c ) => sum + c[ 1 ], 0 ) / f.ring.length;
 			if ( ! oilYards.some( ring => inside( ring, x, y ) ) ) continue;
-			const r = drumOf( f.ring, f.area ), pick = hash( String( f.p.id ) );
+			const r = siloOf( f.ring, f.area ), pick = hash( String( f.p.id ) );
 			if ( r ) { const h = heightOf( f.p ) ?? Math.max( 5, Math.min( 15, r * 0.95 ) ); f.kind = 'tank'; f.top = f.floor + h; f.p = { ...f.p, height: h, paint: paintOf( 'tank', x, y, pick ) }; list.push( [ 'tank', x, y, r, h, pick ] ); } else if ( f.area < 2500 ) { f.kind = f.made = 'industrial'; f.p = { ...f.p, class: 'industrial' }; }
 
 		}
