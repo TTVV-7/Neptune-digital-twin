@@ -6,14 +6,14 @@ import { fetchAgain } from '../fetch-again.js';
 
 // The files packed, from the site's root.
 export const PACKED = [
-	...[ 'street', 'street-small', 'traffic', 'traffic-small', 'foliage', 'foliage-small', 'crowd', 'crowd-small', 'props', 'pickup-small' ].map( name => `cities/kit/${ name }.glb` ),
+	...[ 'street', 'street-small', 'traffic', 'traffic-small', 'foliage', 'foliage-small', 'people', 'people-small', 'props', 'pickup-small' ].map( name => `cities/kit/${ name }.glb` ),
 	...[ 'boats', 'planes' ].map( name => `rides/${ name }.glb` ),
 	'library/pickup-truck.glb',
 ];
 // A phone's stand-ins: lighter, or without what a phone never draws (scripts/make-phone-kit.mjs).
 const SMALLER = {
 	'library/pickup-truck.glb': 'cities/kit/pickup-small.glb',
-	...Object.fromEntries( [ 'street', 'traffic', 'foliage', 'crowd' ].map( name => [ `cities/kit/${ name }.glb`, `cities/kit/${ name }-small.glb` ] ) ),
+	...Object.fromEntries( [ 'street', 'traffic', 'foliage', 'people' ].map( name => [ `cities/kit/${ name }.glb`, `cities/kit/${ name }-small.glb` ] ) ),
 };
 
 const coming = new Map();

@@ -15,7 +15,7 @@ const io = new NodeIO().registerExtensions( ALL_EXTENSIONS ).registerDependencie
 const kit = new URL( '../drive/public/cities/kit/', import.meta.url ).pathname;
 const numbers = ( text, by ) => { const b = Buffer.from( text, 'base64' ); return Float32Array.from( new Int16Array( b.buffer.slice( b.byteOffset, b.byteOffset + b.length ) ), x => x / by ); };
 const files = {};
-for ( const [ name, people, most ] of [ [ 'crowd', 24, 2700 ], [ 'crowd-small', 12, 900 ] ] ) {
+for ( const [ name, people, most ] of [ [ 'people', 24, 2700 ], [ 'people-small', 12, 900 ] ] ) {
 
 	const root = ( await io.read( `${ kit }${ name }.glb` ) ).getRoot();
 	files[ name ] = { root, told: root.listScenes()[ 0 ].getExtras(), people, most };

@@ -78,7 +78,7 @@ let loading = null;
  */
 export function loadCrowd() {
 
-	loading ??= packed( new GLTFLoader().setMeshoptDecoder( MeshoptDecoder ), { small: TOUCH } ).loadAsync( '/cities/kit/crowd.glb' ).then( ( { scene } ) => {
+	loading ??= packed( new GLTFLoader().setMeshoptDecoder( MeshoptDecoder ), { small: TOUCH } ).loadAsync( '/cities/kit/people.glb' ).then( ( { scene } ) => {
 
 		const told = scene.userData, near = [], far = [], count = told.bones.length + 1;
 		let map = null, size = null;

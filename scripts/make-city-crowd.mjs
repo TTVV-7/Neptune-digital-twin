@@ -4,7 +4,7 @@
 //   ~/bl/bin/python scripts/blender/crowd.py <rocketbox> <made>
 //   node scripts/make-city-crowd.mjs <made>
 //
-// Writes drive/public/cities/kit/crowd.glb (two dozen people, each close up and far off) and crowd-small.glb
+// Writes drive/public/cities/kit/people.glb (two dozen people, each close up and far off) and people-small.glb
 // (a phone's: the first dozen, lighter). In each: a mesh `<kind>-near` and `<kind>-far` a person, their bones and the
 // moves as plain numbers in the scene's extras (crowd.js works the poses out from them).
 import { readFile, stat } from 'node:fs/promises';
@@ -77,5 +77,5 @@ async function pack( name, { people: count, levels, size, quality } ) {
 // As 16-bit whole numbers, in text.
 function packedNumbers( list, by ) { return Buffer.from( Int16Array.from( list, x => Math.round( Math.max( - 32767, Math.min( 32767, x * by ) ) ) ).buffer ).toString( 'base64' ); }
 
-await pack( 'crowd.glb', { people: 24, levels: { near: 'near', far: 'far' }, size: 1, quality: 82 } );
-await pack( 'crowd-small.glb', { people: 12, levels: { near: 'mid', far: 'far' }, size: 0.5, quality: 72 } );
+await pack( 'people.glb', { people: 24, levels: { near: 'near', far: 'far' }, size: 1, quality: 82 } );
+await pack( 'people-small.glb', { people: 12, levels: { near: 'mid', far: 'far' }, size: 0.5, quality: 72 } );
