@@ -71,6 +71,9 @@ import { roadSignParts } from './road-signs.js';
 import { placeWarehouseDoors, warehouseDoorParts } from './warehouse-doors.js';
 import { beforeDoors } from './warehouse-doors-plan.js';
 import { planRanges, rangeSort } from './driving-range-plan.js';
+import { seaDistance } from './shore.js';
+import { planRocks, rockOf } from './rocks-plan.js';
+import { rockParts } from './rocks.js';
 import { planSettlers, settlerTest } from './settlers-plan.js';
 import { planGolfThings } from './golf-things-plan.js';
 import { golfThingParts } from './golf-things.js';
@@ -356,6 +359,13 @@ export async function furnishSquare( square, planted, { models, crowd, look, sma
 			const homes = footprints.filter( f => f.house ).map( ( { p } ) => p.reduce( ( sum, v ) => [ sum[ 0 ] + v.x / p.length, sum[ 1 ] + v.y / p.length ], [ 0, 0 ] ) );
 			const walls = yield* soundWallParts( planSoundWalls( city.roads, homes, { half: city.size[ 0 ] / 2, most: small ? 150 : 700, street: roadsNear, open: ( e, n ) => ! built( e, n ) && ! skip?.( e, n ), lie: at, wet: ( e, n ) => at( e, n ) < 0.6 } ), at, wallSort( ...city.origin ) );
 			if ( walls ) put( 'soundWalls', walls );
+
+		} ],
+		[ 'rocks', function* () {
+
+			const list = planRocks( city.ground, { sea: seaDistance( city.ground ), half: city.size[ 0 ] / 2, lie: at, wooded: Math.abs( city.origin[ 0 ] ) > 44, most: small ? 200 : 1500, free: ( e, n, room ) => ! roadsNear( e, n, room + 1.5 ) && ! built( e, n ) && ! skip?.( e, n ) && ! inYard( city.landmarks, e, n ) } );
+			const made = yield* rockParts( list, rockOf( ...city.origin ) );
+			if ( made ) put( 'rocks', made );
 
 		} ],
 		[ 'golfThings', function* () {

@@ -49,6 +49,9 @@ import { roadSignParts } from './road-signs.js';
 import { placeWarehouseDoors, warehouseDoorParts } from './warehouse-doors.js';
 import { beforeDoors } from './warehouse-doors-plan.js';
 import { planRanges, rangeSort } from './driving-range-plan.js';
+import { seaDistance } from './shore.js';
+import { planRocks, rockOf } from './rocks-plan.js';
+import { rockParts } from './rocks.js';
 import { planSettlers, settlerTest } from './settlers-plan.js';
 import { planGolfThings } from './golf-things-plan.js';
 import { golfThingParts } from './golf-things.js';
@@ -1981,6 +1984,15 @@ async function openCity( id, { hold = false } = {} ) {
 				if ( built.settlers ) { built.group.add( built.settlers.group ); built.colliders.add( built.settlers.solid ); useFastRaycast( built.settlers.solid ); console.info( 'City Drive: sewage works', JSON.stringify( built.settlers.count ) ); }
 
 			} catch ( error ) { console.warn( 'City Drive: no sewage works', error ); }
+			// Rocks along its wild shores and where the ground's bare rock (rocks.js); ?rocks=0 for none.
+			if ( params.get( 'rocks' ) !== '0' ) try {
+
+				const walled = buildingTest( built.footprints ), lat = data.origin[ 0 ], blocks = inTheWay( data.starts ?? [] );
+				const list = planRocks( data.ground, { sea: seaDistance( data.ground ), half: Math.max( ...data.size ) / 2, lie: built.heightAt, wooded: Math.abs( lat ) > 44, most: touch ? 900 : 5000, free: ( e, n, room ) => ! roadsNear( e, n, room + 1.5 ) && ! walled( e, n ) && ! claimed( e, n ) && ! inYard( data.landmarks, e, n ) && ! blocks( e, n ) } );
+				built.rocks = await slowly( rockParts( list, rockOf( ...data.origin ) ), { pause: async () => { await breathe(); return true; } } );
+				if ( built.rocks ) { built.group.add( built.rocks.group ); if ( built.rocks.solid ) { built.colliders.add( built.rocks.solid ); useFastRaycast( built.rocks.solid ); } console.info( 'City Drive: rocks', built.rocks.count ); }
+
+			} catch ( error ) { console.warn( 'City Drive: no rocks', error ); }
 			// What's out on its golf courses: carts, tees' signs and benches, rakes (golf-things.js); ?golf=0 for none.
 			if ( data.golf?.laid && params.get( 'golf' ) !== '0' ) try {
 
@@ -3060,7 +3072,7 @@ function plazaSignsOf( lots, shops, built, data, { trades, small, taken } ) {
 
 }
 
-const NEAR_THINGS = [ [ 'extras', 'district', 'models' ], [ 'streetlife', 'features', 'shops', 'kerb' ], [ 'gardens', 'rooftops', 'fronts', 'entries', 'warehouseDoors', 'wagons', 'truckYards', 'homeYards', 'lotThings', 'mailBoxes', 'roadSigns', 'beach', 'soundWalls', 'ranges', 'golfThings', 'settlers', 'works', 'power', 'worship', 'grounds', 'stands', 'platforms', 'sheds', 'services', 'trades', 'plazaSigns', 'openRoofs', 'gates', 'exitSigns', 'plots', 'poles', 'catenary', 'statues', 'windmills', 'bulk', 'landings', 'breakwaters', 'weirs' ], [ 'streams', 'ditches', 'elevated', 'overpasses' ] ];
+const NEAR_THINGS = [ [ 'extras', 'district', 'models' ], [ 'streetlife', 'features', 'shops', 'kerb' ], [ 'gardens', 'rooftops', 'fronts', 'entries', 'warehouseDoors', 'wagons', 'truckYards', 'homeYards', 'lotThings', 'mailBoxes', 'roadSigns', 'beach', 'soundWalls', 'ranges', 'rocks', 'golfThings', 'settlers', 'works', 'power', 'worship', 'grounds', 'stands', 'platforms', 'sheds', 'services', 'trades', 'plazaSigns', 'openRoofs', 'gates', 'exitSigns', 'plots', 'poles', 'catenary', 'statues', 'windmills', 'bulk', 'landings', 'breakwaters', 'weirs' ], [ 'streams', 'ditches', 'elevated', 'overpasses' ] ];
 const nearLast = { of: null, turn: 0, at: new Vector3(), knocked: 0 };
 function showNear() {
 

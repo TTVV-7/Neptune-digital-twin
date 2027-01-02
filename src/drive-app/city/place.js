@@ -2204,6 +2204,8 @@ export async function buildPlace( { lat, lon, half: asked, most = Infinity, name
 	for ( const [ , ring ] of polygons( 'land_use', p => TENDED.has( p.subtype ) && p.class !== 'beach_resort' || p.class === 'garden' || p.class === 'allotments' ) ) if ( Math.abs( area2( ring ) ) < WILD_PARK ) paint( ring, 1, tended );
 	for ( const ring of courses ) paint( ring, 1, linksAt );
 	for ( const [ , ring ] of polygons( 'land_use', p => /^(fairway|green|tee|bunker|driving_range)$/.test( p.class ) ) ) paint( ring, 2, linksAt );
+	// (Bare rock and scree, where the map has them: rocks.js.)
+	for ( const [ , ring ] of polygons( 'land', p => p.subtype === 'rock' && /^(bare_rock|scree|rock|stone)$/.test( p.class ) ) ) paint( ring, ROCK );
 	for ( const [ , ring ] of polygons( 'land', p => p.subtype === 'sand' ) ) paint( ring, SAND );
 	for ( const [ , ring ] of polygons( 'land_use', p => p.class === 'beach' || p.class === 'beach_resort' ) ) paint( ring, SAND );
 	for ( const ring of station?.rings ?? [] ) paint( ring, LAND );
