@@ -93,6 +93,7 @@ import { openStart } from './under-roof.js';
 import { stairWidth, stairsOf, streetUnder } from './stairs-plan.js';
 import { asItIs } from './as-it-lies.js';
 import { peaked } from './peaks.js';
+import { DEEP, snowOn, whiteFrom } from './snow.js';
 import { HIGHWAY, LINKS, SLIP, highwayProfiles, highwayWidth } from './highways.js';
 
 export { archiveOf, layersOf, release, steadily };
@@ -1766,7 +1767,7 @@ export async function buildPlace( { lat, lon, half: asked, most = Infinity, name
 	};
 	const shopRoads = new Set();	// (Those with shops along them, by regions.js's shopStreets.)
 	const ownRoads = new Map();	// (The pieces on a bridge drawn in shapes of its own.)
-	let snowed = null;
+	let snowed = null, whiteAt = null;
 	const roads = [], gone = new Set(), decked = [], tunnels = [], passages = [], deckNames = new Map(), suspended = [], streetNames = new Map(), piered = new Set();
 	const nameOf = p => { try { return JSON.parse( p.names ?? '{}' ).primary ?? ''; } catch { return ''; } };
 	const startSpots = [];
@@ -3953,6 +3954,7 @@ export async function buildPlace( { lat, lon, half: asked, most = Infinity, name
 		const seenAt = i => {
 
 			const kind = SEEN[ classes?.[ i ] ] ?? 0;
+			if ( kind === SNOW && speck( i ) ) return 0;
 			if ( kind === FOREST && sure && classes[ i ] === SPACE.TREES && canopy[ i ] < 4 ) return SCRUB;
 			// (A tall wood it took for something else.)
 			return kind && kind !== FOREST && canopy && canopy[ i ] !== SPACE.UNKNOWN && canopy[ i ] >= 24 ? FOREST : kind;
@@ -3964,14 +3966,35 @@ export async function buildPlace( { lat, lon, half: asked, most = Infinity, name
 		const snowLine = part_?.snow ?? Math.max( part_?.even ? 500 : - Infinity, snowLineAt( lat, undefined, lon ) );
 		const crag = part_?.crag ?? ( part_?.even ? 0 : 0.4 );
 		counts.snowLine = Math.round( snowLine );
+		const snowFrom = whiteFrom( snowLine );
+		// (Its slope over 50 m or so: not each bank and ditch's own.)
+		const wide = Math.max( 1, Math.round( 25 / spacing ) );
+		whiteAt = ( r, c ) => {
+
+			const over = real[ r * columns + c ] - snowFrom;
+			if ( over < - 100 || over > 100 ) return over > 0 ? 1 : 0;
+			const n = Math.max( 0, r - wide ), s = Math.min( rows - 1, r + wide );
+			return snowOn( over, ( real[ n * columns + c ] - real[ s * columns + c ] ) / ( ( s - n ) * spacing ), lat < 0 );
+
+		};
+		// (A glacier or a field of snow goes on: an odd speck of white from space, below the line, is a roof or a glare.)
+		const speck = i => {
+
+			if ( real[ i ] > snowFrom ) return false;
+			let white = 0;
+			for ( let dr = - 4; dr <= 4; dr += 2 ) for ( let dc = - 4; dc <= 4; dc += 2 ) if ( classes[ i + dr * columns + dc ] === SPACE.ICE ) white ++;
+			return white < 15;
+
+		};
 		// (The trees between a golf course's holes, as seen from space: where how tall they are is known, props.js plants them on the grass.)
 		const treeLine = ( i, seen ) => seen === FOREST && linksAt[ i ] === 1 && ! canopy && ! woods;
 		for ( let r = 0; r < rows; r ++ ) for ( let c = 0; c < columns; c ++ ) {
 
 			const i = r * columns + c;
 			const was = kinds[ i ];
-			if ( was !== LAND && was !== GREEN || trackside.has( i ) ) continue;
-			if ( dusty[ i ] ) { kinds[ i ] = real[ i ] > snowLine ? SNOW : BARE; continue; }
+			// (Sand, gravel and whatever else is there by now lie under it as the rest does.)
+			if ( was !== LAND && was !== GREEN || trackside.has( i ) ) { if ( was !== SEA && was !== LAKE && was !== ROCK && whiteAt( r, c ) >= DEEP ) kinds[ i ] = SNOW; continue; }
+			if ( dusty[ i ] ) { kinds[ i ] = whiteAt( r, c ) >= DEEP ? SNOW : BARE; continue; }
 			const x = - half + c * spacing, y = half - r * spacing;
 			// (What's seen there from space, if anything is; the trees of a felled wood are gone, whatever the map says.)
 			// (Grass that the map marks in a rebuilt city is mown, as round Pisa's tower, whatever it looks like from space.)
@@ -3997,14 +4020,9 @@ export async function buildPlace( { lat, lon, half: asked, most = Infinity, name
 				if ( slope > crag ) kinds[ i ] = slope > 1.05 ? ROCK : SCRUB;
 
 			}
-			// Above the snow line: snow, in patches over its lowest 200 m; a forest there is a snowy one,
+			// Above the snow line: snow (snow.js: the same rule as what's drawn); a forest there is a snowy one,
 			// and a cliff stays bare rock.
-			if ( kinds[ i ] !== ROCK && real[ i ] > snowLine - 200 ) {
-
-				const patch = ( hash( `${ Math.floor( x / 40 ) },${ Math.floor( y / 40 ) }s` ) % 1000 ) / 1000;
-				if ( real[ i ] > snowLine - 200 * patch ) kinds[ i ] = kinds[ i ] === FOREST ? FROST : SNOW;
-
-			}
+			if ( kinds[ i ] !== ROCK && whiteAt( r, c ) >= DEEP ) kinds[ i ] = kinds[ i ] === FOREST ? FROST : SNOW;
 			if ( kinds[ i ] !== was ) tally[ KINDS[ kinds[ i ] ] ] = ( tally[ KINDS[ kinds[ i ] ] ] ?? 0 ) + 1;
 
 		}
@@ -4344,10 +4362,23 @@ export async function buildPlace( { lat, lon, half: asked, most = Infinity, name
 	} );
 	if ( drawbridges.length ) counts.drawbridges = drawbridges.length;
 	if ( weirs && ( weirs.lines.length || weirs.areas.length ) ) counts.weirs = weirs.lines.length + weirs.areas.length;
+	// How white with snow each spot is, 0 to 255, for what's drawn: all that lies over the line, whatever it turned into since; and a
+	// glacier or a ski run below it. (A wonder's country has its own colours.)
+	let snow = null;
+	if ( whiteAt && ! wonder ) for ( let r = 0, i = 0; r < rows; r ++ ) for ( let c = 0; c < columns; c ++, i ++ ) {
+
+		const kind = kinds[ i ];
+		if ( kind === SEA || kind === LAKE ) continue;
+		const lies = kind === SNOW || kind === FROST, white = whiteAt( r, c ), w = lies && white < DEEP ? 1 : white;
+		if ( w <= 0 ) continue;
+		( snow ??= new Uint8Array( columns * rows ) )[ i ] = Math.round( w * 255 );
+		if ( w >= DEEP && ! lies && kind !== ROCK ) kinds[ i ] = kind === FOREST ? FROST : SNOW;
+
+	}
 	const city = {
 		id: 'place', name, credit: PLACE_CREDIT + ( recorded?.length ? RECORDS_CREDIT[ region ] ?? '' : '' ) + ( photographed?.facts?.length ? LOOKS_CREDIT[ region ] ?? '' : '' ) + ( kept ? STREETS_CREDIT[ region ] ?? '' : trees ? listed.credit : '' ) + ( woods ? TREES_CREDIT[ region ] ?? '' : '' ) + ( land ? SPACE.LAND_CREDIT : '' ) + ( crops && counts.farms ? crops.credit : '' ) + groundCredit( region, lat, lon ), origin: [ lat, lon ], size: [ 2 * half, 2 * half ], raised: Math.round( raised ), dry: counts.dry ?? 0, cos: cos0,
 		starts: [ { name, at: start.at, heading: start.heading } ],
-		ground: { columns, rows, spacing, west: - half, north: half, kinds_names: KINDS, heights, kinds, moved, ...( beds.length ? { beds } : {} ), ...( breakwaters?.mounds.length ? { mounds: breakwaters.mounds } : {} ), ...( basins.length ? { basins: basins.map( b => [ ...b ] ) } : {} ), ...( land?.canopy ? { canopy: land.canopy } : {} ), ...( counts.farms ? { farm, farmTurn } : {} ), shores: narrows ? withNarrows( shoreFromRings( outlines, { columns, rows, spacing, half } ), narrows, i => kinds[ i ] === SEA || kinds[ i ] === LAKE, dug ) : shoreFromRings( outlines, { columns, rows, spacing, half } ), ...part_?.bank ? { walled: true } : {} },
+		ground: { columns, rows, spacing, west: - half, north: half, kinds_names: KINDS, heights, kinds, moved, ...( snow ? { snow } : {} ), ...( beds.length ? { beds } : {} ), ...( breakwaters?.mounds.length ? { mounds: breakwaters.mounds } : {} ), ...( basins.length ? { basins: basins.map( b => [ ...b ] ) } : {} ), ...( land?.canopy ? { canopy: land.canopy } : {} ), ...( counts.farms ? { farm, farmTurn } : {} ), shores: narrows ? withNarrows( shoreFromRings( outlines, { columns, rows, spacing, half } ), narrows, i => kinds[ i ] === SEA || kinds[ i ] === LAKE, dug ) : shoreFromRings( outlines, { columns, rows, spacing, half } ), ...part_?.bank ? { walled: true } : {} },
 		graded: true, ...banks.length && { banks }, ...( breakwaters?.fences.length || breakwaters?.floats.length ? { breakwaters: { fences: breakwaters.fences, floats: breakwaters.floats } } : {} ), ...( ramparts.length ? { ramparts } : {} ), ...( counts.weirs ? { weirs } : {} ), ...ditches.length && { ditches }, ...creeks.length && { creeks }, ...( drawbridges.length ? { drawbridges } : {} ), ...( airfield ? { airport: airfield.record } : {} ), ...parks_, ...golf && { golf }, ...gates && { gates }, ...camps && { camps }, ...busbays.length && { busbays }, ...exits && { exits }, ...plots && { plots }, ...treeRows.length && { treeRows }, ...halts.length && { halts }, limits, ...runMarks.length && { runMarks }, ...skied.length && { runs: skied }, ...poles && { poles }, ...yardFences && { yardFences: yardFences.fences }, ...catenary && { catenary }, ...finds && { finds }, ...statues.length && { statues }, ...mills.length && { windmills: millsRecord( mills ) }, ...sports, ...power && { power }, ...( graves.length || station ) && { grounds: groundsRecord() }, ...worship.list.length && { worship }, ...stands.length && { stands: standsRecord() }, ...inclines && { inclines }, ...platforms && { platforms }, ...sheds.length && { sheds: shedsRecord() }, ...services && { services }, ...roofs && { roofs }, ...bulk && { bulk }, ...harbours.industrial.length || harbours.docks.length ? { industrial: harbours.industrial, cranes: harbours.cranes ?? [], docks: harbours.docks } : {}, ...standalone.length && { works: standalone.map( ( [ kind, x, y, r, h, pick, ...facing ] ) => [ kind, Math.round( x * 10 ), Math.round( y * 10 ), Math.round( r * 10 ) / 10, Math.round( h * 10 ) / 10, pick, ...facing ] ) }, ...wonder && { wonder: wonder.id, ...wonder.water && { water: wonder.water }, ...wonder.drive && { drive: wonder.drive }, calm: !! wonder.calm && ! town, views: viewsOf( wonder, [ lat, lon ], cos0 ) }, region, styles, buildings: notHere.size ? buildings.filter( b => ! notHere.has( b ) ) : buildings, roads: standing, lanes, crosswalks, ...( names ? { names } : {} ), ...( el ? { el } : {} ), ...( over ? { over } : {} ), ...( lifted.length ? { viaducts: lifted } : {} ), ...( skyparks ? { skyparks } : {} ), ...( cableways ? { cableways } : {} ), ...( piered.size ? { piers: standing.flatMap( ( road, i ) => piered.has( road ) ? [ i ] : [] ) } : {} ), ...( jetties.length ? { pier_lines: jetties } : {} ), ...( pierDecks.length ? { pier_decks: pierDecks } : {} ), ...( ferries.length ? { ferries } : {} ), rails: rails.filter( ( _, i ) => ! paved[ i ] ), trams, ...crooked.length && { crooked: { lines: crooked, width: part_.crooked.width, deep: part_.crooked.deep } }, landmarks: icons.map( icon => ( { id: icon.id, ...( icon.as ? { as: icon.as } : {} ), ...( icon.kit ? {} : { code: true } ), at: [ + icon.e.toFixed( 1 ), + icon.n.toFixed( 1 ) ], heading: icon.heading, summit: icon.summit, ...icon.foot && { foot: icon.foot }, ...icon.yard && { yard: icon.yard }, ...icon.bare && { bare: icon.bare }, ...icon.works && { works: icon.works }, ...icon.parts && { parts: icon.parts }, ...icon.pits && { pits: icon.pits }, ...icon.deck && { deck: true }, ...icon.floats && { afloat: true }, ...icon.ride && { ride: icon.ride }, ...icon.skaters && { skaters: icon.skaters }, ...icon.ball && { ball: true }, size: icon.size ?? [ icon.reach * 2, icon.reach * 2 ], view: viewOf( icon, icon.e, icon.n ) ?? undefined } ) ).concat( ports.filter( icon => ! icons.includes( icon ) ).map( icon => ( { id: icon.id, off: true, at: [ + icon.e.toFixed( 1 ), + icon.n.toFixed( 1 ) ], heading: icon.heading, works: icon.works, size: icon.size } ) ) ), props, named_roads: {}, bridges: suspended, ...crossings.length && { spans: crossings }, ...parkbridges.length && { parkbridges }, under, passages, entrances, ...trees && { trees, ...! kept && { listed: true } }, ...street && { street }, ...woods && { woods }, ...fair && { fair }, ...hard.length && { hard }, ...tracked && { tracked }, ...pools.length && { pools }, ...stairs.length && { stairs },
 	};
 	progress( 0.9, 'Nearly there' );

@@ -33,6 +33,9 @@ const SKID_LIFT = 0.05;
 const SKID_DARK = 0.65;
 // (A touch wider than the tyre: the rubber smears as it scrubs sideways.)
 const SKID_WIDE = 1.3;
+// On the Earth's open ground (`grounds`) a groove is its own in each: pressed deep and blue in snow, a flat band in sod that's torn
+// to the earth where it slides, a rut in dirt with the tread in it. Each one's number for the shader, and how much wider than the tyre.
+const GROUNDS = { snow: [ 1, 1.5 ], sod: [ 2, 1.05 ], dirt: [ 3, 1.15 ] };
 // How often (s) the fading is repainted.
 const REPAINT = 0.1;
 
@@ -57,6 +60,10 @@ attribute float along;
 attribute float strength;
 attribute vec3 up;
 attribute vec3 side;
+#ifdef GROUNDS
+attribute float ground;
+flat varying float vGround;
+#endif
 varying float vAcross;
 varying float vAlong;
 varying float vStrength;
@@ -67,6 +74,9 @@ void main() {
 	vAcross = across;
 	vAlong = along;
 	vStrength = strength;
+	#ifdef GROUNDS
+	vGround = ground;
+	#endif
 	vUp = normalize( mat3( modelMatrix ) * up );
 	vSide = normalize( mat3( modelMatrix ) * side );
 	vec4 seen = modelViewMatrix * vec4( position, 1.0 );
@@ -85,6 +95,15 @@ varying float vStrength;
 varying vec3 vUp;
 varying vec3 vSide;
 varying float vFar;
+#ifdef GROUNDS
+flat varying float vGround;
+float trackHash( vec2 p ) { return fract( sin( dot( p, vec2( 127.1, 311.7 ) ) ) * 43758.5453 ); }
+float trackNoise( vec2 p ) {
+	vec2 i = floor( p ), f = fract( p );
+	f = f * f * ( 3.0 - 2.0 * f );
+	return mix( mix( trackHash( i ), trackHash( i + vec2( 1.0, 0.0 ) ), f.x ), mix( trackHash( i + vec2( 0.0, 1.0 ) ), trackHash( i + vec2( 1.0, 1.0 ) ), f.x ), f.y );
+}
+#endif
 float lit( vec3 n ) {
 	return ( max( dot( normalize( n ), sun ), 0.0 ) + 0.25 ) / ( max( dot( vUp, sun ), 0.0 ) + 0.25 );
 }
@@ -116,6 +135,32 @@ void main() {
 	return;
 	#endif
 	float s = sign( vAcross );
+	#ifdef GROUNDS
+	if ( vGround > 0.5 ) {
+		// (How hard it slid here, back out of its strength.)
+		float slid = clamp( ( vStrength - 0.7 ) / 0.3, 0.0, 1.0 ), rough = trackNoise( vec2( vAcross * 4.0, vAlong * 5.0 ) ), h = 0.02;
+		// Its edges wander, as soft ground's do.
+		float w = x + ( trackNoise( vec2( s * 7.0, vAlong * 2.2 ) ) - 0.5 ) * ( vGround > 2.5 ? 0.14 : 0.22 ), tilt = ( rise( w + h ) - rise( max( w - h, 0.0 ) ) ) / ( w + h - max( w - h, 0.0 ) );
+		float in_ = sunk( w ), ribs = smoothstep( 0.3, 0.55, abs( fract( vAlong * 4.0 + x * 1.3 ) - 0.5 ) * 2.0 );
+		vec3 c;
+		if ( vGround < 1.5 ) {
+			// Deep: one wall in blue shade, the other bright, the floor pressed smooth with the tread in it, crumbs along the lips.
+			c = vec3( lit( vUp - s * vSide * tilt * 0.42 ) ) * mix( vec3( 1.0 ), vec3( 0.72, 0.80, 0.91 ) * ( 1.0 - 0.10 * ribs * ( 1.0 - slid ) ), in_ );
+			c *= 1.0 + 0.12 * ( rough - 0.5 ) * ( 1.0 - in_ );
+		} else if ( vGround < 2.5 ) {
+			// The blades laid flat, paler and streaked along; torn out where it slid, brown with crumbs of earth.
+			float flat_ = 1.0 - smoothstep( 0.5, 0.95, w ), streak = trackNoise( vec2( vAcross * 9.0, vAlong * 0.8 ) ), torn = smoothstep( 0.25, 0.7, slid + ( rough - 0.5 ) * 0.7 );
+			c = mix( vec3( 1.0 ), mix( vec3( 0.80, 0.84, 0.66 ) * ( 0.82 + 0.36 * streak ), vec3( 0.60, 0.40, 0.33 ) * ( 0.75 + 0.5 * rough ), torn ), flat_ );
+		} else {
+			// A rut: its floor damp and dark with the tread across it, loose stuff pushed up pale along both sides.
+			c = vec3( lit( vUp - s * vSide * tilt * 0.30 ) ) * mix( vec3( 1.0 ), vec3( 0.74, 0.69, 0.63 ) * ( 1.0 - 0.16 * ribs * ( 1.0 - slid ) ), in_ );
+			c *= 1.0 + 0.24 * ( trackNoise( vec2( vAcross * 9.0, vAlong * 12.0 ) ) - 0.5 );
+		}
+		c = clamp( mix( vec3( 1.0 ), c, min( 1.0, strength * 1.2 ) * ( 1.0 - smoothstep( 0.9, 1.0, x ) ) ), 0.15, 1.7 );
+		gl_FragColor = vec4( 0.5 * pow( c, vec3( gamma ) ), 1.0 );
+		return;
+	}
+	#endif
 	// Its slope, outward, lights it: a wall facing the sun brighter, the other in shade.
 	float e = 0.02;
 	float slope = ( rise( x + e ) - rise( max( x - e, 0.0 ) ) ) / ( x + e - max( x - e, 0.0 ) );
@@ -130,8 +175,8 @@ void main() {
 // root: the group to lay them in; life: s a track lasts; colour: the dust's, the track a shade of it;
 // detail: the share of MOST segments kept (fewer on a phone); skid: the Earth's skid marks (above),
 // not a groove in dust; lift: how far (m) off the ground; fade: gone by
-// this far (m) from the camera (a city's haze, which they'd otherwise darken), or null.
-export function createTyreTracks( root, { life, colour, detail = 1, skid = false, lift: raised = skid ? SKID_LIFT : LIFT, fade = null } ) {
+// this far (m) from the camera (a city's haze, which they'd otherwise darken), or null; grounds: whether it's told what it's in (GROUNDS).
+export function createTyreTracks( root, { life, colour, detail = 1, skid = false, lift: raised = skid ? SKID_LIFT : LIFT, fade = null, grounds = false } ) {
 
 	const most = Math.max( 1, Math.round( MOST * detail ) );
 	// Two wheels, each `most` segments of two triangles (6 points), with a colour and alpha each.
@@ -143,7 +188,9 @@ export function createTyreTracks( root, { life, colour, detail = 1, skid = false
 	const strengths = new Float32Array( points );
 	const ups = new Float32Array( points * 3 );
 	const sides = new Float32Array( points * 3 );
+	const kinds = grounds ? new Float32Array( points ) : null;
 	const geometry = new BufferGeometry();
+	if ( kinds ) geometry.setAttribute( 'ground', new BufferAttribute( kinds, 1 ) );
 	geometry.setAttribute( 'position', new BufferAttribute( positions, 3 ) );
 	geometry.setAttribute( 'across', new BufferAttribute( acrosses, 1 ) );
 	geometry.setAttribute( 'along', new BufferAttribute( alongs, 1 ) );
@@ -155,6 +202,7 @@ export function createTyreTracks( root, { life, colour, detail = 1, skid = false
 		vertexShader: VERTEX, fragmentShader: FRAGMENT,
 		defines: {
 			...skid ? { SKID: '', SKID_DARK_F: SKID_DARK.toFixed( 3 ) } : {},
+			...grounds ? { GROUNDS: '' } : {},
 			...fade ? { FADE_F: fade.toFixed( 1 ) } : {},
 		},
 		transparent: true, depthWrite: false, toneMapped: false,
@@ -210,7 +258,7 @@ export function createTyreTracks( root, { life, colour, detail = 1, skid = false
 
 	}
 
-	function lay( wheel, at, up, width, dark ) {
+	function lay( wheel, at, up, width, dark, [ number, wide ] = [ 0, 1 ] ) {
 
 		if ( ! wheel.last ) {
 
@@ -224,7 +272,7 @@ export function createTyreTracks( root, { life, colour, detail = 1, skid = false
 		if ( _dir.length() < STEP ) return;
 		const step = _dir.length();
 		_dir.normalize();
-		const w = skid ? width * SKID_WIDE : width * ( 1 + dark ) * LIPS;
+		const w = skid ? width * SKID_WIDE : width * ( 1 + dark * ( number ? 0.6 : 1 ) ) * LIPS * wide;
 		// The first segment's start edges are worked out now, its way known.
 		if ( wheel.pending ) {
 
@@ -248,6 +296,7 @@ export function createTyreTracks( root, { life, colour, detail = 1, skid = false
 			positions[ p + k * 3 + 1 ] = v.y;
 			positions[ p + k * 3 + 2 ] = v.z;
 			acrosses[ s * 6 + k ] = across;
+			if ( kinds ) kinds[ s * 6 + k ] = number;
 			// (Kept small, for the shader's precision: the tread repeats every third of a metre.)
 			alongs[ s * 6 + k ] = along % 300;
 			ups[ p + k * 3 ] = up.x;
@@ -271,7 +320,8 @@ export function createTyreTracks( root, { life, colour, detail = 1, skid = false
 		// Only this segment sent to the GPU, not the whole ring.
 		colour( s, wheel.strength[ n ] );
 		for ( const [ name, size ] of [ [ 'position', 18 ], [ 'up', 18 ], [ 'side', 18 ] ] ) geometry.attributes[ name ].addUpdateRange( p, size );
-		for ( const name of [ 'across', 'along' ] ) geometry.attributes[ name ].addUpdateRange( s * 6, 6 );
+		for ( const name of kinds ? [ 'across', 'along', 'ground' ] : [ 'across', 'along' ] ) geometry.attributes[ name ].addUpdateRange( s * 6, 6 );
+		if ( kinds ) geometry.attributes.ground.needsUpdate = true;
 		for ( const name of [ 'position', 'up', 'side', 'across', 'along', 'strength' ] ) geometry.attributes[ name ].needsUpdate = true;
 		wheel.left.copy( _c );
 		wheel.right.copy( _d );
@@ -314,10 +364,11 @@ export function createTyreTracks( root, { life, colour, detail = 1, skid = false
 		// Each frame on the ground: the rear wheels' contact points and the ground's up (in `root`'s
 		// frame), the tyres' width (m), and how hard it's sliding (0..1). A two-wheeler gives its one
 		// rear wheel's as `left` and null for `right`: one track, not two.
-		add( left, right, up, width, dark = 0 ) {
+		// ground: 'snow', 'sod' or 'dirt', where it's told.
+		add( left, right, up, width, dark = 0, ground = null ) {
 
-			lay( wheels[ 0 ], _a.copy( left ), up, width, dark );
-			if ( right ) lay( wheels[ 1 ], _b.copy( right ), up, width, dark );
+			lay( wheels[ 0 ], _a.copy( left ), up, width, dark, GROUNDS[ ground ] );
+			if ( right ) lay( wheels[ 1 ], _b.copy( right ), up, width, dark, GROUNDS[ ground ] );
 
 		},
 		// The frame moved by `matrix` (in root's frame: the asteroids' recentre): every track and the
