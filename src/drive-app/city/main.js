@@ -36,6 +36,8 @@ import { wagonParts } from './wagons.js';
 import { planTruckYards } from './truck-yards-plan.js';
 import { truckYardParts } from './truck-yards.js';
 import { hasDrives, homeYardParts } from './home-yards.js';
+import { marketsOf, planLotThings } from './lot-things-plan.js';
+import { lotThingParts } from './lot-things.js';
 import { beachZone, planBeach } from './beach-plan.js';
 import { beachParts } from './beach.js';
 import { planSoundWalls, wallSort } from './sound-walls-plan.js';
@@ -1617,7 +1619,19 @@ async function openCity( id, { hold = false } = {} ) {
 			// (The ways up to the roofs cars park on come first: no cars where there's none.)
 			console.info( 'City Drive: roof car parks', JSON.stringify( roofWays( built.footprints, built.heightAt, { built: buildingTest( built.footprints ), roadsNear, skip } ) ) );
 			const skip_ = skip;
-			built.extras = buildExtras( extras, built.heightAt, built.footprints, { skip: plazaSigns.length ? ( e, n ) => !! skip_?.( e, n ) || plazaSigns.some( ( { at: [ x, y ] } ) => Math.hypot( x - e, y - n ) < 4 ) : skip, bays: data.bays, sale: trades?.cars, out: onTrade, few: touch, shade: underRoof ? { on: underRoof, posts: data.roofs.list.flatMap( roof => roof.posts ) } : null } );
+			// (What the car parks have standing in some of their stalls: lot-things.js; ?lotthings=0 for none. No car there, then.)
+			let lotThings = null;
+			if ( data.bays?.length && params.get( 'lotthings' ) !== '0' ) try {
+
+				const soft = lotTest( data.lots?.filter( lot => lot[ 0 ] > 1 ) ), sold = ( trades?.cars ?? [] ).map( q => [ q[ 0 ], q[ 1 ] ] );
+				lotThings = planLotThings( data.bays, {
+					built: buildingTest( built.footprints ), soft: ( e, n ) => !! soft?.( e, n ), wide: hasDrives( data.origin ), markets: marketsOf( trades ), most: touch ? 1200 : 6000,
+					taken: ( e, n ) => !! onTrade?.( e, n ) || !! skip_?.( e, n ) || !! underRoof?.( e, n ) || sold.some( q => Math.hypot( q[ 0 ] - e, q[ 1 ] - n ) < 3 ) || plazaSigns.some( ( { at: [ x, y ] } ) => Math.hypot( x - e, y - n ) < 4 ),
+				} );
+
+			} catch ( error ) { console.warn( 'City Drive: nothing in the car parks', error ); }
+			built.lotPlan = lotThings;
+			built.extras = buildExtras( extras, built.heightAt, built.footprints, { skip: plazaSigns.length ? ( e, n ) => !! skip_?.( e, n ) || plazaSigns.some( ( { at: [ x, y ] } ) => Math.hypot( x - e, y - n ) < 4 ) : skip, bays: data.bays, sale: trades?.cars, out: lotThings ? ( e, n ) => !! onTrade?.( e, n ) || lotThings.on( e, n ) : onTrade, few: touch, shade: underRoof ? { on: underRoof, posts: data.roofs.list.flatMap( roof => roof.posts ) } : null } );
 			// (Nor in a car park, from here on: no garden, table or bin among the stalls.)
 			if ( onLot ) { const other = skip; skip = ( e, n ) => !! other?.( e, n ) || onLot( e, n ); }
 			built.colliders.add( built.extras.colliders );
@@ -1627,6 +1641,7 @@ async function openCity( id, { hold = false } = {} ) {
 			// (Tracks run on through works and ports, which are the last of the paved grounds.)
 			const onSquare = squareTest( data.hard ), offTracks = data.tracked ? squareTest( data.hard.slice( 0, - data.tracked ) ) : onSquare;
 			built.district = buildDistrict( extras, built.heightAt, built.footprints, { crooked: data.crooked, fences: data.yardFences, outdoors: hasDrives( data.origin ), skip: ( e, n ) => !! skip?.( e, n ) || onSquare( e, n ), laid: ( e, n ) => !! laid?.( e, n ) || offTracks( e, n ), roadsNear, nearestRoad: roadIndex( data ), nearestStreet: roadIndex( { roads: data.roads.filter( road => road[ 1 ] > 5.5 ) } ), shop: built.shops?.before, ground: data.ground, modelled: !! data.docks, timber: data.origin[ 1 ] < - 30 && data.origin[ 1 ] > - 170, onWalk: built.onWalk } );
+			built.district.yardTrees?.push( ...lotThings?.trees ?? [] );
 			built.colliders.add( built.district.colliders );
 			built.group.add( built.district.group );
 			await breathe();
@@ -1873,6 +1888,12 @@ async function openCity( id, { hold = false } = {} ) {
 			// (And the cars that only stand there, in a port's yard.)
 			built.yardCars = buildYardCars( data, extras.rails, built.heightAt, { busy: built.trains.rails.lines.filter( line => line.kind === 'rail' && built.trains.rails.trains.some( t => t.line === line ) ), free: ( ( walled ) => ( e, n ) => ! roadsNear( e, n, 3.5 ) && ! walled( e, n ) )( buildingTest( built.footprints ) ) } );
 			if ( built.yardCars ) { built.colliders.add( built.yardCars.group ); useFastRaycast( built.yardCars.group ); }
+			if ( built.lotPlan ) try {
+
+				built.lotThings = await slowly( lotThingParts( built.lotPlan.list, built.heightAt ), { pause: async () => { await breathe(); return true; } } );
+				if ( built.lotThings ) { built.group.add( built.lotThings.group ); console.info( 'City Drive: car park things', JSON.stringify( built.lotThings.count ) ); }
+
+			} catch ( error ) { console.warn( 'City Drive: nothing drawn in the car parks', error ); }
 			// What the households keep outdoors (home-yards.js; ?homeyards=0 for none).
 			if ( params.get( 'homeyards' ) !== '0' ) try {
 
@@ -2989,7 +3010,7 @@ function plazaSignsOf( lots, shops, built, data, { trades, small, taken } ) {
 
 }
 
-const NEAR_THINGS = [ [ 'extras', 'district', 'models' ], [ 'streetlife', 'features', 'shops', 'kerb' ], [ 'gardens', 'rooftops', 'fronts', 'entries', 'warehouseDoors', 'wagons', 'truckYards', 'homeYards', 'beach', 'soundWalls', 'ranges', 'works', 'power', 'worship', 'grounds', 'stands', 'platforms', 'sheds', 'services', 'trades', 'plazaSigns', 'openRoofs', 'gates', 'exitSigns', 'plots', 'poles', 'catenary', 'statues', 'windmills', 'bulk', 'landings', 'breakwaters', 'weirs' ], [ 'streams', 'ditches', 'elevated', 'overpasses' ] ];
+const NEAR_THINGS = [ [ 'extras', 'district', 'models' ], [ 'streetlife', 'features', 'shops', 'kerb' ], [ 'gardens', 'rooftops', 'fronts', 'entries', 'warehouseDoors', 'wagons', 'truckYards', 'homeYards', 'lotThings', 'beach', 'soundWalls', 'ranges', 'works', 'power', 'worship', 'grounds', 'stands', 'platforms', 'sheds', 'services', 'trades', 'plazaSigns', 'openRoofs', 'gates', 'exitSigns', 'plots', 'poles', 'catenary', 'statues', 'windmills', 'bulk', 'landings', 'breakwaters', 'weirs' ], [ 'streams', 'ditches', 'elevated', 'overpasses' ] ];
 const nearLast = { of: null, turn: 0, at: new Vector3(), knocked: 0 };
 function showNear() {
 

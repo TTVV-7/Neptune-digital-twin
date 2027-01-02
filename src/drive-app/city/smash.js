@@ -26,6 +26,9 @@ export const SMASH = {
 	bistro: [ 'Café table', 40, 0.8, 0.02 ],
 	trattoria: [ 'Café table', 40, 0.8, 0.02 ],
 	parasol: [ 'Parasol', 40, 0.3, 0.02 ],
+	// (In the car parks: lot-things.js.)
+	'lot-corral': [ 'Cart corral', 60, 1.4, 0.03 ],
+	'lot-donate': [ 'Donation bins', 50, 1.2, 0.05 ],
 	// (Round the houses: home-yards.js.)
 	'home-trampoline': [ 'Trampoline', 60, 1.6, 0.03 ],
 	'home-swings': [ 'Swing set', 50, 1.4, 0.03 ],

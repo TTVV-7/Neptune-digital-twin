@@ -58,6 +58,8 @@ import { wagonParts } from './wagons.js';
 import { planTruckYards } from './truck-yards-plan.js';
 import { truckYardParts } from './truck-yards.js';
 import { hasDrives, homeYardParts } from './home-yards.js';
+import { marketsOf, planLotThings } from './lot-things-plan.js';
+import { lotThingParts } from './lot-things.js';
 import { beachZone, planBeach } from './beach-plan.js';
 import { beachParts } from './beach.js';
 import { planSoundWalls, wallSort } from './sound-walls-plan.js';
@@ -172,13 +174,14 @@ export async function plantSquare( square, { kinds, look, wild, trees = true, sh
 	if ( city.creeks || city.ditches ) { const wet = streamTest( [ ...city.creeks ?? [], ...city.ditches ?? [] ] ), others = work.skip; work.skip = ( e, n ) => wet( e, n ) || !! others?.( e, n ); }
 	if ( onPower ) { const others = work.skip; work.skip = ( e, n ) => onPower( e, n ) || !! others?.( e, n ); }
 	// (Its dealers, garages, libraries and the rest have their own fronts, and nothing's planted on what they have out.)
-	let trades = null;
+	let trades = null, onTrade = null;
 	const known = places && await within( places, 4000 );
 	if ( ! await pause() ) return null;
 	if ( known?.trades?.length ) try {
 
 		trades = step( 'trades', () => tradesOf( known.trades, { footprints, heightAt: at }, city, { shops: known, taken: ( e, n ) => !! work.skip?.( e, n ), limits: { most: 60, cars: 220 } } ) );
-		const onTrade = trades && groundsTest( forecourts( trades ) ), others = work.skip;
+		onTrade = trades && groundsTest( forecourts( trades ) );
+		const others = work.skip;
 		if ( onTrade ) work.skip = ( e, n ) => onTrade( e, n ) || !! others?.( e, n );
 
 	} catch ( err ) { console.warn( 'City Drive: no trades in the next area', err?.message ?? err ); }
@@ -196,6 +199,15 @@ export async function plantSquare( square, { kinds, look, wild, trees = true, sh
 	const onSquare = squareTest( city.hard );
 	const yards = await slow( 'yards', districtParts( city.docks || city.industrial ? { ...NONE, industrial: city.industrial, cranes: city.cranes ?? [] } : NONE, at, footprints, { crooked: city.crooked, fences: city.yardFences, outdoors: hasDrives( city.origin ), skip: ( e, n ) => !! work.skip?.( e, n ) || onSquare( e, n ), roadsNear: work.roadsNear, nearestRoad: work.nearestRoad, nearestStreet: work.nearestStreet, ground: city.industrial ? city.ground : undefined, modelled: true } ), listed );
 	if ( ! yards ) return null;
+	// (Its car parks' beds, bays by the door and the rest; the young trees in them are planted with the yards'.)
+	let lotThings = null;
+	if ( city.bays?.length ) {
+
+		const soft = lotTest( city.lots?.filter( lot => lot[ 0 ] > 1 ) );
+		lotThings = step( 'car park plan', () => planLotThings( city.bays, { built: work.built, soft: ( e, n ) => !! soft?.( e, n ), wide: hasDrives( city.origin ), markets: marketsOf( trades ), most: 1500, taken: ( e, n ) => !! onTrade?.( e, n ) || inYard( city.landmarks, e, n ) || ( trades?.cars ?? [] ).some( q => Math.hypot( q[ 0 ] - e, q[ 1 ] - n ) < 3 ) } ) );
+		yards.yardTrees?.push( ...lotThings.trees );
+
+	}
 	settle( yards.group, parent, false );
 	if ( ! await pause() ) return null;
 	// (Nothing tall under a railway up on its structure.)
@@ -223,7 +235,7 @@ export async function plantSquare( square, { kinds, look, wild, trees = true, sh
 	if ( airport ) settle( airport.group, parent, shadows );
 	if ( ! await pause() ) { airport?.dispose(); return null; }
 	return {
-		work, smash, yards, props, signals, trades, aloft, elevated, overpasses, airport, took, lamps: [ ...props.lamps, ...bridges.lamps, ...airport?.lamps ?? [], ...squareLights( city.landmarks, at ), ...parkLamps( city.skyparks, city.size[ 0 ] / 2 ) ],
+		work, smash, yards, lotThings, props, signals, trades, aloft, elevated, overpasses, airport, took, lamps: [ ...props.lamps, ...bridges.lamps, ...airport?.lamps ?? [], ...squareLights( city.landmarks, at ), ...parkLamps( city.skyparks, city.size[ 0 ] / 2 ) ],
 		dispose() { smash.dispose(); props.dispose(); airport?.dispose(); },
 	};
 
@@ -246,7 +258,7 @@ export async function furnishSquare( square, planted, { models, crowd, look, sma
 	// (On the sidewalk, or as high: what's paved before New York's houses.)
 	const raised = onWalk && ( ( e, n ) => onWalk( e, n ) || !! made.fronts?.paved( e, n ) );
 	parent.add( group );
-	const { trades } = planted, porches = porchesOf( trades ).map( ( { at: spot, wide } ) => ( { at: spot, width: wide } ) );
+	const { trades, lotThings } = planted, porches = porchesOf( trades ).map( ( { at: spot, wide } ) => ( { at: spot, width: wide } ) );
 	const steps = [
 		[ 'trades', () => { if ( trades ) put( 'trades', buildTrades( trades, at, { small: true } ), shadows ); } ],
 		// (The docks and doors of its warehouses.)
@@ -300,6 +312,7 @@ export async function furnishSquare( square, planted, { models, crowd, look, sma
 
 		} ],
 		[ 'home yards', function* () { const made = yield* homeYardParts( planted.yards?.homes ); if ( made ) put( 'homeYards', made ); } ],
+		[ 'car park things', function* () { const made = lotThings && ( yield* lotThingParts( lotThings.list, at ) ); if ( made ) put( 'lotThings', made ); } ],
 		[ 'truck yards', function* () {
 
 			if ( ! city.tracked ) return;
