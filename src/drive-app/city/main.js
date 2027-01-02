@@ -44,6 +44,8 @@ import { planSoundWalls, wallSort } from './sound-walls-plan.js';
 import { soundWallParts } from './sound-walls.js';
 import { inCanada, planMailBoxes } from './mail-boxes-plan.js';
 import { mailBoxParts } from './mail-boxes.js';
+import { crossingsOf, planRoadSigns, signsOf } from './road-signs-plan.js';
+import { roadSignParts } from './road-signs.js';
 import { placeWarehouseDoors, warehouseDoorParts } from './warehouse-doors.js';
 import { beforeDoors } from './warehouse-doors-plan.js';
 import { planRanges, rangeSort } from './driving-range-plan.js';
@@ -1896,6 +1898,16 @@ async function openCity( id, { hold = false } = {} ) {
 				if ( built.lotThings ) { built.group.add( built.lotThings.group ); console.info( 'City Drive: car park things', JSON.stringify( built.lotThings.count ) ); }
 
 			} catch ( error ) { console.warn( 'City Drive: nothing drawn in the car parks', error ); }
+			// Speed limits, school zones, crossings, no entry and arrows round bends (road-signs.js; ?roadsigns=0 for none). Not round a race's track.
+			if ( data.drive !== 'race' && params.get( 'roadsigns' ) !== '0' ) try {
+
+				const walled = buildingTest( built.footprints ), posts = built.props?.postsBy, houses = new Set( built.footprints.map( f => middleOf( f ).map( v => Math.round( v / 50 ) ).join() ) );
+				const lived = ( e, n ) => [ - 1, 0, 1 ].some( a => [ - 1, 0, 1 ].some( b => houses.has( `${ Math.round( e / 50 ) + a },${ Math.round( n / 50 ) + b }` ) ) );
+				const list = planRoadSigns( data, net, { half: Math.max( ...data.size ) / 2, most: touch ? 250 : 1400, street: roadsNear, lived, crossings: crossingsOf( net ), free: ( e, n ) => ! walled( e, n ) && ! posts?.( e, n, 0.6 ).length && ! claimed( e, n ) && ! inYard( data.landmarks, e, n ) } );
+				built.roadSigns = await slowly( roadSignParts( list, built.heightAt, signsOf( ...data.origin ) ), { pause: async () => { await breathe(); return true; } } );
+				if ( built.roadSigns ) { built.group.add( built.roadSigns.group ); console.info( 'City Drive: road signs', JSON.stringify( built.roadSigns.count ) ); }
+
+			} catch ( error ) { console.warn( 'City Drive: no road signs', error ); }
 			// Canada's community mailboxes (mail-boxes.js; ?mailboxes=0 for none).
 			if ( inCanada( ...data.origin ) && params.get( 'mailboxes' ) !== '0' ) try {
 
@@ -3024,7 +3036,7 @@ function plazaSignsOf( lots, shops, built, data, { trades, small, taken } ) {
 
 }
 
-const NEAR_THINGS = [ [ 'extras', 'district', 'models' ], [ 'streetlife', 'features', 'shops', 'kerb' ], [ 'gardens', 'rooftops', 'fronts', 'entries', 'warehouseDoors', 'wagons', 'truckYards', 'homeYards', 'lotThings', 'mailBoxes', 'beach', 'soundWalls', 'ranges', 'works', 'power', 'worship', 'grounds', 'stands', 'platforms', 'sheds', 'services', 'trades', 'plazaSigns', 'openRoofs', 'gates', 'exitSigns', 'plots', 'poles', 'catenary', 'statues', 'windmills', 'bulk', 'landings', 'breakwaters', 'weirs' ], [ 'streams', 'ditches', 'elevated', 'overpasses' ] ];
+const NEAR_THINGS = [ [ 'extras', 'district', 'models' ], [ 'streetlife', 'features', 'shops', 'kerb' ], [ 'gardens', 'rooftops', 'fronts', 'entries', 'warehouseDoors', 'wagons', 'truckYards', 'homeYards', 'lotThings', 'mailBoxes', 'roadSigns', 'beach', 'soundWalls', 'ranges', 'works', 'power', 'worship', 'grounds', 'stands', 'platforms', 'sheds', 'services', 'trades', 'plazaSigns', 'openRoofs', 'gates', 'exitSigns', 'plots', 'poles', 'catenary', 'statues', 'windmills', 'bulk', 'landings', 'breakwaters', 'weirs' ], [ 'streams', 'ditches', 'elevated', 'overpasses' ] ];
 const nearLast = { of: null, turn: 0, at: new Vector3(), knocked: 0 };
 function showNear() {
 

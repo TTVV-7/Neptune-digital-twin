@@ -66,6 +66,8 @@ import { planSoundWalls, wallSort } from './sound-walls-plan.js';
 import { soundWallParts } from './sound-walls.js';
 import { inCanada, planMailBoxes } from './mail-boxes-plan.js';
 import { mailBoxParts } from './mail-boxes.js';
+import { crossingsOf, planRoadSigns, signsOf } from './road-signs-plan.js';
+import { roadSignParts } from './road-signs.js';
 import { placeWarehouseDoors, warehouseDoorParts } from './warehouse-doors.js';
 import { beforeDoors } from './warehouse-doors-plan.js';
 import { planRanges, rangeSort } from './driving-range-plan.js';
@@ -327,6 +329,13 @@ export async function furnishSquare( square, planted, { models, crowd, look, sma
 
 			const zone = beachZone( ...city.origin ), list = planBeach( city.ground, { zone, half: city.size[ 0 ] / 2, most: small ? 80 : 500, free: ( e, n, room ) => at( e, n ) > 1.05 && ! roadsNear( e, n, room * 0.6 + 1 ) && ! built( e, n ) && ! skip?.( e, n ) } ), beach = yield* beachParts( list, at, { lat: city.origin[ 0 ], zone } );
 			if ( beach ) put( 'beach', beach );
+
+		} ],
+		[ 'roadSigns', function* () {
+
+			const houses = new Set( footprints.map( ( { p } ) => `${ Math.round( p[ 0 ].x / 50 ) },${ Math.round( p[ 0 ].y / 50 ) }` ) ), lived = ( e, n ) => [ - 1, 0, 1 ].some( a => [ - 1, 0, 1 ].some( b => houses.has( `${ Math.round( e / 50 ) + a },${ Math.round( n / 50 ) + b }` ) ) );
+			const made = yield* roadSignParts( planRoadSigns( city, net, { half: city.size[ 0 ] / 2, most: small ? 60 : 300, street: roadsNear, lived, crossings: crossingsOf( net ), free: ( e, n ) => ! built( e, n ) && ! skip?.( e, n ) && ! planted.props?.postsBy?.( e, n, 0.6 ).length } ), at, signsOf( ...city.origin ) );
+			if ( made ) put( 'roadSigns', made );
 
 		} ],
 		[ 'mailBoxes', function* () {
