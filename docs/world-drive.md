@@ -8216,11 +8216,22 @@ Supporter Pass (or a bonus drive earned or bought with coins, one a day).
   which goes part of the way into that floor as any car does (`workshop.js`), or falls back off what holds
   (a landmark, a bridge, a cliff). Slower it only bonks, as on the other maps, which don't set `flownInto`.
   With `driver.tumbles` on, a wipeout at speed rolls over and over before it rights itself (`TUMBLE` in
-  drive.js). Hard hits knock panels, bumpers and wheels off in the ride's own colour (10 of each kind at
-  most, gone after 13 s), and a wrecked car's blown up, thrown back off the wall, and burns till it's
-  mended. The worst are shown slowed down for under a second, never with less motion asked for. All its
+  drive.js). Hard hits knock the car's own parts off it (next entry; gone after 13 s), and a wrecked
+  car's blown up, thrown back off the wall, and burns till it's mended. The worst are shown slowed down for under a second, never with less motion asked for. All its
   models and fire are made at the start, so nothing new goes to the graphics card in a crash. Tests:
   `npm run test:city-crashes`, `npm run test:city-crashes-ui`.
+- **The car itself shows a crash** (since 2027-01-01, `src/drive-app/city/car-damage.js`; Tom, Jan 1: the car
+  didn't change though wheels and doors flew off it). Each hit dents it where it's met, scrapes it to bare
+  metal and crazes its glass; wrecked, it's burnt black. The parts that fly off are its own, cut from its
+  model as it's first driven, and it does without them till it's mended (a wreck's few seconds, or a gas
+  station): wheels from any ride, which bowl away while the car sits down on that corner and grinds along
+  in sparks; the pickup's doors and tailgate, which its model has as parts; and on other cars boxes of
+  bodywork for doors, hood, trunk and bumpers (`panelsOf()`), dark works showing where they were. A lighter
+  hit knocks one loose: it flaps or drags, and comes off a few seconds on. A motorbike keeps its wheels but
+  in a wreck. It's all in shader code added to the ride's own materials as they're copied
+  (`ride-shine.js`'s `dress()`), which runs only on a hurt car; the parts' shaders are made ahead of time.
+  The driver's figure and the wheels don't dent. Other players don't see it. Tests:
+  `npm run test:city-car-damage`, `npm run test:city-crashes-ui`.
 - **The kerb's own things** (since 2026-12-22, `src/drive-app/city/kerb-kit.js`): name signs at the corners,
   parked bikes, pay stations, recycling bins, power cabinets and neighbourhood maps, and those a country's
   known by (red phone boxes in Britain, poster columns in France, newsstands, New York's steam stacks). How

@@ -1,6 +1,7 @@
-import { AdditiveBlending, BoxGeometry, BufferAttribute, CanvasTexture, Color, CylinderGeometry, InstancedMesh, Matrix4, MeshLambertMaterial, NormalBlending, Quaternion, SRGBColorSpace, Sprite, SpriteMaterial, Vector3 } from 'three';
+import { AdditiveBlending, BoxGeometry, BufferAttribute, CanvasTexture, Color, InstancedMesh, Matrix4, MeshLambertMaterial, NormalBlending, Quaternion, SRGBColorSpace, Sprite, SpriteMaterial, Vector3 } from 'three';
 import { mergeGeometries } from 'three/addons/utils/BufferGeometryUtils.js';
 import { createCrashFx } from '../crash-fx.js';
+import { createCarDamage } from './car-damage.js';
 
 // How a bad crash looks in City Drive, on top of what it leaves on the wall (damage.js).
 //
@@ -8,17 +9,18 @@ import { createCrashFx } from '../crash-fx.js';
 //   With the ram it goes through, as the car does (workshop.js). Without, its wings are torn off in a
 //   fireball and what's left is the car: into the building on that floor, stopped in its rubble, or
 //   thrown back off what doesn't break (a landmark, a bridge, a hillside) to roll over down on the street.
-// - A hard hit knocks bits off the car: a bumper, panels in its paint, a wheel or two.
-// - A wipeout rolls on over and over (drive.js's `tumbles`), shedding bits as it goes.
-// - Wrecked, it's blown into the air, and burns till it's mended.
+// - A hit dents the car where it's met, and a hard one knocks parts off it (car-damage.js): its own doors,
+//   hood, bumpers and wheels, which it then does without till it's mended. Its wheels roll away.
+// - A wipeout rolls on over and over (drive.js's `tumbles`), shedding parts as it goes.
+// - Wrecked, it's blown into the air and burns black, then it's put back together.
 //
 // The worst are slowed down for a moment (pace()), unless less motion's asked for.
 
 // Flown into a wall at this (m/s) or more, and this square on (the sine of it), it's a crash; slower is a bonk.
 export const CRASH = { least: 8, square: 0.6, most: 32 };
 // Hit at this (m/s) or more a car loses bits, and at `slow` it's shown slowed down.
-const BITS = 11, SLOW = 18;
-const GRAVITY = 9.81, LIE = 13, EACH = 10;
+const LOOSE = 7.5, BITS = 11, SLOW = 18;
+const GRAVITY = 9.81, LIE = 13, EACH = 24;
 const PACE = { slow: 0.3, hold: 0.45, back: 0.35 };
 
 // The plane's wings.
@@ -47,10 +49,8 @@ function painted( geometry, hex ) {
 }
 
 const SHAPES = {
-	wheel: () => mergeGeometries( [ painted( new CylinderGeometry( 0.34, 0.34, 0.22, 16 ), 0x17181a ), painted( new CylinderGeometry( 0.2, 0.2, 0.24, 10 ), 0xb4b9bf ) ] ),
 	// (Bent across the middle.)
 	panel: () => mergeGeometries( [ painted( new BoxGeometry( 1.05, 0.04, 0.5 ).rotateX( 0.28 ).translate( 0, 0, 0.24 ), 0xffffff ), painted( new BoxGeometry( 0.95, 0.04, 0.45 ).rotateX( - 0.3 ).translate( 0.03, 0, - 0.2 ), 0xffffff ) ] ),
-	bumper: () => mergeGeometries( [ painted( new BoxGeometry( 1.2, 0.22, 0.14 ), 0xffffff ), painted( new BoxGeometry( 0.42, 0.2, 0.14 ).rotateY( 0.5 ).translate( 0.76, 0, 0.09 ), 0xffffff ), painted( new BoxGeometry( 0.7, 0.09, 0.16 ), 0x1b1c1f ) ] ),
 };
 
 // Fire boiling over: soft lumps, not one round glow.
@@ -84,12 +84,15 @@ function blazeTexture() {
  * @param calm () => less motion's asked for
  * @param indoors () => in a building
  * @param afloat () => it's a boat now
+ * @param hurt () => how hurt the car is, 0 to 1
+ * @param ready ( object ) => makes the shaders it needs ahead of time
  */
-export function createCrashes( { scene, driver, sfx, small = false, floorAt, ride, calm = () => false, indoors = () => false, afloat = () => false } ) {
+export function createCrashes( { scene, driver, sfx, small = false, floorAt, ride, calm = () => false, indoors = () => false, afloat = () => false, hurt = () => 0, ready } ) {
 
 	const fx = createCrashFx( { parent: scene, detail: () => small ? 0.5 : 1 } );
-	const _m = new Matrix4(), _q = new Quaternion(), _v = new Vector3(), _s = new Vector3(), _axis = new Vector3(), _hue = new Color();
-	const state = { get paint() { return paint; }, crashes: 0, slides: 0, tumbles: 0, wrecks: 0, since: Infinity, get bits() { return bits.length; }, get fires() { return fx.busy.fires; } };
+	const _m = new Matrix4(), _q = new Quaternion(), _v = new Vector3(), _s = new Vector3(), _axis = new Vector3(), _hue = new Color(), _still = new Quaternion(), _up = new Vector3( 0, 1, 0 );
+	const worn = createCarDamage( { small, ready } );
+	const state = { car: worn.state, get paint() { return paint; }, crashes: 0, slides: 0, tumbles: 0, wrecks: 0, since: Infinity, get bits() { return bits.length; }, get lying() { return bits.filter( b => b.still && b.flat ).map( b => [ b.part?.kind, +Math.abs( _axis.copy( b.flat ).applyQuaternion( b.q ).y ).toFixed( 2 ) ] ); }, get fires() { return fx.busy.fires; } };
 
 	// --- bits of car, and wings ------------------------------------------------------------------------
 
@@ -120,8 +123,7 @@ export function createCrashes( { scene, driver, sfx, small = false, floorAt, rid
 		} else {
 
 			bit.object.removeFromParent();
-			bit.kit.left --;
-			if ( bit.kit.left === 0 ) bit.kit.dispose();
+			if ( bit.kit && -- bit.kit.left === 0 ) bit.kit.dispose();
 
 		}
 
@@ -129,6 +131,9 @@ export function createCrashes( { scene, driver, sfx, small = false, floorAt, rid
 
 	function fling( bit ) {
 
+		// (A part put back on the car and knocked off again.)
+		const old = bit.object ? bits.findIndex( b => b.object === bit.object ) : - 1;
+		if ( old >= 0 ) bits.splice( old, 1 );
 		bits.push( Object.assign( bit, { age: 0, still: false } ) );
 
 	}
@@ -141,7 +146,7 @@ export function createCrashes( { scene, driver, sfx, small = false, floorAt, rid
 		if ( old >= 0 ) bits.splice( old, 1 );
 		pool.mesh.setColorAt( slot, _hue.set( hex ) );
 		pool.mesh.instanceColor.needsUpdate = true;
-		fling( { pool, slot, half: name === 'wheel' ? 0.13 : 0.08, p: at.clone(), v: velocity, q: new Quaternion().random(), w: new Vector3( between( - 9, 9 ), between( - 9, 9 ), between( - 9, 9 ) ), size: scale * ( name === 'wheel' ? 1 : between( 0.8, 1.15 ) ) } );
+		fling( { pool, slot, half: 0.08, p: at.clone(), v: velocity, q: new Quaternion().random(), w: new Vector3( between( - 9, 9 ), between( - 9, 9 ), between( - 9, 9 ) ), size: scale * between( 0.6, 1.15 ) } );
 
 	}
 
@@ -205,18 +210,73 @@ export function createCrashes( { scene, driver, sfx, small = false, floorAt, rid
 
 	}
 
-	// `many` bits off the car at `at` (the scene's), thrown along `way` at about `speed` m/s.
-	function shedBits( at, way, speed, many ) {
+	// The car's own parts thrown off it, along `way` (the scene's) at about `speed` m/s, each out to its own side.
+	function throwParts( parts, way, speed ) {
 
-		// (Smaller ones off a motorbike or a kart, and no bumpers.)
-		const slight = driver.width < 1.6, sorts = slight ? [ 'panel', 'wheel', 'panel', 'panel' ] : [ 'panel', 'bumper', 'wheel', 'panel', 'panel', 'wheel', 'bumper' ];
-		for ( let i = 0; i < Math.min( many, small ? 3 : 7, sorts.length ); i ++ ) {
+		for ( const { object, kind, half, radius, flat, out, part } of parts ) {
+
+			scene.add( object );
+			_v.copy( out ).multiplyScalar( between( 2, 4.5 ) + speed * 0.15 ).addScaledVector( way, speed * between( 0.35, 0.9 ) );
+			_v.y += kind === 'wheel' ? between( 1.5, 4 ) : kind === 'hood' ? between( 5, 8 ) : between( 2, 4.5 );
+			// (Over and over the way it's going: a hood's flipped up over the roof, a bumper cartwheels.)
+			const w = new Vector3( _v.z, 0, - _v.x ).normalize().multiplyScalar( between( 5, 11 ) ).add( _axis.set( between( - 2, 2 ), between( - 5, 5 ), between( - 2, 2 ) ) );
+			fling( { object, part, half: Math.max( 0.04, half ), radius, flat, p: object.position, v: _v.clone(), q: object.quaternion, w, scale: object.scale.clone() } );
+
+		}
+
+	}
+
+	// `many` parts off the car at `at` (the scene's), `wheels` of them wheels at most; what it hasn't left to lose
+	// comes off as scraps of it.
+	function shedBits( at, way, speed, many, wheels = 1 ) {
+
+		many = Math.min( many, small ? 4 : 8 );
+		const parts = worn.tear( at, many, wheels );
+		throwParts( parts, way, speed );
+		for ( let i = 0; i < Math.min( small ? 2 : 4, many + 1 - parts.length ); i ++ ) {
 
 			_v.set( between( - 1, 1 ), 0, between( - 1, 1 ) ).normalize().multiplyScalar( speed * 0.45 ).addScaledVector( way, speed * between( 0.4, 1 ) );
 			_v.y = between( 2.5, 4 + speed * 0.3 );
-			shed( sorts[ i ], _s.copy( at ).add( _axis.set( between( - 0.7, 0.7 ), between( 0.1, 0.7 ), between( - 0.7, 0.7 ) ) ), _v.clone(), sorts[ i ] === 'wheel' ? 0xffffff : paint, slight ? 0.6 : 1 );
+			shed( 'panel', _s.copy( at ).add( _axis.set( between( - 0.7, 0.7 ), between( 0.1, 0.7 ), between( - 0.7, 0.7 ) ) ), _v.clone(), paint, driver.width < 1.6 ? 0.22 : 0.34 );
 
 		}
+
+	}
+
+	// A wheel bowling along on its own: upright, turning as it goes, wobbling as it slows, then over onto its side.
+	const _side = new Vector3();
+	function bowl( bit, dt ) {
+
+		const { v, p, q } = bit, fast = Math.hypot( v.x, v.z ), floor = floorAt( p.x, p.z, p.y );
+		p.x += v.x * dt;
+		p.z += v.z * dt;
+		v.y -= GRAVITY * dt;
+		p.y += v.y * dt;
+		if ( p.y < floor + bit.radius ) { p.y = floor + bit.radius; v.y = v.y < - 1.5 ? - v.y * 0.45 : 0; }
+		const slower = Math.max( 0, 1 - dt * 1.6 / Math.max( 0.5, fast ) );
+		v.x *= slower;
+		v.z *= slower;
+		// Its axle level, across the way it's going.
+		_side.set( 1, 0, 0 ).applyQuaternion( q );
+		if ( fast > 0.2 ) _axis.set( v.z, 0, - v.x ).divideScalar( fast ).multiplyScalar( _side.x * v.z - _side.z * v.x < 0 ? - 1 : 1 );
+		else _axis.copy( _side ).setY( 0 ).normalize();
+		_axis.y = Math.sin( bit.age * 9 ) * 0.28 * Math.max( 0, 1 - fast / 4 );
+		q.premultiply( _q.setFromUnitVectors( _side, _axis.normalize() ).slerp( _still, Math.max( 0, 1 - dt * 12 ) ) );
+		if ( fast > 0.05 ) q.premultiply( _q.setFromAxisAngle( _axis.set( v.z / fast, 0, - v.x / fast ), fast * dt / bit.radius ) );
+		if ( fast < 1.2 ) { bit.bowling = false; bit.falling = 0.5; }
+
+	}
+
+	// Over onto its side, in half a second.
+	function topple( bit, dt ) {
+
+		bit.falling -= dt;
+		_side.copy( bit.flat ).applyQuaternion( bit.q );
+		_q.setFromUnitVectors( _side, _axis.set( 0, _side.y < 0 ? - 1 : 1, 0 ) ).slerp( _still, Math.max( 0, 1 - dt / Math.max( dt, bit.falling + dt ) ) );
+		bit.q.premultiply( _q );
+		const tip = Math.abs( _side.applyQuaternion( _q ).y );
+		bit.p.y = floorAt( bit.p.x, bit.p.z, bit.p.y ) + bit.radius * Math.sqrt( Math.max( 0, 1 - tip * tip ) ) + bit.half * tip;
+		if ( bit.falling <= 0 ) { bit.falling = 0; bit.still = true; }
 
 	}
 
@@ -248,7 +308,9 @@ export function createCrashes( { scene, driver, sfx, small = false, floorAt, rid
 			bit.age += dt;
 			if ( bit.age >= LIE ) { letGo( bit ); bits.splice( i, 1 ); continue; }
 			const left = Math.min( 1, ( LIE - bit.age ) / 1.2 );
-			if ( ! bit.still ) {
+			if ( bit.bowling ) bowl( bit, dt );
+			else if ( bit.falling > 0 ) topple( bit, dt );
+			else if ( ! bit.still ) {
 
 				bit.v.y -= GRAVITY * dt;
 				bit.p.addScaledVector( bit.v, dt );
@@ -259,11 +321,12 @@ export function createCrashes( { scene, driver, sfx, small = false, floorAt, rid
 
 					bit.p.y = floor;
 					if ( bit.v.y < - 5 && ! small ) fx.scrape( bit.p, floor - bit.half );
-					if ( bit.v.y > - 1.6 ) {
+					if ( bit.radius && Math.hypot( bit.v.x, bit.v.z ) > 1.5 ) { bit.bowling = true; bit.v.y *= - 0.5; } else if ( bit.radius ) bit.falling = 0.5;
+					else if ( bit.v.y > - 1.6 ) {
 
 						// Lying flat, the way it's fallen.
 						bit.still = true;
-						_axis.set( 0, 1, 0 ).applyQuaternion( bit.q );
+						_axis.copy( bit.flat ?? _up ).applyQuaternion( bit.q );
 						bit.q.premultiply( _q.setFromUnitVectors( _axis, _s.set( 0, _axis.y < 0 ? - 1 : 1, 0 ) ) );
 
 					} else {
@@ -284,7 +347,12 @@ export function createCrashes( { scene, driver, sfx, small = false, floorAt, rid
 				bit.pool.mesh.setMatrixAt( bit.slot, _m.compose( bit.p, bit.q, _s.setScalar( bit.size * left ) ) );
 				bit.pool.mesh.instanceMatrix.needsUpdate = true;
 
-			} else bit.object.scale.copy( bit.scale ).multiplyScalar( Math.max( 0.001, left ) );
+			} else {
+
+				bit.object.scale.copy( bit.scale ).multiplyScalar( Math.max( 0.001, left ) );
+				if ( bit.part ) worn.follow( bit.part, bit.object );
+
+			}
 
 		}
 
@@ -431,6 +499,8 @@ export function createCrashes( { scene, driver, sfx, small = false, floorAt, rid
 		burn( 4 );
 		if ( driver.goesThrough?.( ve, vn, wall ) ) {
 
+			worn.burn( 0.5 );
+			worn.dent( at, normal, 24 );
 			shedBits( at, normal, 7, 3 );
 			return 'crashed';
 
@@ -439,6 +509,7 @@ export function createCrashes( { scene, driver, sfx, small = false, floorAt, rid
 		// (Nothing to go into: off it, and down.)
 		driver.onWall?.( into * less, wall );
 		driver.impact?.( into * less, point, wall );
+		worn.burn( 0.5 );
 		shedBits( at, normal, 9, 5 );
 		const back = 3 + 6 * hard, te = ve + wall.east * into * less, tn = vn + wall.north * into * less;
 		driver.setVelocity( te * 0.4 + wall.east * back, tn * 0.4 + wall.north * back );
@@ -448,6 +519,8 @@ export function createCrashes( { scene, driver, sfx, small = false, floorAt, rid
 
 	};
 
+	// What's down on the road of it, dented: a spot of its underside as it lies.
+	const dentUnder = into => worn.dent( _s.copy( middle ).add( _axis.set( between( - 1, 1 ) * driver.half.x, - 3, between( - 1, 1 ) * driver.half.z ) ), _up, into );
 	// Down on its roof or side at speed: bits of it off, and again at each bounce.
 	driver.onWipeout = power => {
 
@@ -455,6 +528,7 @@ export function createCrashes( { scene, driver, sfx, small = false, floorAt, rid
 		state.tumbles ++;
 		driver.middle( middle );
 		way.set( - Math.sin( driver.course * Math.PI / 180 ), 0, Math.cos( driver.course * Math.PI / 180 ) );
+		dentUnder( 8 + Math.abs( driver.speed ) * 0.4 );
 		if ( power > 0.45 || Math.abs( driver.speed ) > 12 ) shedBits( middle, way, 4 + Math.abs( driver.speed ) * 0.5, 2 + Math.round( power * 3 ) );
 		sfx?.( 'wall', 0.4 + power * 0.6 );
 		if ( driver.air?.tumble && Math.abs( driver.speed ) > SLOW ) slowDown();
@@ -465,14 +539,18 @@ export function createCrashes( { scene, driver, sfx, small = false, floorAt, rid
 		driver.middle( middle );
 		fx.scrape( middle, ground );
 		way.set( - Math.sin( driver.course * Math.PI / 180 ), 0, Math.cos( driver.course * Math.PI / 180 ) );
+		dentUnder( 6 + power * 14 );
 		if ( power > 0.35 ) shedBits( middle, way, 3 + Math.abs( driver.speed ) * 0.4, 1 );
 		sfx?.( 'bins', 0.4 + power * 0.5 );
 
 	};
 
-	let limit = 0;
+	let limit = 0, before = 0, grind = 0;
+	const rubbing = [];
 	return {
 		state, fx,
+		// A ride about to be driven, before its materials are copied; and what they're given (ride-shine.js's dress).
+		wear: pivot => worn.take( pivot ), worn,
 		// How fast the world runs just now (1, or slower in the thick of a bad one). `dt`: the real time gone by.
 		pace( dt ) {
 
@@ -486,8 +564,14 @@ export function createCrashes( { scene, driver, sfx, small = false, floorAt, rid
 		// The car stopped by a wall, `into` m/s into it at `at`: bits off its front, its tail kicked up.
 		hit( at, normal, into, brokeIn ) {
 
-			if ( into < BITS || state.since === 0 ) return;
-			shedBits( at, normal, 3 + into * 0.22, Math.min( 5, Math.round( ( into - BITS ) / 5 ) + 1 ) );
+			// Dented where it's met it; not so hard, and something's only knocked loose.
+			worn.dent( at, normal, into );
+			if ( into < BITS || state.since === 0 ) { if ( into > LOOSE ) worn.loosen( at ); return; }
+			shedBits( at, normal, 3 + into * 0.22, Math.min( 5, Math.round( ( into - BITS ) / 5 ) + 1 ), into < SLOW ? 0 : 1 );
+			// Something shaken loose at the other end of it too, and that bent: the end it's seen from.
+			_v.copy( driver.middle( middle ) ).addScaledVector( normal, driver.half.z * 1.1 );
+			worn.loosen( _v, 'trunk' );
+			worn.dent( _v.add( _axis.set( normal.z, 0, - normal.x ).multiplyScalar( ( Math.random() < 0.5 ? - 1 : 1 ) * driver.half.x ) ), _axis.copy( normal ).negate().setY( - 0.5 ).normalize(), into * 0.55 );
 			fx.scrape( at, under( at ) );
 			if ( driver.body && driver.grounded ) driver.body.pitch.speed -= Math.min( 2.6, into * 0.1 );
 			if ( into >= SLOW && ! brokeIn ) slowDown();
@@ -503,7 +587,9 @@ export function createCrashes( { scene, driver, sfx, small = false, floorAt, rid
 			const inside = indoors();
 			blast( middle, inside ? 3 : 6 );
 			fx.burst( { at: middle.clone(), push: _s.set( Math.random() - 0.5, 0, Math.random() - 0.5 ), paint: _hue.set( paint ).clone(), floor: under( middle ), hard: false } );
-			shedBits( middle, way.set( 0, 0, 0 ), 9, 6 );
+			dentUnder( 20 );
+			shedBits( middle, way.set( 0, 0, 0 ), 9, 7, 3 );
+			worn.burn( 1 );
 			burn( 2.4 );
 			slowDown();
 			driver.shake = Math.max( driver.shake ?? 0, 0.3 );
@@ -541,11 +627,40 @@ export function createCrashes( { scene, driver, sfx, small = false, floorAt, rid
 
 			}
 
+			if ( driver.active ) {
+
+				// Mended: put back together, and what was lying about's gone back on it.
+				const much = hurt();
+				if ( much < 0.005 && before >= 0.005 && worn.mend() ) {
+
+					for ( const bit of bits ) if ( bit.part ) bit.age = Math.max( bit.age, LIE - 0.5 );
+					sfx?.( 'trick', 0.7 );
+
+				}
+
+				before = much;
+				const off = worn.update( dt, { hurt: much, speed: driver.speed, grounded: driver.grounded && ! driver.air } );
+				if ( off.length ) { way.set( - Math.sin( driver.course * Math.PI / 180 ), 0, Math.cos( driver.course * Math.PI / 180 ) ); for ( const part of off ) { part.hung.left = 1; throwParts( worn.tear( part.group.getWorldPosition( middle ), 1, 0 ), way, Math.abs( driver.speed ) * 0.6 ); } }
+				// Sparks off a bare hub, or a bumper dragged along.
+				grind -= dt;
+				if ( grind <= 0 && driver.grounded && ! driver.air && Math.abs( driver.speed ) > 5 && ! afloat() ) {
+
+					grind = small ? 0.1 : 0.05;
+					const along = driver.course * Math.PI / 180;
+					way.set( - Math.sin( along ), 0, Math.cos( along ) ).multiplyScalar( driver.speed );
+					for ( const spot of worn.grinding( rubbing ) ) fx.grind( spot.setY( driver.y + 0.06 ), way );
+
+				}
+
+			}
+
 			moveBits( dt );
 			moveBlast( dt );
 			fx.update( dt );
 
 		},
+		// The car made whole while it's measured (drive.js's start); what it returns has it as it was.
+		whole: () => worn.whole(),
 		// Another city: none of it left.
 		clear() {
 
