@@ -77,3 +77,14 @@ test( 'a mesh cut into squares in the background lets go of its own numbers, and
 	}
 
 } );
+test( 'what is only there to be run into stays out of sight, however big', () => {
+
+	const root = new Group(), hidden = new Mesh( new BufferGeometry().setAttribute( 'position', new BufferAttribute( new Float32Array( 30000 * 3 ).map( ( _, i ) => i % 997 ), 3 ) ), new MeshBasicMaterial() );
+	hidden.visible = false;
+	root.add( hidden );
+	tileCity( root );
+	let seen = 0;
+	root.traverseVisible( o => { if ( o.isMesh ) seen ++; } );
+	assert.equal( seen, 0 );
+
+} );

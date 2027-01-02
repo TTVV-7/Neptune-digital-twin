@@ -1,14 +1,13 @@
-// City Drive's traffic: the cars, vans, buses and people that move about its streets, packed from
-// three models on Sketchfab (all CC BY 4.0, credited in drive/public/cities/kit/traffic.json):
+// City Drive's traffic: the cars, vans and buses that move about its streets (the people are
+// make-city-crowd.mjs's), packed from two models on Sketchfab (both CC BY 4.0, credited in drive/public/cities/kit/traffic.json):
 //   - "Generic passenger car pack" and "Generic civil service vehicles pack" by comrade1280
-//   - "Low Detail Animated Crowd" by shahriyarshahrabi
 // Download each as GLB and point at them:
 //
-//   node scripts/make-city-traffic.mjs <cars.glb> <service.glb> <crowd.glb>
+//   node scripts/make-city-traffic.mjs <cars.glb> <service.glb>
 //
 // Into drive/public/cities/kit/: traffic.glb (every vehicle twice, close up and thinned, front along
-// +z, standing on y = 0), traffic.webp and traffic-small.webp (the one picture they all share),
-// crowd.glb (the people, thinned to what's needed, with their walk) and traffic.json (credits).
+// +z, standing on y = 0), traffic.webp and traffic-small.webp (the one picture they all share)
+// and traffic.json (credits).
 //
 // A vehicle is one mesh with, on each point, what it's part of (_PART: see PART) and which wheel
 // it's on (_WHEEL: 0 for none, else the node's extras.wheels[ n - 1 ] = [ x, y, z, radius, front ]),
@@ -19,7 +18,7 @@ import { writeFile, stat } from 'node:fs/promises';
 import { join } from 'node:path';
 import { Document, NodeIO } from '@gltf-transform/core';
 import { ALL_EXTENSIONS, EXTMeshoptCompression } from '@gltf-transform/extensions';
-import { dedup, meshopt, prune, resample, textureCompress } from '@gltf-transform/functions';
+import { dedup, meshopt } from '@gltf-transform/functions';
 import { MeshoptDecoder, MeshoptEncoder, MeshoptSimplifier } from 'meshoptimizer';
 import sharp from 'sharp';
 
@@ -39,7 +38,7 @@ const FULL = { car: 6500, big: 9000 }, THIN = { car: 2600, big: 3000 };
 const LONG = { compact: 3.75, coupe: 4.45, hatchback: 4.05, minivan: 4.9, offroad: 4.2, pickup: 5.5, sedan: 4.75, sport: 4.45, suv: 4.85, wagon: 4.7, taxi: 5.2, police: 5.2, postvan: 5.4, citybus: 12, ambulance: 6.4, garbage: 8.6, schoolbus: 10.8, firetruck: 9.4 };
 
 const root = join( import.meta.dirname, '..' ), kit = join( root, 'drive/public/cities/kit' );
-const [ carsFile, serviceFile, crowdFile ] = process.argv.slice( 2 );
+const [ carsFile, serviceFile ] = process.argv.slice( 2 );
 await Promise.all( [ MeshoptEncoder.ready, MeshoptDecoder.ready, MeshoptSimplifier.ready ] );
 const io = new NodeIO().registerExtensions( ALL_EXTENSIONS ).registerDependencies( { 'meshopt.decoder': MeshoptDecoder, 'meshopt.encoder': MeshoptEncoder } );
 
@@ -338,14 +337,10 @@ await picture().webp( { quality: 82, alphaQuality: 80, exact: true } ).toFile( j
 
 }
 
-// --- the people ------------------------------------------------------------------------
-const crowd = await io.read( crowdFile );
-for ( const mesh of crowd.getRoot().listMeshes() ) for ( const prim of mesh.listPrimitives() ) for ( const name of prim.listSemantics() ) if ( ! /^(POSITION|NORMAL|TEXCOORD_0|JOINTS_0|WEIGHTS_0)$/.test( name ) ) prim.setAttribute( name, null );
-await crowd.transform( resample(), dedup(), prune(), textureCompress( { encoder: sharp, targetFormat: 'webp', resize: [ 512, 512 ], quality: 85 } ), meshopt( { encoder: MeshoptEncoder, level: 'medium' } ) );
-await io.write( join( kit, 'crowd.glb' ), crowd );
+// (The people are make-city-crowd.mjs's.)
 await writeFile( join( kit, 'traffic.json' ), JSON.stringify( [
 	{ name: 'cars', title: 'Generic passenger car pack', author: 'comrade1280', url: 'https://sketchfab.com/3d-models/generic-passenger-car-pack-20f9af9b8a404d5cb022ac6fe87f21f5', license: 'CC Attribution' },
 	{ name: 'service', title: 'Generic civil service vehicles pack', author: 'comrade1280', url: 'https://sketchfab.com/3d-models/generic-civil-service-vehicles-pack-8ff2a13f30914932a70c7950cfa58465', license: 'CC Attribution' },
-	{ name: 'crowd', title: 'Low Detail Animated Crowd', author: 'shahriyarshahrabi', url: 'https://sketchfab.com/3d-models/low-detail-animated-crowd-4fe76fdec12d456f9b0db06b45cc53d6', license: 'CC Attribution' },
+	{ name: 'people', title: 'Microsoft Rocketbox avatars', author: 'Microsoft', url: 'https://github.com/microsoft/microsoft-rocketbox', license: 'MIT', own: true },
 ] ) );
-for ( const file of [ 'traffic.glb', 'traffic.webp', 'traffic-small.webp', 'crowd.glb' ] ) console.log( file, Math.round( ( await stat( join( kit, file ) ) ).size / 1024 ), 'KB' );
+for ( const file of [ 'traffic.glb', 'traffic.webp', 'traffic-small.webp' ] ) console.log( file, Math.round( ( await stat( join( kit, file ) ) ).size / 1024 ), 'KB' );
