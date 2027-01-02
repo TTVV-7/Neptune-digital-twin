@@ -14,7 +14,7 @@ const WHITE = 0xffffff, DARK = 0x24272a, RUBBER = 0x1c1d1f, PAD = 0x2b2d30, STEE
 // Doors' colours, a building's all one: mostly white and grey.
 const PAINTS = [ 0xf1f1ee, 0xe4e5e3, 0xcfd3d4, 0xf1f1ee, 0xb9c0c4, 0x9aa7b0, 0x5d7f9c, 0xe9e3d3, 0x6f8a76, 0xa05a48 ];
 // A dock's number, in strokes of a clock's seven: top, its two sides, middle, its two sides, foot.
-const STROKES = [ 0b1110111, 0b0100100, 0b1011101, 0b1101101, 0b0101110, 0b1101011 ];
+const STROKES = [ 0b1111011, 0b0100100, 0b1011101, 0b1101101, 0b0101110, 0b1101011 ];
 
 // A door of panels from x0 to x1 and y0 to y1, its face `z` out from the wall, a dark line at each joint, and windows along one.
 function panels( s, fine, x0, x1, y0, y1, z, many, lights = null ) {
@@ -49,16 +49,15 @@ function steelDoor( s, fine, x, hex = 0x6c7a84, y = 0.04 ) {
 }
 
 const MAKE = {
-	// (Its sill 1.2 m up, at a trailer's floor. Sorts 0 to 5: its number, and a pad of foam or a deeper hood of cloth.)
+	// (Its sill 1.2 m up, at a trailer's floor. Sorts 0 to 5: its number.)
 	dock( s, lit, fine ) {
 
 		s.only(); lit.only();
 		panels( s, fine, - 1.25, 1.25, 1.2, 3.95, 0.05, 5, 3 );
 		s.own = true;
 		// The pads round it, the leveller's lip, and bumpers at its foot.
-		for ( const k of [ - 1, 1 ] ) { s.only( 0, 1, 2 ); s.block( k < 0 ? - 1.62 : 1.25, k < 0 ? - 1.25 : 1.62, 1.1, 4.3, 0, 0.3, PAD, { sides: 'lrf' } ); if ( fine ) for ( const y of [ 1.9, 2.7, 3.5 ] ) s.block( k < 0 ? - 1.64 : 1.25, k < 0 ? - 1.25 : 1.64, y, y + 0.09, 0.3, 0.31, YELLOW, { sides: 'f' } ); s.only( 3, 4, 5 ); s.block( k < 0 ? - 1.7 : 1.5, k < 0 ? - 1.5 : 1.7, 1.1, 4.45, 0, 0.62, PAD, { sides: 'lrf' } ); }
-		s.only( 0, 1, 2 ); s.block( - 1.62, 1.62, 3.92, 4.35, 0, 0.34, PAD, { sides: 'lrtfb' } );
-		s.only( 3, 4, 5 ); s.face( [ [ - 1.7, 4.3, 0.64 ], [ 1.7, 4.3, 0.64 ], [ 1.7, 4.62, 0 ], [ - 1.7, 4.62, 0 ] ], 0x3a3d40 ); s.block( - 1.7, 1.7, 3.85, 4.3, 0.58, 0.64, PAD, { sides: 'fnb' } );
+		for ( const k of [ - 1, 1 ] ) { s.block( k < 0 ? - 1.62 : 1.25, k < 0 ? - 1.25 : 1.62, 1.1, 4.3, 0, 0.3, PAD, { sides: 'lrf' } ); if ( fine ) for ( const y of [ 1.9, 2.7, 3.5 ] ) s.block( k < 0 ? - 1.64 : 1.25, k < 0 ? - 1.25 : 1.64, y, y + 0.09, 0.3, 0.31, YELLOW, { sides: 'f' } ); }
+		s.block( - 1.62, 1.62, 3.92, 4.35, 0, 0.34, PAD, { sides: 'lrtfb' } );
 		s.only();
 		s.block( - 1.25, 1.25, 1.02, 1.2, 0, 0.14, STEEL, { sides: 'tf' } );
 		s.block( - 1.25, 1.25, FOOT, 1.02, 0, 0.03, 0x53575a, { sides: 'f' } );
@@ -154,7 +153,7 @@ export function warehouseShapes() {
 	return made ??= Object.fromEntries( Object.entries( MAKE ).map( ( [ kind, make ] ) => [ kind, Object.fromEntries( [ true, false ].map( fine => { const s = new Shape(), lit = new Shape(); make( s, lit, fine ); return [ fine ? 'near' : 'far', { s: s.geometry(), lit: lit.geometry(), triangles: s.triangles + lit.triangles } ]; } ) ) ] ) );
 
 }
-const sortOf = ( { kind, seed, paint, high }, k ) => kind === 'dock' ? k % 3 + ( paint > 0.6 ? 3 : 0 ) : kind === 'roll' ? seed > 0.72 ? 1 : 0 : kind === 'office' ? high > 7.1 ? 1 : 0 : kind === 'unit' ? paint > 0.5 ? 1 : 0 : 0;
+const sortOf = ( { kind, seed, paint, high }, k ) => kind === 'dock' ? ( k + 1 ) % 6 : kind === 'roll' ? seed > 0.72 ? 1 : 0 : kind === 'office' ? high > 7.1 ? 1 : 0 : kind === 'unit' ? paint > 0.5 ? 1 : 0 : 0;
 
 /** @returns (a part at a time) { group, count, update( camera ) }, or null */
 export function* warehouseDoorParts( list ) {
