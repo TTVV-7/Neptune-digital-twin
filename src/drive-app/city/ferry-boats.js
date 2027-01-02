@@ -53,6 +53,7 @@ export function buildFerries( routes ) {
 			mesh.position.set( - x, tide + Math.sin( clock * 0.9 + b.phase ) * 0.05 * big, y );
 			mesh.rotation.set( Math.sin( clock * 0.7 + b.phase ) * 0.012 * big, - heading, Math.sin( clock * 0.8 + b.phase * 2 ) * 0.03 * big, 'YXZ' );
 			mesh.scale.setScalar( share );
+			b.speed = speed;
 			wake.visible = speed > 1.6;
 			wake.scale.set( b.beam * ( 1.5 + speed * 0.16 ), 1, b.long * 0.6 + speed * 7 );
 			mesh.updateMatrixWorld( true );
@@ -62,7 +63,7 @@ export function buildFerries( routes ) {
 	};
 
 	update();
-	return { group, update, count: boats.length };
+	return { group, update, boats, count: boats.length };
 
 }
 
