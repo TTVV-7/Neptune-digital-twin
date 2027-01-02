@@ -2,7 +2,7 @@ import { Group, MeshLambertMaterial, Vector2 } from 'three';
 import { Solid } from './district.js';
 import { groundsTest } from './grounds-plan.js';
 import { Wires, drawBallpark } from './ballpark.js';
-import { BOX_FLOOR, drawFieldGear, drawHockeyBox } from './pitch-gear.js';
+import { BOX_FLOOR, drawFieldGear, drawHockeyBox, drawRidingRing, drawTennisGear } from './pitch-gear.js';
 import { drawBmx, planBmx } from './bmx-track.js';
 import { racersOn } from './bmx-riders.js';
 import { drawSkatePark, planSkatePark } from './skate-park.js';
@@ -329,6 +329,12 @@ export function buildSports( pitches, groundAt, { built = () => false, roadsNear
 
 				}
 
+				if ( ! gear || sport !== 'tennis' ) return;
+				// (Mesh against the wind on some, on the fence behind it where that's the next thing there.)
+				const screens = [], ends = along ? halfL + room : halfW + room;
+				if ( seed % 3 ) for ( const end of [ - 1, 1 ] ) if ( ends - end * ( along ? u : v ) < 24 ) screens.push( [ ...[ - 6, 6 ].map( y => along ? [ end * ends, v + y ] : [ u + y, end * ends ] ), along ? [ end, 0 ] : [ 0, end ] ] );
+				drawTennisGear( { u, v, along, seed }, tools, screens );
+
 			} );
 
 		} else if ( sport === 'basketball' || sport === 'multi' || sport === 'street_hockey' || sport === 'netball' ) {
@@ -366,7 +372,16 @@ export function buildSports( pitches, groundAt, { built = () => false, roadsNear
 					post( pu, pv, 0, 3.4, 0.07, 0.07, 0x3a3d40 );
 					post( ( pu + bu ) / 2, ( pv + bv ) / 2, 3.3, 3.4, along ? 0.8 : 0.05, along ? 0.05 : 0.8, 0x3a3d40 );
 					post( bu, bv, 2.9, 3.95, along ? 0.03 : 0.9, along ? 0.9 : 0.03, 0xf0f0ea );
-					post( ru, rv, 3.03, 3.07, 0.24, 0.24, 0xe8742c );
+					if ( ! gear ) { post( ru, rv, 3.03, 3.07, 0.24, 0.24, 0xe8742c ); continue; }
+					// (The square to aim at, a ring that's round, and its net.)
+					const [ fu, fv ] = P( x - end * 0.935, 0 ), turn = along ? Math.PI / 2 : 0, [ nu, nv ] = P( x - end * 1.2, 0 );
+					for ( const [ a, y0, y1, half ] of [ [ 0, 3.48, 3.53, 0.3 ], [ 0, 3.05, 3.1, 0.3 ], [ - 0.28, 3.05, 3.53, 0.025 ], [ 0.28, 3.05, 3.53, 0.025 ] ] ) tools.block( fu + ( along ? 0 : a ), fv + ( along ? a : 0 ), turn, y0, y1, half, 0.008, 0xb0392f );
+					for ( let k = 0; k < 8; k ++ ) {
+
+						const a = k * Math.PI / 4, b = a + Math.PI / 4, at = ( t, r, y ) => [ nu + Math.cos( t ) * r, nv + Math.sin( t ) * r, y ], out = [ Math.cos( a + 0.39 ), Math.sin( a + 0.39 ), 0 ];
+						for ( const s of [ 1, - 1 ] ) { tools.slab( [ at( a, 0.24, 3.02 ), at( b, 0.24, 3.02 ), at( b, 0.24, 3.06 ), at( a, 0.24, 3.06 ) ], out.map( q => q * s ), 0xe8642c ); if ( k % 2 === 0 ) tools.slab( [ at( a, 0.15, 2.62 ), at( a + 0.22, 0.15, 2.62 ), at( b - 0.1, 0.23, 3.02 ), at( a, 0.23, 3.02 ) ], out.map( q => q * s ), 0xe9e9e4 ); }
+
+					}
 
 				}
 
@@ -535,6 +550,7 @@ export function buildSports( pitches, groundAt, { built = () => false, roadsNear
 
 			surface( - halfL, - halfW, halfL, halfW, 0xcbb48c );
 			fence( - halfL, - halfW, halfL, halfW, 1.25, 0xe9e4d6 );
+			if ( gear ) drawRidingRing( { halfL, halfW, seed }, tools );
 
 		} else if ( sport === 'boules' ) {
 

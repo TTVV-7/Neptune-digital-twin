@@ -123,4 +123,67 @@ export function drawHockeyBox( { halfL, halfW, seed = 0 }, { block, wire, paint,
 
 }
 
+/**
+ * A riding ring's jumps, its letters and its step for getting on. @param ring { halfL, halfW, seed }
+ * @return { jumps, letters }
+ */
+export function drawRidingRing( { halfL, halfW, seed = 0 }, { block, free } ) {
+
+	const made = { jumps: 0, letters: 0 }, hues = [ 0xc23a34, 0x2f5fa5, 0xe0b233, 0x2e7d53 ];
+	// (A long narrow ring with a plain floor is for dressage: white boards with letters, nothing to jump.)
+	if ( halfL > 18 && halfL < 33 && halfW < 11.5 && halfW > 8 && seed % 3 === 0 ) {
+
+		for ( const side of [ - 1, 1 ] ) for ( const u of [ - 0.7, - 0.35, 0, 0.35, 0.7 ] ) { made.letters ++; block( u * halfL, side * ( halfW + 0.45 ), 0, 0, 0.75, 0.2, 0.16, PALE ); block( u * halfL, side * ( halfW + 0.28 ), 0, 0.3, 0.6, 0.06, 0.012, 0x23262a ); }
+		return made;
+
+	}
+
+	const jump = ( u, v, turn, kind, hue ) => {
+
+		if ( Math.abs( u ) > halfL - 3.2 || Math.abs( v ) > halfW - 3 ) return;
+		made.jumps ++;
+		const c = Math.cos( turn ), s = Math.sin( turn ), at = ( x, y ) => [ u + x * c - y * s, v + x * s + y * c ], half = 1.75;
+		for ( const d of kind === 2 ? [ - 0.55, 0.55 ] : [ 0 ] ) {
+
+			// Its two wings, then poles striped in four, higher at the back of a wide one.
+			for ( const e of [ - 1, 1 ] ) {
+
+				block( ...at( e * ( half + 0.05 ), d ), turn, 0, 1.45, 0.05, 0.05, PALE );
+				block( ...at( e * ( half + 0.6 ), d ), turn, 0, 1.05, 0.05, 0.05, PALE );
+				for ( const y of [ 0.25, 0.7 ] ) block( ...at( e * ( half + 0.32 ), d ), turn, y, y + 0.22, 0.3, 0.025, y === 0.7 ? hue : PALE );
+
+			}
+
+			for ( const y of kind === 0 ? [ 0.3, 0.62, 0.95 ] : d > 0 ? [ 0.98 ] : [ 0.45, 0.78 ] ) for ( let k = 0; k < 3; k ++ ) block( ...at( ( k - 1 ) * half * 2 / 3, d ), turn, y, y + 0.1, half / 3, 0.05, k % 2 ? PALE : hue );
+
+		}
+
+		// (A wall of painted planks, or a box of flowers, at the foot of some.)
+		if ( kind === 1 ) { block( ...at( 0, 0 ), turn, 0, 0.42, half - 0.1, 0.13, hue ); block( ...at( 0, 0 ), turn, 0.42, 0.47, half - 0.1, 0.17, PALE ); }
+		else if ( kind === 0 && seed % 2 ) { block( ...at( 0, - 0.5 ), turn, 0, 0.18, half - 0.3, 0.14, PALE ); block( ...at( 0, - 0.5 ), turn, 0.18, 0.34, half - 0.4, 0.1, 0x4d7a3c ); }
+
+	};
+	const spots = [ [ 0, 0, 0.5 ], [ - 0.5, 0.42, 1.57 ], [ 0.5, - 0.42, 1.57 ], [ - 0.52, - 0.4, 2.3 ], [ 0.52, 0.4, 2.2 ], [ 0, 0.55, 1.57 ], [ 0.02, - 0.58, 1.57 ] ];
+	for ( let k = 0, many = Math.min( 5, Math.floor( halfL * halfW / 62 ) ); k < many; k ++ ) { const [ a, b, turn ] = spots[ k ]; jump( a * halfL, b * halfW, turn, ( k + seed ) % 3, hues[ ( k + seed ) % 4 ] ); }
+	// The step for getting on, outside by the gate.
+	if ( free( - halfL + 2.4, halfW + 1.2, 0.8 ) ) for ( let k = 0; k < 3; k ++ ) block( - halfL + 2.1 + k * 0.3, halfW + 1.2, 0, 0, 0.22 * ( k + 1 ), 0.15, 0.3, [ 0x3a6ea5, 0x3b7a55 ][ seed % 2 ] );
+	return made;
+
+}
+
+/** What stands by a tennis court: a bench by each end of the net, its post's winder, and mesh against the wind on the fence behind each end. */
+export function drawTennisGear( { u, v, along, seed = 0 }, { block, slab }, screens = [] ) {
+
+	const P = ( x, y ) => along ? [ u + x, v + y ] : [ u + y, v + x ], turn = along ? 0 : Math.PI / 2, side = seed % 2 ? 1 : - 1;
+	for ( const x of [ - 2.1, 2.1 ] ) {
+
+		block( ...P( x, side * 7.35 ), turn, 0.4, 0.45, 0.8, 0.18, BENCH );
+		for ( const k of [ - 0.6, 0.6 ] ) block( ...P( x + k, side * 7.35 ), turn, 0, 0.4, 0.03, 0.15, STEEL );
+
+	}
+
+	for ( const [ [ a, b ], [ c, d ], out ] of screens ) for ( const s of [ - 1, 1 ] ) slab( [ [ a, b, 0.25 ], [ c, d, 0.25 ], [ c, d, 2.05 ], [ a, b, 2.05 ] ].map( ( [ x, y, h ] ) => [ x - s * out[ 0 ] * 0.05, y - s * out[ 1 ] * 0.05, h ] ), [ - s * out[ 0 ], - s * out[ 1 ], 0 ], 0x24473a );
+
+}
+
 export { PAD as BOX_FLOOR };

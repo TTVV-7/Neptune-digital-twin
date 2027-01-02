@@ -3,6 +3,7 @@ import test from 'node:test';
 import assert from 'node:assert/strict';
 import { drawBallpark } from '../src/drive-app/city/ballpark.js';
 import { planSports } from '../src/drive-app/city/sports-plan.js';
+import { drawRidingRing } from '../src/drive-app/city/pitch-gear.js';
 import { buildSports } from '../src/drive-app/city/sports.js';
 import { standsTest } from '../src/drive-app/city/stands-plan.js';
 
@@ -92,5 +93,23 @@ test( 'ball hockey, and lacrosse or hockey on a small hard court, are played in 
 	assert.equal( played( 'lacrosse', 50, 30 ), 'lacrosse' );
 	assert.equal( played( 'hockey', 28, 14, 'asphalt' ), 'hockey_box' );
 	assert.equal( played( 'hockey', 46, 27, 'artificial_turf' ), 'field_hockey' );
+
+} );
+
+test( 'a riding ring has jumps well inside its fence, and a court its benches and a net under each hoop', () => {
+
+	const weigh = ( sport, l, w, opts ) => { const made = buildSports( [ [ 0, 0, l, w, 0, sport, '', 0 ] ], () => 0, opts ); let n = 0; made.group.traverse( o => { if ( o.geometry ) { assert.ok( o.geometry.attributes.position.array.every( Number.isFinite ) ); n += Object.values( o.geometry.attributes ).reduce( ( s, a ) => s + a.array.byteLength, 0 ); } } ); return n; };
+	for ( const [ sport, l, w ] of [ [ 'equestrian', 35, 20 ], [ 'tennis', 18, 9 ], [ 'basketball', 14, 8 ] ] ) {
+
+		const more = weigh( sport, l, w ), plain = weigh( sport, l, w, { gear: false } );
+		assert.ok( more > plain, sport );
+		assert.ok( more - plain < 110_000, `${ sport } ${ more - plain }` );
+
+	}
+
+	const at = [], free = () => true, block = ( u, v, turn, y0, y1 ) => at.push( [ u, v, y1 ] );
+	assert.ok( drawRidingRing( { halfL: 35, halfW: 20, seed: 1 }, { block, free } ).jumps >= 5 );
+	assert.ok( at.filter( ( [ , v ] ) => v < 20 ).every( ( [ u, v ] ) => Math.abs( u ) < 34.9 && Math.abs( v ) < 19.9 ) );
+	assert.equal( drawRidingRing( { halfL: 30, halfW: 10, seed: 3 }, { block, free } ).jumps, 0 );
 
 } );
