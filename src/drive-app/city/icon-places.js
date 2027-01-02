@@ -234,6 +234,7 @@ export const ICON_PLACES = [
 	{ id: 'rogers-arena', lat: 49.277786, lon: - 123.108774, reach: 70, heading: 127.2, size: [ 168, 125 ], clear: [ [ - 72, - 48, 72, 24 ], [ - 30, 44, - 14, 56 ] ] },
 	// (The ground falls six metres under it from the street on its west: that's what it stands by.)
 	{ id: 'pacific-coliseum', lat: 49.285913, lon: - 123.042752, far: 260, reach: 66, heading: 90, size: [ 120, 132 ], clear: [ - 64, - 60, 56, 72 ], yard: [ [ - 64, 9, 56, 90 ], [ - 46, - 46, 46, 46 ] ], foot: [ - 76, 8 ] },
+	{ id: 'ladner-clock-tower', lat: 49.267353, lon: - 123.253683, reach: 12, heading: 156, size: [ 7, 7 ], clear: [ - 4, - 4, 4, 4 ] },
 	{ id: 'convention-centre', lat: 49.28909, lon: - 123.116013, reach: 100, heading: 113.1, size: [ 214, 173 ], afloat: true, floats: true, clear: [ [ - 97, 22, 73, 72 ], [ - 80, - 28, 88, 22 ], [ - 54, - 86, 112, - 28 ] ] },
 	{ id: 'marine-building', lat: 49.287452, lon: - 123.117143, reach: 20, heading: 43.8, size: [ 65, 45 ], clear: [ [ - 26, - 11, 5, 15 ], [ 5, - 14, 41, 17 ] ] },
 	{ id: 'sun-tower', lat: 49.281, lon: - 123.108474, reach: 20, heading: 36.5, size: [ 37, 24 ], clear: [ [ - 17, - 11, 11, 11 ], [ 10, - 4, 15, 11 ] ] },

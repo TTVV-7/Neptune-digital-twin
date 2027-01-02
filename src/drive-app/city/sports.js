@@ -1,5 +1,8 @@
 import { Group, MeshLambertMaterial, Vector2 } from 'three';
 import { Solid } from './district.js';
+import { groundsTest } from './grounds-plan.js';
+import { Wires, drawBallpark } from './ballpark.js';
+import { BOX_FLOOR, drawFieldGear, drawHockeyBox } from './pitch-gear.js';
 import { drawBmx, planBmx } from './bmx-track.js';
 import { racersOn } from './bmx-riders.js';
 import { drawSkatePark, planSkatePark } from './skate-park.js';
@@ -21,12 +24,16 @@ const WHITE = 0xf4f4ee, MOWN = [ 0x65844d, 0x5a7845 ];
  * @param pitches make-extras.py's [ east, north, half length, half width, heading, sport, underfoot, lit ] (dm, m, rad / 100; the last two sports-plan.js's)
  * @param at the ground's height at (east, north)
  * @param built whether a spot is in a building; graded whether the ground's been made even under them already (sports-plan.js)
+ * @param stands the place's grandstands (stands-plan.js, as place.js keeps them)
+ * @param gear false leaves out what stands round a ball diamond, and the wire in the fences
  */
-export function buildSports( pitches, groundAt, { built = () => false, roadsNear = () => false, graded = false } = {} ) {
+export function buildSports( pitches, groundAt, { built = () => false, roadsNear = () => false, graded = false, stands = null, gear = ! /[?&]ballparks=0/.test( globalThis.location?.search ?? '' ) } = {} ) {
 
 	const group = new Group();
 	group.name = 'sports';
-	const layers = [ new Solid(), new Solid(), new Solid(), new Solid() ], tall = new Solid();
+	const layers = [ new Solid(), new Solid(), new Solid(), new Solid() ], tall = new Solid(), hard = new Solid(), wires = new Wires();
+	const grounds = ( pitches ?? [] ).map( ( [ x, y, l, w, h ] ) => [ x / 10, y / 10, Math.sin( h / 100 ), Math.cos( h / 100 ), l, w ] );
+	const seats = ( stands?.list ?? [] ).map( one => one.columns.filter( Boolean ).map( c => [ c[ 0 ] / 10, c[ 1 ] / 10 ] ) ), onSeats = groundsTest( stands );
 	const boxes = [], tracks = [];
 	const up = [ 0, 1, 0 ];
 	const count = {};
@@ -170,7 +177,46 @@ export function buildSports( pitches, groundAt, { built = () => false, roadsNear
 
 		};
 
-		// A fence round a rectangle: posts and two rails.
+		// Chain link from one spot to another, from y0 up to y1 (over other spots, where it leans).
+		const wire = ( p, q, y0, y1, a = p, b = q ) => { if ( gear ) wires.panel( pt( ...p, y0 ), pt( ...q, y0 ), pt( ...b, y1 ), pt( ...a, y1 ) ); };
+
+		// What stands round a pitch is made with these (ballpark.js, pitch-gear.js). `middle`: where what's painted on a thing is seen from.
+		const blockFrom = middle => ( u, v, turn, y0, y1, hl, hw, hex, solid = false ) => {
+
+			const [ e, n ] = spot( u, v ), y = at( e, n ), c = Math.cos( turn ), s = Math.sin( turn ), way = { x: dir.x * c + across.x * s, y: dir.y * c + across.y * s };
+			if ( solid || hl > 0.06 && hw > 0.06 && y0 < 0.2 ) { ( solid ? hard : tall ).box( e, n, y + y0, y + y1, way, hl, hw, hex ); return; }
+			// (A thin one without what nobody sees of it: a post's top, a rail's ends, all but the front of what's painted on a board.)
+			const ax = - way.y, ay = way.x, p = ( l, w, h ) => [ - ( e + way.x * l + ax * w ), y + h, n + way.y * l + ay * w ];
+			const face = ( l0, w0, l1, w1, nx, ny, shade ) => tall.quad( p( l0, w0, y0 ), p( l1, w1, y0 ), p( l1, w1, y1 ), p( l0, w0, y1 ), [ - nx, 0, ny ], hex, shade );
+			const front = ( middle[ 0 ] - e ) * ax + ( middle[ 1 ] - n ) * ay > 0 ? 1 : - 1;
+			face( - hl, hw * front, hl, hw * front, ax * front, ay * front, 1 );
+			if ( hw < 0.014 ) return;
+			face( - hl, - hw * front, hl, - hw * front, - ax * front, - ay * front, 1 );
+			if ( hl < 0.06 ) { face( hl, - hw, hl, hw, way.x, way.y, 0.86 ); face( - hl, - hw, - hl, hw, - way.x, - way.y, 0.86 ); } else tall.quad( p( - hl, - hw, y1 ), p( hl, - hw, y1 ), p( hl, hw, y1 ), p( - hl, hw, y1 ), [ 0, 1, 0 ], hex );
+
+		};
+		const tools = {
+			block: blockFrom( [ ce, cn ] ),
+			wire,
+			slab: ( corners, [ u, v, y ], hex, solid = false ) => {
+
+				const q = corners.map( ( [ a, b, h ] ) => pt( a, b, h ) ), k = q[ 1 ].map( ( x, i ) => x - q[ 0 ][ i ] ), m = q[ 3 ].map( ( x, i ) => x - q[ 0 ][ i ] );
+				const normal = [ k[ 1 ] * m[ 2 ] - k[ 2 ] * m[ 1 ], k[ 2 ] * m[ 0 ] - k[ 0 ] * m[ 2 ], k[ 0 ] * m[ 1 ] - k[ 1 ] * m[ 0 ] ], long = Math.hypot( ...normal ) || 1;
+				const way = - ( dir.x * u + across.x * v ) * normal[ 0 ] + y * normal[ 1 ] + ( dir.y * u + across.y * v ) * normal[ 2 ] < 0 ? - 1 / long : 1 / long;
+				( solid ? hard : tall ).quad( ...q, normal.map( x => x * way ), hex );
+
+			},
+			free: ( u, v, room ) => {
+
+				const [ e, n ] = spot( u, v );
+				return ! built( e, n, null, room ) && ! roadsNear( e, n, room ) && ! onSeats?.( e, n ) && ! grounds.some( g => g !== self && Math.abs( ( e - g[ 0 ] ) * g[ 2 ] + ( n - g[ 1 ] ) * g[ 3 ] ) < g[ 4 ] + 0.5 && Math.abs( ( e - g[ 0 ] ) * g[ 3 ] - ( n - g[ 1 ] ) * g[ 2 ] ) < g[ 5 ] + 0.5 );
+
+			},
+		};
+		const self = grounds[ index ], seed = Math.abs( e10 + n10 );
+		const seated = () => seats.some( list => list.some( ( [ e, n ] ) => Math.abs( ( e - ce ) * dir.x + ( n - cn ) * dir.y ) < halfL + 20 && Math.abs( ( e - ce ) * dir.y - ( n - cn ) * dir.x ) < halfW + 20 ) );
+
+		// A fence round a rectangle: posts, two rails and wire.
 		const fence = ( u0, v0, u1, v1, height, hex = 0x2f4a3a ) => {
 
 			const side = ( a, b, c, alongU ) => {
@@ -182,6 +228,7 @@ export function buildSports( pitches, groundAt, { built = () => false, roadsNear
 			};
 
 			side( u0, u1, v0, true ); side( u0, u1, v1, true ); side( v0, v1, u0, false ); side( v0, v1, u1, false );
+			if ( height > 2 ) { const c = [ [ u0, v0 ], [ u1, v0 ], [ u1, v1 ], [ u0, v1 ] ]; c.forEach( ( p, i ) => wire( p, c[ ( i + 1 ) % 4 ], 0, height ) ); }
 
 		};
 
@@ -244,11 +291,15 @@ export function buildSports( pitches, groundAt, { built = () => false, roadsNear
 		const bare = { dirt: 0xb59c74, clay: 0xb8683f, hard: 0x67757a }[ on ];
 		const mown = bare ? [ bare, {} ] : [ MOWN[ 0 ], { bands: 5.5, other: MOWN[ 1 ] } ];
 		// Its lamps, on four masts at the sides of a big one that's lit.
-		if ( lit && sport !== 'track' && halfL > 24 ) for ( const u of [ - 0.6, 0.6 ] ) for ( const side of [ - 1, 1 ] ) {
+		if ( lit && sport !== 'track' && halfL > 24 ) for ( const end of [ - 0.6, 0.6 ] ) for ( const side of [ - 1, 1 ] ) {
 
+			// (Past the dugouts, beside a ball diamond.)
+			const u = gear && side < 0 && end < 0 && /^(base|soft)ball$/.test( sport ) ? 0 : end;
 			const tallness = halfL > 40 ? 18 : 11, v = side * ( halfW + 1.8 );
 			post( u * halfL, v, 0, tallness, 0.13, 0.13, 0x8f979c );
-			post( u * halfL, v - side * 0.25, tallness - 0.9, tallness + 0.5, 1.5, 0.14, 0xdfe5e6 );
+			post( u * halfL, v - side * 0.25, tallness - 0.9, tallness + 0.5, 1.5, 0.14, 0x4c5357 );
+			// (Two rows of lamps on it.)
+			for ( let k = 0; k < 8; k ++ ) tools.block( u * halfL + ( k % 4 - 1.5 ) * 0.72, v - side * 0.41, 0, tallness - 0.78 + ( k >> 2 ) * 0.64, tallness - 0.26 + ( k >> 2 ) * 0.64, 0.27, 0.012, 0xf3f6f2 );
 
 		}
 
@@ -365,9 +416,20 @@ export function buildSports( pitches, groundAt, { built = () => false, roadsNear
 			line( ...D( 0, 0 ), ...D( Math.min( halfL * 2 - 8, side * 3 ), 0 ) ); line( ...D( 0, 0 ), ...D( 0, Math.min( halfW * 2 - 8, side * 3 ) ) );
 			for ( const [ x, y ] of [ [ 0, 0 ], [ side, 0 ], [ side, side ], [ 0, side ] ] ) surface( hu + x - 0.25, hv + y - 0.25, hu + x + 0.25, hv + y + 0.25, WHITE, { lift: 0.09, layer: 2 } );
 			surface( hu + side / 2 - 0.8, hv + side / 2 - 0.8, hu + side / 2 + 0.8, hv + side / 2 + 0.8, 0xad8b66, { lift: 0.09, layer: 2 } );
-			// The backstop behind home.
-			for ( let s = 0; s <= 4; s ++ ) { post( hu - 3, hv - 3 + s * 2.5, 0, 4.5, 0.05, 0.05, 0x3a3d40 ); post( hu - 3 + s * 2.5, hv - 3, 0, 4.5, 0.05, 0.05, 0x3a3d40 ); }
-			for ( const y of [ 1.5, 3, 4.45 ] ) { post( hu - 3, hv + 2, y, y + 0.05, 0.02, 5, 0x3a3d40 ); post( hu + 2, hv - 3, y, y + 0.05, 5, 0.02, 0x3a3d40 ); }
+			if ( ! gear ) {
+
+				// The backstop behind home.
+				for ( let s = 0; s <= 4; s ++ ) { post( hu - 3, hv - 3 + s * 2.5, 0, 4.5, 0.05, 0.05, 0x3a3d40 ); post( hu - 3 + s * 2.5, hv - 3, 0, 4.5, 0.05, 0.05, 0x3a3d40 ); }
+				for ( const y of [ 1.5, 3, 4.45 ] ) { post( hu - 3, hv + 2, y, y + 0.05, 0.02, 5, 0x3a3d40 ); post( hu + 2, hv - 3, y, y + 0.05, 5, 0.02, 0x3a3d40 ); }
+				continue;
+
+			}
+
+			// What stands round it (ballpark.js): a grand one has a long stand by its infield.
+			const near = seats.filter( list => list.some( ( [ e, n ] ) => Math.hypot( e - spot( hu, hv )[ 0 ], n - spot( hu, hv )[ 1 ] ) < 60 ) );
+			const fence = [];
+			for ( let s = 0; s <= out * 2; s ++ ) { const a = s / out / 2 * Math.PI / 2, k = 1 + 0.07 * Math.sin( 2 * a ); fence.push( [ Math.min( halfL, hu + Math.cos( a ) * ( halfL * 2 - 5 ) * k ), Math.min( halfW, hv + Math.sin( a ) * ( halfW * 2 - 5 ) * k ) ] ); }
+			drawBallpark( { home: [ hu, hv ], side, edge: fence, grand: side > 22 && near.some( list => list.length > 14 ), seated: near.length > 0, seed }, { ...tools, block: blockFrom( spot( hu, hv ) ) } );
 
 		} else if ( sport === 'skateboard' || sport === 'bmx' || sport === 'splash' || sport === 'slides' ) {
 
@@ -460,6 +522,15 @@ export function buildSports( pitches, groundAt, { built = () => false, roadsNear
 
 			}
 
+		} else if ( sport === 'hockey_box' ) {
+
+			// (Its floor cut to its boards' round corners.)
+			const r = Math.min( 6, halfW * 0.5 ), edge = [];
+			for ( let k = 0; k < 20; k ++ ) { const q = Math.floor( k / 5 ), t = ( q + ( k % 5 ) / 4 ) * Math.PI / 2; edge.push( [ ( q % 3 ? - 1 : 1 ) * ( halfL - r ) + Math.cos( t ) * r, ( q < 2 ? 1 : - 1 ) * ( halfW - r ) + Math.sin( t ) * r ] ); }
+			filled( edge, [ 0, 0 ], [ BOX_FLOOR ], 0.06, 0 );
+			banked( edge );
+			drawHockeyBox( { halfL, halfW, seed }, { ...tools, paint: ( p, q, hex, wide ) => line( ...p, ...q, hex, wide ), goal: ( x, end ) => goal( x, end, 0.92, 1.22, 0.9, 0xc23431 ) } );
+
 		} else if ( sport === 'equestrian' ) {
 
 			surface( - halfL, - halfW, halfL, halfW, 0xcbb48c );
@@ -520,6 +591,8 @@ export function buildSports( pitches, groundAt, { built = () => false, roadsNear
 
 				}
 
+				if ( gear && sport === 'soccer' && L > 24 ) drawFieldGear( { halfL, halfW, seated: seated(), seed }, tools );
+
 			}
 
 		}
@@ -543,6 +616,10 @@ export function buildSports( pitches, groundAt, { built = () => false, roadsNear
 
 	}
 
+	let solid = null;
+	if ( hard.position.length ) { solid = hard.mesh( new MeshLambertMaterial( { vertexColors: true } ), 'ballparks' ); solid.receiveShadow = true; group.add( solid ); }
+	if ( wires.position.length ) group.add( wires.mesh( 'wire' ) );
+
 	// Whether a spot is on a pitch (no trees or park benches there). The pitches filed by 50 m square: a big
 	// city has hundreds, and everything set out in it asks.
 	const SQUARE = 50, squares = new Map(), keyOf = ( x, y ) => ( x + 32768 ) * 65536 + y + 32768;
@@ -560,6 +637,6 @@ export function buildSports( pitches, groundAt, { built = () => false, roadsNear
 	}
 
 	const on = ( e, n ) => !! squares.get( keyOf( Math.floor( e / SQUARE ), Math.floor( n / SQUARE ) ) )?.some( ( [ ce, cn, dx, dy, hl, hw ] ) => Math.abs( ( e - ce ) * dx + ( n - cn ) * dy ) < hl && Math.abs( ( e - ce ) * dy - ( n - cn ) * dx ) < hw );
-	return { group, count, on };
+	return { group, solid, count, on };
 
 }

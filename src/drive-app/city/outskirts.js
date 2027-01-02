@@ -226,6 +226,7 @@ export function createOutskirts( { data, scene, look = null, shared = {}, shadow
 				if ( ! planted ) return;
 				Object.assign( tile, { square, planted, props: planted.props, bytes: weightOf( group ) } );
 				known.set( tile.key, tile.bytes );
+				if ( planted.sports?.solid ) { tile.colliders.add( planted.sports.solid ); planted.sports.solid.updateWorldMatrix( true, false ); useFastRaycast( planted.sports.solid ); }
 				if ( planted.airport?.solid ) { tile.colliders.add( planted.airport.solid ); planted.airport.solid.updateWorldMatrix( true, false ); useFastRaycast( planted.airport.solid ); }
 				tile.planting = false;
 				tile.lit = kit.lights?.join( { lamps: planted.lamps, at: built.heightAt, dx: tile.dx, dy: tile.dy } ) ?? null;

@@ -1,6 +1,7 @@
 // Stadiums and grandstands from the open map, which has each as a plain outline, often with the pitch under it: rows of seats set out
 // between the pitch and the outline's far side, for stands.js to build. All in metres, east and north.
 
+import { groundsTest } from './grounds-plan.js';
 import { boxRound } from './sports-plan.js';
 
 const FIELDS = /^(soccer|field|rugby|american_football|baseball|softball|cricket|track|field_hockey|gaelic_games|australian_football|multi|canadian_football|lacrosse|rugby_union)$/;
@@ -163,5 +164,13 @@ export function planStands( shapes, pitches, zone ) {
 
 	} );
 	return out;
+
+}
+
+/** Whether a spot is in a ground: on its stands, or on the grass a long row of seats goes round. No trees, benches or deer there. */
+export function standsTest( stands ) {
+
+	const inner = ( stands?.list ?? [] ).map( one => one.columns.filter( Boolean ) ).filter( list => list.length > 14 ).map( list => list.flatMap( c => [ c[ 0 ], c[ 1 ], c[ 4 ], c[ 5 ] ] ) );
+	return groundsTest( stands && { rings: [ ...stands.rings ?? [], ...inner ] } );
 
 }

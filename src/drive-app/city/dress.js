@@ -84,6 +84,7 @@ import { buildPower } from './power.js';
 import { powerTest } from './power-plan.js';
 import { buildGrounds } from './grounds.js';
 import { groundsTest } from './grounds-plan.js';
+import { standsTest } from './stands-plan.js';
 import { within } from './place-shops.js';
 import { shopParts } from './shops.js';
 import { buildTrades } from './trade.js';
@@ -179,7 +180,7 @@ export async function plantSquare( square, { kinds, look, wild, trees = true, sh
 	const listed = work => smashWith( smash, work );
 	if ( ! await pause() ) return null;
 	// (Its sports pitches first: nothing else is put down on one.)
-	for ( const onYard of [ settlerTest( city.settlers ), groundsTest( city.grounds ), groundsTest( city.stands ), groundsTest( city.inclines ), groundsTest( city.platforms ), groundsTest( city.sheds ), groundsTest( city.services ), groundsTest( city.bulk ), groundsTest( city.plots ), groundsTest( city.roofs ), city.golf ? lotTest( courseRings( city.golf ) ) : null ] ) if ( onYard ) { const others = work.skip; work.skip = ( e, n ) => onYard( e, n ) || !! others?.( e, n ); }
+	for ( const onYard of [ settlerTest( city.settlers ), groundsTest( city.grounds ), standsTest( city.stands ), groundsTest( city.inclines ), groundsTest( city.platforms ), groundsTest( city.sheds ), groundsTest( city.services ), groundsTest( city.bulk ), groundsTest( city.plots ), groundsTest( city.roofs ), city.golf ? lotTest( courseRings( city.golf ) ) : null ] ) if ( onYard ) { const others = work.skip; work.skip = ( e, n ) => onYard( e, n ) || !! others?.( e, n ); }
 	const onPower = powerTest( city.power );
 	// (Nor in a creek or a ditch.)
 	if ( city.creeks || city.ditches ) { const wet = streamTest( [ ...city.creeks ?? [], ...city.ditches ?? [] ] ), others = work.skip; work.skip = ( e, n ) => wet( e, n ) || !! others?.( e, n ); }
@@ -197,7 +198,7 @@ export async function plantSquare( square, { kinds, look, wild, trees = true, sh
 
 	} catch ( err ) { console.warn( 'City Drive: no trades in the next area', err?.message ?? err ); }
 
-	const sports = city.pitches ? step( 'sports', () => buildSports( city.pitches, at, { built: work.built, roadsNear: work.roadsNear, graded: true } ) ) : null;
+	const sports = city.pitches ? step( 'sports', () => buildSports( city.pitches, at, { built: work.built, roadsNear: work.roadsNear, graded: true, stands: city.stands } ) ) : null;
 	if ( sports ) {
 
 		const others = work.skip;
@@ -246,7 +247,7 @@ export async function plantSquare( square, { kinds, look, wild, trees = true, sh
 	if ( airport ) settle( airport.group, parent, shadows );
 	if ( ! await pause() ) { airport?.dispose(); return null; }
 	return {
-		work, smash, yards, lotThings, props, signals, trades, aloft, elevated, overpasses, airport, took, lamps: [ ...props.lamps, ...bridges.lamps, ...airport?.lamps ?? [], ...squareLights( city.landmarks, at ), ...parkLamps( city.skyparks, city.size[ 0 ] / 2 ) ],
+		work, smash, sports, yards, lotThings, props, signals, trades, aloft, elevated, overpasses, airport, took, lamps: [ ...props.lamps, ...bridges.lamps, ...airport?.lamps ?? [], ...squareLights( city.landmarks, at ), ...parkLamps( city.skyparks, city.size[ 0 ] / 2 ) ],
 		dispose() { smash.dispose(); props.dispose(); airport?.dispose(); },
 	};
 

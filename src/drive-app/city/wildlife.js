@@ -3,6 +3,7 @@ import { buildCreatures, loadCreature, SEA } from './creatures.js';
 import { createWild } from './wild-sim.js';
 import { KINDS, livesAt, NAMES } from './wild-kinds.js';
 import { pitchTest } from './sports-plan.js';
+import { standsTest } from './stands-plan.js';
 import { buildingTest } from './district.js';
 import { groundHeight } from './build.js';
 import { REGIONS, regionAt } from './regions.js';
@@ -151,6 +152,8 @@ export function landOf( city, outskirtsNow = () => null ) {
 	const built = buildingTest( city.footprints );
 	// (No deer in a skate park, nor on a tennis court.)
 	const onCourt = pitchTest( city.data?.pitches?.filter( p => /^(skateboard|bmx|splash|slides|tennis|basketball|multi)$/.test( p[ 5 ] ) ) );
+	// (Nor inside a stadium.)
+	const inGround = standsTest( city.data?.stands );
 	const at = ( e, n ) => {
 
 		const out = outskirtsNow()?.under( e, n ), ground = out?.tile.ground ?? city.data.ground;
@@ -218,7 +221,7 @@ export function landOf( city, outskirtsNow = () => null ) {
 		},
 		heightAt: ( e, n ) => city.heightAt( e, n ),
 		// (Past the first square nothing says where the buildings are; the animals there keep to open ground.)
-		blocked: ( e, n, room = 0 ) => built( e, n, null, room ) || ! outskirtsNow()?.under( e, n ) && onCourt( e, n ),
+		blocked: ( e, n, room = 0 ) => built( e, n, null, room ) || ! outskirtsNow()?.under( e, n ) && ( onCourt( e, n ) || !! inGround?.( e, n ) ),
 		roadAt: ( e, n, room = 0 ) => !! ( outskirtsNow()?.under( e, n ) ? outskirtsNow().roadsNear( e, n, room ) : city.roadsNear?.( e, n, room ) ),
 	};
 
