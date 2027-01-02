@@ -177,7 +177,7 @@ export function* warehouseDoorParts( list ) {
 
 		} );
 		yield* shells.building( group, cells, 'near', SEEN );
-		if ( near.lit.triangles ) yield* lights.building( group, cells, false, SEEN );
+		if ( near.lit.attributes.position.count ) yield* lights.building( group, cells, false, SEEN );
 
 	}
 	for ( const mesh of group.children ) Object.assign( mesh.userData, { square: true, flat: ! mesh.castShadow, clear: true } );
