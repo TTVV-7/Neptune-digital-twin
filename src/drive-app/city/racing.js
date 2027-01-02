@@ -78,6 +78,9 @@ const gate = stalls => kept( `gate${ stalls }`, () => {
 let dirt = null;
 const dirtPaint = () => dirt ??= new MeshLambertMaterial( { vertexColors: true, side: DoubleSide, polygonOffset: true, polygonOffsetFactor: - 2, polygonOffsetUnits: - 4 } );
 
+// (The ground's drawn in flat triangles, which stand a little over its own height where it bends: the dirt's laid clear of them.)
+const over = ( at, e, n ) => Math.max( at( e, n ), ( at( e - 2, n ) + at( e + 2, n ) ) / 2, ( at( e, n - 2 ) + at( e, n + 2 ) ) / 2 ) + 0.13;
+
 /** The dirt between a course's two rails, laid on the ground: a strip of five across from each few metres of the one to the nearest of the other. */
 export function dirtOf( outer, inner, at ) {
 
@@ -89,7 +92,7 @@ export function dirtOf( outer, inner, at ) {
 		for ( let k = 0; k < rows; k ++ ) {
 
 			const t = k / ( rows - 1 ), e = x + ( to[ 0 ] - x ) * t, n = y + ( to[ 1 ] - y ) * t, tone = 0.94 + 0.05 * Math.sin( i * 1.7 + k * 2.1 ) + ( k % 2 ? 0.05 : 0 );
-			position.push( - e, at( e, n ) + 0.07, n );
+			position.push( - e, over( at, e, n ), n );
 			colour.push( 0.35 * tone, 0.235 * tone, 0.14 * tone );
 			if ( k ) { const a = i * rows + k, b = ( i + 1 ) % out.length * rows + k; index.push( a - 1, a, b, a - 1, b, b - 1 ); }
 
@@ -132,7 +135,7 @@ export function patchOf( outer, at, cell = 7 ) {
 			const piece = side( side( strip, 1, y, true ), 1, y + cell, false ), from = position.length / 3;
 			if ( piece.length < 3 ) continue;
 			const tone = 0.95 + 0.05 * Math.sin( x * 1.3 + y * 2.1 );
-			for ( const [ e, n ] of piece ) { position.push( - e, at( e, n ) + 0.07, n ); colour.push( 0.35 * tone, 0.235 * tone, 0.14 * tone ); }
+			for ( const [ e, n ] of piece ) { position.push( - e, over( at, e, n ), n ); colour.push( 0.35 * tone, 0.235 * tone, 0.14 * tone ); }
 			for ( const tri of ShapeUtils.triangulateShape( piece.map( q => new Vector2( ...q ) ), [] ) ) index.push( ...tri.map( k => k + from ) );
 
 		}

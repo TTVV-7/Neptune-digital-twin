@@ -60,7 +60,7 @@ test( 'they\'re drawn on the ground as it lies, the dirt between the rails', () 
 	const p = dirtOf( plan.courses[ 0 ][ 1 ], plan.courses[ 0 ][ 2 ], at ).attributes.position, on = racingTest( plan );
 	let off = 0, loose = 0;
 	for ( let i = 0; i < p.count; i ++ ) { const e = - p.getX( i ), n = p.getZ( i ); off = Math.max( off, Math.abs( p.getY( i ) - at( e, n ) ) ); if ( i % 6 > 0 && i % 6 < 5 && ! on( e, n ) ) loose ++; }
-	assert.ok( off < 0.1, 'on the ground' ); assert.ok( loose < p.count * 0.02, `${ loose } points off the track` );
+	assert.ok( off < 0.15, 'on the ground' ); assert.ok( loose < p.count * 0.02, `${ loose } points off the track` );
 	const pair = course().map( ( [ type, ring, p ], i ) => [ type, ring, { ...p, id: i } ] );
 	assert.equal( planRacing( pair ).rails.length, plan.rails.length, 'two whole ovals are one course' );
 	assert.ok( ! planRacing( [] ) && racingTest( null ) === null );

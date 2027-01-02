@@ -80,6 +80,8 @@ import { golfThingParts } from './golf-things.js';
 import { settlerParts } from './settlers.js';
 import { wellParts } from './wells.js';
 import { wellTest } from './wells-plan.js';
+import { quarryParts } from './quarry.js';
+import { quarryTest } from './quarry-plan.js';
 import { racingParts } from './racing.js';
 import { racingTest } from './racing-plan.js';
 import { drivingRangeParts } from './driving-range.js';
@@ -184,7 +186,7 @@ export async function plantSquare( square, { kinds, look, wild, trees = true, sh
 	const listed = work => smashWith( smash, work );
 	if ( ! await pause() ) return null;
 	// (Its sports pitches first: nothing else is put down on one.)
-	for ( const onYard of [ settlerTest( city.settlers ), wellTest( city.wells ), racingTest( city.racing ), groundsTest( city.grounds ), standsTest( city.stands ), groundsTest( city.inclines ), groundsTest( city.platforms ), groundsTest( city.sheds ), groundsTest( city.services ), groundsTest( city.bulk ), groundsTest( city.plots ), groundsTest( city.roofs ), city.golf ? lotTest( courseRings( city.golf ) ) : null ] ) if ( onYard ) { const others = work.skip; work.skip = ( e, n ) => onYard( e, n ) || !! others?.( e, n ); }
+	for ( const onYard of [ settlerTest( city.settlers ), wellTest( city.wells ), quarryTest( city.quarries ), racingTest( city.racing ), groundsTest( city.grounds ), standsTest( city.stands ), groundsTest( city.inclines ), groundsTest( city.platforms ), groundsTest( city.sheds ), groundsTest( city.services ), groundsTest( city.bulk ), groundsTest( city.plots ), groundsTest( city.roofs ), city.golf ? lotTest( courseRings( city.golf ) ) : null ] ) if ( onYard ) { const others = work.skip; work.skip = ( e, n ) => onYard( e, n ) || !! others?.( e, n ); }
 	const onPower = powerTest( city.power );
 	// (Nor in a creek or a ditch.)
 	if ( city.creeks || city.ditches ) { const wet = streamTest( [ ...city.creeks ?? [], ...city.ditches ?? [] ] ), others = work.skip; work.skip = ( e, n ) => wet( e, n ) || !! others?.( e, n ); }
@@ -391,6 +393,12 @@ export async function furnishSquare( square, planted, { models, crowd, look, sma
 
 			const made = city.wells ? yield* wellParts( city.wells, at ) : null;
 			if ( made ) put( 'oilWells', made );
+
+		} ],
+		[ 'quarries', function* () {
+
+			const made = city.quarries ? yield* quarryParts( city.quarries, at ) : null;
+			if ( made ) put( 'quarries', made );
 
 		} ],
 		[ 'settlers', function* () {

@@ -123,11 +123,11 @@ export function planRacing( uses, { american = false, half = Infinity, free = ()
 
 }
 
-/** @returns ( e, n ) whether that's on a course's track or by a thing of its, or null: nothing is planted there */
+/** @returns ( e, n ) whether that's on a course's track or by a thing of its, or null: nothing is planted there, nor where a tree would hide the board or the finish */
 export function racingTest( racing ) {
 
 	if ( ! racing ) return null;
 	const rings = racing.courses.map( ( [ , outer, inner ] ) => [ outer, inner ].map( f => f && Array.from( { length: f.length / 2 }, ( _, i ) => [ f[ i * 2 ] / 10, f[ i * 2 + 1 ] / 10 ] ) ) ).map( ( [ outer, inner ] ) => ( { outer, inner, box: [ Math.min( ...outer.map( q => q[ 0 ] ) ), Math.min( ...outer.map( q => q[ 1 ] ) ), Math.max( ...outer.map( q => q[ 0 ] ) ), Math.max( ...outer.map( q => q[ 1 ] ) ) ] } ) );
-	return ( e, n ) => rings.some( ( { outer, inner, box } ) => e > box[ 0 ] && n > box[ 1 ] && e < box[ 2 ] && n < box[ 3 ] && inside( outer, e, n ) && ! ( inner && inside( inner, e, n ) ) ) || racing.things.some( ( [ x, y, , what ] ) => Math.hypot( x / 10 - e, y / 10 - n ) < ( what === BOARD ? 11 : 2 ) );
+	return ( e, n ) => rings.some( ( { outer, inner, box } ) => e > box[ 0 ] && n > box[ 1 ] && e < box[ 2 ] && n < box[ 3 ] && inside( outer, e, n ) && ! ( inner && inside( inner, e, n ) ) ) || racing.things.some( ( [ x, y, , what ] ) => Math.hypot( x / 10 - e, y / 10 - n ) < ( what === BOARD ? 34 : what === WINNING ? 20 : 3 ) );
 
 }
