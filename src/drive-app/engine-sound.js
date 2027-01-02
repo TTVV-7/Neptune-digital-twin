@@ -499,7 +499,9 @@ export function createEngineSound( { enabled = true } = {} ) {
 			// Gravel crunching (`rocky`, 0..1: City Drive), quicker and brighter the faster it rolls.
 			const rocky = wheelsDown ? Math.min( 1, d.crunch ?? d.rocky ?? 0 ) : 0;
 			ease( n.crunch.gain.gain, rocky * 0.5 * muffle, 0.06 );
-			if ( n.stones.playbackRate ) ease( n.stones.playbackRate, 0.6 + 0.8 * Math.min( 1, speed / 25 ), 0.1 );
+			// (`tread`: what else it's rolling over, each with its own note: snow's low squeak, sod's dull swish.)
+			if ( n.stones.playbackRate ) ease( n.stones.playbackRate, ( 0.6 + 0.8 * Math.min( 1, speed / 25 ) ) * ( d.tread?.pitch ?? 1 ), 0.1 );
+			if ( n.crunch.filter?.frequency ) ease( n.crunch.filter.frequency, d.tread?.hz ?? 1500, 0.1 );
 			// At full boost the wind swells and opens up (the rush, screen-fx.js), as it does past an
 			// open window: louder and brighter, without a hiss.
 			const rush = air * Math.min( 1, d.effects?.rush ?? 0 );

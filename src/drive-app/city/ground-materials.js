@@ -4,6 +4,7 @@ import { LAID, laidUniforms } from './laid-streets.js';
 import { LIT_COLOUR, LIT_GLOW, LIT_PARS, litUniforms } from './lit-road.js';
 import { flatGround } from './styles.js';
 import { WONDER, wonderLit, wonderUniforms } from './wonder-ground.js';
+import { SNOW_COLOUR, SNOW_GLSL, SNOWFALL } from './snow.js';
 
 // What the streets, sidewalks and open ground are made of, close up: asphalt's stones and the wear in
 // its wheel paths, sidewalks' slabs and kerbs, lawns, forest floors, rock and sand. All of them read one
@@ -491,15 +492,17 @@ export const walkMaterial = ( style = 0 ) => dressed( `walk-${ style }`, {}, {
 } );
 
 // The open ground. splat: how much is grass, a wood's floor, rock and grit (sand, bare earth, snow); the rest
-// is a town's paving; lay: the way the nearest street runs (x, z), how wild the grass is. Where two meet, the
+// is a town's paving; lay: the way the nearest street runs (x, z), how wild the grass is, and how white with snow it is (snow.js). Where two meet, the
 // higher parts of one show through the other, so the edge is ragged, not a blur.
-export const landMaterial = ( dry = 0 ) => dressed( 'land', { vertexColors: true }, {
-	uniforms: { turfDry: { value: dry } },
-	attributes: 'attribute vec4 splat;\nattribute vec3 lay;\nvarying vec4 vSplat;\nvarying float vWild;\nflat varying vec2 vLay;\nvarying vec3 vSlope;',
-	vertex: 'vSplat = splat;\nvWild = lay.z;\nvLay = lay.xy;\nvSlope = normal;',
-	pars: `uniform float turfDry;
+export const landMaterial = ( dry = 0 ) => dressed( 'land', { vertexColors: true, userData: { snows: true } }, {
+	uniforms: { turfDry: { value: dry }, ...SNOWFALL },
+	attributes: 'attribute vec4 splat;\nattribute vec4 lay;\nvarying vec4 vSplat;\nvarying float vWild;\nvarying float vSnow;\nflat varying vec2 vLay;\nvarying vec3 vSlope;',
+	vertex: 'vSplat = splat;\nvWild = lay.z;\nvSnow = lay.w;\nvLay = lay.xy;\nvSlope = normal;',
+	pars: `${ SNOW_GLSL }
+uniform float turfDry;
 varying vec4 vSplat;
 varying float vWild;
+varying float vSnow;
 flat varying vec2 vLay;
 varying vec3 vSlope;`,
 	colour: /* glsl */`
@@ -646,6 +649,23 @@ varying vec3 vSlope;`,
 		}
 		diffuseColor.rgb = max( c, vec3( 0.004 ) ) * diffuse;
 		stone_ = smoothstep( 0.3, 0.8, stone_ / max( total, 0.001 ) ) * ( 1.0 - steep );
+		// Snow over all of it, but where it's too steep to stay; thin, the ground shows through.
+		float white = snowCover( vSnow, n3 * 0.45 + tile.r * 0.4 ) * ( 1.0 - 0.94 * smoothstep( 0.20, 0.42, 1.0 - level + ( n2 - 0.5 ) * 0.14 + ( n3 - 0.5 ) * 0.08 ) );
+		if ( white > 0.0 ) {
+			// (Packed a little by feet between a town's buildings; long low drifts out in the open.)
+			vec3 snow = ${ SNOW_COLOUR } * ( 0.94 + 0.08 * n1 + 0.05 * ( n2 - 0.5 ) ) * ( 1.0 - 0.10 * stone_ * n3 );
+			#ifndef GROUND_SMALL
+				float blown = gNoise( vec2( at.x * 0.9 + at.y * 0.35, at.y * 0.22 - at.x * 0.08 ) + n2 * 1.5 ), near = 1.0 - smoothstep( 0.05, 0.4, px );
+				snow *= 1.0 - 0.05 * near * blown;
+				bump = mix( bump, bump * 0.18 + vec2( dFdx( blown ) * gdy.y - dFdy( blown ) * gdx.y, dFdy( blown ) * gdx.x - dFdx( blown ) * gdy.x ) / max( abs( gdx.x * gdy.y - gdx.y * gdy.x ), 1e-5 ) * -0.10 * near, white );
+				// A glint here and there.
+				vec2 flake = floor( at * 40.0 );
+				snow += step( 0.9965, gHash( flake ) ) * step( 0.6, fract( gHash( flake + 17.0 ) + dot( cameraPosition.xz, vec2( 0.9, 1.3 ) ) ) ) * 0.55 * ( 1.0 - smoothstep( 0.008, 0.025, px ) );
+			#endif
+			diffuseColor.rgb = mix( diffuseColor.rgb, snow, white );
+			shine = mix( shine, 1.0, white );
+			stone_ *= 1.0 - white;
+		}
 		if ( stone_ > 0.0 ) {${ WET_STONE( 'stone_' ) }
 		}`,
 } );

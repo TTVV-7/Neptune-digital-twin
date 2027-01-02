@@ -3,6 +3,7 @@ import { AIR_COLOUR, CLOSED } from './haze.js';
 import * as SPACE from './land-cover.js';
 import { PEAKS, peaked } from './peaks.js';
 import { NEWEST } from '../fetch-again.js';
+import { snowOn, whiteFrom } from './snow.js';
 
 // The country round a city: the real mountains, hills and shores (scripts/make-far.py, the
 // Copernicus DEM every 150 m) out to 30 km, so the skyline past the streets is the real one (for
@@ -213,8 +214,9 @@ export const cleared = { value: 0 }, landsEnd = { value: 1e9 };
 const SQUARES = 48;
 
 // squares: the finer ones standing over it just now, for each frame ({ side, range, list: [ { dx, dy } ] }, metres
-// east and north): it isn't drawn where they are, as near as they're drawn, or null.
-export function buildFar( far, { haze = new Color( 0xdde8ef ), snowLine = 1050, look = null, squares = null } = {} ) {
+// east and north): it isn't drawn where they are, as near as they're drawn, or null. snowLine: m above the sea, and levelAt
+// how far (m) the ground was moved down at ( east, north ), movedAt's.
+export function buildFar( far, { haze = new Color( 0xdde8ef ), snowLine = 1150, levelAt = null, south = false, look = null, squares = null } = {} ) {
 
 	// (A dry place's hills by its own greens, looks.js: scrub and straw, not a rain forest.)
 	const { ground } = look ?? {}, dry = ground?.dry ?? 0;
@@ -245,7 +247,9 @@ export function buildFar( far, { haze = new Color( 0xdde8ef ), snowLine = 1050, 
 				c.copy( seen ?? ( on === SPACE.TREES || on === SPACE.MANGROVE ? forest : y < 40 ? shore : forest ) ).lerp( ROCK, Math.min( 1, Math.max( 0, ( slope - 0.6 ) * 1.5 ) ) );
 				if ( town && ! on ) c.lerp( TOWN, town * 0.75 * Math.max( 0, 1 - slope * 6 ) * Math.min( 1, Math.max( 0, ( 220 - y ) / 80 ) ) * Math.min( 1, Math.max( 0, ( 16000 - Math.hypot( west + col * spacing, north - row * spacing ) ) / 6000 ) ) );
 				// Snow above the snow line, thinner on cliffs.
-				c.lerp( SNOW, Math.min( 1, Math.max( 0, ( y - snowLine ) / 220 ) ) * ( 1 - Math.min( 0.6, Math.max( 0, slope - 0.9 ) ) ) );
+				// (As on the ground near by: snow.js. Under trees half of it's seen, and the rest is their own dark.)
+				const over = y + ( levelAt ? levelAt( west + col * spacing, north - row * spacing ) : 0 ) - whiteFrom( snowLine );
+				if ( over > - 100 ) c.lerp( SNOW, snowOn( over, ( h( col, row - 1 ) - h( col, row + 1 ) ) / ( 2 * spacing ), south ) * ( on === SPACE.TREES ? 0.55 : 1 ) * ( 1 - Math.min( 0.6, Math.max( 0, slope - 0.9 ) ) ) );
 				colour.set( [ c.r, c.g, c.b ], ( first + i ) * 3 );
 
 			}

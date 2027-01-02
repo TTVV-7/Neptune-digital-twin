@@ -565,6 +565,7 @@ export function* propsParts( city, kinds, { at, roadsNear, nearestRoad, nearestS
 	// forest too: how hard by how tall it stands.)
 	const planting = kinds.foliage && trees ? new Planting( kinds.foliage ) : null;
 	if ( planting ) planting.byRoad = ( x, z, r ) => { const road = nearestStreet( - x, z, r + 16, true ); return !! road && Math.abs( ( - x - road[ 0 ] ) * road[ 4 ] - ( z - road[ 1 ] ) * road[ 3 ] ) < road[ 2 ] / 2 + r; };
+	if ( planting && city.ground.snow ) { const g = city.ground; planting.snowAt = ( x, z ) => g.snow[ Math.min( g.rows - 1, Math.max( 0, Math.round( ( g.north - z ) / g.spacing ) ) ) * g.columns + Math.min( g.columns - 1, Math.max( 0, Math.round( ( - x - g.west ) / g.spacing ) ) ) ] / 255; }
 	for ( const [ kind, e, y, n, tall ] of raised ) if ( Planting.has( kinds.foliage, kind ) ) planting.add( kind, - e, y, n, random() * 6.28, tall / ( TALL[ kind ] ?? 9 ) );
 	for ( const [ kind, spots ] of Object.entries( placed ) ) {
 
