@@ -1,8 +1,10 @@
 import { seaHole } from './sea-hole.js';
-import { Color, DataTexture, DoubleSide, FrontSide, LinearFilter, LinearMipmapLinearFilter, Matrix4, Mesh, MeshLambertMaterial, MeshStandardMaterial, NoColorSpace, RepeatWrapping, RGBAFormat, RGFormat, RingGeometry, ShaderChunk, Uniform, UnsignedByteType, Vector2, Vector3, Vector4 } from 'three';
+import { createTrail, GLSL as SWELL, heightFor, POINTS, shoreShare, swellAt, TRAILS, wakeAt } from './swell.js';
+import { BufferAttribute, BufferGeometry, Color, DataTexture, DoubleSide, FrontSide, LinearFilter, LinearMipmapLinearFilter, Matrix4, Mesh, MeshLambertMaterial, MeshStandardMaterial, NoColorSpace, RepeatWrapping, RGBAFormat, RGFormat, ShaderChunk, Uniform, UnsignedByteType, Vector2, Vector3, Vector4 } from 'three';
 import { seaDistance } from './shore.js';
 
 // City Drive's water: the sea (and the big lakes and rivers, which lie at its level), and the ponds.
+// The sea rolls, higher the harder it blows, and boats leave wakes in it (swell.js).
 // Ripples of several sizes from one small picture of a wind-blown surface, read at sizes that never
 // line up so no pattern shows; what's mirrored strengthens the flatter it's seen, as water does; its
 // own colour goes from the shore's shallows to the dark of the deep by how far off the shore it is;
@@ -102,6 +104,10 @@ const shared = {
 	waterGround: { value: new Color( 0x56663c ) },
 	// The sky now against the one drawn for the reflections: the weather's darker clouds (and lightning) aren't in that.
 	waterSkyNow: { value: new Color( 1, 1, 1 ) },
+	// The waves' height (m) and their clock; the boats' wakes (swell.js).
+	waterSwell: { value: new Vector2( 0.2, 0 ) },
+	waterWake: { value: new Float32Array( TRAILS * POINTS * 4 ).fill( - 1 ) },
+	waterWakeBox: { value: Array.from( { length: TRAILS }, () => new Vector4( 1, 1, - 1, - 1 ) ) },
 };
 
 function textures() {
@@ -163,15 +169,30 @@ float waterBlur( float rough ) { return clamp( sqrt( 1.414 * sqrt( rough ) ), 0.
 
 function material( { pond = false, pool = false, flood = null } = {} ) {
 
+	const rolls = ! pond && ! pool && ! flood;
+
 	textures();
 	const made = new MeshStandardMaterial( { color: 0xffffff, roughness: 0.2, metalness: 0, side: pond || pool ? DoubleSide : FrontSide } );
 	// How much of the mirrored sky the finishing pass may put the city in place of (it sets this while it runs).
 	const mirrored = made.userData.mirrored = { value: 0 };
-	made.defines = { ...made.defines, ...( TOUCH ? { WATER_PLAIN: 1 } : {} ), ...( pond || pool ? { WATER_POND: 1 } : {} ), ...( pool ? { WATER_POOL: 1 } : {} ), ...( flood ? { WATER_FLOOD: 1 } : {} ) };
+	made.defines = { ...made.defines, ...( TOUCH ? { WATER_PLAIN: 1 } : {} ), ...( pond || pool ? { WATER_POND: 1 } : {} ), ...( pool ? { WATER_POOL: 1 } : {} ), ...( flood ? { WATER_FLOOD: 1 } : {} ), ...( rolls ? { WATER_SWELL: 1 } : {} ) };
 	made.onBeforeCompile = shader => {
 
 		Object.assign( shader.uniforms, shared, { waterMirrored: mirrored, seaHoleAt: seaHole.at, seaHoleSize: seaHole.size }, flood );
 		shader.vertexShader = 'varying vec3 vWater;\n' + shader.vertexShader.replace( '#include <project_vertex>', '#include <project_vertex>\n\tvWater = ( modelMatrix * vec4( transformed, 1.0 ) ).xyz;' );
+		// (The sea lifted by its waves and the wakes, out to where its corners are too far apart to show them.)
+		if ( rolls ) shader.vertexShader = 'uniform sampler2D waterShore;\nuniform vec4 waterAt;\n' + SWELL + shader.vertexShader.replace( '#include <begin_vertex>', /* glsl */`#include <begin_vertex>
+	{
+		vec2 at = ( modelMatrix * vec4( transformed, 1.0 ) ).xz;
+		float near = 1.0 - smoothstep( 500.0, 900.0, distance( at, cameraPosition.xz ) );
+		if ( near > 0.0 ) {
+			vec2 uv = ( at - waterAt.xy ) * waterAt.z, shore = textureLod( waterShore, uv, 0.0 ).rg;
+			vec2 inside = smoothstep( vec2( 0.0 ), vec2( 0.08 ), uv ) * smoothstep( vec2( 0.0 ), vec2( 0.08 ), 1.0 - uv );
+			float off = mix( ${ ( REACH - SHALLOW ).toFixed( 1 ) }, shore.r * ${ REACH.toFixed( 1 ) } - ${ SHALLOW.toFixed( 1 ) }, inside.x * inside.y );
+			float open = swellShare( off ) * ( 1.0 - smoothstep( 0.35, 0.65, shore.g ) );
+			transformed.y += near * ( swellOf( at, 0.0 ).x * open + wakeOf( at ).x * smoothstep( 2.0, 16.0, off ) );
+		}
+	}` );
 		// (A flood's surface: a picture of its heights, a texel a corner, flood.js.)
 		if ( flood ) shader.vertexShader = 'uniform highp sampler2D floodMap;\nuniform float floodMix;\nuniform int floodSide;\nvarying vec2 vFlood;\n' + shader.vertexShader.replace( '#include <begin_vertex>', '#include <begin_vertex>\n\tvec4 flooded = texelFetch( floodMap, ivec2( gl_VertexID % floodSide, gl_VertexID / floodSide ), 0 );\n\ttransformed.y = mix( flooded.x, flooded.y, floodMix );\n\tvFlood = flooded.zw;' );
 		shader.fragmentShader = shader.fragmentShader
@@ -189,7 +210,10 @@ uniform vec3 waterBed;
 uniform vec3 waterGround;
 uniform vec3 waterSkyNow;
 uniform float waterMirrored;
-${ WAVES }` )
+${ WAVES }
+#ifdef WATER_SWELL
+${ SWELL }
+#endif` )
 			.replace( '#include <color_fragment>', /* glsl */`
 	vec2 waterP = vWater.xz;
 	#if ! defined( WATER_POND ) && ! defined( WATER_POOL ) && ! defined( WATER_FLOOD )
@@ -212,17 +236,37 @@ ${ WAVES }` )
 			if ( offShore < ${ ( 2 - SHALLOW ).toFixed( 1 ) } ) discard;
 		#endif
 	#endif
+	// The waves' own slope and the wakes', on top of the ripples'.
+	float waterCrest = 0.0, waterChurn = 0.0, waterHeave = 0.0;
+	#ifdef WATER_SWELL
+		{
+			float open = swellShare( offShore ) * ( 1.0 - inland );
+			vec3 rolling = swellOf( waterP, waterFar );
+			vec4 wash = wakeOf( waterP ) * smoothstep( 2.0, 16.0, offShore );
+			waterN = normalize( vec3( - waves.x - rolling.y * open - wash.y, 1.0, - waves.y - rolling.z * open - wash.z ) );
+			// (A big sea breaks at its tops.)
+			waterCrest = smoothstep( 0.25, 0.85, rolling.x / max( waterSwell.x, 0.01 ) ) * smoothstep( 0.6, 1.8, waterSwell.x ) * open;
+			// (And stands out: the tops thin and green, the hollows dark.)
+			waterHeave = clamp( rolling.x / max( waterSwell.x, 0.01 ), - 1.0, 1.0 ) * smoothstep( 0.4, 1.8, waterSwell.x ) * open;
+			waterChurn = clamp( wash.w, 0.0, 1.0 );
+		}
+	#endif
 	// Its own colour: the bed through the first metres, the shallows, then the deep; a wave's thin top is paler.
 	float web = texture2D( waterSurface, waterP / 9.1 + waves.xy * 0.35 + waterTime * vec2( 0.011, 0.006 ) ).a;
 	float shallows = exp( - max( offShore, 0.0 ) / 16.0 );
 	diffuseColor.rgb = mix( waterDeep, waterShallow, shallows );
 	diffuseColor.rgb = mix( diffuseColor.rgb, waterBed, 0.5 * exp( - max( offShore - 1.0, 0.0 ) / 3.0 ) );
 	diffuseColor.rgb *= 1.0 + clamp( dot( waves.xy, waves.xy ) * 6.0, 0.0, 0.6 );
+	diffuseColor.rgb = mix( diffuseColor.rgb, diffuseColor.rgb * 2.2 + vec3( 0.03, 0.11, 0.1 ), max( waterHeave, 0.0 ) ) * ( 1.0 + 0.55 * min( waterHeave, 0.0 ) );
 	// Foam: a lace along the shore that comes and goes with the swash, and whitecaps where it blows.
 	float swash = 0.5 + 0.5 * sin( waterTime * 0.9 - offShore * 0.55 + web * 2.0 + dot( waterP, vec2( 0.031, 0.043 ) ) );
 	float lace = ( 1.0 - smoothstep( 1.2, 5.5, offShore ) ) * ( 0.35 + 0.65 * swash ) * ( 0.35 + waves.w );
 	float caps = smoothstep( 0.42, 0.75, waves.w ) * smoothstep( 0.1, 0.24, waves.x * 0.8 + waves.y * 0.6 + web * 0.08 ) * 0.9;
 	float waterFoam = clamp( smoothstep( 0.95 - lace, 1.3 - lace, web * 0.9 ) * smoothstep( 0.0, 0.15, lace ) + caps * smoothstep( 0.25, 0.7, web ), 0.0, 1.0 ) / ( 1.0 + waterFar * 0.002 );
+	#ifdef WATER_SWELL
+		float lacy = texture2D( waterSurface, waterP / 3.7 + waves.xy * 0.2 - waterTime * vec2( 0.017, 0.004 ) ).a;
+		waterFoam = clamp( waterFoam + waterCrest * smoothstep( 0.3, 0.8, web * 0.6 + lacy * 0.55 ) + smoothstep( 0.9 - waterChurn, 1.55 - waterChurn, lacy * 0.55 + web * 0.4 + 0.25 ) * ( 0.4 + 0.6 * waterChurn ) + waterChurn * waterChurn * 0.3, 0.0, 1.0 );
+	#endif
 	#ifdef WATER_POND
 		waterFoam = 0.0;
 	#endif
@@ -293,30 +337,131 @@ ${ WAVES }` )
 
 	};
 
-	made.customProgramCacheKey = () => `city-water5${ TOUCH ? '-plain' : '' }${ pond ? '-pond' : '' }${ pool ? '-pool' : '' }${ flood ? '-flood' : '' }`;
+	made.customProgramCacheKey = () => `city-water6${ TOUCH ? '-plain' : '' }${ pond ? '-pond' : '' }${ pool ? '-pool' : '' }${ flood ? '-flood' : '' }`;
 	return made;
+
+}
+
+// The sea's corners: rings close enough near the camera to carry the waves and wakes, then far apart out to the horizon.
+function seaGeometry() {
+
+	const around = TOUCH ? 96 : 160, least = TOUCH ? 2.4 : 1.6, grow = TOUCH ? 0.055 : 0.036;
+	const rings = [ 0 ];
+	for ( let r = least; r < 900; r += Math.max( least, r * grow ) ) rings.push( r );
+	rings.push( 900, 1500, 6000, 28000 );
+	const position = new Float32Array( rings.length * around * 3 ), normal = new Float32Array( position.length ), index = [];
+	for ( let i = 0; i < rings.length; i ++ ) for ( let j = 0; j < around; j ++ ) {
+
+		const angle = j / around * Math.PI * 2, k = ( i * around + j ) * 3;
+		position[ k ] = Math.cos( angle ) * rings[ i ];
+		position[ k + 2 ] = Math.sin( angle ) * rings[ i ];
+		normal[ k + 1 ] = 1;
+		if ( i === rings.length - 1 ) continue;
+		const a = i * around + j, b = i * around + ( j + 1 ) % around;
+		index.push( a, b, a + around, b, b + around, a + around );
+
+	}
+
+	const geometry = new BufferGeometry();
+	geometry.setAttribute( 'position', new BufferAttribute( position, 3 ) );
+	geometry.setAttribute( 'normal', new BufferAttribute( normal, 3 ) );
+	geometry.setIndex( index );
+	geometry.computeBoundingSphere();
+	geometry.computeBoundingBox();
+	return geometry;
+
+}
+
+// What runs into the sea (the ride's ground) meets it flat, at its level: the waves are for the eye and
+// the boats, and this way the thousands of corners aren't searched.
+function flatHit( raycaster, hits ) {
+
+	const { origin, direction } = raycaster.ray;
+	if ( direction.y > - 1e-6 ) return;
+	const t = ( this.position.y - origin.y ) / direction.y;
+	if ( t < 0 ) return;
+	const point = raycaster.ray.at( t, new Vector3() ), distance = origin.distanceTo( point );
+	if ( distance < raycaster.near || distance > raycaster.far || Math.hypot( point.x - this.position.x, point.z - this.position.z ) > 28000 ) return;
+	hits.push( { distance, point, object: this, face: { a: 0, b: 0, c: 0, normal: new Vector3( 0, 1, 0 ), materialIndex: 0 }, faceIndex: 0 } );
 
 }
 
 // The sea: out to the horizon, going along with the camera (seaMoves), so no edge of it is ever in sight.
 export function buildSea() {
 
-	const rings = [ 0.001, 60, 300, 1500, 6000, 28000 ];
-	const geometry = new RingGeometry( 0.001, 1, 48, rings.length - 1 );
-	const at = geometry.attributes.position;
-	for ( let i = 0; i < at.count; i ++ ) {
+	sea = new Mesh( seaGeometry(), material() );
+	sea.name = 'water';
+	sea.raycast = flatHit;
+	return sea;
 
-		const ring = Math.floor( i / 49 ), angle = ( i % 49 ) / 48 * Math.PI * 2;
-		at.setXYZ( i, Math.cos( angle ) * rings[ ring ], Math.sin( angle ) * rings[ ring ], 0 );
+}
+
+// The boats going: a trail each, the ride's own first (swell.js).
+const trails = new Map();
+let mine = createTrail();
+
+// How high (m) the water stands over the sea's level at a spot: its waves and other boats' wakes, less
+// toward the shore. `skip`: whose wake is left out (a boat doesn't ride its own).
+export function seaLift( x, z, skip = null ) {
+
+	if ( ! shoreMap || ! painted ) return 0;
+	const data = shoreMap.image.data, { x: x0, y: z0, z: scale } = shared.waterAt.value;
+	const u = ( x - x0 ) * scale * SPAN - 0.5, v = ( z - z0 ) * scale * SPAN - 0.5;
+	let off = REACH - SHALLOW, inland = 0;
+	if ( u >= 0 && v >= 0 && u < SPAN - 1 && v < SPAN - 1 ) {
+
+		const c = Math.floor( u ), r = Math.floor( v ), fc = u - c, fr = v - r, i = ( r * SPAN + c ) * 2, j = i + SPAN * 2;
+		const read = k => ( ( data[ i + k ] * ( 1 - fc ) + data[ i + 2 + k ] * fc ) * ( 1 - fr ) + ( data[ j + k ] * ( 1 - fc ) + data[ j + 2 + k ] * fc ) * fr ) / 255;
+		off = read( 0 ) * REACH - SHALLOW;
+		inland = read( 1 );
 
 	}
 
-	geometry.rotateX( - Math.PI / 2 );
-	geometry.computeBoundingSphere();
-	geometry.computeBoundingBox();
-	sea = new Mesh( geometry, material() );
-	sea.name = 'water';
-	return sea;
+	const [ height, time ] = [ shared.waterSwell.value.x, shared.waterSwell.value.y ];
+	const ashore = Math.min( 1, Math.max( 0, ( off - 2 ) / 14 ) );
+	return ( inland > 0.5 ? 0 : swellAt( x, z, time, height ) * shoreShare( off ) ) + wakeAt( x, z, shared.waterWake.value, slots.indexOf( skip ) ) * ashore;
+
+}
+
+// Whose trail is drawn in which place.
+let slots = [ 'ride', null, null ];
+
+// Each frame: the ride (null unless it's a boat on the sea) and the other boats going ( { key, x, z,
+// speed, beam } ), each { x, z, speed, beam }. The nearest two of the others leave wakes that show.
+export function seaWakes( ride, boats, camera ) {
+
+	const time = shared.waterSwell.value.y;
+	if ( ride ) mine.update( time, ride.x, ride.z, ride.speed, ride.beam );
+	else mine.update( time, mine.head?.x ?? 0, mine.head?.z ?? 0, 0, 2 );
+	const seen = new Set();
+	const near = [];
+	for ( const boat of boats ) {
+
+		const far = Math.hypot( boat.x - camera.x, boat.z - camera.z );
+		if ( far > 600 ) continue;
+		let trail = trails.get( boat.key );
+		if ( ! trail ) trails.set( boat.key, trail = createTrail() );
+		trail.update( time, boat.x, boat.z, boat.speed, boat.beam );
+		seen.add( boat.key );
+		near.push( [ far, boat.key ] );
+
+	}
+
+	for ( const key of trails.keys() ) if ( ! seen.has( key ) ) trails.delete( key );
+	near.sort( ( a, b ) => a[ 0 ] - b[ 0 ] );
+	slots = [ 'ride', near[ 0 ]?.[ 1 ] ?? null, near[ 1 ]?.[ 1 ] ?? null ];
+	const packed = shared.waterWake.value;
+	slots.forEach( ( key, i ) => {
+
+		const trail = i ? trails.get( key ) : mine, at = i * POINTS * 4;
+		let box = null;
+		if ( trail ) box = trail.pack( time, packed, at );
+		else for ( let k = at + 3; k < at + POINTS * 4; k += 4 ) packed[ k ] = - 1;
+		shared.waterWakeBox.value[ i ].set( ...( box ?? [ 1, 1, - 1, - 1 ] ) );
+
+	} );
+	// Which boats' wakes are in the water itself (their flat foam isn't wanted).
+	return new Set( slots.slice( 1 ).filter( Boolean ) );
 
 }
 
@@ -434,7 +579,11 @@ export function seaMoves( camera, tide, city, outskirts = null, wind = null, dt 
 	// (The finishing pass turns this on again, each frame it's run.)
 	sea.material.userData.mirrored.value = 0;
 	if ( floodPaint ) floodPaint.userData.mirrored.value = 0;
-	const blowing = Math.min( 1, 0.16 + ( wind ? Math.hypot( wind.east, wind.north ) / 15 : 0 ) );
+	const blows = wind ? Math.hypot( wind.east, wind.north ) : 0;
+	const blowing = Math.min( 1, 0.16 + blows / 15 );
+	// (A sea takes a while to get up, and to go down.)
+	shared.waterSwell.value.x += ( heightFor( blows ) - shared.waterSwell.value.x ) * Math.min( 1, dt * 0.25 );
+	shared.waterSwell.value.y = waterTime.value;
 	shared.waterAt.value.w += ( blowing - shared.waterAt.value.w ) * Math.min( 1, dt * 0.5 );
 	const ground = city.data?.ground;
 	if ( ! ground ) return;
@@ -625,7 +774,8 @@ void mainImage( const in vec4 inputColor, const in vec2 uv, const in float depth
 			if ( wait -- <= 0 ) { wait = 12; ahead = floodTop !== null || waterAhead( camera ); }
 			pass.enabled = ! this.off && ( ahead || first ) && !! sky?.image?.height && camera.position.y > ( floodTop ?? sea?.position.y ?? 0 ) + 0.05;
 			// (One height of water can be mirrored in: the flood's, while there's one.)
-			if ( sea ) sea.material.userData.mirrored.value = pass.enabled && floodTop === null ? 1 : 0;
+			// (A rough sea mirrors no shore.)
+			if ( sea ) sea.material.userData.mirrored.value = pass.enabled && floodTop === null ? 1 - Math.min( 1, Math.max( 0, ( shared.waterSwell.value.x - 0.35 ) / 0.65 ) ) : 0;
 			if ( floodPaint ) floodPaint.userData.mirrored.value = pass.enabled && floodTop !== null ? 1 : 0;
 			if ( ! pass.enabled ) return;
 			if ( sky.image.height !== tall ) {

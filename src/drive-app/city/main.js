@@ -180,7 +180,7 @@ import { airfieldTest } from './airfields.js';
 import { createAirfields } from './airfield-flight.js';
 import { evenGround, iconsIn, inYard, paveYards, squareLights } from './icon-places.js';
 import { lionYards } from './own-bridges.js';
-import { drawnBeyond, floodLies, seaMoves } from './water.js';
+import { drawnBeyond, floodLies, seaLift, seaMoves, seaWakes } from './water.js';
 import { createFlood, wading } from './flood.js';
 import { createFarms } from './farms.js';
 import { FARMS } from './farm-plan.js';
@@ -3105,8 +3105,67 @@ function afloat( dt ) {
 	boat.mesh.scale.setScalar( Math.min( 7, Math.max( 3.2, ( driver.length || 4 ) * 1.5 ) ) / boat.long / ( entry.state.scale || 1 ) );
 	boat.mesh.position.set( 0, Math.sin( float.bob * 1.6 ) * 0.05, - 0.18 * boat.long * boat.mesh.scale.x );
 	boat.mesh.rotation.x = - fast * 0.07;
-	boat.wake.visible = wet && Math.abs( driver.speed ) > 0.5;
+	// (At sea its wake is in the water itself, water.js: the flat foam is for a lake up at its own height, or a flood.)
+	const rolls = kind === 'sea' && ! flooded;
+	boat.wake.visible = wet && ! rolls && Math.abs( driver.speed ) > 0.5;
 	boat.wake.scale.set( boat.beam * ( 1.6 + fast * 5 ), 1, boat.long * 0.6 + fast * 60 );
+	boat.mesh.rotation.z = 0;
+	if ( ! rolls || ! wet ) return;
+	// It rides the waves, and the wakes of the boats it crosses: up and down, its bow and its side with the water.
+	const scale = entry.state.scale || 1;
+	const x = - driver.east, z = driver.north, way = entry.pivot.getWorldDirection( bow ).negate();
+	const long = Math.max( 2, boat.long * boat.mesh.scale.x * scale * 0.4 ), wide = long * 0.45;
+	const at = ( ahead, right ) => seaLift( x + way.x * ahead - way.z * right, z + way.z * ahead + way.x * right, 'ride' );
+	const fore = at( long, 0 ), aft = at( - long, 0 ), port = at( 0, - wide ), starboard = at( 0, wide );
+	boat.mesh.position.y += ( at( 0, 0 ) * 2 + fore + aft + port + starboard ) / 6 / scale;
+	boat.mesh.rotation.x += Math.atan2( fore - aft, long * 2 );
+	boat.mesh.rotation.z = - Math.atan2( starboard - port, wide * 2 );
+
+}
+const bow = new Vector3();
+
+const stormButton = Object.assign( document.createElement( 'button' ), { type: 'button', id: 'storm', hidden: true, title: 'A storm, and the big sea that comes with it (N changes the weather)' } );
+document.body.append( stormButton );
+stormButton.addEventListener( 'click', () => { weather.pick( weather.id === 'storm' ? 'clear' : 'storm' ); showWeather(); sayChip( 'weather' ); stormButton.blur(); } );
+
+let heaved = 0;
+// The sea's waves with the boats on it (water.js, swell.js): the boats going leave wakes, and all of them ride
+// what's there. Big ships hardly stir.
+function waves() {
+
+	// (On the water, a button for the storm and its big waves.)
+	const offered = float.on && driver.active && ! submarine.on && weather.id !== 'live';
+	if ( stormButton.hidden === offered ) stormButton.hidden = ! offered;
+	const label = weather.id === 'storm' ? 'Calm the sea' : 'Storm';
+	if ( stormButton.textContent !== label ) stormButton.textContent = label;
+	if ( ! city?.sea ) return;
+	// (The eye rides the waves most of the way with the boat, and stays out of them.)
+	if ( float.on && driver.active && ! submarine.on && waterAt( driver.east, driver.north ).kind === 'sea' ) {
+
+		const was = camera.position.y;
+		camera.position.y = Math.max( was + seaLift( - driver.east, driver.north, 'ride' ) * 0.6, city.sea.position.y + seaLift( camera.position.x, camera.position.z ) + 1.2 );
+		heaved = camera.position.y - was;
+
+	}
+	const going = [ ...city.harbour?.movers ?? [], ...city.ferries?.boats ?? [] ].filter( b => b.mesh.visible && b.mesh.parent.visible );
+	const boat = float.boat, scale = state.entry?.state.scale || 1;
+	const riding = float.on && boat && driver.active && ! submarine.on && ! flooding.deep && waterAt( driver.east, driver.north ).kind === 'sea';
+	const ride = riding && driver.grounded ? { x: - driver.east, z: driver.north, speed: driver.speed, beam: boat.beam * boat.mesh.scale.x * scale } : null;
+	const inWater = seaWakes( ride, going.map( b => ( { key: b, x: b.mesh.position.x, z: b.mesh.position.z, speed: b.speed, beam: b.beam } ) ), camera.position );
+	for ( const b of going ) {
+
+		b.wake.visible = ! inWater.has( b ) && b.speed > 1;
+		const { x, z } = b.mesh.position;
+		if ( Math.hypot( x - camera.position.x, z - camera.position.z ) > 600 ) continue;
+		// (Its bow is +z, turned by its heading.)
+		const sin = Math.sin( b.mesh.rotation.y ), cos = Math.cos( b.mesh.rotation.y ), half = b.long * 0.4;
+		const fore = seaLift( x + sin * half, z + cos * half, b ), aft = seaLift( x - sin * half, z - cos * half, b );
+		const share = Math.min( 1, 18 / b.long );
+		b.mesh.position.y += ( fore + aft ) / 2 * share;
+		b.mesh.rotation.x -= Math.atan2( fore - aft, half * 2 ) * share;
+		b.mesh.updateMatrixWorld( true );
+
+	}
 
 }
 
@@ -3294,6 +3353,9 @@ renderer.setAnimationLoop( time => {
 	guard( 'ground', () => feelGround() );
 	if ( driver.active ) {
 
+		// (The eye's ride on the waves is taken off again before the chase camera moves on from where it was.)
+		camera.position.y -= heaved;
+		heaved = 0;
 		guard( 'driver', () => driver.update( dt ) );
 		guard( 'jumps', hearJumps );
 		guard( 'count', () => countDriving( dt ) );
@@ -3390,6 +3452,7 @@ renderer.setAnimationLoop( time => {
 	guard( 'farms', () => farming( dt, game.here() ) );
 	guard( 'harbour', () => city?.harbour?.update( camera.position, dt, flood.sea ) );
 	guard( 'ferries', () => city?.ferries?.update( dt, flood.sea ) );
+	guard( 'waves', () => waves() );
 	guard( 'boat', () => afloat( dt ) );
 	guard( 'submarine', () => submarine.before( { tide: flood.sea } ) );
 	guard( 'map', () => showChart( dt ) );
