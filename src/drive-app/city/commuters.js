@@ -1,5 +1,5 @@
 import { BufferGeometry, CircleGeometry, DataTexture, DynamicDrawUsage, Group, InstancedBufferAttribute, InstancedMesh, LinearFilter, Matrix4, MeshBasicMaterial, Quaternion, Sphere, Vector3 } from 'three';
-import { FRAMES, crowdPaint, loadCrowd } from './walkers.js';
+import { ROWS, crowdPaint, loadCrowd } from './crowd.js';
 import { hallRide } from './halls.js';
 import { runs } from './turning.js';
 
@@ -435,7 +435,7 @@ export function commutersOn( id, { east, north, heading, floor } ) {
 			v.set( - ( east + who.x * sin + who.z * cos ), y, north + who.x * cos - who.z * sin );
 			const c = Math.cos( who.turn ), s = Math.sin( who.turn );
 			mesh.setMatrixAt( i, m.compose( v, q.setFromAxisAngle( up, - Math.atan2( c * sin + s * cos, c * cos - s * sin ) ), one ) );
-			mesh.geometry.attributes.walk.setXYZW( i, mesh.userData.kind * FRAMES, who.phase, who.stir, who.id * 0.618 % 1 );
+			mesh.geometry.attributes.walk.setXYZW( i, mesh.userData.kind * ROWS, who.phase, who.stir, who.id * 0.618 % 1 );
 			v.y += 0.02;
 			under.setMatrixAt( who.id, m.makeTranslation( v ) );
 
