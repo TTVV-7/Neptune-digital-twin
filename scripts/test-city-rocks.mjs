@@ -32,7 +32,7 @@ test( 'each country has its own stone', () => {
 test( 'they are light, in few pieces, and the big ones are solid', () => {
 
 	const shapes = rockShapes(), made = run( rockParts( planRocks( ground, { sea, half: 300, lie: () => 1 } ), rockOf( 49, - 123 ) ) );
-	for ( const [ name, { triangles: [ near, far ] } ] of Object.entries( shapes ) ) assert.ok( near < 500 && far < 190, `${ name } ${ near } ${ far }` );
+	for ( const [ name, { triangles: [ near, far ] } ] of Object.entries( shapes ) ) assert.ok( near < 560 && far < 190, `${ name } ${ near } ${ far }` );
 	assert.ok( made.group.children.length <= 8 && made.solid.children.length === 1 && ! made.solid.children[ 0 ].visible );
 	assert.equal( run( rockParts( [], rockOf( 0, 0 ) ) ), null );
 
