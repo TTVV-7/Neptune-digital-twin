@@ -57,6 +57,7 @@ import { planWagons } from './wagons-plan.js';
 import { wagonParts } from './wagons.js';
 import { planTruckYards } from './truck-yards-plan.js';
 import { truckYardParts } from './truck-yards.js';
+import { hasDrives, homeYardParts } from './home-yards.js';
 import { beachZone, planBeach } from './beach-plan.js';
 import { beachParts } from './beach.js';
 import { planSoundWalls, wallSort } from './sound-walls-plan.js';
@@ -193,7 +194,7 @@ export async function plantSquare( square, { kinds, look, wild, trees = true, sh
 	}
 
 	const onSquare = squareTest( city.hard );
-	const yards = await slow( 'yards', districtParts( city.docks || city.industrial ? { ...NONE, industrial: city.industrial, cranes: city.cranes ?? [] } : NONE, at, footprints, { crooked: city.crooked, fences: city.yardFences, skip: ( e, n ) => !! work.skip?.( e, n ) || onSquare( e, n ), roadsNear: work.roadsNear, nearestRoad: work.nearestRoad, nearestStreet: work.nearestStreet, ground: city.industrial ? city.ground : undefined, modelled: true } ), listed );
+	const yards = await slow( 'yards', districtParts( city.docks || city.industrial ? { ...NONE, industrial: city.industrial, cranes: city.cranes ?? [] } : NONE, at, footprints, { crooked: city.crooked, fences: city.yardFences, outdoors: hasDrives( city.origin ), skip: ( e, n ) => !! work.skip?.( e, n ) || onSquare( e, n ), roadsNear: work.roadsNear, nearestRoad: work.nearestRoad, nearestStreet: work.nearestStreet, ground: city.industrial ? city.ground : undefined, modelled: true } ), listed );
 	if ( ! yards ) return null;
 	settle( yards.group, parent, false );
 	if ( ! await pause() ) return null;
@@ -298,6 +299,7 @@ export async function furnishSquare( square, planted, { models, crowd, look, sma
 			if ( wagons ) put( 'wagons', wagons );
 
 		} ],
+		[ 'home yards', function* () { const made = yield* homeYardParts( planted.yards?.homes ); if ( made ) put( 'homeYards', made ); } ],
 		[ 'truck yards', function* () {
 
 			if ( ! city.tracked ) return;
