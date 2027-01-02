@@ -50,6 +50,8 @@ import { placeWarehouseDoors, warehouseDoorParts } from './warehouse-doors.js';
 import { beforeDoors } from './warehouse-doors-plan.js';
 import { planRanges, rangeSort } from './driving-range-plan.js';
 import { seaDistance } from './shore.js';
+import { buildAloft } from './aloft.js';
+import { planAloft } from './aloft-plan.js';
 import { planRocks, rockOf } from './rocks-plan.js';
 import { rockParts } from './rocks.js';
 import { planSettlers, settlerTest } from './settlers-plan.js';
@@ -1993,6 +1995,14 @@ async function openCity( id, { hold = false } = {} ) {
 				if ( built.rocks ) { built.group.add( built.rocks.group ); if ( built.rocks.solid ) { built.colliders.add( built.rocks.solid ); useFastRaycast( built.rocks.solid ); } console.info( 'City Drive: rocks', built.rocks.count ); }
 
 			} catch ( error ) { console.warn( 'City Drive: no rocks', error ); }
+			// What's up in the air on a fair day: balloons over open country, paragliders along the hills, kites on the beach (aloft.js); ?aloft=0 for none.
+			if ( params.get( 'aloft' ) !== '0' ) try {
+
+				const walled = buildingTest( built.footprints );
+				built.aloft = buildAloft( planAloft( data.ground, { sea: seaDistance( data.ground ), lat: data.origin[ 0 ], lon: data.origin[ 1 ], buildings: built.footprints.length, flying: !! ( data.airfields?.length || data.airport ), small: touch, room: ( e, n ) => ! walled( e, n ) && ! roadsNear( e, n, 8 ) && built.heightAt( e, n ) > 0.7 } ), built.heightAt );
+				if ( built.aloft ) { built.group.add( built.aloft.group ); console.info( 'City Drive: aloft', JSON.stringify( built.aloft.count ) ); }
+
+			} catch ( error ) { console.warn( 'City Drive: nothing aloft', error ); }
 			// What's out on its golf courses: carts, tees' signs and benches, rakes (golf-things.js); ?golf=0 for none.
 			if ( data.golf?.laid && params.get( 'golf' ) !== '0' ) try {
 
@@ -3297,6 +3307,7 @@ renderer.setAnimationLoop( time => {
 	}
 
 	guard( 'flood', () => floods( dt, tide, game.here() ) );
+	guard( 'aloft', () => city?.aloft?.update( dt, camera.position, { calm: daytime.state.night < 0.4 && ! /rain|storm|snow/.test( weather.state.kind ) } ) );
 	guard( 'farms', () => farming( dt, game.here() ) );
 	guard( 'harbour', () => city?.harbour?.update( camera.position, dt, flood.sea ) );
 	guard( 'ferries', () => city?.ferries?.update( dt, flood.sea ) );
