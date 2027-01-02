@@ -1111,7 +1111,7 @@ export function keep( ring, value, cut = null ) {
  */
 export function buildPavement( { roads, size, crossings, field, built, land, at, walkMaterial, landMaterial, fill, surfaceOf = () => 0, onLot = null } ) {
 
-	const walks = new Sheet( [ [ 'uv', 2 ] ] ), verges = new Sheet( [ [ 'color', 3 ], [ 'splat', 4 ], [ 'lay', 3 ] ] );
+	const walks = new Sheet( [ [ 'uv', 2 ] ] ), verges = new Sheet( [ [ 'color', 3 ], [ 'splat', 4 ], [ 'lay', 4 ] ] );
 	const paved = pavedBy( built, field ), highways = field.segments.some( s => s.highway );
 	const edge = size.map( v => v / 2 - 14 );
 
@@ -1158,13 +1158,14 @@ export function buildPavement( { roads, size, crossings, field, built, land, at,
 	const verge = ( x, y, h, s, gravel ) => {
 
 		// (Its place, colour (3 on), splat (6 on), and which way the street runs.)
-		const v = [ - x, h, y, 0, 0, 0, 0, 0, 0, 0, - s.ux, s.uy, 0 ];
+		const v = [ - x, h, y, 0, 0, 0, 0, 0, 0, 0, - s.ux, s.uy, 0, 0 ];
 		built.samples( land.colour, x, y, 3, v, 3 );
 		built.samples( land.splat, x, y, 4, v, 6 );
 		// (In the middle of a town the paving comes right up to it.)
 		if ( gravel ) gravel *= 1 - 0.9 * Math.max( 0, 1 - v[ 6 ] - v[ 7 ] - v[ 8 ] - v[ 9 ] );
 		if ( gravel ) { const hold = 1 - gravel; for ( let k = 6; k < 10; k ++ ) v[ k ] *= hold; v[ 9 ] += gravel; v[ 3 ] += ( 0.36 - v[ 3 ] ) * gravel; v[ 4 ] += ( 0.33 - v[ 4 ] ) * gravel; v[ 5 ] += ( 0.28 - v[ 5 ] ) * gravel; }
 		v[ 12 ] = built.sample( land.lay, x, y, 3, 2 );
+		if ( land.snow ) v[ 13 ] = built.sample( land.snow, x, y, 1, 0 ) / 255;
 		return v;
 
 	};

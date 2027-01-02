@@ -737,25 +737,26 @@ function buildGround( ground, city = null, look = null, close = null ) {
 	if ( close ) {
 
 		// (What it's made of close up: ground-materials.js.)
-		close.land = { colour, ...groundLook( ground, names, city?.roads ?? [], close.built, look?.ground?.gravel ) };
+		close.land = { colour, ...groundLook( ground, names, city?.roads ?? [], close.built, look?.ground?.gravel ), snow: ground.snow };
 		close.material = materialOf( 'land', look );
 		close.dry = look?.ground?.dry;
 		// (The shore's own points, shore.js, after the grid's, look as the nearest of the grid's do.)
 		const { splat, lay } = close.land, own = columns * rows, extra = shore.position.length / 3;
-		const allSplat = new Uint8Array( ( own + extra ) * 4 ), allLay = new Float32Array( ( own + extra ) * 3 );
+		const allSplat = new Uint8Array( ( own + extra ) * 4 ), allLay = new Float32Array( ( own + extra ) * 4 );
 		for ( let i = 0; i < own * 4; i ++ ) allSplat[ i ] = Math.round( splat[ i ] * 255 );
-		allLay.set( lay );
+		// (And how white with snow it is there: snow.js.)
+		for ( let i = 0; i < own; i ++ ) { for ( let k = 0; k < 3; k ++ ) allLay[ i * 4 + k ] = lay[ i * 3 + k ]; allLay[ i * 4 + 3 ] = ( ground.snow?.[ i ] ?? 0 ) / 255; }
 		for ( let i = 0; i < extra; i ++ ) {
 
 			const c = Math.min( columns - 1, Math.max( 0, Math.round( ( - shore.position[ i * 3 ] - ground.west ) / ground.spacing ) ) ), r = Math.min( rows - 1, Math.max( 0, Math.round( ( ground.north - shore.position[ i * 3 + 2 ] ) / ground.spacing ) ) ), from = r * columns + c;
 			// (A quay's wall is stone, whatever grows at the top of it.)
 			for ( let k = 0; k < 4; k ++ ) allSplat[ ( own + i ) * 4 + k ] = shore.walls[ i ] ? 0 : allSplat[ from * 4 + k ];
-			for ( let k = 0; k < 3; k ++ ) allLay[ ( own + i ) * 3 + k ] = allLay[ from * 3 + k ];
+			for ( let k = 0; k < 4; k ++ ) allLay[ ( own + i ) * 4 + k ] = allLay[ from * 4 + k ];
 
 		}
 
 		geometry.setAttribute( 'splat', new BufferAttribute( allSplat, 4, true ) );
-		geometry.setAttribute( 'lay', new BufferAttribute( allLay, 3 ) );
+		geometry.setAttribute( 'lay', new BufferAttribute( allLay, 4 ) );
 
 	}
 	const mesh = new Mesh( geometry, close?.material ?? groundMaterial( palette[ names.indexOf( 'land' ) ] ?? palette[ 0 ], look?.ground?.dry ) );
@@ -2179,6 +2180,8 @@ class Roofs extends Builder {
 
 		super( { colour: true } );
 		this.roof = new Numbers();
+		// How white with snow the next ones are, 0 to 1: kept with what they're laid in (walls.js's roofMaterial).
+		this.white = 0;
 
 	}
 
@@ -2189,7 +2192,7 @@ class Roofs extends Builder {
 
 			const tri = [ points[ 0 ], points[ i ], points[ i + 1 ] ];
 			this.tri( ...tri, null, rgb );
-			for ( const p of tri ) this.roof.push( ...uvOf( p ), tile );
+			for ( const p of tri ) this.roof.push( ...uvOf( p ), tile + this.white * 0.4 );
 
 		}
 
@@ -2199,7 +2202,7 @@ class Roofs extends Builder {
 
 		const before = this.position.length;
 		this.flat( polygon, y, rgb );
-		for ( let i = before; i < this.position.length; i += 3 ) this.roof.three( - this.position.list[ i ] / 4, this.position.list[ i + 2 ] / 4, tile );
+		for ( let i = before; i < this.position.length; i += 3 ) this.roof.three( - this.position.list[ i ] / 4, this.position.list[ i + 2 ] / 4, tile + this.white * 0.4 );
 
 	}
 
@@ -2578,6 +2581,8 @@ function buildBuildings( city, colliders, at, exclude, { parkades = [], wet = nu
 
 	}
 
+	const { snow = null, columns = 0, rows = 0, spacing = 1, west = 0, north = 0 } = city.ground ?? {};
+	const snowOver = ( x, y ) => snow ? snow[ Math.min( rows - 1, Math.max( 0, Math.round( ( north - y ) / spacing ) ) ) * columns + Math.min( columns - 1, Math.max( 0, Math.round( ( x - west ) / spacing ) ) ) ] / 255 : 0;
 	// The passages that might cross a building's walls.
 	const gatesOf = deckGates( city.roads, at );
 	const waysOf = p => {
@@ -2614,6 +2619,7 @@ function buildBuildings( city, colliders, at, exclude, { parkades = [], wet = nu
 		// tower's upper part, a bridge between two) counts from the building it stands on.
 		// (One with nothing mapped under it comes down to the ground rather than float.)
 		const { ground, under } = grade( index, p );
+		roofs.white = snowOver( p[ 0 ].x, p[ 0 ].y );
 		const raised = base10 > 0 && under;
 		const foot = raised ? ground : Math.min( ...p.map( v => at( v.x, v.y ) ) );
 		const base = raised ? ground + dm( base10 ) : foot - 1.5;

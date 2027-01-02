@@ -1036,8 +1036,8 @@ describe( 'City Drive: what the tyres are on', () => {
 	test( 'grass and sand take a track, a street and a bridge over a park don\'t, water none at all', () => {
 
 		assert.equal( tyreGround( {} ), null );
-		assert.deepEqual( tyreGround( { kind: 'green' } ), { soft: true, dust: null } );
-		assert.ok( tyreGround( { kind: 'sand' } ).dust );
+		assert.deepEqual( tyreGround( { kind: 'green' } ), { soft: true, dust: null, ground: 'sod' } );
+		assert.deepEqual( tyreGround( { kind: 'sand' } ), { soft: true, dust: null, ground: 'dirt' } );
 		assert.equal( tyreGround( { kind: 'green', above: 6 } ), null );
 		assert.equal( tyreGround( { kind: 'rock' } ), null );
 		assert.equal( tyreGround( { white: 0.8 } ).soft, true );

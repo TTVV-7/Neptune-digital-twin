@@ -3,6 +3,7 @@ import { lookOf, windOf } from '../weather-rules.js';
 import { flakes, splashes, streaks } from '../weather.js';
 import { RISE, VALUES } from './lighting.js';
 import { visitNote } from './visit.js';
+import { SNOWFALL } from './snow.js';
 
 // City Drive's weather: the main game's looks (weather-rules.js: the same skies, fog, light, rain
 // and snow, and the same falling streaks and flakes from weather.js) on a city we light ourselves,
@@ -245,10 +246,12 @@ export function startWeather( { scene, camera, lights, sky, driver, fog, where, 
 		const key = `${ wet.toFixed( 2 ) },${ white.toFixed( 2 ) },${ grounds.length },${ base.dim.toFixed( 2 ) }`;
 		if ( key === painted ) return;
 		painted = key;
+		// (Open ground and roofs are covered by it: snow.js.)
+		SNOWFALL.snowLaid.value = white;
 		for ( const g of grounds ) {
 
-			g.material.color.copy( g.colour ).multiplyScalar( 1 - 0.28 * wet * g.wets ).lerp( SNOW, white * 0.55 );
-			g.material.emissive?.copy( SNOW ).multiplyScalar( white * 0.2 * base.dim );
+			g.material.color.copy( g.colour ).multiplyScalar( 1 - 0.28 * wet * g.wets ).lerp( SNOW, g.snows ? 0 : white * 0.55 );
+			g.material.emissive?.copy( SNOW ).multiplyScalar( g.snows ? 0 : white * 0.2 * base.dim );
 			// (A wet street shines: it mirrors the sky, and at night the lamps, lighting.js's.)
 			if ( g.rough !== undefined && g.wets === 1 ) g.material.roughness = MathUtils.lerp( g.rough, 0.32, wet );
 
@@ -305,7 +308,7 @@ export function startWeather( { scene, camera, lights, sky, driver, fog, where, 
 
 				if ( ! material?.color || seen.has( material ) ) continue;
 				seen.add( material );
-				grounds.push( { material, colour: material.color.clone(), rough: material.roughness, wets: mesh.name === 'land' ? 0.35 : 1 } );
+				grounds.push( { material, colour: material.color.clone(), rough: material.roughness, wets: mesh.name === 'land' ? 0.35 : 1, snows: material.userData.snows === true } );
 
 			}
 

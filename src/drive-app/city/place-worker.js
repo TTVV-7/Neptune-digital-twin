@@ -53,8 +53,8 @@ async function answer( { id, open, shape, beside, core, blocks } ) {
 		// (Its buildings are drawn from the first square's styles.)
 		openCityKit( core.kit );
 		const { made, buffers } = packSquare( await buildOutskirt( city, { look: core.look, bare: true } ) );
-		const { heights, kinds, moved, canopy } = city.ground;
-		self.postMessage( { id, city, made }, [ ...buffers, heights.buffer, kinds.buffer, moved.buffer, ...( canopy ? [ canopy.buffer ] : [] ) ] );
+		const { heights, kinds, moved, canopy, snow } = city.ground;
+		self.postMessage( { id, city, made }, [ ...buffers, heights.buffer, kinds.buffer, moved.buffer, ...( canopy ? [ canopy.buffer ] : [] ), ...( snow ? [ snow.buffer ] : [] ) ] );
 		return;
 
 	}

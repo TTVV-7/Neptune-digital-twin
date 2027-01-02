@@ -322,6 +322,8 @@ export function createGamepad( { driver, game, card = { open: false } } ) {
 		if ( driver.firing && ! felt.firing ) rumble( 0.22, 130, 1.2 );
 		// Rattling over gravel, in short bursts.
 		if ( driver.rocky > 0.1 && driver.grounded && ( felt.rattle = ( felt.rattle ?? 0 ) + 1 ) % 6 === 0 ) rumble( 0.08 + 0.22 * driver.rocky, 110, 1.3 );
+		// Soft ground's felt too: snow as a slow, low heave, turf as dull thumps.
+		else if ( driver.soft > 0.15 && driver.tread?.heave && driver.grounded && ( felt.heave = ( felt.heave ?? 0 ) + 1 ) % driver.tread.heave[ 0 ] === 0 ) rumble( 0.05 + 0.2 * driver.soft, driver.tread.heave[ 1 ], 0.1 );
 		// (The Driver moves after this in the frame, so on landing vy here is still the fall's.)
 		Object.assign( felt, { grounded: driver.grounded, vy: driver.vy ?? 0, level, firing: !! driver.firing } );
 
