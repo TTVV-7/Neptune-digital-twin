@@ -8223,13 +8223,16 @@ Supporter Pass (or a bonus drive earned or bought with coins, one a day).
 - **The car itself shows a crash** (since 2027-01-01, `src/drive-app/city/car-damage.js`; Tom, Jan 1: the car
   didn't change though wheels and doors flew off it). Each hit dents it where it's met, scrapes it to bare
   metal and crazes its glass; wrecked, it's burnt black. The parts that fly off are its own, cut from its
-  model as it's first driven, and it does without them till it's mended (a wreck's few seconds, or a gas
-  station): wheels from any ride, which bowl away while the car sits down on that corner and grinds along
+  model as it's first driven, and it does without them till it's mended (the Repair button, a wreck's few
+  seconds, or a gas station): wheels from any ride, which bowl away while the car sits down on that corner and grinds along
   in sparks; the pickup's doors and tailgate, which its model has as parts; and on other cars boxes of
   bodywork for doors, hood, trunk and bumpers (`panelsOf()`), dark works showing where they were. A lighter
   hit knocks one loose: it flaps or drags, and comes off a few seconds on. A motorbike keeps its wheels but
   in a wreck. It's all in shader code added to the ride's own materials as they're copied
   (`ride-shine.js`'s `dress()`), which runs only on a hurt car; the parts' shaders are made ahead of time.
+  **Repair** (since 2027-01-02; Tom: "there seems to be no way of repairing it"): a yellow button in the
+  middle at the foot of the screen, or P (which dives instead on the water), there while anything's wrong
+  with the car. It's free and at once (`repair()` in `main.js`).
   The driver's figure and the wheels don't dent. Other players don't see it. Tests:
   `npm run test:city-car-damage`, `npm run test:city-crashes-ui`.
 - **The kerb's own things** (since 2026-12-22, `src/drive-app/city/kerb-kit.js`): name signs at the corners,
@@ -8489,7 +8492,9 @@ City Drive builds a place in the browser from about 12 MB of open map tiles. For
 site's own build does it ahead (`scripts/make-ready-spots.mjs`, run by vite.drive.config.js with the
 same `buildPlace`) into `cities/ready/<id>.gz`, 0.3 to 1 MB each. A pick within 400 m of one starts on
 its nearest street there with no building over it (`under-roof.js`: a ride's put on the topmost thing at
-its spot, so on a street under a building it stood on the roof, as in Monaco and Rome). A place that can't be made is left out with a warning, never failing a
+its spot, so on a street under a building it stood on the roof, as in Monaco and Rome). A place that takes over 45 s is
+tried again on its own after the rest, with up to 2 minutes (5 for all of those): on a slow builder 9 to 11 of
+the big cities used to be missing after a deploy. One that still can't be made is left out with a warning, never failing a
 deploy; a missing or unreadable file, or one over 45 days old, means the page builds it as before.
 `READY_SPOTS=off` skips them in a local build, `/city/?ready=0` skips them in the page.
 

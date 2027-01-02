@@ -364,6 +364,7 @@ export const KEYS = [
 		[ '{R}', '{↺}', '{X}', 'back on the road' ],
 		[ '{Drag}', '{Swipe}', '{Right stick}', 'look around' ],
 		[ '{X}', null, null, 'look behind (hold)' ],
+		[ '{P}', '{Repair}', null, 'repair the car, once it\'s damaged' ],
 	] ],
 	[ 'In the air', [
 		[ '{W} {S}', '{GAS} {BRAKE}', '{Left stick}', 'flip' ],
@@ -622,7 +623,7 @@ export function createCoach( { driver, card, walking, police, onRoad, diving = (
 
 	// On a touch screen, the first place under the chips at the top that's clear of the buttons and
 	// readouts, whatever their layout: in the middle if there's room, else off to a side.
-	const TAKEN = '#chips button, #you, #ranks, #trip-way, #side button, #map, #damage, #wanted, #flood-card, #steer-stick, .dhud-touch button, .dhud-cluster, .dhud-tricks b';
+	const TAKEN = '#chips button, #you, #ranks, #trip-way, #side button, #map, #damage, #repair, #wanted, #flood-card, #steer-stick, .dhud-touch button, .dhud-cluster, .dhud-tricks b';
 	const MARGIN = 6;
 	function place() {
 

@@ -1076,6 +1076,42 @@ function showDamage() {
 
 }
 
+// The Repair button, there while the car's hurt or has lost anything (and not while a wreck's being patched up anyway).
+const repairable = () => driver.active && damage.state.wrecked <= 0 && ( damage.state.car > 0.01 || crashes.worn.state.shown > 0 && ! crashes.worn.state.mending );
+function offerRepair() {
+
+	const button = $( 'repair' ), hidden = ! repairable();
+	if ( button.hidden !== hidden ) button.hidden = hidden;
+	button.classList.toggle( 'afloat', !! float.on );
+
+}
+
+function repair() {
+
+	if ( ! repairable() ) return false;
+	// (Its parts go back on as crashes.js sees it mended; told here too, for a dent that did it no harm.)
+	damage.mend();
+	crashes.mend();
+	hud.flash?.( 'Good as new' );
+	showDamage();
+	offerRepair();
+	return true;
+
+}
+
+$( 'repair' ).addEventListener( 'click', e => {
+
+	repair();
+	e.currentTarget.blur();
+
+} );
+window.addEventListener( 'keydown', e => {
+
+	// (On the water P dives: submarine.js.)
+	if ( e.code === 'KeyP' && ! e.repeat && ! float.on && game.here() && ! e.metaKey && ! e.ctrlKey && ! e.altKey ) repair();
+
+} );
+
 function hurtCar( by ) {
 
 	if ( damage.hurt( by ) ) {
@@ -3286,6 +3322,8 @@ renderer.setAnimationLoop( time => {
 			showDamage();
 
 		}
+
+		offerRepair();
 
 	} );
 
