@@ -4,7 +4,7 @@ import { riseAt, sideOf } from './skate-park.js';
 import { KINDS, figures } from './skaters.js';
 import { childrenOf, play } from './splash-pad.js';
 import { runs } from './turning.js';
-import { loadCrowd } from './walkers.js';
+import { loadCrowd } from './crowd.js';
 
 // The people on a skate park (skate-park.js): each rolls to and fro on a line of its own between the pipes, up one, round, and back; one goes
 // round and round the bowl's side; a couple watch from the deck. The walkers' own shapes, as on the ice (skaters.js), and nothing's fetched until

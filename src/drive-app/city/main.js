@@ -40,7 +40,8 @@ import { planPlazas } from './plazas.js';
 import { kerbParts } from './new-york-kerb.js';
 import { KERBS } from './new-york-plan.js';
 import { slowly } from './slices.js';
-import { buildWalkers, loadCrowd } from './walkers.js';
+import { loadCrowd } from './crowd.js';
+import { buildWalkers } from './walkers.js';
 import { buildCyclists } from './cyclists.js';
 import { buildSkiers } from './skiers.js';
 import { buildStatues, loadStatues } from './statues.js';
@@ -1972,6 +1973,7 @@ async function openCity( id, { hold = false } = {} ) {
 			built.group.add( built.traffic.group );
 			const authors = [ ...new Set( models.credits.filter( c => ! c.own ).map( c => c.author ) ) ];
 			built.modelCredit = authors.length ? ` · Models: ${ authors.join( ', ' ) } (Sketchfab, CC BY 4.0)` : '';
+			built.modelCredit += ' · People: Microsoft Rocketbox (MIT)';
 
 		} catch ( err ) {
 
