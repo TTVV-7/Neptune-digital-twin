@@ -67,6 +67,8 @@ test( 'they are light: a few shapes, plain further off', () => {
 	for ( const { near, far } of Object.values( warehouseShapes() ) ) { assert.ok( near.s.isBufferGeometry && near.lit.isBufferGeometry && near.triangles < 520 ); assert.ok( far.triangles <= 150 ); }
 	const made = run( warehouseDoorParts( plan( [ big ] ) ) );
 	assert.ok( made.count.dock > 7 && made.group.children.length <= 15 );
+	// (An office's glass and a dock's lamp are drawn apart, lit after dark: a mesh near, one far, and that.)
+	assert.equal( run( warehouseDoorParts( [ { kind: 'office', at: [ 0, 0 ], out: [ 0, - 1 ], y: 3, high: 8, seed: 0.4, paint: 0.3 } ] ) ).group.children.length, 3 );
 	assert.equal( run( warehouseDoorParts( [] ) ), null );
 
 } );
