@@ -46,6 +46,10 @@ const COATS = [ 0xffffff, 0xd8d0c0, 0x9fb0c8, 0xc9a9a0, 0xb8c8a8 ];
 
 const hash = ( a, b ) => ( Math.sin( a * 12.9898 + b * 78.233 ) * 43758.5453 % 1 + 1 ) % 1;
 
+const toNearest = ( list = [], e, n ) => { let best = Infinity; for ( let i = 0; i + 1 < list.length; i += 2 ) best = Math.min( best, Math.hypot( list[ i ] / 10 - e, list[ i + 1 ] / 10 - n ) ); return best; };
+/** Whether the map has a give-way sign ( `yields`, [ e, n, ... ] dm ) within `by` m of where a way in ends, and no stop sign ( `halts` ) nearer. */
+export const yieldsAt = ( { yields, halts }, e, n, by ) => { const d = toNearest( yields, e, n ); return d < by && d < toNearest( halts, e, n ); };
+
 /** The sign where a lesser street meets a bigger one: the Americas and southern Africa stop, Japan with a red triangle; the rest give way, but where the map has a stop ( `halts`, [ e, n, ... ] dm ) near. */
 export function signOf( [ lat, lon ] = [ 49, - 123 ], halts = [], e = 0, n = 0 ) {
 
@@ -240,11 +244,13 @@ export function buildStreetLife( city, models, at, { nearestStreet, nearestRoad,
 	const binned = ( city.finds?.kinds.bin ?? 0 ) > 3, posted = ( city.finds?.kinds.post ?? 0 ) > 3;
 
 	// --- stop signs --------------------------------------------------------------------------
-	// At every way into a junction that has to stop (roadnet.js's), so they're where the traffic does.
+	// At every way into a junction that has to stop (roadnet.js's), so they're where the traffic does. Where the map has a give-way sign there
+	// ( `yields`, [ e, n, ... ] dm ), it's that; and at a slip road's end or a roundabout's way in, where nobody has to stop.
 	for ( const junction of net?.junctions ?? [] ) for ( const { edge, node, way, heading, rule } of junction.approaches ) {
 
-		if ( rule !== 'stop' || edge.width < 6 ) continue;
 		const ux = Math.sin( heading ), uy = Math.cos( heading ), back = edge.trim[ way ? 0 : 1 ] + 0.4;
+		const yielding = ( rule !== 'signal' || edge.oneway ) && yieldsAt( city, node.e - ux * back, node.n - uy * back, rule === 'stop' ? 12 : 8 );
+		if ( ! yielding && ( rule !== 'stop' || edge.width < 6 ) ) continue;
 		// (On the side they drive on, short of the junction, facing it. Beside the road, never on it: further back
 		// and out where the corner's another street's.)
 		let spot = null;
@@ -256,7 +262,7 @@ export function buildStreetLife( city, models, at, { nearestStreet, nearestRoad,
 
 		}
 
-		if ( spot ) put( signOf( city.origin, city.halts, node.e, node.n ), spot[ 0 ], spot[ 1 ], heading + Math.PI );
+		if ( spot ) put( yielding ? 'giveway' : signOf( city.origin, city.halts, node.e, node.n ), spot[ 0 ], spot[ 1 ], heading + Math.PI );
 
 	}
 

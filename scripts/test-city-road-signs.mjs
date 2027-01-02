@@ -82,3 +82,13 @@ test( 'they are light, and fall over when hit', () => {
 	assert.equal( run( roadSignParts( [], () => 0, 'usa' ) ), null );
 
 } );
+
+test( 'a way in gives way where the map has the sign, unless a stop sign is nearer', async () => {
+
+	const { yieldsAt } = await import( '../src/drive-app/city/streetlife.js' );
+	assert.equal( yieldsAt( {}, 0, 0, 12 ), false );
+	assert.equal( yieldsAt( { yields: [ 50, 0 ] }, 0, 0, 12 ), true );
+	assert.equal( yieldsAt( { yields: [ 500, 0 ] }, 0, 0, 12 ), false );
+	assert.equal( yieldsAt( { yields: [ 50, 0 ], halts: [ 0, 20 ] }, 0, 0, 12 ), false );
+
+} );
