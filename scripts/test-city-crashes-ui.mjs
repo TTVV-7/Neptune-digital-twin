@@ -175,6 +175,28 @@ test( 'driven hard into a wall the car itself loses parts and is dented, through
 
 } );
 
+test( 'the Repair button and P put the car right, and are there only while it needs it', async () => {
+
+	const button = page.locator( '#repair' );
+	await wait( () => document.getElementById( 'repair' ).hidden );
+	for ( const how of [ () => button.click(), () => page.keyboard.press( 'KeyP' ) ] ) {
+
+		await put( page, run, 26 );
+		await wait( () => window.cityDrive.crashes.worn.state.dents > 0 && ! document.getElementById( 'repair' ).hidden );
+		await wait( () => Math.abs( window.cityDrive.driver.speed ) < 1 );
+		assert.ok( ( await car() ).hurt > 0 );
+		await how();
+		await wait( () => document.getElementById( 'repair' ).hidden && document.getElementById( 'damage' ).hidden );
+		await wait( () => ! window.cityDrive.crashes.worn.state.lost.length && ! window.cityDrive.crashes.worn.state.dents );
+		assert.equal( ( await car() ).hurt, 0 );
+
+	}
+
+	// (Nothing wrong: nothing said.)
+	assert.equal( await page.evaluate( () => window.cityDrive.crashes.worn.state.mending ), false );
+
+} );
+
 test( 'wrecked it is blown up, comes down on its wheels and is mended', async () => {
 
 	const { wrecks } = await now();

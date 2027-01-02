@@ -215,7 +215,7 @@ export function createCarDamage( { small = false, ready = () => {} } = {} ) {
 		get parts() { return car ? car.parts.map( p => p.kind ) : []; },
 		get wheels() { return car ? car.parts.filter( p => p.wheel && p.off ).length : 0; },
 		get dents() { return u.uPush.value.filter( p => p.w > 0 ).length; },
-		get shown() { return u.uWear.value.w; }, get burnt() { return u.uWear.value.y; },
+		get shown() { return u.uWear.value.w; }, get mending() { return mending > 0; }, get burnt() { return u.uWear.value.y; },
 	};
 	const between = ( a, b ) => a + Math.random() * ( b - a );
 

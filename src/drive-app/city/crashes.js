@@ -547,7 +547,17 @@ export function createCrashes( { scene, driver, sfx, small = false, floorAt, rid
 
 	let limit = 0, before = 0, grind = 0;
 	const rubbing = [];
+	// Put back together, and what was lying about's gone back on it.
+	function mend() {
+
+		if ( ! worn.mend() ) return;
+		for ( const bit of bits ) if ( bit.part ) bit.age = Math.max( bit.age, LIE - 0.5 );
+		sfx?.( 'trick', 0.7 );
+
+	}
+
 	return {
+		mend,
 		state, fx,
 		// A ride about to be driven, before its materials are copied; and what they're given (ride-shine.js's dress).
 		wear: pivot => worn.take( pivot ), worn,
@@ -629,14 +639,9 @@ export function createCrashes( { scene, driver, sfx, small = false, floorAt, rid
 
 			if ( driver.active ) {
 
-				// Mended: put back together, and what was lying about's gone back on it.
+				// Mended, however that came about.
 				const much = hurt();
-				if ( much < 0.005 && before >= 0.005 && worn.mend() ) {
-
-					for ( const bit of bits ) if ( bit.part ) bit.age = Math.max( bit.age, LIE - 0.5 );
-					sfx?.( 'trick', 0.7 );
-
-				}
+				if ( much < 0.005 && before >= 0.005 ) mend();
 
 				before = much;
 				const off = worn.update( dt, { hurt: much, speed: driver.speed, grounded: driver.grounded && ! driver.air } );

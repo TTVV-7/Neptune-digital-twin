@@ -110,7 +110,7 @@ async function clear( name ) {
 			const shown = [], said = [];
 			if ( driving ) {
 
-				for ( const s of [ '#damage', '#wanted', '.dhud-score', '.dhud-sonic', '.dhud-boost' ] ) if ( $( s ).hidden ) { $( s ).hidden = false; shown.push( s ); }
+				for ( const s of [ '#damage', '#repair', '#wanted', '.dhud-score', '.dhud-sonic', '.dhud-boost' ] ) if ( $( s ).hidden ) { $( s ).hidden = false; shown.push( s ); }
 				$( '#wanted b' ).textContent = '★★★'; $( '#wanted span' ).textContent = 'Losing them… 10';
 				for ( const [ s, text ] of [ [ '.dhud-points', '128,450' ], [ '.dhud-mult', '×8' ] ] ) { said.push( [ s, $( s ).textContent ] ); $( s ).textContent = text; }
 				// (OVERDRIVE slams in from nearly twice its size: measured once it's landed.)
@@ -129,7 +129,7 @@ async function clear( name ) {
 
 			}
 
-			const all = [ ...document.querySelectorAll( '#you, #goal, #side button, .dhud-touch button, #steer-stick, #map, #damage, #wanted, .dhud-cluster, .credit-chip, .walk-stick, .walk-buttons button, .walk-get-in, .walk-fuel' ) ].filter( b => b.offsetWidth && getComputedStyle( b ).visibility !== 'hidden' );
+			const all = [ ...document.querySelectorAll( '#you, #goal, #side button, .dhud-touch button, #steer-stick, #map, #damage, #repair, #wanted, .dhud-cluster, .credit-chip, .walk-stick, .walk-buttons button, .walk-get-in, .walk-fuel' ) ].filter( b => b.offsetWidth && getComputedStyle( b ).visibility !== 'hidden' );
 			const boxes = all.map( b => [ b.getAttribute( 'aria-label' ) || b.className || b.id || b.textContent.trim(), b.getBoundingClientRect(), b ] );
 			const hits = [];
 			for ( const [ i, [ a, p, element ] ] of boxes.entries() ) {
