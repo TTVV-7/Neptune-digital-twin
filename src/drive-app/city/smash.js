@@ -29,6 +29,8 @@ export const SMASH = {
 	// (In the car parks: lot-things.js.)
 	'lot-corral': [ 'Cart corral', 60, 1.4, 0.03 ],
 	'lot-donate': [ 'Donation bins', 50, 1.2, 0.05 ],
+	// (At the kerb in Canada's suburbs: mail-boxes.js.)
+	'mail-boxes': [ 'Community mailbox', 60, 1.4, 0.05 ],
 	// (Round the houses: home-yards.js.)
 	'home-trampoline': [ 'Trampoline', 60, 1.6, 0.03 ],
 	'home-swings': [ 'Swing set', 50, 1.4, 0.03 ],

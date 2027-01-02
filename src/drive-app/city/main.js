@@ -42,6 +42,8 @@ import { beachZone, planBeach } from './beach-plan.js';
 import { beachParts } from './beach.js';
 import { planSoundWalls, wallSort } from './sound-walls-plan.js';
 import { soundWallParts } from './sound-walls.js';
+import { inCanada, planMailBoxes } from './mail-boxes-plan.js';
+import { mailBoxParts } from './mail-boxes.js';
 import { placeWarehouseDoors, warehouseDoorParts } from './warehouse-doors.js';
 import { beforeDoors } from './warehouse-doors-plan.js';
 import { planRanges, rangeSort } from './driving-range-plan.js';
@@ -1894,6 +1896,15 @@ async function openCity( id, { hold = false } = {} ) {
 				if ( built.lotThings ) { built.group.add( built.lotThings.group ); console.info( 'City Drive: car park things', JSON.stringify( built.lotThings.count ) ); }
 
 			} catch ( error ) { console.warn( 'City Drive: nothing drawn in the car parks', error ); }
+			// Canada's community mailboxes (mail-boxes.js; ?mailboxes=0 for none).
+			if ( inCanada( ...data.origin ) && params.get( 'mailboxes' ) !== '0' ) try {
+
+				const walled = buildingTest( built.footprints ), posts = built.props?.postsBy, lot = lotTest( data.lots );
+				const list = planMailBoxes( data.roads, built.footprints.filter( f => f.house ).map( middleOf ), { half: Math.max( ...data.size ) / 2, most: touch ? 120 : 500, walk: walkTest( walkData ), street: roadsNear, lie: built.heightAt, free: ( e, n ) => ! walled( e, n ) && ! lot?.( e, n ) && ! posts?.( e, n, 1 ).length && ! claimed( e, n ) && ! inYard( data.landmarks, e, n ) } );
+				built.mailBoxes = await slowly( mailBoxParts( list, built.heightAt ), { pause: async () => { await breathe(); return true; } } );
+				if ( built.mailBoxes ) { built.group.add( built.mailBoxes.group ); console.info( 'City Drive: community mailboxes', built.mailBoxes.count ); }
+
+			} catch ( error ) { console.warn( 'City Drive: no community mailboxes', error ); }
 			// What the households keep outdoors (home-yards.js; ?homeyards=0 for none).
 			if ( params.get( 'homeyards' ) !== '0' ) try {
 
@@ -3013,7 +3024,7 @@ function plazaSignsOf( lots, shops, built, data, { trades, small, taken } ) {
 
 }
 
-const NEAR_THINGS = [ [ 'extras', 'district', 'models' ], [ 'streetlife', 'features', 'shops', 'kerb' ], [ 'gardens', 'rooftops', 'fronts', 'entries', 'warehouseDoors', 'wagons', 'truckYards', 'homeYards', 'lotThings', 'beach', 'soundWalls', 'ranges', 'works', 'power', 'worship', 'grounds', 'stands', 'platforms', 'sheds', 'services', 'trades', 'plazaSigns', 'openRoofs', 'gates', 'exitSigns', 'plots', 'poles', 'catenary', 'statues', 'windmills', 'bulk', 'landings', 'breakwaters', 'weirs' ], [ 'streams', 'ditches', 'elevated', 'overpasses' ] ];
+const NEAR_THINGS = [ [ 'extras', 'district', 'models' ], [ 'streetlife', 'features', 'shops', 'kerb' ], [ 'gardens', 'rooftops', 'fronts', 'entries', 'warehouseDoors', 'wagons', 'truckYards', 'homeYards', 'lotThings', 'mailBoxes', 'beach', 'soundWalls', 'ranges', 'works', 'power', 'worship', 'grounds', 'stands', 'platforms', 'sheds', 'services', 'trades', 'plazaSigns', 'openRoofs', 'gates', 'exitSigns', 'plots', 'poles', 'catenary', 'statues', 'windmills', 'bulk', 'landings', 'breakwaters', 'weirs' ], [ 'streams', 'ditches', 'elevated', 'overpasses' ] ];
 const nearLast = { of: null, turn: 0, at: new Vector3(), knocked: 0 };
 function showNear() {
 

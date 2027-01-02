@@ -64,6 +64,8 @@ import { beachZone, planBeach } from './beach-plan.js';
 import { beachParts } from './beach.js';
 import { planSoundWalls, wallSort } from './sound-walls-plan.js';
 import { soundWallParts } from './sound-walls.js';
+import { inCanada, planMailBoxes } from './mail-boxes-plan.js';
+import { mailBoxParts } from './mail-boxes.js';
 import { placeWarehouseDoors, warehouseDoorParts } from './warehouse-doors.js';
 import { beforeDoors } from './warehouse-doors-plan.js';
 import { planRanges, rangeSort } from './driving-range-plan.js';
@@ -325,6 +327,14 @@ export async function furnishSquare( square, planted, { models, crowd, look, sma
 
 			const zone = beachZone( ...city.origin ), list = planBeach( city.ground, { zone, half: city.size[ 0 ] / 2, most: small ? 80 : 500, free: ( e, n, room ) => at( e, n ) > 1.05 && ! roadsNear( e, n, room * 0.6 + 1 ) && ! built( e, n ) && ! skip?.( e, n ) } ), beach = yield* beachParts( list, at, { lat: city.origin[ 0 ], zone } );
 			if ( beach ) put( 'beach', beach );
+
+		} ],
+		[ 'mailBoxes', function* () {
+
+			if ( ! inCanada( ...city.origin ) ) return;
+			const homes = footprints.filter( f => f.house ).map( ( { p } ) => p.reduce( ( sum, v ) => [ sum[ 0 ] + v.x / p.length, sum[ 1 ] + v.y / p.length ], [ 0, 0 ] ) );
+			const made = yield* mailBoxParts( planMailBoxes( city.roads, homes, { half: city.size[ 0 ] / 2, most: small ? 30 : 120, walk: onWalk, street: roadsNear, lie: at, free: ( e, n ) => ! built( e, n ) && ! skip?.( e, n ) && ! planted.props?.postsBy?.( e, n, 1 ).length } ), at );
+			if ( made ) put( 'mailBoxes', made );
 
 		} ],
 		[ 'soundWalls', function* () {
