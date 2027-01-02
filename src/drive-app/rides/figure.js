@@ -2,6 +2,7 @@ import { BufferAttribute, BufferGeometry, Group, MathUtils, Matrix4, Mesh, Quate
 import { clone } from 'three/addons/utils/SkeletonUtils.js';
 import { empty, loadArt } from './art.js';
 import { footAt } from '../foot-follow.js';
+import { createMotion, strideRate, wear } from './figure-moves.js';
 
 // The rides' drivers in their Blender art (scripts/blender/figure.py): one smooth figure on a
 // skeleton, posed for each ride as parts.js's driver() sat its own (hips at `at`, hands on the wheel,
@@ -20,6 +21,8 @@ const _c = new Vector3();
 const _q = new Quaternion();
 const _p = new Quaternion();
 const _m = new Matrix4();
+// A boot's heel and toe, behind and ahead of its ankle (m).
+const SOLE = [ 0.05, - 0.17 ];
 
 // A ride's build with its drivers dressed in the figure, once that's loaded.
 export function withDrivers( build ) {
@@ -222,8 +225,11 @@ export function ride( body, art, { at, hands, jersey, lean = 1.3 } ) {
 // climb (0 to 1, pulling up onto a ledge), wall (-1 left, 0, 1 right: running along a wall) }.
 // `head`: what's on it ('helmet' with its visor, 'road' a bike helmet, 'cap', or 'none', which
 // character.js's hats sit on); `cap` (a bus driver's) the same as head 'cap'. `skin`: its colour;
-// `gold`: the suit in shining gold (character.js's coin extras).
-export function walker( art, { suit, helmet, visor, cap, head = cap ? 'cap' : 'helmet', skin, gold = false } = {} ) {
+// `gold`: the suit in shining gold (character.js's coin extras). `moves` (figure-moves.js's
+// loadMoves()): it walks, runs and stands as real people were caught doing, and pose( state, dt ) then
+// also takes `turning` (°/s, it turning round) and `grounded`; the air, the jetpack and the climbing
+// stay pose's own sums, as does all of it without them.
+export function walker( art, { suit, helmet, visor, cap, head = cap ? 'cap' : 'helmet', skin, gold = false, moves = null } = {} ) {
 
 	const group = new Group();
 	const body = new Group();
@@ -280,7 +286,7 @@ export function walker( art, { suit, helmet, visor, cap, head = cap ? 'cap' : 'h
 	// and arms back along the sides; tuck: curled up in a flip, knees to the chest.
 	// gait: the feet's stride at this speed ({ half, stance }: foot-follow.js's gaitOf), planted while
 	// they're on the ground; without it, the plain swing back and forth.
-	const pose = ( { phase = 0, speed = 0, air = 0, jet = 0, slide = 0, climb = 0, wall = 0, fly = 0, tuck = 0, gait = null } = {} ) => {
+	const made = ( { phase = 0, speed = 0, air = 0, jet = 0, slide = 0, climb = 0, wall = 0, fly = 0, tuck = 0, gait = null } = {} ) => {
 
 		for ( const [ b, q ] of bones ) b.quaternion.copy( q );
 		const run = Math.min( 1, speed / 4 );
@@ -410,8 +416,94 @@ export function walker( art, { suit, helmet, visor, cap, head = cap ? 'cap' : 'h
 
 	};
 
+	const pose = moves ? caught() : made;
 	pose();
-	return { group, pose, height: hip + shoulder.y + 0.3, head: bone( 'head' ), chest: bone( 'chest' ), bone, hip };
+	return { group, pose, height: hip + shoulder.y + 0.3, head: bone( 'head' ), chest: bone( 'chest' ), bone, hip, strideRate: moves ? speed => strideRate( moves, speed ) : null };
+
+	// The pose from real people's moves, `made`'s eased in over it for what they've none of.
+	function caught() {
+
+		for ( const [ b, q ] of bones ) b.quaternion.copy( q );
+		group.updateWorldMatrix( true, true );
+		const frame = body.getWorldQuaternion( new Quaternion() ).invert();
+		const turned = o => o.getWorldQuaternion( new Quaternion() ).premultiply( frame );
+		const worn = moves.bones.map( name => ( { bone: bone( name ), bind: turned( bone( name ) ), up: moves.bones.indexOf( bone( name ).parent.name ), frame: turned( bone( name ).parent ) } ) );
+		const feet = [ [ - 1, 'L' ], [ 1, 'R' ] ].map( ( [ s, n ] ) => ( { s, thigh: bone( `thigh_${ n }` ), shin: bone( `shin_${ n }` ), foot: bone( `foot_${ n }` ), index: moves.bones.indexOf( `foot_${ n }` ), at: new Vector3(), turn: new Quaternion() } ) );
+		const motion = createMotion( moves );
+		const keep = bones.map( () => new Quaternion() ), place = new Vector3(), tip = new Quaternion(), sum = new Vector3();
+		// How much of `made` is in it; a landing's give at the knees; how it leans into getting going and round a bend.
+		let other = 0, give = 0, up = 0, was = 0, push = 0, bank = 0;
+		return ( state = {}, dt = 0 ) => {
+
+			const { speed = 0, air = 0, jet = 0, slide = 0, climb = 0, fly = 0, tuck = 0, wall = 0, turning = 0 } = state;
+			const want = Math.min( 1, Math.max( air * 1.4, jet, slide, climb * 1.6, fly, tuck ) );
+			other += ( want - other ) * ( dt ? 1 - Math.exp( - dt * 15 ) : 1 );
+			if ( other < 0.004 ) other = 0;
+			// (Down from a jump: the longer it was up, the more the knees give.)
+			if ( air > 0 ) up = Math.min( 1, up + dt );
+			else if ( up ) { give = jet || fly ? 0 : Math.min( 0.17, 0.05 + up * 0.16 ); up = 0; }
+			if ( dt ) {
+
+				push += ( MathUtils.clamp( ( speed - was ) / dt * 0.011, - 0.16, 0.2 ) - push ) * ( 1 - Math.exp( - dt * 9 ) );
+				bank += ( MathUtils.clamp( turning * MathUtils.DEG2RAD * speed / 9.8 * 0.45, - 0.3, 0.3 ) - bank ) * ( 1 - Math.exp( - dt * 8 ) );
+
+			}
+
+			was = speed;
+			// (Once it's over, the last of it is what it's eased out of.)
+			if ( want > 0 ) {
+
+				made( state );
+				bones.forEach( ( [ b ], i ) => keep[ i ].copy( b.quaternion ) );
+				place.copy( body.position );
+				tip.copy( body.quaternion );
+
+			}
+
+			const hips = wear( motion.step( state, dt ), worn );
+			// Leaning as one from the feet.
+			body.rotation.set( - push, 0, - bank - wall * 0.25 );
+			body.position.copy( hips ).applyQuaternion( body.quaternion );
+			if ( other > 0 ) {
+
+				bones.forEach( ( [ b ], i ) => b.quaternion.slerp( keep[ i ], other ) );
+				body.position.lerp( place, other );
+				body.quaternion.slerp( tip, other );
+
+			}
+
+			if ( other > 0.5 ) return;
+			// No boot under the ground (two paces mixed can put one there), and the knees giving as it lands.
+			group.updateWorldMatrix( true, true );
+			let low = 0;
+			for ( const foot of feet ) {
+
+				foot.at.setFromMatrixPosition( foot.foot.matrixWorld );
+				group.worldToLocal( foot.at );
+				foot.foot.getWorldQuaternion( foot.turn );
+				_q.fromArray( motion.pose.turns, foot.index * 4 ).premultiply( body.quaternion );
+				for ( const z of SOLE ) low = Math.min( low, sum.set( 0, - ANKLE + 0.003, z ).applyQuaternion( _q ).y + foot.at.y );
+
+			}
+
+			give *= Math.exp( - dt * 7.5 );
+			if ( give < 0.003 ) give = 0;
+			body.position.y -= give;
+			if ( ! give && low > - 0.002 ) return;
+			group.updateWorldMatrix( true, true );
+			for ( const { s, thigh: a, shin: b, foot, at, turn: way } of feet ) {
+
+				// (Each boot back up to where it was, or over the ground, the knee bending for it.)
+				body.worldToLocal( group.localToWorld( sum.copy( at ).setY( at.y - low ) ) );
+				reach( body, a, b, foot, sum.toArray( target ), [ s * 0.1, 0.1, - 1 ] );
+				foot.parent.getWorldQuaternion( _p );
+				foot.quaternion.copy( _p.invert() ).multiply( way );
+
+			}
+
+		};
+
+	}
 
 }
 

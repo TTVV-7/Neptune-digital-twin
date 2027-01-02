@@ -246,10 +246,11 @@ const _box = new Box3();
 let capeGeometry = null;
 
 // The figure (figure.js's walker) in `wear`, with the extras it has on: a hat, sunglasses, a cape.
+// `moves`: figure-moves.js's loadMoves(), to walk as real people do.
 // { group, pose( state, dt ), height }.
-export function buildCharacter( art, wear = {} ) {
+export function buildCharacter( art, wear = {}, moves = null ) {
 
-	const figure = walker( art, wear );
+	const figure = walker( art, { ...wear, moves } );
 	const { group } = figure;
 	// Where the head is, from the art's helmet (in the art's frame, as bound): hats and glasses go
 	// on the figure's head bone in the same place relative to it.
@@ -299,10 +300,12 @@ export function buildCharacter( art, wear = {} ) {
 		height: figure.height,
 		// What the jetpack is strapped to.
 		chest: figure.chest,
+		// Strides a second at a speed, if its moves have a say in it.
+		strideRate: figure.strideRate,
 		// state: figure.js's pose's, and `speed` through the air (m/s) for the cape.
 		pose( state = {}, dt = 0 ) {
 
-			figure.pose( state );
+			figure.pose( state, dt );
 			if ( ! cape ) return;
 			time += dt;
 			const want = Math.min( 1.25, ( state.airSpeed ?? state.speed ?? 0 ) / 7 ) * ( 1 - ( state.fly ?? 0 ) * 0.85 ) + ( state.air ?? 0 ) * 0.15 + ( state.tuck ?? 0 ) * 0.3;
@@ -644,16 +647,19 @@ export function createCharacterPanel( { options, coins, dress = () => ( {} ), sh
 }
 
 // A character to stand on the Garage's turntable: the figure and its jetpack, standing at ease.
-export function characterModel( art, wear ) {
+export function characterModel( art, wear, moves = null ) {
 
 	const group = new Group();
-	const built = buildCharacter( art, wear );
+	const built = buildCharacter( art, wear, moves );
 	group.add( built.group );
 	const pack = buildPack( wear );
 	group.add( pack.group );
 	// As tall as picked (the turntable frames a person the same whatever their height, so it shows).
 	group.scale.setScalar( wear.scale ?? 1 );
 	built.pose( {}, 0 );
+	// (On its back, so it goes with it when it looks round or shakes a leg.)
+	group.updateWorldMatrix( true, true );
+	built.chest?.attach( pack.group );
 	let t = 0;
 	// (The turntable calls it each frame: a breath, the cape stirring, the flames shown off.)
 	group.userData.onDrive = ( { dt = 0, throttle = false } ) => {
