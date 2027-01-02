@@ -194,6 +194,26 @@ export function createCrashFx( { parent, detail = () => 1 } ) {
 
 		},
 
+		// Metal dragged along the road at `at`, its car going at `velocity`: a fan of fine sparks off it, left behind.
+		grind( at, velocity ) {
+
+			for ( let i = 0; i < Math.round( 9 * Math.max( 0.35, Math.min( 1, detail() ) ) ); i ++ ) {
+
+				const slot = sparkNext;
+				sparkNext = ( sparkNext + 1 ) % SPARKS.most;
+				const old = sparks.findIndex( s => s.slot === slot );
+				if ( old >= 0 ) sparks.splice( old, 1 );
+				sparks.push( {
+					slot, thin: 0.4,
+					position: at.clone().addScaledVector( velocity, - Math.random() * 0.05 ),
+					velocity: new Vector3( Math.random() - 0.5, Math.random() * 0.75, Math.random() - 0.5 ).multiplyScalar( 6 ).addScaledVector( velocity, 0.25 + Math.random() * 0.5 ),
+					age: 0, life: between( SPARKS.life ) * 0.8,
+				} );
+
+			}
+
+		},
+
 		// The wreck at `at` (a Vector3 kept up to date by its owner) burns for `seconds`.
 		ignite( at, seconds ) {
 
@@ -262,7 +282,7 @@ export function createCrashFx( { parent, detail = () => 1 } ) {
 				const speed = s.velocity.length();
 				_q.setFromUnitVectors( Z, _v.copy( s.velocity ).divideScalar( Math.max( speed, 1e-3 ) ) );
 				const left = 1 - s.age / s.life;
-				sparkMesh.setMatrixAt( s.slot, _m.compose( s.position, _q, _s.set( left, left, Math.max( 0.05, speed * 0.04 ) ) ) );
+				sparkMesh.setMatrixAt( s.slot, _m.compose( s.position, _q, _s.set( left * ( s.thin ?? 1 ), left * ( s.thin ?? 1 ), Math.max( 0.05, speed * 0.04 * ( s.thin ?? 1 ) ) ) ) );
 
 			}
 
