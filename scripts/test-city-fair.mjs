@@ -3,7 +3,8 @@ import assert from 'node:assert/strict';
 import { test } from 'node:test';
 import { Scene } from 'three';
 import { Parts } from '../src/drive-app/city/bridge-parts.js';
-import { drawCoaster, joinTracks, planCoaster } from '../src/drive-app/city/coasters.js';
+import { coasterTrain, paceOf } from '../src/drive-app/city/coaster-trains.js';
+import { coasterNamed, drawCoaster, drawStation, joinTracks, planCoaster } from '../src/drive-app/city/coasters.js';
 import { parachuteJump, wonderWheel } from '../src/drive-app/city/coney-island.js';
 import { RIDES, planFair } from '../src/drive-app/city/fair-plan.js';
 import { buildFair } from '../src/drive-app/city/fair.js';
@@ -156,5 +157,48 @@ test( 'a great square is paved wherever it is, and a park is not', () => {
 	assert.ok( isPaved( { subtype: 'entertainment', class: 'theme_park' }, null ) );
 	assert.ok( ! isPaved( { subtype: 'park', class: 'park' }, 'moscow' ) );
 	assert.ok( isPaved( { subtype: 'developed', class: 'commercial' }, 'nyc' ) && ! isPaved( { subtype: 'developed', class: 'commercial' }, 'moscow' ), 'nor the ground round shops, but in New York' );
+
+} );
+
+// Playland's in Vancouver, as the map has it (m): four pieces, and no name.
+const PLAYLAND = [
+	[ [ 4526, - 2297 ], [ 4526, - 2301 ], [ 4522, - 2309 ], [ 4512, - 2312 ], [ 4505, - 2308 ], [ 4502, - 2304 ], [ 4501, - 2293 ] ], [ [ 4520, - 2275 ], [ 4526, - 2297 ] ],
+	[ [ 4507, - 2182 ], [ 4508, - 2171 ], [ 4514, - 2167 ], [ 4520, - 2169 ], [ 4522, - 2174 ], [ 4522, - 2180 ], [ 4510, - 2221 ], [ 4520, - 2275 ] ],
+	[ [ 4501, - 2293 ], [ 4501, - 2174 ], [ 4502, - 2169 ], [ 4509, - 2163 ], [ 4519, - 2163 ], [ 4526, - 2167 ], [ 4528, - 2174 ], [ 4529, - 2255 ], [ 4526, - 2267 ], [ 4521, - 2270 ], [ 4512, - 2270 ], [ 4507, - 2268 ], [ 4505, - 2263 ], [ 4505, - 2177 ], [ 4505, - 2170 ], [ 4514, - 2165 ], [ 4523, - 2169 ], [ 4526, - 2175 ], [ 4525, - 2181 ], [ 4516, - 2213 ], [ 4526, - 2258 ], [ 4523, - 2264 ], [ 4516, - 2269 ], [ 4512, - 2268 ], [ 4508, - 2264 ], [ 4507, - 2182 ] ],
+].map( line => ( { line } ) );
+
+test( "Playland's coaster is known by where it is, and has its measured hills whichever way the map runs", () => {
+
+	assert.equal( coasterNamed( 49.2824, - 123.0353 ), 'Playland Wooden Coaster' );
+	assert.equal( coasterNamed( 49.25, - 123.0353 ), '' );
+	const [ one ] = joinTracks( PLAYLAND );
+	for ( const line of [ one.line, one.line.slice().reverse() ] ) {
+
+		const plan = planCoaster( { ...one, line, name: 'Playland Wooden Coaster' } ), high = ( x, y ) => { const p = plan.points.reduce( ( a, b ) => Math.hypot( b.x - x, b.y - y ) < Math.hypot( a.x - x, a.y - y ) ? b : a ); return p.h; };
+		assert.ok( plan.wood );
+		assert.ok( Math.abs( high( 4501, - 2242 ) - 22 ) < 1.5, String( high( 4501, - 2242 ) ) );
+		assert.ok( high( 4501, - 2208 ) < 4 && high( 4514, - 2162.5 ) > 17 && high( 4529, - 2231 ) > 14 && high( 4529, - 2201 ) < 3.5 );
+
+	}
+
+} );
+
+test( 'a train climbs slowly, falls fast, and is back where it started; people get on under a roof', () => {
+
+	const plan = planCoaster( { ...joinTracks( PLAYLAND )[ 0 ], name: 'Playland Wooden Coaster' } ), { times, lap, order } = paceOf( plan );
+	assert.equal( order[ 0 ], order.at( - 1 ) );
+	assert.ok( lap > 50 && lap < 140, String( lap ) );
+	const fastest = Math.min( ...times.slice( 1 ).map( ( t, k ) => t - times[ k ] ) );
+	assert.ok( 2 / fastest > 14 && 2 / fastest < 30, String( 2 / fastest ) );
+	assert.ok( times.every( ( t, k ) => ! k || t > times[ k - 1 ] ) );
+	const scene = new Scene(), train = coasterTrain( plan, () => 30 );
+	scene.add( train );
+	for ( let i = 0; i < 400; i ++ ) turnThings( 0.25, scene );
+	assert.ok( ! [ ...train.instanceMatrix.array ].some( Number.isNaN ) );
+	const m = train.instanceMatrix.array, gap = Math.hypot( m[ 12 ] - m[ 28 ], m[ 13 ] - m[ 29 ], m[ 14 ] - m[ 30 ] );
+	assert.ok( gap > 1.8 && gap < 4.5, String( gap ) );
+	const parts = new Parts( ( [ e, y, n ] ) => ( { x: e, y, z: n } ) );
+	assert.ok( drawStation( parts, plan, () => 30 ) );
+	assert.equal( drawStation( parts, plan, () => 30, () => false ), false );
 
 } );

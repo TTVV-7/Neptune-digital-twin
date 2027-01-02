@@ -34,6 +34,8 @@ export function tileCity( root, { skip = new Set(), shared = new Set( [ 'shop si
 
 		if ( o.userData.cut === 'new' ) cutAlready.push( o );
 		if ( ! o.isMesh || o.isInstancedMesh || o.isBatchedMesh || o.isSkinnedMesh || skip.has( o.name ) || o.userData.square ) return;
+		// (One that's only there to be run into isn't drawn, whole or cut.)
+		if ( ! o.visible ) return;
 		if ( ! o.geometry?.attributes.position || o.geometry.attributes.position.count < BIG ) return;
 		if ( o.geometry.groups.length > 1 || Array.isArray( o.material ) ) return;
 		found.push( o );

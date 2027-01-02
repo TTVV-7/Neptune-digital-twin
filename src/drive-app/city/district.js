@@ -35,6 +35,8 @@ const FENCES_NEAR = TOUCH ? 50 : 90;
 const BOX_PAINT = [ 0x9c3b2e, 0x9c3b2e, 0x1f4e79, 0x1f4e79, 0x2f6b4f, 0xc9772b, 0x8a8d90, 0xd8d6cf, 0x6b2f2a, 0x2a6f8f, 0xb89a2c, 0x3b3f45 ];
 const CRANE_PAINT = [ 0xc4472b, 0x2c5f9e, 0xd99a1e ];
 const SHRUBS = [ 0x3f6d35, 0x355e2e, 0x4f7d3e, 0x6a8a3c, 0xb0577a, 0xc9b24a ];
+// What a back yard has one or two of (home-yards.js), the commoner ones more than once; and how wide round each is, where it isn't 2 m.
+const BACKYARD = [ 'trampoline', 'trampoline', 'swings', 'pool', 'table', 'table', 'fire', 'fire', 'greenhouse', 'line', 'patio', 'patio', 'patio', 'tub', 'gazebo', 'wood' ], WIDE_ONES = { pool: 2.5, patio: 2.4, tub: 1.5, wood: 1.5, table: 1.3, greenhouse: 1.7 };
 const PATHS = [ 0xb9b6ad, 0xa7a49c, 0xc7c2b6, 0x9a7f6c ];
 
 const hash = ( a, b ) => ( Math.sin( a * 12.9898 + b * 78.233 ) * 43758.5453 % 1 + 1 ) % 1;
@@ -337,7 +339,7 @@ function makeBuildingTest( footprints ) {
 export const buildDistrict = ( ...args ) => whole( districtParts( ...args ) );
 
 // The same, a part at a time (slices.js).
-export function* districtParts( extras, at, footprints, { crooked = null, fences = null, skip = null, laid = skip, roadsNear = () => false, nearestRoad = () => null, nearestStreet = nearestRoad, shop = null, ground = null, modelled = false, timber = false, onWalk = null } = {} ) {
+export function* districtParts( extras, at, footprints, { crooked = null, fences = null, skip = null, laid = skip, roadsNear = () => false, nearestRoad = () => null, nearestStreet = nearestRoad, shop = null, ground = null, modelled = false, timber = false, onWalk = null, outdoors = false } = {} ) {
 
 	const colliders = new Group();
 	colliders.name = 'district';
@@ -551,6 +553,8 @@ export function* districtParts( extras, at, footprints, { crooked = null, fences
 	const yardTrees = [];
 	// What's laid on the yards' ground, for grass.js to keep off: [ east, north, heading, across, along ].
 	const paving = [];
+	// What the households keep outdoors, for home-yards.js to draw: [ kind, east, north, height, heading, luck ].
+	const homes = [];
 	// The beds a street winds between (flowerbeds.js).
 	if ( crooked ) {
 
@@ -605,7 +609,7 @@ export function* districtParts( extras, at, footprints, { crooked = null, fences
 		const edge = reach - road[ 2 ] / 2 - 3.4;
 		const depth = edge - front;
 		if ( depth < 0.8 || depth > 30 ) continue;
-		const id = f.index;
+		const id = f.index, first = homes.length;
 		const spot = ( d, s ) => [ c.x + fr.x * d + side.x * s, c.y + fr.y * d + side.y * s ];
 		const heading = Math.atan2( fr.x, fr.y );
 		const door = ( hash( id, 1 ) - 0.5 ) * half * 0.9;
@@ -682,6 +686,17 @@ export function* districtParts( extras, at, footprints, { crooked = null, fences
 				}
 
 			}
+
+		}
+
+		// What stands by the drive: a hoop at its head, the boat or the camper beyond the car, and the carts for the trash by the house.
+		if ( drive !== null && plainFront ) {
+
+			const by = Math.sign( drive ), put = ( kind, d, s, room, turn = 0 ) => { const [ x, y ] = spot( d, s ); if ( [ - 1, 0, 1 ].some( k => { const [ e, n ] = spot( d + k * room * 1.6, s ); return built( e, n, null, room ) || roadsNear( e, n, room ) || skip?.( e, n ); } ) ) return; homes.push( [ kind, x, y, at( x, y ), heading + turn, hash( id, 163 ) ] ); };
+			const luck = hash( id, 160 );
+			if ( outdoors && luck < 0.16 && depth > 7 ) put( 'hoop', front + 0.6, drive + by * 2.1, 0.5, - by * 0.5 );
+			else if ( outdoors && luck < 0.27 ) put( luck < 0.22 ? 'boat' : 'camper', front - 3.4, drive + by * ( luck < 0.22 ? 2.9 : 3.1 ), 1.5 );
+			if ( hash( id, 161 ) < 0.55 ) put( 'carts', front - 1.1, drive - by * 0.05 + by * 2.1, 0.35, by * - Math.PI / 2 );
 
 		}
 
@@ -835,94 +850,22 @@ export function* districtParts( extras, at, footprints, { crooked = null, fences
 				const [ x, y ] = behind( 7.5 + hash( id, 115 ) * 2, s );
 				if ( open( x, y, 2 ) ) {
 
-					const g = at( x, y ), paint = pick( [ 0x8a6b4a, 0x6f7f6a, 0x9c5a4a, 0xb9b6ad, 0x5d6b74 ], id, 116 );
-					box.add( x, g - 0.1, y, heading, 0, 2.6, 2.15, 2.1, paint );
-					box.add( x, g + 2.05, y, heading, 0, 2.9, 0.14, 2.4, 0x4a4d52 );
+					homes.push( [ 'shed', x, y, at( x, y ) - 0.05, heading, hash( id, 116 ) ] );
 
 				}
 
 			}
 
-			// One thing the household has out the back, of several: a trampoline, a swing set, a
-			// paddling pool, a picnic table, a fire pit with chairs, a greenhouse, a washing line or a
-			// barbecue. Each is boxes laid out along the yard (d m behind the house, s m to the side).
-			if ( hash( id, 150 ) < 0.62 ) {
+			// One thing the household has out the back, or two, of several (home-yards.js): d m behind the house, s m to the side.
+			for ( const [ n, share ] of [ [ 0, 0.72 ], [ 1, 0.3 ] ] ) {
 
-				const d0 = 3.6 + hash( id, 151 ) * 3.2, s0 = ( hash( id, 152 ) - 0.5 ) * half * 1.2;
-				const [ cx, cy ] = behind( d0, s0 );
-				if ( open( cx, cy, 2.2 ) ) {
-
-					const g = at( cx, cy );
-					// (along: its size across the yard; deep: front to back.)
-					const piece = ( dd, ds, base, along, tall, deep, hex ) => { const [ x, y ] = behind( d0 + dd, s0 + ds ); box.add( x, g + base, y, heading, 0, along, tall, deep, hex ); };
-					const kind = Math.floor( hash( id, 153 ) * 8 );
-					if ( kind === 0 ) {
-
-						for ( const [ a, b ] of [ [ - 1.3, - 1.3 ], [ 1.3, - 1.3 ], [ - 1.3, 1.3 ], [ 1.3, 1.3 ] ] ) piece( a, b, - 0.1, 0.07, 0.75, 0.07, 0x3a3d40 );
-						piece( 0, 0, 0.6, 3.2, 0.07, 3.2, pick( [ 0x2f6fb5, 0x2f8f5a, 0x8a3fb0 ], id, 154 ) );
-						piece( 0, 0, 0.64, 2.6, 0.05, 2.6, 0x1c1d1f );
-
-					} else if ( kind === 1 ) {
-
-						for ( const side of [ - 1.5, 1.5 ] ) for ( const lean of [ - 0.5, 0.5 ] ) piece( lean, side, - 0.1, 0.09, 2.2, 0.09, 0x4d7a9c );
-						piece( 0, 0, 2.05, 3.1, 0.09, 0.09, 0x4d7a9c );
-						for ( const seat of [ - 0.6, 0.6 ] ) {
-
-							piece( 0, seat, 0.45, 0.45, 0.05, 0.2, pick( [ 0xd94f3c, 0xf0c93c ], id + seat, 155 ) );
-							for ( const rope of [ - 0.2, 0.2 ] ) piece( 0, seat + rope, 0.48, 0.02, 1.6, 0.02, 0x8a8d90 );
-
-						}
-
-					} else if ( kind === 2 ) {
-
-						piece( 0, 0, - 0.05, 2.3, 0.42, 2.3, pick( [ 0x3f8fd0, 0x4fb0a0, 0xe0527a ], id, 154 ) );
-						piece( 0, 0, 0.3, 2.05, 0.08, 2.05, 0x8fd3ea );
-
-					} else if ( kind === 3 ) {
-
-						piece( 0, 0, 0.68, 1.8, 0.06, 0.8, 0x8a6a45 );
-						for ( const side of [ - 0.65, 0.65 ] ) piece( side, 0, 0.4, 1.8, 0.05, 0.28, 0x8a6a45 );
-						for ( const end of [ - 0.7, 0.7 ] ) piece( 0, end, - 0.1, 0.08, 0.8, 1.4, 0x6a5238 );
-
-					} else if ( kind === 4 ) {
-
-						piece( 0, 0, - 0.1, 1.1, 0.42, 1.1, 0x8f8b84 );
-						piece( 0, 0, 0.3, 0.8, 0.04, 0.8, 0x2a2523 );
-						for ( const [ a, b ] of [ [ - 1.5, 0 ], [ 1.1, 1.1 ], [ 1.1, - 1.1 ] ] ) {
-
-							piece( a, b, 0.3, 0.55, 0.06, 0.55, pick( [ 0x4f7a5f, 0xb5523f, 0x3f5f8a ], id, 156 ) );
-							piece( a * 1.15, b * 1.15, 0.3, 0.55, 0.5, 0.07, pick( [ 0x4f7a5f, 0xb5523f, 0x3f5f8a ], id, 156 ) );
-							piece( a, b, - 0.1, 0.45, 0.4, 0.45, 0x5a5d60 );
-
-						}
-
-					} else if ( kind === 5 ) {
-
-						piece( 0, 0, - 0.1, 2.4, 1.9, 3.1, 0xcfe6e0 );
-						piece( 0, 0, 1.8, 2.6, 0.5, 0.12, 0xe8ebe6 );
-						piece( 0, 0, 1.78, 2.5, 0.06, 3.2, 0xe8ebe6 );
-						piece( 0, 0, - 0.1, 2.5, 0.3, 3.2, 0x8f8b84 );
-
-					} else if ( kind === 6 ) {
-
-						for ( const end of [ - 2, 2 ] ) {
-
-							piece( 0, end, - 0.1, 0.08, 2, 0.08, 0x8a8d90 );
-							piece( 0, end, 1.85, 0.07, 0.07, 1.2, 0x8a8d90 );
-
-						}
-
-						for ( const [ k, hex ] of [ 0xf2f0e6, 0x4f7fc0, 0xe0527a, 0xf0c93c ].entries() ) piece( ( k % 2 ? 0.3 : - 0.3 ), - 1.3 + k * 0.85, 1.0, 0.6, 0.8, 0.03, hex );
-
-					} else {
-
-						piece( 0, 0, 0.55, 1.1, 0.4, 0.55, 0x1f2123 );
-						for ( const [ a, b ] of [ [ - 0.2, - 0.45 ], [ 0.2, - 0.45 ], [ - 0.2, 0.45 ], [ 0.2, 0.45 ] ] ) piece( a, b, - 0.1, 0.05, 0.7, 0.05, 0x3a3d40 );
-						piece( 0, 0.85, 0.5, 0.5, 0.04, 0.5, 0x8a6a45 );
-
-					}
-
-				}
+				if ( hash( id, 150 + n * 7 ) > share ) continue;
+				const d = 3.8 + hash( id, 151 + n * 7 ) * 3.4, s = n ? ( hash( id, 152 ) < 0.5 ? 1 : - 1 ) * ( half * 0.6 + 0.6 ) : ( hash( id, 152 ) - 0.5 ) * half * 1.2, kind = BACKYARD[ Math.floor( hash( id, 153 + n * 7 ) * BACKYARD.length ) ];
+				const [ x, y ] = behind( d, s ), wide = WIDE_ONES[ kind ] ?? 2;
+				if ( ! open( x, y, wide + 0.3 ) || homes.some( ( one, i ) => i >= first && Math.hypot( one[ 1 ] - x, one[ 2 ] - y ) < wide + 1.9 ) ) continue;
+				const lies = [ [ 1, 1 ], [ 1, - 1 ], [ - 1, 1 ], [ - 1, - 1 ] ].map( ( [ i, j ] ) => at( x + i * wide * 0.6, y + j * wide * 0.6 ) );
+				if ( Math.max( ...lies ) - Math.min( ...lies ) > 0.7 ) continue;
+				homes.push( [ kind, x, y, at( x, y ) - 0.04, heading + Math.PI, hash( id, 154 + n * 7 ) ] );
 
 			}
 
@@ -976,7 +919,7 @@ export function* districtParts( extras, at, footprints, { crooked = null, fences
 	group.isStill = true;
 
 	return {
-		colliders, group, lanes, yardTrees, paving,
+		colliders, group, lanes, yardTrees, paving, homes,
 		// The cars on the driveways, a square at a time, for models.js to swap for its models near.
 		carCells: cells.filter( cell => cell.mesh.geometry === cars.geometry ).map( cell => {
 

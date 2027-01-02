@@ -6,6 +6,8 @@ import { planCoaster } from './coasters.js';
 const CELL = 2, MOST_RIDES = 26, MOST_STALLS = 50, OVER_ROAD = 5.8;
 // The kinds and how much room each wants (m from its middle), biggest first.
 export const RIDES = { bumpers: 10.5, wheel: 9.5, swings: 9.5, carousel: 9, octopus: 8.6, ship: 8, cups: 7, drop: 4.6 };
+// The best known rides, where they really are, and how many times an ordinary one's size: Santa Monica's wheel, out at the end of its park.
+const KNOWN = [ { kind: 'wheel', at: [ 34.00838, - 118.49824 ], size: 1.55 } ];
 const ORDER = [ 'carousel', 'swings', 'bumpers', 'wheel', 'drop', 'octopus', 'ship', 'cups' ];
 const hash = ( a, b = 0 ) => { const v = Math.sin( a * 127.1 + b * 311.7 ) * 43758.5453; return v - Math.floor( v ); };
 
@@ -79,6 +81,15 @@ export function planFair( city ) {
 	// Which way the nearest path or street is.
 	const toward = ( { e, n } ) => { for ( let r = 3; r < 24; r += 1.5 ) for ( let k = 0; k < 16; k ++ ) { const a = k / 16 * Math.PI * 2, what = cell( e + Math.cos( a ) * r, n + Math.sin( a ) * r ); if ( what === 2 || what === 3 ) return a; } return 0; };
 	const rides = [], stalls = [], went = new Map();
+	for ( const { kind, at: [ la, lo ], size } of city.origin ? KNOWN : [] ) {
+
+		const e = ( lo - city.origin[ 1 ] ) * 111195 * Math.cos( la * Math.PI / 180 ), n = ( la - city.origin[ 0 ] ) * 111195, c = Math.floor( ( e - x0 ) / CELL ), r = Math.floor( ( n - y0 ) / CELL );
+		if ( c < 0 || r < 0 || c >= columns || r >= rows || ! park[ r * columns + c ] ) continue;
+		rides.push( { kind, e, n, turn: toward( { e, n } ), seed: 0, size } );
+		went.set( kind, 1 );
+		take( r * columns + c, RIDES[ kind ] * size + 1 );
+
+	}
 	for ( let turn = 0; turn < MOST_RIDES * 2 && rides.length < MOST_RIDES; turn ++ ) {
 
 		// The next kind round, where it fits; the snuggest place for it, so the bigger ones keep theirs.

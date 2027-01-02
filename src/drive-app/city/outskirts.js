@@ -36,7 +36,7 @@ const NEAR = 250;
 const FURNISH = { small: 200, large: 350 }, UNFURNISH = 250;
 
 // The near things looked through each frame, in turn.
-const NEAR_THINGS = [ [ 'yards', 'models' ], [ 'streetlife', 'shops', 'kerb' ], [ 'gardens', 'rooftops', 'fronts', 'entries', 'works', 'power', 'worship', 'grounds', 'stands', 'platforms', 'sheds', 'services', 'openRoofs', 'gates', 'exitSigns', 'plots', 'poles', 'catenary', 'statues', 'windmills', 'pins', 'bulk', 'landings', 'breakwaters', 'weirs', 'streams', 'ditches' ] ];
+const NEAR_THINGS = [ [ 'yards', 'models' ], [ 'streetlife', 'shops', 'kerb' ], [ 'gardens', 'rooftops', 'fronts', 'entries', 'warehouseDoors', 'wagons', 'truckYards', 'homeYards', 'lotThings', 'beach', 'soundWalls', 'ranges', 'trades', 'works', 'power', 'worship', 'grounds', 'stands', 'platforms', 'sheds', 'services', 'openRoofs', 'gates', 'exitSigns', 'plots', 'poles', 'catenary', 'statues', 'windmills', 'pins', 'bulk', 'landings', 'breakwaters', 'weirs', 'streams', 'ditches' ] ];
 
 // How far (m) from the ride a square is asked for. A phone waits till the ride's on its way to one: asked for
 // from the middle of the first square, a ring of them was built as the page opened, some 250 MB of it, and
@@ -115,7 +115,7 @@ export function farAs( away, e, n, heading, sides ) {
 // last ones null till they've loaded), or nothing; arrivals: arrivals.js's, which brings each square into view a
 // little at a time (all at once without it); prepare( group, shops ): a last
 // change to a square's materials, before their shaders are made; onDrop( tile ): one let go of.
-export function createOutskirts( { data, scene, look = null, shared = {}, shadows = false, flat = new Set(), small = false, tight = false, decodeElevation = null, dress = null, arrivals = null, prepare = null, onDrop = null, onColumn = null } ) {
+export function createOutskirts( { data, scene, look = null, shared = {}, shadows = false, flat = new Set(), small = false, tight = false, decodeElevation = null, dress = null, arrivals = null, prepare = null, onDrop = null, onColumn = null, places: askPlaces = null } ) {
 
 	const H = data.size[ 0 ] / 2, [ lat0, lon0 ] = data.origin, cos = data.cos ?? Math.cos( lat0 * Math.PI / 180 );
 	// The squares' side: about 1.3 km (so each is soon made, and less is held that's out of sight), a whole
@@ -184,6 +184,8 @@ export function createOutskirts( { data, scene, look = null, shared = {}, shadow
 		const began = performance.now();
 		try {
 
+			// (The businesses there, asked for along with it.)
+			const places = askPlaces?.( { lat: lat0 + tile.dy / R * 180 / Math.PI, lon: lon0 + tile.dx / ( R * cos ) * 180 / Math.PI }, S * 0.71 ) ?? null;
 			const { city, raise } = await makeSquare( { lat: lat0 + tile.dy / R * 180 / Math.PI, lon: lon0 + tile.dx / ( R * cos ) * 180 / Math.PI, half: S / 2, dx: tile.dx, dy: tile.dy } );
 			if ( gone || tile.dropped ) return;
 			const fetched = performance.now() - began;
@@ -220,7 +222,7 @@ export function createOutskirts( { data, scene, look = null, shared = {}, shadow
 			if ( kit?.kinds ) try {
 
 				const square = { city, footprints: built.footprints, at: built.heightAt, onWalk: built.onWalk, crossings: built.crossings, under: built.under, roadsNear, town: built.paving };
-				const planted = await plantSquare( square, { ...kit, look, shadows, parent: holder( group, 'planted' ), pause: still( tile ) } );
+				const planted = await plantSquare( square, { ...kit, look, shadows, parent: holder( group, 'planted' ), pause: still( tile ), places } );
 				if ( ! planted ) return;
 				Object.assign( tile, { square, planted, props: planted.props, bytes: weightOf( group ) } );
 				known.set( tile.key, tile.bytes );
@@ -277,7 +279,7 @@ export function createOutskirts( { data, scene, look = null, shared = {}, shadow
 			if ( ! made ) return;
 			tile.near = made;
 			// (What a car runs into, the steps up to the doors, and what it goes down: a street's stairs.)
-			for ( const solid of [ made.fronts?.solid, made.streetlife?.solid, made.stands?.solid, made.platforms?.solid, made.sheds?.solid, made.openRoofs?.solid, made.services?.solid, made.bulk?.solid, made.landings?.solid, made.breakwaters?.solid, made.exitSigns?.solid ] ) if ( solid ) { tile.colliders.add( solid ); solid.updateWorldMatrix( true, false ); useFastRaycast( solid ); }
+			for ( const solid of [ made.fronts?.solid, made.streetlife?.solid, made.stands?.solid, made.platforms?.solid, made.sheds?.solid, made.openRoofs?.solid, made.services?.solid, made.bulk?.solid, made.wagons?.solid, made.truckYards?.solid, made.beach?.solid, made.soundWalls?.solid, made.ranges?.solid, made.trades?.solid, made.landings?.solid, made.breakwaters?.solid, made.exitSigns?.solid ] ) if ( solid ) { tile.colliders.add( solid ); solid.updateWorldMatrix( true, false ); useFastRaycast( solid ); }
 			tile.shopLit = kit.lights?.join( { shops: made.shops?.lights ?? [], at: tile.heightAt, dx: tile.dx, dy: tile.dy } ) ?? null;
 			tile.dressed = { bytes: weightOf( made.group ) + ( made.lawn?.bytes ?? 0 ) + ( made.shops?.bytes ?? 0 ), took: made.took };
 			tile.bytes += tile.dressed.bytes;
@@ -356,6 +358,8 @@ export function createOutskirts( { data, scene, look = null, shared = {}, shadow
 		get ready() { return ready; },
 		// Those in view, or coming into it.
 		get shown() { return hidden ? [] : ready.filter( tile => tile.shown ); },
+		// The dealers' and libraries' names and lights, after dark.
+		glow( much ) { for ( const tile of ready ) for ( const material of tile.near?.trades?.glowing ?? [] ) material.emissiveIntensity = much; },
 		// What the car's rays may hit past the first square.
 		colliders: () => colliders,
 		// The square under a spot, if it's built: its ground, and the spot in its own metres.

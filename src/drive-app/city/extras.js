@@ -179,7 +179,7 @@ function makeCarGeometry() {
  * @param footprints build.js's footprints (their `wet` ones get a deck; `decks`: parkades' tops)
  * @param skip (east, north) => true where nothing should be laid (the hand-made block)
  */
-export function buildExtras( extras, at, footprints, { skip = null, bays = null, sale = null, few = false, shade = null } = {} ) {
+export function buildExtras( extras, at, footprints, { skip = null, bays = null, sale = null, few = false, shade = null, out = null } = {} ) {
 
 	const colliders = new Group();
 	colliders.name = 'extras';
@@ -281,7 +281,9 @@ export function buildExtras( extras, at, footprints, { skip = null, bays = null,
 	// (A built place's car parks, whose tarmac and lines are the ground's own: car-park-shapes.js.)
 	// (A dealer's are for sale, and nobody else's stand among them: trade-plan.js.)
 	const sold = new Set( ( sale ?? [] ).flatMap( ( [ e, n ] ) => [ - 1, 0, 1 ].flatMap( i => [ - 1, 0, 1 ].map( j => `${ Math.round( e / 2 ) + i },${ Math.round( n / 2 ) + j }` ) ) ) );
-	for ( const [ e, n, turn, k, still ] of [ ...carsIn( bays, few ? 70 : 150, shade ).filter( q => ! sold.has( `${ Math.round( q[ 0 ] / 2 ) },${ Math.round( q[ 1 ] / 2 ) }` ) ), ...( sale ?? [] ).map( q => [ ...q, true ] ) ] ) {
+	// (Nor on what a business has standing out, or before its doors.)
+	const blocked = ( [ e, n, turn ] ) => !! out && [ - 1.9, 0, 1.9 ].some( d => out( e + Math.sin( turn ) * d, n + Math.cos( turn ) * d ) );
+	for ( const [ e, n, turn, k, still ] of [ ...carsIn( bays, few ? 70 : 150, shade ).filter( q => ! sold.has( `${ Math.round( q[ 0 ] / 2 ) },${ Math.round( q[ 1 ] / 2 ) }` ) && ! blocked( q ) ), ...( sale ?? [] ).map( q => [ ...q, true ] ) ] ) {
 
 		const key = `${ Math.floor( e / LOT ) },${ Math.floor( n / LOT ) }`;
 		if ( ! parked.has( key ) ) parked.set( key, [] );

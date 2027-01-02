@@ -126,7 +126,7 @@ test( 'the Leaderboard has the loading games, a board for each', async () => {
 	await desk.waitForSelector( '#leaderboard .rows li.me' );
 	assert.match( await desk.textContent( '#leaderboard .rows li' ), /Stacker.*floors/ );
 	assert.equal( await desk.isVisible( '#leaderboard .tabs' ), false, 'all time only' );
-	assert.equal( await desk.locator( '#leaderboard .games button' ).count(), 7 );
+	assert.equal( await desk.locator( '#leaderboard .games button' ).count(), 10 );
 	await shot( desk, '4-leaderboard' );
 	await desk.click( '#leaderboard [data-game="park"]' );
 	await desk.waitForFunction( () => /No one.s on Park it/.test( document.querySelector( '#leaderboard .status' ).textContent ) );

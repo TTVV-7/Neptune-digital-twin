@@ -8261,8 +8261,8 @@ Supporter Pass (or a bonus drive earned or bought with coins, one a day).
 ### The loading games (since 2026-12-20; all-time boards 2026-12-23)
 
 While a city is put together, City Drive shows a small game, a different one each load, with **Next
-game** to go on to another: Keep it up, Tower stack, Balloon pop, Traffic lights, Quick tap, Park it and
-Odd one out. Each has an all-time board (Tom, Dec 23: "it logs your best score and it shows people's
+game** to go on to another: Keep it up, Tower stack, Balloon pop, Traffic lights, Quick tap, Park it, Odd one
+out and, since 2027-01-02, Rush hour, Road jump and Shift up. Each has an all-time board (Tom, Dec 23: "it logs your best score and it shows people's
 all-time bests").
 
 - **The games** are `drive/public/city-warmup.js`, a plain script run in a worker, or on a computer's
@@ -8273,13 +8273,24 @@ all-time bests").
 - **The rules** both sides share are `src/drive-app/loading-games.js`: names, what a score counts, and
   the most a second anyone could get. To add a game: an entry there, in `GAMES` of `city-warmup.js` and
   in `MODES` of `city/index.html`, in the same order (the test checks).
+- **Their pictures** (since 2027-01-02) are City Drive's own cars, walls, trees and street things,
+  rendered in Blender into a sheet for each kind of game in `drive/public/warmup/` (480 KB for all of
+  them; a load fetches the scene, 157 KB, and its own game's, 30 to 130 KB, then the next game's). No game
+  waits for them: till they're in, or if they never come, the plain drawings are shown and play the same.
+  To redo them: `node scripts/unpack-loading-art.mjs IN`, `python scripts/blender/loading-games.py IN
+  SHOTS [names]` (needs bpy), `python scripts/pack-loading-art.py SHOTS`, which also writes where each
+  picture is into `SHEETS` in `city-warmup.js`. Anything painted in play is rendered once white and once
+  black (`name~`), and the paint goes on in between. The sky, the city and the road are drawn to
+  canvases of their own, and again only as the load moves on, so a frame costs little.
+- **Rush hour and Road jump** can't judge a late tap by looking back, as the road has moved on since. In a
+  worker, a crash waits (`hold`) till the page next speaks: a tap from just before it saves the run.
 - **The page's side** is `src/drive-app/city/loading-bests.js`: a run that beats this player's best is
   posted under their nickname, the same player (and account) as the rest of the game. With no nickname,
   the run is kept in the browser (`world-drive.loading-runs`), a line by the Enter button asks for one,
   or a card does once the city's up (once a day at most), and it goes up then. The boards are drawn in
   the game, and are under **Loading games** in City Drive's Leaderboard.
 - **Going straight in** (`&go=1`) lets anyone who's playing finish their game first (`cityLoad.finish`;
-  Tom, Dec 24): in all seven, from the first tap. The score's up for 1.6 s, then they're in; a tap that
+  Tom, Dec 24): in all of them, from the first tap. The score's up for 1.6 s, then they're in; a tap that
   starts another game has that one finished too. Enter goes in at once, and so does no one having played,
   or 20 s with no tap. Nothing of the drive runs meanwhile (`cityLoad.holding`). The Enter button lets
   taps through to the game for its first second. `npm run test:loading-games-finish` plays them all.
