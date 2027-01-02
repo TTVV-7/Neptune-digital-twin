@@ -8,7 +8,7 @@ const BALLOONS = [ [ 38.643, 34.830, 26 ], [ 21.170, 94.860, 14 ], [ 35.195, - 1
 const apart = ( lat, lon, a, b ) => Math.hypot( ( lat - a ) * 111.3, ( lon - b ) * 111.3 * Math.cos( lat * Math.PI / 180 ) );
 
 // How far out they go (m from the middle), and where one that's drifted off comes back in.
-export const ROUND = 2600;
+export const ROUND = 1700;
 
 /**
  * @param ground { columns, rows, spacing, west, north, kinds, kinds_names, heights }
@@ -27,8 +27,8 @@ export function planAloft( ground, { sea = null, lat = 0, lon = 0, buildings = 0
 	const open = share( 'crop', 'meadow' ) > 0.38 && buildings / wide < 420 && Math.abs( lat ) < 58 && high - low < 260;
 	if ( ! flying ) for ( let i = 0, most = Math.round( ( known || ( open ? 4 : 0 ) ) * ( small ? 0.6 : 1 ) ); i < most; i ++ ) {
 
-		const a = luck() * 6.283, r = ( 0.12 + 0.8 * Math.sqrt( luck() ) ) * ROUND * ( known ? 0.8 : 0.7 );
-		balloons.push( { at: [ Math.sin( a ) * r, Math.cos( a ) * r ], up: 70 + 330 * luck() ** 1.4, look: i % 4, hex: Math.floor( luck() * 8 ), seed: luck() } );
+		const a = luck() * 6.283, r = ( 0.12 + 0.8 * Math.sqrt( luck() ) ) * ROUND * 0.9;
+		balloons.push( { at: [ Math.sin( a ) * r, Math.cos( a ) * r ], up: 45 + 290 * luck() ** 1.5, look: i % 4, hex: Math.floor( luck() * 8 ), seed: luck() } );
 
 	}
 	// Steep hills: they go round over the highest ground, where the air goes up it.

@@ -47,7 +47,7 @@ test( 'light to draw, and nothing\'s up on a bad day', () => {
 	for ( const [ name, { near } ] of Object.entries( aloftShapes() ) ) assert.ok( near.attributes.position.count / 3 < 900, `${ name } ${ near.attributes.position.count / 3 }` );
 	const made = buildAloft( planAloft( groundOf( () => 4 ), { lat: 49.1, lon: - 122.5 } ), () => 3 );
 	made.update( 0.016, { x: 0, y: 2, z: 0 } );
-	assert.ok( made.group.visible && made.group.children.every( m => m.visible && m.position.y > 50 && Number.isFinite( m.position.x ) ) );
+	assert.ok( made.group.visible && made.group.children.every( m => m.visible && m.position.y > 35 && Number.isFinite( m.position.x ) ) );
 	made.update( 0.016, { x: 0, y: 2, z: 0 }, { calm: false } );
 	assert.ok( ! made.group.visible );
 	assert.equal( buildAloft( { balloons: [], gliders: [], kites: [] }, () => 0 ), null );
