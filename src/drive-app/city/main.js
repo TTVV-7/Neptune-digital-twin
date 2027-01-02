@@ -1999,8 +1999,8 @@ async function openCity( id, { hold = false } = {} ) {
 			if ( params.get( 'aloft' ) !== '0' ) try {
 
 				const walled = buildingTest( built.footprints );
-				built.aloft = buildAloft( planAloft( data.ground, { sea: seaDistance( data.ground ), lat: data.origin[ 0 ], lon: data.origin[ 1 ], buildings: built.footprints.length, flying: !! ( data.airfields?.length || data.airport ), small: touch, room: ( e, n ) => ! walled( e, n ) && ! roadsNear( e, n, 8 ) && built.heightAt( e, n ) > 0.7 } ), built.heightAt );
-				if ( built.aloft ) { built.group.add( built.aloft.group ); console.info( 'City Drive: aloft', JSON.stringify( built.aloft.count ) ); }
+				built.balloons = buildAloft( planAloft( data.ground, { sea: seaDistance( data.ground ), lat: data.origin[ 0 ], lon: data.origin[ 1 ], buildings: built.footprints.length, flying: !! ( data.airfields?.length || data.airport ), small: touch, room: ( e, n ) => ! walled( e, n ) && ! roadsNear( e, n, 8 ) && built.heightAt( e, n ) > 0.7 } ), built.heightAt );
+				if ( built.balloons ) { built.group.add( built.balloons.group ); console.info( 'City Drive: aloft', JSON.stringify( built.balloons.count ) ); }
 
 			} catch ( error ) { console.warn( 'City Drive: nothing aloft', error ); }
 			// What's out on its golf courses: carts, tees' signs and benches, rakes (golf-things.js); ?golf=0 for none.
@@ -3307,7 +3307,7 @@ renderer.setAnimationLoop( time => {
 	}
 
 	guard( 'flood', () => floods( dt, tide, game.here() ) );
-	guard( 'aloft', () => city?.aloft?.update( dt, camera.position, { calm: daytime.state.night < 0.4 && ! /rain|storm|snow/.test( weather.state.kind ) } ) );
+	guard( 'aloft', () => city?.balloons?.update( dt, camera.position, { calm: daytime.state.night < 0.4 && ! /rain|storm|snow/.test( weather.state.kind ) } ) );
 	guard( 'farms', () => farming( dt, game.here() ) );
 	guard( 'harbour', () => city?.harbour?.update( camera.position, dt, flood.sea ) );
 	guard( 'ferries', () => city?.ferries?.update( dt, flood.sea ) );
