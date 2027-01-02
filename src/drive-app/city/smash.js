@@ -29,6 +29,9 @@ export const SMASH = {
 	// (In the car parks: lot-things.js.)
 	'lot-corral': [ 'Cart corral', 60, 1.4, 0.03 ],
 	'lot-donate': [ 'Donation bins', 50, 1.2, 0.05 ],
+	// (On the golf courses: golf-things.js.)
+	'golf-cart': [ 'Golf cart', 90, 1.1, 0.1 ],
+	'golf-tee': [ 'Tee sign', 40, 1.6, 0.04 ],
 	// (By the roads: road-signs.js.)
 	'road-sign': [ 'Road sign', 30, 0.3, 0.03 ],
 	// (At the kerb in Canada's suburbs: mail-boxes.js.)

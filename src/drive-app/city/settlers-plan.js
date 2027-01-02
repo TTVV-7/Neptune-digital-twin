@@ -22,6 +22,15 @@ export function settlerOf( ring ) {
 
 }
 
+/** Whether a spot's in a tank or close by one: ( e, n ) => bool, or null for a place with none. */
+export function settlerTest( tanks, room = 1.5 ) {
+
+	if ( ! tanks?.length ) return null;
+	const all = tanks.map( ( [ x, y, long, wide, turn = 0 ] ) => ( { x: x / 10, y: y / 10, l: long / 10 + room, s: wide === undefined ? 0 : wide / 10 + room, ux: Math.sin( turn / 100 ), uy: Math.cos( turn / 100 ) } ) );
+	return ( e, n ) => all.some( ( { x, y, l, s, ux, uy } ) => { const dx = e - x, dy = n - y; return s ? Math.abs( dx * ux + dy * uy ) < l && Math.abs( dx * uy - dy * ux ) < s : dx * dx + dy * dy < l * l; } );
+
+}
+
 /**
  * @param tanks settlerOf()'s
  * @param at( e, n ) the ground's height; clear( e, n ) whether a tank may stand there

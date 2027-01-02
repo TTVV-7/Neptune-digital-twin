@@ -49,7 +49,9 @@ import { roadSignParts } from './road-signs.js';
 import { placeWarehouseDoors, warehouseDoorParts } from './warehouse-doors.js';
 import { beforeDoors } from './warehouse-doors-plan.js';
 import { planRanges, rangeSort } from './driving-range-plan.js';
-import { planSettlers } from './settlers-plan.js';
+import { planSettlers, settlerTest } from './settlers-plan.js';
+import { planGolfThings } from './golf-things-plan.js';
+import { golfThingParts } from './golf-things.js';
 import { settlerParts } from './settlers.js';
 import { drivingRangeParts } from './driving-range.js';
 import { buildMetro } from './metro.js';
@@ -1548,7 +1550,7 @@ async function openCity( id, { hold = false } = {} ) {
 		// (Nor over a ramp down to a tunnel.)
 		const onCut = openingTest( built.under.openings );
 		let onTrade = null;
-		const onField = airfieldTest( data.airport ), onPower = powerTest( data.power ), onYard = groundsTest( data.grounds ), onStand = groundsTest( data.stands ), onHillway = groundsTest( data.inclines ), onPlatform = groundsTest( data.platforms ), underShed = groundsTest( data.sheds ), onApron = groundsTest( data.services ), onHeap = groundsTest( data.bulk ), onPlot = groundsTest( data.plots ), underRoof = groundsTest( data.roofs ), onCourse = data.golf ? lotTest( courseRings( data.golf ) ) : null, onMown = data.golf ? lotTest( mownRings( data.golf ) ) : null, taken = ( e, n ) => !! onMown?.( e, n ) || !! onField?.clear( e, n ) || !! onPower?.( e, n ) || !! onYard?.( e, n ) || !! onStand?.( e, n ) || !! onHillway?.( e, n ) || onPlatform?.( e, n ) || underShed?.( e, n ) || onApron?.( e, n ) || onHeap?.( e, n ) || onPlot?.( e, n ) || underRoof?.( e, n ) || onCut( e, n, 0.8 ) || !! built.sports?.on( e, n ) || onFeature( e, n ) || onStream( e, n ) || !! onTrade?.( e, n ),
+		const onField = airfieldTest( data.airport ), onPower = powerTest( data.power ), onYard = groundsTest( data.grounds ), onTank = settlerTest( data.settlers ), onStand = groundsTest( data.stands ), onHillway = groundsTest( data.inclines ), onPlatform = groundsTest( data.platforms ), underShed = groundsTest( data.sheds ), onApron = groundsTest( data.services ), onHeap = groundsTest( data.bulk ), onPlot = groundsTest( data.plots ), underRoof = groundsTest( data.roofs ), onCourse = data.golf ? lotTest( courseRings( data.golf ) ) : null, onMown = data.golf ? lotTest( mownRings( data.golf ) ) : null, taken = ( e, n ) => !! onMown?.( e, n ) || !! onField?.clear( e, n ) || !! onPower?.( e, n ) || !! onYard?.( e, n ) || !! onTank?.( e, n ) || !! onStand?.( e, n ) || !! onHillway?.( e, n ) || onPlatform?.( e, n ) || underShed?.( e, n ) || onApron?.( e, n ) || onHeap?.( e, n ) || onPlot?.( e, n ) || underRoof?.( e, n ) || onCut( e, n, 0.8 ) || !! built.sports?.on( e, n ) || onFeature( e, n ) || onStream( e, n ) || !! onTrade?.( e, n ),
 			// (Trees do grow between a golf course's holes.)
 			claimed = ( e, n ) => onCourse?.( e, n ) || taken( e, n );
 		if ( hero ) built.colliders.add( hero.scene );
@@ -1979,6 +1981,15 @@ async function openCity( id, { hold = false } = {} ) {
 				if ( built.settlers ) { built.group.add( built.settlers.group ); built.colliders.add( built.settlers.solid ); useFastRaycast( built.settlers.solid ); console.info( 'City Drive: sewage works', JSON.stringify( built.settlers.count ) ); }
 
 			} catch ( error ) { console.warn( 'City Drive: no sewage works', error ); }
+			// What's out on its golf courses: carts, tees' signs and benches, rakes (golf-things.js); ?golf=0 for none.
+			if ( data.golf?.laid && params.get( 'golf' ) !== '0' ) try {
+
+				const walled = buildingTest( built.footprints ), posts = built.props?.postsBy, lot = lotTest( data.lots );
+				const plan = planGolfThings( data.golf, { half: Math.max( ...data.size ) / 2, most: touch ? 150 : 400, buildings: built.footprints.map( f => f.p.map( v => [ v.x, v.y ] ) ), lie: built.heightAt, free: ( e, n ) => ! walled( e, n ) && ! roadsNear( e, n, 1.2 ) && ! lot?.( e, n ) && ! posts?.( e, n, 1 ).length && ! inYard( data.landmarks, e, n ) && built.heightAt( e, n ) > 0.6 } );
+				built.golfThings = await slowly( golfThingParts( plan, built.heightAt ), { pause: async () => { await breathe(); return true; } } );
+				if ( built.golfThings ) { built.group.add( built.golfThings.group ); console.info( 'City Drive: golf carts and tees', JSON.stringify( built.golfThings.count ) ); }
+
+			} catch ( error ) { console.warn( 'City Drive: nothing out on the golf courses', error ); }
 			// Its golf driving ranges: bays, nets, boards (driving-range.js); ?ranges=0 for none.
 			if ( data.golf?.ranges && params.get( 'ranges' ) !== '0' ) try {
 
@@ -3049,7 +3060,7 @@ function plazaSignsOf( lots, shops, built, data, { trades, small, taken } ) {
 
 }
 
-const NEAR_THINGS = [ [ 'extras', 'district', 'models' ], [ 'streetlife', 'features', 'shops', 'kerb' ], [ 'gardens', 'rooftops', 'fronts', 'entries', 'warehouseDoors', 'wagons', 'truckYards', 'homeYards', 'lotThings', 'mailBoxes', 'roadSigns', 'beach', 'soundWalls', 'ranges', 'settlers', 'works', 'power', 'worship', 'grounds', 'stands', 'platforms', 'sheds', 'services', 'trades', 'plazaSigns', 'openRoofs', 'gates', 'exitSigns', 'plots', 'poles', 'catenary', 'statues', 'windmills', 'bulk', 'landings', 'breakwaters', 'weirs' ], [ 'streams', 'ditches', 'elevated', 'overpasses' ] ];
+const NEAR_THINGS = [ [ 'extras', 'district', 'models' ], [ 'streetlife', 'features', 'shops', 'kerb' ], [ 'gardens', 'rooftops', 'fronts', 'entries', 'warehouseDoors', 'wagons', 'truckYards', 'homeYards', 'lotThings', 'mailBoxes', 'roadSigns', 'beach', 'soundWalls', 'ranges', 'golfThings', 'settlers', 'works', 'power', 'worship', 'grounds', 'stands', 'platforms', 'sheds', 'services', 'trades', 'plazaSigns', 'openRoofs', 'gates', 'exitSigns', 'plots', 'poles', 'catenary', 'statues', 'windmills', 'bulk', 'landings', 'breakwaters', 'weirs' ], [ 'streams', 'ditches', 'elevated', 'overpasses' ] ];
 const nearLast = { of: null, turn: 0, at: new Vector3(), knocked: 0 };
 function showNear() {
 
