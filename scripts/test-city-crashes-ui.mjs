@@ -146,6 +146,35 @@ test( 'down on its roof at speed a car rolls over and over, then drives on', asy
 
 } );
 
+// What the car's missing, what's hanging off it, and how it's hurt and standing.
+const car = () => page.evaluate( () => { const { crashes, damage, driver } = window.cityDrive, { state } = crashes.worn, content = driver.entry.pivot.children[ 0 ]; return { parts: state.parts, lost: state.lost, loose: state.loose, dents: state.dents, hurt: damage.state.car, low: content.position.y, off: driver.entry.pivot.getObjectByName( 'off-door' ) ? 1 : 0 }; } );
+
+test( 'driven hard into a wall the car itself loses parts and is dented, through a pause too, till it\'s mended', async () => {
+
+	await page.evaluate( () => window.cityDrive.damage.mend() );
+	await wait( () => window.cityDrive.crashes.worn.state.ready && ! window.cityDrive.crashes.worn.state.lost.length && ! window.cityDrive.crashes.worn.state.dents );
+	const whole = await car();
+	assert.ok( [ 'wheel', 'door', 'hood', 'bumper' ].every( kind => whole.parts.includes( kind ) ), whole.parts.join() );
+	await put( page, run, 26 );
+	await wait( () => window.cityDrive.crashes.worn.state.dents > 0 && window.cityDrive.crashes.worn.state.lost.length );
+	await wait( () => Math.abs( window.cityDrive.driver.speed ) < 1 );
+	const hit = await car();
+	assert.ok( hit.lost.length >= 2 && hit.hurt > 0, JSON.stringify( hit ) );
+	// Paused and on again: as it was, and the ride measured whole.
+	const length = await page.evaluate( () => window.cityDrive.driver.length );
+	await page.evaluate( () => window.cityDrive.game.pause() );
+	await wait( () => ! window.cityDrive.driver.active );
+	await page.evaluate( () => document.getElementById( 'resume' ).click() );
+	await wait( () => window.cityDrive.driver.active );
+	assert.ok( Math.abs( await page.evaluate( () => window.cityDrive.driver.length ) - length ) < 0.02 );
+	assert.deepEqual( ( await car() ).lost, hit.lost );
+	await page.evaluate( () => window.cityDrive.damage.mend() );
+	await wait( () => ! window.cityDrive.crashes.worn.state.lost.length && ! window.cityDrive.crashes.worn.state.dents );
+	const mended = await car();
+	assert.deepEqual( [ mended.loose, mended.low ], [ [], whole.low ] );
+
+} );
+
 test( 'wrecked it is blown up, comes down on its wheels and is mended', async () => {
 
 	const { wrecks } = await now();
@@ -154,8 +183,10 @@ test( 'wrecked it is blown up, comes down on its wheels and is mended', async ()
 	await wait( was => window.cityDrive.crashes.state.wrecks > was, wrecks );
 	const blown = await now();
 	assert.ok( blown.wrecked > 0 && blown.bits >= 4, JSON.stringify( blown ) );
+	assert.ok( ( await car() ).lost.length >= 4, 'its own doors, wheels and the rest' );
 	await wait( () => window.cityDrive.damage.state.wrecked <= 0 && window.cityDrive.driver.grounded && ! window.cityDrive.driver.air );
 	assert.equal( await page.evaluate( () => window.cityDrive.damage.state.car ), 0 );
+	await wait( () => ! window.cityDrive.crashes.worn.state.lost.length );
 
 } );
 

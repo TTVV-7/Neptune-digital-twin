@@ -59,17 +59,37 @@ export function startShine( { renderer, scene, sky } ) {
 	};
 
 	return {
-		// The ride's own copies of its materials, made ready.
-		dress( pivot ) {
+		// The ride's own copies of its materials, made ready. (Other players' rides come here too: those of a
+		// ride that's gone, or is dressed again, are let go, and no others.) `harm` (car-damage.js): what its
+		// bodywork's given besides, to show a crash.
+		dress( pivot, harm = null ) {
 
-			for ( const { material } of worn ) material.dispose();
-			worn = [];
+			worn = worn.filter( w => {
+
+				const keep = w.pivot !== pivot && w.pivot.parent;
+				if ( ! keep ) w.material.dispose();
+				return keep;
+
+			} );
 			const copies = new Map();
-			const copy = ( material, body ) => {
+			const copy = ( material, body, harmed ) => {
 
-				if ( ! material?.isMeshStandardMaterial ) return material;
-				const key = material.uuid + ( body ? 'b' : '' );
+				const key = material?.uuid + ( body ? 'b' : '' ) + ( harmed ? 'h' : '' );
 				if ( copies.has( key ) ) return copies.get( key );
+				if ( ! material?.isMeshStandardMaterial ) {
+
+					// (A plain one shines with nothing, but it's harmed all the same.)
+					if ( ! harmed ) return material;
+					const plain = material.clone();
+					plain.onBeforeCompile = material.onBeforeCompile;
+					plain.customProgramCacheKey = material.customProgramCacheKey;
+					plain.userData.shared = true;
+					harm.wear( plain );
+					copies.set( key, plain );
+					return plain;
+
+				}
+
 				const glass = material.transparent && material.opacity < 0.95 && ! material.map || GLASS.test( material.name );
 				let made;
 				if ( body && ! material.isMeshPhysicalMaterial && ! TOUCH && ! glass && material.metalness < 0.9 ) {
@@ -87,7 +107,8 @@ export function startShine( { renderer, scene, sky } ) {
 				else if ( body && ! material.isMeshPhysicalMaterial ) made.roughness = Math.min( made.roughness, 0.42 );
 				// (What's dull takes a little less light than what shines.)
 				const share = material.envMap ? material.envMapIntensity : glass ? 1.25 : body ? 0.8 : 1, dull = made.roughness > 0.55 && ! made.clearcoat;
-				worn.push( { material: made, share: dull ? 0.85 * share : share } );
+				if ( harmed ) harm.wear( made );
+				worn.push( { material: made, pivot, share: dull ? 0.85 * share : share } );
 				copies.set( key, made );
 				return made;
 
@@ -95,8 +116,8 @@ export function startShine( { renderer, scene, sky } ) {
 			pivot.traverse( o => {
 
 				if ( ! o.isMesh ) return;
-				const body = o.userData.paint === 'body';
-				o.material = Array.isArray( o.material ) ? o.material.map( m => copy( m, body ) ) : copy( o.material, body );
+				const body = o.userData.paint === 'body', harmed = !! harm?.worn( o );
+				o.material = Array.isArray( o.material ) ? o.material.map( m => copy( m, body, harmed ) ) : copy( o.material, body, harmed );
 
 			} );
 			drawnFor = null;
