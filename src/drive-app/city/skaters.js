@@ -2,7 +2,7 @@ import { BufferGeometry, DynamicDrawUsage, Group, InstancedBufferAttribute, Inst
 import { upNow } from './icon-places.js';
 import { NIGHT } from './lighting.js';
 import { runs } from './turning.js';
-import { FRAMES, crowdPaint, loadCrowd } from './walkers.js';
+import { ROWS, crowdPaint, loadCrowd } from './crowd.js';
 
 // The people skating on a city's rinks (icon-places.js's `skaters`): the walkers' own shapes and clothes, gliding round
 // and round, the good ones out wide, the ones still learning along the boards, a few stood in the middle. Nothing's
@@ -54,7 +54,7 @@ export function figures( crowd, folk, seed, middle, reach ) {
 	for ( let kind = 0; kind < Math.min( KINDS, crowd.kinds.length ); kind ++ ) {
 
 		// (One for every kind, whether any of these are of it or not: `who.id % KINDS` finds its own.)
-		const total = folk.filter( who => who.id % KINDS === kind ).length, row = ( kind * 2 + seed ) % crowd.kinds.length, from = crowd.kinds[ row ];
+		const total = folk.filter( who => who.id % KINDS === kind ).length, row = ( kind * 5 + seed ) % crowd.kinds.length, from = crowd.kinds[ row ];
 		// (The walkers' own points, shared: let go of before this rink's are thrown away, which would take theirs too.)
 		const geometry = new BufferGeometry();
 		for ( const [ name, attribute ] of Object.entries( from.attributes ) ) geometry.setAttribute( name, attribute );
@@ -71,7 +71,7 @@ export function figures( crowd, folk, seed, middle, reach ) {
 		const mesh = new InstancedMesh( geometry, material, Math.max( 1, total ) );
 		mesh.boundingSphere = new Sphere( middle.clone(), reach );
 		mesh.receiveShadow = true;
-		mesh.userData = { kind, row: row * FRAMES };
+		mesh.userData = { kind, row: row * ROWS };
 		meshes.push( mesh );
 
 	}
