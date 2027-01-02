@@ -9,19 +9,26 @@ import { HEAP, LOADER, PLANT, TRUCK } from './quarry-plan.js';
 const TOUCH = typeof navigator !== 'undefined' && navigator.maxTouchPoints > 0;
 const STEEL = 0x9aa0a0, DARK = 0x33373a, BELT = 0x26282a, TYRE = 0x232526, GLASS = 0x2b3a44, PALE = 0xd5d7d2, RAIL = 0xd8b53a, WHITE = 0xffffff;
 // What's dug, in the light and damp; what the plant and the trucks are painted.
-const DUG = [ [ 0x9a978f, 0x86847d ], [ 0xbfa47a, 0xa88f68 ], [ 0x5d5d60, 0x4d4d50 ], [ 0xd9d5c8, 0xc4c0b3 ] ];
+const DUG = [ [ 0x9a978f, 0x86847d ], [ 0xbfa47a, 0xa88f68 ], [ 0x5d5d60, 0x4d4d50 ], [ 0xc6c1b2, 0xb3ae9f ] ];
 const PLANTS = [ 0x3f6f8f, 0xc9a02c, 0x6c7f72, 0xb9bcb6 ], TRUCKS = [ 0xe0a51f, 0xe0a51f, 0xd8d8d2, 0xcf6a24 ];
 
 const box = ( s, x, y, z, w, h, l, hex, sides = 'lrtfn' ) => s.block( x - w / 2, x + w / 2, y, y + h, z - l / 2, z + l / 2, hex, { sides } );
 const roll = k => { const v = Math.sin( k * 91.7 + 3.1 ) * 43758.5453; return v - Math.floor( v ); };
 
-// A heap as it falls off a belt: a cone with a soft top and a rough foot, its foot well down for a slope.
-function cone( s, x, z, r, h, [ light, damp ], sides, seed = 1 ) {
+// A heap as it falls off a belt: a cone with a soft top and a rough foot, its foot well down for a slope; smooth, darker in streaks where it's damp.
+function cone( s, x, z, r, h, [ light ], sides, seed = 1 ) {
 
-	const ring = ( f, y, j ) => Array.from( { length: sides }, ( _, i ) => { const t = i / sides * Math.PI * 2, out = r * f * ( 1 + ( roll( seed * 17 + i + j * 40 ) - 0.5 ) * 0.13 ); return [ x + Math.sin( t ) * out, y, z + Math.cos( t ) * out ]; } );
-	const rings = [ ring( 1.5, - h * 0.5, 0 ), ring( 1, 0, 0 ), ring( 0.52, h * 0.5, 1 ), ring( 0.1, h * 0.96, 2 ) ];
-	for ( let k = 0; k + 1 < rings.length; k ++ ) for ( let i = 0; i < sides; i ++ ) { const j = ( i + 1 ) % sides; s.face( [ rings[ k ][ i ], rings[ k ][ j ], rings[ k + 1 ][ j ], rings[ k + 1 ][ i ] ], roll( i + k * 9 + seed ) < 0.3 ? damp : light ); }
-	s.face( rings.at( - 1 ), light );
+	const LEVELS = sides > 10 ? [ [ 1.5, - 0.5 ], [ 1.02, 0 ], [ 0.77, 0.25 ], [ 0.5, 0.52 ], [ 0.22, 0.82 ], [ 0.07, 0.97 ] ] : [ [ 1.5, - 0.5 ], [ 1.02, 0 ], [ 0.5, 0.52 ], [ 0.1, 0.95 ] ];
+	const spot = ( k, i ) => { i %= sides; const t = i / sides * Math.PI * 2, [ f, up ] = LEVELS[ k ], out = r * f * ( 1 + ( roll( seed * 17 + i ) - 0.5 ) * 0.12 + ( roll( seed * 5 + i * 7 + k * 40 ) - 0.5 ) * 0.07 ); return [ x + Math.sin( t ) * out, h * up, z + Math.cos( t ) * out ]; };
+	const slant = Math.hypot( r, h ), facing = i => { const t = i % sides / sides * Math.PI * 2; return [ Math.sin( t ) * h / slant, r / slant, Math.cos( t ) * h / slant ]; }, tone = ( k, i ) => 0.84 + 0.1 * roll( seed * 3 + i % sides ) + 0.1 * roll( seed + i % sides * 13 + k * 29 ) + 0.06 * k / LEVELS.length;
+	for ( let k = 0; k + 1 < LEVELS.length; k ++ ) for ( let i = 0; i < sides; i ++ ) {
+
+		const four = [ [ k, i ], [ k, i + 1 ], [ k + 1, i + 1 ], [ k + 1, i ] ], from = s.normal.length;
+		s.face( four.map( q => spot( ...q ) ), light );
+		[ 0, 1, 2, 0, 2, 3 ].forEach( ( q, n ) => { const [ a, b ] = four[ q ], out = facing( b ), shade = tone( a, b ); for ( let d = 0; d < 3; d ++ ) { s.normal[ from + n * 3 + d ] = out[ d ]; s.colour[ from + n * 3 + d ] *= shade; } } );
+
+	}
+	s.face( Array.from( { length: sides }, ( _, i ) => spot( LEVELS.length - 1, i ) ), light );
 
 }
 
@@ -64,7 +71,7 @@ function plant( fine, dug ) {
 	const s = new Shape(), sides = fine ? 14 : 8;
 	// The crusher on its legs, the hopper over it that a loader tips into, its motor at one side.
 	s.own = false;
-	for ( const x of [ - 1.7, 1.7 ] ) for ( const z of [ - 33.4, - 27.6 ] ) box( s, x, - 3, z, 0.35, 4.4, 0.35, WHITE );
+	for ( const x of [ - 1.7, 1.7 ] ) for ( const z of [ - 33.4, - 27.6 ] ) box( s, x, - 5, z, 0.35, 6.4, 0.35, WHITE );
 	box( s, 0, 1.4, - 30.5, 3.9, 0.45, 7.4, WHITE, 'lrtbfn' );
 	box( s, 0, 1.85, - 28.6, 2.5, 1.9, 2.6, WHITE );
 	for ( const [ p, q ] of [ [ [ - 1.3, - 34 ], [ 1.3, - 34 ] ], [ [ 1.3, - 34 ], [ 1.3, - 30 ] ], [ [ 1.3, - 30 ], [ - 1.3, - 30 ] ], [ [ - 1.3, - 30 ], [ - 1.3, - 34 ] ] ] ) { const out = ( [ x, z ] ) => [ x * 1.9, 4.5, - 32 + ( z + 32 ) * 1.35 ]; s.face( [ [ p[ 0 ], 1.85, p[ 1 ] ], [ q[ 0 ], 1.85, q[ 1 ] ], out( q ), out( p ) ], WHITE ); }
@@ -73,8 +80,8 @@ function plant( fine, dug ) {
 	for ( const x of [ - 1.45, 1.45 ] ) for ( let k = 0, n = fine ? 12 : 6; k < n; k ++ ) { const at = i => { const t = i / n * Math.PI * 2; return [ 2.8 + Math.cos( t ) * 0.95, - 28.6 + Math.sin( t ) * 0.95 ]; }; s.face( [ [ x, 2.8, - 28.6 ], [ x, ...at( k ) ], [ x, ...at( k + 1 ) ] ], DARK ); }
 	// Up to the screens: a steel tower, three sloping decks in it, stairs up its side and a rail round its top.
 	belt( s, [ 0, 0.9, - 26.4 ], [ 0, 10.6, - 1.2 ], fine );
-	for ( const [ z, y ] of [ [ - 12, 5.6 ], [ - 19, 2.9 ] ] ) for ( const x of [ - 0.75, 0.75 ] ) { s.own = false; s.bar( [ x * 1.7, - 3, z ], [ x, y, z ], 0.18, 0.18, WHITE ); }
-	for ( const x of [ - 2.6, 2.6 ] ) for ( const z of [ - 3, 3 ] ) box( s, x, - 3, z, 0.34, 11.4, 0.34, WHITE );
+	for ( const [ z, y ] of [ [ - 12, 5.6 ], [ - 19, 2.9 ] ] ) for ( const x of [ - 0.75, 0.75 ] ) { s.own = false; s.bar( [ x * 1.9, - 5, z ], [ x, y, z ], 0.18, 0.18, WHITE ); }
+	for ( const x of [ - 2.6, 2.6 ] ) for ( const z of [ - 3, 3 ] ) box( s, x, - 5, z, 0.34, 13.4, 0.34, WHITE );
 	for ( const y of [ 3.6, 8.1 ] ) { for ( const x of [ - 2.6, 2.6 ] ) box( s, x, y, 0, 0.26, 0.34, 6, WHITE, 'lrtb' ); for ( const z of [ - 3, 3 ] ) box( s, 0, y, z, 5.2, 0.34, 0.26, WHITE, 'fntb' ); }
 	for ( const x of [ - 2.6, 2.6 ] ) { s.bar( [ x, 0, - 3 ], [ x, 3.6, 3 ], 0.14, 0.14, WHITE ); if ( fine ) s.bar( [ x, 0, 3 ], [ x, 3.6, - 3 ], 0.14, 0.14, WHITE ); }
 	s.own = true;
@@ -95,7 +102,7 @@ function plant( fine, dug ) {
 
 	}
 	box( s, 4.2, 4.1, - 3.8, 2.1, 0.1, 1.2, STEEL, 'lrtbfn' ); box( s, 4.9, 8.44, 3.5, 3.4, 0.1, 1, STEEL, 'lrtbfn' );
-	for ( const x of [ 3.3, 5.1 ] ) box( s, x, - 3, - 4.2, 0.14, 7.1, 0.14, STEEL );
+	for ( const x of [ 3.3, 5.1 ] ) box( s, x, - 5, - 4.2, 0.14, 9.1, 0.14, STEEL );
 	// The belts out to their heaps, each on a pair of raking legs with wheels under.
 	ARMS.forEach( ( a, k ) => {
 
@@ -105,13 +112,14 @@ function plant( fine, dug ) {
 		s.own = false; s.bar( on( 13, - 1.9, 0.5 ), on( 13, 1.9, 0.5 ), 0.2, 0.2, WHITE );
 		s.own = true;
 		for ( const side of [ - 1.9, 1.9 ] ) { const n = fine ? 9 : 6, at = i => { const t = i / n * Math.PI * 2; return [ 13 + Math.sin( t ) * 0.55, 0.5 + Math.cos( t ) * 0.55 ]; }; for ( const w of [ - 0.16, 0.16 ] ) s.face( Array.from( { length: n }, ( _, i ) => on( at( i )[ 0 ], side + w, at( i )[ 1 ] ) ), TYRE ); for ( let i = 0; i < n; i ++ ) { const p = at( i ), q = at( i + 1 ); s.face( [ on( p[ 0 ], side - 0.16, p[ 1 ] ), on( p[ 0 ], side + 0.16, p[ 1 ] ), on( q[ 0 ], side + 0.16, q[ 1 ] ), on( q[ 0 ], side - 0.16, q[ 1 ] ) ], TYRE ); } }
-		cone( s, ux * HEAPS, uz * HEAPS, 9.2 - k * 0.5, head - 1.6, k === 1 ? dug.map( h => h + 0x0a0a0a ) : dug, sides, k + 2 );
+		s.bar( on( 13, 0, - 4.5 ), on( 13, 0, - 0.04 ), 3.2, 3.2, 0xa8a59b ); s.face( [ on( 11.4, - 1.6, - 0.04 ), on( 14.6, - 1.6, - 0.04 ), on( 14.6, 1.6, - 0.04 ), on( 11.4, 1.6, - 0.04 ) ], 0xa8a59b );
+		cone( s, ux * HEAPS, uz * HEAPS, 9.2 - k * 0.5, head - 1.6, k === 1 ? dug.map( h => h - 0x0c0c0c ) : dug, sides, k + 2 );
 
 	} );
 	// The cabin that runs it, up on a steel box with a window all round, and the generator's.
-	box( s, - 7.5, - 1, - 12, 2.5, 3.6, 6.1, 0x5f7583 );
+	box( s, - 7.5, - 4, - 12, 3.1, 4.05, 6.8, 0xa8a59b ); box( s, - 7.5, 0.05, - 12, 2.5, 2.55, 6.1, 0x5f7583 );
 	box( s, - 7.5, 2.6, - 11, 2.4, 2.5, 3.4, PALE ); box( s, - 7.5, 3.5, - 11, 2.46, 1.05, 3.46, GLASS, 'lrfn' ); box( s, - 7.5, 5.1, - 11, 2.7, 0.14, 3.7, STEEL, 'lrtbfn' );
-	box( s, 7.5, - 1, - 13, 2.5, 3.7, 6.1, 0xc7c9c2 ); box( s, 7.5, 2.7, - 15, 0.3, 1.1, 0.3, DARK );
+	box( s, 7.5, - 4, - 13, 3.1, 4.05, 6.8, 0xa8a59b ); box( s, 7.5, 0.05, - 13, 2.5, 2.65, 6.1, 0xc7c9c2 ); box( s, 7.5, 2.7, - 15, 0.3, 1.1, 0.3, DARK );
 	if ( fine ) for ( const z of [ - 15.2, - 13.9, - 12.6, - 11.3 ] ) for ( const x of [ 6.22, 8.78 ] ) s.face( [ [ x, 0.8, z ], [ x, 0.8, z + 1 ], [ x, 2.2, z + 1 ], [ x, 2.2, z ] ], 0x8d918c );
 	const g = s.geometry();
 	g.userData.triangles = s.triangles;

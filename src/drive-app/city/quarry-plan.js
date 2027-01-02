@@ -7,7 +7,7 @@ const round = ( x, y, r, many = 8 ) => Array.from( { length: many }, ( _, k ) =>
 
 export const PLANT = 0, HEAP = 1, TRUCK = 2, LOADER = 3;
 // How much room each takes round it (m), and how much the ground may fall across it.
-export const ROOM = [ 38, 11, 6, 6 ], FALL = [ 3.4, 3.5, 1.1, 1.1 ];
+export const ROOM = [ 38, 11, 6, 6 ], FALL = [ 2.6, 3.5, 1.1, 1.1 ];
 // The least ground that has a plant (m2), and how far apart two are.
 const ENOUGH = 14000, APART = 420, STEP = 22;
 

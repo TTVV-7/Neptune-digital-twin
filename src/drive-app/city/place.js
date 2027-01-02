@@ -2519,6 +2519,8 @@ export async function buildPlace( { lat, lon, half: asked, most = Infinity, name
 	// (Their ground is what's spilled and driven in, not grass.)
 	const dusty = new Uint8Array( heights.length );
 	for ( const one of loose ) if ( one.stuff !== 'indoors' ) for ( const ring of one.pieces ) paint( ring, 1, dusty );
+	// (And so's a quarry's, all but where its woods still stand.)
+	for ( const [ , ring ] of polygons( 'land_use', p => !! quarryOf( p ) ) ) paint( ring, 2, dusty );
 	// (All the ground a stadium stands on is made level, as its pitch is.)
 	const pads = stands.filter( one => one.ground ).map( one => { const box = boxRound( one.ring ); return [ Math.round( box.x * 10 ), Math.round( box.y * 10 ), box.long, box.wide, Math.round( Math.atan2( box.dir[ 0 ], box.dir[ 1 ] ) * 100 ), 'stadium' ]; } );
 	if ( pads.length ) gradePitches( pads, { heights, columns, rows, spacing, half, wet: i => kinds[ i ] === SEA || kinds[ i ] === LAKE } );
@@ -4027,7 +4029,7 @@ export async function buildPlace( { lat, lon, half: asked, most = Infinity, name
 			const was = kinds[ i ];
 			// (Sand, gravel and whatever else is there by now lie under it as the rest does.)
 			if ( was !== LAND && was !== GREEN || trackside.has( i ) ) { if ( was !== SEA && was !== LAKE && was !== ROCK && whiteAt( r, c ) >= DEEP ) kinds[ i ] = SNOW; continue; }
-			if ( dusty[ i ] ) { kinds[ i ] = whiteAt( r, c ) >= DEEP ? SNOW : BARE; continue; }
+			if ( dusty[ i ] === 1 || dusty[ i ] && seenAt( i ) !== FOREST ) { kinds[ i ] = whiteAt( r, c ) >= DEEP ? SNOW : BARE; continue; }
 			const x = - half + c * spacing, y = half - r * spacing;
 			// (What's seen there from space, if anything is; the trees of a felled wood are gone, whatever the map says.)
 			// (Grass that the map marks in a rebuilt city is mown, as round Pisa's tower, whatever it looks like from space.)
