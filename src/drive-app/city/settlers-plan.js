@@ -18,7 +18,7 @@ export function settlerOf( ring ) {
 	// (One drawn with eight corners is smaller than the circle round it.)
 	if ( ring.length > 6 && area > Math.PI * r * r * 0.82 ) return r > 2.5 && r < 36 ? [ dm( x ), dm( y ), dm( Math.sqrt( area / Math.PI ) ) ] : null;
 	const box = boxOf( ring );
-	return box.full > 0.84 && box.halfS > 1.5 && area < 12000 && box.halfL < 90 ? [ dm( box.at[ 0 ] ), dm( box.at[ 1 ] ), dm( box.halfL ), dm( box.halfS ), Math.round( Math.atan2( box.ux, box.uy ) * 100 ) ] : null;
+	return box.full > 0.78 && box.halfS > 1.5 && area < 12000 && box.halfL < 90 ? [ dm( box.at[ 0 ] ), dm( box.at[ 1 ] ), dm( box.halfL ), dm( box.halfS ), Math.round( Math.atan2( box.ux, box.uy ) * 100 ) ] : null;
 
 }
 
