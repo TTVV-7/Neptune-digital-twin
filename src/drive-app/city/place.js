@@ -1122,7 +1122,7 @@ export async function buildPlace( { lat, lon, half: asked, most = Infinity, name
 			}
 			// (The plant's own tower beside them: bare walls, not somebody's windows.)
 			const silos = list.filter( w => w[ 0 ] === 'silo' );
-			for ( const f of silos.length ? found : [] ) if ( ! f.part && ! f.kind && ! f.subtype && ! ( f.p.num_floors > 0 ) && f.area < 160 && f.top - f.floor > 12 && f.top - f.floor > Math.sqrt( f.area ) * 1.6 && silos.some( w => Math.hypot( w[ 1 ] - f.ring[ 0 ][ 0 ], w[ 2 ] - f.ring[ 0 ][ 1 ] ) < 45 ) ) { f.kind = 'tank'; f.p = { ...f.p, paint: 0xa9aaa4 }; }
+			for ( const f of silos.length ? found : [] ) if ( ! f.part && /^(|silo)$/.test( f.kind ?? '' ) && ! f.subtype && ! ( f.p.num_floors > 0 ) && f.area < 160 && f.top - f.floor > 12 && f.top - f.floor > Math.sqrt( f.area ) * 1.6 && silos.some( w => Math.hypot( w[ 1 ] - f.ring[ 0 ][ 0 ], w[ 2 ] - f.ring[ 0 ][ 1 ] ) < 45 ) ) { f.kind = 'industrial'; f.made = 'industrial'; }
 
 		}
 
