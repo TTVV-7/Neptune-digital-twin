@@ -836,7 +836,7 @@
 						const canvas = document.createElement( 'canvas' );
 						document.body.append( overlay );
 						// A different game each load, in turn (?game=<id> picks one; loading-games.js's).
-						const MODES = [ 'keepup', 'stack', 'balloons', 'lights', 'targets', 'park', 'odd' ];
+						const MODES = [ 'keepup', 'stack', 'balloons', 'lights', 'targets', 'park', 'odd', 'dodge', 'jump', 'gears' ];
 						let turn = 0;
 						try { turn = Number( localStorage.getItem( 'city-warmup-turn' ) ) || 0; localStorage.setItem( 'city-warmup-turn', turn + 1 ); } catch ( e ) { /* private mode */ }
 						const asked = new URLSearchParams( location.search ).get( 'game' );

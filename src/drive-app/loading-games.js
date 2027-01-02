@@ -14,6 +14,9 @@ export const LOADING_GAMES = [
 	{ id: 'targets', name: 'Quick tap', unit: 'in a row', rate: 10, ask: 10 },
 	{ id: 'park', name: 'Park it', unit: 'parked', rate: 2, ask: 3 },
 	{ id: 'odd', name: 'Odd one out', unit: 'in a row', rate: 6, ask: 5 },
+	{ id: 'dodge', name: 'Rush hour', unit: 'rows passed', rate: 2, ask: 10 },
+	{ id: 'jump', name: 'Road jump', unit: 'jumped', rate: 1.2, ask: 8 },
+	{ id: 'gears', name: 'Shift up', unit: 'shifts', rate: 4, ask: 8 },
 ];
 export const loadingGame = id => LOADING_GAMES.find( game => game.id === id ) ?? null;
 

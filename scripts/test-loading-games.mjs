@@ -44,6 +44,9 @@ const PLAYERS = {
 	lights: ( { game, look } ) => { const { lights, lamp } = look(); if ( lights.phase === 'tap' ) { const { x, y } = lamp( lights.order[ lights.at ] ); game.tap( x, y ); } },
 	park: ( { game, look } ) => { const { park } = look(); if ( ! park.parked && Math.abs( park.x - park.bay.x ) < 5 ) game.tap( 5, 200 ); },
 	odd: ( { game, look } ) => { const { odd, cell } = look(); if ( odd.life < odd.full - 0.3 ) { const { x, y } = cell( odd.which ); game.tap( x, y ); } },
+	dodge: ( { game, look } ) => { const { dodge } = look(), row = dodge.rows.find( row => ! row.passed ), shut = lane => row.cars.some( car => car.lane === lane ); if ( row && shut( dodge.lane ) ) game.tap( [ 0, 1, 2 ].filter( lane => ! shut( lane ) ).some( lane => lane < dodge.lane ) ? 0 : 1200, 300 ); },
+	jump: ( { game, look } ) => { const { jump, here, hopes } = look(), block = jump.blocks.find( block => ! block.passed ); if ( block && ! jump.air && block.x - here < hopes * 1.1 ) game.tap( 5, 200 ); },
+	gears: ( { game, look } ) => { const { gears } = look(); if ( Math.abs( gears.x - gears.zone.x ) < gears.zone.half * 0.6 ) game.tap( 5, 200 ); },
 };
 
 describe( 'the games', () => {
@@ -104,9 +107,70 @@ describe( 'the games', () => {
 
 	} );
 
+	test( 'a late gear change counts by where the needle was, and only once', () => {
+
+		const it = play( 'gears' ), off = () => it.look().gears.x - it.look().gears.zone.x;
+		while ( off() < 0 ) it.run( 1 / 60 );
+		const at = it.clock;
+		while ( off() <= it.look().gears.zone.half + 0.01 ) it.run( 1 / 60 );
+		it.game.tap( 5, 200, at );
+		assert.equal( it.look().streak, 1 );
+		it.run( 0.2 );
+		it.game.tap( 5, 200, at );
+		assert.equal( it.look().streak, 1 );
+		assert.equal( it.look().over, null );
+
+	} );
+
+	test( 'a crash waits to hear whether a tap just before it was on its way', () => {
+
+		for ( const id of [ 'dodge', 'jump' ] ) for ( const tapped of [ true, false ] ) {
+
+			const it = play( id ), beside = ( row, from ) => [ 0, 1, 2 ].find( lane => Math.abs( lane - from ) === 1 && ! row.cars.some( car => car.lane === lane ) );
+			const about = () => { const { dodge, jump, here, hopes } = it.look(); return id === 'dodge' ? dodge.rows.some( row => ! row.passed && row.y > 0.35 && row.cars.some( car => car.lane === dodge.lane ) && beside( row, dodge.lane ) !== undefined ) : jump.blocks.some( block => ! block.passed && block.x - here < hopes ); };
+			for ( let i = 0; i < 2000 && ! about(); i ++ ) { it.game.beat(); it.run( 1 / 60 ); }
+			const { dodge } = it.look(), row = dodge?.rows?.find?.( row => ! row.passed ), at = it.clock + 50;
+			// (Nothing more is heard from the page: the road goes on till the two meet, and stops there.)
+			it.run( 0.43 );
+			const was = it.look().streak;
+			it.run( 3 );
+			assert.equal( it.look().over, null, id );
+			assert.equal( it.look().streak, was, id );
+			if ( tapped ) {
+
+				const open = id === 'dodge' ? beside( row, dodge.lane ) : 0;
+				it.game.tap( id === 'dodge' && open > dodge.lane ? 1200 : 0, 300, at );
+
+			}
+			it.game.beat();
+			assert.equal( !! it.look().over, ! tapped, `${ id } ${ tapped }` );
+
+		}
+
+	} );
+
+	test( 'rush hour always has a way through, a lane at most from the last', () => {
+
+		for ( let go = 0; go < 20; go ++ ) {
+
+			const it = play( 'dodge' );
+			let last = null, free = [ 1 ];
+			for ( let i = 0; i < 60 * 30 && ! it.look().over; i ++ ) {
+
+				it.run( 1 / 60 );
+				const row = it.look().dodge.rows.at( - 1 );
+				if ( row && row !== last ) { last = row; const open = [ 0, 1, 2 ].filter( lane => ! row.cars.some( car => car.lane === lane ) ); assert.ok( open.some( lane => free.some( from => Math.abs( lane - from ) < 2 ) ) ); free = open; }
+				PLAYERS.dodge( it );
+
+			}
+
+		}
+
+	} );
+
 	test( 'a countdown waits while the page is too busy to be heard from', () => {
 
-		for ( const id of [ 'odd', 'targets' ] ) {
+		for ( const id of [ 'odd', 'targets', 'dodge', 'jump', 'gears' ] ) {
 
 			const it = play( id );
 			it.game.beat();
