@@ -284,7 +284,7 @@ export function kerbStand( { width, length }, along, taken, postsBy = null ) {
  * @param dx, dy how far east and north the places given are of the scene's own (dress.js's squares)
  * @param packed whether cars fill the kerbs of streets with buildings right along them (a built place)
  */
-export function buildModels( models, extras, at, footprints, { skip = null, roadsNear = () => false, nearestRoad = () => null, onWalk = null, postsBy = null, roads = [], stops = null, carCells = [], lanes = [], claimed = () => false, packed = false, city = null, dx = 0, dy = 0 } = {} ) {
+export function buildModels( models, extras, at, footprints, { skip = null, roadsNear = () => false, nearestRoad = () => null, onWalk = null, postsBy = null, roads = [], stops = null, carCells = [], lanes = [], claimed = () => false, packed = false, city = null, beforeDoor = null, dx = 0, dy = 0 } = {} ) {
 
 	const { kinds } = models, hand = drivesOn( city?.origin );
 	const parkedAt = ( e, n ) => parkedAs( e, n, city?.region ), nobody = carless( city?.region );
@@ -672,7 +672,7 @@ export function buildModels( models, extras, at, footprints, { skip = null, road
 	// Trailers at the loading bays, goods along the walls (works-yards.js); a port's stacks have their own.
 	const stacks = ( extras?.industrial ?? [] ).filter( ( [ , kind ] ) => kind === 'containers' ).map( ( [ ring ] ) => points( ring ) );
 	const taken = ( e, n, by ) => built( e, n, null, by ) || roadsNear( e, n, by ) || !! skip?.( e, n ) || claimed( e, n ) || stacks.some( p => inside( p, e, n ) ) || stands( e, n ) || !! postsBy?.( e, n, by + 0.6 )?.length;
-	const yard = worksSpots( footprints, { at, taken, has: name => !! kinds[ name ] } );
+	const yard = worksSpots( footprints, { at, taken, before: beforeDoor, has: name => !! kinds[ name ] } );
 	for ( const [ name, e, n, heading ] of yard ) {
 
 		put( name, e, n, heading );

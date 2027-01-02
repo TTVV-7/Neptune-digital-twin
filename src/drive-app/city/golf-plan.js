@@ -35,11 +35,11 @@ export function eased( ring, step = 2.2 ) {
 /**
  * @param areas place.js's polygons: [ 3, ring (m), properties, holes ]
  * @param cut( ring ) the part of one inside the square; free( x, y ) whether a course may be there at all
- * @returns { laid: [ [ made, which way it's mown (hundredths of a radian), ring, ...holes ] ], pins: [ [ e, n ] ], rings: the courses' whole grounds }, dm, or null
+ * @returns { laid: [ [ made, which way it's mown (hundredths of a radian), ring, ...holes ] ], pins: [ [ e, n ] ], rings: the courses' whole grounds, ranges: the driving ranges' }, dm, or null
  */
 export function planGolf( areas, { cut = ring => ring, free = () => true, half = Infinity } = {} ) {
 
-	const laid = [], pins = [], rings = [];
+	const laid = [], pins = [], rings = [], ranges = [];
 	for ( const [ , whole, p, holes ] of areas ) {
 
 		const made = MADE[ p.class ], ring = cut( whole );
@@ -51,6 +51,21 @@ export function planGolf( areas, { cut = ring => ring, free = () => true, half =
 		// (Cut at the square's edge it stays as it is, so that it meets the rest of it in the next one.)
 		const whole_ = ring.length === whole.length, soft = whole_ ? eased( ring, made === FAIRWAY ? 6 : 2 ) : ring;
 		laid.push( [ made, Math.round( Math.atan2( box.ux, box.uy ) * 100 ), flat( soft ), ...( holes ?? [] ).map( cut ).filter( hole => hole.length > 2 && areaOf( hole ) > 4 ).map( flat ) ] );
+		// (A driving range whole inside the square: its nets, bays and boards are driving-range.js's; greens to aim at are down its middle.)
+		if ( p.class === 'driving_range' && whole_ && box.halfL > 35 && box.halfS > 14 ) {
+
+			ranges.push( flat( ring ) );
+			const r = Math.min( 7, box.halfS * 0.22 );
+			for ( const t of box.halfL > 75 ? [ - 0.45, 0, 0.45 ] : [ 0 ] ) {
+
+				const mid = [ x + box.ux * box.halfL * t - box.uy * box.halfS * t * 0.5, y + box.uy * box.halfL * t + box.ux * box.halfS * t * 0.5 ];
+				if ( ! inside( ring, ...mid ) ) continue;
+				laid.push( [ GREEN, 0, flat( Array.from( { length: 14 }, ( _, k ) => [ mid[ 0 ] + Math.cos( k / 7 * Math.PI ) * r, mid[ 1 ] + Math.sin( k / 7 * Math.PI ) * r ] ) ) ] );
+				pins.push( mid.map( v => Math.round( v * 10 ) ) );
+
+			}
+
+		}
 		if ( made !== GREEN || Math.abs( x ) > half || Math.abs( y ) > half ) continue;
 		// (Its hole's off the middle, wherever it was cut this week.)
 		const turn = ( Math.abs( Math.round( x * 7 + y * 13 ) ) % 628 ) / 100, off = Math.min( box.halfS * 0.4, 5 ), pin = [ x + Math.cos( turn ) * off, y + Math.sin( turn ) * off ];
@@ -60,7 +75,7 @@ export function planGolf( areas, { cut = ring => ring, free = () => true, half =
 
 	if ( ! laid.length ) return null;
 	laid.sort( ( a, b ) => a[ 0 ] - b[ 0 ] );
-	return { laid, pins, ...rings.length && { rings } };
+	return { laid, pins, ...rings.length && { rings }, ...ranges.length && { ranges } };
 
 }
 

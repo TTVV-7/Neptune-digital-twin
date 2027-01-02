@@ -3,6 +3,7 @@
 // with an ambulance under it, a blue H, and a helipad on the roof.
 import { CanvasTexture, Group, Mesh, MeshLambertMaterial, PlaneGeometry, SRGBColorSpace, Vector3 } from 'three';
 import { Parts, steelPaint } from './bridge-parts.js';
+import { drawFlag, flagOf } from './flags.js';
 import { layYard } from './schoolyard.js';
 
 const FAR = 560;
@@ -116,15 +117,13 @@ export function schoolBus( parts ) {
 }
 
 // A pole with the flag of the country, where that's one of the two whose schools and fire halls always have it out.
-function flag( here, x, z, style, tall = 8 ) {
+export function flag( here, x, z, style, tall = 8 ) {
 
 	if ( style !== 'usa' && style !== 'canada' ) return;
 	here.box( x - 0.05, x + 0.05, - 0.5, tall, z - 0.05, z + 0.05, STEEL );
 	const l = 1.9, h = 1.1, y = tall - 0.1, both = ( a0, a1, y0, y1, hex, by = 0 ) => { for ( const s of [ 1, - 1 ] ) here.quad( [ x + a0, y0, z + s * ( 0.012 + by ) ], [ x + a1, y0, z + s * ( 0.012 + by ) ], [ x + a1, y1, z + s * ( 0.012 + by ) ], [ x + a0, y1, z + s * ( 0.012 + by ) ], [ 0, 0, s ], hex ); };
 	if ( style === 'usa' ) { for ( let k = 0; k < 13; k ++ ) both( 0.05, l, y - h * ( k + 1 ) / 13, y - h * k / 13, k % 2 ? WHITE : 0xb22234 ); both( 0.05, l * 0.4, y - h * 7 / 13, y, 0x2f3a68, 0.006 ); return; }
-	for ( const [ a, b, hex ] of [ [ 0.05, 0.5, 0xd52b1e ], [ 0.5, 1.45, WHITE ], [ 1.45, l, 0xd52b1e ] ] ) both( a, b, y - h, y, hex );
-	const cx = 0.975, cy = y - h / 2;
-	for ( const s of [ 1, - 1 ] ) here.quad( [ x + cx - 0.3, cy, z + s * 0.02 ], [ x + cx, cy - 0.38, z + s * 0.02 ], [ x + cx + 0.3, cy, z + s * 0.02 ], [ x + cx, cy + 0.4, z + s * 0.02 ], [ 0, 0, s ], 0xd52b1e );
+	drawFlag( here, x + 0.05, y, z, flagOf( 'canada' ), h );
 
 }
 
