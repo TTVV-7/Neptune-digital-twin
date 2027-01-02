@@ -19,7 +19,7 @@ import { phoneModels } from '../phone-models.js';
 import { loadVehicle, loadVehicles, plainGlass, rideLocked, specOf } from '../vehicles.js';
 import { loadHero, replacedBy } from './hero.js';
 import { weatherHero } from './surface.js';
-import { gravelRide, onGravel, roughness } from './gravel.js';
+import { FEEL, familyOf, gravelRide, onGravel, roughness } from './gravel.js';
 import { createInsides } from './insides.js';
 import { createDoors } from './doors.js';
 import { insideRing } from './inside-plan.js';
@@ -68,6 +68,7 @@ import { asphaltTop, laidTest, strandedTest } from './pavement.js';
 import { buildRooftops } from './rooftops.js';
 import { coldness, STEAM } from './steam.js';
 import { createChill } from './chill.js';
+import { createGroundSpray } from './ground-spray.js';
 import { createFireworks } from './fireworks.js';
 import { buildSports } from './sports.js';
 import { buildWorks } from './works.js';
@@ -121,7 +122,7 @@ import { buildModels, loadModels, loadNearModels } from './models.js';
 import { buildExtras, loadExtras } from './extras.js';
 import { buildShops, loadShops } from './shops.js';
 import { placeShops, within } from './place-shops.js';
-import { buildFar, cleared, landsEnd, loadFar, placeFar } from './far.js';
+import { buildFar, cleared, landsEnd, loadFar, movedAt, placeFar } from './far.js';
 import { createSoaring, createWideLand, easedFall, heightOn } from './wide-land.js';
 import { tileCity } from './tiles.js';
 import { fileSquares } from './nearby.js';
@@ -730,6 +731,8 @@ const reflections = startReflections( sky.dome.material.uniforms );
 const fireworks = createFireworks( scene );
 // (Exhaust and breath on a cold day.)
 const chill = createChill( scene );
+// What the ride throws up off open ground (ground-spray.js), and which of it it's on just now (gravel.js's familyOf).
+const groundSpray = createGroundSpray( scene );
 const steamSet = Number.isFinite( parseFloat( params.get( 'steam' ) ) ) ? parseFloat( params.get( 'steam' ) ) : null;
 const moving = movingLights();
 // And their beams in the rain (beams.js).
@@ -1784,8 +1787,7 @@ async function openCity( id, { hold = false } = {} ) {
 			drawnBeyond( true );
 
 		}
-		// (Wet winters bring the snow lower on the rain coast.)
-		const asLand = { haze: AIR, snowLine: snowLineAt( spec.place?.lat ?? 0, undefined, spec.place?.lon ) - ( data.raised ?? 0 ) - ( lookOf( spec ).name === 'Rain coast' ? 300 : 0 ), look: lookOf( spec ),
+		const asLand = { haze: AIR, snowLine: snowLineAt( spec.place?.lat ?? 0, undefined, spec.place?.lon ), levelAt: data.ground?.moved ? movedAt( data ) : null, south: ( spec.place?.lat ?? 0 ) < 0, look: lookOf( spec ),
 			squares: () => outskirts && { side: outskirts.side, range: DRAW_RANGE, list: outskirts.shown } };
 		if ( ! land && spec.place && data.ground.moved && params.get( 'far' ) !== '0' ) wideLand = createWideLand( { data, scene, decode: elevationPicture, own: () => farLand, small: touch, space: params.get( 'land' ) !== '0', ...asLand } );
 		if ( ! land && spec.place && params.get( 'far' ) !== '0' ) placeFar( data, { decode: elevationPicture, space: params.get( 'land' ) !== '0', spacing: touch ? 300 : 200 } ).then( far => {
@@ -3309,12 +3311,19 @@ renderer.setAnimationLoop( time => {
 	guard( 'gravel', () => {
 
 		const rolling = here && ! game.walking && driver.grounded && ! driver.aircraft?.on && ! float.on && ! driver.floats;
-		const felt = gravelStep( rolling ? underTyres?.rough ?? 0 : 0, driver.speed, dt ), tilt = driver.waveTilt ??= { pitch: 0, roll: 0 };
+		const white = below.state.zone?.roofed || ! rolling ? 0 : weather.white, family = familyOf( underTyres?.kind ?? ( underTyres?.rough ? 'land' : null ), white );
+		// (Snow on a street is thin: some of the feel of it.)
+		const felt = gravelStep( rolling ? Math.max( underTyres?.rough ?? 0, family === 'snow' ? 0.16 : 0 ) : 0, driver.speed, dt, family ), tilt = driver.waveTilt ??= { pitch: 0, roll: 0 };
 		tilt.pitch += felt.pitch;
 		tilt.roll += felt.roll;
 		tilt.lift = felt.lift;
-		driver.rocky = felt.rocky;
-		driver.crunch = felt.rocky * ( underTyres?.grit ?? 0 );
+		driver.rocky = felt.shake;
+		driver.soft = felt.rocky - felt.shake;
+		if ( family ) driver.tread = FEEL[ family ];
+		driver.crunch = felt.rocky * ( family === 'snow' ? 0.7 : Math.max( underTyres?.grit ?? 0, family === 'sod' ? 0.35 : 0 ) );
+		// Soft ground is heavy going. (Not under boost, which rides over it.)
+		if ( rolling && underTyres?.grip && family && ! driver.firing ) driver.speed -= driver.speed * FEEL[ family ].drag * dt;
+		groundSpray.update( dt, { driver: here && ! game.walking && ! driver.aircraft?.on && ! float.on && ! driver.floats && ! submarine.under ? driver : null, family: driver.grounded && driver.tyreGround()?.ground || null, kind: underTyres?.kind ?? null } );
 
 	} );
 	guard( 'walkers', () => city?.walkers?.update( camera.position, dt, driver, city.traffic, city.trains ) );
