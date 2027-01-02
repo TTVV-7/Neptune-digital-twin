@@ -24,6 +24,18 @@ export function stackOf( ring, area, p, tall ) {
 }
 
 /**
+ * How wide a building that's most likely a silo or a tank is (its radius, m), or 0: round, without a name, a use or floors of its own, and
+ * as tall as a silo is for its width. (A concrete plant's are on the map as no more than that.) Whether it's one for sure goes by where it stands.
+ */
+export function siloOf( ring, area, p, tall ) {
+
+	if ( ring.length < 8 || tall < 7 || tall > 60 || p[ '@name' ] || p.num_floors > 0 || ! /^(|industrial|outbuilding|silo|storage_tank)$/.test( p.class ?? '' ) || ! /^(|industrial|outbuilding|agricultural)$/.test( p.subtype ?? '' ) ) return 0;
+	const x = ring.reduce( ( s, q ) => s + q[ 0 ], 0 ) / ring.length, y = ring.reduce( ( s, q ) => s + q[ 1 ], 0 ) / ring.length, far = ring.map( q => Math.hypot( q[ 0 ] - x, q[ 1 ] - y ) ), r = Math.max( ...far );
+	return r > 1.6 && r < 9 && Math.min( ...far ) > r * 0.78 && area > Math.PI * r * r * 0.8 && tall > r * 1.3 ? r : 0;
+
+}
+
+/**
  * @param things the map's infrastructure: [ kind of shape, ring or spot (m), properties ]
  * @param half the square's half side (m); each is in the square its middle's in
  * @param americas whether water towers are America's, a ball on a stalk or a drum on legs; elsewhere concrete ones

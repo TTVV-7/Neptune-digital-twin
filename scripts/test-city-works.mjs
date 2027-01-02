@@ -1,7 +1,7 @@
 // Storage tanks, silos, water towers, masts and lighthouses, wherever the map has one (works-plan.js), and their models (works.js).
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import { isLighthouse, paintOf, planWorks, stackOf } from '../src/drive-app/city/works-plan.js';
+import { siloOf, isLighthouse, paintOf, planWorks, stackOf } from '../src/drive-app/city/works-plan.js';
 import { KINDS, buildWorks } from '../src/drive-app/city/works.js';
 import { REFINERY } from '../src/drive-app/city/refinery.js';
 
@@ -111,5 +111,18 @@ test( 'every model stands on the ground at its own size, and is light enough', (
 	}
 
 	assert.ok( paintOf( 'tank', 10, 10, 1 ) > 0 );
+
+} );
+
+test( 'a round nameless building as tall as a silo is taken for one, and nothing else is', () => {
+
+	const area = r => Math.PI * r * r * 0.95, of = ( r, tall, p = {}, n = 16 ) => siloOf( ring( 5, 5, r, n ), area( r ), p, tall );
+	assert.ok( Math.abs( of( 4, 15 ) - 4 ) < 0.1 );
+	assert.equal( of( 4, 15, { num_floors: 4 } ), 0 );
+	assert.equal( of( 4, 15, { '@name': 'Martello Tower' } ), 0 );
+	assert.equal( of( 4, 15, { class: 'apartments', subtype: 'residential' } ), 0 );
+	assert.equal( of( 4, 4 ), 0, 'a gazebo' );
+	assert.equal( of( 20, 15 ), 0, 'a hall' );
+	assert.equal( of( 4, 15, {}, 4 ), 0, 'a square one' );
 
 } );
