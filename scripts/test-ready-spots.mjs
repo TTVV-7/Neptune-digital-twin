@@ -1,5 +1,8 @@
 // City Drive's places ready ahead of time (src/drive-app/city/ready-spots.js): node --test, no network.
 import assert from 'node:assert/strict';
+import { existsSync, mkdtempSync, rmSync } from 'node:fs';
+import { tmpdir } from 'node:os';
+import { join } from 'node:path';
 import { gzipSync } from 'node:zlib';
 import { test } from 'node:test';
 import { loadCity } from '../src/drive-app/city/build.js';
@@ -9,6 +12,7 @@ import { loadTrees } from '../src/drive-app/city/props.js';
 import { READY_SPOTS, loadReady, packPlace, readySpotAt, startNear, unpackPlace } from '../src/drive-app/city/ready-spots.js';
 import { loadShops } from '../src/drive-app/city/shops.js';
 import { loadCrossings, loadWalks } from '../src/drive-app/city/streets.js';
+import { makeReadySpots } from './make-ready-spots.mjs';
 
 const place = () => ( {
 	counts: { buildings: 1 },
@@ -96,5 +100,29 @@ test( 'a place\'s files are never shown from an old copy without asking', async 
 	} finally { globalThis.fetch = fetcher; }
 	assert.equal( asked.length, 9 );
 	for ( const [ url, cache ] of asked ) assert.equal( cache, 'no-cache', url );
+
+} );
+
+test( 'a place the builder was too slow for is made on its own after the rest, as long as there\'s time', async t => {
+
+	t.mock.method( console, 'warn', () => {} );
+	t.mock.method( console, 'log', () => {} );
+	const folder = mkdtempSync( join( tmpdir(), 'ready-' ) ), spots = READY_SPOTS.slice( 0, 5 ), slow = new Set( spots.slice( 1, 3 ).map( spot => spot.id ) );
+	t.after( () => rmSync( folder, { recursive: true } ) );
+	let asked = [], going = 0;
+	const put = takes => async spot => { asked.push( spot.id ); const together = going ++; await new Promise( done => setTimeout( done, takes( spot, together ) ) ); going --; return [ place(), null ]; };
+	const first = await makeReadySpots( folder, spots, { put: put( spot => slow.has( spot.id ) ? 150 : 1 ), wait: 50, again: 1000, againAll: 2000 } );
+	assert.deepEqual( first.missed, [] );
+	assert.equal( first.made.length, 5 );
+	assert.deepEqual( asked.slice( 5 ), [ ...slow ] );
+	for ( const spot of spots ) assert.ok( existsSync( join( folder, `cities/ready/${ spot.id }.gz` ) ), spot.id );
+	// With the time for that gone, the rest are left and named once each.
+	const out = await makeReadySpots( folder, spots, { put: put( spot => slow.has( spot.id ) ? 300 : 1 ), wait: 20, again: 60, againAll: 50 } );
+	assert.deepEqual( out.missed, [ ...slow ] );
+	// The map down: none made, and none tried again.
+	asked = [];
+	const none = await makeReadySpots( folder, spots, { put: async spot => { asked.push( spot.id ); throw new Error( 'down' ); } } );
+	assert.equal( none.made.length, 0 );
+	assert.equal( asked.length, new Set( asked ).size );
 
 } );
