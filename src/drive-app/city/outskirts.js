@@ -36,7 +36,7 @@ const NEAR = 250;
 const FURNISH = { small: 200, large: 350 }, UNFURNISH = 250;
 
 // The near things looked through each frame, in turn.
-const NEAR_THINGS = [ [ 'yards', 'models' ], [ 'streetlife', 'shops', 'kerb' ], [ 'gardens', 'rooftops', 'fronts', 'entries', 'warehouseDoors', 'wagons', 'truckYards', 'homeYards', 'lotThings', 'mailBoxes', 'roadSigns', 'beach', 'soundWalls', 'ranges', 'trades', 'works', 'power', 'worship', 'grounds', 'stands', 'platforms', 'sheds', 'services', 'openRoofs', 'gates', 'exitSigns', 'plots', 'poles', 'catenary', 'statues', 'windmills', 'pins', 'bulk', 'landings', 'breakwaters', 'weirs', 'streams', 'ditches' ] ];
+const NEAR_THINGS = [ [ 'yards', 'models' ], [ 'streetlife', 'shops', 'kerb' ], [ 'gardens', 'rooftops', 'fronts', 'entries', 'warehouseDoors', 'wagons', 'truckYards', 'homeYards', 'lotThings', 'mailBoxes', 'roadSigns', 'beach', 'soundWalls', 'ranges', 'settlers', 'trades', 'works', 'power', 'worship', 'grounds', 'stands', 'platforms', 'sheds', 'services', 'openRoofs', 'gates', 'exitSigns', 'plots', 'poles', 'catenary', 'statues', 'windmills', 'pins', 'bulk', 'landings', 'breakwaters', 'weirs', 'streams', 'ditches' ] ];
 
 // How far (m) from the ride a square is asked for. A phone waits till the ride's on its way to one: asked for
 // from the middle of the first square, a ring of them was built as the page opened, some 250 MB of it, and
@@ -279,7 +279,7 @@ export function createOutskirts( { data, scene, look = null, shared = {}, shadow
 			if ( ! made ) return;
 			tile.near = made;
 			// (What a car runs into, the steps up to the doors, and what it goes down: a street's stairs.)
-			for ( const solid of [ made.fronts?.solid, made.streetlife?.solid, made.stands?.solid, made.platforms?.solid, made.sheds?.solid, made.openRoofs?.solid, made.services?.solid, made.bulk?.solid, made.wagons?.solid, made.truckYards?.solid, made.beach?.solid, made.soundWalls?.solid, made.ranges?.solid, made.trades?.solid, made.landings?.solid, made.breakwaters?.solid, made.exitSigns?.solid ] ) if ( solid ) { tile.colliders.add( solid ); solid.updateWorldMatrix( true, false ); useFastRaycast( solid ); }
+			for ( const solid of [ made.fronts?.solid, made.streetlife?.solid, made.stands?.solid, made.platforms?.solid, made.sheds?.solid, made.openRoofs?.solid, made.services?.solid, made.bulk?.solid, made.wagons?.solid, made.truckYards?.solid, made.beach?.solid, made.soundWalls?.solid, made.ranges?.solid, made.settlers?.solid, made.trades?.solid, made.landings?.solid, made.breakwaters?.solid, made.exitSigns?.solid ] ) if ( solid ) { tile.colliders.add( solid ); solid.updateWorldMatrix( true, false ); useFastRaycast( solid ); }
 			tile.shopLit = kit.lights?.join( { shops: made.shops?.lights ?? [], at: tile.heightAt, dx: tile.dx, dy: tile.dy } ) ?? null;
 			tile.dressed = { bytes: weightOf( made.group ) + ( made.lawn?.bytes ?? 0 ) + ( made.shops?.bytes ?? 0 ), took: made.took };
 			tile.bytes += tile.dressed.bytes;

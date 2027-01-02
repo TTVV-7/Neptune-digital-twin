@@ -71,6 +71,8 @@ import { roadSignParts } from './road-signs.js';
 import { placeWarehouseDoors, warehouseDoorParts } from './warehouse-doors.js';
 import { beforeDoors } from './warehouse-doors-plan.js';
 import { planRanges, rangeSort } from './driving-range-plan.js';
+import { planSettlers } from './settlers-plan.js';
+import { settlerParts } from './settlers.js';
 import { drivingRangeParts } from './driving-range.js';
 import { buildLandings } from './ferry-landings.js';
 import { buildPower } from './power.js';
@@ -352,6 +354,12 @@ export async function furnishSquare( square, planted, { models, crowd, look, sma
 			const homes = footprints.filter( f => f.house ).map( ( { p } ) => p.reduce( ( sum, v ) => [ sum[ 0 ] + v.x / p.length, sum[ 1 ] + v.y / p.length ], [ 0, 0 ] ) );
 			const walls = yield* soundWallParts( planSoundWalls( city.roads, homes, { half: city.size[ 0 ] / 2, most: small ? 150 : 700, street: roadsNear, open: ( e, n ) => ! built( e, n ) && ! skip?.( e, n ), lie: at, wet: ( e, n ) => at( e, n ) < 0.6 } ), at, wallSort( ...city.origin ) );
 			if ( walls ) put( 'soundWalls', walls );
+
+		} ],
+		[ 'settlers', function* () {
+
+			const made = city.settlers ? yield* settlerParts( planSettlers( city.settlers, { at, clear: ( e, n ) => ! skip?.( e, n ) } ) ) : null;
+			if ( made ) put( 'settlers', made );
 
 		} ],
 		[ 'ranges', function* () {

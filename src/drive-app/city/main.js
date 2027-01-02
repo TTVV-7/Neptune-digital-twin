@@ -49,6 +49,8 @@ import { roadSignParts } from './road-signs.js';
 import { placeWarehouseDoors, warehouseDoorParts } from './warehouse-doors.js';
 import { beforeDoors } from './warehouse-doors-plan.js';
 import { planRanges, rangeSort } from './driving-range-plan.js';
+import { planSettlers } from './settlers-plan.js';
+import { settlerParts } from './settlers.js';
 import { drivingRangeParts } from './driving-range.js';
 import { buildMetro } from './metro.js';
 import { buildElevated, elevatedRails, elevatedTrains, planElevated } from './elevated.js';
@@ -1970,6 +1972,13 @@ async function openCity( id, { hold = false } = {} ) {
 				if ( built.soundWalls ) { built.group.add( built.soundWalls.group ); built.colliders.add( built.soundWalls.solid ); useFastRaycast( built.soundWalls.solid ); console.info( 'City Drive: sound walls', built.soundWalls.count ); }
 
 			} catch ( error ) { console.warn( 'City Drive: no sound walls', error ); }
+			// A sewage works' tanks (settlers.js); ?settlers=0 for none.
+			if ( data.settlers && params.get( 'settlers' ) !== '0' ) try {
+
+				built.settlers = await slowly( settlerParts( planSettlers( data.settlers, { at: built.heightAt, clear: ( e, n ) => ! inYard( data.landmarks, e, n ) } ) ), { pause: async () => { await breathe(); return true; } } );
+				if ( built.settlers ) { built.group.add( built.settlers.group ); built.colliders.add( built.settlers.solid ); useFastRaycast( built.settlers.solid ); console.info( 'City Drive: sewage works', JSON.stringify( built.settlers.count ) ); }
+
+			} catch ( error ) { console.warn( 'City Drive: no sewage works', error ); }
 			// Its golf driving ranges: bays, nets, boards (driving-range.js); ?ranges=0 for none.
 			if ( data.golf?.ranges && params.get( 'ranges' ) !== '0' ) try {
 
@@ -3040,7 +3049,7 @@ function plazaSignsOf( lots, shops, built, data, { trades, small, taken } ) {
 
 }
 
-const NEAR_THINGS = [ [ 'extras', 'district', 'models' ], [ 'streetlife', 'features', 'shops', 'kerb' ], [ 'gardens', 'rooftops', 'fronts', 'entries', 'warehouseDoors', 'wagons', 'truckYards', 'homeYards', 'lotThings', 'mailBoxes', 'roadSigns', 'beach', 'soundWalls', 'ranges', 'works', 'power', 'worship', 'grounds', 'stands', 'platforms', 'sheds', 'services', 'trades', 'plazaSigns', 'openRoofs', 'gates', 'exitSigns', 'plots', 'poles', 'catenary', 'statues', 'windmills', 'bulk', 'landings', 'breakwaters', 'weirs' ], [ 'streams', 'ditches', 'elevated', 'overpasses' ] ];
+const NEAR_THINGS = [ [ 'extras', 'district', 'models' ], [ 'streetlife', 'features', 'shops', 'kerb' ], [ 'gardens', 'rooftops', 'fronts', 'entries', 'warehouseDoors', 'wagons', 'truckYards', 'homeYards', 'lotThings', 'mailBoxes', 'roadSigns', 'beach', 'soundWalls', 'ranges', 'settlers', 'works', 'power', 'worship', 'grounds', 'stands', 'platforms', 'sheds', 'services', 'trades', 'plazaSigns', 'openRoofs', 'gates', 'exitSigns', 'plots', 'poles', 'catenary', 'statues', 'windmills', 'bulk', 'landings', 'breakwaters', 'weirs' ], [ 'streams', 'ditches', 'elevated', 'overpasses' ] ];
 const nearLast = { of: null, turn: 0, at: new Vector3(), knocked: 0 };
 function showNear() {
 
