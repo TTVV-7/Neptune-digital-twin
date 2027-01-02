@@ -203,7 +203,7 @@ body.touch #sight-card .fact {
 
 /* --- the look round -------------------------------------------------------------------------------- */
 
-body.sighting :is( #hud, #top, #side, #tray, #map, #lit, #chips, #menu, #damage, #wanted, #note, #foot, #keys-chip, #steer-stick, #coach, #sight-card, #credit ) {
+body.sighting :is( #hud, #top, #side, #tray, #map, #lit, #chips, #menu, #damage, #repair, #wanted, #note, #foot, #keys-chip, #steer-stick, #coach, #sight-card, #credit ) {
 	display: none !important;
 }
 

@@ -71,7 +71,7 @@ body.touch #lit::after {
 /* --- from above ---------------------------------------------------------------------------------- */
 
 /* Only the city, its credits and these words. */
-body.uncovering :is( #hud, #top, #side, #tray, #map, #lit, #chips, #menu, #damage, #wanted, #note, #foot, #keys-chip, #steer-stick, #coach ) {
+body.uncovering :is( #hud, #top, #side, #tray, #map, #lit, #chips, #menu, #damage, #repair, #wanted, #note, #foot, #keys-chip, #steer-stick, #coach ) {
 	display: none !important;
 }
 
