@@ -29,6 +29,7 @@ import { unlockChipText, unlockWords } from './find-rewards.js';
 import { coinText, itemOf, lookItem } from './coins-rules.js';
 import { characterModel, createCharacterPanel } from './character.js';
 import { loadArt } from './rides/art.js';
+import { loadMoves } from './rides/figure-moves.js';
 import { coinWhy } from './coin-words.js';
 import { access, rideLocked, rideUnlock, unlockChip } from './vehicles.js';
 
@@ -162,7 +163,7 @@ export function setUpGarage( { vehicles, panel, models, current, onLook = () => 
 		show: wear => {
 
 			const ask = ++ characterAsk;
-			loadArt( 'figure' ).then( art => art && you && ask === characterAsk && preview?.put( characterModel( art, wear ) ) );
+			Promise.all( [ loadArt( 'figure' ), loadMoves() ] ).then( ( [ art, moves ] ) => art && you && ask === characterAsk && preview?.put( characterModel( art, wear, moves ) ) );
 
 		},
 	} );

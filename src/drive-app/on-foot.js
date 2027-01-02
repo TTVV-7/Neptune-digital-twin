@@ -3,6 +3,7 @@ import { computeBoundsTree } from 'three-mesh-bvh';
 import { blocks, isTyping } from '../walk.js';
 import { headingToYaw } from '../geo.js';
 import { loadArt } from './rides/art.js';
+import { loadMoves } from './rides/figure-moves.js';
 import { buildCharacter, buildPack, savedCharacter, wearOf } from './character.js';
 import { createJumpTimer, FOLLOW, gaitOf, paceFacing, paceOf, pushOf, shortest, swingBehind, trail, turnRate, turnToward, wayOf } from './foot-follow.js';
 
@@ -233,15 +234,15 @@ export function createOnFoot( { scene, camera, canvas, root, getColliders, gravi
 
 		fallback.material.color.setHex( wear.suit ?? 0xdddddd );
 		body.add( fallback );
-		loadArt( 'figure' ).then( art => {
+		Promise.all( [ loadArt( 'figure' ), loadMoves() ] ).then( ( [ art, moves ] ) => {
 
 			if ( ! art || ! holder.parent || dressed !== look ) return;
 			try {
 
-				figure = buildCharacter( art, wear );
+				figure = buildCharacter( art, wear, moves );
 				body.remove( fallback );
 				body.add( figure.group );
-					wearPack();
+				wearPack();
 
 			} catch ( err ) {
 
@@ -1054,7 +1055,7 @@ export function createOnFoot( { scene, camera, canvas, root, getColliders, gravi
 		// The stride.
 		const ground = Math.hypot( vel.x, vel.z );
 		const stride = Math.min( 0.55, 0.08 + ground * 0.13 );
-		if ( grounded || move?.kind === 'wall' ) phase += ( follow ? gaitOf( ground ).rate * dt : ground * dt / ( 4 * stride ) ) * Math.PI * 2;
+		if ( grounded || move?.kind === 'wall' ) phase += ( figure?.strideRate ? figure.strideRate( ground ) * ( backing() ? - 1 : 1 ) * dt : follow ? gaitOf( ground ).rate * dt : ground * dt / ( 4 * stride ) ) * Math.PI * 2;
 		airTime = grounded ? 0 : airTime + dt;
 
 		// Tipping flat to fly, upright again after; a flip or roll going round, said when it's done.
@@ -1299,6 +1300,10 @@ export function createOnFoot( { scene, camera, canvas, root, getColliders, gravi
 
 	}
 
+	// Walking backwards, its front still where it was: the same steps, the other way round.
+	const _ahead = new Vector3();
+	const backing = () => ! follow && forwardOf( heading, _ahead ).dot( vel ) < - 0.05;
+
 	function placeFigure( dt ) {
 
 		holder.position.copy( pos );
@@ -1319,7 +1324,7 @@ export function createOnFoot( { scene, camera, canvas, root, getColliders, gravi
 			climb: move?.kind === 'ledge' ? 1 - Math.min( 1, move.t / LEDGE.time ) : move?.kind === 'vault' ? 0.6 : 0,
 			wall: move?.kind === 'wall' ? move.side : 0,
 			fly, tuck, airSpeed: Math.hypot( vel.x, vel.y, vel.z ),
-			gait: follow ? gaitOf( speed ) : null,
+			gait: follow ? gaitOf( speed ) : null, turning: grounded ? turning : 0,
 		}, dt );
 		if ( fallback ) fallback.scale.y = move?.kind === 'slide' ? 0.55 : 1;
 		pack.burn( jetOn > 0, clock );
