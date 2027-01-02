@@ -14,7 +14,7 @@ export const GOODS = {
 	block: { apart: 2.1, deep: 4.2, way: 7, least: 6, full: 0.86, pile: 3 },
 };
 // (How much there is of each: lumber by the plot in the Pacific Northwest, the Nordic countries and Russia; little where there are no mills.)
-const MIX = { mills: { trailer: 0.3, box: 0.17, lumber: 0.27, pipe: 0.08, steel: 0.08, block: 0.1 }, plain: { trailer: 0.42, box: 0.24, lumber: 0.06, pipe: 0.1, steel: 0.1, block: 0.08 } };
+const MIX = { mills: { trailer: 0.3, box: 0.17, lumber: 0.27, pipe: 0.1, steel: 0.1, block: 0.06 }, plain: { trailer: 0.42, box: 0.24, lumber: 0.06, pipe: 0.1, steel: 0.12, block: 0.06 } };
 export const millsAt = ( lat, lon ) => lat > 41.5 && lat < 62 && lon > - 135 && lon < - 110 || lat > 56 && lat < 69 && lon > 5 && lon < 42;
 
 /**
