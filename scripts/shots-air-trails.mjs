@@ -1,7 +1,7 @@
 // Pictures of the light trails in a jump in City Drive (src/drive-air-trails.js):
 //   node scripts/shots-air-trails.mjs <out folder> [day,night,...]
 // The car's thrown off the ground at speed down a street (or off the nearest stunt ramp: RAMP=1) and
-// the game stepped by hand, a picture every few steps. PHONE=1 for a phone; RIDE=<id>; FLIP=1 to spin; SIDE=1 seen from beside it, NEAR=1 close to its tail, WATER=1 as a boat. SHOTS=6.
+// the game stepped by hand, a picture every few steps. PHONE=1 for a phone; RIDE=<id>; FLIP=1 to spin; SONIC=1 boosting supersonic on the road instead (the marks off the tyres); SIDE=1 seen from beside it, NEAR=1 close to its tail, WATER=1 as a boat. SHOTS=6.
 import { spawn } from 'node:child_process';
 import { createHash } from 'node:crypto';
 import { existsSync, mkdirSync, readFileSync, writeFileSync } from 'node:fs';
@@ -55,7 +55,7 @@ for ( const time of times.split( ',' ) ) {
 	} );
 	await page.goto( `http://localhost:${ PORT }/city/?${ process.env.QUERY ?? 'city=vancouver' }&warmup=0&quality=high&outskirts=0&half=${ process.env.HALF ?? 480 }&time=${ time === 'night' ? 22.5 : 14.9 }`, { timeout: 120000 } );
 	await page.waitForFunction( () => window.cityDrive?.city && ! document.getElementById( 'go' ).disabled, null, { timeout: 600000 } );
-	await page.evaluate( async ( { ride, ramp, start, water } ) => {
+	await page.evaluate( async ( { ride, ramp, start, water, sonic } ) => {
 
 		const d = window.cityDrive;
 		const index = d.city.data.starts.findIndex( s => s.name.includes( start ) );
@@ -89,18 +89,27 @@ for ( const time of times.split( ',' ) ) {
 		}
 		const spot = ramp && d.city.stunts?.spots?.[ 0 ];
 		if ( spot ) Object.assign( driver, { east: spot.e - Math.sin( spot.heading ) * 14, north: spot.n - Math.cos( spot.heading ) * 14, y: spot.y, heading: spot.heading * 180 / Math.PI, course: spot.heading * 180 / Math.PI, view: spot.heading * 180 / Math.PI, lastBase: null, cameraCut: true } );
+		if ( sonic ) {
+
+			// (Held at the booster's top speed, boosting, till it goes supersonic.)
+			window.step = seconds => { for ( let t = 0; t < seconds - 1e-9; t += 1 / 60 ) { driver.addBoost?.( 1 ); driver.speed = Math.max( driver.speed, driver.spec.topSpeed / 3.6 * 1.9 ); update( 1 / 60 ); } };
+			driver.keys.add( 'KeyB' );
+			window.step( 1.2 );
+			return;
+
+		}
 		driver.speed = 26;
 		window.step( spot ? 0.05 : 0.3 );
 		if ( ! spot ) { driver.keys.add( 'Space' ); driver.hop(); driver.keys.delete( 'Space' ); driver.vy = 9; }
 
-	}, { ride: process.env.RIDE, ramp: process.env.RAMP === '1', start: process.env.START ?? 'Gastown', water: process.env.WATER === '1' } );
+	}, { ride: process.env.RIDE, ramp: process.env.RAMP === '1', start: process.env.START ?? 'Gastown', water: process.env.WATER === '1', sonic: process.env.SONIC === '1' } );
 	for ( let i = 0; i < ( Number( process.env.SHOTS ) || 6 ); i ++ ) {
 
-		const state = await page.evaluate( async ( { flip, side, near } ) => {
+		const state = await page.evaluate( async ( { flip, side, near, step } ) => {
 
 			const { driver, scene, renderer } = window.cityDrive;
 			if ( flip ) driver.press( 'KeyD' );
-			window.step( 0.25 );
+			window.step( Number( step ) );
 			if ( side || near ) {
 
 				const { camera } = window.cityDrive, r = driver.heading * Math.PI / 180;
@@ -113,9 +122,9 @@ for ( const time of times.split( ',' ) ) {
 			const from = renderer.info.render.frame;
 			await new Promise( done => { let n = 0; const tick = () => ++ n > 3 && renderer.info.render.frame > from + 3 ? done() : requestAnimationFrame( tick ); tick(); } );
 			const mesh = scene.getObjectByName( 'air-trails' );
-			return { air: + driver.airTime.toFixed( 2 ), grounded: driver.grounded, kmh: Math.round( driver.speed * 3.6 ), shown: mesh?.visible, drawn: mesh?.geometry.drawRange.count };
+			return { air: + driver.airTime.toFixed( 2 ), grounded: driver.grounded, sonic: driver.supersonic, kmh: Math.round( driver.speed * 3.6 ), shown: mesh?.visible, drawn: mesh?.geometry.drawRange.count };
 
-		}, { flip: process.env.FLIP === '1', side: process.env.SIDE === '1', near: process.env.NEAR === '1' } );
+		}, { flip: process.env.FLIP === '1', side: process.env.SIDE === '1', near: process.env.NEAR === '1', step: process.env.SONIC === '1' ? 0.1 : 0.25 } );
 		console.log( time, i, JSON.stringify( state ) );
 		await page.screenshot( { path: join( out, `${ time }${ PHONE ? '-phone' : '' }${ process.env.TAG ?? '' }-${ i }.png` ), timeout: 120000 } );
 
