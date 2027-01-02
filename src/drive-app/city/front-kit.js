@@ -234,6 +234,8 @@ export class FrontCopies {
 	/** @param opts plain: the shape past `near` m, or none; smash: what each is when it's knocked over (smash.js), or nothing; paint: its material, if not the one they share */
 	constructor( shape, { plain = null, near = 60, smash = null, paint = null } = {} ) {
 
+		// (A Shape given for its geometry() would stop the whole picture, and only once it's drawn: said here instead, where a test hears it.)
+		for ( const one of [ shape, plain ] ) if ( one instanceof Shape ) throw new TypeError( 'FrontCopies: a shape\'s geometry(), not the shape' );
 		Object.assign( this, { shape, plain, near, smash, paint, list: [] } );
 
 	}

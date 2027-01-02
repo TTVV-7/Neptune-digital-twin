@@ -151,7 +151,7 @@ const MAKE = {
 let made = null;
 export function warehouseShapes() {
 
-	return made ??= Object.fromEntries( Object.entries( MAKE ).map( ( [ kind, make ] ) => [ kind, Object.fromEntries( [ true, false ].map( fine => { const s = new Shape(), lit = new Shape(); make( s, lit, fine ); return [ fine ? 'near' : 'far', { s, lit } ]; } ) ) ] ) );
+	return made ??= Object.fromEntries( Object.entries( MAKE ).map( ( [ kind, make ] ) => [ kind, Object.fromEntries( [ true, false ].map( fine => { const s = new Shape(), lit = new Shape(); make( s, lit, fine ); return [ fine ? 'near' : 'far', { s: s.geometry(), lit: lit.geometry(), triangles: s.triangles + lit.triangles } ]; } ) ) ] ) );
 
 }
 const sortOf = ( { kind, seed, paint, high }, k ) => kind === 'dock' ? k % 3 + ( paint > 0.6 ? 3 : 0 ) : kind === 'roll' ? seed > 0.72 ? 1 : 0 : kind === 'office' ? high > 7.1 ? 1 : 0 : kind === 'unit' ? paint > 0.5 ? 1 : 0 : 0;

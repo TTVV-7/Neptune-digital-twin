@@ -64,7 +64,7 @@ test( 'only warehouses and works sheds have them, and not one that is a business
 
 test( 'they are light: a few shapes, plain further off', () => {
 
-	for ( const { near, far } of Object.values( warehouseShapes() ) ) { assert.ok( near.s.triangles < 480 ); assert.ok( far.s.triangles <= 140 ); }
+	for ( const { near, far } of Object.values( warehouseShapes() ) ) { assert.ok( near.s.isBufferGeometry && near.lit.isBufferGeometry && near.triangles < 520 ); assert.ok( far.triangles <= 150 ); }
 	const made = run( warehouseDoorParts( plan( [ big ] ) ) );
 	assert.ok( made.count.dock > 7 && made.group.children.length <= 15 );
 	assert.equal( run( warehouseDoorParts( [] ) ), null );
