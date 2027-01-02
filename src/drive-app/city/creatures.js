@@ -1,4 +1,4 @@
-import { AnimationMixer, BufferAttribute, BufferGeometry, DataTexture, DoubleSide, DynamicDrawUsage, FloatType, FrontSide, InstancedBufferAttribute, InstancedMesh, Matrix4, MeshDepthMaterial, MeshLambertMaterial, NearestFilter, Quaternion, RGBADepthPacking, RGBAFormat, SRGBColorSpace, Vector3 } from 'three';
+import { AnimationMixer, LinearFilter, BufferAttribute, BufferGeometry, DataTexture, DoubleSide, DynamicDrawUsage, FloatType, FrontSide, InstancedBufferAttribute, InstancedMesh, Matrix4, MeshDepthMaterial, MeshLambertMaterial, NearestFilter, Quaternion, RGBADepthPacking, RGBAFormat, SRGBColorSpace, Vector3 } from 'three';
 import { GLTFLoader } from 'three/examples/jsm/loaders/GLTFLoader.js';
 import { MeshoptDecoder } from 'three/addons/libs/meshopt_decoder.module.js';
 import { mergeGeometries } from 'three/addons/utils/BufferGeometryUtils.js';
@@ -133,6 +133,8 @@ function bake( { scene, animations }, spec ) {
 	// Its parts as one shape, or one for each picture (an elk's coat and its antlers); a part with none
 	// (eyes, or a whole fish) keeps its plain colour on its points and goes with the first.
 	const maps = [ ...new Set( meshes.map( mesh => mesh.material.map ).filter( Boolean ) ) ];
+	// (A zebra's picture is never averaged down: its stripes were plain grey from across a field.)
+	for ( const map of maps ) { map.anisotropy = 4; if ( spec.stripes ) map.minFilter = LinearFilter; }
 	let offset = 0;
 	const parts = meshes.map( ( mesh, k ) => {
 

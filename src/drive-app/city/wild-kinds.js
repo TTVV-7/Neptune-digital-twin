@@ -78,7 +78,7 @@ export const KINDS = {
 	hare: { name: 'Hares', does: 'herd', length: 0.55, faces: 0, many: 3, walk: 0.7, run: 11, wary: 15 },
 	elephant: { name: 'Elephants', does: 'herd', length: 6, faces: 0, many: 5, walk: 1.5, run: 7, wary: 22 },
 	giraffe: { name: 'Giraffes', does: 'herd', length: 3.7, faces: 0, many: 4, walk: 1.5, run: 9, wary: 28 },
-	zebra: { name: 'Zebras', does: 'herd', length: 2.4, faces: 0, many: 8, walk: 1.6, run: 12, wary: 28 },
+	zebra: { name: 'Zebras', stripes: true, does: 'herd', length: 2.4, faces: 0, many: 8, walk: 1.6, run: 12, wary: 28 },
 	camel: { name: 'Camels', does: 'herd', length: 3, faces: PI, many: 4, walk: 1.3, run: 6, wary: 14 },
 };
 
